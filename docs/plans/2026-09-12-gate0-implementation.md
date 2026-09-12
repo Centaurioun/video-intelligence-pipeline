@@ -35,7 +35,7 @@ The implementation starts only after this plan and the specification receive sep
 
 These are implementation choices within the approved contract, not new Gate-0 capabilities. They are recorded here so a later implementation session does not re-decide them:
 
-0. **Authority precedence:** for this issue, `docs/implementation-spec-v1.1.md` is the current normalized Gate-0 implementation handoff and explicitly supersedes the older 12-file result inventory in `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md` at the discovery-authorization boundary. The implementation therefore has exactly 13 persisted files, including `discovery_authorizations.jsonl`; the older list is historical architecture context and must be annotated in the implementation receipt, not used to remove the 13th file. For implementation planning, this plan’s exact control-path and required-field clarifications supersede the draft’s stale `config.json`/optional-field wording; implementation approval must accept that handoff or first issue a new versioned specification. Any change to this ruling requires a new versioned specification and plan review.
+0. **Authority precedence:** `docs/implementation-spec-v1.1.1-erratum.md` is the narrow current overlay for discovery authorization, policy ownership, envelope cardinality/FK, purpose, CLI, and gate-decision wording; `docs/implementation-spec-v1.1.md` remains authoritative for all other Gate-0 behavior. The architecture contract's 12-file experiment-result list remains historical context at this boundary; the normalized 13-file inventory, including `discovery_authorizations.jsonl`, is unchanged. Any unrelated architecture change requires a new versioned specification and plan review.
 1. **Runtime and control input:** Python 3.11.9 is the planned runtime because the repository already uses Python for its verification/curation tooling and has no competing production runtime. `config/gate0/default.json` is the one canonical control input, UTF-8 RFC-8785-style canonical JSON, and its `config_digest` is the SHA-256 of canonical bytes. `requirements/gate0.lock` is the one exact resolved dependency lock; its canonical-byte SHA-256 is `dependency_lock_digest` and is recorded separately from `config_digest` in `run_manifest.json`. The run manifest also requires `python_version`, `os_release_digest`, `runtime_executable_digest`, `dependency_lock_digest`, and `blas/thread-control digest`. Changing language, minor version, lock path, or adding a service requires a plan revision.
 2. **Artifact layout:** the output root contains exactly the 13 named result files from the specification. `schemas/`, `tests/`, fixtures, logs, temporary files, vector payloads, indexes, rollback records, and egress records are source/test inputs or records inside the 13 files, never additional persisted run artifacts. Atomic publication uses an ignored temporary path removed before successful completion.
 3. **Timing authority:** the selected decoder’s declared presentation sequence is authoritative. The default adapter does not reorder frames; any adapter that must reorder declares and records its deterministic ordering operation and cannot substitute a later minimum PTS. Source PTS/frame evidence is emitted only by this adapter. Equal PTS uses decoder ordinal, then bytewise source-frame identity; a missing tie key is protocol-invalid.
@@ -44,7 +44,7 @@ These are implementation choices within the approved contract, not new Gate-0 ca
 6. **Policy timing and retention:** the sole control input is `config/gate0/default.json`; its typed `policy` object supplies retention expiry values, authorities, quarantine destination, and permitted post-expiry fields, while the effective decisions are persisted in `policy_decisions.jsonl`. There is no second `policy.json` control path. The implementation must not invent durations or retain locators/digests after expiry by default. Missing/inconsistent values are `BLOCKED_PREREQUISITE`, not a negative result.
 7. **Identifiers and diagnostics:** IDs are opaque, deterministic within a frozen run and replayable from declared inputs/configuration, but never content identity or path identity. `attempted_bytes` and `transmitted_bytes` are separate fields; a blocked attempt may report the former while requiring `transmitted_bytes=0`.
 
-The exact artifact-owner mapping is fixed as follows: `source_manifest.json` → inventory; `discovery_authorizations.jsonl` → inventory/policy; `policy_decisions.jsonl` → policy; `split_manifest.json` → split; `queries.jsonl` and `gold_events.jsonl` → labels/evaluation; `window_judgments.jsonl` → post-ranking labels; `window_sample_manifest.jsonl` → extract; `run_manifest.json` → run/stage owner; `ranked_candidates.jsonl` → rank; `runtime_and_failure_ledger.json` → operations/failure; `metrics.json` and `gate_decision.md` → evaluation/report. No other stage may create an independently persisted logical record for an owner’s record type.
+The exact artifact-owner mapping is fixed as follows: `source_manifest.json` → inventory; `discovery_authorizations.jsonl` → inventory authorization rows; `policy_decisions.jsonl` → policy and the sole serialized owner of every `PolicyDecision`; `split_manifest.json` → split; `queries.jsonl` and `gold_events.jsonl` → labels/evaluation; `window_judgments.jsonl` → post-ranking labels; `window_sample_manifest.jsonl` → extract; `run_manifest.json` → run/stage owner; `ranked_candidates.jsonl` → rank; `runtime_and_failure_ledger.json` → operations/failure; `metrics.json` and `gate_decision.md` → evaluation/report. No other stage may create an independently persisted logical record for an owner’s record type.
 
 Create production code only in `src/gate0/` and tests only in `tests/gate0/` after approval. Keep the existing `src/README.md`-only state unchanged during planning. Use these ownership boundaries:
 
@@ -261,7 +261,7 @@ interfaces, not files created by this review:
 | Configuration | `src/gate0/config.py`: `load_config(path: Path) -> ConfigDigest`; `ConfigDigest` contains `config: Gate0Config`, `config_digest: str`, `dependency_lock_digest: str`, `python_version: str`. `Gate0Config` has exactly `corpus`, `windows`, `sampling`, `thresholds`, `model`, `runtime`, `policy`, `retention`, `tie_rules`, `sandbox`, and `blinding` objects as declared by `schemas/gate0/config.json`; unknown top-level or nested fields are rejected. |
 | Artifact publication | `src/gate0/artifacts.py`: `publish(attempt: AttemptContext, artifact: ArtifactEnvelope, payload: bytes) -> PublishedArtifact`; `PublishedArtifact` contains `artifact_id`, `payload_digest`, `path`, `availability_status`. |
 | Stage result | `src/gate0/stages/types.py`: `StageResult[Payload]` contains `stage_status`, `exit_code`, `attempt_id`, `output_artifact_refs`, `failure_refs`, and `payload`. |
-| Policy | `src/gate0/policy.py`: `PolicyDecision` contains `policy_decision_id`, `revision_scope`, `purpose`, `allowed_artifact_types`, `retention_class`, `expires_at`, `decision`, `effective_at_use`; `require_allow(context: PolicyUseContext) -> None`, where `PolicyUseContext` is the closed tuple `{revision_id: str, operation: Literal["DISCOVER","HASH","PROBE","PROCESS","CACHE_READ","PROJECTION_READ"], artifact_type: str, provider_model_boundary: str, retention_class: str, now: str, expected_egress_manifest_digest: str, discovery_decision: PolicyDecision|None, processing_decision: PolicyDecision|None}`. Discovery and processing decisions are separate inputs; the sole checker rejects missing, expired, revoked, purpose-, revision-, artifact-, retention-, provider-, or egress-digest-mismatched decisions. |
+| Policy | `src/gate0/policy.py`: `PolicyDecision` contains `policy_decision_id`, `revision_scope`, `purpose`, `allowed_artifact_types`, `retention_class`, `expires_at`, `decision`, `effective_at_use`; `require_allow(context: PolicyUseContext) -> None`, where `PolicyUseContext` is the closed tuple `{revision_id: str, operation: Literal["DISCOVER","HASH","PROBE","PROCESS","CACHE_READ","PROJECTION_READ"], purpose: Literal["DISCOVER","HASH","PROBE","PROCESS","CACHE_READ","PROJECTION_READ"], artifact_type: str, provider_model_boundary: str, retention_class: str, now: str, expected_egress_manifest_digest: str, discovery_decision: PolicyDecision|None, processing_decision: PolicyDecision|None}`. The operation-to-purpose mapping is identity. Discovery and processing decisions are separate inputs; the sole checker rejects missing, expired, revoked, purpose-, revision-, artifact-, retention-, provider-, or egress-digest-mismatched decisions and rejects discovery authorization for PROCESS, CACHE_READ, or PROJECTION_READ. |
 | Egress | `src/gate0/egress.py`: `EgressGuard.request(context: EgressRequestContext) -> EgressDecision`; `EgressRequestContext` is `{run_id: str, attempt_id: str, policy_decision_id: str, egress_manifest_digest: str, tool_identity: str, destination: str, protocol: str, attempted_bytes: int, now: str}`. `EgressDecision` is `{event_id: str, attempt_id: str, policy_decision_id: str, tool_identity: str, timestamp: str, decision: str, outcome: str, destination: str, protocol: str, attempted_bytes: int, transmitted_bytes: int, payload: None}`; DENY/BLOCKED requires `transmitted_bytes=0` and the event is append-only and joinable to the attempt. |
 | Decoder | `src/gate0/adapters/decoder.py`: `DecoderAdapter.iter_frames(source: RevisionRef, stream_index: int) -> Iterator[DecodedFrame]`; `DecodedFrame` contains raw PTS, time base, decoder ordinal, presentation order, source-frame identity, and pixels/status. |
 | Embedding | `src/gate0/adapters/embedding.py`: `EmbeddingAdapter.embed(text_or_pixels: EmbeddingInput) -> EmbeddingResult`; `EmbeddingResult` contains finite float64 vector or a named failure/status. |
@@ -300,19 +300,23 @@ metrics; `ReplayComparison` is `{equal: bool, first_difference: str|None,
 evidence_state: str}`. `InventoryPayload` is the typed collection of source
 `{source_records: tuple[OccurrenceRevisionRecord, ...], discovery_records:
 tuple[DiscoveryAuthorizationRecord, ...], inventory_digest: str}` produced by
-T02. `DiscoveryAuthorizationRecord` has one required embedded
-`discovery_policy_decision` object with the exact `PolicyDecision` fields and
-`purpose=DISCOVER`; this embedded object is the canonical serialized owner of
-the discovery decision at T02 publication time in
-`schemas/gate0/discovery_authorizations.json`. The enclosing record's
-`policy_decision_id` equals the embedded object's ID, and each T02 artifact
-envelope foreign-key resolves to that embedded object before publication. T04
-copies the byte-identical embedded decision into its `policy_decisions.jsonl`
-effective-policy input/reference set; it does not create a second discovery
-decision. T01 validates the embedded object and local reference, while T04
-validates the copied reference and processing-purpose separation. Missing,
-expired, processing-purpose, or unlisted references are distinct golden
-failures. `ReplayProjection` is `{source_revision_ids: tuple[str, ...],
+T02. `DiscoveryAuthorizationRecord` has one required scalar
+`policy_decision_id` reference only; no `discovery_policy_decision` object is
+serialized here. The exact `PolicyDecision` has `purpose=DISCOVER` and is
+serialized only in the sole `policy_decisions.jsonl` owner; the authorization
+record contains only its scalar `policy_decision_id` reference.
+One T02 attempt creates exactly one discovery decision with complete ordered
+revision scope; both discovery artifact envelopes and every authorization row
+reference the same ID. The discovery schema owns only the authorization row.
+T01/T02 validate the cross-file FK before publication.
+`schemas/gate0/policy_decisions.json`. The artifact-envelope `policy_decision_id`
+is the same scalar ID; every envelope foreign-key resolves to that scalar ID
+before publication. T04
+consumes only this scalar reference and may create a distinct processing
+decision; it never copies or embeds the discovery decision. T01/T02 validate
+exact scope, purpose, decision, and allowed artifact types before publication.
+Missing, expired, processing-purpose, unlisted, duplicated, or
+scope-mismatched references are distinct golden failures. `ReplayProjection` is `{source_revision_ids: tuple[str, ...],
 target_rows: tuple[SampleTargetRecord, ...], selected_frame_ids: tuple[str, ...],
 representation_digests: tuple[str, ...], candidate_rows: tuple[RankedCandidateRecord, ...],
 failure_event_ids: tuple[str, ...], metric_rows: tuple[MetricRecord, ...]}`;
@@ -343,17 +347,19 @@ schema_version: str, digest_algorithm: str, payload_digest: str,
 producer_attempt_id: str, input_artifact_refs: tuple[ArtifactRef, ...],
 policy_decision_id: str, retention_class: str, availability_status: str,
 created_at: str}`. For the two discovery-scope artifacts produced by T02,
-the required `policy_decision_id` is the ID of the T02-created discovery
-`PolicyDecision` whose `purpose=DISCOVER`, whose allowed artifact types are
-exactly `source_manifest` and `discovery_authorization`, and whose decision is
-bound to the source revision. This discovery decision is carried into T04 as
-an input; it is not a processing authorization and cannot satisfy a `PROCESS`,
-`CACHE_READ`, or `PROJECTION_READ` use. T02 rejects an absent ID, a
-processing-purpose ID, or an ID not listed in its discovery authorization
-record; T01/T04 reject reuse of that ID for non-discovery operations. The
-T04-owned `policy_decisions.jsonl` carries the effective processing decision
-and the discovery decision reference, so no envelope exception or sentinel
-is permitted. `RepresentationRecord` has exactly the Section 9.2
+the required `policy_decision_id` is the one T02-created discovery
+`PolicyDecision` serialized in the sole `policy_decisions.jsonl` owner. Its
+purpose is `DISCOVER`, its allowed artifact types are exactly
+`source_manifest` and `discovery_authorization`, and its revision scope is the
+complete ordered source-manifest revision tuple. Every authorization row and
+both envelopes use that same scalar ID. T02 rejects an absent, unknown,
+expired, revoked, processing-purpose, duplicated, or differently scoped ID
+before publication. T04 carries only the reference and creates a distinct
+processing decision when needed; discovery never satisfies PROCESS,
+CACHE_READ, or PROJECTION_READ. The
+T04-owned `policy_decisions.jsonl` carries only distinct processing decisions;
+no discovery decision reference is serialized there; no envelope exception or
+sentinel is permitted. `RepresentationRecord` has exactly the Section 9.2
 space/representation fields plus the two status fields; failed records omit
 `vector_digest`. All listed Python shapes serialize only through the named artifact records and
 never create extra runtime files. A static symbol-closure check must fail if a
@@ -539,6 +545,7 @@ the canonical joined-byte encoding defined by T09. A changed FFmpeg/ffprobe or
 declared decoder/probe environment never qualifies as an unchanged retry; the
 T09/T10 golden includes an otherwise unchanged retry with a changed tool digest
 and expects new-attempt/new-run handling or repeatability failure. `repeat` has
+the exact CLI form `python -m gate0.cli repeat --run <reported-run-dir> --config config/gate0/default.json --input-root <input-root> --output-root <output-root> --run-id <id> --mode frozen-index|full-pipeline --predecessor-run-id <id> --frozen-input-digest <64-hex-digest>`. These three options are required exactly once; `--review-input`, stage-selection, label, gold, and output-file options are forbidden. Missing/malformed options are exit 40; illegal mode, predecessor, run-directory, or digest binding is exit 20. The predecessor must be the reported run named by `--run`, `run_dir` must equal `output_root/run_id`, and the digest must match the canonical manifest.
 one explicit lifecycle rule: both
 `--mode frozen-index` and `--mode full-pipeline` create one new immutable
 `AttemptRecord` with `stage=repeat`, predecessor `REPORTED`, and
@@ -716,10 +723,13 @@ discovery authorization; `prepare` produces only
 `StageResult[PreparePayload]` with `output_artifact_refs=()` and
 `initialized=true`; `inventory` produces `source_manifest.json`,
 `discovery_authorizations.jsonl`, and a `StageResult[InventoryPayload]`. T02
-also creates the discovery-scope `PolicyDecision` used by both artifact
-envelopes; its exact purpose/artifact/revision binding is the one defined in
-the shared contract above, and the T02 oracle covers absent, expired,
-processing-purpose, and unlisted-reference cases.
+also creates exactly one discovery-scope `PolicyDecision` in the sole
+`policy_decisions.jsonl` owner, with revision scope equal to the complete
+ordered source-manifest revision tuple. Every discovery row and both artifact
+envelopes reference that same ID; T04 receives only the reference and creates a
+distinct processing decision. The T02 oracle covers single- and multi-revision
+cardinality plus absent, expired, revoked, processing-purpose, unlisted,
+duplicate, and scope-mismatch cases before publication.
 
 - [ ] Write authorization/probe/source-immutability tests and run the T02 matrix command; expected RED is missing stage/result behavior.
 - [ ] Implement prepare as run/attempt initialization only and inventory as the sole producer of source/discovery records.
@@ -823,7 +833,14 @@ and the T08-owned post-ranking `window_judgments.jsonl` projection; test
 
 **Interfaces:** Consumes ranked candidates and one policy-authorized local
 reviewer-input file passed only to `evaluate` as
-`--review-input tests/gate0/fixtures/golden/judgments.json`. The file is a
+`--review-input tests/gate0/fixtures/golden/judgments.json`. The exact stage
+invocation is `python -m gate0.cli evaluate --run <run-dir> --config
+config/gate0/default.json --input-root <input-root> --output-root <output-root>
+--run-id <id> --review-input <path>`. `--review-input` is required exactly
+once and must be an existing regular local file beneath the authorized
+review-input root; missing, repeated, outside-root, unreadable, wrong-digest,
+extra-option, gold/label, or output-root paths are exit 30 and policy denial is
+exit 20. The file is a
 test-owned `ReviewerInputEnvelope{schema_version: str, input_digest: str,
 blind_mapping_digest: str, rows: tuple[ReviewerJudgmentInput, ...]}`. The
 envelope digest is SHA-256 over canonical ordered JSON bytes of the envelope
@@ -846,7 +863,13 @@ explicit numerator/denominator/population IDs. `evaluate` returns
 returning `StageResult[ReportPayload]` with
 `output_artifact_refs=(metrics.json, gate_decision.md)` and no new logical
 record type. It writes only the declared `gate_decision.md` artifact under the
-declared precedence.
+declared precedence. T08 owns `metrics.json`; the `report` substage is the sole
+publisher of `gate_decision.md` and is not a new architecture stage. The named
+Gate-0 study owner is the gate authority recorded in `run_manifest.json`.
+Report consumes the metrics digest, run validity/status projection,
+two-reviewer judgment digest, policy/preflight status, and repeat comparison
+status. Reviewers, rankers, policy, and repeat never publish or mutate this
+file; only the four declared decision values are permitted.
 
 - [ ] Write the executable reviewer-input, blinding, two-reviewer, exact-token-cardinality, duplicate-key, unknown-token, wrong-digest, reviewer-visible-leakage, absent-query, six-family, paired-population, leakage, and precedence tests only in `tests/gate0/unit/test_metrics_decision.py`; author their valid/negative input cases in the exact JSON layout of `tests/gate0/fixtures/golden/judgments.json`; run the T08 command and expect RED.
 - [ ] Implement only the specified metric formulas and mark unsupported runtime diagnostics `NOT_OBSERVED`.

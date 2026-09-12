@@ -39,6 +39,26 @@
 | implementer-ambiguity | fresh implementation-agent ambiguity | PLANNED |
 | docs-closeout | documentation/read-order/closeout consistency | PLANNED |
 
+## Dispatch limitation
+
+Twelve child dispatch attempts were made concurrently with explicit
+`gpt-5.6-luna` / `medium` settings and isolated project-worktree targets. The
+harness rejected each with `create_thread received invalid arguments`, including
+a minimal explicitly pinned request. Under the repository rule not to spawn a
+child when both model and reasoning cannot be explicitly pinned, no child was
+spawned. The planned lanes remain `BLOCKED_HARNESS_UNAVAILABLE`; no unpinned or
+non-isolated substitute was used. Existing Issue #7 lane memos are retained as
+historical evidence and are not counted as Issue #8 certification.
+
 ## Integration and certification
 
-No canonical remediation has been performed yet. Issue #7 findings are historical evidence only. Certification lanes will be added after remediation with exact base/head SHAs and dispositions.
+Canonical remediation was integrated as documentation-only changes to the
+v1.1.1 overlay, plan, index, and Issue #8 audit. Static checks passed:
+`git diff --check` and `bash scripts/verify-workspace.sh`. No Gate-0 runtime
+verifier/test tree exists or was created; runtime checks remain `NOT_OBSERVED`.
+
+The three fresh certification lanes could not be spawned for the same explicit
+Luna Medium harness rejection. Certification is `NOT_OBSERVED`; no READY
+claim is made. Issue #8 disposition is `GATE0_V1_1_1_ERRATUM_AND_PLAN_NEEDS_WORK`
+due only to the mandatory certification evidence being unavailable in this
+harness, with the documentation remediation preserved.
