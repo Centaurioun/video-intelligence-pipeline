@@ -35,6 +35,7 @@ The current architecture/specification handoff is:
 - `docs/audits/POST_ASTRA_SIX_CYCLE_REFINEMENT.md`
 - `docs/implementation-spec-v1.1.md`
 - `docs/audits/GATE0_SPEC_NORMALIZATION_REVIEW.md`
+- `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
 - `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
 
 The repository still does **not** contain an approved production pipeline,
@@ -60,6 +61,10 @@ questions.
 - Codex/subagent process orchestration is governed by
   `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`; it is repository workflow, not
   product/runtime orchestration.
+- Every repo-working main-agent turn begins and ends with the safe canonical
+  local-`main`/`origin/main` synchronization defined in
+  `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`. Subagent lane branches remain
+  local by default and become remotely durable through verified main integration.
 
 ## Next gate
 
