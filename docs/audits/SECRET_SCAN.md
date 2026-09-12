@@ -11,8 +11,9 @@ deliberately excluded; the local environment file was not opened or copied.
 
 Patterns covered Google, AWS, GitHub, OpenAI-style, TwelveLabs, Slack, and
 private-key markers. The scan returned **no matches**. A final equivalent scan
-of the staged index is required immediately before commit/push and is reported
-by `scripts/verify-workspace.sh`.
+of the staged index also returned **no matches** before the normal push, and
+`scripts/verify-workspace.sh --require-pushed` passed the same check after the
+remote branch was created.
 
 ## Boundary decisions
 
