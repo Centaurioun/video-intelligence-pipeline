@@ -264,7 +264,9 @@ config_digest: str, policy_decision_id: str|None, output_root: Path}` from
 fields required there; and `ArtifactRef` is `{artifact_id: str,
 payload_digest: str, artifact_type: str}` from `contracts/types.py`.
 `RevisionRef` is `{revision_id: str, content_id: str, locator: str,
-selected_stream_index: int}` from `contracts/types.py`. `DecodedFrame` is
+selected_stream_index: int, selection_source: Literal["config","unique_probe"]}`
+from `contracts/types.py`; the config's nullable stream index is resolved to
+this non-null record before the inventory payload is emitted. `DecodedFrame` is
 `{raw_pts_ticks: int, time_base_num: int, time_base_den: int,
 decoder_ordinal: int, presentation_order: int, source_frame_id: str,
 pixels: bytes|None, status: str}`. `EmbeddingInput` is either
@@ -342,11 +344,14 @@ threshold denominators above, all five retention keys, local-only/offline
 model policy, and the sandbox attestation invariants. T00 owns this schema,
 the config golden, its validator, and the `--config --digests` check; T01
 imports the validated `ConfigDigest` and does not redefine the config shape.
-When `windows.selected_stream_index` is non-null, T02 must verify that it is
-the sole configured eligible video stream and persist it in `RevisionRef`;
-when it is null, T02 selects the only eligible video stream exposed by the
-pinned probe and fails with `AMBIGUOUS_STREAM` when zero or multiple eligible
-streams exist. No stage may infer or change the selection after T02.
+When `windows.selected_stream_index` is non-null, T02 must verify that it
+belongs to the pinned probe's eligible video-stream set and persist that
+resolved index in `RevisionRef`; when it is null, T02 selects the only
+eligible video stream when the set cardinality is exactly one and fails with
+`AMBIGUOUS_STREAM` for zero or multiple eligible streams. The config value is
+input-only and may be null; `RevisionRef.selected_stream_index` is always a
+resolved `int`, with `selection_source: Literal["config","unique_probe"]`.
+No stage may infer or change the selection after T02.
 
 `StageResult[Payload]` is a closed union, not an open generic. Its permitted
 payloads are `InventoryPayload{source_records: tuple[OccurrenceRevisionRecord,
@@ -373,12 +378,24 @@ aliases, not implementation-defined subsets: `OccurrenceRevisionRecord` maps
 to `occurrence_revision`; `DiscoveryAuthorizationRecord` to
 `discovery_authorization`; `SplitManifestRecord` to `split_manifest`;
 `QueryRecord` to `query`; `GoldEventRecord` to `gold_event`;
-`SampleTargetRecord` to `window_sample`; `RankedCandidateRecord` to
+`SampleTargetRecord` to `sample_target` (serialized as rows in
+`window_sample_manifest.jsonl`); `RankedCandidateRecord` to
 `ranked_candidate`; `MetricRecord` to `metric`; and `WindowJudgmentRecord` to
 `window_judgment`. Each alias has exactly the owning schema's field names,
 types, required/optional/null rules, enum values, and canonical order. The
 alias-to-schema table is part of T01's field-level closure check; Python-only
 fields and silent omission are forbidden.
+
+The canonical `sample_target` row is `{target_id: str, target_offset: str,
+raw_pts: Rational|None, normalized_pts: Rational|None, pts_status: str,
+coverage_status: str, source_frame_id: str|None, decoder_ordinal: int|None,
+presentation_order: int|None, duplicate_reason: str|None, mapping_ref: str}`.
+The plan's flat sampling fields are the exact serialization of these rational
+objects: `target_num/target_den` is `target_offset`,
+`raw_pts_ticks/time_base_num/time_base_den` is `raw_pts`, and
+`normalized_pts_num/normalized_pts_den` is `normalized_pts`; they are not a
+second row schema. The alias table rejects an artifact filename or a
+Python-only record name that is not one of the normative record types.
 
 `run_manifest.json` has the exact top-level shape `{schema_version: str,
 run_id: str, source_revision_ids: tuple[str, ...], config_digest: str,
@@ -406,11 +423,11 @@ blas_thread_control_digest: str}`; `InvocationRecord` is
 `{invocation_id: str, attempt_id: str, requested_model: str|None,
 resolved_model: str|None, processor_digest: str|None, runtime_digest: str,
 provider_status: str, output_ref: ArtifactRef|None}`; `AttemptRecord` is
-`{attempt_id: str, run_id: str, stage: str, input_digest: str,
-config_digest: str, status: str, stage_status: str, exit_code: int,
-idempotency_key: str, started_at: str, ended_at: str|None,
-retry_of: str|None, output_artifact_refs: tuple[ArtifactRef, ...],
-failure_event_ids: tuple[str, ...]}`; and `StageTransitionRecord` is
+`{attempt_id: str, run_id: str, stage: str, idempotency_key: str,
+input_digest: str, config_digest: str, policy_decision_id: str|None,
+started_at: str, ended_at: str|None, exit_code: int, stage_status: str,
+output_artifact_refs: tuple[ArtifactRef, ...], retry_of: str|None,
+failure_refs: tuple[str, ...]}`; and `StageTransitionRecord` is
 `{transition_id: str, run_id: str, attempt_id: str, stage: str,
 from_status: str, to_status: str, input_digest: str, config_digest: str,
 policy_decision_id: str|None, event_time: str,
@@ -419,15 +436,22 @@ config-bound object with `bwrap_path`, `bwrap_version`, `bwrap_digest`,
 `interpreter_path`, `interpreter_version`, `interpreter_digest`,
 `read_only_mounts`, `writable_mounts`, `clearenv`, `net_unshared`,
 `argv_digest`, `mount_policy_digest`, and `child_network_sentinel` fields.
-The legal predecessor table for `advance_stage` is the declared CLI order:
-`NEW→PREPARED→INVENTORIED→SPLIT→LABELED→PREFLIGHTED→EXTRACTED→EMBEDDED→RANKED→EVALUATED→REPORTED`;
-`REPEAT` is read-only from `REPORTED`. A transition is appended only after the
-stage's atomic artifact publication and before the next stage is admitted;
-failed or blocked stages append a terminal transition with the same attempt
-and failure-event IDs. `prepare` calls the same controller with predecessor
-`NEW`; no stage writes transitions directly or skips a predecessor. The
-`idempotency_key` is exactly `run_id+stage+input_digest+config_digest` using
-the canonical joined-byte encoding defined by T09.
+The legal stage predecessor table is the declared CLI order:
+`prepare→inventory→split→label→preflight→extract→embed→rank→evaluate→report`;
+`repeat` is read-only from a reported run. For every stage, the lifecycle
+controller emits `PLANNED→RUNNING`, then exactly one terminal transition
+`RUNNING→SUCCEEDED|PARTIAL|FAILED|BLOCKED|CANCELLED`; the terminal value is
+the normative `stage_status`. `FAILED` maps to exit 10 for quality/resource
+failure, exit 30 for invalid protocol, and exit 40 for operational failure;
+`BLOCKED` maps to exit 20, and `PARTIAL` maps to exit 40. An interrupted stage
+closes as `PARTIAL` with its failure reference and resumes only as a new
+attempt from the last committed successful predecessor; an unchanged
+transient retry uses `retry_of` and the same idempotency inputs. A changed
+input/config/policy starts a new run. Repeating a same-terminal-digest run
+returns the prior output without appending a duplicate transition. No stage
+writes transitions directly or skips a predecessor. The `idempotency_key` is
+exactly `run_id+stage+input_digest+config_digest` using the canonical joined-
+byte encoding defined by T09.
 These records use the status namespaces and digest/FK rules of the named
 schemas; each array is canonically ordered, and T01's field-level closure
 check rejects undeclared fields or alternate nesting.
@@ -667,13 +691,20 @@ and the T08-owned post-ranking `window_judgments.jsonl` projection; test
 
 **Interfaces:** Consumes ranked candidates and one policy-authorized local
 reviewer-input file passed only to `evaluate` as
-`--review-input tests/gate0/fixtures/golden/judgments.json`. Input rows are
-`ReviewerJudgmentInput{assertion_id, query_id, window_id, arm_id, reviewer_id,
-grade, ambiguity, review_status, adjudication_ref, assertion}` and contain no
-rank, score, model, or undeclared arm metadata. T08 validates two-reviewer
-authorization, blinded-field restrictions, and grade/adjudication rules, then
-is the sole producer of the post-ranking `window_judgments.jsonl` records and
-metric records with explicit numerator/denominator/population IDs and a
+`--review-input tests/gate0/fixtures/golden/judgments.json`. The file is a
+test-owned `ReviewerInputEnvelope{schema_version: str, input_digest: str,
+blind_mapping_digest: str, rows: tuple[ReviewerJudgmentInput, ...]}`. Rows are
+`ReviewerJudgmentInput{assertion_id, query_id, window_id, blind_arm_token,
+reviewer_id, grade, ambiguity, review_status, adjudication_ref, assertion}`;
+`blind_arm_token` is an opaque pre-review token and its token-to-arm mapping is
+sealed in the authorized run config and unavailable to reviewer input. The
+reviewer-visible row contains no rank, score, provider, model, or undeclared
+metadata. T08 requires exactly two distinct authorized reviewers per
+`(query_id, window_id, blind_arm_token)`, rejects duplicate keys, requires
+grade/adjudication consistency, verifies the envelope and mapping digests, and
+joins only on the typed query/window/token key. It then is the sole producer
+of the post-ranking `window_judgments.jsonl` records and metric records with
+explicit numerator/denominator/population IDs and a
 `gate_decision.md` projection under the declared precedence.
 
 - [ ] Write reviewer-input, blinding, two-reviewer, cardinality, absent-query, six-family, paired-population, leakage, and precedence tests; run the T08 command and expect RED.
