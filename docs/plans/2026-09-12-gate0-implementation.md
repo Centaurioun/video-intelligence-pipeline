@@ -60,7 +60,7 @@ Create production code only in `src/gate0/` and tests only in `tests/gate0/` aft
 | ranking/evaluation | `src/gate0/ranking.py`, `src/gate0/evaluation.py` | exact cosine, total-order ranking, blinded audit, Hit@10 and diagnostics |
 | operations/artifacts | `src/gate0/artifacts.py`, `src/gate0/failure.py`, `src/gate0/repeat.py` | atomic outputs, immutable attempts, target conservation, retry, invalidation, rollback, repeatability |
 | configuration | `config/gate0/default.json`, `requirements/gate0.lock` | one canonical control input and one exact dependency lock; no secret values |
-| synthetic fixtures | `tests/gate0/fixtures/`, `tests/gate0/oracles/` | checked-in tiny fixture catalog and deterministic fake seams; one media-backed smoke fixture |
+| synthetic fixtures | `tests/gate0/fixtures/` | checked-in tiny fixture catalog, golden oracles, deterministic fake seams, and one media-backed smoke fixture; `tests/gate0/oracles/` is forbidden and is not a second oracle hierarchy |
 | integration tests | `tests/gate0/` | stage order, schemas, policy, temporal behavior, ranking, failure, no-egress, repeatability, verifier |
 | documentation/verifier | `docs/gate0/`, `scripts/verify-gate0.py`, `scripts/verify-workspace.sh` | implementation contract receipts and static/security checks; no runtime claim without execution evidence |
 
@@ -316,6 +316,65 @@ space/representation fields plus the two status fields; failed records omit
 never create extra runtime files. A static symbol-closure check must fail if a
 task card names a cross-task symbol absent from this table or these definitions.
 
+#### Closed control-input and stage-handoff contracts
+
+`schemas/gate0/config.json` is a T00-owned, non-result control schema. It is
+validated before any stage starts, is not counted among the 13 published run
+artifacts, and is the only permitted shape for `config/gate0/default.json`.
+Unknown fields are rejected; arrays are canonical ordered arrays; digests are
+lowercase 64-character SHA-256 strings. The complete nested shape is:
+
+| Object | Required fields and types |
+|---|---|
+| `corpus` | `source_root: str`, `source_manifest_digest: str`, `relation_policy: Literal["component_frozen"]`, `evaluation_query_count: int=24`, `development_query_count: int=8` |
+| `windows` | `duration_seconds: int=4`, `half_open: Literal[true]`, `final_window_policy: Literal["omit_incomplete"]`, `selected_stream_policy: Literal["configured_single_video_stream"]` |
+| `sampling` | `target_fps_num: int=2`, `target_fps_den: int=1`, `target_ticks: tuple[int, ...]=(0,1,2,3,4,5,6,7)`, `origin_policy: Literal["selected_stream_origin"]` |
+| `thresholds` | `semantic_hit_at_10_num: int=20`, `semantic_hit_at_10_den: int=24`, `paired_lift_num: int=5`, `paired_lift_den: int=24`, `family_hit_at_10_num: int=3`, `family_hit_at_10_den: int=6` |
+| `model` | `semantic_arm_id: str`, `model_identity: str`, `weights_digest: str|None`, `processor_digest: str`, `space_id: str`, `dimension: int`, `dtype: Literal["float64"]`, `offline_only: Literal[true]`, `provider_model_boundary: Literal["local_only"]` |
+| `runtime` | `python_path: str`, `python_version: Literal["3.11.9"]`, `dependency_lock_path: str`, `ffmpeg_path: str`, `ffprobe_path: str`, `blas_thread_count: int`, `cache_policy: Literal["cleared_between_replays"]` |
+| `policy` | `reviewer_ids: tuple[str, ...]`, `policy_authority: str`, `local_only: Literal[true]`, `egress_manifest_digest: str`, `permitted_artifact_types: tuple[str, ...]`, `provider_model_boundary: Literal["local_only"]`, `revalidation: Literal["every_stage_boundary_and_cache_read"]` |
+| `retention` | exactly the five keys `SOURCE_REFERENCE`, `DERIVED_REPLAYABLE`, `DERIVED_RESTRICTED`, `AUDIT_MINIMUM`, `TOMBSTONE`; each value is `{owner: str, authority: str, start_event: str, expiry_event: str, time_zone: str, permitted_readers: tuple[str, ...], post_expiry_fields: tuple[str, ...], cleanup_action: str, rebuildability: Literal["rebuildable","not_rebuildable"]}` |
+| `tie_rules` | `score_order: Literal["descending"]`, `candidate_key: tuple[str, ...]`, `window_start_key: Literal["reduced_rational"]`, `numeric_identity: Literal["float64_row_major"]` |
+| `sandbox` | `bwrap_path: str`, `bwrap_version: str`, `bwrap_digest: str`, `interpreter_path: str`, `interpreter_version: Literal["3.11.9"]`, `interpreter_digest: str`, `read_only_mounts: tuple[str, ...]`, `writable_mounts: tuple[str, ...]`, `clearenv: Literal[true]`, `net_unshared: Literal[true]`, `child_network_sentinel: Literal[true]` |
+
+The schema enforces `len(target_ticks)=8`, the frozen population and
+threshold denominators above, all five retention keys, local-only/offline
+model policy, and the sandbox attestation invariants. T00 owns this schema,
+the config golden, its validator, and the `--config --digests` check; T01
+imports the validated `ConfigDigest` and does not redefine the config shape.
+
+`StageResult[Payload]` is a closed union, not an open generic. Its permitted
+payloads are `InventoryPayload{source_records: tuple[OccurrenceRevisionRecord,
+...], discovery_records: tuple[DiscoveryAuthorizationRecord, ...],
+inventory_digest: str}`, `SplitLabelPayload{split_manifest: SplitManifestRecord,
+query_records: tuple[QueryRecord, ...], gold_records: tuple[GoldEventRecord,
+...], judgment_records: tuple[WindowJudgmentRecord, ...]}`,
+`PreflightPayload{policy_decisions: tuple[PolicyDecision, ...],
+egress_events: tuple[EgressDecision, ...], sandbox_attestation:
+SandboxAttestation, preflight_status: str}`, `SamplePayload{target_rows:
+tuple[SampleTargetRecord, ...], sample_manifest_digest: str, coverage_status:
+str}`, `RepresentationPayload{representation_records:
+tuple[RepresentationRecord, ...], representation_digests: tuple[str, ...]}`,
+`RankingPayload{candidate_rows: tuple[RankedCandidateRecord, ...],
+ranking_status: str}`, `EvaluationPayload{metric_rows: tuple[MetricRecord, ...],
+decision_status: str}`, and `RepeatPayload{replay_projection: ReplayProjection,
+replay_comparison: ReplayComparison}`. Each named record mirrors one owning
+artifact schema field-for-field with no alternate aliases or implicit omission
+rules; the closure check validates field shapes, generic instantiations, and
+schema ownership.
+
+`run_manifest.json` has the exact top-level shape `{schema_version: str,
+run_id: str, source_revision_ids: tuple[str, ...], config_digest: str,
+dependency_lock_digest: str, policy_decision_ids: tuple[str, ...],
+thresholds: Thresholds, runtime: RuntimeIdentity, sandbox:
+SandboxAttestation, invocations: tuple[InvocationRecord, ...],
+stage_transitions: tuple[StageTransitionRecord, ...], attempts:
+tuple[AttemptRecord, ...], artifact_envelopes: tuple[ArtifactEnvelope, ...],
+representations: tuple[RepresentationRecord, ...], status: str,
+stop_reason: str|None}`. These closed records are serialized only by the
+`run_manifest.json` schema; T09 owns attempt/transition updates and T10 owns
+replay reads. Required rows remain present with explicit status on failure.
+
 T04's launcher is literal and uses the supported host runtime
 `/usr/bin/python3.11` (the file must report Python 3.11.9 during preflight):
 `/usr/bin/bwrap --die-with-parent --unshare-net --clearenv --ro-bind
@@ -391,6 +450,9 @@ Each entry points to one exact file in `schemas/gate0/`: `source_manifest.json`,
 Cross-file joins, cardinalities, digest scopes, and status namespaces are
 custom checks in `src/gate0/contracts/validator.py` and are invoked by
 `scripts/verify-gate0.py`; JSON Schema alone is not treated as sufficient.
+`schemas/gate0/config.json` is the separate T00-owned control-input schema
+defined above; it is not a registry entry and never counts as a runtime result
+artifact. No `tests/gate0/oracles/` directory or other oracle root is allowed.
 
 The run layout is `<output-root>/<run-id>/` containing only the 13 result files
 listed above after atomic publication. Temporary files live under an ignored
@@ -411,14 +473,16 @@ the verifier expects the six v1.1 fixture IDs plus this seventh test-only case.
 
 ### T00 — approved workspace and configuration contract
 
-**Files:** Create `src/gate0/config.py`, `config/gate0/default.json`, and
-`requirements/gate0.lock`; test `tests/gate0/unit/test_config.py`; fixture
+**Files:** Create `src/gate0/config.py`, `config/gate0/default.json`,
+`schemas/gate0/config.json`, and `requirements/gate0.lock`; test
+`tests/gate0/unit/test_config.py`; fixture
 `tests/gate0/fixtures/golden/config.json`.
 
-**Interfaces:** Consumes the approved config path and lock bytes; produces
-`ConfigDigest` for T01/T04/T10 and exit 30 for malformed or mismatched input.
+**Interfaces:** Consumes the approved config path and lock bytes; validates the
+T00-owned `schemas/gate0/config.json`; produces `ConfigDigest` for T01/T04/T10
+and exit 30 for malformed, unknown-field, invariant, or mismatched input.
 
-- [ ] Write the failing config/lock/runtime golden tests and run `python -m pytest tests/gate0/unit/test_config.py -q`; expected RED is missing loader/digest behavior or an assertion failure naming the absent digest.
+- [ ] Write the failing config/lock/runtime golden tests, including unknown nested fields, requiredness, enum/invariant, and `schemas/gate0/config.json` round-trip cases, and run `python -m pytest tests/gate0/unit/test_config.py -q`; expected RED is missing loader/digest behavior or an assertion failure naming the absent digest.
 - [ ] Implement only `load_config` and the immutable config/lock digest shape in the listed files.
 - [ ] Run the same command; expected GREEN is the named valid/invalid cases passing with exit-30 assertions.
 - [ ] Run `python scripts/verify-gate0.py --config --digests`; expected result is a passing static config/digest check, with runtime feasibility still `NOT_OBSERVED`.
@@ -608,7 +672,7 @@ later approved implementation session.
 
 - **Spec coverage:** T00–T11 and the exact schema/fixture/interface annex map every implementation-spec CLI, artifact, authorization, temporal, representation, ranking, evaluation, lifecycle, repeatability, security, fixture, and acceptance obligation. Unsupported runtime facts remain `NOT_OBSERVED`.
 - **Placeholder scan:** the plan was searched for the current writing-plans contract's banned placeholder vocabulary and found no operational placeholder. Approval/future wording is authorization language, not an implementation placeholder.
-- **Type/signature consistency:** the shared typed-boundary table is the single symbol source; task cards consume/produce only those names, the 13 schema registry entries, and the exact matrix paths. The sample-target flat rational fields are the plan’s explicit v1.1 handoff representation and replace any contradictory generic object shorthand for implementation planning.
+- **Type/signature consistency:** the shared typed-boundary table, closed config schema, closed stage-payload union, and run-manifest shape are the single symbol sources; task cards consume/produce only those names, the 13 schema registry entries, the separate T00 config schema, and the exact matrix paths. The closure check validates field-level shapes and generic instantiations. The sample-target flat rational fields are the plan’s explicit v1.1 handoff representation and replace any contradictory generic object shorthand for implementation planning.
 - **Scope rationale:** one plan is retained because stage order, 13-artifact ownership, policy/egress, and replay contracts are cross-cutting; T00–T11 remain independently testable units.
 
 ## 10. Execution Handoff
