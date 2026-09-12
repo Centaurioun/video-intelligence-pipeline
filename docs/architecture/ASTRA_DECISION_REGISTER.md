@@ -5,7 +5,9 @@ production implementation plan or runtime validation record.
 
 **Evidence boundary:** local documents and curated references were inspected at
 repository baseline `803628d4f3ebf4ce89a2b2828c494a211314e019`; current public
-provider documentation is identified separately in the decision package.
+provider documentation is identified separately in the decision package. The
+post-audit six-cycle refinement supersedes factual/current-provider defects and
+clarifies decision D28 without changing the overall architecture verdict.
 
 | ID | Decision | State | Rationale and evidence | Rejected alternatives | Reconsideration trigger | Downstream permission |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -36,6 +38,6 @@ provider documentation is identified separately in the decision package.
 | D25 | OTIO, Premiere, FFmpeg rendering, crop, Reel planner and AI QC are later reversible choices. | `DEFERRED_TO_GATE` | Synthesis §7; editing evidence. | Video2reel/Recurser as core implementation. | Gate-3 evidence and reuse/license review. | No Gate-0 dependencies. |
 | D26 | Gate 0 requires a versioned query/gold/judgment protocol and two human reviewers for a pass claim. | `FROZEN_NOW` | Benchmark critique; reviewer 05. | Top-ten inspection after ranking; pooled labels only. | Exploratory-only status if a second reviewer unavailable. | Later spec must preserve blind evaluation. |
 | D27 | Primary Gate-0 metric is query-macro grade-2 `Hit@10`; no Recall/tIoU/frame claim is gated there. | `FROZEN_NOW` | Reviewer 01/05. | Compound 90/95/±2s v1.0 threshold. | Different accepted primary user decision. | Calculate secondary diagnostics separately. |
-| D28 | Gate-0 numbers are provisional diagnostic gates: 20/24 semantic hits, +5/24 paired baseline lift, and 3/6 per positive family. | `DEFERRED_TO_GATE` | Reviewer 05; no calibration observed. | Production SLA or untested 90%/95% thresholds. | First valid corpus results and owner review. | Use as preregistered experiment criteria only. |
+| D28 | Gate-0 numbers are provisional diagnostic gates: 20/24 semantic hits, +5/24 paired lift over the declared metadata floor, and 3/6 per positive family. | `REVERSIBLE` | Reviewer 05 plus post-audit Cycle 3/4; no calibration or human-productivity baseline is observed. | Production SLA; post-hoc threshold relaxation; treating the metadata floor as a complete manual-search baseline. | A new versioned protocol after a valid Gate-0 result, stronger baseline study, or owner-reviewed calibration evidence. | Freeze these values before a scored run and never change them inside that run; later protocol versions may preregister different values. |
 | D29 | A policy or identity failure invalidates a run; quality and resource failure remain valid negative evidence. | `FROZEN_NOW` | Reviewer 01/05; global critique. | Quietly dropping failed windows or changing arm during run. | None. | Preserve failures and require a new versioned run. |
-| D30 | Final architecture is ready for a later Gate-0 specification draft, while execution remains blocked on local corpus, policy, label owners, and feasible arm selection. | `FROZEN_NOW` | This package; all runtime evidence is `NOT_OBSERVED`. | Calling the project implementation-ready. | These contracts materially fail a later audit. | A separate task may draft the spec; no production build approval. |
+| D30 | Final architecture is ready for a later Gate-0 specification draft, while execution remains blocked on local corpus, policy, label owners, and feasible arm selection. | `FROZEN_NOW` | This package plus post-audit refinement; all runtime evidence is `NOT_OBSERVED`. | Calling the project implementation-ready. | These contracts materially fail a later audit. | A separate task may draft the spec; no production build approval. |
