@@ -29,3 +29,17 @@
 4. Deterministic/static verification.
 5. Three fresh parallel certification lanes from the post-remediation SHA.
 6. Final verification and canonical synchronization.
+
+## Review wave
+
+- frozen review base SHA: `13204e2b1bbca8e284dc148d344bb98f3fc5d3fe`
+- dispatch mechanism: native `collaboration.spawn_agent` (not Codex App `create_thread`)
+- lanes: `discovery-owner`, `envelope-cardinality`, `policy-serialization`, `authority-precedence`, `policy-purpose`, `t08-cli`, `repeat-cli`, `gate-decision`, `verifier-regression`, `scope-regression`, `implementer-ambiguity`, `docs-closeout`
+- all lanes: `CLOSED`; each used an isolated worktree and one unique memo write path. Memos were verified and cherry-picked to `main` as documentation evidence.
+
+## Review union and remediation disposition
+
+- justified P0/P1 findings: stale embedded `discovery_policy_decision` alias prose; T02 publication/owner ambiguity; HASH/PROBE purpose contradiction; review-input root and exit partition ambiguity; missing serialized gate-owner binding; stale repeat changed-identity wording; stale closeout/index authority text.
+- disposition: `INTEGRATED` in one documentation-only pass across the erratum, implementation plan, closeout audit, index, AGENTS.md, SUBAGENT_LANE_PROTOCOL.md, and repository-local `.codex/config.toml`.
+- non-blocking note: scope-regression lane found no scope widening; its unavailable `.agents/` preflight script was recorded as `NOT_OBSERVED` in the lane memo.
+- production/runtime/test/fixture/schema/media/provider work: `NOT_STARTED`.

@@ -1,0 +1,6 @@
+# Repository-local defaults for native multi-agent review lanes.
+# Do not copy this file into the global Codex configuration.
+[agents]
+default_subagent_model = "gpt-5.6-luna"
+default_subagent_reasoning_effort = "medium"
+max_concurrent_threads_per_session = 24

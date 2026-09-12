@@ -41,19 +41,21 @@ artifact, runtime dependency, or implementation file.
 
 ## Parallel review/certification evidence
 
-The required 12 review lanes were attempted concurrently with explicit
-`gpt-5.6-luna` / `medium` settings and isolated project-worktree targets. The
-Codex child harness rejected every dispatch with
-`create_thread received invalid arguments`, including a minimal explicitly
-pinned request. Under `AGENTS.md` and `SUBAGENT_LANE_PROTOCOL.md`, an unpinned
-or non-isolated substitute is prohibited. Consequently no Issue #8 child was
-spawned, no child memo or child verdict is claimed, and the planned lanes are
-recorded as `BLOCKED_HARNESS_UNAVAILABLE` in the durable ledger.
+The dispatch correction was verified with one native `collaboration.spawn_agent`
+canary before the review wave. The canary used an isolated worktree, wrote and
+committed `docs/agent-runs/run-20260912-issue8-dispatch-repair/lanes/canary.md`,
+and reported effective `gpt-5.6-luna` / `medium` settings. The prior Codex App
+`create_thread` failure is retained as historical diagnosis only; it is not the
+current dispatch path.
 
-The required three fresh post-remediation certification lanes were likewise
-not spawned because the same explicit-pinning harness condition remained. This
-is `NOT_OBSERVED`, not a certification pass. The bounded convergence budget
-was not converted into a serial self-review loop.
+All twelve Issue #8 review lanes then ran concurrently from frozen SHA
+`13204e2b1bbca8e284dc148d344bb98f3fc5d3fe` through the native mechanism. Their
+durable memos are preserved under
+`docs/agent-runs/run-20260912-issue8-dispatch-repair/lanes/` and the run ledger
+records each disposition. The union found one P0/P1 plan contradiction and
+several directly dependent authority/CLI/purpose gaps; those are addressed in
+the single documentation remediation below. No production/runtime/test work
+was started.
 
 ## Static verification boundary
 

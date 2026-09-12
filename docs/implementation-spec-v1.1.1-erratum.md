@@ -56,8 +56,8 @@ publication, not as a later repair.
 
 `PolicyUseContext` has the required closed field
 `purpose: Literal["DISCOVER", "HASH", "PROBE", "PROCESS", "CACHE_READ", "PROJECTION_READ"]`.
-The exact operation-to-purpose mapping is identity:
-`DISCOVER→DISCOVER`, `HASH→HASH`, `PROBE→PROBE`, `PROCESS→PROCESS`,
+T02 treats HASH and PROBE as discovery suboperations. The exact mapping is:
+`DISCOVER→DISCOVER`, `HASH→DISCOVER`, `PROBE→DISCOVER`, `PROCESS→PROCESS`,
 `CACHE_READ→CACHE_READ`, and `PROJECTION_READ→PROJECTION_READ`.
 `require_allow` requires the decision purpose to equal both context fields and
 rejects any discovery decision for PROCESS, CACHE_READ, or PROJECTION_READ.
@@ -82,11 +82,14 @@ python -m gate0.cli evaluate --run <run-dir> --config config/gate0/default.json 
 ```
 
 `--review-input` is required exactly once, must be an existing regular local
-file beneath the authorized review-input root, and is the only reviewer-input
-path. Missing, repeated, normalized-outside-root, unreadable, policy-unauthorized,
-wrong-digest, or extra reviewer-input options are exit 30; a denied policy is
-exit 20. The file is never accepted from a run-output directory or gold/label
-path. The same form is used by the T08 plan row and verifier.
+file beneath `config/gate0/default.json.review_input.authorized_root`, and is
+the only reviewer-input path. Structural, missing, repeated,
+normalized-outside-root, unreadable, wrong-digest, or extra reviewer-input
+options are exit 30; after the path is structurally valid, a policy denial is
+exit 20. The authorized root is copied into and digest-bound by the run
+manifest before evaluation. The file is never accepted from a run-output
+directory or gold/label path. The same form is used by the T08 plan row and
+verifier.
 
 Repeat is invoked as:
 
@@ -110,7 +113,10 @@ does not permit new inputs or artifacts.
 T08 owns evaluation and `metrics.json`; the `report` substage is the sole
 publisher of `gate_decision.md` and is not a new architecture stage. The gate
 decision authority is the named Gate-0 study owner recorded in the run
-manifest. Its required inputs are the T08 `metrics.json` digest, run-manifest
+manifest. The authority is `config/gate0/default.json.policy.gate_owner_id`;
+the exact same `gate_owner_id` is copied into `run_manifest.json` and T08
+report validates equality before publication. Its required inputs are the T08
+`metrics.json` digest, run-manifest
 validity/status projection, two-reviewer judgment digest, policy/preflight
 status, and repeat comparison status. The report publisher may only emit the
 four declared decision values and must preserve the v1.1 precedence and

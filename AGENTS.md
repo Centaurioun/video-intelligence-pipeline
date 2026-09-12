@@ -68,14 +68,18 @@
 20. Before a push, run the workspace verifier and secret audit; never use
     force-push to make the repository fit a plan.
 21. Repository-wide subagent model policy: every Codex subagent spawned for this
-    repository MUST be explicitly pinned to `gpt-5.6-luna` with reasoning effort
-    `medium` ("Luna Medium"). Do not spawn Terra, Sol, Astra, or any other model,
-    and do not rely on inherited/default child-agent model selection. This applies
-    to implementers, reviewers, critics, researchers, red-team agents, and any
-    other delegated role. If the current harness cannot explicitly pin both the
-    child model and reasoning effort to Luna Medium, do not spawn that subagent;
-    record the limitation/blocker instead. A direct user instruction in a later
-    task may explicitly override this repository-wide model policy.
+    repository MUST have a **VERIFIED EFFECTIVE** model of `gpt-5.6-luna` with
+    reasoning effort `medium` ("Luna Medium"). Prefer explicit per-spawn
+    `model`/`reasoning_effort` overrides when the exposed native tool supports
+    them; otherwise verify repository-local defaults or supported inheritance
+    metadata before accepting a lane. Do not accept Terra, Sol, Astra, or an
+    unknown effective child model. This applies to implementers, reviewers,
+    critics, researchers, red-team agents, and any other delegated role. The
+    absence of per-call override fields alone is not a blocker when effective
+    Luna Medium is verified by a supported runtime/config/metadata surface. If
+    effective model/reasoning cannot be verified, record the limitation/blocker
+    and do not spawn that child. A direct user instruction in a later task may
+    explicitly override this repository-wide model policy.
 22. For substantial multi-agent work, follow
     `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`. The main agent is the sole
     canonical integrator. Every child uses an isolated branch/worktree lane and

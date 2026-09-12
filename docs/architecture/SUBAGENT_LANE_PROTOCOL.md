@@ -13,7 +13,15 @@ Canonical local/remote synchronization of `main` is governed separately by `MAIN
 
 ## 2. Mandatory model policy
 
-Every child agent is explicitly pinned to `gpt-5.6-luna` with reasoning effort `medium` (Luna Medium), as required by `AGENTS.md`. If the harness cannot explicitly pin both values, do not spawn the child.
+Every child agent must have a **VERIFIED EFFECTIVE** model of
+`gpt-5.6-luna` with reasoning effort `medium` (Luna Medium), as required by
+`AGENTS.md`. Prefer explicit per-spawn overrides when the exposed native
+multi-agent tool supports them. If those fields are unavailable, verify the
+repository-local/default inheritance or runtime metadata instead; the absence
+of per-call override fields is not itself a blocker. Never accept Terra, Sol,
+Astra, or an unknown effective child model/reasoning. If effective Luna Medium
+cannot be verified by a supported surface, stop that lane and record the
+blocker.
 
 ## 3. Run and lane identity
 
