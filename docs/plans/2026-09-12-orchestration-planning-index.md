@@ -3,8 +3,8 @@
 **Status:** navigation/index for planning history  
 **Current preferred branch:** `planning/superpowers-orchestration-v2`  
 **Repository-backed living handoff:** canonical `main` under `docs/project/`; Project-uploaded files are bootstrap/orientation only  
-**Current repository handoff commit after Issue #13 reconciliation:** `main@9a9e18536108ebb4780b71432dbbff36fe0b940c`  
-**Execution status:** Issue #13 terminated `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_NEEDS_WORK`; Pilot 1 remains blocked. The next step is planning a new narrowly bounded CERT-B launcher-evidence closure task; no further implementation is authorized by this index.
+**Fresh canonical main observed during Issue #14 planning:** `main@d1db45ceb300d227793e2e901a0eb98660221bde`  
+**Execution status:** Issue #13 terminated `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_NEEDS_WORK`; Pilot 1 remains blocked. A new narrow launcher-evidence closure plan and exact Codex Goal are prepared, but the Goal is **not activated** and no implementation is authorized by this index.
 
 For current project state, always read canonical `main` first:
 
@@ -33,7 +33,7 @@ The architecture north star remains:
 
 `Gate-0 synthetic COMPLETE -> 2-controller Pilot 1 -> measured disposition -> possible 3–4-controller / broader separately authorized cross-Gate expansion`.
 
-Issue #13 did not change this topology.
+Issue #13 and the new narrow continuation do not change this topology.
 
 ---
 
@@ -84,38 +84,78 @@ Detailed independent reconciliation:
 
 ## C. Current residual scope
 
-The broad Issue #13 R1/R2/R3 closure should not be reopened wholesale.
+The broad Issue #13 R1/R2/R3 closure must not be reopened wholesale.
 
-The remaining bounded CERT-B dependency cone is:
+The remaining bounded CERT-B dependency cone is only:
 
-1. durable RED -> GREEN mutation tests for launcher flag, mount mode/order, environment binding, interpreter invocation, CLI argument shape, and config-digest drift;
-2. an injectable/observable exec seam proving the exact validated final argv reaches exec;
-3. an explicit final observed `argv_digest` / `mount_policy_digest` equality check against the exact transported attestation fields before exec;
+1. durable Amendment-1 regression coverage for launcher flag, mount mode/order, environment binding, interpreter invocation, CLI argument shape, and config-digest drift;
+2. an injectable/observable exec seam proving the exact last-validated final argv reaches exec;
+3. explicit final observed `argv_digest` / `mount_policy_digest` equality against the exact transported attestation fields and config-bound values;
 4. focused + full deterministic verification and fresh certification under a new bounded remediation budget.
 
 Actual Linux `/usr/bin/bwrap` + required Python host execution may remain `NOT_OBSERVED` if unavailable; it is not the current certification blocker.
 
-Because Issue #13 already consumed its one permitted whole-branch remediation generation, this residual work must be a new task/Goal rather than an unrecorded second Issue #13 remediation loop.
+Because Issue #13 already consumed its one permitted whole-branch remediation generation, this residual work is a new bounded task/Goal rather than an unrecorded second Issue #13 remediation loop.
 
-A tracker/Goal number is not yet authoritative. Continuing the existing naming convention would make the next task tentatively Issue #14.
-
----
-
-## D. Current process decision
-
-No new architecture brainstorming is indicated.
-
-The next appropriate method is a compact `superpowers:writing-plans` pass against fresh canonical `main` for the narrow CERT-B residual closure.
-
-That plan should be substantially smaller than Issue #13 and should not manufacture additional parallel lanes where only one launcher/test ownership cone exists.
-
-After user approval, prepare a fresh exact Codex Goal. Do not execute that Goal without explicit current activation.
-
-Pilot 1 remains blocked until a fresh Gate-0 synthetic COMPLETE result is independently reconciled.
+GitHub Issue #14 was queried during planning and was **not found**. The Issue #14 label below is therefore only a prepared Goal/file naming convention, not evidence that a tracker Issue exists.
 
 ---
 
-## E. Durable state ownership
+## D. Prepared narrow continuation
+
+`superpowers:writing-plans` artifact:
+
+- `docs/superpowers/plans/2026-09-13-gate0-launcher-evidence-certification-closure.md`
+- plan creation commit: `2552d20cf651b2b79627ca60db3d9512528ca8c3`
+- plan blob: `350d19de9895534c98a405ee5c694ee643219da4`
+
+Prepared exact Codex Goal:
+
+- `docs/goals/issue-14-close-gate0-launcher-evidence-certification-blockers-goal.md`
+- Goal preparation commit: `7f6041599bd3e974785a61a6fa1fc7e5ce5d5af5`
+- Goal blob: `b10ec2c10e5d87cdf903e34f30f895455a8029c5`
+- status: `PREPARED — DO NOT EXECUTE UNTIL THE USER EXPLICITLY ACTIVATES THIS GOAL`
+
+The plan intentionally uses one serialized implementation writer for B1 -> B3 -> B2 because the work shares one launcher/test ownership cone. It permits concurrency only for fresh review-only certifier lanes after an immutable certification SHA exists.
+
+Evidence-discipline clarification:
+
+- B1 mutation tests that already pass on the current implementation are recorded as baseline characterization/regression GREEN; do not fabricate RED history;
+- every actual behavior change required for B2/B3 must have observed RED -> minimal GREEN -> regression;
+- any unexpected B1 mutation that does not fail closed becomes a real behavior defect and enters `systematic-debugging` + TDD.
+
+No fresh architectural or contract ambiguity was found while writing the plan. No new mechanism, schema, package, provider, runtime, or Gate was introduced.
+
+---
+
+## E. Activation boundary
+
+The prepared Goal is not execution authority by itself.
+
+Execution requires an explicit current user activation instruction. At activation, the executor must freshly fetch canonical `main`; the planning anchor is not a frozen execution base promise.
+
+The Goal authorizes only the narrow B1/B2/B3 dependency cone and one new bounded whole-branch remediation generation followed by one fresh recertification generation.
+
+It does not authorize:
+
+- tracker Issue creation;
+- Pilot 1;
+- real archive/media execution;
+- model downloads;
+- provider/cloud calls;
+- external runtime network egress;
+- package/dependency changes;
+- Gate 1–3 execution;
+- source mutation;
+- real-media editing/render/export;
+- production promotion;
+- destructive cleanup.
+
+Pilot 1 remains blocked until a fresh Gate-0 synthetic `COMPLETE` result is independently reconciled into the repository-backed living handoff.
+
+---
+
+## F. Durable state ownership
 
 Repository protocol remains:
 
@@ -128,7 +168,7 @@ Repository protocol remains:
 
 ---
 
-## F. Empirical / authorization boundaries
+## G. Empirical / authorization boundaries
 
 Do not infer or manufacture:
 
