@@ -79,4 +79,3 @@ closeout disposition.
 - `REMOTE_DURABILITY`: **NOT_OBSERVED in this lane**
 - Controller A milestone candidate: `f772fc41cdeb4ec19ff2a46a0f2362d31b7172e3`
 - Controller B milestone candidate: `94114153d88660e7054cf750ee30090cc3b66397`
-

@@ -72,4 +72,3 @@ Real/protected archive and media behavior, model/provider/cloud behavior,
 actual `/usr/bin/bwrap` + `/usr/bin/python3.11` execution, heavy-process
 contention, archive-scale performance, and production promotion remain
 `NOT_OBSERVED` and are outside this certification.
-
