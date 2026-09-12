@@ -33,7 +33,7 @@
 - CERTIFICATION_BASE_SHA: `808794d549c28cb08e8cd1b127dd45bf97ce1f9c`
 - CERTIFIED_CANDIDATE_SHA: `ce42cdc8e9137963e8941b4fed0c0a5accfacbd7`
 - CLOSEOUT_HEAD_SHA: `fc8320ac0b4bce628627497cf6f9045dfb55fce2`
-- REMOTE_DURABILITY: TBD
+- REMOTE_DURABILITY: `SYNCED` observed after non-force push at `e54f08468f101716151a55d51aa218d46726634c`; final bookkeeping commit requires a fresh equality check.
 - substantive verdict: `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_NEEDS_WORK`
 - Recertification: CERT-A PASS, CERT-B NEEDS_WORK, CERT-C PASS. No further remediation generation permitted.
 - synchronization verdict: TBD
