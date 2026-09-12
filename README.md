@@ -1,6 +1,6 @@
 # Video Intelligence Pipeline
 
-> **Architecture and Gate-0 specification review complete — implementation planning is approved; production implementation is not.**
+> **Architecture audit complete — GATE-0 IMPLEMENTATION SPECIFICATION and implementation planning are ready for execution review; production implementation is not approved.**
 
 This project is preparing an evidence-rich, provider-independent foundation for
 finding usable moments in a large video archive. The first approved architecture
@@ -68,7 +68,7 @@ questions.
 
 ## Next gate
 
-The next authorized task is **GATE-0 IMPLEMENTATION PLANNING** using the approved
+The current planning artifact is **GATE-0 IMPLEMENTATION PLANNING** using the approved
 `docs/implementation-spec-v1.1.md` and the Superpowers `writing-plans` workflow.
 The planning task may produce an executable task breakdown, dependencies, test-
 first sequence, file/module ownership, verification checkpoints, and bounded
