@@ -212,9 +212,9 @@ post-FRT3 state has no completed independent final red-team verdict.
 | Check | Evidence state |
 |---|---|
 | `python3 .agents/skills/video-intel-orchestrator/scripts/preflight.py --json` | PASS at start and before final sync; repository markers and verifier present. |
-| `git fetch --prune origin` and ancestry comparison | PASS; final local/remote equality observed at `10299c7f37474c5960efcab56ddb8af7d947eb80`. |
+| `git fetch --prune origin` and ancestry comparison | PASS; final local/remote equality observed at `b78ff3c591e7922c171a51a8f1e7ff7540103c62`. |
 | Current writing-plans conformance scan | PASS for the normalized plan structure; runtime execution evidence remains `NOT_OBSERVED`. |
-| Lane/memo/ledger integrity | PARTIALLY_VERIFIED; final delegated lane parked without a memo, explicitly recorded. |
+| Lane/memo/ledger integrity | PASS for the bounded parallel lanes and certifier; the earlier pre-override parked lane remains explicitly historical evidence. |
 | `bash scripts/verify-workspace.sh --require-pushed` and secret audit | PASS; no tracked production implementation or credential matches. |
 | Runtime/media/provider/model checks | NOT_OBSERVED and prohibited. |
 
@@ -227,7 +227,7 @@ post-FRT3 state has no completed independent final red-team verdict.
 Reason: the bounded final parallel convergence sequence retained material
 P1/P2 blockers after its permitted review rounds were exhausted. This verdict
 authorizes no implementation or runtime execution. Final repository state:
-`SYNCED` at `4577375dd0bbe6f7c9c368ceb84029884dab4d33`.
+`SYNCED` at `b78ff3c591e7922c171a51a8f1e7ff7540103c62`.
 
 ## Bounded parallel convergence disposition
 
