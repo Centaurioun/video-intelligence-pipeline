@@ -31,4 +31,10 @@
 | recert-b | `recertifiers/recert-b.md` | CLOSED / PASS |
 | recert-c | `recertifiers/recert-c.md` | CLOSED / PASS |
 
+Memo commits: recert-a `f43f2c9271f331c40895518c43d990687807ec78`, recert-b
+`ba0e09be8f6f5e6f7891458bcbbb664c4836a81f`, recert-c
+`348286d3` (full SHA retained in the lane handoff). All six child lanes are
+`COMPLETED_INACTIVE`; their worktrees remain available as preserved evidence
+until cleanup is separately authorized.
+
 No candidate writer is active. The main agent remains the sole integrator.
