@@ -78,6 +78,6 @@ review/patch loop is authorized or attempted in this run.
 
 Repository synchronization state is reported separately after the end-of-turn
 fetch/push gate. The final documentation receipt commit is
-`8a81cb4` (full SHA recorded by the final verification), and local `main` and
+`6b5cbd56c99772c925b4adf7521a0f3b0064fd0a`, and local `main` and
 `origin/main` were observed equal after a non-force push. Pushed-state
 verification passed. Final repository state: `SYNCED`.
