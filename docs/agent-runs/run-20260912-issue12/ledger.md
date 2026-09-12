@@ -61,4 +61,7 @@
 - T08 lane: INTEGRATED; canonical commits `d6e75eb`, `b859d74`, `0825df2`.
 - T08 review evidence: two bounded remediation rounds fixed gold joins, family cardinality, digest/reviewer handling, and vacuous PASS; final rereview parks malformed mapping/uncertainty protocol gaps for whole-branch disposition.
 - T08: integrated with parked blocker; focused 8 passed, full suite 110 passed, verifier flags `NOT_OBSERVED` on the current verifier.
+- T09 lane: INTEGRATED; canonical commits `faf4101`, `a37516e`, `3fae85c`.
+- T09 review evidence: two bounded remediation rounds fixed retry identity, lifecycle uniqueness, rollback fields/transitions, and tombstone provenance; final rereview PASS.
+- T09: complete (focused 10 passed, full suite 120 passed).
 - T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
