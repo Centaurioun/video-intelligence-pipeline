@@ -1,0 +1,65 @@
+import json
+import subprocess
+import sys
+
+from gate0.repeat import compare_replays, frozen_input_digest, repeat_projection
+
+
+def _run(tmp_path, **changes):
+    run = tmp_path / "run-1"
+    run.mkdir()
+    manifest = {
+        "run_id": "run-1",
+        "status": "SUCCEEDED",
+        "frozen_input_digest": "a" * 64,
+        "source_revision_ids": ["rev-1"],
+        "sample_manifest_digest": "b" * 64,
+        "representation_digests": ["c" * 64],
+        "ranking_digest": "d" * 64,
+        "metrics_digest": "e" * 64,
+        "config_digest": "f" * 64,
+        "ranked_candidates": [{"candidate_id": "cand-1", "score": 1.0}],
+        "runtime": {"python_version": "3.11.9", "timing_ms": 1},
+    }
+    manifest.update(changes)
+    (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return run
+
+
+def test_repeat_projection_ignores_runtime_observations_but_keeps_identity():
+    left = {"candidate_id": "c", "score": 0.5, "runtime": {"timing_ms": 1}}
+    right = {"candidate_id": "c", "score": 0.5, "runtime": {"timing_ms": 99}}
+    assert repeat_projection(left) == repeat_projection(right)
+    assert compare_replays(left, {**right, "candidate_id": "different"}).equal is False
+
+
+def test_frozen_input_digest_is_ordered_and_mode_bound():
+    base = {"source_revision_ids": ["rev"], "sample_manifest_digest": "a" * 64,
+            "representation_digests": ["b" * 64], "ranking_digest": "c" * 64,
+            "metrics_digest": "d" * 64, "config_digest": "e" * 64}
+    assert frozen_input_digest("frozen-index", base) != frozen_input_digest("full-pipeline", base)
+
+
+def test_repeat_cli_rejects_digest_binding_and_wrong_reported_run(tmp_path):
+    run = _run(tmp_path)
+    output_root = tmp_path
+    command = [sys.executable, "-m", "gate0.cli", "repeat", "--run", str(run),
+               "--config", "config/gate0/default.json", "--input-root", str(tmp_path),
+               "--output-root", str(output_root), "--run-id", "run-1", "--mode", "frozen-index",
+               "--predecessor-run-id", "run-1", "--frozen-input-digest", "0" * 64]
+    result = subprocess.run(command, cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
+    assert result.returncode == 20
+
+
+def test_repeat_cli_accepts_fresh_process_replay(tmp_path):
+    run = _run(tmp_path)
+    digest = frozen_input_digest("frozen-index", json.loads((run / "run_manifest.json").read_text()))
+    manifest = json.loads((run / "run_manifest.json").read_text())
+    manifest["frozen_input_digest"] = digest
+    (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    command = [sys.executable, "-m", "gate0.cli", "repeat", "--run", str(run),
+               "--config", "config/gate0/default.json", "--input-root", str(tmp_path),
+               "--output-root", str(tmp_path), "--run-id", "run-1", "--mode", "frozen-index",
+               "--predecessor-run-id", "run-1", "--frozen-input-digest", digest]
+    result = subprocess.run(command, cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr

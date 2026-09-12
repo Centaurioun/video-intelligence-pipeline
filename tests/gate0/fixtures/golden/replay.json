@@ -1,0 +1,9 @@
+{
+  "mode": "frozen-index",
+  "source_revision_ids": ["revision_1"],
+  "sample_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "representation_digests": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+  "ranking_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "metrics_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "config_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+}
