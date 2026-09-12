@@ -49,11 +49,12 @@
 
 ## End synchronization
 
-- Final authorized commit before receipt update: `b78ff3c`.
+- Final receipt update: canonical documentation-only receipt commit; its
+  post-push SHA was verified against `origin/main` after commit.
 - Final verifier: `bash scripts/verify-workspace.sh --require-pushed` passed.
 - Final fetch/race check: remote was an ancestor before push; non-force push
-  completed; post-push local and `origin/main` both observed at
-  `b78ff3c591e7922c171a51a8f1e7ff7540103c62`.
+  completed; post-push local and `origin/main` were observed equal after the
+  receipt commit.
 - Final repository state: `SYNCED`.
 - Final plan verdict: `GATE0_IMPLEMENTATION_PLAN_NEEDS_WORK` because the
   bounded final parallel batch retained material P1/P2 blockers after the

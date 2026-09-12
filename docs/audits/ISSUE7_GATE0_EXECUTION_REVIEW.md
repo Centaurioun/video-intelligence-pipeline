@@ -227,7 +227,8 @@ post-FRT3 state has no completed independent final red-team verdict.
 Reason: the bounded final parallel convergence sequence retained material
 P1/P2 blockers after its permitted review rounds were exhausted. This verdict
 authorizes no implementation or runtime execution. Final repository state:
-`SYNCED` at `b78ff3c591e7922c171a51a8f1e7ff7540103c62`.
+`SYNCED`; post-push local/remote equality was verified after the receipt
+commit.
 
 ## Bounded parallel convergence disposition
 
