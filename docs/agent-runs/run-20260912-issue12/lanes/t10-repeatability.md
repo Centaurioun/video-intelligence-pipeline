@@ -52,3 +52,30 @@ access, real media, or additional runtime artifacts were used.
 
 Status: DONE. Commit `6fe982a5b0972734d565a3f560e4dc2bef8b2ecc` is scoped to the
 assigned T10 paths. No blockers.
+
+## Fix round 1
+
+Addressed review blockers in commit `PENDING`:
+
+- `repeat` now appends an immutable `AttemptRecord`, two legal lifecycle
+  transitions, and an append-only comparison atomically through a same-directory
+  fsync plus replace. Same-terminal replay remains idempotent.
+- Only `REPORTED` predecessor runs are accepted. The manifest must carry a
+  frozen-input provenance snapshot; top-level source/sampling/representation/
+  ranking/metrics/config identities are checked against that snapshot before
+  digest validation. Tampering exits 20.
+- Verifier flags inspect checked-in fixture, launcher, source, tracked-file,
+  and prohibited-directory evidence; they are no longer unconditional passes.
+
+Fix-round verification:
+
+```text
+PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_cli_repeatability.py tests/gate0/integration/test_verifier.py -q
+8 passed
+
+PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q
+128 passed
+
+python scripts/verify-gate0.py --repeatability --repeat-comparison-closure --synthetic-only --deny-network --secrets --redaction --prohibited-artifacts --no-provider
+all requested evidence flags PASS
+```

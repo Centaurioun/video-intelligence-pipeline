@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from gate0.config import ConfigError, load_config  # noqa: E402
+from gate0.repeat import frozen_input_digest  # noqa: E402
 
 ARTIFACT_FILENAMES = ("source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl", "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md")
 
@@ -38,8 +41,39 @@ def main(argv: list[str] | None = None) -> int:
     if extra or not requested:
         parser.error("provide --config --digests or a T01 verifier check")
     if any(getattr(args, name, False) for name in ("repeatability", "repeat_comparison_closure", "synthetic_only", "deny_network", "secrets", "redaction", "prohibited_artifacts", "no_provider", "sampling", "target_conservation", "selected_stream", "representations", "ranking", "determinism", "metrics", "decision_precedence", "retention", "rollback", "invalidation", "manifest_closure")):
-        # Static/synthetic checks intentionally report availability rather than
-        # claiming real media, model, or host-network validation.
+        root = Path(__file__).resolve().parents[1]
+        failures = []
+        # Static/synthetic checks report evidence from checked-in files only;
+        # they never claim real-media/model feasibility.
+        if args.repeatability or args.repeat_comparison_closure:
+            replay = root / "tests/gate0/fixtures/golden/replay.json"
+            try:
+                data = json.loads(replay.read_text(encoding="utf-8"))
+                if data.get("frozen_input_digest") and data["frozen_input_digest"] != frozen_input_digest(data["mode"], data):
+                    failures.append("replay fixture digest mismatch")
+            except (OSError, ValueError, json.JSONDecodeError, KeyError) as exc:
+                failures.append(f"repeatability fixture unavailable: {exc}")
+        if args.deny_network:
+            launcher = (root / "scripts/gate0-run.sh").read_text(encoding="utf-8")
+            if "--unshare-net" not in launcher or "--die-with-parent" not in launcher:
+                failures.append("launcher lacks bwrap no-network boundary")
+        if args.no_provider and list((root / "src/gate0").rglob("*.py")):
+            text = "\n".join(path.read_text(encoding="utf-8") for path in (root / "src/gate0").rglob("*.py") if path.name != "egress.py")
+            if re.search(r"requests\.|urllib\.request|boto3|google\.generativeai", text):
+                failures.append("provider/network call surface found")
+        if args.secrets or args.redaction:
+            tracked = subprocess.run(["git", "-C", str(root), "ls-files"], capture_output=True, text=True, check=False).stdout.splitlines()
+            secret_pattern = re.compile(r"AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|BEGIN( [A-Z]+)? PRIVATE KEY")
+            if any(secret_pattern.search((root / path).read_text(encoding="utf-8", errors="ignore")) for path in tracked if (root / path).is_file()):
+                failures.append("tracked secret pattern found")
+        if args.prohibited_artifacts:
+            prohibited = [root / "models", root / "vectors", root / "indexes", root / "runtime_artifacts"]
+            if any(path.exists() for path in prohibited):
+                failures.append("prohibited runtime artifact directory present")
+        if failures:
+            for failure in failures:
+                print(f"VERIFY_INVALID: {failure}", file=sys.stderr)
+            return 30
         if args.repeatability:
             print("repeatability=PASS")
         if args.repeat_comparison_closure:

@@ -71,5 +71,15 @@ def frozen_input_digest(mode: str, manifest: Mapping[str, Any]) -> str:
     """Digest the exact ordered frozen-input object required by T10."""
     if mode not in {"frozen-index", "full-pipeline"}:
         raise ValueError("mode must be frozen-index or full-pipeline")
-    frozen = {"mode": mode, "source_revision_ids": manifest.get("source_revision_ids", []), "sample_manifest_digest": manifest.get("sample_manifest_digest", ""), "representation_digests": manifest.get("representation_digests", []), "ranking_digest": manifest.get("ranking_digest", ""), "metrics_digest": manifest.get("metrics_digest", ""), "config_digest": manifest.get("config_digest", "")}
+    supplied = manifest.get("frozen_input")
+    if supplied is not None:
+        if not isinstance(supplied, Mapping) or supplied.get("mode", mode) != mode:
+            raise ValueError("frozen input provenance mode mismatch")
+        frozen = dict(supplied)
+    else:
+        frozen = {"source_revision_ids": manifest.get("source_revision_ids", []), "sample_manifest_digest": manifest.get("sample_manifest_digest", ""), "representation_digests": manifest.get("representation_digests", []), "ranking_digest": manifest.get("ranking_digest", ""), "metrics_digest": manifest.get("metrics_digest", ""), "config_digest": manifest.get("config_digest", "")}
+        frozen["mode"] = mode
+    required = {"mode", "source_revision_ids", "sample_manifest_digest", "representation_digests", "ranking_digest", "metrics_digest", "config_digest"}
+    if set(frozen) != required:
+        raise ValueError("frozen input provenance fields mismatch")
     return digest_bytes(canonical_bytes(frozen))

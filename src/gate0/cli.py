@@ -3,11 +3,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 from gate0.repeat import frozen_input_digest
 from gate0.identity import opaque_id
+from gate0.failure import AttemptRecord
+from gate0.stages.lifecycle import advance_stage
 
 
 def _repeat_parser() -> argparse.ArgumentParser:
@@ -44,7 +48,13 @@ def _repeat(argv: list[str]) -> int:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return 20
-    if manifest.get("run_id") != args.predecessor_run_id or manifest.get("status") not in {"REPORTED", "SUCCEEDED"}:
+    if manifest.get("run_id") != args.predecessor_run_id or manifest.get("status") != "REPORTED":
+        return 20
+    frozen = manifest.get("frozen_input")
+    if not isinstance(frozen, dict) or any(manifest.get(key) != frozen.get(key) for key in
+                                           ("source_revision_ids", "sample_manifest_digest",
+                                            "representation_digests", "ranking_digest",
+                                            "metrics_digest", "config_digest")):
         return 20
     try:
         expected = frozen_input_digest(args.mode, manifest)
@@ -71,10 +81,31 @@ def _repeat(argv: list[str]) -> int:
         "metrics_digest": manifest.get("metrics_digest", "0" * 64),
         "created_at": "1970-01-01T00:00:00Z", "first_difference": None,
     }
+    config_digest = manifest.get("config_digest")
+    target_set_digest = manifest.get("sample_manifest_digest")
+    tool_environment_digest = manifest.get("runtime", {}).get("tool_environment_digest", "0" * 64)
+    if not all(isinstance(value, str) and len(value) == 64 for value in (config_digest, target_set_digest, tool_environment_digest)):
+        return 20
+    attempt = AttemptRecord.create(args.run_id, "repeat", digest, config_digest, tool_environment_digest,
+                                   target_set_digest, attempt_id=comparison["attempt_id"], stage_status="SUCCEEDED", exit_code=0)
+    try:
+        running = advance_stage(args.run_id, attempt.attempt_id, "repeat", "PLANNED", "RUNNING", digest, config_digest)
+        terminal = advance_stage(args.run_id, attempt.attempt_id, "repeat", "RUNNING", "SUCCEEDED", digest, config_digest)
+    except ValueError:
+        return 20
+    manifest["attempts"] = [*manifest.get("attempts", []), attempt.to_dict()]
+    manifest["stage_transitions"] = [*manifest.get("stage_transitions", []), running.to_dict(), terminal.to_dict()]
     manifest["repeat_comparisons"] = [*comparisons, comparison]
     try:
-        manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=run, prefix=".repeat-", suffix=".tmp", delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(json.dumps(manifest, sort_keys=True, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, manifest_path)
     except OSError:
+        if "temporary" in locals():
+            temporary.unlink(missing_ok=True)
         return 40
     print(json.dumps({"command": "repeat", "mode": args.mode, "run_id": args.run_id, "status": "EQUAL", "evidence_state": "MEASURED"}, sort_keys=True))
     return 0
