@@ -31,9 +31,10 @@ class SandboxAttestation:
 
     @classmethod
     def synthetic(cls, digest: str) -> "SandboxAttestation":
+        from gate0.launcher_attestation import expected_argv_digest, expected_mount_policy_digest
         return cls("/usr/bin/bwrap", "synthetic", digest, "/usr/bin/python3.11", "3.11.9",
                    digest, ("REPO_ROOT", "INPUT_ROOT", "/usr", "/lib", "/lib64", "/etc/ld.so.cache"),
-                   ("OUTPUT_ROOT",), True, True, True, digest, digest)
+                   ("OUTPUT_ROOT",), True, True, True, expected_argv_digest(), expected_mount_policy_digest())
 
     @classmethod
     def from_mapping(cls, value: dict[str, Any]) -> "SandboxAttestation":
@@ -41,7 +42,7 @@ class SandboxAttestation:
                     "interpreter_version", "interpreter_digest", "read_only_mounts",
                     "writable_mounts", "clearenv", "net_unshared", "child_network_sentinel",
                     "argv_digest", "mount_policy_digest")
-        if any(key not in value for key in required):
+        if any(key not in value for key in required) or set(value) != set(required):
             raise ValueError("SANDBOX_ATTESTATION")
         return cls(str(value["bwrap_path"]), str(value["bwrap_version"]), str(value["bwrap_digest"]),
                    str(value["interpreter_path"]), str(value["interpreter_version"]),
@@ -124,12 +125,19 @@ def preflight(*, revision_id: str, discovery_decision: PolicyDecision | None,
               now: str = "2026-09-12T12:00:00Z",
               sandbox_expected: dict[str, Any] | None = None,
               sandbox_config: dict[str, Any] | None = None,
+              sandbox_attestation_json: str | None = None,
               sandbox_observer=None, egress_guard=None) -> PreflightResult:
     try:
         discovery_decision = _coerce_decision(discovery_decision)
         processing_decision = _coerce_decision(processing_decision)
     except PolicyDenied:
         return _result("BLOCKED_POLICY", 20, ("POLICY_DENIED",), None, None, sandbox, attempt_id)
+    if sandbox_attestation_json is not None:
+        try:
+            from gate0.launcher_attestation import decode_attestation
+            sandbox = decode_attestation(sandbox_attestation_json)
+        except Exception:
+            return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, None, attempt_id)
     if sandbox_config is not None:
         try:
             observed = sandbox_observer(sandbox_config) if sandbox_observer is not None else observe_sandbox(sandbox_config)[0]

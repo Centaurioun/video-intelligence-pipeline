@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from gate0.config import ConfigError, canonical_json_bytes, load_config
+from gate0.launcher_attestation import expected_argv_digest, expected_mount_policy_digest
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -29,8 +30,8 @@ def test_default_config_emits_stable_digests_and_immutable_profile():
 def test_sandbox_attestation_digest_fields_are_config_bound(tmp_path):
     result = load_config(CONFIG, lock_path=LOCK)
     sandbox = result.config["sandbox"]
-    assert sandbox["argv_digest"] == "0" * 64
-    assert sandbox["mount_policy_digest"] == "0" * 64
+    assert sandbox["argv_digest"] == expected_argv_digest()
+    assert sandbox["mount_policy_digest"] == expected_mount_policy_digest()
 
     data = json.loads(CONFIG.read_text())
     del data["sandbox"]["argv_digest"]

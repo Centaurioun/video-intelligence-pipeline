@@ -10,4 +10,8 @@ STAGE="${1:?stage is required}"
 
 test -x /usr/bin/bwrap || { echo 'SANDBOX_ATTESTATION' >&2; exit 20; }
 test -x /usr/bin/python3.11 || { echo 'SANDBOX_ATTESTATION' >&2; exit 20; }
-exec /usr/bin/bwrap --die-with-parent --unshare-net --clearenv --ro-bind "$REPO_ROOT" "$REPO_ROOT" --ro-bind "$INPUT_ROOT" "$INPUT_ROOT" --bind "$OUTPUT_ROOT" "$OUTPUT_ROOT" --dev /dev --proc /proc --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /lib64 /lib64 --ro-bind /etc/ld.so.cache /etc/ld.so.cache --chdir "$REPO_ROOT" --setenv PATH /usr/bin:/bin --setenv PYTHONNOUSERSITE 1 --setenv GATE0_CHILD_NETWORK_SENTINEL 1 -- /usr/bin/python3.11 -m gate0.cli "$STAGE" --run "$RUN_DIR" --config config/gate0/default.json --input-root "$INPUT_ROOT" --output-root "$OUTPUT_ROOT" --run-id "$RUN_ID"
+# The helper owns the validated argv contract: --die-with-parent --unshare-net
+# --clearenv --ro-bind --bind --dev /dev --proc /proc --setenv PATH /usr/bin:/bin
+# and /usr/bin/python3.11; helper binds GATE0_SANDBOX_ATTESTATION_JSON and PYTHONPATH.
+export PYTHONPATH="$REPO_ROOT/src"
+exec /usr/bin/python3.11 -m gate0.launcher_attestation "$REPO_ROOT" "$INPUT_ROOT" "$OUTPUT_ROOT" "$RUN_ID" "$STAGE" "$RUN_DIR"
