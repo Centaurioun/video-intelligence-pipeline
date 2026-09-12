@@ -18,3 +18,12 @@
 - Scratch correction: removed untracked `TEST_PATCH_MARKER` before handoff.
 - implementation commit: `3b8471991511576b0236ebb9d0bd910c454054b4`
 - status: DONE; candidate requires main-agent review/integration.
+
+
+## Fix round 1 report
+
+- Reviewer findings addressed: post-freeze relation crossing now returns immutable `PostFreezeValidation(valid=False, requires_new_version=True)` without mutating frozen rows/version; typed gold groups require exactly two distinct reviewers per query/revision/interval, reject empty/incomplete sets, and require consistent adjudication metadata for disagreement; `ranking_inputs` now hard-projects only query ID/text/version execution fields and excludes presence/family/split/gold labels.
+- RED observed: new regression tests failed with missing `validate_post_freeze_relations`, incomplete reviewer error, and forbidden `labels_access` projection field.
+- GREEN/regression: exact T03 command passed `8 passed`; unit suite passed `49 passed`; `git diff --check` passed.
+- fix commit: `bba54cf8b34a0d541235d7c0ba696d2be4b72c24`
+- status: DONE_WITH_REVIEW; candidate requires scoped re-review and main-agent disposition.
