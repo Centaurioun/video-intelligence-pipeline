@@ -85,7 +85,7 @@ class SampleTarget:
         }
         if self.raw_pts is not None: out["raw_pts"] = self.raw_pts
         if self.normalized_pts is not None: out["normalized_pts"] = _wire_rational(self.normalized_pts)
-        for key, value in (("selected_frame_id", self.selected_frame_id), ("decoder_ordinal", self.decoder_ordinal), ("presentation_order", self.presentation_order), ("duplicate_reason", self.duplicate_reason), ("mapping_ref", self.mapping_ref)):
+        for key, value in (("selected_frame_id", self.selected_frame_id), ("decoder_ordinal", self.decoder_ordinal), ("presentation_order", self.presentation_order), ("duplicate_reason", self.duplicate_reason), ("mapping_ref", self.mapping_ref), ("stream_index", self.stream_index), ("dts_ticks", self.dts_ticks), ("frame_index", self.frame_index), ("source_frame_identity", self.source_frame_identity)):
             if value is not None: out[key] = value
         return out
 
@@ -93,6 +93,8 @@ class SampleTarget:
 def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, window_count: int = 1, duration: int | float | None = None, origin_pts_ticks: int | None = None, interval_id: str = "interval_0") -> tuple[SampleTarget, ...]:
     sequence = tuple(frames)
     valid = [f for f in sequence if f.raw_pts_ticks is not None and f.time_base_num > 0 and f.time_base_den > 0]
+    time_bases = {(f.time_base_num, f.time_base_den) for f in sequence if f.raw_pts_ticks is not None and f.time_base_num > 0 and f.time_base_den > 0}
+    mixed_time_base = len(time_bases) > 1
     if origin_pts_ticks is None and valid:
         origin_pts_ticks = valid[0].raw_pts_ticks
     origin_pts_ticks = origin_pts_ticks or 0
@@ -117,11 +119,15 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
                     selected = (frame, pts)
                     break
             target_id = f"{revision.revision_id}:{window.index}:{tick}"
+            if mixed_time_base:
+                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "MIXED_TIME_BASE", "FAILED", stream_index=revision.selected_stream_index))
+                continue
             if bad_tie:
                 rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "MISSING_TIE_EVIDENCE", "FAILED", stream_index=revision.selected_stream_index))
                 continue
             if selected is None:
-                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "NO_COVERAGE", "FAILED", stream_index=revision.selected_stream_index))
+                pts_status = "MISSING_PTS" if any(frame.raw_pts_ticks is None for frame in sequence) else "NO_COVERAGE"
+                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, pts_status, "FAILED", stream_index=revision.selected_stream_index))
                 continue
             frame, pts = selected
             duplicate = "REPEATED_SOURCE_FRAME" if sum(1 for x in sequence if x.source_frame_identity == frame.source_frame_identity) > 1 else None

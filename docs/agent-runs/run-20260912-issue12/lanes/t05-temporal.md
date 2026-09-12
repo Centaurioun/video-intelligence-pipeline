@@ -29,3 +29,19 @@ No real media, FFmpeg, archive, model, provider, or network access was used.
 The decoder implementation is synthetic only; real FFmpeg behavior remains
 `NOT_OBSERVED` under the Gate-0 boundary.
 
+## Fix round 1
+
+- Review findings addressed: `SampleTarget.to_dict()` now preserves selected
+  stream, DTS, frame index, and source-frame identity provenance; missing PTS
+  and mixed time bases have distinct named statuses; target conservation and
+  repeated-slot ordering are directly tested; no blank-at-EOF selected-frame
+  fields are serialized.
+- Catalog now records generator/tool version, codec/container or synthetic
+  source, exact time base and PTS sequence, duration, duplicate state, target
+  schedule/outcome, check-in method, and checksum for all seven fixtures.
+- Temporal golden now contains fixture-specific selected/failure oracles.
+- RED: new provenance and mixed-time-base tests failed (`KeyError` and missing
+  `MIXED_TIME_BASE` behavior) before the fix.
+- GREEN: media suite `13 passed`.
+- Regression: unit + integration + media suites `85 passed`; `git diff --check`
+  passed.
