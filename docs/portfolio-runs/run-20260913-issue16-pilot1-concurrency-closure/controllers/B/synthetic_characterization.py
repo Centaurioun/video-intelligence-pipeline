@@ -27,12 +27,23 @@ def _failure_mode() -> str:
 
 def _run_controller(controller_id: str, barrier: threading.Barrier) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
+    errors: list[str] = []
     lock = threading.Lock()
 
     def child(ordinal: int, suffix: str) -> None:
-        if _failure_mode() == "worker" and controller_id == "B" and suffix == "02":
-            raise FixtureFailure("injected worker failure")
-        task_id = f"{controller_id}-B-{suffix}"
+        try:
+            if _failure_mode() == "worker" and controller_id == "B" and suffix == "02":
+                raise FixtureFailure("injected worker failure")
+            task_id = f"{controller_id}-B-{suffix}"
+            barrier.wait(timeout=2.0)
+        except threading.BrokenBarrierError as exc:
+            with lock:
+                errors.append("start barrier failure")
+            return
+        except FixtureFailure as exc:
+            with lock:
+                errors.append(str(exc))
+            return
         start_ns = time.monotonic_ns()
         time.sleep(WORK_SECONDS)
         end_ns = time.monotonic_ns()
@@ -54,14 +65,12 @@ def _run_controller(controller_id: str, barrier: threading.Barrier) -> list[dict
     ]
     for thread in threads:
         thread.start()
-    try:
-        barrier.wait(timeout=2.0)
-    except threading.BrokenBarrierError as exc:
-        raise FixtureFailure("start barrier failure") from exc
     for thread in threads:
         thread.join(timeout=2.0)
         if thread.is_alive():
             raise FixtureFailure("worker join timeout")
+    if errors:
+        raise FixtureFailure("; ".join(sorted(errors)))
     if _failure_mode() == "worker":
         raise FixtureFailure("worker failure")
     if len(records) != len(TASKS):
@@ -86,7 +95,7 @@ def _result(mode: str, controller_ids: tuple[str, ...]) -> dict[str, Any]:
     if _failure_mode() == "barrier":
         barrier = threading.Barrier(99)
     else:
-        barrier = threading.Barrier(len(controller_ids))
+        barrier = threading.Barrier(len(controller_ids) * len(TASKS))
     all_records: list[dict[str, Any]] = []
     errors: list[str] = []
 
