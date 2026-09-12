@@ -64,7 +64,8 @@ class AttemptRecord:
         parts = (run_id, stage, input_digest, config_digest, tool_environment_digest)
         joined = b"".join(len(part.encode("utf-8")).to_bytes(8, "big") + part.encode("utf-8") for part in parts)
         key = digest_bytes(joined)
-        return cls(attempt_id or opaque_id("attempt", key), run_id, stage, key, input_digest, config_digest, tool_environment_digest, target_set_digest, error_class, retry_of, True, stage_status, exit_code)
+        seed = {"key": key, "retry_of": retry_of or "none"}
+        return cls(attempt_id or opaque_id("attempt", seed), run_id, stage, key, input_digest, config_digest, tool_environment_digest, target_set_digest, error_class, retry_of, True, stage_status, exit_code)
 
     def to_dict(self) -> dict[str, Any]:
         return {"attempt_id": self.attempt_id, "run_id": self.run_id, "stage": self.stage, "idempotency_key": self.idempotency_key, "input_digest": self.input_digest, "config_digest": self.config_digest, "policy_decision_id": self.policy_decision_id, "started_at": self.started_at, "ended_at": self.ended_at, "exit_code": self.exit_code, "stage_status": self.stage_status, "output_artifact_refs": list(self.output_artifact_refs), "retry_of": self.retry_of, "failure_refs": list(self.failure_refs), "tool_environment_digest": self.tool_environment_digest}
@@ -84,15 +85,27 @@ class FailureEvent:
     idempotency_key: str | None = None
     membership_digest: str | None = None
     payload_ref: str | None = None
+    trigger: str | None = None
+    quarantine_destination: str | None = None
+    actor: str | None = None
+    errors: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
-        return {"event_id": self.event_id, "event_type": self.event_type, "attempt_id": self.attempt_id, "affected_refs": list(self.affected_refs), "reason": self.reason, "before_status": self.before_status, "after_status": self.after_status, "authority": self.authority, "occurred_at": self.occurred_at, "idempotency_key": self.idempotency_key, "membership_digest": self.membership_digest, "payload_ref": self.payload_ref}
+        return {"event_id": self.event_id, "event_type": self.event_type, "attempt_id": self.attempt_id, "affected_refs": list(self.affected_refs), "reason": self.reason, "before_status": self.before_status, "after_status": self.after_status, "authority": self.authority, "occurred_at": self.occurred_at, "idempotency_key": self.idempotency_key, "membership_digest": self.membership_digest, "payload_ref": self.payload_ref, "trigger": self.trigger, "quarantine_destination": self.quarantine_destination, "actor": self.actor, "errors": list(self.errors)}
 
 
-def invalidation_event(attempt_id: str, affected_refs: list[str] | tuple[str, ...], *, reason: str, authority: str, now: str) -> FailureEvent:
+def invalidation_event(attempt_id: str, affected_refs: list[str] | tuple[str, ...], *, reason: str, authority: str, now: str, trigger: str = "invalidation", quarantine_destination: str = "quarantine", errors: tuple[str, ...] = ()) -> FailureEvent:
     refs = tuple(sorted(affected_refs))
     digest = membership_digest(refs)
-    return FailureEvent(opaque_id("event", {"attempt": attempt_id, "type": "INVALIDATION", "refs": refs}), "INVALIDATION", attempt_id, refs, reason, "AVAILABLE", "QUARANTINED", authority, now, membership_digest=digest)
+    key = digest_bytes((attempt_id + "|INVALIDATION|" + digest).encode())
+    return FailureEvent(opaque_id("event", {"attempt": attempt_id, "type": "INVALIDATION", "refs": refs}), "INVALIDATION", attempt_id, refs, reason, "AVAILABLE", "QUARANTINED", authority, now, idempotency_key=key, membership_digest=digest, trigger=trigger, quarantine_destination=quarantine_destination, actor=authority, errors=tuple(errors))
+
+def rollback_event(attempt_id: str, affected_refs: list[str] | tuple[str, ...], *, before_status: str, after_status: str, trigger: str, actor: str, quarantine_destination: str, now: str, errors: tuple[str, ...] = ()) -> FailureEvent:
+    if before_status == "AVAILABLE":
+        raise ValueError("rollback requires invalidated/quarantined artifact")
+    refs = tuple(sorted(affected_refs)); digest = membership_digest(refs)
+    key = digest_bytes((attempt_id + "|ROLLBACK|" + digest + "|" + before_status + "|" + after_status).encode())
+    return FailureEvent(opaque_id("event", {"attempt": attempt_id, "type": "ROLLBACK", "refs": refs, "before": before_status, "after": after_status}), "ROLLBACK", attempt_id, refs, "ROLLBACK", before_status, after_status, actor, now, idempotency_key=key, membership_digest=digest, trigger=trigger, quarantine_destination=quarantine_destination, actor=actor, errors=tuple(errors))
 
 
 def conserve_targets(planned: int, *, succeeded: int, failed: int, omitted: int, quarantined: int) -> bool:
@@ -125,16 +138,21 @@ class Tombstone:
     deleted_at: str
     rebuildability: str
     searchable: bool = False
+    schema_version: str = "gate0.v1"
+    provenance_ref: str | None = None
+    permitted_fields: tuple[str, ...] = ()
 
     @classmethod
-    def create(cls, artifact_id: str, revision_id: str, parent_refs: tuple[str, ...], *, digest: str, byte_count: int, reason: str, policy_ref: str, run_id: str, attempt_id: str, deleted_at: str, rebuildability: str, raw_media: bytes | None = None, locator: str | None = None) -> "Tombstone":
+    def create(cls, artifact_id: str, revision_id: str, parent_refs: tuple[str, ...], *, digest: str, byte_count: int, reason: str, policy_ref: str, run_id: str, attempt_id: str, deleted_at: str, rebuildability: str, raw_media: bytes | None = None, locator: str | None = None, provenance_ref: str | None = None, permitted_fields: tuple[str, ...] = (), schema_version: str = "gate0.v1") -> "Tombstone":
         validate_digest(digest)
-        if raw_media is not None or locator is not None:
-            raise ValueError("tombstone cannot contain raw media or locator")
+        if raw_media is not None:
+            raise ValueError("tombstone cannot contain raw media")
+        if locator is not None and "locator" not in permitted_fields:
+            raise ValueError("locator is not permitted by retention policy")
         if byte_count < 0 or rebuildability not in {"rebuildable", "not_rebuildable"}:
             raise ValueError("invalid tombstone")
         seed = {"artifact_id": artifact_id, "revision_id": revision_id, "digest": digest, "deleted_at": deleted_at}
-        return cls(opaque_id("tombstone", seed), artifact_id, revision_id, tuple(sorted(parent_refs)), digest, byte_count, reason, policy_ref, run_id, attempt_id, deleted_at, rebuildability)
+        return cls(opaque_id("tombstone", seed), artifact_id, revision_id, tuple(sorted(parent_refs)), digest, byte_count, reason, policy_ref, run_id, attempt_id, deleted_at, rebuildability, False, schema_version, provenance_ref, tuple(sorted(permitted_fields)))
 
     def to_dict(self) -> dict[str, Any]:
-        return {"tombstone_id": self.tombstone_id, "artifact_id": self.artifact_id, "revision_id": self.revision_id, "parent_refs": list(self.parent_refs), "permitted_digest": self.permitted_digest, "byte_count": self.byte_count, "reason": self.reason, "policy_ref": self.policy_ref, "run_id": self.run_id, "attempt_id": self.attempt_id, "deleted_at": self.deleted_at, "rebuildability": self.rebuildability, "searchable": False}
+        return {"tombstone_id": self.tombstone_id, "artifact_id": self.artifact_id, "revision_id": self.revision_id, "parent_refs": list(self.parent_refs), "permitted_digest": self.permitted_digest, "byte_count": self.byte_count, "reason": self.reason, "policy_ref": self.policy_ref, "run_id": self.run_id, "attempt_id": self.attempt_id, "deleted_at": self.deleted_at, "rebuildability": self.rebuildability, "searchable": False, "schema_version": self.schema_version, "provenance_ref": self.provenance_ref, "permitted_fields": list(self.permitted_fields)}

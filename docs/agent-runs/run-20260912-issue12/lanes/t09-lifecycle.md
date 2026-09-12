@@ -45,3 +45,11 @@
 ## Blockers
 
 None for the scoped synthetic unit behavior. Runtime/model/archive/no-egress enforcement remains outside this lane and `NOT_OBSERVED` by repository boundary.
+
+## Fix round 1
+
+- RED: focused collection failed because `rollback_event` and the new lifecycle assertions were not implemented.
+- GREEN: focused suite `6 passed`.
+- Regression: full `tests/gate0` suite `116 passed`; `git diff --check` passed.
+- Review fixes: retry IDs now include `retry_of` while preserving idempotency; `StageLifecycle` rejects duplicate terminal transitions and duplicate IDs; invalidation/rollback events carry trigger, actor, quarantine destination, errors, membership digest, and idempotency key; tombstones carry schema/provenance/policy-permitted fields and reject unauthorized locators/raw media.
+- Fix commit: `1e0c8150ded5408bf60f9501a6f8508e11d595a2` — `gate0: close T09 lifecycle review gaps`.
