@@ -30,7 +30,7 @@
         "attempted_bytes": {"type": "integer", "minimum": 0}, "transmitted_bytes": {"type": "integer", "minimum": 0},
         "payload": {"type": ["object", "array", "string", "number", "boolean", "null"]}
       },
-      "allOf": [{"if": {"required": ["event_type"], "properties": {"event_type": {"const": "EGRESS_BLOCKED"}}}, "then": {"required": ["policy_decision_id", "tool_identity", "destination", "protocol", "attempted_bytes", "transmitted_bytes", "payload"], "properties": {"transmitted_bytes": {"const": 0}, "payload": {"type": "null"}}}}]
+      "allOf": [{"if": {"type": "object", "additionalProperties": false, "required": ["event_type"], "properties": {"event_type": {"const": "EGRESS_BLOCKED"}}}, "then": {"type": "object", "additionalProperties": false, "required": ["policy_decision_id", "tool_identity", "destination", "protocol", "attempted_bytes", "transmitted_bytes", "payload"], "properties": {"transmitted_bytes": {"const": 0}, "payload": {"type": "null"}}}}]
     }
   }
 }
