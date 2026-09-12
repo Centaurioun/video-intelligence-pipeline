@@ -31,9 +31,28 @@ def inventory(*, occurrences: tuple[SourceOccurrence, ...] | list[SourceOccurren
             (staging_path / "policy_decisions.jsonl").write_bytes(policy_bytes)
             (staging_path / "source_manifest.json").write_bytes(source_bytes)
             (staging_path / "discovery_authorizations.jsonl").write_bytes(auth_bytes)
+            existed = output_root.exists()
             output_root.mkdir(parents=True, exist_ok=True)
-            for name in ("policy_decisions.jsonl", "source_manifest.json", "discovery_authorizations.jsonl"):
-                (staging_path / name).replace(output_root / name)
+            names = ("policy_decisions.jsonl", "source_manifest.json", "discovery_authorizations.jsonl")
+            prior = {name: (output_root / name).read_bytes() if (output_root / name).exists() else None for name in names}
+            replaced: list[str] = []
+            try:
+                for name in names:
+                    _replace(staging_path / name, output_root / name)
+                    replaced.append(name)
+            except Exception:
+                for name in replaced:
+                    target = output_root / name
+                    if prior[name] is None:
+                        target.unlink(missing_ok=True)
+                    else:
+                        target.write_bytes(prior[name])
+                if not existed:
+                    try:
+                        output_root.rmdir()
+                    except OSError:
+                        pass
+                raise
     return InventoryResult("SUCCEEDED", 0, attempt_id, (), (), payload)
 
 
@@ -47,3 +66,7 @@ def _atomic_write(path: Path, payload: bytes) -> None:
     temporary = path.with_name(f".{path.name}.tmp")
     temporary.write_bytes(payload)
     temporary.replace(path)
+
+
+def _replace(source: Path, target: Path) -> None:
+    source.replace(target)

@@ -89,6 +89,28 @@ def test_publication_is_all_or_nothing_and_rejects_non_discovery_policy(tmp_path
     assert not output.exists()
 
 
+def test_publication_rolls_back_if_second_replace_fails(tmp_path, monkeypatch):
+    source = tmp_path / "clip.bin"
+    source.write_bytes(b"x")
+    occurrence = SourceOccurrence("occ_1", "rev_1", "content_1", source)
+    probe = ProbeEvidence({"streams": [{"index": 0, "codec_type": "video"}]}, (1, 25))
+    output = tmp_path / "run"
+    from gate0.stages import inventory as stage
+    original = stage._replace
+    calls = {"n": 0}
+
+    def fail_second(source_path, target_path):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise OSError("injected replace failure")
+        return original(source_path, target_path)
+
+    monkeypatch.setattr(stage, "_replace", fail_second)
+    with pytest.raises(OSError, match="injected replace failure"):
+        stage.inventory(occurrences=(occurrence,), probe_by_revision={"rev_1": probe}, authorization=decision(("rev_1",)), output_root=output, selected_stream_index=0, now=NOW)
+    assert not output.exists()
+
+
 def test_require_allow_maps_hash_and_probe_to_discover_and_rejects_discover_for_process():
     discover = decision(("rev_1",))
     context = PolicyUseContext("rev_1", "HASH", "DISCOVER", "source_manifest", "local_only", "SOURCE_REFERENCE", NOW, EGRESS, discover, None)

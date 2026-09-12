@@ -91,3 +91,17 @@ Fix TDD evidence:
 - GREEN: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_inventory_policy.py -q` → `8 passed`.
 - Regression: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q` → `49 passed`.
 - `git diff --check` → clean.
+
+## Fix round 2 report (final bounded round)
+
+Addressed the remaining atomic-publication blocker. Replacements now use an
+injectable `_replace` seam, snapshot prior destination contents, and restore
+all replaced files on any replacement failure; newly created destinations and
+directories are removed when the publication began from an absent state.
+Pre-publication validation and staging remain before the first replacement.
+
+- RED: focused test failed with `AttributeError` because the replacement seam
+  did not yet exist.
+- GREEN: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_inventory_policy.py -q` → `9 passed`.
+- Regression: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q` → `50 passed`.
+- `git diff --check` → clean.
