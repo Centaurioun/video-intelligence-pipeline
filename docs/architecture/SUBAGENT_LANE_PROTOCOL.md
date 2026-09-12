@@ -50,6 +50,44 @@ Every spawn contract declares one of two write modes:
 
 If required work exceeds the assigned write scope, the child records a request/blocker instead of widening its own authority.
 
+### 4.1 Mandatory child branch/worktree preflight
+
+The main agent MUST create or assign the isolated lane from the recorded
+synchronized base SHA and include the exact lane branch/worktree and unique
+write paths in the child prompt. Before reading the task as substantive or
+writing any file, the child MUST record this preflight tuple in its lane memo:
+
+```text
+repository_root=<absolute path>
+worktree_path=<absolute path>
+branch=<branch name or detached-state>
+base_sha=<exact expected base SHA>
+head_sha=<observed starting SHA>
+write_mode=REVIEW_ONLY|CANDIDATE_WRITE
+allowed_write_paths=<comma-separated exact paths>
+```
+
+The child MUST stop with `BLOCKED` and write no task evidence if
+`branch=main`, the worktree is the canonical main worktree, the worktree path
+does not match the assigned lane, or `head_sha` does not equal the expected
+base SHA. The main agent MUST verify this tuple before trusting the handoff.
+For review-only lanes the only permitted substantive write is the unique lane
+memo and explicitly assigned supporting evidence. A child that discovers an
+isolation mismatch MUST be terminated/closed and respawned with a corrected
+lane; it may not repair the mismatch in place or continue on main. This
+preflight is a gate, not a documentation suggestion, and a handoff without it
+is invalid.
+
+The main-agent acceptance check compares both
+`git diff --name-only <base_sha>...<head_sha>` and the lane's untracked-path
+listing against the declared allowed write set, while excluding only
+pre-existing state recorded before spawn. Any unknown tracked or untracked path
+is a hard `PREFLIGHT_BLOCKED`/`REJECTED` condition; it must not be silently
+staged, deleted, or widened. A blocked child is terminal, is never reused, and
+the run ledger preserves its assigned base, observed preflight tuple, mismatch,
+close/terminate result, and any respawn lane ID. If the harness has no explicit
+close operation, record `COMPLETED_INACTIVE` and never reuse the child.
+
 ## 5. Durable lane output
 
 Detailed reasoning, findings, evidence, commands, failed approaches, candidate decisions, and references live in the lane memo or lane-owned files, not in the child-to-main chat response.

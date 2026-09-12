@@ -1,5 +1,24 @@
 # Gate-0 Implementation Plan
 
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task after separate user execution approval. Every task uses checkbox steps and must preserve the repository's Luna Medium, isolated-lane, and main-agent integration rules.
+
+**Goal:** Build only the reviewed Gate-0 local sampled-visual retrieval diagnostic, answering whether one offline text-to-image embedding arm improves grade-2 visual-moment retrieval over the metadata floor on a frozen source-disjoint corpus.
+
+**Architecture:** A local, provider-neutral, stage-ordered CLI publishes exactly 13 persisted result files under one immutable run directory. Typed contracts, explicit authorization/policy boundaries, rational PTS sampling, deterministic local ranking, and sealed attempts make the diagnostic replayable without adding later-gate services or capabilities.
+
+**Tech Stack:** Python 3.11.9; `pytest`; FFmpeg/ffprobe adapter; UTF-8 RFC-8785-style canonical JSON/JSONL; SHA-256; Linux `bwrap --unshare-net --die-with-parent`; exact lockfile `requirements/gate0.lock`; float64 row-major numeric operations with single-thread controls.
+
+**Spec:** `docs/implementation-spec-v1.1.md`; `docs/audits/GATE0_SPEC_NORMALIZATION_REVIEW.md`; `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md`; `docs/architecture/CANONICAL_CONTRACTS.md`; `docs/architecture/ASTRA_DECISION_REGISTER.md`.
+
+## Global Constraints
+
+- Planning-only until a separate explicit user approval; this plan authorizes no code, tests, fixtures, schemas, real media, model downloads, provider calls, cloud egress, or later gates.
+- Gate 0 remains local-only, source-preserving, provider-neutral, and bounded to exactly 13 persisted result files; configuration and test fixtures are not runtime result artifacts.
+- Use `NOT_OBSERVED` for unavailable runtime, corpus, model-feasibility, performance, thermal, decoder, and enforcement evidence; static review is not runtime validation.
+- Keep evidence classes distinct and never convert semantic/model time into frame-accurate cut coordinates; use the declared PTS/time-base domains only.
+- Never commit secrets, credentials, model weights, large media, caches, vector stores, or third-party source changes.
+- Every implementation task is TDD-shaped: failing test, observed RED, minimal implementation, observed GREEN, focused regression/refactor, and scoped commit.
+
 > Status: implementation plan for execution review only. This document does not authorize production implementation, test/fixture creation, real-media processing, model downloads, provider calls, cloud egress, or Gates 1–3.
 
 ## 1. Authority, outcome, and fixed boundary
@@ -83,7 +102,7 @@ RED: unknown/stale/revoked policy, secret, forbidden destination, missing prereq
 
 Depends on T02 and T04. Implement `extract` over fixed four-second half-open windows from the selected stream’s normalized presentation origin. For integer target tick `t` in 0..7, define `target_num=t`, `target_den=2`, `window_start_num=4*i`, and `window_start_den=1` as exact rationals. For a frame with raw PTS `r` and origin PTS `o` in time base `q`, define reduced `normalized_pts_num=(r-o)*time_base_num`, `normalized_pts_den=time_base_den`; then define `relative_num=normalized_pts_num-window_start_num*normalized_pts_den` and `relative_den=normalized_pts_den`. Select iff `target_num*relative_den <= relative_num*target_den` and `relative_num*window_end_den < window_end_num*relative_den`, with `window_end_num=4`, `window_end_den=1`, all by integer cross-multiplication. Never compare a float or a pre-rounded stream tick. Store `target_rational={numerator:t,denominator:2}`, raw PTS, origin PTS, normalized PTS, exact stream time base, normalized origin, required `mapping_ref`, and any derived stream tick only as a diagnostic with an explicit exact conversion status; a non-representable target is compared as a rational and is never rounded for selection. Select the first decoded presentation-order frame satisfying the named predicate; never derive a frame from seconds×FPS. The selected-stream rule is exactly one configured video stream index, or failure when configuration is absent and the probe exposes zero or multiple eligible video streams. Persist raw/normalized PTS, time base, stream, decoder ordinal, presentation order, DTS/frame index when available, source-frame identity, duplicate reason, and named coverage failures. Preserve one auditable row per target and conserve planned = succeeded + failed + omitted + quarantined.
 
-RED: negative/non-monotone/discontinuous/missing/out-of-range PTS, wrong stream, ambiguous time base, incomplete final window, missing mapping reference, and equal-PTS ambiguity produce explicit coverage/failure rows, never silent repair. GREEN: fake decoder oracles produce exact selected PTS/frame outcomes for CFR, VFR, B-frame, malformed, duplicate, equal-PTS, boundary, and rational-time fixtures. The decoder adapter consumes the declared presentation sequence; decoder ordinal is the primary equal-PTS key and bytewise source-frame identity is the secondary key. Aggregate valid frame vectors over target slots; preserve unique-frame occupancy only as a diagnostic. REFACTOR: decoder/PTS seam remains injectable and its ordering authority is single-valued. Check temporal golden tests, target-slot aggregation, selected-stream rule, and target-conservation property tests.
+RED: negative/non-monotone/discontinuous/missing/out-of-range PTS, wrong stream, ambiguous time base, incomplete final window, and missing mapping reference produce explicit coverage/failure rows, never silent repair. Equal PTS is not itself ambiguous: decoder ordinal, then bytewise source-frame identity, must establish the frozen order; missing or invalid tie evidence is the failure. GREEN: fake decoder oracles produce exact selected PTS/frame outcomes for CFR, VFR, B-frame, malformed, duplicate, equal-PTS, boundary, and rational-time fixtures. The decoder adapter consumes the declared presentation sequence. Aggregate valid frame vectors over target slots in ascending target tick order; preserve unique-frame occupancy only as a diagnostic. REFACTOR: decoder/PTS seam remains injectable and its ordering authority is single-valued. Check temporal golden tests, target-slot aggregation, selected-stream rule, and target-conservation property tests.
 
 ### T06 — metadata floor and offline semantic representation
 
@@ -95,7 +114,7 @@ RED: gold/judgment input or provider endpoint appears in arm inputs; zero/non-fi
 
 Depends on T06. Implement `rank` with exact local cosine and no external index. Exclude failed vectors from primary score while retaining status rows. Use the total tuple: finite score descending, bytewise UTF-8 source revision ID, normalized rational window start, bytewise window ID, bytewise unique candidate ID. Collisions are errors; display rounding never orders.
 
-RED: ties, NaN/inf, non-normalized vectors, colliding keys, gold/judgment reads, and unstable ordering fail or remain status rows. GREEN: golden candidate order and score fixtures pass across runs/interpreters. Numeric identity is frozen to float64 inputs/outputs, fixed row-major accumulation order, model evaluation mode, single-thread BLAS/runtime controls, and recorded interpreter/OS/library digests; the canonical tie key stores window start as a reduced integer numerator/denominator pair, never a float. REFACTOR: separate score computation from ordering and artifact publication. Check ranking determinism and no-gold-input tests.
+RED: ties, NaN/inf, non-normalized vectors, colliding keys, gold/judgment reads, and unstable ordering fail or remain status rows. GREEN: golden candidate order and score fixtures pass across fresh processes. Numeric identity is frozen to float64 inputs/outputs, fixed row-major accumulation order, model evaluation mode, single-thread BLAS/runtime controls, and recorded interpreter/OS/library digests; valid slot vectors are pooled serially by ascending target tick before normalization; the canonical tie key stores window start as a reduced integer numerator/denominator pair, never a float. REFACTOR: separate score computation from ordering and artifact publication. Check ranking determinism and no-gold-input tests.
 
 ### T08 — evaluation, report, and decision precedence
 
@@ -113,7 +132,7 @@ RED: changed inputs/config/policy/model/threshold mutate an old run, retry silen
 
 Depends on T09. Implement read-only `repeat` for frozen-index query replay and full-pipeline replay as separate attempts. For every rank-eligible representation, persist required `vector_digest`, canonical float64 vector encoding descriptor, normalization descriptor, and accumulation descriptor in the representation record owned by `run_manifest.json`; failed/zero/non-finite representations have no vector digest and a required status reason. `ranked_candidates.jsonl` carries `representation_id` as the sole join to that representation record; it has no independent digest-reference field and never a vector sidecar. Compare identity-bearing source/window/target mapping, selected PTS/frame, vector hashes/canonical values, candidate identity/order, exact finite scores, failure ledger, and metrics; runtime/host/RSS/timing may differ and missing thermal data is `NOT_OBSERVED`. Any identity mismatch blocks PASS. Add `scripts/verify-gate0.py` and integrate static artifact-count, schema, secret, no-network/provider, prohibited-later-gate, and documentation checks into the workspace verifier without pretending runtime validation.
 
-RED: changed digest or identity mismatch is accepted; GREEN: unchanged synthetic replay passes and changed fixture/config fails. REFACTOR: verifier reports evidence state explicitly. Check repeatability golden tests, CLI integration, and verifier exit behavior.
+RED: changed digest or identity mismatch is accepted, or replay succeeds only because of same-process/cache state; GREEN: unchanged synthetic replay passes in fresh independent processes with the declared cache policy and changed fixture/config fails. REFACTOR: verifier reports evidence state explicitly. Check repeatability golden tests, CLI integration, and verifier exit behavior.
 
 ### T11 — end-to-end synthetic acceptance and handoff
 
@@ -203,3 +222,276 @@ Use one approved implementation branch with small commits by task card: `gate0: 
 ## 7. Plan-to-spec traceability
 
 T00–T01 cover identity, statuses, exactly 13 artifacts, canonical serialization, and schema annex. T02–T04 cover discovery/processing authorization, inventory, policy, split, labels, blinding, frozen inputs, and zero-egress. T05 covers all temporal/VFR/PTS/2-FPS obligations. T06–T08 cover the two declared arms, ranking, metrics, threshold and decision semantics. T09–T10 cover failure, invalidation, rollback, retention, repeatability, and verifier obligations. T11 covers synthetic acceptance and the explicit no-real-archive boundary. No task authorizes later gates.
+
+## 8. Normalized execution-worker task contract
+
+This section is the single execution-worker handoff addendum. It makes the
+existing T00–T11 prose and matrix mechanically actionable without changing
+the approved architecture. The repository-local location
+`docs/plans/2026-09-12-gate0-implementation.md` is an intentional location
+override of the current writing-plans default; no second normative plan exists.
+
+### Shared typed boundaries
+
+The following names are the only cross-task symbols. They are planning
+interfaces, not files created by this review:
+
+| Boundary | Canonical path and exact shape |
+|---|---|
+| Configuration | `src/gate0/config.py`: `load_config(path: Path) -> ConfigDigest`; `ConfigDigest` contains `config: Mapping[str, object]`, `config_digest: str`, `dependency_lock_digest: str`, `python_version: str`. |
+| Artifact publication | `src/gate0/artifacts.py`: `publish(attempt: AttemptContext, artifact: ArtifactEnvelope, payload: bytes) -> PublishedArtifact`; `PublishedArtifact` contains `artifact_id`, `payload_digest`, `path`, `availability_status`. |
+| Stage result | `src/gate0/stages/types.py`: `StageResult[Payload]` contains `stage_status`, `exit_code`, `attempt_id`, `output_artifact_refs`, `failure_refs`, and `payload`. |
+| Policy | `src/gate0/policy.py`: `PolicyDecision` contains `policy_decision_id`, `revision_scope`, `purpose`, `allowed_artifact_types`, `retention_class`, `expires_at`, `decision`, `effective_at_use`; `require_allow(decision: PolicyDecision, revision_id: str, purpose: str) -> None`. |
+| Egress | `src/gate0/egress.py`: `EgressGuard.request(destination: str, protocol: str, attempted_bytes: int) -> EgressDecision`; the decision records `decision`, `attempted_bytes`, `transmitted_bytes`, `event_id`, and no payload. |
+| Decoder | `src/gate0/adapters/decoder.py`: `DecoderAdapter.iter_frames(source: RevisionRef, stream_index: int) -> Iterator[DecodedFrame]`; `DecodedFrame` contains raw PTS, time base, decoder ordinal, presentation order, source-frame identity, and pixels/status. |
+| Embedding | `src/gate0/adapters/embedding.py`: `EmbeddingAdapter.embed(text_or_pixels: EmbeddingInput) -> EmbeddingResult`; `EmbeddingResult` contains finite float64 vector or a named failure/status. |
+| Storage/clock | `src/gate0/adapters/runtime.py`: `ArtifactStore.read(ref: ArtifactRef) -> bytes`, `ArtifactStore.write_atomic(ref: ArtifactRef, payload: bytes) -> None`, `Clock.now() -> str`. |
+| Repeatability | `src/gate0/repeat.py`: `compare_replay(expected: ReplayProjection, observed: ReplayProjection) -> ReplayComparison`; identity-bearing differences are blocking. |
+| CLI | `src/gate0/cli.py` is invoked as `python -m gate0.cli <stage> --run <run_dir> --config config/gate0/default.json --input-root <path> --output-root <path> --run-id <id>`; `scripts/gate0-run.sh` wraps this invocation inside the required bwrap boundary. |
+
+### Exact schema, fixture, and run-layout map
+
+`schemas/gate0/registry.json` is the only schema registry. Its 13 entries map
+one-to-one to `source_manifest.json`, `discovery_authorizations.jsonl`,
+`policy_decisions.jsonl`, `split_manifest.json`, `queries.jsonl`,
+`gold_events.jsonl`, `window_judgments.jsonl`, `window_sample_manifest.jsonl`,
+`run_manifest.json`, `ranked_candidates.jsonl`,
+`runtime_and_failure_ledger.json`, `metrics.json`, and `gate_decision.md`.
+Each entry points to one exact file in `schemas/gate0/`: `source_manifest.json`,
+`discovery_authorizations.json`, `policy_decisions.json`, `split_manifest.json`,
+`queries.json`, `gold_events.json`, `window_judgments.json`,
+`window_sample_manifest.json`, `run_manifest.json`, `ranked_candidates.json`,
+`runtime_and_failure_ledger.json`, `metrics.json`, and `gate_decision.md`.
+Cross-file joins, cardinalities, digest scopes, and status namespaces are
+custom checks in `src/gate0/contracts/validator.py` and are invoked by
+`scripts/verify-gate0.py`; JSON Schema alone is not treated as sufficient.
+
+The run layout is `<output-root>/<run-id>/` containing only the 13 result files
+listed above after atomic publication. Temporary files live under an ignored
+`<run-id>/.tmp/` during a stage and must be removed before success. Stage
+attempts and control events are records in the declared files, not extra
+runtime files. The CLI stage order is exactly `prepare inventory split label
+preflight extract embed rank evaluate report`; `repeat` is a read-only command
+against the frozen run.
+
+The checked-in test-only map is exact: `tests/gate0/fixtures/catalog.json`,
+`tests/gate0/fixtures/README.md`,
+`tests/gate0/fixtures/golden/{config,schemas,inventory,labels,temporal,arms,ranking,metrics,lifecycle,replay}.json`,
+`tests/gate0/fixtures/fakes/{decoder,embedding,filesystem,policy,egress,clock}.py`,
+and `tests/gate0/fixtures/media/gate0-smoke.mp4`. Golden values are authored
+from the specification and checked-in inputs, never generated by the function
+under test. `boundary_end` is the plan's explicit additional endpoint oracle;
+the verifier expects the six v1.1 fixture IDs plus this seventh test-only case.
+
+### T00 — approved workspace and configuration contract
+
+**Files:** Create `src/gate0/config.py`, `config/gate0/default.json`, and
+`requirements/gate0.lock`; test `tests/gate0/unit/test_config.py`; fixture
+`tests/gate0/fixtures/golden/config.json`.
+
+**Interfaces:** Consumes the approved config path and lock bytes; produces
+`ConfigDigest` for T01/T04/T10 and exit 30 for malformed or mismatched input.
+
+- [ ] Write the failing config/lock/runtime golden tests and run `python -m pytest tests/gate0/unit/test_config.py -q`; expected RED is missing loader/digest behavior or an assertion failure naming the absent digest.
+- [ ] Implement only `load_config` and the immutable config/lock digest shape in the listed files.
+- [ ] Run the same command; expected GREEN is the named valid/invalid cases passing with exit-30 assertions.
+- [ ] Run `python scripts/verify-gate0.py --config --digests`; expected result is a passing static config/digest check, with runtime feasibility still `NOT_OBSERVED`.
+- [ ] Commit only the T00 paths with `git commit -m "gate0: define configuration contract"`.
+
+### T01 — canonical IDs, JSON/JSONL, envelopes, and schemas
+
+**Files:** Create `src/gate0/identity.py`, `src/gate0/canonical_json.py`,
+`src/gate0/contracts/{types,validator}.py`, `schemas/gate0/registry.json` and
+the 13 schema files named above; tests `tests/gate0/unit/{test_identity,test_canonical_json,test_schemas}.py` and golden `schemas.json`.
+
+**Interfaces:** Consumes `ConfigDigest`; produces `ArtifactEnvelope`, opaque
+ID/digest helpers, and validator results consumed by every later task.
+
+- [ ] Write valid and negative fixtures for every artifact/record type, including unknown fields, enum/status, FK, digest-scope, and 13-file-count cases; run the T01 pytest command from the matrix and expect RED.
+- [ ] Implement canonical serialization, ID validation, envelope creation, registry loading, and cross-artifact validation in the listed paths.
+- [ ] Rerun the exact T01 pytest command; expected GREEN is byte-identical valid round trips and stable error-path failures.
+- [ ] Run `python scripts/verify-gate0.py --schemas --foreign-keys --artifact-count=13`; expected result is PASS for static checks only.
+- [ ] Commit with `git commit -m "gate0: define artifact contracts"`.
+
+### T02 — source inventory and authorization
+
+**Files:** Create `src/gate0/inventory.py`, `src/gate0/policy.py`,
+`src/gate0/stages/prepare.py`, `src/gate0/stages/inventory.py`; test
+`tests/gate0/integration/test_inventory_policy.py`; golden `inventory.json`.
+
+**Interfaces:** Consumes `ArtifactStore`, `Clock`, local input root, and
+discovery authorization; produces `source_manifest.json`,
+`discovery_authorizations.jsonl`, and a `StageResult[InventoryPayload]`.
+
+- [ ] Write authorization/probe/source-immutability tests and run the T02 matrix command; expected RED is missing stage/result behavior.
+- [ ] Implement prepare as run/attempt initialization only and inventory as the sole producer of source/discovery records.
+- [ ] Rerun the exact T02 command; expected GREEN includes missing/expired authorization denial and deterministic synthetic inventory.
+- [ ] Run `python scripts/verify-gate0.py --inventory --source-immutable`; expected result is PASS for static/synthetic evidence.
+- [ ] Commit with `git commit -m "gate0: add authorized inventory stage"`.
+
+### T03 — relation freeze, split, query, and label protocol
+
+**Files:** Create `src/gate0/split.py`, `src/gate0/labels.py`; test
+`tests/gate0/unit/test_split_labels.py`; golden `labels.json`.
+
+**Interfaces:** Consumes `source_manifest.json`; produces frozen split/query/
+gold/judgment records with exact 32 evaluation plus 8 development cardinality,
+version digests, and no ranking-readable labels.
+
+- [ ] Write leakage, cardinality, blinding, and label-version tests and run the T03 command; expected RED is missing protocol guards.
+- [ ] Implement the frozen relation-component split and typed label joins.
+- [ ] Rerun the exact T03 command; expected GREEN proves counts, family membership, and leakage rejection.
+- [ ] Run `python scripts/verify-gate0.py --split --labels`; expected result is PASS for static/synthetic checks.
+- [ ] Commit with `git commit -m "gate0: freeze splits and labels"`.
+
+### T04 — preflight and policy/egress boundary
+
+**Files:** Create `src/gate0/egress.py`, `src/gate0/stages/preflight.py`, and
+`scripts/gate0-run.sh`; test `tests/gate0/integration/test_preflight_egress.py`;
+golden `policy.json`.
+
+**Interfaces:** Consumes discovery authorization plus revision-bound
+`PolicyDecision`; produces effective policy decisions and `EgressDecision`
+events. Discovery authorization alone never permits processing/cache reads.
+
+- [ ] Write two-authorization, bwrap-unavailable, child-DNS/proxy, zero-byte, secret-surface, and prohibited-artifact tests; run the T04 command and expect RED.
+- [ ] Implement fail-closed preflight and the required bwrap launcher/egress seam.
+- [ ] Rerun the exact T04 command; expected GREEN is synthetic authorized preflight and denial for every named forbidden case.
+- [ ] Run `python scripts/verify-gate0.py --deny-network --no-provider --secrets`; expected result is PASS for static/synthetic checks.
+- [ ] Commit with `git commit -m "gate0: enforce preflight and zero-egress boundary"`.
+
+### T05 — temporal windows and 2-FPS/VFR-safe sampling
+
+**Files:** Create `src/gate0/temporal.py`, `src/gate0/adapters/decoder.py`,
+`src/gate0/stages/extract.py`; tests
+`tests/gate0/media/{test_pts,test_windows,test_sampler,test_ffprobe_adapter}.py`;
+goldens `temporal.json` and `tests/gate0/fixtures/catalog.json`.
+
+**Interfaces:** Consumes `DecoderAdapter` and typed intervals; produces one
+sample-target row per planned tick with exact rational mapping and terminal
+coverage status. Equal PTS is accepted under decoder-ordinal then bytewise
+source-frame identity; only missing/invalid tie evidence is ambiguous.
+
+- [ ] Write CFR/VFR/non-unit-timebase/nonzero-origin/B-frame/equal-PTS/missing-tie/boundary and repeated-slot pooling tests; run `python -m pytest tests/gate0/media -q` and expect RED.
+- [ ] Implement integer cross-multiplication selection, presentation-order authority, ascending target-tick pooling order, and target conservation.
+- [ ] Rerun the exact media command; expected GREEN includes exact equal-PTS selection and explicit missing-tie failure.
+- [ ] Run `python scripts/verify-gate0.py --sampling --target-conservation`; expected result is PASS for synthetic/static checks.
+- [ ] Commit with `git commit -m "gate0: define rational temporal sampling"`.
+
+### T06 — metadata floor and offline semantic representation
+
+**Files:** Create `src/gate0/arms/{metadata,semantic}.py`,
+`src/gate0/adapters/embedding.py`, `src/gate0/stages/embed.py`; test
+`tests/gate0/unit/test_arms.py`; golden `arms.json`.
+
+**Interfaces:** Consumes sample-target rows and `EmbeddingAdapter`; produces
+`RepresentationRecord` with target-tick-ordered serial pooling, float64 vector
+digest metadata, or an explicit non-rankable status.
+
+- [ ] Write normalization, zero/non-finite, tokenization, no-fallback, and pooling-order tests; run the T06 command and expect RED.
+- [ ] Implement the metadata floor and one offline semantic arm with the declared fake seam.
+- [ ] Rerun the exact T06 command; expected GREEN includes vector/status goldens and no provider endpoint.
+- [ ] Run `python scripts/verify-gate0.py --representations --no-provider`; expected result is PASS for static/synthetic checks.
+- [ ] Commit with `git commit -m "gate0: add local representation arms"`.
+
+### T07 — deterministic ranking
+
+**Files:** Create `src/gate0/ranking.py`, `src/gate0/stages/rank.py`; test
+`tests/gate0/unit/test_ranking.py`; golden `ranking.json`.
+
+**Interfaces:** Consumes `RepresentationRecord` and query records but never
+gold/judgment records; produces ranked candidates using the frozen score/tie
+tuple and `representation_id` as the sole representation join.
+
+- [ ] Write tie, collision, NaN/inf, normalization, no-gold-input, and fixed-order numeric tests; run the T07 command and expect RED.
+- [ ] Implement exact local cosine and total ordering with reduced rational window-start keys.
+- [ ] Rerun the exact T07 command; expected GREEN is byte-identical candidate ordering across the oracle runs.
+- [ ] Run `python scripts/verify-gate0.py --ranking --determinism`; expected result is PASS for static/synthetic checks.
+- [ ] Commit with `git commit -m "gate0: make ranking deterministic"`.
+
+### T08 — evaluation, report, and decision precedence
+
+**Files:** Create `src/gate0/evaluation.py`, `src/gate0/stages/{evaluate,report}.py`;
+test `tests/gate0/unit/test_metrics_decision.py`; golden `metrics.json`.
+
+**Interfaces:** Consumes ranked candidates and post-ranking judgments; produces
+metric records with explicit numerator/denominator/population IDs and a
+`gate_decision.md` projection under the declared precedence.
+
+- [ ] Write cardinality, absent-query, six-family, paired-population, leakage, and precedence tests; run the T08 command and expect RED.
+- [ ] Implement only the specified metric formulas and mark unsupported runtime diagnostics `NOT_OBSERVED`.
+- [ ] Rerun the exact T08 command; expected GREEN is exact oracle numerators/denominators and decision states.
+- [ ] Run `python scripts/verify-gate0.py --metrics --decision-precedence`; expected result is PASS for static/synthetic checks.
+- [ ] Commit with `git commit -m "gate0: define evaluation and decisions"`.
+
+### T09 — attempts, retries, invalidation, rollback, retention
+
+**Files:** Create `src/gate0/failure.py`, `src/gate0/repeat.py`,
+`src/gate0/stages/lifecycle.py`; tests
+`tests/gate0/unit/{test_failure_retention,test_rollback}.py`; goldens
+`lifecycle.json` and `policy.json`.
+
+**Interfaces:** Consumes `ArtifactStore`, `Clock`, `PolicyDecision`, and
+`StageResult`; produces sealed attempts/events with exact retry/interruption
+semantics, closed membership digests, and five retention-class transitions.
+
+- [ ] Write unchanged-retry, changed-digest denial, second-failure exit 40, interruption/resume, target-conservation, transition-failure, tombstone/privacy, and provenance tests; run the T09 command and expect RED.
+- [ ] Implement immutable attempts, one unchanged transient retry, idempotent rollback, cleanup-pending blocking, and source preservation.
+- [ ] Rerun the exact T09 command; expected GREEN is sealed ledger equivalence and non-searchable tombstones.
+- [ ] Run `python scripts/verify-gate0.py --retention --rollback --invalidation`; expected result is PASS for static/synthetic checks.
+- [ ] Commit with `git commit -m "gate0: seal lifecycle and rollback semantics"`.
+
+### T10 — repeat and operational verification
+
+**Files:** Modify `src/gate0/repeat.py`, `src/gate0/cli.py`, and
+`scripts/verify-gate0.py`; tests
+`tests/gate0/integration/{test_cli_repeatability,test_verifier}.py`; golden
+`replay.json`.
+
+**Interfaces:** Consumes the frozen run manifest and exact CLI stage contract;
+produces fresh-process frozen-index/full-pipeline replay comparisons and
+verifier evidence states. Missing options use exit 40, illegal predecessors
+exit 20, same terminal digest returns prior output, and changed identity starts
+a new run.
+
+- [ ] Write a table-driven test for every CLI/state/stdout-stderr case plus fresh-process cache policy; run the T10 command and expect RED.
+- [ ] Implement fresh-process replay, immutable/cleared cache policy, vector-digest comparison, and verifier checks.
+- [ ] Rerun the exact T10 command; expected GREEN distinguishes identity equality from allowed host/runtime differences.
+- [ ] Run `python scripts/verify-gate0.py --repeatability --synthetic-only`; expected result is PASS for static/synthetic evidence.
+- [ ] Commit with `git commit -m "gate0: verify replay and CLI contracts"`.
+
+### T11 — end-to-end synthetic acceptance and handoff
+
+**Files:** Create `tests/gate0/integration/test_synthetic_acceptance.py`,
+`docs/gate0/implementation-receipt.md`; modify only the verifier wiring named
+above; golden `catalog.json` and all prior goldens.
+
+**Interfaces:** Consumes all prior stage outputs and fixture catalog; produces
+no new runtime artifact, only the bounded implementation receipt after the
+later approved implementation session.
+
+- [ ] Write the complete no-side-effect synthetic acceptance test and run the T11 command; expected RED is a missing artifact, illegal side effect, or failed projection.
+- [ ] Implement no production behavior in this planning task; the later execution worker integrates only already-approved task outputs.
+- [ ] Rerun the exact T11 command after all later tasks; expected GREEN is all static/synthetic projections passing with exactly 13 outputs.
+- [ ] Run the full matrix command in the T11 row and require `bash scripts/verify-workspace.sh` to pass; runtime claims remain `NOT_OBSERVED`.
+- [ ] Commit the later implementation-session acceptance checkpoint with `git commit -m "gate0: record synthetic acceptance"`.
+
+## 9. Self-Review
+
+- **Spec coverage:** T00–T11 and the exact schema/fixture/interface annex map every implementation-spec CLI, artifact, authorization, temporal, representation, ranking, evaluation, lifecycle, repeatability, security, fixture, and acceptance obligation. Unsupported runtime facts remain `NOT_OBSERVED`.
+- **Placeholder scan:** the plan was searched for the current writing-plans contract's banned placeholder vocabulary and found no operational placeholder. Approval/future wording is authorization language, not an implementation placeholder.
+- **Type/signature consistency:** the shared typed-boundary table is the single symbol source; task cards consume/produce only those names, the 13 schema registry entries, and the exact matrix paths. The sample-target flat rational fields are the plan’s explicit v1.1 handoff representation and replace any contradictory generic object shorthand for implementation planning.
+- **Scope rationale:** one plan is retained because stage order, 13-artifact ownership, policy/egress, and replay contracts are cross-cutting; T00–T11 remain independently testable units.
+
+## 10. Execution Handoff
+
+Plan complete and saved to `docs/plans/2026-09-12-gate0-implementation.md`.
+
+1. **Subagent-driven execution (recommended):** after separate user execution approval, dispatch a fresh Luna Medium isolated lane per task using `superpowers:subagent-driven-development`, with the repository lane preflight and main-agent integration rules.
+2. **Inline execution:** after separate user execution approval, execute task batches using `superpowers:executing-plans`, preserving the exact TDD commands, checkpoints, and no-egress constraints.
+
+Neither option is authorized by this document or Issue #7. A later execution
+task must re-read this plan, verify the approved specification, and obtain
+explicit user approval before creating production code, tests, fixtures,
+schemas, running media, downloading models, contacting providers, or entering
+later gates.
