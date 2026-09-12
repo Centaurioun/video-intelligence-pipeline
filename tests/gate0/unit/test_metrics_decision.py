@@ -94,7 +94,28 @@ def test_typed_ranked_candidate_and_gold_join_controls_hit(tmp_path):
     envelope = load_reviewer_input(_input(tmp_path), authorized_root=tmp_path,
         token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}), expected_mapping_digest=_mapping_digest_for(({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})))
     judgments = reviewer_judgments(envelope, token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}))
-    candidates = [{"query_id":"q0","window_id":"w0","arm_id":"offline-development-arm","rank":1,"revision_id":"rev-1","start":0,"end":1}]
-    gold = [{"query_id":"q0","window_id":"other","revision_id":"rev-1","grade":2,"start":5,"end":6}]
+    candidates = [{"query_id":"q0","window_id":"w0","arm_id":"offline-development-arm","rank":1,"revision_id":"rev-1","start":0,"end":1,"mapping_ref":"map-1","origin":{"numerator":0,"denominator":1},"time_base":{"numerator":1,"denominator":1}}]
+    gold = [{"query_id":"q0","window_id":"other","revision_id":"rev-1","grade":2,"start":5,"end":6,"uncertainty":{"start":0,"end":0}}]
     result = evaluate(_rows(), judgments, ranking_digest="r" * 64, baseline_digest="m" * 64, gold_version_digest="g" * 64, query_version_digest="q" * 64, ranked_candidates=candidates, gold_events=gold)
     assert result.per_query["q0"]["semantic"] == 0
+
+
+def test_missing_mapping_or_uncertainty_evidence_is_invalid(tmp_path):
+    envelope = load_reviewer_input(_input(tmp_path), authorized_root=tmp_path,
+        token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}), expected_mapping_digest=_mapping_digest_for(({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})))
+    judgments = reviewer_judgments(envelope, token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}))
+    candidate = {"query_id":"q0","window_id":"w0","arm_id":"offline-development-arm","rank":1,"revision_id":"rev-1","start":0,"end":1}
+    gold = [{"query_id":"q0","revision_id":"rev-1","grade":2,"start":0,"end":1,"uncertainty":{"start":0,"end":0}}]
+    with pytest.raises(ValueError, match="mapping"):
+        evaluate(_rows(), judgments, ranking_digest="r" * 64, baseline_digest="m" * 64, gold_version_digest="g" * 64, query_version_digest="q" * 64, ranked_candidates=[candidate], gold_events=gold)
+
+
+def test_missing_family_metric_set_is_invalid_protocol(tmp_path):
+    envelope = load_reviewer_input(_input(tmp_path), authorized_root=tmp_path,
+        token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}), expected_mapping_digest=_mapping_digest_for(({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})))
+    judgments = reviewer_judgments(envelope, token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}))
+    result = evaluate(_rows(), judgments, ranking_digest="r" * 64, baseline_digest="m" * 64, gold_version_digest="g" * 64, query_version_digest="q" * 64)
+    incomplete = dict(result.metrics)
+    incomplete.pop("family_hit_at_10.semantic.appearance")
+    from dataclasses import replace
+    assert decide_gate(replace(result, metrics=incomplete), validity="VALID", policy_status="ALLOW", repeat_status="EQUAL") == "INVALID_PROTOCOL"

@@ -16,9 +16,10 @@ class ReportResult:
     reviewers: tuple[str, ...]
 
 REQUIRED_METRICS = {"hit_at_10.metadata", "hit_at_10.semantic", "paired_lift.semantic_minus_metadata"}
+REQUIRED_FAMILY_METRICS = {f"family_hit_at_10.semantic.{family.lower()}" for family in ("APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT")}
 
 def decide_gate(result: EvaluationResult, *, validity: str, policy_status: str, repeat_status: str, thresholds: Mapping[str, int] | None = None) -> str:
-    if not REQUIRED_METRICS.issubset(result.metrics): return "INVALID_PROTOCOL"
+    if not REQUIRED_METRICS.issubset(result.metrics) or not REQUIRED_FAMILY_METRICS.issubset(result.metrics): return "INVALID_PROTOCOL"
     if validity == "INVALID_PROTOCOL": return "INVALID_PROTOCOL"
     if validity == "NOT_RUN" or policy_status in {"BLOCKED", "BLOCKED_PREREQUISITE"}: return "NOT_RUN"
     if repeat_status == "NOT_RUN": return "NOT_RUN"
@@ -26,7 +27,7 @@ def decide_gate(result: EvaluationResult, *, validity: str, policy_status: str, 
     t = thresholds or {"semantic_num": 20, "paired_num": 5, "family_num": 3}
     semantic = result.metrics["hit_at_10.semantic"].numerator >= t["semantic_num"]
     paired = result.metrics["paired_lift.semantic_minus_metadata"].numerator >= t["paired_num"]
-    families = all(metric.numerator >= t["family_num"] for key, metric in result.metrics.items() if key.startswith("family_hit_at_10.semantic."))
+    families = all(result.metrics[key].numerator >= t["family_num"] for key in REQUIRED_FAMILY_METRICS)
     return "PASS" if semantic and paired and families else "FAIL"
 
 def report(result: EvaluationResult, *, run_id: str, authority: str, reviewers: Sequence[str], validity: str, policy_status: str, repeat_status: str, gate_owner_id: str | None = None, run_manifest: Mapping[str, Any] | None = None, policy_decision_id: str | None = None, expected_policy_decision_id: str | None = None, required_metric_ids: Sequence[str] = tuple(REQUIRED_METRICS)) -> ReportResult:

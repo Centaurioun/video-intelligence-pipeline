@@ -47,3 +47,10 @@ Fix-round tests:
 - Focused RED additions covered unresolved status, digest tampering, incomplete family/coverage, and typed candidate/gold mismatch.
 - GREEN: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_metrics_decision.py -q` — `6 passed`.
 - Regression: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit -q` — `73 passed`; `git diff --check` passed.
+
+## Fix round 2 (final bounded round)
+
+- `decide_gate` now requires all four frozen semantic family metric IDs before evaluating thresholds; missing/empty family sets return `INVALID_PROTOCOL` and cannot vacuously pass.
+- Typed candidate/gold matching now requires candidate `mapping_ref`, `origin`, and `time_base` evidence and gold uncertainty bounds; matching expands the gold interval by the declared exact uncertainty before half-open intersection.
+- Added explicit tests for missing family metrics and missing mapping/uncertainty evidence.
+- Focused T08: `8 passed`; unit regression: `75 passed`; `git diff --check` passed.

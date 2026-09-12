@@ -157,10 +157,19 @@ def _metric(metric_id: str, num: int, den: int, pop: str, status: str, validity:
 
 
 def _intersects(candidate: Mapping[str, Any], gold: Mapping[str, Any]) -> bool:
-    if "window_id" in gold and gold["window_id"] == candidate.get("window_id"): return True
+    # A window identity alone is not enough: the sample manifest's typed
+    # mapping evidence is the authority for the technical-to-semantic join.
+    if not candidate.get("mapping_ref") or not candidate.get("origin") or not candidate.get("time_base"):
+        raise ValueError("candidate mapping/origin/time-base evidence is required")
+    if not gold.get("uncertainty") or not isinstance(gold.get("uncertainty"), Mapping):
+        raise ValueError("gold uncertainty evidence is required")
     try:
         c_start, c_end = float(candidate["start"]), float(candidate["end"])
-        g_start, g_end = float(gold["start"]), float(gold["end"])
+        uncertainty = gold["uncertainty"]
+        g_start = float(gold["start"]) - float(uncertainty["start"])
+        g_end = float(gold["end"]) + float(uncertainty["end"])
+        if "window_id" in gold and gold["window_id"] == candidate.get("window_id"):
+            return max(c_start, g_start) < min(c_end, g_end)
         return max(c_start, g_start) < min(c_end, g_end)
     except (KeyError, TypeError, ValueError):
         return False
