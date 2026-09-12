@@ -29,9 +29,9 @@ revalidated by the T11 lane where noted:
 | T05 temporal extraction | seven-fixture temporal oracle checks passed; real decoder/media behavior remains `NOT_OBSERVED` |
 | T06 representation arms | synthetic metadata/semantic seams passed; model feasibility/inference remains `NOT_OBSERVED` |
 | T07 ranking | deterministic synthetic ranking checks passed |
-| T08 evaluation/report | synthetic metrics/decision checks passed; parked protocol concerns remain subject to whole-branch certification |
+| T08 evaluation/report | synthetic metrics/decision checks passed; malformed mapping/origin/time-base/uncertainty evidence now fails closed as protocol-invalid and report metrics are digest/owner bound |
 | T09 lifecycle/rollback | synthetic retry, invalidation, retention, and rollback checks passed |
-| T10 repeatability/CLI/verifier | synthetic repeatability and verifier checks passed; host enforcement remains `NOT_OBSERVED` |
+| T10 repeatability/CLI/verifier | synthetic repeatability and verifier checks passed; partial or malformed comparison maps fail with exit 20; legal non-repeat stages remain explicit `NOT_OBSERVED`; host enforcement remains `NOT_OBSERVED` |
 | T11 acceptance projections | exact seven-entry catalog, six minimum roles, closed 13-artifact inventory, no duplicate policy path, and receipt-boundary checks passed |
 
 The T11 acceptance test is a projection over checked-in contracts and

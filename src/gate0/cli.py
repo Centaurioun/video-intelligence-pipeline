@@ -27,6 +27,13 @@ def _repeat_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _stage_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(add_help=False)
+    for name in ("run", "config", "input-root", "output-root", "run-id"):
+        parser.add_argument(f"--{name}", required=True)
+    return parser
+
+
 def _repeat(argv: list[str]) -> int:
     # argparse accepts repeated options; the exact contract permits each once.
     names = {"--mode", "--predecessor-run-id", "--frozen-input-digest", "--run", "--config", "--input-root", "--output-root", "--run-id"}
@@ -67,8 +74,11 @@ def _repeat(argv: list[str]) -> int:
     if digest != expected or canonical_digest != digest:
         return 20
     comparisons = manifest.get("repeat_comparisons", [])
+    if not isinstance(comparisons, list):
+        return 20
+    comparison_required = {"comparison_id", "attempt_id", "mode", "expected_input_digest", "observed_input_digest", "equal", "evidence_state", "source_revision_ids", "metrics_digest", "created_at", "first_difference"}
     for comparison in comparisons:
-        if not isinstance(comparison, dict):
+        if not isinstance(comparison, dict) or set(comparison) != comparison_required:
             return 20
         if (comparison.get("mode") == args.mode and
                 comparison.get("expected_input_digest") == digest and
@@ -119,8 +129,18 @@ def _repeat(argv: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     values = list(sys.argv[1:] if argv is None else argv)
-    if not values or values[0] != "repeat":
+    legal = ("prepare", "inventory", "split", "label", "preflight", "extract", "embed", "rank", "evaluate", "report", "repeat")
+    if not values or values[0] not in legal:
         return 40
+    if values[0] != "repeat":
+        if any(flag in values[1:] for flag in ("--stage", "--repeat", "--mode")):
+            return 40
+        try:
+            _stage_parser().parse_args(values[1:])
+        except SystemExit:
+            return 40
+        print(json.dumps({"command": values[0], "status": "NOT_OBSERVED", "evidence_state": "NOT_OBSERVED"}, sort_keys=True))
+        return 20
     return _repeat(values[1:])
 
 

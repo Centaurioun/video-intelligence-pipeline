@@ -159,10 +159,19 @@ def _metric(metric_id: str, num: int, den: int, pop: str, status: str, validity:
 def _intersects(candidate: Mapping[str, Any], gold: Mapping[str, Any]) -> bool:
     # A window identity alone is not enough: the sample manifest's typed
     # mapping evidence is the authority for the technical-to-semantic join.
-    if not candidate.get("mapping_ref") or not candidate.get("origin") or not candidate.get("time_base"):
+    if not candidate.get("mapping_ref") or not isinstance(candidate.get("mapping_ref"), str):
         raise ValueError("candidate mapping/origin/time-base evidence is required")
+    for name in ("origin", "time_base"):
+        value = candidate.get(name)
+        if not isinstance(value, Mapping) or set(value) != {"numerator", "denominator"}:
+            raise ValueError(f"candidate {name} evidence is invalid protocol")
+        if not isinstance(value["numerator"], int) or not isinstance(value["denominator"], int) or value["denominator"] <= 0 or (name == "time_base" and value["numerator"] <= 0):
+            raise ValueError(f"candidate {name} evidence is invalid protocol")
     if not gold.get("uncertainty") or not isinstance(gold.get("uncertainty"), Mapping):
         raise ValueError("gold uncertainty evidence is required")
+    uncertainty = gold["uncertainty"]
+    if set(uncertainty) != {"start", "end"} or any(not isinstance(uncertainty[key], (int, float)) or uncertainty[key] < 0 for key in ("start", "end")):
+        raise ValueError("gold uncertainty evidence is invalid protocol")
     try:
         c_start, c_end = float(candidate["start"]), float(candidate["end"])
         uncertainty = gold["uncertainty"]
@@ -171,8 +180,8 @@ def _intersects(candidate: Mapping[str, Any], gold: Mapping[str, Any]) -> bool:
         if "window_id" in gold and gold["window_id"] == candidate.get("window_id"):
             return max(c_start, g_start) < min(c_end, g_end)
         return max(c_start, g_start) < min(c_end, g_end)
-    except (KeyError, TypeError, ValueError):
-        return False
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("candidate/gold interval evidence is invalid protocol") from exc
 
 
 def evaluate(queries: Iterable[Mapping[str, Any]], judgments: Iterable[Mapping[str, Any]], *, ranking_digest: str, baseline_digest: str, gold_version_digest: str, query_version_digest: str, validity: str = "VALID", ranked_candidates: Iterable[Mapping[str, Any]] | None = None, gold_events: Iterable[Mapping[str, Any]] | None = None, coverage: Mapping[str, int] | None = None) -> EvaluationResult:

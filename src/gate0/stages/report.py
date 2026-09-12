@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 from gate0.identity import digest_bytes
+from gate0.canonical_json import canonical_bytes
 from gate0.evaluation import EvaluationResult
 
 @dataclass(frozen=True)
@@ -14,6 +15,7 @@ class ReportResult:
     run_id: str
     authority: str
     reviewers: tuple[str, ...]
+    metrics_digest: str
 
 REQUIRED_METRICS = {"hit_at_10.metadata", "hit_at_10.semantic", "paired_lift.semantic_minus_metadata"}
 REQUIRED_FAMILY_METRICS = {f"family_hit_at_10.semantic.{family.lower()}" for family in ("APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT")}
@@ -41,7 +43,10 @@ def report(result: EvaluationResult, *, run_id: str, authority: str, reviewers: 
     if not set(required_metric_ids).issubset(result.metrics): raise ValueError("required metric missing")
     decision = decide_gate(result, validity=validity, policy_status=policy_status, repeat_status=repeat_status)
     benchmark = "VALID" if decision in {"PASS", "FAIL"} else ("INVALID_PROTOCOL" if decision == "INVALID_PROTOCOL" else "NOT_RUN")
-    return ReportResult(decision, benchmark, "NONE" if decision in {"PASS", "FAIL"} else decision, run_id, authority, tuple(reviewers))
+    metrics_digest = digest_bytes(canonical_bytes({key: value.to_dict() for key, value in sorted(result.metrics.items())}))
+    if run_manifest is not None and run_manifest.get("metrics_digest") not in (None, metrics_digest):
+        raise ValueError("metrics digest binding mismatch")
+    return ReportResult(decision, benchmark, "NONE" if decision in {"PASS", "FAIL"} else decision, run_id, authority, tuple(reviewers), metrics_digest)
 
 def render_gate_decision(result: EvaluationResult, *, run_id: str, authority: str,
                          reviewers: Sequence[str], validity: str, policy_status: str,
@@ -55,7 +60,7 @@ def render_gate_decision(result: EvaluationResult, *, run_id: str, authority: st
     when = decided_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     lines = [f"run_id: {run_id}", f"benchmark_status: {projection.benchmark_status}",
              f"gate_decision: {projection.gate_decision}", f"stop_reason: {projection.stop_reason}",
-             f"metrics_digest: {result.judgments_digest}", f"threshold_digest: {threshold_digest}",
+             f"metrics_digest: {projection.metrics_digest}", f"threshold_digest: {threshold_digest}",
              f"authority: {authority}", f"reviewers: {','.join(reviewers)}", f"decided_at: {when}"]
     payload = ("\n".join(lines) + "\n").encode("utf-8")
     return projection, payload, digest_bytes(payload)

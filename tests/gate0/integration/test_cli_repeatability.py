@@ -124,3 +124,23 @@ def test_repeat_cli_rejects_malformed_comparison_records(tmp_path):
                "--predecessor-run-id", "run-1", "--frozen-input-digest", manifest["frozen_input_digest"]]
     result = subprocess.run(command, cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
     assert result.returncode == 20
+
+
+def test_repeat_cli_rejects_partial_mode_comparison_map(tmp_path):
+    run = _run(tmp_path)
+    manifest = json.loads((run / "run_manifest.json").read_text())
+    manifest["repeat_comparisons"] = [{"mode": "frozen-index", "equal": True}]
+    (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    digest = manifest["frozen_input_digests"]["full-pipeline"]
+    command = [sys.executable, "-m", "gate0.cli", "repeat", "--run", str(run),
+               "--config", "config/gate0/default.json", "--input-root", str(tmp_path),
+               "--output-root", str(tmp_path), "--run-id", "run-1", "--mode", "full-pipeline",
+               "--predecessor-run-id", "run-1", "--frozen-input-digest", digest]
+    result = subprocess.run(command, cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
+    assert result.returncode == 20
+
+
+def test_cli_rejects_unknown_or_out_of_order_stage():
+    result = subprocess.run([sys.executable, "-m", "gate0.cli", "bogus"],
+                            cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
+    assert result.returncode == 40
