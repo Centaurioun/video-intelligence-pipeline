@@ -100,10 +100,21 @@ class PreflightResult:
     decision_digests: tuple[str, ...]
 
 
-def _result(status: str, code: int, failures: tuple[str, ...], discovery, processing, sandbox, attempt_id: str):
+def _result(status: str, code: int, failures: tuple[str, ...], discovery, processing, sandbox, attempt_id: str, egress_events=()):
     decisions = tuple(item for item in (discovery, processing) if item is not None)
-    return PreflightResult(status, code, attempt_id, failures, decisions, (), sandbox, status,
+    return PreflightResult(status, code, attempt_id, failures, decisions, tuple(egress_events), sandbox, status,
                            tuple(digest_json(d.to_dict()) for d in decisions))
+
+
+def _coerce_decision(value: PolicyDecision | dict[str, Any] | None) -> PolicyDecision | None:
+    if value is None or isinstance(value, PolicyDecision):
+        return value
+    if isinstance(value, dict):
+        try:
+            return PolicyDecision(**value)
+        except Exception as exc:
+            raise PolicyDenied("malformed policy decision") from exc
+    raise PolicyDenied("malformed policy decision")
 
 
 def preflight(*, revision_id: str, discovery_decision: PolicyDecision | None,
@@ -111,15 +122,40 @@ def preflight(*, revision_id: str, discovery_decision: PolicyDecision | None,
               expected_egress_manifest_digest: str, sandbox: SandboxAttestation | None,
               output_root: Path | None = None, attempt_id: str = "attempt_preflight",
               now: str = "2026-09-12T12:00:00Z",
-              sandbox_expected: dict[str, Any] | None = None) -> PreflightResult:
+              sandbox_expected: dict[str, Any] | None = None,
+              sandbox_config: dict[str, Any] | None = None,
+              sandbox_observer=None, egress_guard=None) -> PreflightResult:
+    try:
+        discovery_decision = _coerce_decision(discovery_decision)
+        processing_decision = _coerce_decision(processing_decision)
+    except PolicyDenied:
+        return _result("BLOCKED_POLICY", 20, ("POLICY_DENIED",), None, None, sandbox, attempt_id)
+    if sandbox_config is not None:
+        try:
+            observed = sandbox_observer(sandbox_config) if sandbox_observer is not None else observe_sandbox(sandbox_config)[0]
+            if observed is None:
+                return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, None, attempt_id)
+            sandbox = observed
+            if not sandbox.matches(sandbox_config):
+                return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
+        except Exception:
+            return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, None, attempt_id)
     if sandbox is None or not (sandbox.clearenv and sandbox.net_unshared and sandbox.child_network_sentinel):
         return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
     if sandbox_expected is not None and not sandbox.matches(sandbox_expected):
         return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
+    egress_events = ()
+    if egress_guard is not None:
+        try:
+            egress_events = egress_guard.child_network_sentinel("run_preflight", attempt_id,
+                processing_decision.policy_decision_id if processing_decision else "policy_unknown",
+                expected_egress_manifest_digest, now)
+        except Exception:
+            return _result("BLOCKED_PREREQUISITE", 20, ("EGRESS_SENTINEL",), discovery_decision, processing_decision, sandbox, attempt_id)
     try:
         require_allow(PolicyUseContext(revision_id, "PROCESS", "PROCESS", "window_sample_manifest",
                                        "local_only", "DERIVED_REPLAYABLE", now,
                                        expected_egress_manifest_digest, discovery_decision, processing_decision))
     except (PolicyDenied, ValueError, TypeError):
-        return _result("BLOCKED_POLICY", 20, ("POLICY_DENIED",), discovery_decision, processing_decision, sandbox, attempt_id)
-    return _result("SUCCEEDED", 0, (), discovery_decision, processing_decision, sandbox, attempt_id)
+        return _result("BLOCKED_POLICY", 20, ("POLICY_DENIED",), discovery_decision, processing_decision, sandbox, attempt_id, egress_events)
+    return _result("SUCCEEDED", 0, (), discovery_decision, processing_decision, sandbox, attempt_id, egress_events)

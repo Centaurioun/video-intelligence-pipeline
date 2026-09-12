@@ -83,3 +83,25 @@ constructor timestamps to `PolicyDenied` would require editing `src/gate0/policy
 outside this lane's exclusive write set. The preflight boundary is fail-closed
 and maps those checker exceptions to `POLICY_DENIED`; the direct constructor
 surface remains a main-agent integration decision.
+
+## Fix round 2 report (final bounded round)
+
+- Preflight now accepts a canonical `sandbox_config` plus injectable observer,
+  invokes observation itself, compares every attestation field (resolved paths,
+  versions/digests, mount lists, flags, argv and mount-policy digests), and
+  carries the exact attestation in `PreflightResult`. Missing/mismatched
+  observations fail closed with exit 20; no fallback is introduced.
+- When an `EgressGuard` is injected, preflight invokes its child-network
+  sentinel and publishes all four joinable receipts in `PreflightResult`.
+  Receipts remain DENY/BLOCKED, payload-free, and zero transmitted bytes.
+- Preflight now safely coerces policy mappings through the T02 constructor and
+  converts malformed constructors/checker exceptions into `POLICY_DENIED`.
+  Direct constructor behavior remains outside this lane's permitted paths.
+
+TDD/verification:
+
+- RED observed: newly added tests failed with unexpected `sandbox_config` and
+  `egress_guard` arguments and raw dict policy handling.
+- GREEN: focused T04 command → `12 passed`.
+- Full regression: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q` → `70 passed`.
+- `git diff --check` passed.

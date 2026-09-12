@@ -86,6 +86,49 @@ def test_sandbox_attestation_contains_digests_and_exact_policy():
     assert not observed.matches(broken)
 
 
+def test_preflight_observes_and_validates_canonical_sandbox_config(tmp_path: Path):
+    # The injectable observer lets this test remain local-only while requiring
+    # preflight to own the comparison and carry the evidence forward.
+    sandbox = SandboxAttestation.synthetic(DIGEST)
+    expected = sandbox.to_dict()
+    result = preflight(revision_id="rev_1", discovery_decision=_decision(
+        "DISCOVER", ("source_manifest", "discovery_authorization")),
+        processing_decision=_decision("PROCESS", ("window_sample_manifest",)),
+        expected_egress_manifest_digest=DIGEST, sandbox=None,
+        sandbox_config=expected, sandbox_observer=lambda config: sandbox)
+    assert result.exit_code == 0
+    assert result.sandbox_attestation == sandbox
+
+
+def test_preflight_publishes_joinable_child_sentinel_receipts():
+    sandbox = SandboxAttestation.synthetic(DIGEST)
+    guard = EgressGuard()
+    result = preflight(revision_id="rev_1", discovery_decision=_decision(
+        "DISCOVER", ("source_manifest", "discovery_authorization")),
+        processing_decision=_decision("PROCESS", ("window_sample_manifest",)),
+        expected_egress_manifest_digest=DIGEST, sandbox=sandbox,
+        egress_guard=guard)
+    assert result.exit_code == 0
+    assert len(result.egress_events) == 4
+    assert all(event.attempt_id == result.attempt_id for event in result.egress_events)
+    assert all(event.transmitted_bytes == 0 for event in result.egress_events)
+
+
+def test_preflight_converts_malformed_policy_mapping_to_named_block():
+    sandbox = SandboxAttestation.synthetic(DIGEST)
+    malformed = {"policy_decision_id": "bad", "revision_scope": ["rev_1"],
+                 "purpose": "PROCESS", "sensitivity_consent": "PUBLIC",
+                 "allowed_artifact_types": ["window_sample_manifest"],
+                 "provider_model_boundary": "local_only", "retention_class": "DERIVED_REPLAYABLE",
+                 "expires_at": "not-a-timestamp", "revocation_ref": None,
+                 "egress_manifest_digest": DIGEST, "decision": "ALLOW", "effective_at_use": True}
+    result = preflight(revision_id="rev_1", discovery_decision=None,
+                       processing_decision=malformed,
+                       expected_egress_manifest_digest=DIGEST, sandbox=sandbox)
+    assert result.exit_code == 20
+    assert result.preflight_status == "BLOCKED_POLICY"
+
+
 def test_missing_runtime_sandbox_is_blocked_without_fallback(tmp_path: Path):
     observed, reason = observe_sandbox({"bwrap_path": str(tmp_path / "missing-bwrap"),
                                         "interpreter_path": str(tmp_path / "missing-python")})
