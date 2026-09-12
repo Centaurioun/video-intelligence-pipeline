@@ -45,4 +45,5 @@
 - T03 lane: INTEGRATED; canonical commits `e7cee55`, `13b3532`, `41cbdae`.
 - T03 review evidence: `t03-review` found three Important gaps; bounded fix `13b3532` addressed all; `t03-rereview` PASS with no new breakage.
 - T03: complete (focused 8 passed, unit regression 49 passed, verifier flags `NOT_OBSERVED` on the current verifier).
+- Ruling: reopen only the T00 sandbox-config contract for a concrete downstream regression — T04 cannot perform the normative config-bound attestation comparison because accepted `config/gate0/default.json` and its schema omit `argv_digest` and `mount_policy_digest`; cost if wrong is a config-digest/schema compatibility change that requires downstream reruns, but leaving it unresolved would make T04 permanently fail closed before producing required evidence.
 - T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
