@@ -1,0 +1,6 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,
+  "required":["record_id","record_type","record_schema_version","record_digest","payload"],
+  "properties":{"record_id":{"$ref":"#/$defs/id"},"record_type":{"const":"ranked_candidate"},"record_schema_version":{"const":"gate0.ranked_candidate.v1"},"record_digest":{"$ref":"#/$defs/digest"},"payload":{"$ref":"#/$defs/payload"}},
+  "$defs":{"id":{"type":"string","pattern":"^[a-z0-9][a-z0-9_-]{0,127}$"},"digest":{"type":"string","pattern":"^[0-9a-f]{64}$"},"payload":{"type":"object","additionalProperties":false,"required":["candidate_id","query_id","representation_id","score_status","coverage_status","gold_accessed"],"properties":{"candidate_id":{"$ref":"#/$defs/id"},"query_id":{"$ref":"#/$defs/id"},"representation_id":{"$ref":"#/$defs/id"},"score_status":{"enum":["FINITE","FAILED","NON_FINITE","ZERO_VECTOR","EMPTY"]},"coverage_status":{"enum":["PLANNED","SELECTED","FAILED","OMITTED","QUARANTINED","EMPTY"]},"gold_accessed":{"const":false},"score":{"type":["number","null"]},"rank":{"type":["integer","null"],"minimum":1},"tie_key":{"type":"string"}}}}
+}
