@@ -36,10 +36,10 @@ For **architecture provenance and challenge history**, continue with:
 
 For **reference-source evidence**, use this order:
 
-24. [Reference manifest](../reference-pack/manifest.yaml)
-25. Per-source `reference-pack/<id>/NOTES.md`
-26. Selected `reference-pack/<id>/source/` files
-27. `external/<id>/` only when a focused, recorded question requires full-source
+25. [Reference manifest](../reference-pack/manifest.yaml)
+26. Per-source `reference-pack/<id>/NOTES.md`
+27. Selected `reference-pack/<id>/source/` files
+28. `external/<id>/` only when a focused, recorded question requires full-source
     context
 
 For **multi-agent execution history**, use the current task's

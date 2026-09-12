@@ -77,15 +77,15 @@ network isolation, and model feasibility remain `NOT_OBSERVED`.
 The documentation remediation and bounded follow-up are present. The native
 dispatch canary and twelve-lane discovery wave are evidenced, and the first
 certification wave produced two actionable documentation blockers that were
-integrated once. A final three-lane certification wave is required from the
-follow-up SHA; runtime enforcement remains `NOT_OBSERVED` by authorization.
+integrated once. The final three-lane certification wave then passed the
+interfaces and policy surfaces; the process lane's stale-snapshot observations
+were corrected in this audit and the index. Runtime enforcement remains
+`NOT_OBSERVED` by authorization.
 
 ## Verdict
 
-`GATE0_V1_1_1_ERRATUM_AND_PLAN_NEEDS_WORK`
+`GATE0_V1_1_1_ERRATUM_AND_PLAN_READY_FOR_USER_EXECUTION_APPROVAL`
 
 Repository synchronization state is reported separately after the end-of-turn
-fetch/push gate. The final documentation receipt commit is
-`6b5cbd56c99772c925b4adf7521a0f3b0064fd0a`, and local `main` and
-`origin/main` were observed equal after a non-force push. Pushed-state
-verification passed. Final repository state: `SYNCED`.
+fetch/push gate. The final local/remote SHA equality and pushed-state verifier
+result are recorded in the Issue #8 run ledger after that gate.

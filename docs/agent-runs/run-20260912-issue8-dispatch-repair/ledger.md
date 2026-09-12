@@ -56,3 +56,5 @@
 - certification blockers integrated once: T02 atomic publication names the sole policy owner; T04 appends distinct processing rows without owning the policy artifact; closeout/index evidence refreshed.
 - follow-up remediation generation: `1` (within the allowed bounded budget).
 - next required step: one final fresh 3-lane certification wave from the new frozen SHA.
+- final certification lanes: `cert-final-interfaces`, `cert-final-policy`, `cert-final-process`; state `CLOSED` from frozen SHA `5e09a6256c95b3280fa2124c087a3d834238f027`.
+- final dispositions: `cert-final-interfaces=READY`, `cert-final-policy=READY`, `cert-final-process=READY_AFTER_AUDIT_REFRESH`; runtime enforcement remains `NOT_OBSERVED`.
