@@ -61,8 +61,9 @@ Post-remediation frozen SHA: `d23175f91c555fa9eff89aabd87bdd95daad27f6`.
 Three fresh certification dispatches (`cert-interfaces`, `cert-policy`, and
 `cert-implementer`) were attempted concurrently from that SHA with explicit
 Luna Medium settings and were each rejected by the child harness with
-`create_thread received invalid arguments`. No certification memo or verdict
-is claimed.
+`create_thread received invalid arguments`. A third-turn minimal explicitly
+pinned certification probe was rejected with the same error. No certification
+memo or verdict is claimed.
 
 The three fresh certification lanes could not be spawned for the same explicit
 Luna Medium harness rejection. Certification is `NOT_OBSERVED`; no READY
@@ -71,7 +72,7 @@ due only to the mandatory certification evidence being unavailable in this
 harness, with the documentation remediation preserved.
 
 Final synchronization receipt: after a fresh fetch, `git push origin main`
-was fast-forward-safe and completed without force; final local `HEAD` and
-`origin/main` were equal at `8a81cb4` before this receipt update, and the
-pushed-state verifier passed. This receipt update is the final tracked change
-to be pushed in the last boundary check.
+was fast-forward-safe and completed without force; the prior final local
+`HEAD` and `origin/main` were equal at `d2745a0d30add935a0e9deed9bb8e462203f8da5`,
+and the pushed-state verifier passed. This ledger correction is the final
+tracked change for the last boundary check.
