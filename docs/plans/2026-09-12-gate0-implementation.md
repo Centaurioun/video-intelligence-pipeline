@@ -261,13 +261,13 @@ interfaces, not files created by this review:
 | Configuration | `src/gate0/config.py`: `load_config(path: Path) -> ConfigDigest`; `ConfigDigest` contains `config: Gate0Config`, `config_digest: str`, `dependency_lock_digest: str`, `python_version: str`. `Gate0Config` has exactly `corpus`, `windows`, `sampling`, `thresholds`, `model`, `runtime`, `policy`, `retention`, `tie_rules`, `sandbox`, and `blinding` objects as declared by `schemas/gate0/config.json`; unknown top-level or nested fields are rejected. |
 | Artifact publication | `src/gate0/artifacts.py`: `publish(attempt: AttemptContext, artifact: ArtifactEnvelope, payload: bytes) -> PublishedArtifact`; `PublishedArtifact` contains `artifact_id`, `payload_digest`, `path`, `availability_status`. |
 | Stage result | `src/gate0/stages/types.py`: `StageResult[Payload]` contains `stage_status`, `exit_code`, `attempt_id`, `output_artifact_refs`, `failure_refs`, and `payload`. |
-| Policy | `src/gate0/policy.py`: `PolicyDecision` contains `policy_decision_id`, `revision_scope`, `purpose`, `allowed_artifact_types`, `retention_class`, `expires_at`, `decision`, `effective_at_use`; `require_allow(decision: PolicyDecision, revision_id: str, purpose: str) -> None`. |
-| Egress | `src/gate0/egress.py`: `EgressGuard.request(destination: str, protocol: str, attempted_bytes: int) -> EgressDecision`; `EgressDecision` is `{decision: str, destination: str, protocol: str, attempted_bytes: int, transmitted_bytes: int, event_id: str, payload: None}`. |
+| Policy | `src/gate0/policy.py`: `PolicyDecision` contains `policy_decision_id`, `revision_scope`, `purpose`, `allowed_artifact_types`, `retention_class`, `expires_at`, `decision`, `effective_at_use`; `require_allow(context: PolicyUseContext) -> None`, where `PolicyUseContext` is the closed tuple `{revision_id: str, operation: Literal["DISCOVER","HASH","PROBE","PROCESS","CACHE_READ","PROJECTION_READ"], artifact_type: str, provider_model_boundary: str, retention_class: str, now: str, expected_egress_manifest_digest: str, discovery_decision: PolicyDecision|None, processing_decision: PolicyDecision|None}`. Discovery and processing decisions are separate inputs; the sole checker rejects missing, expired, revoked, purpose-, revision-, artifact-, retention-, provider-, or egress-digest-mismatched decisions. |
+| Egress | `src/gate0/egress.py`: `EgressGuard.request(context: EgressRequestContext) -> EgressDecision`; `EgressRequestContext` is `{run_id: str, attempt_id: str, policy_decision_id: str, egress_manifest_digest: str, tool_identity: str, destination: str, protocol: str, attempted_bytes: int, now: str}`. `EgressDecision` is `{event_id: str, attempt_id: str, policy_decision_id: str, tool_identity: str, timestamp: str, decision: str, outcome: str, destination: str, protocol: str, attempted_bytes: int, transmitted_bytes: int, payload: None}`; DENY/BLOCKED requires `transmitted_bytes=0` and the event is append-only and joinable to the attempt. |
 | Decoder | `src/gate0/adapters/decoder.py`: `DecoderAdapter.iter_frames(source: RevisionRef, stream_index: int) -> Iterator[DecodedFrame]`; `DecodedFrame` contains raw PTS, time base, decoder ordinal, presentation order, source-frame identity, and pixels/status. |
 | Embedding | `src/gate0/adapters/embedding.py`: `EmbeddingAdapter.embed(text_or_pixels: EmbeddingInput) -> EmbeddingResult`; `EmbeddingResult` contains finite float64 vector or a named failure/status. |
 | Storage/clock | `src/gate0/adapters/runtime.py`: `ArtifactStore.read(ref: ArtifactRef) -> bytes`, `ArtifactStore.write_atomic(ref: ArtifactRef, payload: bytes) -> None`, `Clock.now() -> str`. |
 | Repeatability | `src/gate0/repeat.py`: `compare_replay(expected: ReplayProjection, observed: ReplayProjection) -> ReplayComparison`; identity-bearing differences are blocking. |
-| CLI | `src/gate0/cli.py` is invoked as `python -m gate0.cli <stage> --run <run_dir> --config config/gate0/default.json --input-root <path> --output-root <path> --run-id <id>`; `scripts/gate0-run.sh` wraps this invocation inside the required bwrap boundary. |
+| CLI | `src/gate0/cli.py` is invoked as `python -m gate0.cli <stage> --run <run_dir> --config config/gate0/default.json --input-root <path> --output-root <path> --run-id <id>`; `scripts/gate0-run.sh` wraps this invocation inside the required bwrap boundary. The CLI rejects any normalized path for which `run_dir != output_root / run_id`; `run_dir` must be the canonical existing `<output-root>/<run-id>/` directory, and the same invariant is asserted by T10 and the launcher acceptance oracle. |
 
 The symbols above have these exact planning shapes and ownership: `AttemptContext`
 is `{run_id: str, attempt_id: str, stage: str, input_digest: str,
@@ -330,7 +330,18 @@ field shapes stated in this paragraph or the immediately preceding table.
 schema_version: str, digest_algorithm: str, payload_digest: str,
 producer_attempt_id: str, input_artifact_refs: tuple[ArtifactRef, ...],
 policy_decision_id: str, retention_class: str, availability_status: str,
-created_at: str}`. `RepresentationRecord` has exactly the Section 9.2
+created_at: str}`. For the two discovery-scope artifacts produced by T02,
+the required `policy_decision_id` is the ID of the T02-created discovery
+`PolicyDecision` whose `purpose=DISCOVER`, whose allowed artifact types are
+exactly `source_manifest` and `discovery_authorization`, and whose decision is
+bound to the source revision. This discovery decision is carried into T04 as
+an input; it is not a processing authorization and cannot satisfy a `PROCESS`,
+`CACHE_READ`, or `PROJECTION_READ` use. T02 rejects an absent ID, a
+processing-purpose ID, or an ID not listed in its discovery authorization
+record; T01/T04 reject reuse of that ID for non-discovery operations. The
+T04-owned `policy_decisions.jsonl` carries the effective processing decision
+and the discovery decision reference, so no envelope exception or sentinel
+is permitted. `RepresentationRecord` has exactly the Section 9.2
 space/representation fields plus the two status fields; failed records omit
 `vector_digest`. All listed Python shapes serialize only through the named artifact records and
 never create extra runtime files. A static symbol-closure check must fail if a
@@ -474,7 +485,10 @@ paired_lift_num: int, paired_lift_den: int, family_hit_at_10_num: int,
 family_hit_at_10_den: int}`; `RuntimeIdentity` is `{python_version: str,
 os_release_digest: str, runtime_executable_digest: str,
 dependency_lock_digest: str, config_digest: str,
-blas_thread_control_digest: str}`; `InvocationRecord` is
+blas_thread_control_digest: str, tool_environment_digest: str}`; the closed
+`tool_environment_digest` is SHA-256 over canonical records for resolved
+FFmpeg and ffprobe paths, version bytes, executable digests, and any other
+decoder/probe runtime inputs named by T09. `InvocationRecord` is
 `{invocation_id: str, attempt_id: str, requested_model: str|None,
 resolved_model: str|None, processor_digest: str|None, runtime_digest: str,
 provider_status: str, output_ref: ArtifactRef|None}`; `AttemptRecord` is
@@ -482,7 +496,8 @@ provider_status: str, output_ref: ArtifactRef|None}`; `AttemptRecord` is
 input_digest: str, config_digest: str, policy_decision_id: str|None,
 started_at: str, ended_at: str|None, exit_code: int, stage_status: str,
 output_artifact_refs: tuple[ArtifactRef, ...], retry_of: str|None,
-failure_refs: tuple[str, ...]}`; and `StageTransitionRecord` is
+failure_refs: tuple[str, ...], tool_environment_digest: str}`; and
+`StageTransitionRecord` is
 `{transition_id: str, run_id: str, attempt_id: str, stage: str,
 from_status: str, to_status: str, input_digest: str, config_digest: str,
 policy_decision_id: str|None, event_time: str,
@@ -505,8 +520,12 @@ transient retry uses `retry_of` and the same idempotency inputs. A changed
 input/config/policy starts a new run. Repeating a same-terminal-digest run
 returns the prior output without appending a duplicate transition. No stage
 writes transitions directly or skips a predecessor. The `idempotency_key` is
-exactly `run_id+stage+input_digest+config_digest` using the canonical joined-
-byte encoding defined by T09. `repeat` has one explicit lifecycle rule: both
+exactly `run_id+stage+input_digest+config_digest+tool_environment_digest` using
+the canonical joined-byte encoding defined by T09. A changed FFmpeg/ffprobe or
+declared decoder/probe environment never qualifies as an unchanged retry; the
+T09/T10 golden includes an otherwise unchanged retry with a changed tool digest
+and expects new-attempt/new-run handling or repeatability failure. `repeat` has
+one explicit lifecycle rule: both
 `--mode frozen-index` and `--mode full-pipeline` create one new immutable
 `AttemptRecord` with `stage=repeat`, predecessor `REPORTED`, and
 `output_artifact_refs=()`, then emit
@@ -517,7 +536,8 @@ inputs. Neither mode rewrites source, config, prior published artifacts, or
 primary result rows; both append only the new repeat attempt, transition,
 comparison, and failure references to the existing run manifest/failure
 ledger. The idempotency key is
-`run_id+repeat+mode+frozen_input_digest+config_digest`. For repeat, the
+`run_id+repeat+mode+frozen_input_digest+config_digest+tool_environment_digest`.
+For repeat, the
 `AttemptRecord.input_digest` is exactly `frozen_input_digest`, defined as the
 SHA-256 of canonical UTF-8 JSON bytes for the ordered object
 `{mode, source_revision_ids, sample_manifest_digest, representation_digests,
@@ -584,8 +604,13 @@ queries, denominator `24`, and `calculation_version=paired_lift.v1`;
 population, its exact manifest cardinality as denominator, and the same binary
 hit indicator; `absent_query_diagnostic.<arm>` has population
 `evaluation_absent_8`, numerator/count fields defined as diagnostic-only, and
-does not affect the primary denominator. Empty/failed rankings are explicit
-status rows and do not become zero-hit positive labels. `gate_decision.md`
+does not affect the primary denominator. Empty/failed rankings remain explicit
+status rows, but each affected positive query contributes `hit_q=0` to the
+fixed 24-query primary denominator; a positive query with no grade-2 gold event
+remains a separate non-ranking condition. Unaccounted coverage, identity/policy
+errors, and repeatability failures retain invalid-protocol precedence. The T08
+golden asserts the failed-ranking row, zero numerator contribution, denominator
+24, and resulting valid-negative decision. `gate_decision.md`
 reads only the two primary metrics, paired lift, and each frozen family metric:
 PASS requires semantic `>=20/24`, paired lift `>=5/24`, and every positive
 family `>=3/6`; otherwise a complete valid run is `FAIL`. Invalid protocol,
@@ -676,7 +701,11 @@ and validator results consumed by every later task.
 discovery authorization; `prepare` produces only
 `StageResult[PreparePayload]` with `output_artifact_refs=()` and
 `initialized=true`; `inventory` produces `source_manifest.json`,
-`discovery_authorizations.jsonl`, and a `StageResult[InventoryPayload]`.
+`discovery_authorizations.jsonl`, and a `StageResult[InventoryPayload]`. T02
+also creates the discovery-scope `PolicyDecision` used by both artifact
+envelopes; its exact purpose/artifact/revision binding is the one defined in
+the shared contract above, and the T02 oracle covers absent, expired,
+processing-purpose, and unlisted-reference cases.
 
 - [ ] Write authorization/probe/source-immutability tests and run the T02 matrix command; expected RED is missing stage/result behavior.
 - [ ] Implement prepare as run/attempt initialization only and inventory as the sole producer of source/discovery records.
@@ -708,7 +737,12 @@ test-only golden `tests/gate0/fixtures/golden/policy.json`.
 
 **Interfaces:** Consumes discovery authorization plus revision-bound
 `PolicyDecision`; produces effective policy decisions and `EgressDecision`
-events. Discovery authorization alone never permits processing/cache reads.
+events. It calls the sole `require_allow(PolicyUseContext)` checker for every
+stage-boundary, cache-read, and projection-read use; discovery authorization
+alone never permits processing/cache reads. Every DNS, proxy, provider, and
+loopback attempt passes an `EgressRequestContext` and publishes a joinable
+timestamped outcome receipt with the attempt/tool/policy references and
+`payload=None`; DENY/BLOCKED always records zero transmitted bytes.
 
 - [ ] Write two-authorization, bwrap-unavailable, child-DNS/proxy, zero-byte, secret-surface, and prohibited-artifact tests; run the T04 command and expect RED.
 - [ ] Implement fail-closed preflight and the required bwrap launcher/egress seam.
