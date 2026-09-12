@@ -110,3 +110,14 @@ class EgressGuard:
         )
         self._events.append(event)
         return event
+
+    def child_network_sentinel(self, run_id: str, attempt_id: str, policy_decision_id: str,
+                               egress_manifest_digest: str, now: str) -> tuple[EgressDecision, ...]:
+        """Exercise all forbidden child routes through the same typed seam."""
+        probes = (("DNS", "dns://sentinel.invalid", 1),
+                  ("HTTP_PROXY", "http://proxy.invalid", 1),
+                  ("PROVIDER", "https://provider.invalid", 1),
+                  ("LOOPBACK", "http://127.0.0.1", 1))
+        return tuple(self.request(EgressRequestContext(run_id, attempt_id, policy_decision_id,
+                         egress_manifest_digest, "child-network-sentinel", destination,
+                         protocol, attempted, now)) for protocol, destination, attempted in probes)

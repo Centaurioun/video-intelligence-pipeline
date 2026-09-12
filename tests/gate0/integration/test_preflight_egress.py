@@ -6,7 +6,7 @@ import pytest
 
 from gate0.egress import EgressGuard, EgressRequestContext
 from gate0.policy import PolicyDecision, PolicyDenied, PolicyUseContext, require_allow
-from gate0.stages.preflight import SandboxAttestation, preflight
+from gate0.stages.preflight import SandboxAttestation, observe_sandbox, preflight
 
 
 NOW = "2026-09-12T12:00:00Z"
@@ -46,6 +46,15 @@ def test_egress_denial_is_zero_byte_and_payload_free():
     assert "secret" not in decision.destination
 
 
+def test_child_network_sentinel_denies_dns_proxy_provider_and_loopback():
+    guard = EgressGuard()
+    events = guard.child_network_sentinel("run_1", "attempt_sentinel", "policy_process", DIGEST, NOW)
+    assert {event.protocol for event in events} == {"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"}
+    assert all(event.decision == "DENY" and event.outcome == "BLOCKED" for event in events)
+    assert all(event.transmitted_bytes == 0 and event.payload is None for event in events)
+    assert all(event.attempt_id == "attempt_sentinel" and event.policy_decision_id == "policy_process" for event in events)
+
+
 def test_preflight_blocks_without_sandbox_attestation(tmp_path: Path):
     result = preflight(revision_id="rev_1", discovery_decision=_decision(
         "DISCOVER", ("source_manifest", "discovery_authorization")),
@@ -66,6 +75,32 @@ def test_authorized_synthetic_preflight_is_reproducible():
     first, second = preflight(**kwargs), preflight(**kwargs)
     assert first.exit_code == second.exit_code == 0
     assert first.decision_digests == second.decision_digests
+
+
+def test_sandbox_attestation_contains_digests_and_exact_policy():
+    sandbox = SandboxAttestation.synthetic(DIGEST)
+    expected = sandbox.to_dict() | {"argv_digest": DIGEST, "mount_policy_digest": DIGEST}
+    observed = SandboxAttestation.from_mapping(expected)
+    assert observed.matches(expected)
+    broken = dict(expected, net_unshared=False)
+    assert not observed.matches(broken)
+
+
+def test_missing_runtime_sandbox_is_blocked_without_fallback(tmp_path: Path):
+    observed, reason = observe_sandbox({"bwrap_path": str(tmp_path / "missing-bwrap"),
+                                        "interpreter_path": str(tmp_path / "missing-python")})
+    assert observed is None
+    assert reason == "SANDBOX_ATTESTATION"
+
+
+def test_malformed_or_naive_clock_input_is_fail_closed():
+    sandbox = SandboxAttestation.synthetic(DIGEST)
+    result = preflight(revision_id="rev_1", discovery_decision=_decision(
+        "DISCOVER", ("source_manifest", "discovery_authorization")),
+        processing_decision=_decision("PROCESS", ("window_sample_manifest",)),
+        expected_egress_manifest_digest=DIGEST, sandbox=sandbox, now="2026-09-12T12:00:00")
+    assert result.exit_code == 20
+    assert result.failure_refs == ("POLICY_DENIED",)
 
 
 def test_launcher_is_literal_bwrap_no_network_contract():

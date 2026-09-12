@@ -51,3 +51,35 @@ archive-scale, and dependency changes are out of scope.
 ## Candidate state
 
 Candidate implementation is ready for main-agent review and integration.
+
+## Fix round 1 report
+
+Review blockers addressed:
+
+1. Added `SandboxAttestation.from_mapping`, `matches`, and
+   `observe_sandbox()` to compute resolved bwrap/interpreter versions and
+   SHA-256 digests, exact configured mount lists, argv/mount-policy digests,
+   and clearenv/network/sentinel flags. Missing runtime paths or subprocess
+   observation errors return `SANDBOX_ATTESTATION`; preflight validates an
+   optional expected mapping and exits 20 on mismatch. No fallback was added.
+2. Added injectable `EgressGuard.child_network_sentinel()` covering DNS,
+   HTTP proxy, provider, and loopback routes through the same typed request
+   context. Every receipt is DENY/BLOCKED, has zero transmitted bytes, no
+   payload, and preserves attempt/policy references. Launcher exports the
+   explicit `GATE0_CHILD_NETWORK_SENTINEL=1` contract inside bwrap.
+3. Preflight now converts malformed/naive clock failures raised by the
+   existing policy checker into named `POLICY_DENIED` exit-20 results.
+
+TDD/verification:
+
+- RED observed after adding tests: collection failed because `observe_sandbox`
+  was not yet present.
+- GREEN: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_preflight_egress.py -q` → `9 passed`.
+- Regression: same locked command against `tests/gate0` → `67 passed`.
+- `git diff --check` passed.
+
+Constraint note: direct normalization of malformed/naive `PolicyDecision`
+constructor timestamps to `PolicyDenied` would require editing `src/gate0/policy.py`,
+outside this lane's exclusive write set. The preflight boundary is fail-closed
+and maps those checker exceptions to `POLICY_DENIED`; the direct constructor
+surface remains a main-agent integration decision.
