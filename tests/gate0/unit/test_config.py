@@ -14,7 +14,9 @@ LOCK = ROOT / "requirements/gate0.lock"
 
 def test_default_config_emits_stable_digests_and_immutable_profile():
     result = load_config(CONFIG, lock_path=LOCK)
+    golden = json.loads((ROOT / "tests/gate0/fixtures/golden/config.json").read_text())
     assert len(result.config_digest) == 64
+    assert result.config_digest == golden["config_digest"]
     assert len(result.dependency_lock_digest) == 64
     assert result.python_version == "3.11.9"
     assert result.config["policy"]["gate_owner_id"] == "gate0-owner"
@@ -22,6 +24,20 @@ def test_default_config_emits_stable_digests_and_immutable_profile():
     assert result.config["windows"]["duration_seconds"] == 4
     with pytest.raises(TypeError):
         result.config["windows"]["duration_seconds"] = 5
+
+
+def test_sandbox_attestation_digest_fields_are_config_bound(tmp_path):
+    result = load_config(CONFIG, lock_path=LOCK)
+    sandbox = result.config["sandbox"]
+    assert sandbox["argv_digest"] == "0" * 64
+    assert sandbox["mount_policy_digest"] == "0" * 64
+
+    data = json.loads(CONFIG.read_text())
+    del data["sandbox"]["argv_digest"]
+    path = tmp_path / "config-missing-argv-digest.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ConfigError, match="required field"):
+        load_config(path, lock_path=LOCK)
 
 
 def test_unknown_nested_field_is_rejected(tmp_path):

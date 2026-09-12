@@ -46,7 +46,7 @@ _REQUIRED = {
     "runtime": ("python_path", "python_version", "dependency_lock_path", "ffmpeg_path", "ffprobe_path", "blas_thread_count", "cache_policy"),
     "policy": ("reviewer_ids", "policy_authority", "gate_owner_id", "local_only", "egress_manifest_digest", "permitted_artifact_types", "provider_model_boundary", "revalidation", "review_input"),
     "tie_rules": ("score_order", "candidate_key", "window_start_key", "numeric_identity"),
-    "sandbox": ("bwrap_path", "bwrap_version", "bwrap_digest", "interpreter_path", "interpreter_version", "interpreter_digest", "read_only_mounts", "writable_mounts", "clearenv", "net_unshared", "child_network_sentinel"),
+    "sandbox": ("bwrap_path", "bwrap_version", "bwrap_digest", "interpreter_path", "interpreter_version", "interpreter_digest", "read_only_mounts", "writable_mounts", "clearenv", "net_unshared", "argv_digest", "mount_policy_digest", "child_network_sentinel"),
     "blinding": ("mapping_version", "blind_mapping_digest", "reviewer_count", "reviewer_visible_fields", "reviewer_hidden_fields", "token_map"),
 }
 
