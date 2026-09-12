@@ -77,4 +77,7 @@ review/patch loop is authorized or attempted in this run.
 `GATE0_V1_1_1_ERRATUM_AND_PLAN_NEEDS_WORK`
 
 Repository synchronization state is reported separately after the end-of-turn
-fetch/push gate.
+fetch/push gate. The final documentation receipt commit is
+`8a81cb4` (full SHA recorded by the final verification), and local `main` and
+`origin/main` were observed equal after a non-force push. Pushed-state
+verification passed. Final repository state: `SYNCED`.
