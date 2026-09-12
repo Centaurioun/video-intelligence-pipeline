@@ -61,9 +61,8 @@
 
 ## Final synchronization receipt
 
-- pre-push canonical SHA: `6d3228183f5b5126ca96f5d30fa03732c7e39de6`
+- pre-push canonical SHA: `6d3228183f5b5126ca96f5d30fa03732c7e39de6` (receipt commit followed)
 - fetched origin before push: `13204e2b1bbca8e284dc148d344bb98f3fc5d3fe`
 - push: safe non-force fast-forward `13204e2..6d32281`
-- post-push local SHA: `6d3228183f5b5126ca96f5d30fa03732c7e39de6`
-- post-push origin/main SHA: `6d3228183f5b5126ca96f5d30fa03732c7e39de6`
-- state: `SYNCED`; pushed-state verifier pending final receipt commit.
+- post-push local/origin SHA after receipt commit: `886dd5d3475ce29c3a47da9bd16133f957023a05`
+- state: `SYNCED`; `bash scripts/verify-workspace.sh --require-pushed` passed.
