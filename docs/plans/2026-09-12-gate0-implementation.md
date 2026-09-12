@@ -189,7 +189,7 @@ The following table is the sole authoritative task-to-test ownership matrix. For
 | T07 | `tests/gate0/unit/test_ranking.py`; bytewise/rational tie and collision oracle | `python -m pytest tests/gate0/unit/test_ranking.py -q` → same | `scripts/verify-gate0.py --ranking --determinism` |
 | T08 | `tests/gate0/unit/test_metrics_decision.py`; post-ranking window-judgment, denominator, and precedence oracle | `python -m pytest tests/gate0/unit/test_metrics_decision.py -q` → same | `scripts/verify-gate0.py --metrics --decision-precedence --judgment-owner=T08 --review-input=tests/gate0/fixtures/golden/judgments.json` |
 | T09 | `tests/gate0/unit/test_failure_retention.py`, `test_rollback.py`; cleanup-pending/tombstone/attempt-transition/closure oracle | `python -m pytest tests/gate0/unit/test_failure_retention.py tests/gate0/unit/test_rollback.py -q` → same | `scripts/verify-gate0.py --retention --rollback --invalidation --manifest-closure` |
-| T10 | `tests/gate0/integration/test_cli_repeatability.py`, `test_verifier.py`; vector-digest/replay oracle | `python -m pytest tests/gate0/integration/test_cli_repeatability.py tests/gate0/integration/test_verifier.py -q` → same | `scripts/verify-gate0.py --repeatability --synthetic-only` |
+| T10 | `tests/gate0/integration/test_cli_repeatability.py`, `test_verifier.py`; vector-digest/replay/repeat-comparison oracle | `python -m pytest tests/gate0/integration/test_cli_repeatability.py tests/gate0/integration/test_verifier.py -q` → same | `scripts/verify-gate0.py --repeatability --repeat-comparison-closure --synthetic-only` |
 | T11 | `tests/gate0/integration/test_synthetic_acceptance.py`; all fixture/artifact/no-side-effect oracle | `python -m pytest tests/gate0/integration/test_synthetic_acceptance.py -q` → same; RED must fail if any artifact count, side-effect, or synthetic projection is absent, GREEN must pass all synthetic projections | `python -m pytest tests/gate0/unit tests/gate0/media tests/gate0/integration -q && python scripts/verify-gate0.py --synthetic-only --deny-network --schemas --foreign-keys --artifact-count=13 --secrets --redaction --prohibited-artifacts --no-provider && bash scripts/verify-workspace.sh` |
 
 The static verifier must check the exact artifact-owner table, the dependency-closure membership digest, tombstone non-searchability, child-process deny-boundary sentinel, `attempted_bytes != transmitted_bytes` semantics when applicable, and the plan’s target-slot aggregation choice. It must not claim that static checks validate FFmpeg behavior, model quality, real-corpus feasibility, or thermal/resource limits.
@@ -392,7 +392,14 @@ decision_status: str}`, `PreparePayload{run_id: str, initialized: Literal[true]}
 `ReportPayload{metric_rows_digest: str, gate_decision_status: str}`, and
 `RepeatPayload{mode: Literal["frozen-index","full-pipeline"], frozen_input_digest: str,
 replay_projection: ReplayProjection,
-replay_comparison: ReplayComparison}`. Each named record mirrors one owning
+replay_comparison: ReplayComparison}`. `run_manifest.json` is the canonical
+owner of the append-only `repeat_comparisons` tuple. Each
+`RepeatComparisonRecord` is `{comparison_id: str, attempt_id: str, mode: str,
+expected_input_digest: str, observed_input_digest: str, equal: bool,
+first_difference: str|None, evidence_state: str, source_revision_ids:
+tuple[str, ...], metrics_digest: str, created_at: str}`. T10 appends exactly
+one record per repeat attempt after comparison and never creates a sidecar.
+Each named record mirrors one owning
 artifact schema field-for-field with no alternate aliases or implicit omission
 rules; the closure check validates field shapes, generic instantiations, and
 schema ownership.
@@ -435,7 +442,8 @@ SandboxAttestation, invocations: tuple[InvocationRecord, ...],
 blinding: BlindingBinding,
 stage_transitions: tuple[StageTransitionRecord, ...], attempts:
 tuple[AttemptRecord, ...], artifact_envelopes: tuple[ArtifactEnvelope, ...],
-representations: tuple[RepresentationRecord, ...], status: str,
+representations: tuple[RepresentationRecord, ...], repeat_comparisons:
+tuple[RepeatComparisonRecord, ...], status: str,
 stop_reason: str|None}`. These closed records are serialized only by the
 `run_manifest.json` schema; `BlindingBinding` is
 `{mapping_version: str, blind_mapping_digest: str, token_map:
@@ -520,7 +528,8 @@ same-terminal-digest
 repeat returns the prior replay comparison without appending a duplicate
 attempt or transition. In this precise sense `repeat` is read-only: the
 immutable source/run inputs and prior result artifacts are not mutated, while
-the append-only operational attempt receipt remains auditable.
+the append-only operational attempt and `RepeatComparisonRecord` receipts
+remain auditable.
 These records use the status namespaces and digest/FK rules of the named
 schemas; each array is canonically ordered, and T01's field-level closure
 check rejects undeclared fields or alternate nesting.
@@ -832,7 +841,7 @@ a new run.
 - [ ] Write a table-driven test for every CLI/state/stdout-stderr case plus fresh-process cache policy and repeat-digest cases for unchanged inputs, changed source/target mapping, changed representation/ranking identity, and changed configuration; run the T10 command and expect RED.
 - [ ] Implement fresh-process replay, immutable/cleared cache policy, vector-digest comparison, and verifier checks.
 - [ ] Rerun the exact T10 command; expected GREEN distinguishes identity equality from allowed host/runtime differences.
-- [ ] Run `python scripts/verify-gate0.py --repeatability --synthetic-only`; expected result is PASS for static/synthetic evidence.
+- [ ] Run `python scripts/verify-gate0.py --repeatability --repeat-comparison-closure --synthetic-only`; expected result is PASS for static/synthetic evidence.
 - [ ] Commit with `git commit -m "gate0: verify replay and CLI contracts"`.
 
 ### T11 — end-to-end synthetic acceptance and handoff
