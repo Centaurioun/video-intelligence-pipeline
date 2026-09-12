@@ -33,17 +33,16 @@ opened on 2026-09-12; it does not mean successful authenticated execution.
 
 | ID | State | Observed current claim and primary source | Architecture consequence |
 | --- | --- | --- | --- |
-| P-C1 | `VERIFIED_CURRENT` | [Gemini video documentation](https://ai.google.dev/gemini-api/docs/video-understanding), updated 2026-09-10, documents video file input and audio/visual processing. Its examples use `gemini-3.8-flash` and the Interactions API. | Native video is an input transport/capability, not proof of exhaustive observation or measured timing. API surface/version belongs in the descriptor. |
+| P-C1 | `VERIFIED_CURRENT` | [Gemini video documentation](https://ai.google.dev/gemini-api/docs/video-understanding) documents video file input with audio/visual processing. Current examples use `gemini-3.8-flash` and the Interactions API. | Native video is an input transport/capability, not proof of exhaustive observation or measured timing. API surface/version belongs in the descriptor. |
 | P-C2 | `VERIFIED_CURRENT` | The same guide documents static default sampling at 1 FPS and a distinct agentic mode; custom FPS and clipping configuration apply only to static mode. | Record requested processing mode, sampling and clipping, plus observed processing traces when returned. Do not claim exact observed frames from the requested FPS alone. |
-| P-C3 | `VERIFIED_CURRENT` | [DeepSeek Vision](https://api-docs.deepseek.com/guides/vision/) documents image+text with `deepseek-flash`. The report's `deepseek-v4-flash-vision-exp` is retired; the accepted legacy name routes to the latest Flash model. | Requested model string is insufficient revision identity. Record resolved identifier if exposed; otherwise `NOT_OBSERVED`, with weaker repeatability and fresh benchmark requirement. |
-| P-C4 | `VERIFIED_CURRENT` | [DeepSeek Chat Completions schema](https://api-docs.deepseek.com/api/create-chat-completion/) declares text, image and image-file parts; JSON output can be cut off on length termination. | Separate schema/coverage validation from transport success. This inspected schema does not establish native video or audio capability. |
-| P-C5 | `UNVERIFIED_CURRENT` | Universal absence of DeepSeek video/audio across every product; provider availability for this account; resolved backend weights; SDK compatibility; retention behavior; real quality/cost/limits. | Do not infer unsupported products from silence or enable undiscovered capabilities. Future dispatch requires current capability evidence and smoke validation. |
+| P-C3 | `VERIFIED_CURRENT` | [DeepSeek Vision](https://api-docs.deepseek.com/guides/vision/) and the current [Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/) page list `deepseek-v4-flash-vision-exp` as the vision model. It accepts mixed text+image input; current documentation does **not** make it a native-video/audio input model. | Preserve the explicit model identifier and input modality in capability provenance. Do not alias this vision capability to text-only `deepseek-v4-flash`, and do not infer video/audio support. |
+| P-C4 | `VERIFIED_CURRENT` | DeepSeek's current Responses/Vision documentation states that `input_image` is processed by `deepseek-v4-flash-vision-exp`; non-vision models do not provide the same image capability. The vision guide documents image delivery through inline/base64, URL, and Files API paths. | Separate image transport/schema validation from model capability. Sampled-frame video workflows must be modeled as local frame extraction plus image requests, not native-video transport. |
+| P-C5 | `UNVERIFIED_CURRENT` | Provider availability for this account; exact backend weight identity beyond documented model/version labels; SDK compatibility; retention behavior; real quality/cost/limits; any undocumented DeepSeek audio/video product. | Future dispatch requires current capability evidence and smoke validation. Do not infer capabilities from silence or absence. |
 | P-C6 | `UNVERIFIED_CURRENT` | Qwen checkpoint availability, local runtime suitability, dimension, speed and report's default sampling. Pricing and TwelveLabs runtime comparisons were outside this targeted check. | No named checkpoint, accelerator, price tier or provider winner is frozen. |
 
-The Gemini guide itself has different size recommendations in its method table
-and later prose. Request-size constants are deliberately not an architecture
-decision; resolve the chosen endpoint's limits during later adapter validation.
-No SDK deprecation is asserted from example differences alone.
+Request-size constants and other provider limits are deliberately not architecture
+decisions; resolve the chosen endpoint's current limits during later adapter
+validation. No SDK deprecation is asserted from example differences alone.
 
 ## Proposed decisions
 
@@ -96,9 +95,10 @@ API usage zero for local does not imply zero machine cost.
 
 Provider `PARTIAL` is only provider status. A stage may retain validated partial
 outputs, but missing items persist in coverage and failure ledgers. Neither
-assertion truth nor benchmark success inherits provider status. Cloud alias
-resolution unknown prevents claiming an exactly pinned repeat; it need not erase
-otherwise useful observations if provenance states the limit explicitly.
+assertion truth nor benchmark success inherits provider status. Cloud model
+resolution limits prevent claiming an exactly pinned repeat when the provider
+does not expose a stronger immutable revision; useful observations may still be
+retained if that provenance limit is stated explicitly.
 
 ## Space, representation and index joins
 
