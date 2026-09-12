@@ -61,3 +61,19 @@ candidate mapping, not with `policy_decision_ids` and
 `CANDIDATE_READY` — focused cross-artifact checks pass; integration must run
 the exact T01 pytest/verifier gates after schemas, fixtures, and caller wiring
 are present.
+
+## Follow-up fix
+
+The integrated focused suite exposed an entry-point diagnostic-order defect:
+`validate_artifact_set(ARTIFACT_FILENAMES[:-1], {})` reported the legacy typed
+graph API error before checking the required 13-artifact closure. The validator
+now performs cardinality/unknown-name validation first for sequence-shaped
+legacy inputs, then applies the typed candidate-graph requirement.
+
+Regression evidence:
+
+```text
+cardinality-before-typed-graph regression: PASS
+python3 -m py_compile src/gate0/contracts/validator.py: PASS
+git diff --check: PASS
+```

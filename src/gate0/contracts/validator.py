@@ -229,6 +229,14 @@ def validate_artifact_set(candidate: Any, refs: Mapping[str, Any] | None = None)
     it is itself the complete candidate mapping.  An id-list context (the old
     vacuous API) is rejected explicitly.
     """
+    # Preserve the artifact-closure gate as the first diagnostic.  This is
+    # important for callers still passing the legacy `(filenames, refs)`
+    # shape: a missing/14th/unknown artifact must not be masked by the later
+    # typed-graph API error.
+    if not isinstance(candidate, Mapping):
+        names = tuple(candidate) if isinstance(candidate, Sequence) and not isinstance(candidate, (str, bytes, bytearray)) else ()
+        if len(names) != len(ARTIFACT_FILENAMES) or set(names) != set(ARTIFACT_FILENAMES):
+            _fail("artifact set must contain exactly 13 named files")
     if refs is not None:
         if not isinstance(refs, Mapping) or "artifacts" not in refs:
             _fail("foreign-key validation requires typed candidate artifacts")
