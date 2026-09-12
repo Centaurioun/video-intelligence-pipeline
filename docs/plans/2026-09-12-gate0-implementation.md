@@ -92,7 +92,7 @@ RED: fixtures with wrong ID/status/type/digest/foreign key or an extra artifact 
 
 Depends on T01. Implement `prepare` and `inventory`, using only already-local authorized inputs. Discovery authorization permits only DISCOVER/HASH/PROBE. Record occurrence/revision/content identity, custody, selected stream/time base, pinned ffprobe JSON, inclusion/exclusion, relation components, source preservation, failures, policy references, and digests. A path is a locator only.
 
-RED: missing/expired discovery or unreadable/probe-failing source yields named failure and no processing artifact. GREEN: deterministic synthetic inventory produces valid manifests and atomic publication. REFACTOR: injectable filesystem/probe/clock. Check `tests/gate0/integration/test_inventory_policy.py`, ffprobe fixture smoke, no source mutation assertion.
+RED: missing/expired discovery, unreadable/probe-failing source, or zero/multiple eligible streams without a valid configured index yields named failure and no processing artifact. GREEN: deterministic synthetic inventory produces valid manifests, a single immutable `selected_stream_index`, and atomic publication. REFACTOR: injectable filesystem/probe/clock. Check `tests/gate0/integration/test_inventory_policy.py`, ffprobe fixture smoke, selected-stream positive/negative cases, and no source mutation assertion.
 
 ### T03 — relation freeze, split, query, and label protocol
 
@@ -181,14 +181,14 @@ The following table is the sole authoritative task-to-test ownership matrix. For
 |---|---|---|---|
 | T00 | `tests/gate0/unit/test_config.py`; config/runtime/lock golden | `python -m pytest tests/gate0/unit/test_config.py -q` → same | `scripts/verify-gate0.py --config --digests` |
 | T01 | `tests/gate0/unit/test_identity.py`, `test_canonical_json.py`, `test_schemas.py`; 13-file/unknown-field oracle | `python -m pytest tests/gate0/unit/test_identity.py tests/gate0/unit/test_canonical_json.py tests/gate0/unit/test_schemas.py -q` → same | `scripts/verify-gate0.py --schemas --foreign-keys --artifact-count=13` |
-| T02 | `tests/gate0/integration/test_inventory_policy.py`; authorization/probe oracle | `python -m pytest tests/gate0/integration/test_inventory_policy.py -q` → same | `scripts/verify-gate0.py --inventory --source-immutable` |
+| T02 | `tests/gate0/integration/test_inventory_policy.py`; authorization/probe/selected-stream oracle | `python -m pytest tests/gate0/integration/test_inventory_policy.py -q` → same | `scripts/verify-gate0.py --inventory --source-immutable --selected-stream` |
 | T03 | `tests/gate0/unit/test_split_labels.py`; leakage/blinding oracle | `python -m pytest tests/gate0/unit/test_split_labels.py -q` → same | `scripts/verify-gate0.py --split --labels` |
 | T04 | `tests/gate0/integration/test_preflight_egress.py`; bwrap-unavailable, child-DNS/proxy, zero-byte oracle | `python -m pytest tests/gate0/integration/test_preflight_egress.py -q` → same | `scripts/verify-gate0.py --deny-network --no-provider --secrets` |
-| T05 | `tests/gate0/media/test_pts.py`, `test_windows.py`, `test_sampler.py`, `test_ffprobe_adapter.py`; nonzero-origin, nonunit-timebase, B-frame/equal-PTS, boundary, VFR catalog | `python -m pytest tests/gate0/media -q` → same | `scripts/verify-gate0.py --sampling --target-conservation` |
+| T05 | `tests/gate0/media/test_pts.py`, `test_windows.py`, `test_sampler.py`, `test_ffprobe_adapter.py`; selected-stream, nonzero-origin, nonunit-timebase, B-frame/equal-PTS, boundary, VFR catalog | `python -m pytest tests/gate0/media -q` → same | `scripts/verify-gate0.py --sampling --target-conservation --selected-stream` |
 | T06 | `tests/gate0/unit/test_arms.py`; normalization/zero-vector/no-fallback oracle | `python -m pytest tests/gate0/unit/test_arms.py -q` → same | `scripts/verify-gate0.py --representations --no-provider` |
 | T07 | `tests/gate0/unit/test_ranking.py`; bytewise/rational tie and collision oracle | `python -m pytest tests/gate0/unit/test_ranking.py -q` → same | `scripts/verify-gate0.py --ranking --determinism` |
-| T08 | `tests/gate0/unit/test_metrics_decision.py`; post-ranking window-judgment, denominator, and precedence oracle | `python -m pytest tests/gate0/unit/test_metrics_decision.py -q` → same | `scripts/verify-gate0.py --metrics --decision-precedence --judgment-owner=T08` |
-| T09 | `tests/gate0/unit/test_failure_retention.py`, `test_rollback.py`; cleanup-pending/tombstone/closure oracle | `python -m pytest tests/gate0/unit/test_failure_retention.py tests/gate0/unit/test_rollback.py -q` → same | `scripts/verify-gate0.py --retention --rollback --invalidation` |
+| T08 | `tests/gate0/unit/test_metrics_decision.py`; post-ranking window-judgment, denominator, and precedence oracle | `python -m pytest tests/gate0/unit/test_metrics_decision.py -q` → same | `scripts/verify-gate0.py --metrics --decision-precedence --judgment-owner=T08 --review-input=tests/gate0/fixtures/golden/judgments.json` |
+| T09 | `tests/gate0/unit/test_failure_retention.py`, `test_rollback.py`; cleanup-pending/tombstone/attempt-transition/closure oracle | `python -m pytest tests/gate0/unit/test_failure_retention.py tests/gate0/unit/test_rollback.py -q` → same | `scripts/verify-gate0.py --retention --rollback --invalidation --manifest-closure` |
 | T10 | `tests/gate0/integration/test_cli_repeatability.py`, `test_verifier.py`; vector-digest/replay oracle | `python -m pytest tests/gate0/integration/test_cli_repeatability.py tests/gate0/integration/test_verifier.py -q` → same | `scripts/verify-gate0.py --repeatability --synthetic-only` |
 | T11 | `tests/gate0/integration/test_synthetic_acceptance.py`; all fixture/artifact/no-side-effect oracle | `python -m pytest tests/gate0/integration/test_synthetic_acceptance.py -q` → same; RED must fail if any artifact count, side-effect, or synthetic projection is absent, GREEN must pass all synthetic projections | `python -m pytest tests/gate0/unit tests/gate0/media tests/gate0/integration -q && python scripts/verify-gate0.py --synthetic-only --deny-network --schemas --foreign-keys --artifact-count=13 --secrets --redaction --prohibited-artifacts --no-provider && bash scripts/verify-workspace.sh` |
 
@@ -327,7 +327,7 @@ lowercase 64-character SHA-256 strings. The complete nested shape is:
 | Object | Required fields and types |
 |---|---|
 | `corpus` | `source_root: str`, `source_manifest_digest: str`, `relation_policy: Literal["component_frozen"]`, `evaluation_query_count: int=24`, `development_query_count: int=8` |
-| `windows` | `duration_seconds: int=4`, `half_open: Literal[true]`, `final_window_policy: Literal["omit_incomplete"]`, `selected_stream_policy: Literal["configured_single_video_stream"]` |
+| `windows` | `duration_seconds: int=4`, `half_open: Literal[true]`, `final_window_policy: Literal["omit_incomplete"]`, `selected_stream_policy: Literal["configured_single_video_stream"]`, `selected_stream_index: int|None` |
 | `sampling` | `target_fps_num: int=2`, `target_fps_den: int=1`, `target_ticks: tuple[int, ...]=(0,1,2,3,4,5,6,7)`, `origin_policy: Literal["selected_stream_origin"]` |
 | `thresholds` | `semantic_hit_at_10_num: int=20`, `semantic_hit_at_10_den: int=24`, `paired_lift_num: int=5`, `paired_lift_den: int=24`, `family_hit_at_10_num: int=3`, `family_hit_at_10_den: int=6` |
 | `model` | `semantic_arm_id: str`, `model_identity: str`, `weights_digest: str|None`, `processor_digest: str`, `space_id: str`, `dimension: int`, `dtype: Literal["float64"]`, `offline_only: Literal[true]`, `provider_model_boundary: Literal["local_only"]` |
@@ -342,6 +342,11 @@ threshold denominators above, all five retention keys, local-only/offline
 model policy, and the sandbox attestation invariants. T00 owns this schema,
 the config golden, its validator, and the `--config --digests` check; T01
 imports the validated `ConfigDigest` and does not redefine the config shape.
+When `windows.selected_stream_index` is non-null, T02 must verify that it is
+the sole configured eligible video stream and persist it in `RevisionRef`;
+when it is null, T02 selects the only eligible video stream exposed by the
+pinned probe and fails with `AMBIGUOUS_STREAM` when zero or multiple eligible
+streams exist. No stage may infer or change the selection after T02.
 
 `StageResult[Payload]` is a closed union, not an open generic. Its permitted
 payloads are `InventoryPayload{source_records: tuple[OccurrenceRevisionRecord,
@@ -363,6 +368,18 @@ artifact schema field-for-field with no alternate aliases or implicit omission
 rules; the closure check validates field shapes, generic instantiations, and
 schema ownership.
 
+The Python aliases used by those payloads are exact Section 9.2 record
+aliases, not implementation-defined subsets: `OccurrenceRevisionRecord` maps
+to `occurrence_revision`; `DiscoveryAuthorizationRecord` to
+`discovery_authorization`; `SplitManifestRecord` to `split_manifest`;
+`QueryRecord` to `query`; `GoldEventRecord` to `gold_event`;
+`SampleTargetRecord` to `window_sample`; `RankedCandidateRecord` to
+`ranked_candidate`; `MetricRecord` to `metric`; and `WindowJudgmentRecord` to
+`window_judgment`. Each alias has exactly the owning schema's field names,
+types, required/optional/null rules, enum values, and canonical order. The
+alias-to-schema table is part of T01's field-level closure check; Python-only
+fields and silent omission are forbidden.
+
 `run_manifest.json` has the exact top-level shape `{schema_version: str,
 run_id: str, source_revision_ids: tuple[str, ...], config_digest: str,
 dependency_lock_digest: str, policy_decision_ids: tuple[str, ...],
@@ -372,7 +389,11 @@ stage_transitions: tuple[StageTransitionRecord, ...], attempts:
 tuple[AttemptRecord, ...], artifact_envelopes: tuple[ArtifactEnvelope, ...],
 representations: tuple[RepresentationRecord, ...], status: str,
 stop_reason: str|None}`. These closed records are serialized only by the
-`run_manifest.json` schema; T09 owns attempt/transition updates and T10 owns
+`run_manifest.json` schema; the canonical stage controller
+`src/gate0/stages/lifecycle.py:advance_stage(attempt: AttemptContext,
+expected_predecessor: str, next_status: str) -> StageTransitionRecord` owns
+transition emission and is called by the CLI once for `prepare` and once for
+each legal stage; T09 owns its implementation and lifecycle records, and T10 owns
 replay reads. Required rows remain present with explicit status on failure.
 
 The run-manifest record shapes are closed here: `Thresholds` is
@@ -386,7 +407,8 @@ blas_thread_control_digest: str}`; `InvocationRecord` is
 resolved_model: str|None, processor_digest: str|None, runtime_digest: str,
 provider_status: str, output_ref: ArtifactRef|None}`; `AttemptRecord` is
 `{attempt_id: str, run_id: str, stage: str, input_digest: str,
-config_digest: str, status: str, started_at: str, ended_at: str|None,
+config_digest: str, status: str, stage_status: str, exit_code: int,
+idempotency_key: str, started_at: str, ended_at: str|None,
 retry_of: str|None, output_artifact_refs: tuple[ArtifactRef, ...],
 failure_event_ids: tuple[str, ...]}`; and `StageTransitionRecord` is
 `{transition_id: str, run_id: str, attempt_id: str, stage: str,
@@ -397,6 +419,15 @@ config-bound object with `bwrap_path`, `bwrap_version`, `bwrap_digest`,
 `interpreter_path`, `interpreter_version`, `interpreter_digest`,
 `read_only_mounts`, `writable_mounts`, `clearenv`, `net_unshared`,
 `argv_digest`, `mount_policy_digest`, and `child_network_sentinel` fields.
+The legal predecessor table for `advance_stage` is the declared CLI order:
+`NEW→PREPARED→INVENTORIED→SPLIT→LABELED→PREFLIGHTED→EXTRACTED→EMBEDDED→RANKED→EVALUATED→REPORTED`;
+`REPEAT` is read-only from `REPORTED`. A transition is appended only after the
+stage's atomic artifact publication and before the next stage is admitted;
+failed or blocked stages append a terminal transition with the same attempt
+and failure-event IDs. `prepare` calls the same controller with predecessor
+`NEW`; no stage writes transitions directly or skips a predecessor. The
+`idempotency_key` is exactly `run_id+stage+input_digest+config_digest` using
+the canonical joined-byte encoding defined by T09.
 These records use the status namespaces and digest/FK rules of the named
 schemas; each array is canonically ordered, and T01's field-level closure
 check rejects undeclared fields or alternate nesting.
@@ -490,7 +521,7 @@ against the frozen run.
 
 The checked-in test-only map is exact: `tests/gate0/fixtures/catalog.json`,
 `tests/gate0/fixtures/README.md`,
-`tests/gate0/fixtures/golden/{config,schemas,inventory,labels,temporal,arms,ranking,metrics,lifecycle,policy,replay}.json`,
+`tests/gate0/fixtures/golden/{config,schemas,inventory,labels,judgments,temporal,arms,ranking,metrics,lifecycle,policy,replay}.json`,
 `tests/gate0/fixtures/fakes/{decoder,embedding,filesystem,policy,egress,clock}.py`,
 and `tests/gate0/fixtures/media/gate0-smoke.mp4`. Golden values are authored
 from the specification and checked-in inputs, never generated by the function
@@ -542,7 +573,7 @@ discovery authorization; produces `source_manifest.json`,
 - [ ] Write authorization/probe/source-immutability tests and run the T02 matrix command; expected RED is missing stage/result behavior.
 - [ ] Implement prepare as run/attempt initialization only and inventory as the sole producer of source/discovery records.
 - [ ] Rerun the exact T02 command; expected GREEN includes missing/expired authorization denial and deterministic synthetic inventory.
-- [ ] Run `python scripts/verify-gate0.py --inventory --source-immutable`; expected result is PASS for static/synthetic evidence.
+- [ ] Run `python scripts/verify-gate0.py --inventory --source-immutable --selected-stream`; expected result is PASS for static/synthetic evidence.
 - [ ] Commit with `git commit -m "gate0: add authorized inventory stage"`.
 
 ### T03 — relation freeze, split, query, and label protocol
@@ -584,7 +615,8 @@ events. Discovery authorization alone never permits processing/cache reads.
 `tests/gate0/media/{test_pts,test_windows,test_sampler,test_ffprobe_adapter}.py`;
 goldens `temporal.json` and `tests/gate0/fixtures/catalog.json`.
 
-**Interfaces:** Consumes `DecoderAdapter` and typed intervals; produces one
+**Interfaces:** Consumes `DecoderAdapter` and the immutable `RevisionRef` stream
+selection from T02; produces one
 sample-target row per planned tick with exact rational mapping and terminal
 coverage status. Equal PTS is accepted under decoder-ordinal then bytewise
 source-frame identity; only missing/invalid tie evidence is ambiguous.
@@ -592,7 +624,7 @@ source-frame identity; only missing/invalid tie evidence is ambiguous.
 - [ ] Write the exact seven-entry catalog assertion (`cfr_4s`, `vfr_nonunit`, `vfr_negative`, `duplicate_pts`, `missing_pts`, `tie_oracle`, `boundary_end`) plus CFR/VFR/non-unit-timebase/nonzero-origin/B-frame/equal-PTS/missing-tie and repeated-slot pooling tests; run `python -m pytest tests/gate0/media -q` and expect RED.
 - [ ] Implement integer cross-multiplication selection, presentation-order authority, ascending target-tick pooling order, and target conservation.
 - [ ] Rerun the exact media command; expected GREEN includes exact equal-PTS selection and explicit missing-tie failure.
-- [ ] Run `python scripts/verify-gate0.py --sampling --target-conservation`; expected result is PASS for synthetic/static checks.
+- [ ] Run `python scripts/verify-gate0.py --sampling --target-conservation --selected-stream`; expected result is PASS for synthetic/static checks.
 - [ ] Commit with `git commit -m "gate0: define rational temporal sampling"`.
 
 ### T06 — metadata floor and offline semantic representation
@@ -629,18 +661,25 @@ tuple and `representation_id` as the sole representation join.
 ### T08 — evaluation, report, and decision precedence
 
 **Files:** Create `src/gate0/evaluation.py`, `src/gate0/stages/{evaluate,report}.py`,
-and the T08-owned post-ranking `window_judgments.jsonl` projection;
-test `tests/gate0/unit/test_metrics_decision.py`; golden `metrics.json`.
+and the T08-owned post-ranking `window_judgments.jsonl` projection; test
+`tests/gate0/unit/test_metrics_decision.py`; goldens `judgments.json` and
+`metrics.json`.
 
-**Interfaces:** Consumes ranked candidates and blinded reviewer input; produces
-the post-ranking `window_judgments.jsonl` records and metric records with
-explicit numerator/denominator/population IDs and a
+**Interfaces:** Consumes ranked candidates and one policy-authorized local
+reviewer-input file passed only to `evaluate` as
+`--review-input tests/gate0/fixtures/golden/judgments.json`. Input rows are
+`ReviewerJudgmentInput{assertion_id, query_id, window_id, arm_id, reviewer_id,
+grade, ambiguity, review_status, adjudication_ref, assertion}` and contain no
+rank, score, model, or undeclared arm metadata. T08 validates two-reviewer
+authorization, blinded-field restrictions, and grade/adjudication rules, then
+is the sole producer of the post-ranking `window_judgments.jsonl` records and
+metric records with explicit numerator/denominator/population IDs and a
 `gate_decision.md` projection under the declared precedence.
 
-- [ ] Write cardinality, absent-query, six-family, paired-population, leakage, and precedence tests; run the T08 command and expect RED.
+- [ ] Write reviewer-input, blinding, two-reviewer, cardinality, absent-query, six-family, paired-population, leakage, and precedence tests; run the T08 command and expect RED.
 - [ ] Implement only the specified metric formulas and mark unsupported runtime diagnostics `NOT_OBSERVED`.
 - [ ] Rerun the exact T08 command; expected GREEN is exact oracle numerators/denominators and decision states.
-- [ ] Run `python scripts/verify-gate0.py --metrics --decision-precedence`; expected result is PASS for static/synthetic checks.
+- [ ] Run `python scripts/verify-gate0.py --metrics --decision-precedence --judgment-owner=T08 --review-input=tests/gate0/fixtures/golden/judgments.json`; expected result is PASS for static/synthetic checks.
 - [ ] Commit with `git commit -m "gate0: define evaluation and decisions"`.
 
 ### T09 — attempts, retries, invalidation, rollback, retention
@@ -659,7 +698,7 @@ semantics, closed membership digests, and five retention-class transitions.
 - [ ] Write unchanged-retry, changed-digest denial, second-failure exit 40, interruption/resume, target-conservation, transition-failure, tombstone/privacy, and provenance tests; run the T09 command and expect RED.
 - [ ] Implement immutable attempts, one unchanged transient retry, idempotent rollback, cleanup-pending blocking, and source preservation.
 - [ ] Rerun the exact T09 command; expected GREEN is sealed ledger equivalence and non-searchable tombstones.
-- [ ] Run `python scripts/verify-gate0.py --retention --rollback --invalidation`; expected result is PASS for static/synthetic checks.
+- [ ] Run `python scripts/verify-gate0.py --retention --rollback --invalidation --manifest-closure`; expected result is PASS for static/synthetic checks.
 - [ ] Commit with `git commit -m "gate0: seal lifecycle and rollback semantics"`.
 
 ### T10 — repeat and operational verification
