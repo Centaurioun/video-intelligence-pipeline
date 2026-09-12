@@ -77,4 +77,9 @@
 - T08: malformed mapping/uncertainty records can still be accepted or treated as misses instead of `INVALID_PROTOCOL` in edge cases.
 - T10: partial `repeat_comparisons` mappings can still return exit 0 in edge cases.
 - Workspace verifier: local branch must be `main` for canonical check; reference-pack integrity and preserved prototype `.env.local` are pre-existing/environmental failures in isolated lanes.
-- T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
+
+## Whole-branch remediation
+
+- Frozen certification base: `d84c5c578a760bc875c18c9dbb86ecb867a564fc`.
+- Single bounded remediation integrated as `bd139d7`; it closed the legal CLI, T08 malformed-evidence, T08 report-binding, and T10 partial-map findings.
+- T04 host process-boundary enforcement remains `NOT_OBSERVED` because `/usr/bin/bwrap` and `/usr/bin/python3.11` are unavailable; no fallback was introduced.
