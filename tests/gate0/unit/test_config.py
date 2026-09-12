@@ -1,0 +1,62 @@
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from gate0.config import ConfigError, canonical_json_bytes, load_config
+
+
+ROOT = Path(__file__).resolve().parents[3]
+CONFIG = ROOT / "config/gate0/default.json"
+LOCK = ROOT / "requirements/gate0.lock"
+
+
+def test_default_config_emits_stable_digests_and_immutable_profile():
+    result = load_config(CONFIG, lock_path=LOCK)
+    assert len(result.config_digest) == 64
+    assert len(result.dependency_lock_digest) == 64
+    assert result.python_version == "3.11.9"
+    assert result.config["windows"]["duration_seconds"] == 4
+    with pytest.raises(TypeError):
+        result.config["windows"]["duration_seconds"] = 5
+
+
+def test_unknown_nested_field_is_rejected(tmp_path):
+    data = json.loads(CONFIG.read_text())
+    data["sampling"]["unexpected"] = True
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ConfigError, match="unknown field"):
+        load_config(path, lock_path=LOCK)
+
+
+def test_required_and_invariant_fields_are_rejected(tmp_path):
+    data = json.loads(CONFIG.read_text())
+    del data["thresholds"]["paired_lift_den"]
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ConfigError, match="required field"):
+        load_config(path, lock_path=LOCK)
+
+    data = json.loads(CONFIG.read_text())
+    data["sampling"]["target_ticks"] = [0, 1]
+    path.write_text(json.dumps(data))
+    with pytest.raises(ConfigError, match="target_ticks"):
+        load_config(path, lock_path=LOCK)
+
+
+def test_schema_round_trip_matches_config_shape():
+    schema = json.loads((ROOT / "schemas/gate0/config.json").read_text())
+    config = json.loads(CONFIG.read_text())
+    assert set(schema["properties"]) == set(config)
+    assert schema["additionalProperties"] is False
+    assert schema["properties"]["retention"]["propertyNames"]["enum"] == [
+        "SOURCE_REFERENCE", "DERIVED_REPLAYABLE", "DERIVED_RESTRICTED",
+        "AUDIT_MINIMUM", "TOMBSTONE"
+    ]
+
+
+def test_missing_lock_is_rejected(tmp_path):
+    with pytest.raises(ConfigError, match="lock"):
+        load_config(CONFIG, lock_path=tmp_path / "missing.lock")

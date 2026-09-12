@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "corpus": {"type":"object"}, "windows":{"type":"object"}, "sampling":{"type":"object"}, "thresholds":{"type":"object"}, "model":{"type":"object"}, "runtime":{"type":"object"}, "policy":{"type":"object"},
+    "retention": {"type":"object", "propertyNames":{"enum":["SOURCE_REFERENCE","DERIVED_REPLAYABLE","DERIVED_RESTRICTED","AUDIT_MINIMUM","TOMBSTONE"]}},
+    "tie_rules":{"type":"object"}, "sandbox":{"type":"object"}, "blinding":{"type":"object"}
+  },
+  "required":["corpus","windows","sampling","thresholds","model","runtime","policy","retention","tie_rules","sandbox","blinding"]
+}
