@@ -1,0 +1,153 @@
+# Repository Subagent Lane Protocol
+
+**Status:** repository process contract for substantial multi-agent work  
+**Scope:** Codex/main-agent orchestration only; this document does not authorize product implementation, real-archive execution, provider calls, or later gates.
+
+## 1. Purpose
+
+Subagents are used to increase independent review/implementation capacity without overflowing the main agent's context window or losing work when an agent finishes, a context is compacted, or a session is interrupted.
+
+The main agent is the sole integrator. Each subagent works in an isolated writable lane, persists detailed work to git-backed files, and returns only a compact handoff envelope. The main agent reads persisted details on demand, records disposition, then explicitly closes the subagent.
+
+## 2. Mandatory model policy
+
+Every child agent is explicitly pinned to `gpt-5.6-luna` with reasoning effort `medium` (Luna Medium), as required by `AGENTS.md`. If the harness cannot explicitly pin both values, do not spawn the child.
+
+## 3. Run and lane identity
+
+For every orchestrated multi-agent task, the main agent creates a durable `run_id`, for example:
+
+`run-20260912-gate0-plan`
+
+Each child receives a unique `lane_id`, for example:
+
+`schema-review`, `temporal-review`, `security-review`, or `task-03-cli`.
+
+The main agent owns:
+
+`docs/agent-runs/<run_id>/ledger.md`
+
+Each subagent owns exactly one lane memo path:
+
+`docs/agent-runs/<run_id>/lanes/<lane_id>.md`
+
+Subagents MUST NOT edit the shared run ledger.
+
+## 4. Isolation and write authority
+
+A subagent never works directly on `main`. Prefer a dedicated git worktree plus local branch:
+
+`agent/<run_id>/<lane_id>`
+
+The lane starts from the exact base SHA recorded by the main agent. Worktree creation follows the repository's applicable worktree skill/rules. If an in-repo worktree directory is used, it must already be safely gitignored; otherwise use a sibling/out-of-tree worktree path.
+
+Every spawn contract declares one of two write modes:
+
+- `REVIEW_ONLY`: canonical repository files are read-only; the lane may write only its unique lane memo and explicitly assigned supporting artifacts.
+- `CANDIDATE_WRITE`: the lane may edit only an exclusive path set assigned by the main agent. Two active lanes may not own the same writable path. Shared/canonical integration remains main-agent-only.
+
+If required work exceeds the assigned write scope, the child records a request/blocker instead of widening its own authority.
+
+## 5. Durable lane output
+
+Detailed reasoning, findings, evidence, commands, failed approaches, candidate decisions, and references live in the lane memo or lane-owned files, not in the child-to-main chat response.
+
+A lane memo MUST record at least:
+
+- run/lane/task identity and model/reasoning;
+- base SHA and lane branch;
+- assigned read/write scope;
+- files inspected and evidence used;
+- findings and severity/disposition recommendations;
+- commands/checks run and observed results;
+- candidate files changed, if any;
+- unresolved blockers/`NOT_OBSERVED` items;
+- candidate head SHA and evidence/memo commit SHA after commit;
+- a short final verdict.
+
+Before handoff, the child commits all lane-owned durable evidence. Candidate changes and lane evidence should be separable where practical so the main agent can preserve the memo even when rejecting the candidate patch.
+
+Do not put secrets, credentials, model weights, large media, caches, raw hidden reasoning, or unnecessary transcript dumps into lane artifacts.
+
+## 6. Compact handoff envelope
+
+The child response to the main agent is intentionally small. It contains only:
+
+```text
+STATUS: COMPLETE | BLOCKED | FAILED
+RUN/LANE: <run_id>/<lane_id>
+BRANCH: <branch>
+BASE_SHA: <sha>
+HEAD_SHA: <sha>
+MEMO: <repo-relative path>
+MEMO_COMMIT: <sha>
+CHANGED_PATHS: <short list or NONE>
+VERDICT: <one sentence>
+BLOCKERS: <short list or NONE>
+DETAILS_PERSISTED: YES
+```
+
+Do not paste the full memo, full diff, long command logs, or the lane's complete analysis into the main context. The main agent retrieves them from git/files only when needed.
+
+## 7. Main-agent integration
+
+The main agent maintains `ledger.md` and records each lane state and disposition. It verifies the referenced memo/commit before trusting the handoff.
+
+For review lanes, the main agent reads the memo and integrates justified findings into the canonical work itself.
+
+For candidate-write lanes, the main agent may cherry-pick, manually integrate, or reject candidate commits. Evidence preservation and candidate-code acceptance are separate decisions.
+
+The main agent must never infer that a subagent change is accepted merely because the child completed successfully.
+
+The main agent should preserve each completed lane memo in the canonical task history before deleting the lane branch. This lets later Codex sessions, the repository-local orchestrator, and external reviewers recover detail without relying on old chat context.
+
+Remote agent branches are not required and should not be pushed by default. Main/canonical integration is the durable remote surface unless the user explicitly authorizes another branch policy.
+
+## 8. Lane lifecycle and closure
+
+Canonical lane states are:
+
+`PLANNED → ACTIVE → HANDOFF_READY → INTEGRATED | REJECTED | PARKED → CLOSED`
+
+`BLOCKED` and `FAILED` are terminal work outcomes but still require evidence preservation and closure handling.
+
+Before closing a child, the main agent verifies:
+
+1. the lane memo exists and is committed;
+2. candidate changes, if any, have an explicit disposition;
+3. the run ledger records the lane's branch, SHAs, verdict, and disposition;
+4. any evidence that must survive branch deletion has been integrated/preserved.
+
+Then the main agent MUST invoke the harness's explicit close/terminate operation when one exists. If the harness exposes no close operation, mark the lane `COMPLETED_INACTIVE`/`CLOSED` in the ledger and never reuse that child for new work.
+
+A UI may continue showing historical/inactive agents after closure; visual presence in history is not evidence that the child is still running.
+
+After closure, remove the worktree. Delete the local lane branch only after durable evidence and disposition are preserved. Keep unresolved lanes as `PARKED` rather than deleting them.
+
+## 9. Context-compaction and recovery rule
+
+The repository is the durable memory surface; chat is not.
+
+Before the main context becomes constrained, it must checkpoint the current run ledger and completed lane memos. After compaction or a fresh instance, reconstruct state from `AGENTS.md`, this protocol, the run ledger, lane memos, git SHAs, and the governing issue/specification rather than asking completed agents to repeat their work.
+
+Never solve context pressure by requesting every child to paste its full work back into the main conversation.
+
+## 10. Concurrency rules
+
+Parallelize only genuinely independent lanes. The main agent assigns explicit read/write scopes before spawn. Reviewers may inspect overlapping files, but writers may not concurrently edit the same canonical path.
+
+Children do not spawn grandchildren unless the governing task explicitly allows nested delegation and the same lane/model/persistence rules can be enforced. Default is no nested delegation.
+
+## 11. Completion rule
+
+A multi-agent phase is not complete until:
+
+- all required lanes have a terminal disposition;
+- durable memos are preserved;
+- accepted work is integrated by the main agent;
+- rejected/parked work is recorded;
+- child agents are closed or marked inactive when explicit close is unavailable;
+- obsolete worktrees are cleaned up safely;
+- fresh repository verification required by the governing task passes.
+
+This protocol reduces context amplification without discarding evidence: children persist detail to git, the main agent exchanges compact pointers, and canonical integration remains single-writer controlled.
