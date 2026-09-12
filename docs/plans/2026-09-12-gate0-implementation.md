@@ -198,6 +198,18 @@ The static verifier must check the exact artifact-owner table, the dependency-cl
 
 For this planning task, the exact plan fields below are the single-valued downstream handoff. They clarify implementation shape without adding a Gate-0 capability or a fourteenth artifact. Where the older architecture text says 12 result files, v1.1 plus this plan’s authority ruling controls; where a draft field matrix marks an implementation-required field optional, the required handoff field below controls for a valid rank-eligible run. Any implementation approval that rejects these clarifications must first produce a new versioned specification and re-run this planning task.
 
+**Issue #7 authority ruling:** the Section 8 shared boundaries, this Section 9
+normative handoff, and the exact 13-schema registry are the sole executable
+contract for this plan. The v1.1 Section 9.2 field matrix is preserved as
+provenance but is incomplete where its prose and validation obligations require
+mapping evidence, representation identity, status, or replay descriptors. The
+explicit `sample_target` fields (`window_id`, `interval_id`, `selected_frame_id`,
+`mapping_ref`) and the explicit representation descriptor/status fields below
+therefore supersede the matrix shorthand for this planning task; they are
+required members of the named existing schemas, not open extensions, new
+artifacts, or architecture changes. T01's registry and verifier must reject
+both omission and alternate field names.
+
 - `run_manifest.json.runtime.python_version`, `.os_release_digest`, `.runtime_executable_digest`, `.dependency_lock_digest`, `.config_digest`, and `.blas_thread_control_digest` are required strings. `requirements/gate0.lock` is canonical UTF-8 LF text; `dependency_lock_digest` is SHA-256 over its exact bytes. `config_digest` is SHA-256 over canonical UTF-8 RFC-8785-style bytes of `config/gate0/default.json`. The lock digest is not folded into the config digest.
 - `window_sample_manifest.jsonl` uses one canonical `sample_target` wire row: `target_id` (string), `window_id` (string), `interval_id` (string), `tick` (integer), `target_offset` (`{numerator: int, denominator: int}`), optional `raw_pts` (`{ticks: int, time_base_num: int, time_base_den: int}`), optional `normalized_pts` (`{numerator: int, denominator: int}`), `pts_status`, `coverage_status`, optional `selected_frame_id`, optional `decoder_ordinal`, optional `presentation_order`, optional `duplicate_reason`, and conditional `mapping_ref`. The flat mathematical fields used in the predicate are internal names mapped exactly to these wire fields: `tick`/`target_offset` supplies `target_num/target_den`, `raw_pts` supplies `raw_pts_ticks/time_base_num/time_base_den`, and `normalized_pts` supplies `normalized_pts_num/normalized_pts_den`. `mapping_ref` is required exactly when `normalized_pts` is valid and absent otherwise; absence is never encoded as an empty string or null. Every optional wire field is omitted when unavailable; internal `None`/`ABSENT` sentinels are never serialized. The exact mapping is `normalized_pts_num = (raw_pts_ticks - origin_pts_ticks) * time_base_num`, `normalized_pts_den = time_base_den`, reduced by GCD. For window `i`, define `relative_num = normalized_pts_num - (4*i)*normalized_pts_den` and `relative_den = normalized_pts_den`; selection is the literal pair of predicates `target_num*relative_den <= relative_num*target_den` and `relative_num*1 < 4*relative_den`, after cross-multiplication and without float/pre-rounding. The nonzero-origin oracle covers at least two windows and asserts that the second window still uses the relative end `<4` predicate.
 - `run_manifest.json.representations[]` is the canonical representation record. Every rank-eligible record requires `vector_digest`, `vector_digest_algorithm=SHA-256`, `vector_encoding=float64_le_row_major`, `vector_length`, `normalization`, `pooling`, and `accumulation_order`. `vector_digest` hashes the exact little-endian IEEE-754 binary64 bytes of the final normalized vector in row-major element order; no JSON formatting is in its scope. Failed/zero/non-finite records require `representation_status` and `failure_reason` and omit `vector_digest`. `ranked_candidates.jsonl.representation_id` is the sole join; no separate digest-reference field or vector sidecar exists.
@@ -378,7 +390,7 @@ tuple[RepresentationRecord, ...], representation_digests: tuple[str, ...]}`,
 ranking_status: str}`, `EvaluationPayload{metric_rows: tuple[MetricRecord, ...],
 decision_status: str}`, `PreparePayload{run_id: str, initialized: Literal[true]}`,
 `ReportPayload{metric_rows_digest: str, gate_decision_status: str}`, and
-`RepeatPayload{replay_projection: ReplayProjection,
+`RepeatPayload{mode: Literal["frozen-index","full-pipeline"], replay_projection: ReplayProjection,
 replay_comparison: ReplayComparison}`. Each named record mirrors one owning
 artifact schema field-for-field with no alternate aliases or implicit omission
 rules; the closure check validates field shapes, generic instantiations, and
@@ -485,17 +497,22 @@ input/config/policy starts a new run. Repeating a same-terminal-digest run
 returns the prior output without appending a duplicate transition. No stage
 writes transitions directly or skips a predecessor. The `idempotency_key` is
 exactly `run_id+stage+input_digest+config_digest` using the canonical joined-
-byte encoding defined by T09. `repeat` has one explicit lifecycle rule: a
-frozen-index replay creates a `RepeatPayload` with no new published artifact
-and no new run; a full-pipeline replay creates a new immutable `AttemptRecord`
-at predecessor `REPORTED` with stage `repeat`, then emits
+byte encoding defined by T09. `repeat` has one explicit lifecycle rule: both
+`--mode frozen-index` and `--mode full-pipeline` create one new immutable
+`AttemptRecord` with `stage=repeat`, predecessor `REPORTED`, and
+`output_artifact_refs=()`, then emit
 `PLANNED→RUNNING→SUCCEEDED|PARTIAL|FAILED` using the same terminal/exit
-mapping. Its idempotency key is
-`run_id+repeat+frozen_input_digest+config_digest`. A same-terminal-digest
+mapping. Frozen-index mode reads the existing representations/rankings/metrics;
+full-pipeline mode recomputes the pipeline in memory under the same frozen
+inputs. Neither mode rewrites source, config, prior published artifacts, or
+primary result rows; both append only the new repeat attempt, transition,
+comparison, and failure references to the existing run manifest/failure
+ledger. The idempotency key is
+`run_id+repeat+mode+frozen_input_digest+config_digest`. A same-terminal-digest
 repeat returns the prior replay comparison without appending a duplicate
-attempt or transition. Both forms append comparison/failure references to the
-existing `run_manifest.json` and failure ledger, preserving the 13-artifact
-boundary.
+attempt or transition. In this precise sense `repeat` is read-only: the
+immutable source/run inputs and prior result artifacts are not mutated, while
+the append-only operational attempt receipt remains auditable.
 These records use the status namespaces and digest/FK rules of the named
 schemas; each array is canonically ordered, and T01's field-level closure
 check rejects undeclared fields or alternate nesting.
