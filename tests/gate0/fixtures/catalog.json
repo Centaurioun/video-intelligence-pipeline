@@ -1,0 +1,11 @@
+{
+  "fixtures": [
+    {"id": "cfr_4s", "source": "synthetic", "time_base": {"num": 1, "den": 25}, "pts": [0, 13, 25, 38, 50, 63, 75, 88]},
+    {"id": "vfr_nonunit", "source": "synthetic", "time_base": {"num": 1001, "den": 30000}, "pts": [100, 15100, 30100, 45100]},
+    {"id": "vfr_negative", "source": "synthetic", "time_base": {"num": 1, "den": 10}, "pts": [-20, -10, 0, 7, 19]},
+    {"id": "duplicate_pts", "source": "synthetic", "time_base": {"num": 1, "den": 10}, "pts": [0, 0, 5, 10]},
+    {"id": "missing_pts", "source": "synthetic", "time_base": {"num": 1, "den": 10}, "pts": [0, null, 10]},
+    {"id": "tie_oracle", "source": "synthetic", "time_base": {"num": 1, "den": 10}, "pts": [0, 0, 5], "duplicate_state": "equal_pts_ordered"},
+    {"id": "boundary_end", "source": "synthetic", "time_base": {"num": 1, "den": 2}, "pts": [0, 1, 2, 8]}
+  ]
+}
