@@ -45,3 +45,10 @@ All eight child lanes are `COMPLETED_INACTIVE`; no lane wrote production, schema
 `PYTEST_ENVIRONMENT_BLOCKED`
 
 This recovery task does not resume Issue #9 at T02. T00/T01 remain incomplete pending an exact supported offline pytest environment and a later bounded implementation/certification task.
+
+## End synchronization evidence
+
+- Documentation/recovery commit pushed safely without force: `d45b614ecd4516dab3e9bdd372c8fbef97a844ed`.
+- Post-push `bash scripts/verify-workspace.sh --require-pushed`: PASS.
+- Final fetch observed local `main == origin/main == d45b614ecd4516dab3e9bdd372c8fbef97a844ed`.
+- Pre-existing untracked `.agents/` and `video-intelligence-pipeline-prompt.md` remain preserved and untouched.
