@@ -3,10 +3,9 @@
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/Codex sessions  
 **Update ownership:** independent post-run reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-13  
-**Current canonical anchor before this documentation refresh:** `main@f6ffca024a336c94528ed2189da941b14f5e3333`  
-**Current planning evidence:** `planning/superpowers-orchestration-v2@a4289595cf35c2a6ee9c7c365bb226e71e5a15db`  
-**Pilot-1 evidence branch:** `pilot-1/issue15-20260913@f545d24c7cd5271319383cb2c255caaf854e3bad`  
-**Detailed Pilot reconciliation:** `docs/audits/2026-09-13-post-pilot1-terminal-reconciliation.md`  
+**Canonical anchor before this reconciliation refresh:** `main@2a0ad6f8d7fa3f88921ae1cd18119a282aac1ff5`  
+**Issue-16 evidence branch:** `issue16/pilot1-concurrency-closure@c3e56e8741927798ca3cbf00d18a68f81ba71930`  
+**Detailed reconciliation:** `docs/audits/2026-09-13-post-issue16-pilot1-reconciliation.md`  
 **Technical authority:** explicit current user authorization and verified repository evidence override this summary.
 
 ---
@@ -21,120 +20,91 @@ Gate-0 implementation maturity remains:
 
 `M3_SYNTHETIC_READY`
 
-This is synthetic implementation readiness only. Real Gate-0 archive/corpus outcome evidence, model feasibility, provider behavior, archive-scale performance, and real process-boundary behavior are not established.
+This is synthetic implementation readiness only. Real Gate-0 archive/corpus outcome evidence, local semantic-model feasibility, provider behavior, archive-scale performance, and actual required process-boundary execution remain unestablished.
 
-Pilot 1 / Issue #15 terminated with:
+The bounded two-controller orchestration experiment and its reproducibility continuation are now terminally reconciled as:
 
-`PILOT_1_NEEDS_WORK`
+`PILOT_1_COMPLETE`
 
-Current topology disposition:
+Current measured topology disposition:
 
 `KEEP_2_CONTROLLERS`
 
-Do **not** expand to three controllers yet.
+Do **not** expand to three or four controllers from this evidence.
 
 ---
 
-## 2. Pilot-1 Terminal Evidence
+## 2. Issue #16 / Pilot-1 Certified Evidence
 
 Independently verified repository evidence includes:
 
 - `PILOT_BASE_SHA = 57fc65311d2cdf96a1f4b78b9a97c52d31a0c752`;
-- Controller A candidate `f772fc41cdeb4ec19ff2a46a0f2362d31b7172e3`, receipt binding `228a21746e4b2bf0709c3f27fa916642f7def3ea`;
-- Controller B candidate `94114153d88660e7054cf750ee30090cc3b66397`, receipt binding `1efcf1b0a3f18d7093484c4ffc517e68abd8589b`;
-- fresh recertification target `da0eaa57e453a953bfdc2353288b1f032f875ba6`;
+- `CONTINUATION_BASE_SHA = da0eaa57e453a953bfdc2353288b1f032f875ba6`;
+- corrected Controller-B candidate and `CERTIFICATION_TARGET_SHA = a833667d4a541849bd4fad6be027281d21632bd3`;
+- `CERTIFIED_CANDIDATE_SHA = a833667d4a541849bd4fad6be027281d21632bd3`;
+- `CLOSEOUT_HEAD_SHA = f7dc1ad45a75f586aa940a8c7736c63664a4a4f6`;
+- later remote evidence/bookkeeping head `origin/issue16/pilot1-concurrency-closure@c3e56e8741927798ca3cbf00d18a68f81ba71930`;
 - fresh recertifier A: PASS;
-- fresh recertifier B: NEEDS_WORK;
-- fresh recertifier C: PASS within scope;
-- `CERTIFIED_CANDIDATE_SHA`: not established;
-- terminal disposition commit / `CLOSEOUT_HEAD_SHA = 324d4464bf06263a3648c52962690caedabadfe6`;
-- later remote Pilot bookkeeping head `f545d24c7cd5271319383cb2c255caaf854e3bad`.
+- fresh recertifier B: PASS;
+- fresh recertifier C: PASS.
 
-Committed Pilot measurements remain `MATCHED`, not newly re-measured by reconciliation: 3 useful children in the single-controller comparator; 6 in the two-controller characterization; ready-frontier width 1 vs 2; integration backlog high-water 0 vs 1; injected recovery `0.012534 s`; no remaining stale-base or semantic conflicts after remediation. The separate corrected threaded rerun recorded approximately `0.025204 s` vs `0.025227 s`, but that concurrency claim failed reproducibility certification because the committed executable fixture remained sequential.
+The committed checked-in Controller-B fixture itself now reproducibly emits:
 
----
+- exactly six unique useful children: `A-B-01`, `A-B-02`, `A-B-03`, `B-B-01`, `B-B-02`, `B-B-03`;
+- completed terminal statuses with no duplicate or missing IDs;
+- explicit monotonic `start_ns` / `end_ns` intervals;
+- interval-derived `overlap_observed=true` and overlap pairs;
+- deterministic `synthetic_checkpoint_restore` recovery evidence;
+- structured non-zero fail-closed output for worker, barrier, and duplicate-accounting failures.
 
-## 3. Sole Remaining Pilot Blocker
-
-### `B-RECERT-01` — committed concurrency fixture is not reproducible
-
-Fresh recertifier B verified that frozen-base identity, shared-contract hashes, path ownership, deterministic integration, stale-base handling, and static hygiene are acceptable.
-
-The remaining blocker is limited to executable-artifact reproducibility:
-
-- historical `controllers/B/synthetic_characterization.py --mode two` remains sequential;
-- corrected overlap evidence exists only in a separate threaded/barrier experiment;
-- therefore the corrected concurrency claim cannot be reproduced directly from the immutable committed fixture.
-
-Issue #15 exhausted its one permitted remediation generation. Any further correction must be a new bounded continuation, not a second Issue #15 remediation.
+Focused pytest execution remained `NOT_OBSERVED` in certification worktrees where pytest was unavailable. Direct fixture execution, failure-mode probes, `py_compile`, and static diff checks passed. No package installation or network access was used to convert that environment limitation into a false PASS.
 
 ---
 
-## 4. Issue #16 Planning State
+## 3. Orchestration Disposition
 
-A new planning-only continuation has been prepared and independently verified on:
+Pilot 1 validates the bounded two-controller orchestration approach sufficiently for current project use:
 
-`planning/superpowers-orchestration-v2@a4289595cf35c2a6ee9c7c365bb226e71e5a15db`
+`KEEP_2_CONTROLLERS`
 
-Approved prepared plan:
+This is an orchestration/process result, not product-capability evidence. It does not establish real retrieval quality, archive-scale throughput, model feasibility, provider behavior, or real-media safety.
 
-`docs/superpowers/plans/2026-09-13-pilot-1-concurrency-reproducibility-closure.md`
+The current orchestration architecture in `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` remains valid. No redesign is required, but the measured evidence does not justify the optional three-controller expansion path yet.
 
-Plan blob:
-
-`692c7ac147a90015a453950ec55fcf492963e82b`
-
-Prepared inactive Goal:
-
-`docs/goals/issue-16-pilot-1-concurrency-reproducibility-closure-goal.md`
-
-Goal blob:
-
-`8cafbf1e4f8aa00963af926ce0c23db5695c1c03`
-
-No genuine architecture/shared-contract ambiguity remains. The continuation is intentionally narrow:
-
-- create a new run-scoped committed Controller-B fixture;
-- prove deterministic six-child accounting;
-- emit machine-readable start/end intervals and overlap predicate;
-- preserve deterministic recovery/accounting evidence;
-- run the canonical command against the checked-in fixture itself;
-- regenerate only invalidated Controller-B concurrency evidence;
-- reuse unchanged Controller-A evidence and frozen contracts by exact binding;
-- rebuild the minimal immutable portfolio candidate;
-- run three fresh certification lanes;
-- permit at most one new bounded remediation/recertification generation.
-
-The historical Issue #15 evidence tree remains immutable. Controller A is not rerun unless fresh dependency evidence proves the narrow continuation insufficient.
+Do not manufacture another topology experiment merely to increase agent count.
 
 ---
 
-## 5. Immediate Next Action
+## 4. Immediate Next Action
 
-The next process step is **explicit activation of the prepared Issue #16 Goal**.
+The next meaningful project step is **planning only** for activation/readiness of the frozen Gate-0 real diagnostic-retrieval experiment.
 
-Do not execute it merely because the Goal exists. Activation must be current and explicit.
+Governing contract:
 
-On activation, the executor must freshly synchronize repository state, verify the exact plan/Goal blobs, verify ancestry/shared-contract hashes/changed-path disjointness, and then execute only the bounded `B-RECERT-01` closure.
+`docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md`
 
-Expected narrow sequence:
+The next planning task should use `superpowers:writing-plans` and produce a bounded execution/readiness plan plus an inactive Goal. It must not run real/protected media or download a model during planning.
 
-`fresh sync / verify exact Goal+plan`
-→ `record RED from historical sequential fixture`
-→ `focused failing tests`
-→ `minimal committed synchronized Controller-B fixture`
-→ `machine-readable deterministic measurement from checked-in artifact`
-→ `invalidate/regenerate only affected B evidence`
-→ `minimal immutable portfolio candidate`
-→ `three fresh certifiers`
-→ `at most one bounded remediation + recertification`
-→ `PILOT_1_COMPLETE` or `PILOT_1_NEEDS_WORK`.
+The plan must bind the frozen Gate-0 contract and determine exact prerequisites for a future valid scored run, including at minimum:
 
-`KEEP_2_CONTROLLERS` remains the preserved topology disposition unless new reproducible evidence directly falsifies it. No three-controller expansion is authorized.
+1. owner-approved, already-local 60–120 minute evaluation corpus from at least three recording sessions and six source revisions, with provenance/policy evidence;
+2. optional source-disjoint 10–15 minute development subset, never part of the evaluation denominator;
+3. frozen 32 evaluation queries (24 positive + 8 plausible absent) and eight separate development queries in the editor's actual language;
+4. two independent human labelers, adjudication, and blinded top-ten union review;
+5. one offline local text-to-image embedding arm with frozen model/weights/processor/runtime/precision/preprocessing/window profile/configuration digest;
+6. deterministic 4-second half-open windows and declared 2 FPS target sampling using decoded PTS/time-base evidence rather than nominal-FPS frame inference;
+7. transparent metadata-floor baseline exactly as contracted;
+8. the required Gate-0 artifact set, repeatability requirements, resource budgets, validity rules, and frozen diagnostic thresholds;
+9. explicit prerequisite handling for local model availability/license/smoke feasibility and actual host process-boundary availability;
+10. explicit user authorization gates for corpus/policy and any model download or media execution that is not already authorized.
+
+Missing corpus authority, missing model/runtime prerequisites, absent human-labeling capacity, or unavailable process/sandbox prerequisites must be reported as `BLOCKED_PREREQUISITE`, not converted into negative retrieval evidence.
+
+The Pilot-1 two-controller result must not become a dependency of the scored Gate-0 retrieval claim. The Gate-0 experiment contract explicitly remains a deterministic local diagnostic and prohibits unnecessary orchestration/infrastructure dependencies inside the experiment.
 
 ---
 
-## 6. Current Authorization Boundary
+## 5. Current Authorization Boundary
 
 Current state does **not** authorize:
 
@@ -142,16 +112,33 @@ Current state does **not** authorize:
 - model downloads;
 - provider/cloud calls;
 - external product/runtime network egress;
+- a scored Gate-0 real-corpus run;
 - Gate 1–3 execution;
 - real-media editing/render/export;
 - production promotion;
 - destructive cleanup;
 - three- or four-controller expansion;
-- canonical-main integration of Pilot artifacts;
-- modification of the historical Issue #15 evidence tree;
-- shared-contract or production/runtime behavior changes.
+- canonical-main integration of Pilot evidence branches.
 
-Actual `/usr/bin/bwrap` + `/usr/bin/python3.11` process-boundary execution, real archive/corpus outcomes, model feasibility, provider behavior, representative heavy local-process contention, and archive-scale performance remain `NOT_OBSERVED`.
+A planning-only Gate-0 activation/readiness task may inspect repository contracts and current local/repository evidence, but it must prepare rather than silently grant the missing execution authorizations.
+
+---
+
+## 6. Important `NOT_OBSERVED` Facts
+
+Still `NOT_OBSERVED` or not experimentally established:
+
+- actual required Linux `/usr/bin/bwrap` + `/usr/bin/python3.11` child process-boundary execution;
+- real Gate-0 archive/corpus outcome;
+- local semantic-model feasibility on the intended hardware/runtime;
+- provider/cloud behavior;
+- representative heavy local-process contention;
+- archive-scale performance;
+- production integration behavior;
+- three-controller accepted-throughput benefit;
+- four-controller accepted-throughput benefit.
+
+Do not infer these from synthetic Gate-0 readiness or Pilot-1 completion.
 
 ---
 
@@ -159,11 +146,11 @@ Actual `/usr/bin/bwrap` + `/usr/bin/python3.11` process-boundary execution, real
 
 Keep distinct:
 
-- `CERTIFIED_CANDIDATE_SHA` — exact immutable integration candidate on which all required certifiers pass;
-- `CLOSEOUT_HEAD_SHA` — later evidence/bookkeeping head, if any;
-- `REMOTE_DURABILITY` — independently observed remote ref/SHA after permitted non-force push/fetch.
+- `CERTIFIED_CANDIDATE_SHA` — substantive candidate on which required certification passed;
+- `CLOSEOUT_HEAD_SHA` — later bookkeeping/evidence head;
+- `REMOTE_DURABILITY` — independently observed remote ref/SHA.
 
-Timing alone is supplemental. Concurrency/overlap evidence must come from machine-readable interval relationships emitted by the committed fixture itself.
+For Issue #16, substantive certification ran at `a833667d4a541849bd4fad6be027281d21632bd3`; later remote evidence reaches `c3e56e8741927798ca3cbf00d18a68f81ba71930`.
 
 ---
 
@@ -177,9 +164,9 @@ A fresh agent should:
 4. read this file;
 5. read `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`;
 6. read `docs/project/STATE_MAINTENANCE_PROTOCOL.md`;
-7. inspect `docs/audits/2026-09-13-post-pilot1-terminal-reconciliation.md`;
-8. inspect the Pilot-1 disposition and fresh recertifier-B memo on `pilot-1/issue15-20260913`;
-9. inspect the prepared Issue #16 plan/Goal on `planning/superpowers-orchestration-v2`;
-10. verify mutable/current claims against GitHub/repository state before acting.
+7. read `docs/audits/2026-09-13-post-issue16-pilot1-reconciliation.md`;
+8. inspect Issue #16 disposition and fresh recertifier memos on `issue16/pilot1-concurrency-closure` when relevant;
+9. read `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md` before planning the next experiment;
+10. verify all mutable/current claims against GitHub/repository state before acting.
 
 ChatGPT Project-uploaded files remain bootstrap/orientation copies only.
