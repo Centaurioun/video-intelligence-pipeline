@@ -34,6 +34,18 @@ Before reading the task deeply, spawning children, editing canonical files, or m
 4. compare local `main` with `origin/main` using ancestry/ahead-behind information;
 5. converge only when the operation is provably non-destructive.
 
+A typical observation sequence is:
+
+```bash
+git rev-parse --show-toplevel
+git branch --show-current
+git status --short
+git rev-parse HEAD
+git fetch --prune origin
+git rev-parse origin/main
+git rev-list --left-right --count HEAD...origin/main
+```
+
 Required disposition:
 
 - **equal:** proceed;
