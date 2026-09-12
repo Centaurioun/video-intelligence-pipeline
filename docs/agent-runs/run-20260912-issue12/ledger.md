@@ -42,4 +42,7 @@
 - T02 implementation: INTEGRATED; canonical commits `5b21ccf`, `64283a1`, `fda06ca`.
 - T02 review lanes: INTEGRATED evidence `t02-review`, `t02-rereview`, `t02-rereview2`; final verdict SPEC PASS / QUALITY PASS after two bounded remediation rounds.
 - T02: complete (candidate plus review evidence integrated; focused 9 passed, full pre-T03 suite 50 passed).
+- T03 lane: INTEGRATED; canonical commits `e7cee55`, `13b3532`, `41cbdae`.
+- T03 review evidence: `t03-review` found three Important gaps; bounded fix `13b3532` addressed all; `t03-rereview` PASS with no new breakage.
+- T03: complete (focused 8 passed, unit regression 49 passed, verifier flags `NOT_OBSERVED` on the current verifier).
 - T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
