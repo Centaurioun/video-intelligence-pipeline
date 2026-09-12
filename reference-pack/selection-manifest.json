@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "purpose": "Explicit, source-relative Phase-0 curation set. Each why field records why the selected immutable snapshot is architecture-relevant.",
+  "references": [
+    {
+      "id": "videoduplicatefinder",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Feature, CLI, platform, and licensing context."},
+        {"source_path": "VDF.CLI/Program.cs", "why": "CLI application boundary."},
+        {"source_path": "VDF.CLI/Commands/ScanAndCompareCommand.cs", "why": "Scan/compare command contract."},
+        {"source_path": "VDF.CLI/Commands/SharedOptions.cs", "why": "Shared automation settings/options."},
+        {"source_path": "VDF.CLI/Commands/ScanRunner.cs", "why": "Run orchestration and progress boundary."},
+        {"source_path": "VDF.CLI/Output/ResultFormatter.cs", "why": "JSON/CSV result serialization and partial-offset representation."},
+        {"source_path": "VDF.Core/ViewModels/DuplicateItem.cs", "why": "Duplicate result fields and media metadata."},
+        {"source_path": "VDF.Core/DuplicateFlags.cs", "why": "Match classification flags."},
+        {"source_path": "VDF.Core/ScanEngine.cs", "why": "Classic and audio-partial matching orchestration."},
+        {"source_path": "VDF.Core/Settings.cs", "why": "Scan/cache and matching settings contract."},
+        {"source_path": "VDF.Core/ScanEngine_AiPartial.cs", "why": "AI visual-partial matching and approximate offsets."},
+        {"source_path": "VDF.Core/AI/AiComponents.cs", "why": "AI component composition."},
+        {"source_path": "VDF.Core/AI/OnnxEmbedder.cs", "why": "Local ONNX embedding boundary."},
+        {"source_path": "VDF.Core/AI/EmbeddingPipeline.cs", "why": "Bounded embedding pipeline."},
+        {"source_path": "VDF.Core/AI/UnionEmbeddingStore.cs", "why": "Recomputable embedding-cache design."},
+        {"source_path": "VDF.Core/AI/DenseEmbeddingStore.cs", "why": "Dense embedding cache representation."},
+        {"source_path": "VDF.Core/DatabaseWrapper.cs", "why": "Scan database/cache boundary."},
+        {"source_path": "VDF.Core/FileEntry.cs", "why": "Media identity and scan record fields."},
+        {"source_path": "VDF.Core/Utils/DatabaseUtils.cs", "why": "Database recovery/checkpoint utilities."},
+        {"source_path": "VDF.Core/Chromaprint/Pipeline/FingerprintCalculator.cs", "why": "Audio-fingerprint foundation."},
+        {"source_path": "VDF.Core/FFTools/FFProbeEngine.cs", "why": "ffprobe process and metadata boundary."},
+        {"source_path": "VDF.Core/FFTools/FfmpegEngine.cs", "why": "FFmpeg process boundary."},
+        {"source_path": "VDF.Core/Utils/DriveScanPlanner.cs", "why": "Per-drive scan concurrency planning."}
+      ]
+    },
+    {
+      "id": "video2reel",
+      "copy_source": false,
+      "files": [
+        {"source_path": "backend/routes/api_routes.py", "why": "Source-to-highlight-to-render orchestration contract."},
+        {"source_path": "backend/service/twelvelabs_service.py", "why": "Semantic highlight and transcript seam."},
+        {"source_path": "backend/service/video_editor_service.py", "why": "Range extraction, 9:16 crop, captions, and render pipeline."},
+        {"source_path": "backend/requirements.txt", "why": "Dependency/API-version context."},
+        {"source_path": "frontend/app/analyze/page.tsx", "why": "Candidate-review UX concept."}
+      ]
+    },
+    {
+      "id": "indexing_tooling",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Stated batch-indexing scope."},
+        {"source_path": "ADVANCED_DEPLOYMENT_FIXES.md", "why": "Source's observed operational limitations."},
+        {"source_path": "app.py", "why": "Batch, chunking, polling, progress, and cleanup implementation evidence."},
+        {"source_path": "requirements.txt", "why": "Legacy dependency/model context."}
+      ]
+    },
+    {
+      "id": "twelve_labs_content_recommendation",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Architecture overview and scope."},
+        {"source_path": "backend-api/app.py", "why": "Flask/Qdrant search boundary and payload structure."},
+        {"source_path": "backend-api/ingest_videos.py", "why": "Ingestion, task polling, deterministic IDs, and persistence pattern."},
+        {"source_path": "backend-api/requirements.txt", "why": "Provider/storage dependency context."}
+      ]
+    },
+    {
+      "id": "twelve_labs_content_intelligence",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Stated product/workflow context."},
+        {"source_path": "app.py", "why": "Upload, per-video index, and structured-analysis flow."},
+        {"source_path": "static/js/main.js", "why": "Browser request/result and timecode presentation contract."},
+        {"source_path": "templates/index.html", "why": "Structured findings UI context."},
+        {"source_path": "requirements.txt", "why": "Runtime dependency context."}
+      ]
+    },
+    {
+      "id": "sage",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Project orientation and stated comparison scope."},
+        {"source_path": "backend/app.py", "why": "Ingest, async embedding, interval, and comparison implementation evidence."},
+        {"source_path": "frontend/src/app/analysis/page.tsx", "why": "Paired playback and interval timeline UX."},
+        {"source_path": "frontend/src/app/page.tsx", "why": "Upload/job lifecycle UI state."},
+        {"source_path": "frontend/src/lib/api.ts", "why": "Typed browser/API boundary."},
+        {"source_path": "docs/LARGE_VIDEO_HANDLING.md", "why": "Large-media and quality-gate guidance."},
+        {"source_path": "docs/UPLOAD_PROCESS.md", "why": "Upload/processing lifecycle documentation."},
+        {"source_path": "docs/DEVELOPER_GUIDE.md", "why": "Architecture and development assumptions."}
+      ]
+    },
+    {
+      "id": "twelve_labs_video_deepresearch",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Application orientation."},
+        {"source_path": "backend/app.py", "why": "Service configuration/bootstrap context."},
+        {"source_path": "backend/routes/api_routes.py", "why": "Video-analysis to downstream-research orchestration."},
+        {"source_path": "backend/service/twelvelabs_service.py", "why": "Video-provider wrapper and task lifecycle."},
+        {"source_path": "backend/service/sonar_service.py", "why": "External research-provider boundary."},
+        {"source_path": "backend/instructions/video_analysis_prompt.md", "why": "Video-analysis prompt handoff."},
+        {"source_path": "backend/instructions/research_prompt.md", "why": "Research prompt handoff."},
+        {"source_path": "backend/.env.example", "why": "Safe configuration contract."}
+      ]
+    },
+    {
+      "id": "twelve_labs_claude_plugin",
+      "files": [
+        {"source_path": "LICENSE", "why": "Declared MIT license retained with selected source snapshots."},
+        {"source_path": "README.md", "why": "Plugin purpose and user-facing workflow."},
+        {"source_path": ".claude-plugin/plugin.json", "why": "Plugin identity and declared capabilities."},
+        {"source_path": ".mcp.json", "why": "Provider/MCP runtime boundary."},
+        {"source_path": ".twelvelabs/config_helper.py", "why": "Local task/cache state and locking pattern."},
+        {"source_path": "hooks/hooks.json", "why": "Tool-event lifecycle mapping."},
+        {"source_path": "hooks/pre-index-video.py", "why": "Input validation and duplicate/pending guardrail."},
+        {"source_path": "hooks/post-index-video.py", "why": "Asynchronous task provenance capture."},
+        {"source_path": "commands/index-video.md", "why": "Ingestion orchestration contract."},
+        {"source_path": "commands/search.md", "why": "Text/image/entity retrieval interface."},
+        {"source_path": "commands/sync-analyze.md", "why": "Synchronous analysis routing assumptions."},
+        {"source_path": "commands/async-analyze.md", "why": "Long-running analysis and polling contract."}
+      ]
+    },
+    {
+      "id": "multi_modal_video_search",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Architecture, modality-fusion, and deployment overview."},
+        {"source_path": "app.py", "why": "FastAPI service and API boundary."},
+        {"source_path": "auth.py", "why": "Server-side authentication boundary."},
+        {"source_path": "src/bedrock_client.py", "why": "Embedding/provider adapter and query decomposition."},
+        {"source_path": "src/mongodb_client.py", "why": "Separate vector collection/storage design."},
+        {"source_path": "src/search_client.py", "why": "RRF, weighted, and dynamic multimodal fusion."},
+        {"source_path": "src/compare_client.py", "why": "Video comparison/alignment logic."},
+        {"source_path": "src/lambda_function.py", "why": "Ingestion worker and normalized segment persistence."},
+        {"source_path": "lambda/subclip/lambda_function.py", "why": "FFmpeg subclip/extraction worker."},
+        {"source_path": "scripts/deploy.sh", "why": "Environment-specific deployment topology, for reference only."}
+      ]
+    },
+    {
+      "id": "video_embeddings_evaluation_framework",
+      "files": [
+        {"source_path": "LICENSE", "why": "Declared MIT license retained with selected source snapshots."},
+        {"source_path": "README.md", "why": "Framework scope and benchmark orientation."},
+        {"source_path": "knn/main.py", "why": "kNN evaluation entrypoint."},
+        {"source_path": "linear_probing/main.py", "why": "Linear-probe benchmark entrypoint."},
+        {"source_path": "temporal_action_localization/README.md", "why": "Temporal-localization benchmark guidance."},
+        {"source_path": "temporal_action_localization/libs/core/config.py", "why": "Evaluation configuration contract."},
+        {"source_path": "temporal_action_localization/libs/modeling/meta_archs.py", "why": "Localization model architecture context."},
+        {"source_path": "temporal_action_localization/libs/utils/metrics.py", "why": "Temporal IoU/AP metric implementation."},
+        {"source_path": "temporal_action_segmentation/modeling/model.py", "why": "Segmentation model contract."},
+        {"source_path": "temporal_action_segmentation/utils/eval.py", "why": "Segmentation accuracy/edit/F1 evaluation."}
+      ]
+    },
+    {
+      "id": "tl_marengo_bedrock_s3",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Managed embedding/storage example orientation."}
+      ]
+    },
+    {
+      "id": "crop_seek",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Image/text video-search scope and legacy provider context."},
+        {"source_path": "package.json", "why": "Client/runtime dependency boundary."},
+        {"source_path": "app/api/imgSearch/route.js", "why": "Image file/URL to visual clip-search contract."},
+        {"source_path": "app/api/textSearch/route.js", "why": "Text-to-visual/audio search contract."},
+        {"source_path": "app/api/getVideo/route.js", "why": "Result metadata/HLS enrichment."},
+        {"source_path": "components/ImageCropArea.js", "why": "Browser crop-to-image-query UX concept."},
+        {"source_path": "components/SearchResultList.js", "why": "Bounded clip-preview/result behavior."}
+      ]
+    },
+    {
+      "id": "creator_discovery",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Product/architecture context."},
+        {"source_path": "package.json", "why": "Dependency boundary."},
+        {"source_path": "src/app/api/vectors/store/route.ts", "why": "Segment-vector metadata, IDs, and batch-upsert pattern."},
+        {"source_path": "src/app/api/vectors/check-status/route.ts", "why": "Existing-work status check pattern."},
+        {"source_path": "src/app/api/embeddingSearch/textToVideo/route.ts", "why": "Text-to-clip vector retrieval."},
+        {"source_path": "src/app/api/embeddingSearch/videoToVideo/route.ts", "why": "Video-to-video candidate retrieval."},
+        {"source_path": "src/app/api/search/text/route.ts", "why": "Cross-index text search/retry/merge behavior."},
+        {"source_path": "src/app/api/search/image/route.ts", "why": "Cross-index image search/result normalization."},
+        {"source_path": "src/app/api/brand-mentions/analyze/route.ts", "why": "Structured event-analysis concept."},
+        {"source_path": "src/app/api/brand-mentions/events/route.ts", "why": "Cached event orchestration pattern."},
+        {"source_path": "src/types/brandMentions.ts", "why": "Event/temporal type contract."},
+        {"source_path": "src/utils/heatmap.ts", "why": "Event-to-heatmap transformation."}
+      ]
+    },
+    {
+      "id": "brand_integration_assistant",
+      "copy_source": false,
+      "files": [
+        {"source_path": "README.md", "why": "Stated context-matching workflow."},
+        {"source_path": "package.json", "why": "Dependency boundary."},
+        {"source_path": "src/app/api/vectors/store/route.ts", "why": "Segment-vector metadata and batching."},
+        {"source_path": "src/app/api/vectors/check-status/route.ts", "why": "Processed-state/skip pattern."},
+        {"source_path": "src/scripts/storeContentEmbeddings.js", "why": "Pagination, skips, throttling, and failure continuation."},
+        {"source_path": "src/app/api/embeddingSearch/textToVideo/route.ts", "why": "Text-to-candidate vector matching."},
+        {"source_path": "src/app/api/embeddingSearch/videoToVideo/route.ts", "why": "Candidate content/video comparison."},
+        {"source_path": "src/app/api/search/route.ts", "why": "Semantic clip search normalization."},
+        {"source_path": "src/app/api/analyze/route.ts", "why": "Structured enrichment request pattern."},
+        {"source_path": "src/app/api/generateChapters/route.tsx", "why": "Insertion-point/chapter concept."},
+        {"source_path": "src/types/index.ts", "why": "Video/segment/vector/task type contract."}
+      ]
+    },
+    {
+      "id": "recurser",
+      "files": [
+        {"source_path": "LICENSE.md", "why": "Declared MIT license retained with selected source snapshots."},
+        {"source_path": "README.md", "why": "Feedback-loop intent and scope."},
+        {"source_path": "docs/ARCHITECTURE.md", "why": "Documented create/analyze/score/revise topology."},
+        {"source_path": "backend/requirements.txt", "why": "Dependency snapshot and observed mismatch context."},
+        {"source_path": "frontend/package.json", "why": "Frontend dependency boundary."},
+        {"source_path": "frontend/src/app/api/[...path]/route.ts", "why": "Browser/backend proxy boundary."},
+        {"source_path": "frontend/src/app/status/page.tsx", "why": "Status-route handoff."},
+        {"source_path": "frontend/src/components/ProjectStatus.tsx", "why": "Polling and loop-observability UI."},
+        {"source_path": "frontend/src/components/VideoGenerationForm.tsx", "why": "Loop initiation and threshold inputs."},
+        {"source_path": "frontend/src/components/VideoUploadForm.tsx", "why": "Upload-driven loop initiation."},
+        {"source_path": "frontend/src/components/PlaygroundEnhanceForm.tsx", "why": "Existing-video loop initiation."},
+        {"source_path": "frontend/src/lib/api.ts", "why": "Frontend request wrapper."}
+      ]
+    }
+  ]
+}

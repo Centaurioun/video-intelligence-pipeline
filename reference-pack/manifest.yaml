@@ -1,0 +1,494 @@
+project:
+  name: video-intelligence-pipeline
+  report: Video_Intelligence_Pipeline_Raporu_v1.0.md
+  phase: "Phase 0 — research workspace bootstrap"
+  captured_at: "2026-09-11T17:45:44Z"
+  evidence_policy: "VERIFIED, PARTIALLY_VERIFIED, NOT_OBSERVED, FAILED"
+  source_copy_policy: "Raw snapshots are retained only for declared permissive-license sources; map-only entries retain exact paths and rationale in selection-manifest.json."
+
+curation:
+  selection_manifest: reference-pack/selection-manifest.json
+  external_workspace: external/
+  external_git_policy: "ignored, shallow, sparse, detached at the recorded commit, no automatic pull/update"
+  architecture_agent_default: "reference_pack_first; inspect external only for a focused question"
+
+references:
+  - id: videoduplicatefinder
+    name: Video Duplicate Finder
+    source:
+      source_url: https://github.com/Centaurioun/videoduplicatefinder
+      user_fork: https://github.com/Centaurioun/videoduplicatefinder
+      upstream: https://github.com/0x90d/videoduplicatefinder
+      relationship: "GitHub-recognized fork; observed parent and source both resolve to 0x90d/videoduplicatefinder."
+      default_branch: master
+      analyzed_commit: 657605427548d37f4b49402cd57b152588671c0a
+      captured_at: "2026-09-11T17:27:53Z"
+      github_reported_size_kib: 3802
+    local:
+      external_path: external/videoduplicatefinder
+      sparse_checkout_size_kib: 2444
+      sparse_checkout_file_count: 50
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: VERIFIED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — AGPLv3 source remains external; no raw code snapshot committed."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/videoduplicatefinder
+      notes: reference-pack/videoduplicatefinder/NOTES.md
+      selected_file_count: 23
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [duplicate_detection, altered_copy_detection, partial_clip_detection, provenance]
+    integration_hypothesis: [cli_adapter, external_tool]
+    key_topics: [CLI, JSON_CSV_output, partial_offsets, ONNX_matching, audio_fingerprinting, scan_cache, ffprobe]
+    limitations: ["Semantic-event retrieval is outside VDF scope.", "Partial offsets are approximate/rounded-second evidence, not frame-accurate cuts.", "Observed duplicate group IDs are run-scoped rather than proven canonical IDs."]
+
+  - id: video2reel
+    name: video2reel
+    source:
+      source_url: https://github.com/Centaurioun/video2reel
+      user_fork: https://github.com/Centaurioun/video2reel
+      upstream: https://github.com/Hrishikesh332/video2reel
+      relationship: "GitHub-recognized fork; observed parent and source both resolve to Hrishikesh332/video2reel."
+      default_branch: master
+      analyzed_commit: 08ec16911dae1d1b2986c82c96b2cb64a20e677a
+      captured_at: "2026-09-11T17:27:53Z"
+      github_reported_size_kib: 2699
+    local:
+      external_path: external/video2reel
+      sparse_checkout_size_kib: 3108
+      sparse_checkout_file_count: 9
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: VERIFIED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — copy/reuse authority NOT_OBSERVED."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/video2reel
+      notes: reference-pack/video2reel/NOTES.md
+      selected_file_count: 5
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [highlight_selection, source_range_extraction, portrait_rendering, captions]
+    integration_hypothesis: [reimplement_concept]
+    key_topics: [highlight_ranges, FFmpeg_MoviePy_rendering, 9_16_crop, captions]
+    limitations: ["Integer-second semantic proposals are not frame-accurate.", "Center crop is not subject-aware.", "Provider key/browser and temporary-file patterns are not reusable architecture."]
+
+  - id: indexing_tooling
+    name: Indexing-Tooling
+    source:
+      source_url: https://github.com/Centaurioun/Indexing-Tooling
+      user_fork: https://github.com/Centaurioun/Indexing-Tooling
+      upstream: https://github.com/Hrishikesh332/Indexing-Tooling
+      relationship: "GitHub-recognized fork; observed parent and source both resolve to Hrishikesh332/Indexing-Tooling."
+      default_branch: main
+      analyzed_commit: 9bff310264ebd466c99a569cba9d111c570de003
+      captured_at: "2026-09-11T17:27:53Z"
+      github_reported_size_kib: 321
+    local:
+      external_path: external/indexing_tooling
+      sparse_checkout_size_kib: 424
+      sparse_checkout_file_count: 5
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: VERIFIED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — copy/reuse authority NOT_OBSERVED."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/indexing_tooling
+      notes: reference-pack/indexing_tooling/NOTES.md
+      selected_file_count: 4
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [batch_ingestion, progress, chunking, failure_handling]
+    integration_hypothesis: [analyze_only, reimplement_operational_patterns]
+    key_topics: [bounded_batches, polling, progress, long_video_chunking, cleanup]
+    limitations: ["No observed durable retry/resume/idempotency ledger.", "Legacy TwelveLabs and YouTube assumptions are intentionally excluded.", "Observed cleanup can remove source input after partial failure."]
+
+  - id: twelve_labs_content_recommendation
+    name: Twelve-Labs-Content-Recommendation
+    source:
+      source_url: https://github.com/Centaurioun/Twelve-Labs-Content-Recommendation
+      user_fork: https://github.com/Centaurioun/Twelve-Labs-Content-Recommendation
+      upstream: https://github.com/Hrishikesh332/Twelve-Labs-Content-Recommendation
+      relationship: "GitHub-recognized fork; observed parent and source both resolve to Hrishikesh332/Twelve-Labs-Content-Recommendation."
+      default_branch: master
+      analyzed_commit: 3747cf1e88f153a0a80ce534e9a37e13435ab85a
+      captured_at: "2026-09-11T17:27:53Z"
+      github_reported_size_kib: 10267
+    local:
+      external_path: external/twelve_labs_content_recommendation
+      sparse_checkout_size_kib: 1376
+      sparse_checkout_file_count: 4
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: VERIFIED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — no declared license observed."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/twelve_labs_content_recommendation
+      notes: reference-pack/twelve_labs_content_recommendation/NOTES.md
+      selected_file_count: 4
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [embedding_ingestion, vector_storage, similarity_search, run_logging]
+    integration_hypothesis: [reimplement_concept, benchmark_only]
+    key_topics: [Qdrant, deterministic_IDs, async_embedding_polling, result_logs]
+    limitations: ["Observed embedding scope is asset-level rather than clip-level.", "Temporal payload defaults are placeholders.", "Cloud/provider and S3 assumptions are not portable."]
+
+  - id: twelve_labs_content_intelligence
+    name: Twelve-Labs-Content-Intelligence
+    source:
+      source_url: https://github.com/Centaurioun/Twelve-Labs-Content-Intelligence
+      user_fork: https://github.com/Centaurioun/Twelve-Labs-Content-Intelligence
+      upstream: https://github.com/Hrishikesh332/Twelve-Labs-Content-Intelligence
+      relationship: "GitHub-recognized fork; observed parent and source both resolve to Hrishikesh332/Twelve-Labs-Content-Intelligence."
+      default_branch: main
+      analyzed_commit: 21f5fa5f970bb7908a4e8043ca17d244a66d9470
+      captured_at: "2026-09-11T17:27:53Z"
+      github_reported_size_kib: 67
+    local:
+      external_path: external/twelve_labs_content_intelligence
+      sparse_checkout_size_kib: 208
+      sparse_checkout_file_count: 7
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: VERIFIED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — no declared license observed."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/twelve_labs_content_intelligence
+      notes: reference-pack/twelve_labs_content_intelligence/NOTES.md
+      selected_file_count: 5
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [structured_analysis, candidate_QC]
+    integration_hypothesis: [reimplement_concept, optional]
+    key_topics: [JSON_analysis_schema, upload_flow, findings_UI]
+    limitations: ["Moderation-specific categories are not core architecture.", "One-index-per-video pattern is not an archive design.", "Model-produced timestamps are not measured video timings."]
+
+  - id: sage
+    name: SAGE
+    source:
+      source_url: https://github.com/Centaurioun/SAGE
+      user_fork: https://github.com/Centaurioun/SAGE
+      upstream: https://github.com/aahilshaikh-twlbs/SAGE
+      relationship: "GitHub-recognized fork; observed parent and source both resolve to aahilshaikh-twlbs/SAGE."
+      default_branch: main
+      analyzed_commit: fe6facc507fb7b65e806adc45224b971aca3fc1e
+      captured_at: "2026-09-11T17:27:53Z"
+      github_reported_size_kib: 1466852
+    local:
+      external_path: external/sage
+      sparse_checkout_size_kib: 384
+      sparse_checkout_file_count: 11
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: VERIFIED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — no declared license observed."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/sage
+      notes: reference-pack/sage/NOTES.md
+      selected_file_count: 8
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [clip_embeddings, temporal_similarity, video_to_video_comparison, timeline_visualization]
+    integration_hypothesis: [analyze_only, optional]
+    key_topics: [two_second_segments, intervals, similarity_distance, upload_jobs, paired_timeline]
+    limitations: ["GitHub size metadata is large but pinned tree cause is NOT_ESTABLISHED.", "General archive search, frame PTS, durable resume, and robust temporal alignment are NOT_OBSERVED.", "Observed credential storage/browser patterns are unsuitable for reuse."]
+
+  - id: twelve_labs_video_deepresearch
+    name: TwelveLabs Video DeepResearch
+    source:
+      source_url: https://github.com/Hrishikesh332/TwelveLabs-Video-DeepResearch
+      user_fork: NOT_OBSERVED
+      upstream: https://github.com/Hrishikesh332/TwelveLabs-Video-DeepResearch
+      relationship: "Upstream public source used read-only; a corresponding current GitHub-recognized Centaurioun fork was NOT_OBSERVED."
+      default_branch: main
+      analyzed_commit: 07efb1f0c267caa050b5470ca49b60aae9eb1f95
+      captured_at: "2026-09-11T17:27:53Z"
+      github_reported_size_kib: 81534
+    local:
+      external_path: external/twelve_labs_video_deepresearch
+      sparse_checkout_size_kib: 276
+      sparse_checkout_file_count: 9
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: NOT_OBSERVED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — no declared license observed."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/twelve_labs_video_deepresearch
+      notes: reference-pack/twelve_labs_video_deepresearch/NOTES.md
+      selected_file_count: 8
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [video_analysis_to_research_orchestration]
+    integration_hypothesis: [optional, reimplement_concept]
+    key_topics: [video_analysis, research_handoff, SSE, external_research]
+    limitations: ["Not a core archive architecture.", "Credential/request logging paths are a security concern.", "Media-heavy source is intentionally sparse-only."]
+
+  - id: twelve_labs_claude_plugin
+    name: TwelveLabs Claude Code Plugin
+    source:
+      source_url: https://github.com/twelvelabs-io/twelve-labs-claude-code-plugin
+      user_fork: NOT_OBSERVED
+      upstream: https://github.com/twelvelabs-io/twelve-labs-claude-code-plugin
+      relationship: "Official upstream used read-only; a corresponding current Centaurioun fork was NOT_OBSERVED."
+      default_branch: main
+      analyzed_commit: c9d4936dbee87ecfd4fb8c54f7369d9b83439f14
+      captured_at: "2026-09-11T17:26:00Z"
+      github_reported_size_kib: 114
+    local:
+      external_path: external/twelve_labs_claude_plugin
+      sparse_checkout_size_kib: 396
+      sparse_checkout_file_count: 25
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: NOT_OBSERVED
+      clone: VERIFIED
+      source_copy_policy: "VERIFIED declared MIT license retained with selected snapshots."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/twelve_labs_claude_plugin
+      notes: reference-pack/twelve_labs_claude_plugin/NOTES.md
+      selected_file_count: 12
+      raw_source_snapshot_count: 12
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [agent_tool_interface, provider_MCP_boundary, asynchronous_task_lifecycle]
+    integration_hypothesis: [benchmark_only, optional]
+    key_topics: [MCP, tool_hooks, local_state, indexing, text_image_entity_search]
+    limitations: ["Provider-specific tools and model routing are not architecture mandates.", "Observed npx launcher is unpinned and needs a reproducibility control."]
+
+  - id: multi_modal_video_search
+    name: TwelveLabs Multi-Modal Video Search
+    source:
+      source_url: https://github.com/twelvelabs-io/multi-modal-video-search
+      user_fork: NOT_OBSERVED
+      upstream: https://github.com/twelvelabs-io/multi-modal-video-search
+      relationship: "Official upstream used read-only; a corresponding current Centaurioun fork was NOT_OBSERVED."
+      default_branch: main
+      analyzed_commit: 9f6dc2edf20e11f40486b31b89aefe83778a633f
+      captured_at: "2026-09-11T17:26:00Z"
+      github_reported_size_kib: 5336
+    local:
+      external_path: external/multi_modal_video_search
+      sparse_checkout_size_kib: 624
+      sparse_checkout_file_count: 10
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: NOT_OBSERVED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — no declared license observed."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/multi_modal_video_search
+      notes: reference-pack/multi_modal_video_search/NOTES.md
+      selected_file_count: 10
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [multimodal_retrieval, fusion, ingestion, video_comparison]
+    integration_hypothesis: [reimplement_concept, benchmark_only]
+    key_topics: [visual_audio_transcript_vectors, RRF, weighted_fusion, query_decomposition, subclips]
+    limitations: ["AWS/Bedrock/MongoDB deployment is environment-specific.", "Provider-specific dimensions and models are not portable."]
+
+  - id: video_embeddings_evaluation_framework
+    name: Video Embeddings Evaluation Framework
+    source:
+      source_url: https://github.com/twelvelabs-io/video-embeddings-evaluation-framework
+      user_fork: NOT_OBSERVED
+      upstream: https://github.com/twelvelabs-io/video-embeddings-evaluation-framework
+      relationship: "Official upstream used read-only; a corresponding current Centaurioun fork was NOT_OBSERVED."
+      default_branch: main
+      analyzed_commit: 4efffd37bee3ba8ee75b98cd3409108570027c46
+      captured_at: "2026-09-11T17:26:00Z"
+      github_reported_size_kib: 22222
+    local:
+      external_path: external/video_embeddings_evaluation_framework
+      sparse_checkout_size_kib: 732
+      sparse_checkout_file_count: 23
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: NOT_OBSERVED
+      clone: VERIFIED
+      source_copy_policy: "VERIFIED declared MIT license retained with selected snapshots."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/video_embeddings_evaluation_framework
+      notes: reference-pack/video_embeddings_evaluation_framework/NOTES.md
+      selected_file_count: 10
+      raw_source_snapshot_count: 10
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [benchmark_methodology, temporal_evaluation]
+    integration_hypothesis: [benchmark_only]
+    key_topics: [kNN, linear_probe, temporal_IoU, AP, segmentation_accuracy_edit_F1]
+    limitations: ["Bundled datasets/annotations are intentionally excluded.", "Not an ingestion or production-service design."]
+
+  - id: tl_marengo_bedrock_s3
+    name: TwelveLabs Marengo Bedrock S3
+    source:
+      source_url: https://github.com/twelvelabs-io/tl-marengo-bedrock-s3
+      user_fork: NOT_OBSERVED
+      upstream: https://github.com/twelvelabs-io/tl-marengo-bedrock-s3
+      relationship: "Official upstream used read-only; a corresponding current Centaurioun fork was NOT_OBSERVED."
+      default_branch: main
+      analyzed_commit: b30fdf7cdc19e24f1b7f2fc5f03951c570c4f23c
+      captured_at: "2026-09-11T17:26:00Z"
+      github_reported_size_kib: 15052
+    local:
+      external_path: external/tl_marengo_bedrock_s3
+      sparse_checkout_size_kib: 5668
+      sparse_checkout_file_count: 2
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: NOT_OBSERVED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — no declared license observed; notebook/media remain external."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/tl_marengo_bedrock_s3
+      notes: reference-pack/tl_marengo_bedrock_s3/NOTES.md
+      selected_file_count: 1
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [managed_embedding_architecture, storage_separation]
+    integration_hypothesis: [benchmark_only, optional]
+    key_topics: [async_embeddings, S3_media, vector_store, metadata, cleanup]
+    limitations: ["Notebook and media are intentionally not committed.", "AWS-specific implementation is not a provider-neutral requirement."]
+
+  - id: crop_seek
+    name: Crop & Seek
+    source:
+      source_url: https://github.com/mrnkim/crop-seek
+      user_fork: NOT_OBSERVED
+      upstream: https://github.com/mrnkim/crop-seek
+      relationship: "Public root upstream used read-only; no current accessible exact-named Centaurioun fork was observed."
+      default_branch: main
+      analyzed_commit: b57bdbc3e9408f24462dec9f2e9e99fc488bb43d
+      captured_at: "2026-09-11T17:28:00Z"
+      github_reported_size_kib: 7077
+    local:
+      external_path: external/crop_seek
+      sparse_checkout_size_kib: 344
+      sparse_checkout_file_count: 11
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: NOT_OBSERVED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — no declared license observed."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/crop_seek
+      notes: reference-pack/crop_seek/NOTES.md
+      selected_file_count: 7
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [image_to_video_search, query_crop, clip_preview]
+    integration_hypothesis: [reimplement_concept, optional]
+    key_topics: [image_query, crop_UI, text_search, HLS_metadata]
+    limitations: ["Legacy provider/API versions are source-specific.", "Floored preview times are not frame-accurate."]
+
+  - id: creator_discovery
+    name: Creator Discovery
+    source:
+      source_url: https://github.com/mrnkim/creator-discovery
+      user_fork: NOT_OBSERVED
+      upstream: https://github.com/mrnkim/creator-discovery
+      relationship: "Public root upstream used read-only; no current accessible exact-named Centaurioun fork was observed."
+      default_branch: main
+      analyzed_commit: 80a61f8e49b46a83229155363eb330b55a0aad3f
+      captured_at: "2026-09-11T17:28:00Z"
+      github_reported_size_kib: 963
+    local:
+      external_path: external/creator_discovery
+      sparse_checkout_size_kib: 304
+      sparse_checkout_file_count: 19
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: NOT_OBSERVED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — no declared license observed."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/creator_discovery
+      notes: reference-pack/creator_discovery/NOTES.md
+      selected_file_count: 12
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [text_image_video_retrieval, segment_vectors, event_QC, heatmap_UI]
+    integration_hypothesis: [adapt, benchmark]
+    key_topics: [segment_metadata, vector_upserts, cross_index_search, events, heatmaps]
+    limitations: ["Title-plus-ordinal IDs are weak provenance identifiers.", "Timestamp unit contract is internally ambiguous.", "Provider/Pinecone coupling is not portable."]
+
+  - id: brand_integration_assistant
+    name: Brand Integration Assistant Public
+    source:
+      source_url: https://github.com/mrnkim/brand-integration-assistant-public
+      user_fork: NOT_OBSERVED
+      upstream: https://github.com/mrnkim/brand-integration-assistant-public
+      relationship: "Public root upstream used read-only; no current accessible exact-named Centaurioun fork was observed."
+      default_branch: main
+      analyzed_commit: 88431c98c64f0ead7621a316a0faf7c0bedb6888
+      captured_at: "2026-09-11T17:28:00Z"
+      github_reported_size_kib: 966
+    local:
+      external_path: external/brand_integration_assistant
+      sparse_checkout_size_kib: 1160
+      sparse_checkout_file_count: 28
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: NOT_OBSERVED
+      clone: VERIFIED
+      source_copy_policy: "MAP_ONLY — no declared license observed."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/brand_integration_assistant
+      notes: reference-pack/brand_integration_assistant/NOTES.md
+      selected_file_count: 11
+      raw_source_snapshot_count: 0
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [candidate_ranking, context_matching, insertion_point_concepts]
+    integration_hypothesis: [reimplement_concept, optional]
+    key_topics: [segment_vectors, ingestion_throttling, contextual_matching, chapter_hypotheses]
+    limitations: ["Advertising-specific logic is excluded from core architecture.", "Hard-coded legacy provider endpoint and Pinecone coupling are not portable."]
+
+  - id: recurser
+    name: Recurser
+    source:
+      source_url: https://github.com/aahilshaikh-twlbs/Recurser
+      user_fork: NOT_OBSERVED
+      upstream: https://github.com/aahilshaikh-twlbs/Recurser
+      relationship: "Public root upstream used read-only; no current accessible exact-named Centaurioun fork was observed."
+      default_branch: main
+      analyzed_commit: 9cda1a291e6aa08eb293d8d93e4b1458e68faa64
+      captured_at: "2026-09-11T17:26:00Z"
+      github_reported_size_kib: 848
+    local:
+      external_path: external/recurser
+      sparse_checkout_size_kib: 352
+      sparse_checkout_file_count: 15
+    status:
+      source_identity: VERIFIED
+      user_fork_resolution: NOT_OBSERVED
+      clone: VERIFIED
+      source_copy_policy: "VERIFIED declared MIT license retained with selected safe snapshots."
+      secret_review: PARTIALLY_VERIFIED
+    reference_pack:
+      path: reference-pack/recurser
+      notes: reference-pack/recurser/NOTES.md
+      selected_file_count: 12
+      raw_source_snapshot_count: 12
+      selection_manifest: reference-pack/selection-manifest.json
+    role: [feedback_loop, render_QC_concept, task_status]
+    integration_hypothesis: [reimplement_concept, optional]
+    key_topics: [create_analyze_score_revise, background_tasks, polling, feedback_UI]
+    limitations: ["Provider-specific generation/detection loop is not direct reuse.", "Known credential-shaped literals are omitted from the committed pack.", "Observed source/runtime mismatches remain unexecuted."]
