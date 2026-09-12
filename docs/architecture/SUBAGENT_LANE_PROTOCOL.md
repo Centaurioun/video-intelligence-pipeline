@@ -172,11 +172,54 @@ Before the main context becomes constrained, it must checkpoint the current run 
 
 Never solve context pressure by requesting every child to paste its full work back into the main conversation.
 
-## 10. Concurrency rules
+## 10. Parallel-first concurrency rules
 
-Parallelize only genuinely independent lanes. The main agent assigns explicit read/write scopes before spawn. Reviewers may inspect overlapping files, but writers may not concurrently edit the same canonical path.
+Parallel execution is the default whenever work can be decomposed without write conflicts or true data dependencies. The main agent MUST first identify the task's independent review/research/implementation surfaces, freeze one shared base SHA for the wave, assign distinct scopes, and spawn all useful lanes together rather than serializing them one-by-one.
 
-Children do not spawn grandchildren unless the governing task explicitly allows nested delegation and the same lane/model/persistence rules can be enforced. Default is no nested delegation.
+For broad review/research/planning tasks, target roughly **8–16 useful concurrent Luna Medium lanes** and use up to **24** when the harness supports it and at least that many non-overlapping questions genuinely exist. Narrow tasks may use fewer. Concurrency is not a quota: do not create redundant reviewers that ask the same question merely to reach a number.
+
+Review lanes may inspect overlapping canonical files, but each must own a distinct question, evidence surface, failure mode, or subsystem boundary. Candidate-write lanes must additionally have non-overlapping write sets. Children do not spawn grandchildren unless the governing task explicitly allows nested delegation and the same lane/model/persistence rules can be enforced.
+
+### 10.1 Preferred convergence topology
+
+The normal topology is:
+
+```text
+frozen base SHA
+  ├─ parallel discovery/review lane A
+  ├─ parallel discovery/review lane B
+  ├─ parallel discovery/review lane C
+  ├─ ...
+  └─ parallel discovery/review lane N
+          ↓
+main-agent deduplication + union of justified findings
+          ↓
+one canonical remediation/integration pass
+          ↓
+deterministic/static checks
+          ↓
+parallel certification lanes from one new frozen SHA
+          ↓
+main-agent final disposition and closeout
+```
+
+Do **not** default to `reviewer → patch → reviewer → patch → reviewer`. That serial loop is reserved only when a later review logically depends on observing the previous review's correction and the dependency cannot be represented as one batch.
+
+### 10.2 Deterministic checks before another reviewer wave
+
+Before spending another certification wave, the main agent must run available local/static checks for mechanically detectable defects: undefined symbols/types, duplicate canonical owners, missing referenced paths, schema/artifact-count mismatches, placeholder/TODO text, task-to-test or task-to-interface matrix inconsistencies, invalid foreign-key declarations, duplicate writable ownership, and stale references. Fix justified mechanical defects in the single remediation pass before spawning certifiers.
+
+### 10.3 Certification wave
+
+After remediation, default to **3 independent Luna Medium certification lanes in parallel** from the exact same frozen SHA. Certifiers must review the integrated state, not each other's work. The main agent unions justified blockers once.
+
+If all certifiers pass or retain only non-blocking comments, the task may proceed to verification/closeout. If material blockers remain, perform at most one additional remediation plus certification generation by default. A user may explicitly authorize a different budget.
+
+### 10.4 Bounded convergence
+
+The repository default maximum is **two remediation generations after the initial discovery wave**. Once that budget is exhausted, stop with the governing task's `*_NEEDS_WORK` verdict and preserve the remaining blocker set. Do not continue an unbounded perfection loop.
+
+A later narrowly scoped task may resolve the residual blockers directly; it should not repeat already completed broad discovery work unless the underlying authority changed.
 
 ## 11. Completion rule
 
@@ -191,4 +234,6 @@ A multi-agent phase is not complete until:
 - fresh repository verification required by the governing task passes;
 - the main agent completes its canonical end-of-turn synchronization or reports an explicit `SYNC_BLOCKED_*` state.
 
-This protocol reduces context amplification without discarding evidence: children persist detail to git, the main agent exchanges compact pointers, canonical integration remains single-writer controlled, and only the canonical main surface is synchronized remotely by default.
+The main agent should close each child immediately after its durable handoff has been verified and dispositioned; completed children must not remain active while unrelated integration continues.
+
+This protocol reduces context amplification without discarding evidence: children persist detail to git, the main agent exchanges compact pointers, canonical integration remains single-writer controlled, and only the canonical main surface is synchronized remotely by default. It also makes parallelism the throughput default while bounding review convergence so tasks do not stall in serial red-team loops.
