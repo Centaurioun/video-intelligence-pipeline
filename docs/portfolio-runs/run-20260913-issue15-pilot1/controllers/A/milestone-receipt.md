@@ -7,7 +7,7 @@
 - `milestone`: `A-M3-SYNTHETIC-READY`
 - `PILOT_BASE_SHA`: `57fc65311d2cdf96a1f4b78b9a97c52d31a0c752` (frozen portfolio base)
 - `lane_base_sha`: `abb3af7928466ab434ecbedcf2bd12a93fa4d13e`
-- `candidate_sha`: `PENDING_UNTIL_COMMIT`
+- `candidate_sha`: `f772fc41cdeb4ec19ff2a46a0f2362d31b7172e3`
 - `authorization_result`: PASS for local/synthetic documentation and static checks; all forbidden surfaces remain denied
 - `evidence_classes`: `MEASURED` for local checks; `MATCHED` for carried-forward M3; `NOT_OBSERVED` for real runtime/corpus/provider/scale facts
 - `contract_bindings`: all five manifest/registry bindings resolved exactly; no epoch change
@@ -38,4 +38,3 @@ production promotion, destructive action, or shared-contract edit occurred.
 Actual Linux `/usr/bin/bwrap` + `/usr/bin/python3.11` execution, real corpus
 outcomes, model feasibility, provider behavior, and archive-scale performance
 remain `NOT_OBSERVED`.
-
