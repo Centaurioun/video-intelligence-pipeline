@@ -40,6 +40,15 @@ def test_sandbox_attestation_digest_fields_are_config_bound(tmp_path):
         load_config(path, lock_path=LOCK)
 
 
+def test_canonical_sandbox_config_matches_literal_launcher_contract():
+    config = json.loads(CONFIG.read_text())
+    assert config["sandbox"]["bwrap_path"] == "/usr/bin/bwrap"
+    assert config["sandbox"]["read_only_mounts"] == [
+        "REPO_ROOT", "INPUT_ROOT", "/usr", "/lib", "/lib64", "/etc/ld.so.cache"
+    ]
+    assert config["sandbox"]["writable_mounts"] == ["OUTPUT_ROOT"]
+
+
 def test_unknown_nested_field_is_rejected(tmp_path):
     data = json.loads(CONFIG.read_text())
     data["sampling"]["unexpected"] = True
