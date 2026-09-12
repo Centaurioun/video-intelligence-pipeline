@@ -49,4 +49,11 @@
 
 ## End synchronization
 
-Pending final verifier, fetch/race check, non-force push, post-push equality, and pushed-state verifier.
+- Final authorized commit before receipt update: `10299c7`.
+- Final verifier: `bash scripts/verify-workspace.sh --require-pushed` passed.
+- Final fetch/race check: remote was an ancestor before push; non-force push
+  completed; post-push local and `origin/main` both observed at
+  `10299c7f37474c5960efcab56ddb8af7d947eb80`.
+- Final repository state: `SYNCED`.
+- Final plan verdict: `GATE0_IMPLEMENTATION_PLAN_NEEDS_WORK` because the final
+  post-remediation red-team lane was parked without a durable handoff.

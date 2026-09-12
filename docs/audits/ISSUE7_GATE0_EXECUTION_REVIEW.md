@@ -211,15 +211,19 @@ post-FRT3 state has no completed independent final red-team verdict.
 
 | Check | Evidence state |
 |---|---|
-| `python3 .agents/skills/video-intel-orchestrator/scripts/preflight.py --json` | PASS at start; fresh final run pending. |
-| `git fetch --prune origin` and ancestry comparison | PASS at start; final boundary pending. |
-| Current writing-plans conformance scan | PASS after normalized plan edit; fresh command pending. |
-| Lane/memo/ledger integrity | PARTIALLY_VERIFIED; final delegated lane parked without a memo. |
-| `bash scripts/verify-workspace.sh` and secret audit | Pending final authorized tracked changes. |
+| `python3 .agents/skills/video-intel-orchestrator/scripts/preflight.py --json` | PASS at start and before final sync; repository markers and verifier present. |
+| `git fetch --prune origin` and ancestry comparison | PASS; final local/remote equality observed at `10299c7f37474c5960efcab56ddb8af7d947eb80`. |
+| Current writing-plans conformance scan | PASS for the normalized plan structure; runtime execution evidence remains `NOT_OBSERVED`. |
+| Lane/memo/ledger integrity | PARTIALLY_VERIFIED; final delegated lane parked without a memo, explicitly recorded. |
+| `bash scripts/verify-workspace.sh --require-pushed` and secret audit | PASS; no tracked production implementation or credential matches. |
 | Runtime/media/provider/model checks | NOT_OBSERVED and prohibited. |
 
 ## Current status
 
-The normalized plan is not eligible for READY because the required final
-post-remediation independent red-team handoff is absent. No implementation
-authority is inferred.
+## Final verdict
+
+`GATE0_IMPLEMENTATION_PLAN_NEEDS_WORK`
+
+Reason: the required final post-remediation independent red-team handoff was
+not durably produced. This verdict authorizes no implementation or runtime
+execution. Final repository state: `SYNCED`.
