@@ -9,6 +9,8 @@ Subagents are used to increase independent review/implementation capacity withou
 
 The main agent is the sole integrator. Each subagent works in an isolated writable lane, persists detailed work to git-backed files, and returns only a compact handoff envelope. The main agent reads persisted details on demand, records disposition, then explicitly closes the subagent.
 
+Canonical local/remote synchronization of `main` is governed separately by `MAIN_AGENT_SYNC_PROTOCOL.md`. The main agent must complete that protocol's start gate before spawning lanes and its end gate after integrating/disposing lanes. Subagent lane branches remain local by default and are not individually pushed for synchronization.
+
 ## 2. Mandatory model policy
 
 Every child agent is explicitly pinned to `gpt-5.6-luna` with reasoning effort `medium` (Luna Medium), as required by `AGENTS.md`. If the harness cannot explicitly pin both values, do not spawn the child.
@@ -39,7 +41,7 @@ A subagent never works directly on `main`. Prefer a dedicated git worktree plus 
 
 `agent/<run_id>/<lane_id>`
 
-The lane starts from the exact base SHA recorded by the main agent. Worktree creation follows the repository's applicable worktree skill/rules. If an in-repo worktree directory is used, it must already be safely gitignored; otherwise use a sibling/out-of-tree worktree path.
+The lane starts from the exact synchronized base SHA recorded by the main agent. Worktree creation follows the repository's applicable worktree skill/rules. If an in-repo worktree directory is used, it must already be safely gitignored; otherwise use a sibling/out-of-tree worktree path.
 
 Every spawn contract declares one of two write modes:
 
@@ -101,7 +103,7 @@ The main agent must never infer that a subagent change is accepted merely becaus
 
 The main agent should preserve each completed lane memo in the canonical task history before deleting the lane branch. This lets later Codex sessions, the repository-local orchestrator, and external reviewers recover detail without relying on old chat context.
 
-Remote agent branches are not required and should not be pushed by default. Main/canonical integration is the durable remote surface unless the user explicitly authorizes another branch policy.
+Remote agent branches are not required and should not be pushed by default. Main/canonical integration is the durable remote surface unless the user explicitly authorizes another branch policy. After integration/disposition, the main agent's end-of-turn canonical synchronization is what makes accepted lane work durable on `origin/main`.
 
 ## 8. Lane lifecycle and closure
 
@@ -148,6 +150,7 @@ A multi-agent phase is not complete until:
 - rejected/parked work is recorded;
 - child agents are closed or marked inactive when explicit close is unavailable;
 - obsolete worktrees are cleaned up safely;
-- fresh repository verification required by the governing task passes.
+- fresh repository verification required by the governing task passes;
+- the main agent completes its canonical end-of-turn synchronization or reports an explicit `SYNC_BLOCKED_*` state.
 
-This protocol reduces context amplification without discarding evidence: children persist detail to git, the main agent exchanges compact pointers, and canonical integration remains single-writer controlled.
+This protocol reduces context amplification without discarding evidence: children persist detail to git, the main agent exchanges compact pointers, canonical integration remains single-writer controlled, and only the canonical main surface is synchronized remotely by default.
