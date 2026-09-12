@@ -26,7 +26,7 @@ After the current Issue #12 reaches a terminal state:
 
 Only if baseline tests demonstrate the need, consider:
 
-`rolling-frontier-controller`
+`orchestrating-rolling-frontiers`
 
 Potential trigger domain:
 
