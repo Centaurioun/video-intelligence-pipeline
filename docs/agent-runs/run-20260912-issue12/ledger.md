@@ -58,4 +58,7 @@
 - T07 lane: INTEGRATED; canonical commits `1dd707e`, `b1bcdde`.
 - T07 review evidence: one bounded remediation rejected missing rational window starts, enforced representation descriptors, and added fresh-process determinism; rereview PASS with no new breakage.
 - T07: complete (focused 16 passed, full suite 109 passed; verifier flags `NOT_OBSERVED` on the current verifier).
+- T08 lane: INTEGRATED; canonical commits `d6e75eb`, `b859d74`, `0825df2`.
+- T08 review evidence: two bounded remediation rounds fixed gold joins, family cardinality, digest/reviewer handling, and vacuous PASS; final rereview parks malformed mapping/uncertainty protocol gaps for whole-branch disposition.
+- T08: integrated with parked blocker; focused 8 passed, full suite 110 passed, verifier flags `NOT_OBSERVED` on the current verifier.
 - T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
