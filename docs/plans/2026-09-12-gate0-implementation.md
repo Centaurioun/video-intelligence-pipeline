@@ -96,7 +96,7 @@ RED: missing/expired discovery or unreadable/probe-failing source yields named f
 
 ### T03 — relation freeze, split, query, and label protocol
 
-Depends on T02. Implement `split` and `label`; freeze all relation edges before transitive-component allocation. Enforce source-disjoint development/evaluation. Persist 32 evaluation queries (24 positive, eight absent) plus eight development queries, exact text, family/presence/split/version digest. Persist two-reviewer grade-0/1/2 semantic intervals and adjudication; ranking cannot read labels. Blinded window judgments are post-ranking only.
+Depends on T02. Implement `split` and `label`; freeze all relation edges before transitive-component allocation. Enforce source-disjoint development/evaluation. Persist 32 evaluation queries (24 positive, eight absent) plus eight development queries, exact text, family/presence/split/version digest, and the gold semantic intervals/adjudication inputs. Ranking cannot read labels. Blinded `window_judgments.jsonl` records are created only after ranking by T08; T03 does not persist placeholder judgments.
 
 RED: cross-split relation, changed held-out label, one-reviewer pass claim, or gold path in rank inputs yields invalid protocol. GREEN: valid versions freeze and join by typed IDs/intervals. REFACTOR: keep label data flow physically separate from ranking. Check split leakage, label-version, blinding, and query-count tests.
 
@@ -187,7 +187,7 @@ The following table is the sole authoritative task-to-test ownership matrix. For
 | T05 | `tests/gate0/media/test_pts.py`, `test_windows.py`, `test_sampler.py`, `test_ffprobe_adapter.py`; nonzero-origin, nonunit-timebase, B-frame/equal-PTS, boundary, VFR catalog | `python -m pytest tests/gate0/media -q` → same | `scripts/verify-gate0.py --sampling --target-conservation` |
 | T06 | `tests/gate0/unit/test_arms.py`; normalization/zero-vector/no-fallback oracle | `python -m pytest tests/gate0/unit/test_arms.py -q` → same | `scripts/verify-gate0.py --representations --no-provider` |
 | T07 | `tests/gate0/unit/test_ranking.py`; bytewise/rational tie and collision oracle | `python -m pytest tests/gate0/unit/test_ranking.py -q` → same | `scripts/verify-gate0.py --ranking --determinism` |
-| T08 | `tests/gate0/unit/test_metrics_decision.py`; denominator/precedence oracle | `python -m pytest tests/gate0/unit/test_metrics_decision.py -q` → same | `scripts/verify-gate0.py --metrics --decision-precedence` |
+| T08 | `tests/gate0/unit/test_metrics_decision.py`; post-ranking window-judgment, denominator, and precedence oracle | `python -m pytest tests/gate0/unit/test_metrics_decision.py -q` → same | `scripts/verify-gate0.py --metrics --decision-precedence --judgment-owner=T08` |
 | T09 | `tests/gate0/unit/test_failure_retention.py`, `test_rollback.py`; cleanup-pending/tombstone/closure oracle | `python -m pytest tests/gate0/unit/test_failure_retention.py tests/gate0/unit/test_rollback.py -q` → same | `scripts/verify-gate0.py --retention --rollback --invalidation` |
 | T10 | `tests/gate0/integration/test_cli_repeatability.py`, `test_verifier.py`; vector-digest/replay oracle | `python -m pytest tests/gate0/integration/test_cli_repeatability.py tests/gate0/integration/test_verifier.py -q` → same | `scripts/verify-gate0.py --repeatability --synthetic-only` |
 | T11 | `tests/gate0/integration/test_synthetic_acceptance.py`; all fixture/artifact/no-side-effect oracle | `python -m pytest tests/gate0/integration/test_synthetic_acceptance.py -q` → same; RED must fail if any artifact count, side-effect, or synthetic projection is absent, GREEN must pass all synthetic projections | `python -m pytest tests/gate0/unit tests/gate0/media tests/gate0/integration -q && python scripts/verify-gate0.py --synthetic-only --deny-network --schemas --foreign-keys --artifact-count=13 --secrets --redaction --prohibited-artifacts --no-provider && bash scripts/verify-workspace.sh` |
@@ -348,7 +348,7 @@ payloads are `InventoryPayload{source_records: tuple[OccurrenceRevisionRecord,
 ...], discovery_records: tuple[DiscoveryAuthorizationRecord, ...],
 inventory_digest: str}`, `SplitLabelPayload{split_manifest: SplitManifestRecord,
 query_records: tuple[QueryRecord, ...], gold_records: tuple[GoldEventRecord,
-...], judgment_records: tuple[WindowJudgmentRecord, ...]}`,
+...], label_version_digest: str}`,
 `PreflightPayload{policy_decisions: tuple[PolicyDecision, ...],
 egress_events: tuple[EgressDecision, ...], sandbox_attestation:
 SandboxAttestation, preflight_status: str}`, `SamplePayload{target_rows:
@@ -374,6 +374,32 @@ representations: tuple[RepresentationRecord, ...], status: str,
 stop_reason: str|None}`. These closed records are serialized only by the
 `run_manifest.json` schema; T09 owns attempt/transition updates and T10 owns
 replay reads. Required rows remain present with explicit status on failure.
+
+The run-manifest record shapes are closed here: `Thresholds` is
+`{semantic_hit_at_10_num: int, semantic_hit_at_10_den: int,
+paired_lift_num: int, paired_lift_den: int, family_hit_at_10_num: int,
+family_hit_at_10_den: int}`; `RuntimeIdentity` is `{python_version: str,
+os_release_digest: str, runtime_executable_digest: str,
+dependency_lock_digest: str, config_digest: str,
+blas_thread_control_digest: str}`; `InvocationRecord` is
+`{invocation_id: str, attempt_id: str, requested_model: str|None,
+resolved_model: str|None, processor_digest: str|None, runtime_digest: str,
+provider_status: str, output_ref: ArtifactRef|None}`; `AttemptRecord` is
+`{attempt_id: str, run_id: str, stage: str, input_digest: str,
+config_digest: str, status: str, started_at: str, ended_at: str|None,
+retry_of: str|None, output_artifact_refs: tuple[ArtifactRef, ...],
+failure_event_ids: tuple[str, ...]}`; and `StageTransitionRecord` is
+`{transition_id: str, run_id: str, attempt_id: str, stage: str,
+from_status: str, to_status: str, input_digest: str, config_digest: str,
+policy_decision_id: str|None, event_time: str,
+failure_event_ids: tuple[str, ...]}`. `SandboxAttestation` is the exact
+config-bound object with `bwrap_path`, `bwrap_version`, `bwrap_digest`,
+`interpreter_path`, `interpreter_version`, `interpreter_digest`,
+`read_only_mounts`, `writable_mounts`, `clearenv`, `net_unshared`,
+`argv_digest`, `mount_policy_digest`, and `child_network_sentinel` fields.
+These records use the status namespaces and digest/FK rules of the named
+schemas; each array is canonically ordered, and T01's field-level closure
+check rejects undeclared fields or alternate nesting.
 
 T04's launcher is literal and uses the supported host runtime
 `/usr/bin/python3.11` (the file must report Python 3.11.9 during preflight):
@@ -525,11 +551,12 @@ discovery authorization; produces `source_manifest.json`,
 `tests/gate0/unit/test_split_labels.py`; golden `labels.json`.
 
 **Interfaces:** Consumes `source_manifest.json`; produces frozen split/query/
-gold/judgment records with exact 32 evaluation plus 8 development cardinality,
-version digests, and no ranking-readable labels.
+gold records with exact 32 evaluation plus 8 development cardinality, version
+digests, and no ranking-readable labels. It does not produce
+`window_judgments.jsonl`; those blinded post-ranking records are owned by T08.
 
 - [ ] Write leakage, cardinality, blinding, and label-version tests and run the T03 command; expected RED is missing protocol guards.
-- [ ] Implement the frozen relation-component split and typed label joins.
+- [ ] Implement the frozen relation-component split, typed query/gold joins, and the pre-ranking label boundary; do not create judgment records before ranking.
 - [ ] Rerun the exact T03 command; expected GREEN proves counts, family membership, and leakage rejection.
 - [ ] Run `python scripts/verify-gate0.py --split --labels`; expected result is PASS for static/synthetic checks.
 - [ ] Commit with `git commit -m "gate0: freeze splits and labels"`.
@@ -601,11 +628,13 @@ tuple and `representation_id` as the sole representation join.
 
 ### T08 — evaluation, report, and decision precedence
 
-**Files:** Create `src/gate0/evaluation.py`, `src/gate0/stages/{evaluate,report}.py`;
+**Files:** Create `src/gate0/evaluation.py`, `src/gate0/stages/{evaluate,report}.py`,
+and the T08-owned post-ranking `window_judgments.jsonl` projection;
 test `tests/gate0/unit/test_metrics_decision.py`; golden `metrics.json`.
 
-**Interfaces:** Consumes ranked candidates and post-ranking judgments; produces
-metric records with explicit numerator/denominator/population IDs and a
+**Interfaces:** Consumes ranked candidates and blinded reviewer input; produces
+the post-ranking `window_judgments.jsonl` records and metric records with
+explicit numerator/denominator/population IDs and a
 `gate_decision.md` projection under the declared precedence.
 
 - [ ] Write cardinality, absent-query, six-family, paired-population, leakage, and precedence tests; run the T08 command and expect RED.
