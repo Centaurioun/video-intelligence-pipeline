@@ -1,10 +1,10 @@
 """Frozen relation-component allocation for the Gate-0 synthetic protocol."""
 from __future__ import annotations
 from collections import defaultdict
-from typing import Iterable
-from gate0.canonical_json import canonical_bytes
+from dataclasses import dataclass
+from typing import Iterable, Mapping
 from gate0.contracts.types import record_digest
-from gate0.identity import digest_bytes, opaque_id
+from gate0.identity import opaque_id
 
 
 def relation_components(revision_ids: Iterable[str], edges: Iterable[tuple[str, str]]) -> tuple[tuple[str, ...], ...]:
@@ -61,3 +61,26 @@ def validate_split(rows: Iterable[dict]) -> bool:
         raise ValueError("INVALID_SPLIT")
     if any(row["payload"]["leakage_status"] != "VALID" for row in rows): raise ValueError("LEAKAGE_DETECTED")
     return True
+
+
+@dataclass(frozen=True)
+class PostFreezeValidation:
+    valid: bool
+    requires_new_version: bool
+    split_version: str
+    reason: str | None = None
+
+def validate_post_freeze_relations(frozen_rows: Iterable[Mapping], component_members: Mapping[str, Iterable[str]], later_edges: Iterable[tuple[str, str]]) -> PostFreezeValidation:
+    rows = tuple(frozen_rows)
+    version = rows[0]["payload"]["split_version"] if rows else ""
+    allocation = {}
+    for row in rows:
+        component_id = row["payload"]["relation_component_id"]
+        for revision in component_members.get(component_id, ()):
+            allocation[str(revision)] = row["payload"]["allocation"]
+    for left, right in later_edges:
+        if left not in allocation or right not in allocation:
+            return PostFreezeValidation(False, True, version, "POST_FREEZE_UNKNOWN_REVISION")
+        if allocation[left] != allocation[right]:
+            return PostFreezeValidation(False, True, version, "POST_FREEZE_CROSS_SPLIT_RELATION")
+    return PostFreezeValidation(True, False, version, None)
