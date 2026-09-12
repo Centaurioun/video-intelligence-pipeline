@@ -55,4 +55,7 @@
 - T06 lane: INTEGRATED; canonical commits `1a60a4d`, `0772304`.
 - T06 review evidence: one bounded remediation corrected per-frame normalization, tokenization, and missing-pixel fallback; rereview PASS with no new breakage.
 - T06: complete (focused 7 passed, full suite 93 passed; model feasibility/provider execution `NOT_OBSERVED`).
+- T07 lane: INTEGRATED; canonical commits `1dd707e`, `b1bcdde`.
+- T07 review evidence: one bounded remediation rejected missing rational window starts, enforced representation descriptors, and added fresh-process determinism; rereview PASS with no new breakage.
+- T07: complete (focused 16 passed, full suite 109 passed; verifier flags `NOT_OBSERVED` on the current verifier).
 - T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
