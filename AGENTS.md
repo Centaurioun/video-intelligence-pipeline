@@ -9,7 +9,8 @@
    `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md` as the current architecture
    handoff; treat `docs/implementation-spec-v1.1.md` and
    `docs/audits/GATE0_SPEC_NORMALIZATION_REVIEW.md` as the current approved-for-
-   planning Gate-0 implementation specification handoff.
+   planning Gate-0 implementation specification handoff, subject to the narrowly
+   authorized v1.1.1 erratum described below.
 3. Read `reference-pack/` before `external/`. Inspect full external repositories
    only for a concrete, recorded question.
 4. Use targeted searches and key-file reads; do not recursively ingest or vendor
@@ -41,11 +42,13 @@
     settled facts.
 13. When evidence is absent, write `NOT_OBSERVED` rather than guessing. Current
     public documentation is not runtime validation.
-14. Gate-0 Implementation Specification v1.1 has received explicit user approval
-    for **implementation planning only**. The next authorized task is a bounded
-    `writing-plans` implementation-planning pass. This approval does not authorize
-    production implementation, real-archive execution, model downloads, provider
-    requests, cloud egress, or later gates.
+14. The user has explicitly authorized a **narrow Gate-0 Implementation
+    Specification v1.1.1 erratum only** to resolve the discovery-authorization /
+    policy-decision envelope contradiction and directly dependent schema/ownership
+    wording. This authorization does **not** permit production implementation,
+    test/fixture/schema implementation, real-archive execution, model downloads,
+    provider requests, cloud egress, or later gates. Any unrelated architecture
+    change requires a separate explicit approval.
 15. Do not mutate third-party source in `external/`; curated copies belong in
     `reference-pack/<id>/source/` and must retain original path/revision
     provenance.
@@ -138,3 +141,40 @@
     canonical sync requirement. Accepted child work becomes remotely durable only
     after main-agent integration into `main` and successful end-of-turn canonical
     synchronization.
+37. **Parallel-first orchestration is the repository default.** Before doing
+    substantial review, research, planning, remediation analysis, or implementation
+    decomposition serially, the main agent MUST partition the work into genuinely
+    independent lanes and spawn all useful independent lanes in the same wave.
+    Serialization is reserved for true dependency edges, canonical integration,
+    and final certification.
+38. Use the highest safe concurrency supported by the current harness and task.
+    For broad review/research, target roughly 8–16 useful concurrent Luna Medium
+    lanes and use up to 24 when that many non-overlapping scopes genuinely exist.
+    Narrow tasks may use fewer. Do not create duplicate reviewers merely to reach
+    a number; each lane must have a distinct question, evidence surface, or
+    ownership boundary.
+39. Prefer the convergence pattern **parallel discovery → union/deduplication of
+    findings → one main-agent remediation/integration pass → deterministic/static
+    checks → parallel certification**. Do not default to the slow serial pattern
+    reviewer → patch → new reviewer → patch. All reviewers in one wave must start
+    from the same frozen SHA so their findings can be merged coherently.
+40. For certification after remediation, default to 3 independent Luna Medium
+    certifier lanes in parallel from the same frozen SHA. The main agent resolves
+    the union of justified blockers once. If all certifiers pass or only
+    non-blocking comments remain, proceed to closeout. If blockers remain, use at
+    most one additional remediation/certification generation unless the user
+    explicitly authorizes more.
+41. Multi-agent convergence is bounded. The default maximum is two remediation
+    generations per task after the first discovery wave. If material blockers
+    still remain, stop with the task's `*_NEEDS_WORK` verdict rather than entering
+    an unbounded perfection loop. A later task may address the residual blockers
+    directly.
+42. Close children aggressively. As soon as a child's committed memo/handoff is
+    verified and dispositioned, explicitly terminate/close it and clean its
+    worktree when safe. Do not leave completed child instances active while the
+    main agent performs unrelated integration work.
+43. Use deterministic/static tooling before spending another reviewer wave.
+    Mechanically detectable issues such as undefined symbols, duplicate owners,
+    missing paths, schema-count mismatches, placeholder text, task/test matrix
+    inconsistencies, and invalid references should be checked and fixed by the
+    main agent before spawning certification lanes.
