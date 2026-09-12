@@ -55,8 +55,6 @@ All six lanes were dispatched from frozen base `a79df90cf12f6e448c1e30ee1eeb2968
 
 All six children are `COMPLETED_INACTIVE`; no lane changed canonical implementation files.
 
-## Final verification
-
 ## Remediation and certification evidence
 
 - Remediation wave commits integrated on canonical main: `724f1d0` (identity/envelope), `1783bb2` (schema B), `0196e6c` (schema C), `1cd965d` (typed FK validator), `d6a8c58` (T01 tests/verifier), `b473022` (schema A), `7683ae0` (canonical JSON compatibility fix), `91237e4` (opaque-ID oracle correction), `ffb687d` (cardinality diagnostic ordering), `c51bd88` (13-artifact registry), `5ea9b25` (Markdown gate-decision oracle), and `496551c` (workspace verifier Gate-0 allowlist).
@@ -84,3 +82,9 @@ All six children are `COMPLETED_INACTIVE`; no lane changed canonical implementat
 - `bash scripts/verify-workspace.sh --require-pushed` passed; exact T00/T01 pytest and Gate-0 verifier checks passed immediately before closeout.
 - All Issue #11 discovery, remediation, certification, and recertification children are `COMPLETED_INACTIVE`; their lane memos are integrated. Preserved Issue #9/Issue #10 recovery branches/worktrees/refs remain intact.
 - Final verdict: `GATE0_T01_UNBLOCKED_RESUME_ISSUE9` / `SYNCED`.
+
+## Synced closeout correction
+
+- Subsequent closeout commit `f63aaf5f950c1fdebced1fc07ed897d2dbee57be` records the final synchronized state after the receipt update.
+- Remote `origin/main` was independently re-observed at `f63aaf5f950c1fdebced1fc07ed897d2dbee57be`.
+- This supersedes the earlier in-ledger intermediate closeout SHA `4c7a09303db492a81c4e40d8fbb831e5704764bc`; implementation/test evidence and verdict are unchanged.
