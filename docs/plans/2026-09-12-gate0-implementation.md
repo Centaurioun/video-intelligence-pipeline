@@ -199,7 +199,7 @@ The static verifier must check the exact artifact-owner table, the dependency-cl
 For this planning task, the exact plan fields below are the single-valued downstream handoff. They clarify implementation shape without adding a Gate-0 capability or a fourteenth artifact. Where the older architecture text says 12 result files, v1.1 plus this plan’s authority ruling controls; where a draft field matrix marks an implementation-required field optional, the required handoff field below controls for a valid rank-eligible run. Any implementation approval that rejects these clarifications must first produce a new versioned specification and re-run this planning task.
 
 - `run_manifest.json.runtime.python_version`, `.os_release_digest`, `.runtime_executable_digest`, `.dependency_lock_digest`, `.config_digest`, and `.blas_thread_control_digest` are required strings. `requirements/gate0.lock` is canonical UTF-8 LF text; `dependency_lock_digest` is SHA-256 over its exact bytes. `config_digest` is SHA-256 over canonical UTF-8 RFC-8785-style bytes of `config/gate0/default.json`. The lock digest is not folded into the config digest.
-- `window_sample_manifest.jsonl` uses one canonical `sample_target` wire row: `target_id` (string), `tick` (integer), `target_offset` (`{numerator: int, denominator: int}`), optional `raw_pts` (`{ticks: int, time_base_num: int, time_base_den: int}`), optional `normalized_pts` (`{numerator: int, denominator: int}`), `pts_status`, `coverage_status`, optional `source_frame_id`, optional `decoder_ordinal`, optional `presentation_order`, optional `duplicate_reason`, and optional `mapping_ref`. The flat mathematical fields used in the predicate are internal names mapped exactly to these wire fields: `tick`/`target_offset` supplies `target_num/target_den`, `raw_pts` supplies `raw_pts_ticks/time_base_num/time_base_den`, and `normalized_pts` supplies `normalized_pts_num/normalized_pts_den`. `mapping_ref` is present exactly when `normalized_pts` is valid and absent otherwise; absence is never encoded as an empty string or null. The exact mapping is `normalized_pts_num = (raw_pts_ticks - origin_pts_ticks) * time_base_num`, `normalized_pts_den = time_base_den`, reduced by GCD. For window `i`, define `relative_num = normalized_pts_num - (4*i)*normalized_pts_den` and `relative_den = normalized_pts_den`; selection is the literal pair of predicates `target_num*relative_den <= relative_num*target_den` and `relative_num*1 < 4*relative_den`, after cross-multiplication and without float/pre-rounding. The nonzero-origin oracle covers at least two windows and asserts that the second window still uses the relative end `<4` predicate.
+- `window_sample_manifest.jsonl` uses one canonical `sample_target` wire row: `target_id` (string), `tick` (integer), `target_offset` (`{numerator: int, denominator: int}`), optional `raw_pts` (`{ticks: int, time_base_num: int, time_base_den: int}`), optional `normalized_pts` (`{numerator: int, denominator: int}`), `pts_status`, `coverage_status`, optional `selected_frame_id`, optional `decoder_ordinal`, optional `presentation_order`, optional `duplicate_reason`, and optional `mapping_ref`. The flat mathematical fields used in the predicate are internal names mapped exactly to these wire fields: `tick`/`target_offset` supplies `target_num/target_den`, `raw_pts` supplies `raw_pts_ticks/time_base_num/time_base_den`, and `normalized_pts` supplies `normalized_pts_num/normalized_pts_den`. `mapping_ref` is present exactly when `normalized_pts` is valid and absent otherwise; absence is never encoded as an empty string or null. Every optional wire field is omitted when unavailable; internal `None`/`ABSENT` sentinels are never serialized. The exact mapping is `normalized_pts_num = (raw_pts_ticks - origin_pts_ticks) * time_base_num`, `normalized_pts_den = time_base_den`, reduced by GCD. For window `i`, define `relative_num = normalized_pts_num - (4*i)*normalized_pts_den` and `relative_den = normalized_pts_den`; selection is the literal pair of predicates `target_num*relative_den <= relative_num*target_den` and `relative_num*1 < 4*relative_den`, after cross-multiplication and without float/pre-rounding. The nonzero-origin oracle covers at least two windows and asserts that the second window still uses the relative end `<4` predicate.
 - `run_manifest.json.representations[]` is the canonical representation record. Every rank-eligible record requires `vector_digest`, `vector_digest_algorithm=SHA-256`, `vector_encoding=float64_le_row_major`, `vector_length`, `normalization`, `pooling`, and `accumulation_order`. `vector_digest` hashes the exact little-endian IEEE-754 binary64 bytes of the final normalized vector in row-major element order; no JSON formatting is in its scope. Failed/zero/non-finite records require `representation_status` and `failure_reason` and omit `vector_digest`. `ranked_candidates.jsonl.representation_id` is the sole join; no separate digest-reference field or vector sidecar exists.
 
 The implementation plan, not a generic command example, is the only task-to-test command surface: the matrix below is authoritative, and every task-card `Check` must match its matrix row exactly. In every row, RED is expected to fail because the named behavior/oracle is not implemented; GREEN is accepted only when the named oracle passes: T00 canonical config/lock/runtime fields; T01 13-file/schema/FK/digest validation; T02 authorization and source immutability; T03 split leakage and blinding; T04 bwrap-unavailable, child-DNS/proxy, zero-byte, and secret denial; T05 nonzero-origin/nonunit-timebase/B-frame/equal-PTS/boundary sampling and conservation; T06 vector normalization/zero/no-fallback; T07 total-order ranking/collision; T08 metric denominator/decision precedence; T09 retry/retention/rollback/tombstone closure; T10 CLI/replay/vector digest; T11 complete synthetic no-side-effect acceptance.
@@ -268,7 +268,7 @@ selected_stream_index: int, selection_source: Literal["config","unique_probe"]}`
 from `contracts/types.py`; the config's nullable stream index is resolved to
 this non-null record before the inventory payload is emitted. `DecodedFrame` is
 `{raw_pts_ticks: int, time_base_num: int, time_base_den: int,
-decoder_ordinal: int, presentation_order: int, source_frame_id: str,
+decoder_ordinal: int, presentation_order: int, selected_frame_id: str,
 pixels: bytes|None, status: str}`. `EmbeddingInput` is either
 `{kind: "text", text: str}` or `{kind: "pixels", pixels: bytes}`;
 `EmbeddingResult` is `{vector: tuple[float, ...]|None, status: str,
@@ -395,7 +395,7 @@ The canonical `sample_target` row is `{target_id: str, tick: int,
 target_offset: {numerator: int, denominator: int}, raw_pts:
 {ticks: int, time_base_num: int, time_base_den: int}|ABSENT,
 normalized_pts: {numerator: int, denominator: int}|ABSENT, pts_status: str,
-coverage_status: str, source_frame_id: str|None, decoder_ordinal: int|None,
+coverage_status: str, selected_frame_id: str|None, decoder_ordinal: int|None,
 presentation_order: int|None, duplicate_reason: str|None, mapping_ref:
 str|ABSENT}`. The plan's flat mathematical names are internal aliases only:
 `tick`/`target_offset` supplies `target_num/target_den`, `raw_pts` supplies
@@ -714,14 +714,18 @@ and the T08-owned post-ranking `window_judgments.jsonl` projection; test
 reviewer-input file passed only to `evaluate` as
 `--review-input tests/gate0/fixtures/golden/judgments.json`. The file is a
 test-owned `ReviewerInputEnvelope{schema_version: str, input_digest: str,
-blind_mapping_digest: str, rows: tuple[ReviewerJudgmentInput, ...]}`. Rows are
+blind_mapping_digest: str, rows: tuple[ReviewerJudgmentInput, ...]}`. The
+envelope digest is SHA-256 over canonical ordered JSON bytes of the envelope
+without its digest fields. Rows are
 `ReviewerJudgmentInput{assertion_id, query_id, window_id, blind_arm_token,
-reviewer_id, grade, ambiguity, review_status, adjudication_ref, assertion}`;
+reviewer_id, grade, ambiguity, review_status, adjudication_ref,
+assertion: {version: str, text: str, digest: str}}`;
 `blind_arm_token` is an opaque pre-review token and its token-to-arm mapping is
 the exact two-entry `run_manifest.json.blinding.token_map`, sealed before
 review input and unavailable to reviewer input. The
-reviewer-visible row contains no rank, score, provider, model, or undeclared
-metadata. T08 requires exactly two distinct authorized reviewers per
+reviewer-visible projection is exactly `{assertion_id, query_id, window_id,
+blind_arm_token, assertion}` and contains no rank, score, provider, model, or
+undeclared metadata. T08 requires exactly two distinct authorized reviewers per
 `(query_id, window_id, blind_arm_token)`, rejects duplicate keys, requires
 grade/adjudication consistency, verifies the envelope and mapping digests, and
 joins only on the typed query/window/token key. It then is the sole producer
