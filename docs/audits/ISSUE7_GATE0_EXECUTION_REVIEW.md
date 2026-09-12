@@ -201,6 +201,12 @@ serialization authority; and the T11 rejection of policy files in runtime
 output or a second control path. A final fresh red-team after this remediation
 is required.
 
+The final delegated lane was created from the final remediation SHA in an
+isolated worktree, but it did not produce a durable memo or handoff within the
+available execution window. It is recorded as `PARKED`, not as a pass. The
+three completed fresh red-team memos remain independent evidence, but the
+post-FRT3 state has no completed independent final red-team verdict.
+
 ## Verification record
 
 | Check | Evidence state |
@@ -208,11 +214,12 @@ is required.
 | `python3 .agents/skills/video-intel-orchestrator/scripts/preflight.py --json` | PASS at start; fresh final run pending. |
 | `git fetch --prune origin` and ancestry comparison | PASS at start; final boundary pending. |
 | Current writing-plans conformance scan | PASS after normalized plan edit; fresh command pending. |
-| Lane/memo/ledger integrity | PARTIALLY_VERIFIED until final red-team and ledger update. |
+| Lane/memo/ledger integrity | PARTIALLY_VERIFIED; final delegated lane parked without a memo. |
 | `bash scripts/verify-workspace.sh` and secret audit | Pending final authorized tracked changes. |
 | Runtime/media/provider/model checks | NOT_OBSERVED and prohibited. |
 
 ## Current status
 
-The normalized plan is not yet ready for the final verdict until the fresh
-red-team is complete and the end-of-turn synchronization gate has passed.
+The normalized plan is not eligible for READY because the required final
+post-remediation independent red-team handoff is absent. No implementation
+authority is inferred.

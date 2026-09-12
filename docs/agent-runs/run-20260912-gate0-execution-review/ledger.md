@@ -24,7 +24,7 @@
 | final-red-team-1 | CLOSED | REJECTED_THEN_REMEDIATED | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team.md` | `32d480e` | fresh Luna Medium isolated review; FR-01–FR-05 integrated |
 | final-red-team-2 | CLOSED | REJECTED_THEN_REMEDIATED | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team-2.md` | `44e07d2` | fresh Luna Medium isolated review; FRT2-01–FRT2-03 integrated |
 | final-red-team-3 | CLOSED | REJECTED_THEN_REMEDIATED | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team-3.md` | `47c07f1` | fresh Luna Medium isolated review; FRT3-01–FRT3-03 integrated |
-| final-red-team-4 | PLANNED | — | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team-4.md` | — | final fresh review after FRT3 remediation |
+| final-red-team-4 | PARKED | PARKED_NO_HANDOFF | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team-4.md` | — | isolated lane created at `2912cea`; no durable memo/handoff produced |
 
 ## Required review sequence
 
@@ -44,7 +44,8 @@
   `PASS_WITH_NORMALIZATION` and no early stop.
 - First, second, and third fresh final red-teams returned NEEDS_WORK; all
   eleven bounded findings were integrated by the main agent. A final fresh
-  red-team is required before a READY verdict.
+  lane was created but produced no durable handoff, so the plan remains
+  `GATE0_IMPLEMENTATION_PLAN_NEEDS_WORK`.
 
 ## End synchronization
 
