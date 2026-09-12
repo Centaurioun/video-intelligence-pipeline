@@ -1,68 +1,102 @@
 # Project Reading Order
 
-This workspace intentionally separates current architecture/specification,
-repository process contracts, historical design/evidence context, curated
-references, and complete external source trees.
+This workspace intentionally separates current project state, architecture/specification,
+repository process contracts, historical design/evidence context, curated references,
+and complete external source trees.
 
-For a **new Gate-0 planning task**, read in this order:
+## Fresh-session entry point
 
-1. [Project README](../README.md)
-2. [Workspace guidance](../AGENTS.md)
-3. [Main-agent synchronization protocol](architecture/MAIN_AGENT_SYNC_PROTOCOL.md)
-4. [Subagent lane protocol](architecture/SUBAGENT_LANE_PROTOCOL.md)
-5. [Gate-0 implementation specification v1.1](implementation-spec-v1.1.md)
-6. [Gate-0 implementation specification v1.1.1 erratum](implementation-spec-v1.1.1-erratum.md)
-7. [Gate-0 specification normalization review](audits/GATE0_SPEC_NORMALIZATION_REVIEW.md)
-8. [Gate-0 experiment contract](architecture/GATE_0_EXPERIMENT_CONTRACT.md)
-9. [Canonical contracts](architecture/CANONICAL_CONTRACTS.md)
-10. [Architecture decision register](architecture/ASTRA_DECISION_REGISTER.md)
-11. [Post-Astra six-cycle refinement](audits/POST_ASTRA_SIX_CYCLE_REFINEMENT.md)
-12. [Architecture decision package](audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md)
-13. [Subagent lane six-cycle refinement](audits/SUBAGENT_LANE_PROTOCOL_SIX_CYCLE.md)
-14. [Main-agent sync six-cycle refinement](audits/MAIN_AGENT_SYNC_PROTOCOL_SIX_CYCLE.md)
+Every fresh repo-capable ChatGPT/Codex session should begin with:
 
-For **architecture provenance and challenge history**, continue with:
+1. [Workspace guidance](../AGENTS.md)
+2. [Project charter](project/00_PROJECT_CHARTER.md)
+3. [Current state and handoff](project/01_CURRENT_STATE_AND_HANDOFF.md)
+4. [Orchestration design and next plan](project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md)
+5. [Project state maintenance protocol](project/STATE_MAINTENANCE_PROTOCOL.md)
 
-15. [Astra six-cycle ledger](audits/ASTRA_SIX_CYCLE_LEDGER.md)
-16. [Phase-0.5 evidence synthesis](audits/PRE_ASTRA_EVIDENCE_SYNTHESIS.md)
-17. Phase-0.5 cross-critiques in `research/pre-astra/cross-critiques/`
-18. Phase-0.5 stream memos in `research/pre-astra/`
-19. Astra reviewer memos in `research/astra/`
-20. [Astra architecture review brief](audits/ASTRA_ARCHITECTURE_REVIEW_BRIEF.md)
-21. [Luna Gate-0 six-cycle ledger](audits/LUNA_GATE0_SIX_CYCLE_LEDGER.md)
-22. [Authoritative v1.0 report](../Video_Intelligence_Pipeline_Raporu_v1.0.md)
-23. [Phase-0 requirement traceability](audits/PHASE_0_REQUIREMENT_TRACEABILITY.md)
-24. [Phase-0 six-cycle ledger](audits/PHASE_0_SIX_CYCLE_LEDGER.md)
+The files under `docs/project/` are the repository-level handoff surface. In particular,
+`01_CURRENT_STATE_AND_HANDOFF.md` is the concise mutable state index that should be
+updated by an independent post-run reconciliation agent after material terminal events.
+ChatGPT Project-uploaded files are bootstrap/orientation copies only and are not expected
+to be manually synchronized after every task.
 
-For **reference-source evidence**, use this order:
+Current verified repository evidence and explicit user authorization always supersede a
+stale handoff summary.
 
-25. [Reference manifest](../reference-pack/manifest.yaml)
-26. Per-source `reference-pack/<id>/NOTES.md`
-27. Selected `reference-pack/<id>/source/` files
-28. `external/<id>/` only when a focused, recorded question requires full-source
-    context
+## Gate-0 architecture/specification reading order
 
-For **multi-agent execution history**, use the current task's
-`docs/agent-runs/<run_id>/ledger.md` and lane memos after the governing task has
-created them. These files are the durable detail surface; completed child agents
-should not be asked to restate full work into the main chat context.
+For a Gate-0 planning, remediation, review, or execution task, continue with:
 
-For the current Issue #8 closeout, use
-`audits/ISSUE8_GATE0_V1_1_1_ERRATUM_CLOSEOUT.md` together with
-`agent-runs/run-20260912-issue8-dispatch-repair/ledger.md` and its lane memos.
+6. [Main-agent synchronization protocol](architecture/MAIN_AGENT_SYNC_PROTOCOL.md)
+7. [Subagent lane protocol](architecture/SUBAGENT_LANE_PROTOCOL.md)
+8. [Gate-0 implementation specification v1.1](implementation-spec-v1.1.md)
+9. [Gate-0 implementation specification v1.1.1 erratum](implementation-spec-v1.1.1-erratum.md)
+10. [Gate-0 implementation plan](plans/2026-09-12-gate0-implementation.md)
+11. [Gate-0 specification normalization review](audits/GATE0_SPEC_NORMALIZATION_REVIEW.md)
+12. [Gate-0 experiment contract](architecture/GATE_0_EXPERIMENT_CONTRACT.md)
+13. [Canonical contracts](architecture/CANONICAL_CONTRACTS.md)
+14. [Architecture decision register](architecture/ASTRA_DECISION_REGISTER.md)
+15. [Post-Astra six-cycle refinement](audits/POST_ASTRA_SIX_CYCLE_REFINEMENT.md)
+16. [Architecture decision package](audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md)
+17. [Subagent lane six-cycle refinement](audits/SUBAGENT_LANE_PROTOCOL_SIX_CYCLE.md)
+18. [Main-agent sync six-cycle refinement](audits/MAIN_AGENT_SYNC_PROTOCOL_SIX_CYCLE.md)
 
-For every repo-working main-agent turn, the local canonical `main` and
-`origin/main` are synchronized at both turn boundaries according to
-`architecture/MAIN_AGENT_SYNC_PROTOCOL.md`. Subagent lane branches remain local
-by default and become remotely durable through main-agent integration, not by
-pushing one remote branch per child.
+For the current Gate-0 implementation state, always prefer the current-state handoff plus
+`docs/agent-runs/run-20260912-issue12/ledger.md`,
+`docs/gate0/implementation-receipt.md`, and the Issue #12 whole-branch recertification
+memos over older execution summaries.
 
-The v1.0 report remains preserved historical design authority for what was
-originally proposed, but it is no longer the current architecture contract where
-later audited decisions supersede it.
+## Orchestration planning history
 
-Gate-0 Implementation Specification v1.1 has explicit user approval for
-**implementation planning only**. The next authorized task may invoke
-`writing-plans`; neither this reading order nor that approval authorizes
-production implementation, real-archive execution, model download, provider
-request, cloud egress, or later gates.
+The preferred orchestration planning lineage is preserved on
+`planning/superpowers-orchestration-v2`.
+
+The current repository handoff summarizes its accepted interpretation, but detailed
+reasoning, independent critique, rejected alternatives, and post-Issue-12 reconciliation
+remain planning-history evidence and should not be rewritten away.
+
+A planning-branch document is not execution authorization merely because it exists.
+
+## Architecture provenance and challenge history
+
+Continue with, as needed:
+
+19. [Astra six-cycle ledger](audits/ASTRA_SIX_CYCLE_LEDGER.md)
+20. [Phase-0.5 evidence synthesis](audits/PRE_ASTRA_EVIDENCE_SYNTHESIS.md)
+21. Phase-0.5 cross-critiques in `research/pre-astra/cross-critiques/`
+22. Phase-0.5 stream memos in `research/pre-astra/`
+23. Astra reviewer memos in `research/astra/`
+24. [Astra architecture review brief](audits/ASTRA_ARCHITECTURE_REVIEW_BRIEF.md)
+25. [Luna Gate-0 six-cycle ledger](audits/LUNA_GATE0_SIX_CYCLE_LEDGER.md)
+26. [Authoritative v1.0 report](../Video_Intelligence_Pipeline_Raporu_v1.0.md)
+27. [Phase-0 requirement traceability](audits/PHASE_0_REQUIREMENT_TRACEABILITY.md)
+28. [Phase-0 six-cycle ledger](audits/PHASE_0_SIX_CYCLE_LEDGER.md)
+
+## Reference-source evidence
+
+Use this order:
+
+29. [Reference manifest](../reference-pack/manifest.yaml)
+30. Per-source `reference-pack/<id>/NOTES.md`
+31. Selected `reference-pack/<id>/source/` files
+32. `external/<id>/` only when a focused, recorded question requires full-source context
+
+## Multi-agent execution history
+
+For a current task, use its `docs/agent-runs/<run_id>/ledger.md` and lane memos after the
+governing task has created them. These files are the durable detail surface; completed
+child agents should not be asked to restate full work into the main chat context.
+
+For every repo-working main-agent turn, synchronize canonical local `main` and
+`origin/main` according to `architecture/MAIN_AGENT_SYNC_PROTOCOL.md`. Subagent lane
+branches remain local by default and become remotely durable through controlled
+integration, not by pushing one remote branch per child unless a governing task says
+otherwise.
+
+The v1.0 report remains preserved historical design authority for what was originally
+proposed, but it is no longer the current architecture contract where later audited
+decisions supersede it.
+
+No reading order or handoff document itself authorizes real-archive execution, model
+downloads, provider/cloud calls, external egress, later-Gate execution, destructive
+cleanup, or production promotion.
