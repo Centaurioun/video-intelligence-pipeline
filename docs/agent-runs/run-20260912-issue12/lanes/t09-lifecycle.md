@@ -53,3 +53,11 @@ None for the scoped synthetic unit behavior. Runtime/model/archive/no-egress enf
 - Regression: full `tests/gate0` suite `116 passed`; `git diff --check` passed.
 - Review fixes: retry IDs now include `retry_of` while preserving idempotency; `StageLifecycle` rejects duplicate terminal transitions and duplicate IDs; invalidation/rollback events carry trigger, actor, quarantine destination, errors, membership digest, and idempotency key; tombstones carry schema/provenance/policy-permitted fields and reject unauthorized locators/raw media.
 - Fix commit: `1e0c8150ded5408bf60f9501a6f8508e11d595a2` — `gate0: close T09 lifecycle review gaps`.
+
+## Fix round 2 (final bounded round)
+
+- RED: new focused assertions failed for illegal rollback transitions and unsafe provenance input.
+- GREEN: focused suite `10 passed`.
+- Regression: full `tests/gate0` suite `120 passed`; `git diff --check` passed.
+- Review fixes: rollback events now accept only the four exact adjacent state transitions; all other pairs fail with `illegal rollback transition`. Added strict provenance sanitizer accepting only declared reference/digest/parent-reference fields, rejecting paths, query/credential-like strings, and undeclared fields; tombstone locator/raw-media policy gates remain enforced.
+- Fix commit: `8cb2a4e13fe7a49bc49e0e9477ebc3f371013c3b` — `gate0: enforce T09 rollback and provenance gates`.

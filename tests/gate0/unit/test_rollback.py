@@ -35,3 +35,9 @@ def test_duplicate_terminal_transition_is_rejected_and_rollback_receipt_is_compl
     assert event.quarantine_destination == "quarantine/run_1"
     assert event.errors == ()
     assert event.idempotency_key
+
+
+@pytest.mark.parametrize("before,after", [("AVAILABLE", "CLEANUP_PENDING"), ("QUARANTINED", "CLEANED"), ("CLEANUP_PENDING", "QUARANTINED"), ("CLEANED", "TOMBSTONED")])
+def test_rollback_event_rejects_non_adjacent_or_terminal_transitions(before, after):
+    with pytest.raises(ValueError, match="illegal rollback transition"):
+        rollback_event("attempt_1", ["artifact_a"], before_status=before, after_status=after, trigger="policy", actor="owner", quarantine_destination="quarantine/run_1", now="2026-01-01T00:00:00Z")

@@ -38,6 +38,10 @@ def test_invalidation_membership_digest_is_closed_sorted_and_tombstone_is_privat
             Tombstone.create("artifact_a", "revision_1", (), digest="a" * 64, byte_count=0, reason="x", policy_ref="policy_1", run_id="run_1", attempt_id="attempt_1", deleted_at="2026-01-01T00:00:00Z", rebuildability="rebuildable", raw_media=b"pixels")
     with pytest.raises(ValueError):
         Tombstone.create("artifact_a", "revision_1", (), digest="a" * 64, byte_count=0, reason="x", policy_ref="policy_1", run_id="run_1", attempt_id="attempt_1", deleted_at="2026-01-01T00:00:00Z", rebuildability="rebuildable", locator="/private/source.mp4")
+    with pytest.raises(ValueError):
+        Tombstone.create("artifact_a", "revision_1", (), digest="a" * 64, byte_count=0, reason="x", policy_ref="policy_1", run_id="run_1", attempt_id="attempt_1", deleted_at="2026-01-01T00:00:00Z", rebuildability="rebuildable", provenance_ref="/private/source.mp4")
+    with pytest.raises(ValueError):
+        Tombstone.create("artifact_a", "revision_1", (), digest="a" * 64, byte_count=0, reason="x", policy_ref="policy_1", run_id="run_1", attempt_id="attempt_1", deleted_at="2026-01-01T00:00:00Z", rebuildability="rebuildable", provenance_fields={"query_text": "secret question"})
 
 
 def test_retention_has_exact_five_classes_and_expiry_preserves_audit_fields():

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, Mapping
 
 from gate0.identity import digest_bytes, opaque_id, validate_digest
 
@@ -101,8 +101,8 @@ def invalidation_event(attempt_id: str, affected_refs: list[str] | tuple[str, ..
     return FailureEvent(opaque_id("event", {"attempt": attempt_id, "type": "INVALIDATION", "refs": refs}), "INVALIDATION", attempt_id, refs, reason, "AVAILABLE", "QUARANTINED", authority, now, idempotency_key=key, membership_digest=digest, trigger=trigger, quarantine_destination=quarantine_destination, actor=authority, errors=tuple(errors))
 
 def rollback_event(attempt_id: str, affected_refs: list[str] | tuple[str, ...], *, before_status: str, after_status: str, trigger: str, actor: str, quarantine_destination: str, now: str, errors: tuple[str, ...] = ()) -> FailureEvent:
-    if before_status == "AVAILABLE":
-        raise ValueError("rollback requires invalidated/quarantined artifact")
+    if (before_status, after_status) not in {("AVAILABLE", "QUARANTINED"), ("QUARANTINED", "CLEANUP_PENDING"), ("CLEANUP_PENDING", "CLEANED"), ("CLEANUP_PENDING", "TOMBSTONED")}:
+        raise ValueError("illegal rollback transition")
     refs = tuple(sorted(affected_refs)); digest = membership_digest(refs)
     key = digest_bytes((attempt_id + "|ROLLBACK|" + digest + "|" + before_status + "|" + after_status).encode())
     return FailureEvent(opaque_id("event", {"attempt": attempt_id, "type": "ROLLBACK", "refs": refs, "before": before_status, "after": after_status}), "ROLLBACK", attempt_id, refs, "ROLLBACK", before_status, after_status, actor, now, idempotency_key=key, membership_digest=digest, trigger=trigger, quarantine_destination=quarantine_destination, actor=actor, errors=tuple(errors))
@@ -121,6 +121,25 @@ def preserve_source(source_before: bytes | str, source_after: bytes | str) -> bo
     if source_before != source_after:
         raise ValueError("source media was modified")
     return True
+
+
+_PROVENANCE_FIELDS = {"provenance_ref", "artifact_digest", "revision_id", "parent_refs"}
+
+
+def sanitize_provenance(fields: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep only explicit opaque provenance references and digest metadata."""
+    if not isinstance(fields, Mapping) or not set(fields).issubset(_PROVENANCE_FIELDS):
+        raise ValueError("undeclared tombstone provenance field")
+    result = dict(fields)
+    for key, value in result.items():
+        if key == "artifact_digest":
+            validate_digest(value)
+        elif key == "parent_refs":
+            if not isinstance(value, (tuple, list)) or any(not isinstance(item, str) or "/" in item or "\\" in item for item in value):
+                raise ValueError("invalid provenance parent references")
+        elif not isinstance(value, str) or not value or any(token in value.casefold() for token in ("query", "password", "secret", "credential", "token")) or "/" in value or "\\" in value:
+            raise ValueError("unsafe tombstone provenance value")
+    return result
 
 
 @dataclass(frozen=True)
@@ -143,12 +162,16 @@ class Tombstone:
     permitted_fields: tuple[str, ...] = ()
 
     @classmethod
-    def create(cls, artifact_id: str, revision_id: str, parent_refs: tuple[str, ...], *, digest: str, byte_count: int, reason: str, policy_ref: str, run_id: str, attempt_id: str, deleted_at: str, rebuildability: str, raw_media: bytes | None = None, locator: str | None = None, provenance_ref: str | None = None, permitted_fields: tuple[str, ...] = (), schema_version: str = "gate0.v1") -> "Tombstone":
+    def create(cls, artifact_id: str, revision_id: str, parent_refs: tuple[str, ...], *, digest: str, byte_count: int, reason: str, policy_ref: str, run_id: str, attempt_id: str, deleted_at: str, rebuildability: str, raw_media: bytes | None = None, locator: str | None = None, provenance_ref: str | None = None, provenance_fields: Mapping[str, Any] | None = None, permitted_fields: tuple[str, ...] = (), schema_version: str = "gate0.v1") -> "Tombstone":
         validate_digest(digest)
         if raw_media is not None:
             raise ValueError("tombstone cannot contain raw media")
         if locator is not None and "locator" not in permitted_fields:
             raise ValueError("locator is not permitted by retention policy")
+        if provenance_ref is not None and ("/" in provenance_ref or "\\" in provenance_ref or " " in provenance_ref):
+            raise ValueError("provenance reference must not contain a path")
+        if provenance_fields is not None:
+            sanitize_provenance(provenance_fields)
         if byte_count < 0 or rebuildability not in {"rebuildable", "not_rebuildable"}:
             raise ValueError("invalid tombstone")
         seed = {"artifact_id": artifact_id, "revision_id": revision_id, "digest": digest, "deleted_at": deleted_at}
