@@ -61,13 +61,23 @@ plus immediate parent directory, Unicode-casefolds, splits nonletters/non-digits
 uses token-set Jaccard scoring, and logs empty/all-zero ties. It consumes no
 annotations, transcript, generated title, or model description.
 
+This metadata baseline is intentionally a **transparent floor**, not a validated
+proxy for the editor's complete manual filename-search-and-scrubbing workflow.
+Every window in a source inherits the same metadata score, so the baseline is
+expected to be weak at temporal localization. The paired lift is therefore a
+narrow diagnostic against this declared floor; it must not be reported as a
+human-time-savings estimate or superiority to a strong production search
+baseline. Stronger lexical/manual-workflow baselines belong to Gate 1.
+
 The semantic arm is one offline text-to-image embedding model selected on the
 development subset for declared capability, license, and local smoke feasibility,
 not held-out quality. It uses fixed four-second, non-overlapping, half-open
-technical windows. Targets are sampled at window start plus 0.25-second steps
-(2 FPS); record the first decoded presentation frame at or after each target,
-deduplicate repeated frames, and record source PTS/time base/stream/missing
-coverage. Never convert seconds to a source frame with FPS alone.
+technical windows. For the declared 2 FPS profile, targets are sampled at
+`0.0, 0.5, 1.0, ...` seconds from each window start while the target remains
+inside the half-open window. Record the first decoded presentation frame at or
+after each target, deduplicate repeated frames, and record source PTS/time
+base/stream/missing coverage. Never convert seconds to a source frame with FPS
+alone.
 
 The arm L2-normalizes frame vectors, averages and normalizes a window vector,
 then ranks a normalized query by cosine using exact local scoring. This is
@@ -107,10 +117,12 @@ occupancy, cold/warm latency, resource use, and coverage failures. Absent
 queries are reported separately; Gate 0 makes no calibrated abstention claim.
 
 Gate-0 provisional diagnostic criteria are semantic Hit@10 ≥20/24, paired lift
-over baseline ≥5/24, and ≥3/6 hits in every positive family. These are
-pre-registered experiment thresholds, not production SLAs or estimates of
-population performance. No Recall, semantic tIoU, ±2-second, duplicate, or
-frame-accuracy claim is accepted by this gate.
+over the declared metadata floor ≥5/24, and ≥3/6 hits in every positive family.
+These values are **reversible across protocol versions but must be frozen before
+any scored Gate-0 run**. They are diagnostic experiment thresholds, not
+production SLAs, estimates of population performance, or measures of editor
+productivity. No Recall, semantic tIoU, ±2-second, duplicate, or frame-accuracy
+claim is accepted by this gate.
 
 Run the index twice from the same frozen inputs/configuration. Record hardware,
 OS, accelerator, RAM, tool/configuration digests, elapsed decode/index/query
