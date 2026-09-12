@@ -76,3 +76,11 @@ All six children are `COMPLETED_INACTIVE`; no lane changed canonical implementat
 - Recertification disposition: FK lane `09a727c229e2ab29fe4bd44aab5ec209be134206` PASS. Schema lane `8cc610f84302445c2e5fe62d830e353cf957a427` initially reported the gate-decision metadata mismatch; the sole registry-only closure `2992d8b0edc4a3da448996d359c45d940b0faeb0` corrected all nine logical fields, and the fresh canonical consistency check plus verifier passed for all 13 owners. Process lane `4479d164f68064c2782250d2092e865b58802841` reported stale ledger/push state from its isolated base; the durable ledger now contains the TDD receipt and canonical checks below.
 - Final local verification before push: `PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0 -q` → `41 passed`; exact lock check → `pytest==8.3.3`; `pip check` → no broken requirements; config/digest verifier, schema/FK/count verifier, registry-required-field consistency, `git diff --check`, and `bash scripts/verify-workspace.sh` all pass.
 - Final canonical pre-push SHA before this receipt update: `c21a5fd` (after the final registry metadata closure); certification memos are now also integrated. Network remains disabled for all post-bootstrap work.
+
+## End synchronization
+
+- Final canonical commit after all receipts/memos: `4c7a09303db492a81c4e40d8fbb831e5704764bc`.
+- `git fetch origin` observed local `main == origin/main == 4c7a09303db492a81c4e40d8fbb831e5704764bc`.
+- `bash scripts/verify-workspace.sh --require-pushed` passed; exact T00/T01 pytest and Gate-0 verifier checks passed immediately before closeout.
+- All Issue #11 discovery, remediation, certification, and recertification children are `COMPLETED_INACTIVE`; their lane memos are integrated. Preserved Issue #9/Issue #10 recovery branches/worktrees/refs remain intact.
+- Final verdict: `GATE0_T01_UNBLOCKED_RESUME_ISSUE9` / `SYNCED`.
