@@ -4,6 +4,7 @@ external/
 # Dependency and virtual-environment outputs.
 node_modules/
 .venv/
+.venv-gate0/
 venv/
 __pycache__/
 *.py[cod]
@@ -41,3 +42,6 @@ prototypes/google-video-analyzer/dist/
 
 # Isolated implementation worktrees.
 .worktrees/
+
+# Disposable exact bootstrap artifacts.
+.gate0-bootstrap/

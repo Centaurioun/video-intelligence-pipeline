@@ -1,0 +1,60 @@
+# Issue 11 Gate-0 bootstrap and T01 ledger — run-20260912-issue11
+
+## Start synchronization
+
+- Repository: `/Users/yusuf/Repos/video-intelligence-pipeline`
+- Start local/main SHA after fetch and safe fast-forward: `a79df90cf12f6e448c1e30ee1eeb29684a37cdaf`
+- Start `origin/main`: `a79df90cf12f6e448c1e30ee1eeb29684a37cdaf`
+- Pre-existing untracked state preserved: `.agents/`, `video-intelligence-pipeline-prompt.md`.
+- Existing Issue #9/Issue #10 recovery branches/worktrees/refs/reflogs were preserved; no clean, hard reset, branch/worktree deletion, reflog expiration, or object pruning was performed.
+- Frozen Issue #11 base: `a79df90cf12f6e448c1e30ee1eeb29684a37cdaf`.
+
+## Phase A exact environment bootstrap
+
+- Authorization: `docs/audits/GATE0_TEST_ENVIRONMENT_BOOTSTRAP_AUTHORIZATION.md`.
+- Recovered lock before download from preserved `codex/issue9-gate0`: `requirements/gate0.lock`, exact requirement `pytest==8.3.3`.
+- Canonicalized copy: `requirements/gate0.lock` (contents unchanged from recovered candidate).
+- Environment location: repository-local `.venv-gate0/` (ignored/local-only).
+- Interpreter source: official Python.org macOS installer `https://www.python.org/ftp/python/3.11.9/python-3.11.9-macos11.pkg`; downloaded artifact SHA-256 `b6cfdee2571ca56ee895043ca1e7110fb78a878cee3eb0c21accb2de34d24b55`.
+- Interpreter extraction: framework payload extracted into local `.gate0-bootstrap/python-prefix/`; local loader paths were adjusted only in the disposable extracted copy so the official interpreter could run without system installation.
+- Package source: official PyPI simple index `https://pypi.org/simple` using `python -m pip`.
+- Bootstrap commands included:
+  - `curl --fail --location --proto '=https' --tlsv1.2 --output .gate0-bootstrap/downloads/python-3.11.9-macos11.pkg https://www.python.org/ftp/python/3.11.9/python-3.11.9-macos11.pkg`
+  - `xar -xf .../python-3.11.9-macos11.pkg`; `tar -xf .../Python_Framework.pkg/Payload` into the disposable local prefix.
+  - `.gate0-bootstrap/python-prefix/Versions/3.11/bin/python3.11 -m venv .venv-gate0`
+  - `.venv-gate0/bin/python -m pip install --index-url https://pypi.org/simple --only-binary=:all: -r requirements/gate0.lock`
+  - `.venv-gate0/bin/python -m pip download --index-url https://pypi.org/simple --only-binary=:all: --no-deps -d .gate0-bootstrap/wheels pytest==8.3.3 iniconfig==2.3.0 packaging==26.3 pluggy==1.6.0`
+- Exact verification observed: `.venv-gate0/bin/python --version` → `Python 3.11.9`; `.venv-gate0/bin/python -m pytest --version` → `pytest 8.3.3`.
+- Installed versions: `pytest==8.3.3`, `iniconfig==2.3.0`, `packaging==26.3`, `pluggy==1.6.0`; bootstrap tooling also reports `pip==24.0`, `setuptools==65.5.0`.
+- Downloaded wheel SHA-256:
+  - `pytest-8.3.3-py3-none-any.whl`: `a6853c7375b2663155079443d2e45de913a911a11d669df02a50814944db57b2`
+  - `iniconfig-2.3.0-py3-none-any.whl`: `f631c04d2c48c52b84d0d0549c99ff3859c98df65b3101406327ecc7d53fbf12`
+  - `packaging-26.3-py3-none-any.whl`: `d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c`
+  - `pluggy-1.6.0-py3-none-any.whl`: `e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746`
+- Network boundary: bootstrap downloads are complete; no further network/package/provider access is authorized. Subsequent commands use the local environment and local repository only.
+
+## Phase B/C status
+
+- T00 candidate commits `ad51e5a` and `d0d95a1` were canonically integrated as `9195c68` and `77d97ea` after exact environment bootstrap. The candidate's accepted T00 paths are now present on canonical main; T01 candidate remains rejected/parked pending bounded remediation.
+- Focused T00 verification: `PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0/unit/test_config.py -q` → `6 passed`; `PYTHONPATH=src .venv-gate0/bin/python scripts/verify-gate0.py --config --digests` → exit 0, `python_version=3.11.9`.
+- Initial unprefixed pytest collection failed with `ModuleNotFoundError: No module named 'gate0'`; systematic debugging traced this to the repository's `src/` layout and no package installation/path hook. The existing repository lane evidence specifies `PYTHONPATH=src`; rerunning with that local path passed. No production fix was made for this test-runner path convention.
+- Pending recovery/canonicalization of T01 contract and bounded remediation from preserved Issue #10 evidence.
+
+## Discovery/recovery wave disposition
+
+All six lanes were dispatched from frozen base `a79df90cf12f6e448c1e30ee1eeb29684a37cdaf` with verified Luna Medium settings and isolated worktrees. Their memo commits were integrated on canonical main; candidate code was not accepted from any review lane.
+
+| Lane | Memo | Disposition | Verdict |
+|---|---|---|---|
+| candidate-recovery | `f05b533462e2990576bf3e66cac05232082f88a9` | INTEGRATED | Recoverable T00/T01 history confirmed; T01 remains rejected/parked. |
+| t00-contract | `c3f6307d88d1b0d5fa8b8300cd72e828aafd5a89` | INTEGRATED | T00 has additional hardening gaps, but exact focused suite now runs green; carry gaps into bounded remediation. |
+| t01-contract | `0f2e2322eb0a6e7d69901957674ad6f46cde869a` | INTEGRATED | Frozen 13-artifact/envelope/FK contract; timestamp/schema-version closure required. |
+| verifier-process | `5c259cc029933c44803154f9849ea2475844c70f` | INTEGRATED | Verifier/process gates require executable FK/artifact-count/TDD evidence. |
+| schema-contract | `d90635fa5b68ada3590efa9ffdb8d7f894f858da` | INTEGRATED | Candidate schema/ID/digest/FK implementation is insufficient; remediation required. |
+| test-oracles | `8cb7cc478bb5a6d258b5e2c0f201dc3bca90d81c` | INTEGRATED | Existing tests/goldens are incomplete; strict RED/GREEN/REFACTOR matrix required. |
+
+All six children are `COMPLETED_INACTIVE`; no lane changed canonical implementation files.
+
+## Final verification
+
+- Pending.
