@@ -49,4 +49,7 @@
 - T04 lane: INTEGRATED; canonical commits `ed5e833`, `3b29a90`, `c8e8292`; T00 dependency corrections `0baad00`, `76baba1`.
 - T04 review evidence: two bounded remediation rounds plus T00 dependency corrections; final review still parks process-boundary attestation persistence and launcher child-sentinel execution as blockers for T09/T10/T11 convergence; host runtime enforcement is `NOT_OBSERVED`.
 - T04: integrated with parked carry-forward findings; focused 12 passed, full suite 72 passed.
+- T05 lane: INTEGRATED; canonical commits `d5c12cf`, `b4c6590`, `684e4ee`.
+- T05 review evidence: initial provenance/oracle gaps; two bounded remediation rounds; final rereview PASS with executable seven-fixture golden comparison and no new breakage.
+- T05: complete (media 14 passed, full suite 86 passed; real FFmpeg/media remains `NOT_OBSERVED`).
 - T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
