@@ -184,3 +184,13 @@ Do not infer or manufacture:
 - final 3–4-controller scale decision.
 
 No planning artifact by itself authorizes implementation, real media/archive execution, model downloads, provider/cloud calls, later Gates, destructive actions, or Pilot 1.
+
+## H. Prepared Pilot-1 activation planning
+
+After independent Issue #14 reconciliation established `M3_SYNTHETIC_READY`, the next planning artifacts are:
+
+- `docs/superpowers/plans/2026-09-13-pilot-1-activation.md`
+- `docs/goals/issue-15-pilot-1-activation-goal.md`
+- status: planning-only; Goal not activated
+
+The plan preserves exactly two top-level controllers, immutable `PILOT_BASE_SHA`, bounded concurrency characterization, deferred portfolio integration, three-lane whole-state certification, and a measured 3–4-controller expansion decision. It does not authorize real/protected archive execution, model downloads, provider/cloud calls, external egress, later Gates, production promotion, or destructive cleanup.
