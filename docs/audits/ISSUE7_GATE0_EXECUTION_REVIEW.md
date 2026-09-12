@@ -150,11 +150,31 @@ the earlier SHA is not relabeled as the current final SHA.
 
 ## Fresh final red-team
 
-Pending until the normalized plan is committed and a new isolated Luna Medium
-lane reads the integrated final state. The required questions are whether two
-competent implementers can produce materially incompatible Gate-0 systems and
-whether any task still requires inventing an interface, test oracle, command,
-or architecture decision.
+The first fresh final red-team was run in an isolated Luna Medium lane at
+`91601dd6b543ddacc7ac3f5891c9de951174431` and persisted at
+`docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team.md`.
+It returned `GATE0_IMPLEMENTATION_PLAN_NEEDS_WORK` with FR-01 through FR-05:
+duplicate-looking task surfaces, incomplete metric formulas, undefined typed
+symbols, an underspecified bwrap argv/filesystem policy, and a non-machine-
+checkable fixture cardinality. The main agent accepted all five bounded
+findings and integrated the following corrections into the canonical plan:
+
+- Section 3 is explicitly background; Section 8 and the matrix are the sole
+  executable task contract.
+- T08 now fixes metric IDs, populations, formulas, denominators, absent/empty
+  statuses, and deterministic gate-decision mapping.
+- Every cross-task type has a path and exact field shape; `PolicyDecision`
+  includes the required authorization fields.
+- T04 now has one literal bwrap argv/mount/environment/attestation contract,
+  a fail-closed exit-20 result, and named child DNS/proxy sentinels.
+- The seven-entry test fixture catalog and its T05/T11 cardinality assertion
+  are explicit while preserving the six-entry v1.1 minimum.
+
+A second fresh red-team is required after these corrections and must read the
+new integrated SHA before a READY verdict. The required questions remain
+whether two competent implementers can produce materially incompatible Gate-0
+systems and whether any task still requires inventing an interface, test
+oracle, command, or architecture decision.
 
 ## Verification record
 

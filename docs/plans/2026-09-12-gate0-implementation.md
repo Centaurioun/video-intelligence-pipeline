@@ -19,6 +19,8 @@
 - Never commit secrets, credentials, model weights, large media, caches, vector stores, or third-party source changes.
 - Every implementation task is TDD-shaped: failing test, observed RED, minimal implementation, observed GREEN, focused regression/refactor, and scoped commit.
 
+---
+
 > Status: implementation plan for execution review only. This document does not authorize production implementation, test/fixture creation, real-media processing, model downloads, provider calls, cloud egress, or Gates 1–3.
 
 ## 1. Authority, outcome, and fixed boundary
@@ -66,7 +68,13 @@ No task may add a vector service, queue, scheduler, UI, Drive materializer, clou
 
 ## 3. Dependency order and task cards
 
-Each task is a separate implementation-session card. Every behavior-changing card follows RED → GREEN → REFACTOR and ends with its listed checks. A card may not consume a later card’s output unless the dependency is complete.
+The paragraphs in this section preserve the approved architectural reasoning
+and traceability context. They are non-normative background. The normalized
+task cards in Section 8, together with the task-to-test matrix, are the sole
+executable task contract; if wording differs, Section 8 and the matrix control.
+Every behavior-changing card follows RED → GREEN → REFACTOR and ends with its
+listed checks. A card may not consume a later card’s output unless the
+dependency is complete.
 
 ### T00 — approved workspace and configuration contract
 
@@ -249,6 +257,70 @@ interfaces, not files created by this review:
 | Repeatability | `src/gate0/repeat.py`: `compare_replay(expected: ReplayProjection, observed: ReplayProjection) -> ReplayComparison`; identity-bearing differences are blocking. |
 | CLI | `src/gate0/cli.py` is invoked as `python -m gate0.cli <stage> --run <run_dir> --config config/gate0/default.json --input-root <path> --output-root <path> --run-id <id>`; `scripts/gate0-run.sh` wraps this invocation inside the required bwrap boundary. |
 
+The symbols above have these exact planning shapes and ownership: `AttemptContext`
+is `{run_id: str, attempt_id: str, stage: str, input_digest: str,
+config_digest: str, policy_decision_id: str|None, output_root: Path}` from
+`stages/types.py`; `ArtifactEnvelope` is the Section 9.1 envelope; and
+`ArtifactRef` is `{artifact_id: str, payload_digest: str, artifact_type: str}`.
+`RevisionRef` is `{revision_id: str, content_id: str, locator: str,
+selected_stream_index: int}` from `contracts/types.py`. `DecodedFrame` is
+`{raw_pts_ticks: int, time_base_num: int, time_base_den: int,
+decoder_ordinal: int, presentation_order: int, source_frame_id: str,
+pixels: bytes|None, status: str}`. `EmbeddingInput` is either
+`{kind: "text", text: str}` or `{kind: "pixels", pixels: bytes}`;
+`EmbeddingResult` is `{vector: tuple[float, ...]|None, status: str,
+failure_reason: str|None}`. `RepresentationRecord` is the Section 9.2
+space/representation record plus `representation_status` and
+`failure_reason` when non-rankable. `ReplayProjection` is the ordered tuple
+of source/window/target mappings, selected frame identities, vector digests or
+canonical values, candidate identities/order/scores, failure ledger, and
+metrics; `ReplayComparison` is `{equal: bool, first_difference: str|None,
+evidence_state: str}`. `InventoryPayload` is the typed collection of source
+revision records and discovery decisions produced by T02. No other symbol is
+permitted as a cross-task dependency.
+
+`PolicyDecision` additionally carries `sensitivity_consent`,
+`provider_model_boundary`, `revocation_ref`, and `egress_manifest_digest`;
+these are required whenever the corresponding field is required by the
+Section 9.2 field matrix. All listed Python shapes serialize only through the
+named artifact records and never create extra runtime files.
+
+T04's launcher is literal: `/usr/bin/bwrap --die-with-parent --unshare-net
+--clearenv --ro-bind "$REPO_ROOT" "$REPO_ROOT" --ro-bind "$INPUT_ROOT"
+"$INPUT_ROOT" --bind "$OUTPUT_ROOT" "$OUTPUT_ROOT" --dev /dev --proc /proc
+--chdir "$REPO_ROOT" --setenv PATH /usr/bin:/bin --setenv
+PYTHONNOUSERSITE 1 -- python -m gate0.cli <stage> --run "$RUN_DIR" --config
+config/gate0/default.json --input-root "$INPUT_ROOT" --output-root
+"$OUTPUT_ROOT" --run-id "$RUN_ID"`. `REPO_ROOT` and `INPUT_ROOT` are
+read-only mounts; only `OUTPUT_ROOT` is writable. No home directory, socket,
+proxy, DNS configuration, or inherited environment is mounted. The launcher
+records the resolved bwrap path, `bwrap --version` bytes digest, argv digest,
+mount-policy digest, and child-boundary attestation in `run_manifest.json`.
+If `/usr/bin/bwrap` or the attestation is unavailable, it emits one redacted
+control event and exits 20; there is no fallback. The T04 sentinel starts a
+child that attempts DNS and HTTP proxy resolution and asserts both denial plus
+`transmitted_bytes=0`; T10 verifies the same sentinel under replay.
+
+T08 metric IDs and formulas are fixed: `hit_at_10.metadata` and
+`hit_at_10.semantic` have population `evaluation_positive_24`, numerator
+`sum(hit_q)` over the 24 frozen positive query IDs, denominator `24`, and
+`calculation_version=hit_at_10.v1`; `paired_lift.semantic_minus_metadata`
+has population `evaluation_positive_24`, numerator
+`sum(hit_semantic_q - hit_metadata_q)` over the same candidate universe and
+queries, denominator `24`, and `calculation_version=paired_lift.v1`;
+`family_hit_at_10.<arm>.<family_id>` uses the frozen six-query family
+population, its exact manifest cardinality as denominator, and the same binary
+hit indicator; `absent_query_diagnostic.<arm>` has population
+`evaluation_absent_8`, numerator/count fields defined as diagnostic-only, and
+does not affect the primary denominator. Empty/failed rankings are explicit
+status rows and do not become zero-hit positive labels. `gate_decision.md`
+reads only the two primary metrics, paired lift, and each frozen family metric:
+PASS requires semantic `>=20/24`, paired lift `>=5/24`, and every positive
+family `>=3/6`; otherwise a complete valid run is `FAIL`. Invalid protocol,
+blocked prerequisite, and repeatability failure take the precedence already
+defined in Section 5. Each metric ID, population ID, numerator, denominator,
+arm, and status is asserted by the T08 golden oracle.
+
 ### Exact schema, fixture, and run-layout map
 
 `schemas/gate0/registry.json` is the only schema registry. Its 13 entries map
@@ -372,7 +444,7 @@ sample-target row per planned tick with exact rational mapping and terminal
 coverage status. Equal PTS is accepted under decoder-ordinal then bytewise
 source-frame identity; only missing/invalid tie evidence is ambiguous.
 
-- [ ] Write CFR/VFR/non-unit-timebase/nonzero-origin/B-frame/equal-PTS/missing-tie/boundary and repeated-slot pooling tests; run `python -m pytest tests/gate0/media -q` and expect RED.
+- [ ] Write the exact seven-entry catalog assertion (`cfr_4s`, `vfr_nonunit`, `vfr_negative`, `duplicate_pts`, `missing_pts`, `tie_oracle`, `boundary_end`) plus CFR/VFR/non-unit-timebase/nonzero-origin/B-frame/equal-PTS/missing-tie and repeated-slot pooling tests; run `python -m pytest tests/gate0/media -q` and expect RED.
 - [ ] Implement integer cross-multiplication selection, presentation-order authority, ascending target-tick pooling order, and target conservation.
 - [ ] Rerun the exact media command; expected GREEN includes exact equal-PTS selection and explicit missing-tie failure.
 - [ ] Run `python scripts/verify-gate0.py --sampling --target-conservation`; expected result is PASS for synthetic/static checks.
@@ -470,7 +542,7 @@ above; golden `catalog.json` and all prior goldens.
 no new runtime artifact, only the bounded implementation receipt after the
 later approved implementation session.
 
-- [ ] Write the complete no-side-effect synthetic acceptance test and run the T11 command; expected RED is a missing artifact, illegal side effect, or failed projection.
+- [ ] Write the complete no-side-effect synthetic acceptance test, assert the exact seven-entry catalog and six v1.1 minimum roles, and run the T11 command; expected RED is a missing artifact, illegal side effect, or failed projection.
 - [ ] Implement no production behavior in this planning task; the later execution worker integrates only already-approved task outputs.
 - [ ] Rerun the exact T11 command after all later tasks; expected GREEN is all static/synthetic projections passing with exactly 13 outputs.
 - [ ] Run the full matrix command in the T11 row and require `bash scripts/verify-workspace.sh` to pass; runtime claims remain `NOT_OBSERVED`.
