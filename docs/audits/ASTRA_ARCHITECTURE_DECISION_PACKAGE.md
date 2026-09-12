@@ -128,13 +128,15 @@ Targeted public documentation verification on 2026-09-12:
 | --- | --- | --- |
 | Gemini video understanding documentation describes video input with audio/visual processing and static/agentic modes. | VERIFIED_CURRENT documentation only | Native-video transport never proves frame precision. |
 | Same Gemini guide documents static-mode custom FPS/clipping and default sampling. | VERIFIED_CURRENT documentation only | Record requested coverage; do not infer exhaustive observed frames. |
-| DeepSeek's current Vision and Models documentation lists `deepseek-v4-flash-vision-exp` as the vision model and documents mixed text+image input. | VERIFIED_CURRENT documentation only | Preserve explicit model/input-mode provenance; sampled-frame video is image transport, not native video. |
-| Current DeepSeek documentation does not establish native video/audio input for the vision model. | VERIFIED_CURRENT documentation boundary only | Do not infer video/audio capability; future adapter validation must re-check current docs/API. |
+| DeepSeek's current change log documents native multimodal visual understanding for V4.1-Flash, called with `deepseek-flash`; the previous V4 Flash Vision Exp model is retired and `deepseek-v4-flash-vision-exp` is temporarily routed to V4.1-Flash for compatibility. | VERIFIED_CURRENT documentation only | Preserve requested model name, resolved backend identity, and input mode as separate provenance fields; the legacy name does not prove retired weights are active. |
+| Current documentation does not establish this account's exact response-side resolution, eligibility, retention, quality, or undocumented audio/video limits. | UNVERIFIED_CURRENT boundary | Future adapter validation must re-check current docs/API and record the resolved identity; do not infer runtime behavior from a compatibility alias. |
 | Provider runtime, account eligibility, retention, quality, pricing, local Qwen fitness, TwelveLabs comparison. | UNVERIFIED_CURRENT | No provider winner or cloud role is frozen. |
 
-The earlier audit incorrectly claimed that the current DeepSeek vision model was
-no longer the active documented vision path. That claim is superseded by the
-post-audit verification above.
+The earlier audit was directionally correct that `deepseek-v4-flash-vision-exp`
+was no longer the current model identity, but it did not preserve the distinction
+between a retired requested name and the documented compatibility route. The
+current correction records both the requested identifier and the unresolved
+response-side backend identity.
 
 Gate 0 admits one local text-to-sampled-visual-window arm. Local, DeepSeek,
 Gemini, and TwelveLabs are later policy-qualified benchmark arms with disjoint

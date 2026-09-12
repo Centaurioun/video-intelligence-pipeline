@@ -106,10 +106,10 @@ fi
 
 if rg -q 'deepseek-v4-flash-vision-exp' docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md \
   && rg -q 'deepseek-v4-flash-vision-exp' docs/research/astra/03-provider.md \
-  && ! rg -q 'deepseek-v4-flash-vision-exp[^\n]*(retired|aliased)|retired/aliased' docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md docs/research/astra/03-provider.md; then
-  pass 'current DeepSeek vision-model documentation correction is reflected in architecture artifacts'
+  && rg -q 'retired|compatibility|V4\.1-Flash' docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md docs/research/astra/03-provider.md; then
+  pass 'current DeepSeek model retirement and compatibility-route correction is reflected in architecture artifacts'
 else
-  fail 'stale DeepSeek vision-model claim remains in current architecture artifacts'
+  fail 'DeepSeek model retirement/compatibility provenance correction is missing'
 fi
 
 if rg -q 'Architecture audit complete' README.md \

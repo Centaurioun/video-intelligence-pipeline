@@ -28,15 +28,15 @@ A planning document can pass this review while runtime claims remain `NOT_OBSERV
 ### Findings
 
 - The Gate-0 sampling text contained a direct arithmetic inconsistency: `0.25-second steps (2 FPS)`. A 2 FPS schedule is a 0.5-second interval.
-- The Astra provider memo and decision package incorrectly described the current DeepSeek vision path as `deepseek-flash` and treated `deepseek-v4-flash-vision-exp` as retired/aliased.
-- Current official DeepSeek documentation instead lists `deepseek-v4-flash-vision-exp` as the vision model and documents mixed text+image input. Current public docs do not establish native video/audio input for that model.
+- The Astra provider memo and decision package did not preserve the distinction between the current DeepSeek V4.1-Flash capability, the `deepseek-flash` current call name, and the retired `deepseek-v4-flash-vision-exp` compatibility route.
+- Current official DeepSeek change-log documentation says V4.1-Flash has native multimodal visual understanding; the legacy vision identifier is retired and temporarily routed for compatibility. The exact response-side backend identity and account/runtime behavior remain unobserved.
 - Current Gemini documentation continues to support native video/audio input and distinguishes static and agentic video processing. Static processing supports clipping and custom FPS. These are capability facts only, not runtime quality or timing guarantees.
 
 ### Corrections
 
 - Gate-0 sampling is normalized to deterministic 2 FPS targets at `0.0, 0.5, 1.0, ...` seconds from each window start.
-- DeepSeek current-capability text is corrected in the provider memo and decision package.
-- Provider/runtime quality, account availability, retention, pricing, and actual response behavior remain unverified.
+- DeepSeek current-capability and requested/resolved-identity text is corrected in the provider memo, decision package, and verifier.
+- Provider/runtime quality, account availability, exact response-side resolution, retention, pricing, and actual response behavior remain unverified.
 
 Primary current documentation used for the correction:
 
@@ -93,7 +93,7 @@ Primary current documentation used for the correction:
 ### Corrections
 
 - Mixed-model execution provenance is recorded explicitly without changing the historical issue/artifact names.
-- Verification language is advanced to the post-Astra state and adds consistency checks for the approved evidence taxonomy, Gate-0 2 FPS schedule, current DeepSeek vision identifier, and implementation-spec lifecycle status.
+- Verification language is advanced to the post-Astra state and adds consistency checks for the approved evidence taxonomy, Gate-0 2 FPS schedule, current DeepSeek retirement/compatibility provenance, and implementation-spec lifecycle status.
 
 ## Cycle 6 — specification-handoff readiness
 

@@ -12,7 +12,7 @@ An independent post-audit review found correctable factual and consistency defec
 Important corrections include:
 
 - 2 FPS sampling is 0.5-second spacing, not 0.25-second spacing;
-- current DeepSeek vision documentation uses `deepseek-v4-flash-vision-exp` for mixed text+image input; it is not the retired/alias case claimed in the initial audit;
+- current DeepSeek documentation identifies V4.1-Flash/`deepseek-flash` as the native multimodal path and says `deepseek-v4-flash-vision-exp` is retired but temporarily routed for compatibility; requested versus resolved identity must remain separate;
 - README, workspace guidance, and implementation-spec lifecycle were stale after the architecture audit;
 - the approved evidence taxonomy has five assertion-level classes including `AUDIO_OBSERVED`;
 - Gate-0 thresholds are reversible across protocol versions but frozen before a scored run;
