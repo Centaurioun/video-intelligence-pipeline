@@ -1,6 +1,6 @@
 # Video Intelligence Pipeline
 
-> **Architecture audit complete — ready for bounded Gate-0 specification drafting; no production implementation is approved.**
+> **Architecture audit complete — Gate-0 specification draft complete for review; no production implementation is approved.**
 
 This project is preparing an evidence-rich, provider-independent foundation for
 finding usable moments in a large video archive. The first approved architecture
@@ -54,8 +54,7 @@ questions.
 
 ## Next gate
 
-The next authorized planning task is **GATE-0 IMPLEMENTATION SPECIFICATION
-DRAFTING** from the approved architecture contracts.
+The current authorized planning artifact is the **GATE-0 IMPLEMENTATION SPECIFICATION DRAFT** in `docs/implementation-spec-v1.1.md`; it remains review only and is not implementation approval.
 
 That task may define bounded executable tasks, schemas, tests, fixtures, and
 preflight checks for Gate 0. It must not execute the real archive, introduce

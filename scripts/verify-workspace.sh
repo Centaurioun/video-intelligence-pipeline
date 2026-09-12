@@ -83,10 +83,10 @@ else
   fail 'authoritative v1.0 report hash mismatch'
 fi
 
-if rg -q '^\*\*STATUS: ARCHITECTURE AUDIT COMPLETE — READY FOR GATE-0 SPEC DRAFTING; SPEC NOT YET DRAFTED\*\*$' docs/implementation-spec-v1.1.md; then
-  pass 'implementation spec is architecture-audit-complete but remains undrafted'
+if rg -q '^\*\*STATUS: GATE0_SPEC_DRAFT — REVIEW REQUIRED; IMPLEMENTATION NOT APPROVED\*\*$' docs/implementation-spec-v1.1.md; then
+  pass 'implementation spec is a bounded Gate-0 draft and remains review-only'
 else
-  fail 'implementation spec lifecycle status is inconsistent with the completed architecture audit'
+  fail 'implementation spec lifecycle status is missing or implementation-approved'
 fi
 
 if rg -q 'AUDIO_OBSERVED' AGENTS.md \
