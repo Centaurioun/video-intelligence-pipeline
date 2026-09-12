@@ -57,6 +57,13 @@ v1.1.1 overlay, plan, index, and Issue #8 audit. Static checks passed:
 `git diff --check` and `bash scripts/verify-workspace.sh`. No Gate-0 runtime
 verifier/test tree exists or was created; runtime checks remain `NOT_OBSERVED`.
 
+Post-remediation frozen SHA: `d23175f91c555fa9eff89aabd87bdd95daad27f6`.
+Three fresh certification dispatches (`cert-interfaces`, `cert-policy`, and
+`cert-implementer`) were attempted concurrently from that SHA with explicit
+Luna Medium settings and were each rejected by the child harness with
+`create_thread received invalid arguments`. No certification memo or verdict
+is claimed.
+
 The three fresh certification lanes could not be spawned for the same explicit
 Luna Medium harness rejection. Certification is `NOT_OBSERVED`; no READY
 claim is made. Issue #8 disposition is `GATE0_V1_1_1_ERRATUM_AND_PLAN_NEEDS_WORK`
