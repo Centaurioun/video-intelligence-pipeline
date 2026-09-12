@@ -60,10 +60,16 @@ def _repeat(argv: list[str]) -> int:
         expected = frozen_input_digest(args.mode, manifest)
     except (TypeError, ValueError):
         return 20
-    if digest != expected or manifest.get("frozen_input_digest") != digest:
+    frozen_digests = manifest.get("frozen_input_digests", {})
+    canonical_digest = frozen_digests.get(args.mode) if isinstance(frozen_digests, dict) else None
+    if canonical_digest is None and args.mode == "frozen-index":
+        canonical_digest = manifest.get("frozen_input_digest")
+    if digest != expected or canonical_digest != digest:
         return 20
     comparisons = manifest.get("repeat_comparisons", [])
     for comparison in comparisons:
+        if not isinstance(comparison, dict):
+            return 20
         if (comparison.get("mode") == args.mode and
                 comparison.get("expected_input_digest") == digest and
                 comparison.get("observed_input_digest") == digest):

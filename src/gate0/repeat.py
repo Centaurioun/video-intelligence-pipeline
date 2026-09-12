@@ -73,13 +73,17 @@ def frozen_input_digest(mode: str, manifest: Mapping[str, Any]) -> str:
         raise ValueError("mode must be frozen-index or full-pipeline")
     supplied = manifest.get("frozen_input")
     if supplied is not None:
-        if not isinstance(supplied, Mapping) or supplied.get("mode", mode) != mode:
+        if not isinstance(supplied, Mapping):
             raise ValueError("frozen input provenance mode mismatch")
         frozen = dict(supplied)
+        stored_mode = frozen.pop("mode", None)
+        if stored_mode is not None and stored_mode != mode:
+            raise ValueError("frozen input provenance mode mismatch")
     else:
         frozen = {"source_revision_ids": manifest.get("source_revision_ids", []), "sample_manifest_digest": manifest.get("sample_manifest_digest", ""), "representation_digests": manifest.get("representation_digests", []), "ranking_digest": manifest.get("ranking_digest", ""), "metrics_digest": manifest.get("metrics_digest", ""), "config_digest": manifest.get("config_digest", "")}
         frozen["mode"] = mode
     required = {"mode", "source_revision_ids", "sample_manifest_digest", "representation_digests", "ranking_digest", "metrics_digest", "config_digest"}
+    frozen["mode"] = mode
     if set(frozen) != required:
         raise ValueError("frozen input provenance fields mismatch")
     return digest_bytes(canonical_bytes(frozen))

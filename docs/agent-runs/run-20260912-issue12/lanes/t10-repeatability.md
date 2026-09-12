@@ -79,3 +79,30 @@ PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/py
 python scripts/verify-gate0.py --repeatability --repeat-comparison-closure --synthetic-only --deny-network --secrets --redaction --prohibited-artifacts --no-provider
 all requested evidence flags PASS
 ```
+
+## Fix round 2 (final bounded round)
+
+Commit: `PENDING`.
+
+- Frozen-input provenance is now mode-neutral at the manifest level and the
+  canonical digest is mode-bound at comparison time. A single `REPORTED`
+  manifest can therefore execute both `frozen-index` and `full-pipeline`
+  repeats with distinct canonical digests while preserving the same source,
+  sampling, representation, ranking, metrics, and config identities.
+- Repeat comparison records are type-checked before attribute access; malformed
+  records return exit 20 rather than raising an operational exception.
+- Added tests for both modes, lifecycle/comparison append behavior, and malformed
+  comparison records.
+
+Verification:
+
+```text
+PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_cli_repeatability.py tests/gate0/integration/test_verifier.py -q
+10 passed
+
+PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q
+130 passed
+
+git diff --check
+passed
+```
