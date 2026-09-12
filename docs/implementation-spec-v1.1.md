@@ -2,356 +2,422 @@
 
 **STATUS: GATE0_SPEC_DRAFT — REVIEW REQUIRED; IMPLEMENTATION NOT APPROVED**
 
-This is a bounded planning specification for the approved Gate-0 retrieval
-diagnostic. It does not authorize production code, real-archive processing,
-model downloads, provider requests, cloud egress, or any later gate.
+This is a bounded planning specification for the approved Gate-0 sampled-visual
+retrieval diagnostic. It authorizes no production code, real-archive execution,
+model download, provider request, cloud egress, or later gate.
 
-## 1. Question, scope, and hard non-goals
+## 1. Scope and boundary
 
-Gate 0 asks whether one locally executed sampled-visual semantic arm improves
-the chance of finding a useful visual moment in ten ranked candidates over the
-declared transparent metadata floor. The evaluation has 24 positive and eight
-plausible-absent text queries, four positive families, two independent label
-reviewers, and a frozen source-disjoint corpus.
+Gate 0 tests whether one locally executed offline text-to-image embedding arm
+improves useful visual-moment retrieval over a transparent metadata floor. The
+evaluation is 24 positive and eight plausible-absent queries, four positive
+families, two independent reviewers, and a frozen source-disjoint corpus.
 
 In scope: authorized already-local media; read-only inventory/probing; fixed
-four-second half-open windows; deterministic 2 FPS sampled-frame extraction;
-one offline text-to-image embedding arm; exact local cosine scoring; metadata
-floor; blinded judgments; metrics; repeatability; resource/failure accounting;
-and provenance-preserving local artifacts.
+four-second half-open windows; deterministic 2 FPS sampling; one offline
+embedding arm; exact local cosine scoring; metadata floor; blinded judgments;
+metrics; repeatability; resource/failure accounting; and local provenance
+artifacts. Non-goals are native-video/audio reasoning, ASR, VDF, duplicate
+canonicalization, fusion/reranking, cloud/provider dispatch, vector services,
+Drive materialization, queues/schedulers, durable orchestration, custom UI,
+editing/export/rendering, AI QC, GPU rental, and full-archive indexing.
 
-Non-goals are native-video or audio reasoning, ASR/transcript search, duplicate
-canonicalization, VDF execution, fusion/reranking, cloud/provider dispatch,
-vector services, Drive materialization, queues/schedulers, durable orchestration,
-custom UI, editing/export/rendering, AI QC, GPU rental, and full-archive
-indexing. A pass authorizes only a separately reviewed Gate-1 proposal.
+Later code may be added only under a separately approved src/gate0/ with tests
+under tests/gate0/; no implementation or tests are created by this task and
+src/ remains README-only until explicit approval. Normative seams are injectable
+decoder/PTS, embedding, filesystem/artifact-store, clock, policy, and egress
+adapters.
 
-## 2. Repository/module boundary
+## 2. CLI, identity, and statuses
 
-The later implementation task may add Gate-0 code only under a separately
-reviewed module such as `src/gate0/`, with tests under `tests/gate0/`. Normative
-seams are:
+Expose gate0 prepare|inventory|split|label|preflight|extract|embed|rank|
+evaluate|report|repeat. Legal order is:
 
-```text
-src/gate0/{cli,identity,inventory,windows,sampling,baseline,semantic_arm,
-ranking,artifacts,evaluate,repeatability}.py
-tests/gate0/fixtures/  # synthetic CFR/VFR and failure fixtures
-```
+    prepare → inventory → split → label → preflight → extract → embed → rank
+             → evaluate → report; repeat reads the frozen manifest afterward
 
-No implementation or test files are created by this task. `src/` remains
-README-only until explicit specification approval.
+Required options are run, canonical config, input root, output root, and an
+explicit run_id or documented creation rule. Exit classes are 0 success,
+10 valid negative evidence, 20 blocked prerequisite, 30 invalid protocol,
+and 40 operational failure. Stage writes and artifact publication are atomic.
+repeat is read-only. A repeated stage is idempotent only when its immutable
+input/configuration digest and terminal output digest match; changed input,
+policy, arm, query/gold version, threshold, or profile creates a new run and
+never mutates an earlier run.
 
-## 3. CLI and exact stage order
+Opaque IDs are used for occurrence_id, revision_id, content_id, relation_id,
+interval_id, window_id, space_id, representation_id, run_id, attempt_id,
+invocation_id, artifact_id, assertion_id, policy_decision_id, and tombstone_id.
+A path is a locator, not identity.
 
-Expose `gate0 prepare|inventory|split|label|preflight|extract|embed|rank|
-evaluate|report|repeat`. The only legal order is:
+Status namespaces are distinct: stage_status =
+PLANNED|RUNNING|SUCCEEDED|PARTIAL|FAILED|CANCELLED|BLOCKED;
+provider_status = SUCCESS|PARTIAL|FAILED|UNSUPPORTED|ESCALATED;
+assertion_status = ACTIVE|UNCERTAIN|NOT_OBSERVED|SUPERSEDED;
+review_status = UNREVIEWED|ACCEPTED|REJECTED|AMBIGUOUS; and
+benchmark_status = PLANNED|VALID|INVALID_PROTOCOL|PASS|FAIL|NOT_RUN.
+NOT_OBSERVED is a status/availability value, never an evidence class.
+Artifact availability is a separate namespace:
+availability_status=AVAILABLE|QUARANTINED|CLEANUP_PENDING|CLEANED|TOMBSTONED.
 
-```text
-prepare → inventory → split → label → preflight → extract → embed → rank
-         → evaluate → report; repeat runs the frozen manifest afterward
-```
+## 3. Exactly 13 persisted artifacts
 
-Each stage is idempotent only for the same immutable input/configuration digest.
-A changed input, policy, arm, query/gold version, threshold, or profile creates
-a new `run_id`; it never mutates a prior run.
+Gate 0 has exactly the following persisted files. The architecture contract's
+12-file list is the experiment-result set; discovery_authorizations.jsonl is
+the additional pre-run control artifact required to preserve the contract's
+distinct discovery-versus-processing authorization boundary. Each file has one owner, one
+schema version, and a content digest. JSONL records are independently
+canonicalized and hashed; unknown fields are rejected by future schema tests.
+Required fields are non-null unless explicitly NOT_OBSERVED.
 
-## 4. Configuration and identity
+| File and owner | Records and responsibility | Required joins |
+|---|---|---|
+| source_manifest.json (inventory) | Occurrences, immutable revisions/content, locator/probe evidence, inclusion, relation-component membership, source-preservation state. | occurrence→revision→content; per-record and whole-file digest. |
+| discovery_authorizations.jsonl (inventory/policy) | Authority, occurrence/locator scope, custody, purpose, expiry, decision, and only DISCOVER/HASH/PROBE. | Each discovery attempt/revision references its authorization. |
+| policy_decisions.jsonl (policy) | Revision scope, sensitivity/consent, purpose, permitted artifacts/provider/model, retention, expiry/revocation, limits, egress digest, and ALLOW/DENY/EXPIRED/REVOKED. | Revalidated for every non-discovery artifact, attempt, cache/projection read. |
+| split_manifest.json (evaluation) | Frozen relation components, allocation, leakage check, and split version. | Relation inventory is frozen before allocation; no component crosses splits. |
+| queries.jsonl (evaluation) | Unchanged text, family, presence, split, and version digest. | 32 evaluation queries (24 positive, 8 absent) plus 8 development queries. |
+| gold_events.jsonl (labels) | Two-reviewer semantic [start,end) events, grade 0/1/2, uncertainty, rationale, adjudication, label version. | Revision and typed interval; ranking cannot read it. |
+| window_judgments.jsonl (labels) | Blinded arm/window review, reviewer, grade, ambiguity, adjudication, assertion envelope. | Query/window/interval; one-reviewer runs are exploratory only. |
+| window_sample_manifest.jsonl (sampling) | One row per target slot: typed window, exact half-second tick, selected PTS/frame, stream/time base, decoder result, duplicate reason, missing coverage. | Revision/window/interval/attempt; target accounting is conserved. |
+| run_manifest.json (run owner) | Frozen inputs/config/policies, thresholds, attempts, invocation summaries, stage transitions, artifact digests, status projection, stop reason. | Idempotency key is run+stage+input_digest+config_digest; attempts are immutable. |
+| ranked_candidates.jsonl (ranking) | Query/arm/window/representation, finite score, rank, total-order key, coverage/status. | Query/revision/window/space/representation; never gold labels. |
+| runtime_and_failure_ledger.json (operations) | Runtime/resources, every failure/omission/retry, target accounting, egress blocks, invalidation, rollback, and permitted tombstones. | Run/attempt/artifact; planned=succeeded+failed+omitted+quarantined. |
+| metrics.json (evaluation) | Denominators, Hit@10, family results, paired difference, diagnostics, coverage, validity, benchmark status. | Query/gold/judgment/ranking/baseline digests. |
+| gate_decision.md (gate owner) | Authority, reviewers, prerequisites, criteria, validity, and exactly PASS/FAIL/INVALID_PROTOCOL/NOT_RUN. | References run and metrics digests. |
 
-Canonicalized `config.json` records `protocol_version`, profile, windows/sampling,
-stream rule, arm/space configuration, metric, tie rule, tool/runtime versions,
-budgets, retention, and local-only policy. Thresholds are copied into the
-versioned run manifest before ranking and are immutable within a run.
+The following are record types, not extra files, and each has one canonical
+owner; all other files carry only its ID and payload_digest reference. Attempts
+and local invocations are canonical records in run_manifest.json; typed source
+relations are canonical records in source_manifest.json; semantic typed
+intervals are canonical records in gold_events.jsonl, while technical windows
+and target intervals are canonical records in window_sample_manifest.jsonl;
+assertion/evidence envelopes are canonical in the claim-bearing record that
+creates them; space and representation descriptors are canonical in
+run_manifest.json; and invalidation, rollback, and tombstone records are
+canonical in the failure ledger. No logical record is duplicated as an
+independent object in another file. A provider invocation is only a logical
+seam in Gate 0 and never implies a cloud provider. This is the complete
+persistence model: no fourteenth runtime artifact is permitted.
 
-Use opaque IDs, never paths or provider IDs as identity: `occurrence_id` (custody
-locator), `revision_id` (byte revision), `content_id` (digest), `window_id`,
-`space_id`, `representation_id`, `run_id`, `attempt_id`, `artifact_id`, and
-`assertion_id`. A path is a locator; a digest is byte identity; neither replaces
-occurrence or revision provenance.
+The canonicalized config.json is a run-input/control file, not a derived Gate-0
+artifact and not part of the 13-file result inventory; its digest is referenced
+by run_manifest.json. Gate 0 does not persist a separate vector payload or
+index-build file: representation and space descriptors plus vector/index
+digests and rebuild recipes are embedded in run_manifest.json and referenced by
+ranking records. A future gate may promote those projections only through an
+explicit contract revision.
 
-## 5. Required artifacts and schemas
+Minimum logical envelopes are: assertion (assertion_id, typed subject,
+predicate/value/type, one of MEASURED/MATCHED/VISUALLY_OBSERVED/AUDIO_OBSERVED/
+EDITORIAL_INFERENCE, producer, attempt/reviewer, coverage, uncertainty, status,
+supersession, review, and replay/retention); interval (interval_id, revision/
+stream, time_domain, start/end and endpoint rule, time base or mapping,
+precision, assertion refs, and producer attempt); attempt (attempt_id, stage/
+run, start/end, exit class, input/config/tool digests, status, outputs, failure
+refs, and retry equivalence); relation (relation_id, left/right revisions, kind,
+method, confidence/uncertainty, producer, and review); and space/representation
+(model requested/resolved identity or NOT_OBSERVED, processor, preprocessing,
+pooling, dimension, dtype, normalization, metric, runtime, config digest,
+revision, window, attempt, artifact, and coverage).
 
-Every JSON object includes `schema_version`, `artifact_id`, creation time,
-producer attempt, input refs, content SHA-256, and retention class. JSONL
-records are independently canonicalized and hashed.
+## 4. Policy, splits, labels, and blinding
 
-1. `source_manifest.json`: occurrence/revision/content IDs, locator, stream,
-   hash/probe evidence, inclusion/exclusion reason, relation group, and local
-   policy ref. Preserve exact-byte, transformed, partial-copy, and same-session
-   relations; never canonicalize or delete a source.
-2. `policy_decisions.jsonl`: authority, purpose, scope, allowed artifacts,
-   local boundary, retention, expiry, decision (`ALLOW|DENY|EXPIRED|REVOKED`),
-   and decision digest. Unknown/stale policy blocks processing.
-3. `split_manifest.json`: development/evaluation revision IDs, query/gold
-   versions, relation groups, and leakage check. No known group crosses splits.
-4. `queries.jsonl`: unchanged editor text, `query_id`, family, presence, split,
-   and version digest. Freeze 32 evaluation queries (24 positive, six per
-   family; eight absent) and eight development queries before ranking.
-5. `gold_events.jsonl`: reviewer, source revision, semantic `[start,end)` event,
-   grade 0/1/2, uncertainty, rationale, and adjudication refs. Ranking cannot
-   read it.
-6. `window_judgments.jsonl`: blinded arm/window review, reviewer, grade,
-   ambiguity, and adjudication. One reviewer is exploratory only.
-7. `window_sample_manifest.jsonl`: window bounds, target, selected PTS/frame,
-   time base, stream, decoder result, duplicate suppression, missing coverage,
-   and mapping/evidence refs for every target.
-8. `run_manifest.json`: exact revisions, query/gold/policy/config/tool inputs,
-   attempts, stage statuses, artifact digests, thresholds, and stop reason.
-9. `ranked_candidates.jsonl`: query, arm, window/representation, score, rank,
-   total-order tie key, and coverage/status; never gold labels.
-10. `runtime_and_failure_ledger.json`: hardware/OS/runtime, timings, source
-    minutes, windows/samples, index bytes, peak RSS, storage, thermal notes,
-    every failure/omission, retry, and stop budget.
-11. `metrics.json`: denominators, Hit@10 numerator, per-family results, paired
-    baseline difference, secondary diagnostics, coverage, and validity.
-12. `gate_decision.md`: validity, criteria, prerequisites, reviewers, authority,
-    and exactly `PASS|FAIL|INVALID_PROTOCOL|NOT_RUN`.
+Discovery authorization permits only local discovery, hashing, and probing.
+Processing needs a separate effective ALLOW; unknown, stale, expired, or
+revoked policy blocks dispatch and governed cache reads. Inventory captures
+pinned ffprobe JSON, selected stream/time bases, and failures.
 
-## 6. Inventory, splits, labels, and blinding
+Freeze the complete relation-edge inventory before allocation and split by
+transitive component. If a post-freeze relation crosses splits, invalidate the
+split and create a new split version; never silently reallocate. Use a
+10–15-minute source-disjoint development subset only for feasibility. Evaluation
+is 60–120 minutes across at least three sessions and six revisions, with actual
+coverage recorded.
 
-Inventory is local read-only: authorize discovery, verify locator, hash bytes,
-capture pinned `ffprobe` JSON, identify streams/time bases, and record failures.
-Discovery authorization permits only local discovery, hashing, and probing; it
-does not permit embeddings, transcription, retention, or egress. Identity,
-policy, or probe ambiguity blocks the run.
+Freeze source/split/query/gold/rubric/reviewer/config/threshold digests before
+preflight; stage input manifests prove that extract/embed/rank received no gold
+or judgment paths. Two humans catalog and adjudicate the evaluation corpus.
+Blinding hides arm, score, provider/model, rank, and any metadata not declared
+visible. A new positive or mistaken absent label invalidates the held-out label
+version; one-person runs are exploratory only.
 
-Use a 10–15 minute source-disjoint development subset only for capability,
-license, smoke, and configuration feasibility. Evaluation is 60–120 minutes
-across at least three sessions and six revisions, with actual coverage recorded.
-Two independent humans catalog the full evaluation corpus before ranking,
-adjudicate disagreements, and inspect a blinded union of both arms' top ten.
-Blinding hides arm, score, provider/model, and rank provenance during labeling.
+## 5. Temporal, VFR, arms, and ranking
 
-## 7. Temporal, VFR, and deterministic sampling
+The technical origin is the selected stream's normalized presentation origin.
+window_i=[origin+4i,origin+4(i+1)); incomplete final windows are omitted by
+the default profile and counted in coverage. Targets are integer ticks 0..7,
+exactly tick/2 seconds, compared to stream PTS by cross-multiplying integer
+rationals without binary floating point. Store both target rational and any
+derived stream tick. Negative/non-monotone/discontinuous/missing/out-of-range
+PTS, wrong-stream frames, and ambiguous time bases preserve raw values and
+produce named target/window coverage failures; they are never silently repaired.
 
-Windows are four-second, non-overlapping, half-open technical intervals
-`[start,end)`. For each window the target schedule is exactly
-`start + {0.0, 0.5, 1.0, ...}` while target `< end` (2 FPS). Select the first
-decoded presentation frame at or after each target; retain PTS, stream index,
-and time base; deduplicate repeated frames with a reason. Never derive a source
-frame from `seconds × FPS`, especially for VFR. Missing/ambiguous mapping is a
-coverage failure, not an invented timestamp.
+Select the first decoded frame in declared presentation order whose presentation
+PTS satisfies target <= PTS < end from the declared stream/time base. The
+decoder/presentation order is authoritative; an adapter that reorders frames
+must record that ordering and cannot silently substitute a later minimum. Record
+decoder ordinal, presentation order, raw and normalized PTS, DTS/frame index
+when available, source-frame identity, time base, and reason. Equal-PTS frames
+use decoder ordinal first, then deterministic bytewise source identity. Deduplication is a target-to-frame observation, not silent row
+deletion: retain one auditable row per target, distinguish repeated pixels at
+different PTS from the same source frame, and declare whether aggregation is
+over unique frame identities or target slots. No source frame is derived from
+seconds×FPS. Semantic, technical-window, matched-offset, source-PTS/frame,
+proxy, timeline, and rendered coordinates are distinct; Gate 0 authorizes no cut.
 
-Semantic, technical-window, source-PTS/frame, proxy, timeline, and rendered
-coordinates are distinct typed domains. Internal intervals are half-open unless
-an external standard requires otherwise. No Gate-0 artifact authorizes a cut.
-
-## 8. Arms, vectors, ranking, and feasibility
-
-The metadata floor tokenizes unchanged query + basename + immediate parent,
-Unicode-casefolds, splits nonletters/non-digits, and scores token-set Jaccard.
+The metadata floor uses unchanged query plus basename and immediate parent,
+Unicode-casefolded and split on nonletters/non-digits, with token-set Jaccard.
 It consumes no annotations, transcript, generated title, or model description.
-It is a transparent floor, not a manual-editor productivity surrogate.
-
 The semantic arm is one offline text-to-image model selected on development for
-declared capability, license, and local smoke feasibility only; this document
-does not freeze a model winner. Preflight records load success, input shape,
-license, runtime, memory, and deterministic synthetic smoke. Failure is visible
-and cannot trigger cloud fallback.
+capability, license, and local smoke only; no winner is frozen and failure never
+triggers cloud fallback. Frame vectors are L2-normalized, averaged per window,
+then normalized. Non-finite/zero vectors remain status rows without a primary
+rank or score.
 
-Frame vectors are L2-normalized, averaged per window, then normalized. Query and
-window vectors share an immutable `space_id`; score is exact local cosine. The
-total tie order is descending finite score, then source revision ID, window
-start in integer time-base units, then window ID. Non-finite/zero vectors are
-failed records and rank last only in an explicitly exploratory report.
+The primary ranking excludes failed vectors. Its total tuple is finite score
+descending, then bytewise UTF-8 source revision ID, normalized rational window
+start, bytewise window ID, and bytewise unique candidate ID; collisions are an
+error, not runtime-sort stability. Display rounding never affects ordering.
 
-## 9. Metrics, thresholds, and repeatability
+## 6. Metrics, repeatability, and failure
 
-Primary metric is query-macro grade-2 `Hit@10` over exactly 24 positive queries;
-failed/empty rankings count zero. Report numerator/denominator, six-query family
-results, paired difference versus the metadata floor, and all failures. Secondary
-metrics are Hit@1/5, MRR@10, graded nDCG@10, grade-2 Precision@10, duplicate
-occupancy, coverage, cold/warm latency, and resource use. Absent queries are
-separate and create no calibrated abstention claim.
+Primary metric is query-macro grade-2 Hit@10 over exactly 24 positive query IDs.
+A hit is one binary result when any eligible grade-2 event matches a top-ten
+candidate with the same revision and the declared typed mapping, half-open
+interval intersection, uncertainty bound, and duplicate policy.
+gold_events.jsonl plus its frozen version is authoritative; judgments are the
+post-ranking blinded audit. A positive query without a grade-2 event is distinct
+from an empty/failed ranking, and neither changes the denominator. Retain
+per-query paired indicators and fixed six-query family membership/denominators.
+Report numerator/denominator, family results, paired difference over the same
+candidate universe, all failures, and secondary diagnostics.
 
-Provisional diagnostics are semantic Hit@10 ≥20/24, paired lift ≥5/24, and ≥3/6
-hits in each positive family. They are reversible between protocol versions but
-frozen before scoring; they are not SLAs or productivity claims. A pass requires
-two independent reviewers and all validity gates.
-
-Run the frozen index twice. Three randomized warm passes report p50/p95 query
-timing; cold load is separate. Initial provisional budgets are warm p95 ≤5 s,
-indexing ≤4 h, and peak RSS ≤80% of installed RAM. Repeatability requires
-identical candidate identities/coverage, primary hit count, and top-ten order
-under the tie rule. Any difference blocks a pass until explained by a new
-protocol version.
-
-## 10. Failure, rollback, retention, and provenance
+Diagnostic thresholds are semantic Hit@10 >=20/24, paired lift >=5/24, and
+>=3/6 in every positive family. Freeze before scoring; they are reversible
+between protocol versions, not SLAs or productivity claims. Run both a
+frozen-index query replay and a full-pipeline replay with separate attempts.
+Their canonical repeatability projections compare source/window/target mapping,
+selected frame identity/PTS, vector hashes or canonical values, complete
+candidate identity/order, exact finite scores, failure/omission ledger, and
+primary and secondary metrics. Runtime/host/RSS/thermal/timing may differ as
+observations and are excluded from identity; missing thermal data is
+NOT_OBSERVED. Any first differing identity-bearing record blocks PASS.
 
 Identity mismatch, source mutation, unauthorized processing/egress, missing
-provenance, invalid labels/leakage, or missing coverage yields `INVALID_PROTOCOL`;
-quality/resource failure remains valid negative evidence. One unchanged retry is
-allowed only for transient local I/O. Never change arm, provider, query, window,
-threshold, or policy inside a run.
+provenance, invalid labels/leakage, unaccounted coverage, or missing required
+target mapping yields INVALID_PROTOCOL; quality/resource failure is valid
+negative evidence. One unchanged retry is allowed only for transient local I/O;
+unchanged means same input/config/tool/environment digests, target set, and
+error class. Failed attempts are sealed, new attempt IDs use retry_of, and
+every target has exactly one terminal disposition:
+planned=succeeded+failed+omitted+quarantined.
 
-Rollback quarantines derived outputs and preserves manifests, failure records,
-policy decisions, and permitted tombstones. Cleanup never deletes/rewrites
-source media. Projections rebuild only from retained eligible inputs and recipes;
-if retention prevents rebuild, record that limitation.
+## 7. Invalidation, rollback, retention, and security
 
-## 11. Security and secret controls
+Every stage boundary and projection read revalidates source identity and policy.
+Revocation, expiry, digest mismatch, or policy change propagates through
+samples, frames, vectors, indexes, rankings, metrics, and caches, marks them
+QUARANTINED, appends an invalidation event, blocks consumption, and forbids
+rebuild until a new authorized revision/run exists. Source media is immutable.
 
-Gate 0 is local-only and fail-closed. No API keys, cookies, tokens, model
-weights, large media, vector stores, or credentials enter source, artifacts,
-logs, browser bundles, or commits. Test expired/revoked/unknown policy, identity
-mismatch, attempted egress, secret-like config, and cache access after expiry.
-The UI is never a policy boundary.
+Rollback is idempotent:
+AVAILABLE → QUARANTINED → CLEANUP_PENDING → CLEANED|TOMBSTONED. The event
+contains authority/actor, trigger, closed affected-membership digest,
+before/after status, quarantine destination, timestamps, errors, and
+idempotency key. Projections are unavailable while rollback is incomplete.
+Retention classes are SOURCE_REFERENCE, DERIVED_REPLAYABLE, DERIVED_RESTRICTED,
+AUDIT_MINIMUM, and TOMBSTONE; each has owner, expiry event/clock, readers,
+deletion action, and rebuildability. After expiry, only policy-permitted
+audit/tombstone fields remain usable.
 
-## 12. Synthetic fixtures and automated-test contract
+A tombstone contains ID, deleted artifact/revision, parents, permitted digest
+and byte count, reason, policy/retention refs, deletion time, producer/run/
+attempt, schema version, and rebuildability. It is access-controlled,
+non-searchable, contains no raw media/pixels/query text/credentials or
+unredacted locator unless policy permits, and never replaces a source.
 
-Later tests must cover deterministic CFR/VFR streams and non-unit time bases;
-target exactly at/between PTS; duplicate decoded frames; missing/ambiguous
-timestamps; four-second endpoint inclusion; 2-FPS schedule; cosine ties and
-non-finite vectors; empty metadata; source-group leakage; blinded labels and
-adjudication; repeatability; transient I/O retry; invalid policy/identity/egress;
-rollback/tombstone retention; resource ledger accounting; and secret/egress
-scans.
+Gate 0 uses a deny-by-default network boundary for process and children,
+including DNS/proxy behavior and forbidden cloud/provider/proxy destinations.
+An attempted call records destination, protocol, attempted bytes, decision,
+tool/attempt, timestamp, and outcome as EGRESS_BLOCKED, with no payload and
+zero bytes. Secret sources include environment/config, exceptions, ffprobe,
+locators, diagnostics, logs, manifests, and artifacts. Deterministic scans and
+redaction fail closed on uncertainty. No credential, token, key, model weight,
+large media, vector store, or secret enters source, artifact, log, bundle, or
+commit; the UI is never a policy boundary.
 
-Schema tests reject missing IDs, wrong status namespaces, non-half-open intervals,
-unbound PTS/time bases, ranking rows with gold labels, cross-split groups,
-changed frozen thresholds, and provider/cloud artifacts. Oracle tests assert
-exact target schedule and tie order. CLI tests prove stage order, idempotency,
-failure preservation, and no network/provider calls.
+## 8. Fixtures, schemas, and acceptance
 
-## 13. Acceptance checklist and prerequisites
+The future fixture catalog has stable IDs, generation/tool version, container/
+codec, stream time base, PTS sequence, duration, duplicate state, expected
+schedule and selected PTS/frame or named failure, generation/check-in method,
+and hash when checked in. Fake decoder/clock/embedding/filesystem/policy/
+egress seams provide exact oracles plus one tiny media-backed adapter smoke
+fixture. Versioned machine-readable schemas (or an equivalently precise
+validator) cover all 13 files: fields/types/nullability, ID syntax, status
+namespaces, typed intervals, canonical serialization, per-record/file digest
+scope, foreign keys, and unknown-field rejection. Golden tests cover endpoint
+and rational-time mapping, VFR/B-frame/malformed PTS, duplicate/ties, vectors,
+metadata tokens, labels/leakage, CLI order and changed-digest rerun, retry/
+rollback/invalidation, target conservation, repeatability, no-network/provider
+sentinels, secret redaction, and prohibited later-gate artifacts.
 
-Before execution, the owner verifies authorized local corpus/retention, two label
-reviewers, frozen source/query/gold/split manifests, valid local-only policy,
-feasible licensed offline model, target-machine budgets, deterministic fixtures,
-and reviewed configuration. Syntax, schema, fixtures, leakage, repeatability,
-secret/egress, report-integrity, and no-production-source checks must pass.
-Any missing prerequisite is `BLOCKED_PREREQUISITE`, not a negative result.
+Decision precedence is INVALID_PROTOCOL (identity/policy/leakage/coverage)
+→ NOT_RUN with run stop reason BLOCKED_PREREQUISITE (missing required
+inputs/feasibility) → repeatability failure → quality/resource FAIL or
+diagnostic PASS. Thus BLOCKED_PREREQUISITE is never a benchmark result or
+negative retrieval result: it projects to benchmark_status=NOT_RUN,
+gate_decision=NOT_RUN, and exit 20.
 
-This draft is sufficient for a later coding task to implement without
-re-deciding architecture while preserving reversible model/runtime choices. It
-is not implementation approval. After explicit user approval, the next task
-should invoke `writing-plans` and then an execution skill; it must not broaden
-Gate 0.
+Before execution verify authorized corpus/retention, two reviewers, frozen
+manifests, effective local-only policy, feasible licensed offline model,
+budgets, fixtures, reviewed config, and all documentation/security checks.
+Current runtime results are NOT_OBSERVED; the current workspace verifier must
+not pretend to validate runtime behavior. Explicit user approval is required;
+only a later task after approval may invoke writing-plans. Gates 1–3 remain
+out of scope.
 
-## 14. Cumulative Builder–Critic refinements
+## 9. Normative schema, digest, and decision annex
 
-The six review cycles below are part of this draft's contract. Their findings
-are applied here rather than left as reviewer-only advice.
+### 9.1 Serialization and envelope rules
 
-### Cycle 1 — architecture fidelity
+The file artifact envelope is a canonical artifact-envelope record owned by
+run_manifest.json; it is not a hidden line, sidecar, or undocumented header in
+the payload file. It has artifact_id, artifact_type, schema_version, digest_algorithm, payload_digest,
+producer_attempt_id, input_artifact_refs, policy_decision_id, retention_class,
+availability_status, and created_at. A JSONL record additionally has record_id,
+record_type, record_schema_version, record_digest, and payload fields. JSON
+objects are UTF-8, RFC 8785-style canonical JSON: lexicographic object keys,
+no insignificant whitespace, UTF-8 bytes, and finite numbers only. JSONL is one
+canonical object per LF-terminated line, ordered by record_id bytewise. A
+record_digest hashes canonical payload with record_digest omitted. A file
+payload_digest hashes the ordered canonical lines including their LF bytes; the
+envelope fields and payload_digest are excluded. Markdown gate_decision.md is
+UTF-8 LF text with trailing whitespace removed, and its digest covers exactly
+those bytes. Algorithm is SHA-256. IDs are lowercase ASCII
+[a-z0-9][a-z0-9_-]{0,127}; digests are lowercase 64-hex strings. Foreign keys
+carry both the opaque ID and referenced payload_digest where the referenced
+artifact is immutable. Missing data is omitted only when optional; required
+unavailable observations use the declared NOT_OBSERVED enum, never null-as-zero.
 
-Every derived assertion uses the canonical envelope:
-`assertion_id`, typed subject, predicate/value/type, one of the five evidence
-classes (`MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`,
-`EDITORIAL_INFERENCE`), producer, attempt/reviewer ref, input coverage,
-uncertainty, assertion status, supersession refs, review refs, and replay/
-retention state. `NOT_OBSERVED` is a status/availability value, never a class.
-Gold events, window samples, and judgments each reference typed intervals and
-their assertion envelopes. A missing prerequisite is the run-level
-`BLOCKED_PREREQUISITE` stop reason; benchmark status remains namespaced and is
-`NOT_RUN` until a valid attempt exists.
+### 9.2 Required field matrix
 
-### Cycle 2 — schemas, interfaces, and identity
+The following matrix is normative. Fields not listed are prohibited. Type
+suffixes mean S string, I non-negative integer, R exact rational object,
+B boolean, E namespaced enum, A array, and O object. Required fields are marked
+R; optional fields are marked O. Every record also has the record envelope.
 
-Each artifact schema has explicit required/optional/nullability, enum, digest
-scope, and foreign-key rules. `artifact_id` identifies the envelope; its
-`content_sha256` covers canonical payload bytes; `input_artifact_refs` are
-separate from the payload digest. `attempt_id` records one invocation with
-`stage`, `run_id`, start/end, exit code, tool digest, input/config digests,
-status, and failure refs. The idempotency key is
-`run_id + stage + input_digest + config_digest`; reuse is allowed only when the
-prior attempt is terminal and its output digest matches.
+| Record type | Required fields |
+|---|---|
+| occurrence/revision | occurrence_id S, revision_id S, content_id S, locator S, custody O, byte_count I, digest_algorithm S, content_digest S, stream_refs A, probe_ref S, discovery_authorization_id S, source_status E, relation_ids A |
+| discovery_authorization | discovery_authorization_id S, occurrence_scope A, locator_scope A, authority S, custody O, purpose S, operations E[], expires_at S, decision E, decision_digest S |
+| policy_decision | policy_decision_id S, revision_scope A, purpose S, sensitivity_consent E, allowed_artifact_types A, provider_model_boundary O, retention_class E, expires_at S, revocation_ref O, egress_manifest_digest S, decision E, effective_at_use B |
+| relation | relation_id S, left_revision_id S, right_revision_id S, relation_kind E, method S, confidence O, uncertainty O, producer_attempt_id S, review_status E, relation_component_id S, relation_inventory_digest S |
+| split_allocation | split_version S, relation_component_id S, allocation E, frozen_at S, relation_inventory_digest S, leakage_status E |
+| query | query_id S, text S, family E, presence E, split E, query_version S, query_version_digest S |
+| gold_event | assertion_id S, interval_id S, query_id S, revision_id S, reviewer_id S, grade E, uncertainty O, rationale S, label_version S, review_status E, adjudication_ref O |
+| window_judgment | judgment_id S, assertion_id S, query_id S, window_id S, arm_id S, reviewer_id S, grade E, ambiguity E, review_status E, adjudication_ref O |
+| typed_interval | interval_id S, revision_id S, stream_index I, time_domain E, origin R, start R, end R, endpoint_semantics E, time_base R, mapping_ref O, precision E, producer_attempt_id S, refinement_eligibility E |
+| sample_target | target_id S, window_id S, interval_id S, tick I, target_offset R, selected_frame_id O, raw_pts O, normalized_pts O, decoder_ordinal O, presentation_order O, pts_status E, coverage_status E, duplicate_reason O |
+| attempt | attempt_id S, run_id S, stage E, idempotency_key S, input_digest S, config_digest S, policy_decision_id O, started_at S, ended_at O, exit_code I, stage_status E, output_artifact_refs A, retry_of O, failure_refs A |
+| invocation | invocation_id S, attempt_id S, requested_model O, resolved_model O, processor_digest O, runtime_digest S, provider_status E, output_ref O |
+| space/representation | space_id S, representation_id S, revision_id S, window_id S, sampling_manifest_digest S, model_identity O, processor_digest S, preprocessing_digest S, pooling E, dimension I, dtype E, normalization E, metric E, vector_digest O, generation_attempt_id S |
+| ranked_candidate | candidate_id S, query_id S, representation_id S, score O, score_status E, rank O, tie_key O, coverage_status E, gold_accessed B |
+| failure/control event | event_id S, event_type E, attempt_id S, affected_refs A, reason E, before_status O, after_status O, authority O, occurred_at S, idempotency_key O, membership_digest O, payload_ref O |
+| metric | metric_id S, query_version_digest S, gold_version_digest S, judgment_version_digest S, ranking_digest S, baseline_digest S, population_id S, numerator I, denominator I, calculation_version S, benchmark_status E, validity E |
+| gate decision | run_id S, benchmark_status E, gate_decision E, stop_reason E, metrics_digest S, threshold_digest S, authority S, reviewers A, decided_at S |
 
-`discovery_authorizations.jsonl` is distinct from `policy_decisions.jsonl` and
-contains authority, occurrence/locator scope, custody context, purpose,
-expiry, allowed operations (`DISCOVER|HASH|PROBE` only), and decision. A policy
-decision additionally records `policy_decision_id`, source/revision scope,
-sensitivity/consent state, purpose, artifact/provider/model boundary, retention,
-egress manifest digest, limits, authority, and effective-at-use validation.
+Required enum values are the namespaces in Section 2 plus coverage_status
+PLANNED/SELECTED/FAILED/OMITTED/QUARANTINED/EMPTY, pts_status VALID/MISSING/
+NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE/WRONG_STREAM/AMBIGUOUS, and failure
+event_type FAILURE/RETRY/EGRESS_BLOCKED/INVALIDATION/ROLLBACK/TOMBSTONE/
+SECRET_SCAN. Cardinality is one-to-one for IDs ending in _id unless a field
+ends in _refs or _ids; arrays are unique and bytewise sorted. This matrix is
+the implementation contract; future machine-readable validators must encode it
+without widening it.
 
-Source relations are a typed graph with relation ID, left/right revisions,
-relation kind, method, confidence/uncertainty, producer attempt, and review.
-Split allocation is by transitive relation component, not a single edge. A
-`space_id` includes model/requested and resolved identity (or `NOT_OBSERVED`),
-processor, preprocessing, pooling, dimension, dtype, normalization, metric,
-runtime, and config digest. `representation_id` joins space, window, attempt,
-vector artifact, and coverage. Ranking rows carry these IDs and a score
-calculation version; metrics carry query, gold, judgment, ranking, and baseline
-digests.
+### 9.3 Matching, coverage, status, and retention decisions
 
-### Cycle 3 — temporal/VFR/determinism
+Candidate-to-gold matching is defined as follows: use gold_events.jsonl, not
+window_judgments.jsonl; require grade=2 and identical revision_id. The
+candidate mapping is deterministic stream-origin mapping: semantic_seconds is
+(normalized_pts minus normalized_origin_pts) multiplied by the declared exact
+time_base, and the candidate semantic interval is the half-open interval formed
+by its technical-window endpoints under that mapping. mapping_ref and
+origin/time-base evidence are required in the sample manifest. Expand a gold
+interval [start,end) by its explicit exact uncertainty [u_start,u_end] to
+[start-u_start,end+u_end), then match when the candidate and expanded gold
+intervals have non-empty half-open intersection. A candidate is eligible once
+per unique candidate_id; relation-linked duplicates do not satisfy a second
+hit. Any eligible candidate in the ranked top ten makes one query hit. No
+grade-2 event yields a fixed zero for that query. Missing mapping, origin, time
+base, or uncertainty conversion yields INVALID_PROTOCOL, not zero. This is a
+typed coordinate relation, not a frame-accuracy or editorial-cut claim.
 
-The implementation represents target offsets as integer half-second ticks, not
-binary floating-point loops. For a four-second window, ticks are `0,1,...,7`,
-mapped to `offset_num/offset_den = tick/2`; the target is valid iff its exact
-rational offset is `< window_end`. The final partial tail is omitted unless a
-versioned profile explicitly permits it; that choice is recorded in the profile
-digest.
+Every planned target is exactly one of SELECTED, FAILED, OMITTED, or
+QUARANTINED. A declared incomplete final tail is OMITTED before scoring and is
+included in coverage denominators; any unplanned or multiply classified target
+is INVALID_PROTOCOL. A failed ranking is a status-bearing failed projection;
+an empty valid ranking is an EMPTY projection. Either contributes zero to the
+fixed query denominator but only INVALID_PROTOCOL blocks the run.
 
-Frame selection filters decoded frames to the same stream whose presentation PTS
-is comparable in the declared time base, chooses the minimum PTS at or after the
-target and strictly before the window end, and records decoder order, presentation
-order, PTS, DTS when available, frame index (if supplied), and selection reason.
-No frame at `end` is eligible. A duplicate frame key is
-`stream + pts + time_base + content_digest`; deduplication is per window and
-retains a count/reason. PTS outside the declared stream or ambiguous time-base
-mapping is a coverage failure.
+| Stage/run condition | stage_status | stop_reason | benchmark_status | gate_decision | exit |
+|---|---|---|---|---|---|
+| successful valid run | SUCCEEDED | NONE | VALID then PASS/FAIL | PASS or FAIL | 0 or 10 |
+| quality/resource failure with complete accounting | FAILED | QUALITY_FAILURE | VALID | FAIL | 10 |
+| missing corpus/model/reviewer/fixture before valid attempt | BLOCKED | BLOCKED_PREREQUISITE | NOT_RUN | NOT_RUN | 20 |
+| identity/policy/leakage/coverage/invalidation failure | FAILED | INVALID_PROTOCOL | INVALID_PROTOCOL | INVALID_PROTOCOL | 30 |
+| unexpected local operational error | FAILED or PARTIAL | OPERATIONAL_FAILURE | NOT_RUN | NOT_RUN | 40 |
 
-Ranking converts scores to a declared canonical representation before ordering:
-non-finite values fail; finite scores are rounded only for display, never for
-ordering; ties compare exact normalized vector score, revision ID, integer PTS
-window start, and window ID. Repeatability compares both (a) frozen-index
-query/ranking replay and (b) full-pipeline replay, separately reporting decoder,
-embedding, filesystem, and ordering deltas.
+Retention assignment is fixed: source_manifest and discovery/policy records are
+SOURCE_REFERENCE until policy expiry; samples and representations are
+DERIVED_REPLAYABLE until their source/policy expiry; rankings and metrics are
+DERIVED_RESTRICTED until their input expiry; run and failure ledgers plus gate
+decisions are AUDIT_MINIMUM for the policy-defined audit period; tombstones are
+TOMBSTONE for that same period. On expiry, derived bytes are quarantined then
+deleted if rebuildable, or deleted with a tombstone if exact rebuild is not
+possible. Audit fields retained after deletion are IDs, digests, event times,
+reason, policy/retention refs, and rebuildability only.
 
-### Cycle 4 — validity, estimands, and repeatability
+### 9.4 Invalidation, rollback, fixtures, and CLI matrix
 
-Leakage checks operate on transitive relation components and invalidate the
-protocol if any component crosses development/evaluation. Query text, gold, and
-judgment versions are frozen before `preflight`; rank/evaluate processes cannot
-read gold during extraction, embedding, or ranking. Candidate-to-gold matching
-is deterministic: a grade-2 event matches a window only when source revision
-matches and the half-open semantic interval intersects the declared candidate
-mapping under the explicit uncertainty rule. Query Hit@10 is one binary result
-per query (any eligible grade-2 match in top ten); the denominator is exactly 24.
+The dependency closure is revision/policy → source manifest → sample targets →
+representations/vectors → rankings → metrics/gate decision, plus caches and
+projections. Invalidation operates on complete file artifacts and their
+canonical records: the enclosing artifact receives the availability status,
+while its record IDs are listed in the event for audit; a projection may not
+serve a surviving record from a quarantined enclosing artifact. An invalidation
+event lists the closed sorted artifact-ID set and membership_digest = SHA-256 of
+its LF-joined IDs. Transition guards are AVAILABLE to QUARANTINED on invalidation;
+QUARANTINED to CLEANUP_PENDING only after all dependents are unavailable;
+CLEANUP_PENDING to CLEANED only after every rebuildable byte is deleted; and
+CLEANUP_PENDING to TOMBSTONED only when exact rebuild is impossible and the
+permitted digest record is sealed. Cleanup failure stays CLEANUP_PENDING and
+blocks all reads. Rollback never restores a quarantined artifact in place; a
+new authorized run is required.
 
-Paired lift is `Hit@10_semantic_count/24 - Hit@10_metadata_count/24` on the same
-queries and frozen candidate universe. Gate decision precedence is:
-`INVALID_PROTOCOL` (identity/policy/leakage/coverage) → `NOT_RUN`/
-`BLOCKED_PREREQUISITE` → repeatability failure → quality/resource `FAIL` or
-diagnostic `PASS`. Full-pipeline and frozen-index replays use separate attempt
-IDs and cannot be pooled. Coverage reports source minutes, eligible windows,
-target slots, selected frames, and missing slots by source/revision/stream.
+The fixture catalog is checked in under tests/gate0/fixtures only after
+implementation approval and must contain IDs cfr_4s, vfr_nonunit, vfr_negative,
+duplicate_pts, missing_pts, and tie_oracle, each with PTS/time-base sequence,
+expected selected rows, expected coverage/failure, and generation/hash method.
+Schemas and fixtures are test-only and outside the 13 runtime files.
 
-### Cycle 5 — security, provenance, failure, and rollback
+The CLI matrix is: missing required option → usage error/exit 40; illegal
+predecessor → BLOCKED/exit 20; changed input/config/policy → new run, never
+reuse; same terminal digest → return prior output without a new stage attempt;
+interrupted stage → PARTIAL plus sealed failure ledger and resumable new
+attempt; one unchanged transient I/O retry → new attempt with retry_of; second
+failure → exit 40; repeat → new read-only attempt with frozen-manifest refs.
+Machine-readable stderr is one failure/control event; stdout contains only the
+human summary. These rules are future test obligations, not executed tests.
 
-Retention classes are `SOURCE_REFERENCE`, `DERIVED_REPLAYABLE`,
-`DERIVED_RESTRICTED`, `AUDIT_MINIMUM`, and `TOMBSTONE`; each has owner,
-expiry, permitted readers, deletion action, and rebuildability flag. A tombstone
-contains artifact/revision ID, deletion reason/time/authority, policy digest,
-superseded refs, and a minimal non-content provenance record. It is access-
-controlled and never treated as a source replacement.
+## 10. Six-cycle refinement provenance
 
-Identity or policy invalidation marks affected artifacts/projections
-`QUARANTINED`, prevents their search/consumption, and appends an invalidation
-event; immutable audit records remain. Rollback is an idempotent state machine
-`ACTIVE → QUARANTINED → CLEANUP_PENDING → CLEANED|TOMBSTONED`, with actor,
-time, reason, input/output digests, and retry count. Cleanup is scoped to the
-run's derived artifact manifest and can never delete source media.
-
-The egress test seam accepts a deny-by-default policy object and a fake
-transport; any attempted network/provider call must produce a structured
-`EGRESS_BLOCKED` failure and zero bytes. Secret tests use deterministic fixtures
-and scan source, staged artifacts, logs, and generated manifests; ignored
-third-party content remains explicitly outside the claim.
-
-### Cycle 6 — implementability, minimalism, and test handoff
-
-Fixtures have stable IDs, generated byte/hash manifests, explicit PTS/time-base
-sequences, and golden JSON outputs. Decoder, embedding, clock, filesystem,
-policy, and egress dependencies are injected interfaces; no test contacts a
-provider or network. Every CLI stage has documented exit classes (`0` terminal
-success, `10` valid negative evidence, `20` blocked prerequisite, `30` invalid
-protocol, `40` operational failure), atomic artifact writes, and preservation of
-partial attempt ledgers.
-
-The future verifier regression matrix must execute schema/enum/nullability
-checks, ID joins, endpoint and 2-FPS oracle tests, VFR/B-frame selection,
-duplicate/tie behavior, leakage and blinded-label controls, both replay modes,
-resource/failure conservation, policy invalidation/rollback, zero-egress, and
-secret scans. These are acceptance obligations for implementation; their runtime
-results are `NOT_OBSERVED` until that later task executes them.
+All six cumulative cycles are mandatory and their accepted corrections are
+integrated above: (1) authority/scope/traceability, (2) schemas/identity,
+(3) temporal/deterministic semantics, (4) validity/estimands/repeatability,
+(5) security/provenance/failure/rollback, and (6) testability/minimal handoff.
+The durable ledger and six lane memos are the review record, not a second
+normative specification. A cycle with no justified edit is recorded as a
+verification pass; an early PASS never terminates the six-cycle process.
