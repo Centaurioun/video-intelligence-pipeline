@@ -47,7 +47,7 @@ CLI, launcher, verifier, config, or global handoff changes were made.
 
 ## Candidate
 
-candidate_head_sha=TO_BE_FILLED_AFTER_COMMIT
-memo_commit_sha=TO_BE_FILLED_AFTER_COMMIT
+candidate_head_sha=c5600c438cb89f7d801635bd51cd33c83a9986eb
+memo_commit_sha=c5600c438cb89f7d801635bd51cd33c83a9986eb
 verdict=COMPLETE — R2 pure stage-order contract implemented and regression-green.
 blockers=NONE (host `.venv-gate0` relative path unavailable; absolute repository-local interpreter used)
