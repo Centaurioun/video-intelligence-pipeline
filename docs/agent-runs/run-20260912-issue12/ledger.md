@@ -52,4 +52,7 @@
 - T05 lane: INTEGRATED; canonical commits `d5c12cf`, `b4c6590`, `684e4ee`.
 - T05 review evidence: initial provenance/oracle gaps; two bounded remediation rounds; final rereview PASS with executable seven-fixture golden comparison and no new breakage.
 - T05: complete (media 14 passed, full suite 86 passed; real FFmpeg/media remains `NOT_OBSERVED`).
+- T06 lane: INTEGRATED; canonical commits `1a60a4d`, `0772304`.
+- T06 review evidence: one bounded remediation corrected per-frame normalization, tokenization, and missing-pixel fallback; rereview PASS with no new breakage.
+- T06: complete (focused 7 passed, full suite 93 passed; model feasibility/provider execution `NOT_OBSERVED`).
 - T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
