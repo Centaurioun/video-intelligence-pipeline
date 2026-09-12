@@ -38,3 +38,6 @@ tmp/
 
 # Prototype build output.
 prototypes/google-video-analyzer/dist/
+
+# Isolated implementation worktrees.
+.worktrees/

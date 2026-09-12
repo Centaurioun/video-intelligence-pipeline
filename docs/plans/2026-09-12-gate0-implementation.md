@@ -1,6 +1,6 @@
 # Gate-0 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task after separate user execution approval. Every task uses checkbox steps and must preserve the repository's Luna Medium, isolated-lane, and main-agent integration rules.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task under the explicit Issue #9 execution authorization. Every task uses checkbox steps and must preserve the repository's Luna Medium, isolated-lane, and main-agent integration rules.
 
 **Goal:** Build only the reviewed Gate-0 local sampled-visual retrieval diagnostic, answering whether one offline text-to-image embedding arm improves grade-2 visual-moment retrieval over the metadata floor on a frozen source-disjoint corpus.
 
@@ -21,7 +21,7 @@
 
 ---
 
-> Status: implementation plan for execution review only. This document does not authorize production implementation, test/fixture creation, real-media processing, model downloads, provider calls, cloud egress, or Gates 1–3.
+> Status: Issue #9 execution authorized for plan-bounded local/synthetic T00–T11 implementation only. Real-media/archive processing, model downloads, provider calls, cloud egress, and Gates 1–3 remain prohibited.
 
 ## 1. Authority, outcome, and fixed boundary
 

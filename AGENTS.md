@@ -45,10 +45,12 @@
 14. The user has explicitly authorized a **narrow Gate-0 Implementation
     Specification v1.1.1 erratum only** to resolve the discovery-authorization /
     policy-decision envelope contradiction and directly dependent schema/ownership
-    wording. This authorization does **not** permit production implementation,
-    test/fixture/schema implementation, real-archive execution, model downloads,
-    provider requests, cloud egress, or later gates. Any unrelated architecture
-    change requires a separate explicit approval.
+    wording. This authorization permits only the plan-bounded local/synthetic
+    T00–T11 implementation, tests, fixtures, schemas, verifier wiring,
+    configuration/lockfile, and implementation receipt. It does **not** permit
+    real-archive execution, model downloads, provider requests, cloud egress,
+    or later gates. Any unrelated architecture change requires a separate
+    explicit approval.
 15. Do not mutate third-party source in `external/`; curated copies belong in
     `reference-pack/<id>/source/` and must retain original path/revision
     provenance.
