@@ -31,3 +31,19 @@ Implemented local-only T08 reviewer-input validation, blinded two-arm/two-review
 Candidate commit: `0589374f4313b91da1396646ded2a3569a7e5e75`.
 
 Status: DONE_WITH_CONCERNS — verifier limitation above is inherited from the current base and is not changed in this lane.
+
+## Fix round 1
+
+Review blockers addressed within the exclusive T08 surface:
+
+- reviewer input now recomputes the input and blinding digests from canonical content and validates the supplied token map;
+- only final `ACCEPTED`/`NONE` judgments are usable, with disagreement requiring one consistent adjudication reference and final grade;
+- evaluation enforces exactly 24 positive evaluation queries and six per frozen family, plus planned target coverage conservation;
+- optional ranked-candidate/gold joins use rank ≤10, typed query/window/arm/revision and half-open interval matching, rather than treating any grade-2 judgment as a hit;
+- report checks required metric IDs, run-manifest/run-owner binding, policy binding, and strict repeatability/precedence states.
+
+Fix-round tests:
+
+- Focused RED additions covered unresolved status, digest tampering, incomplete family/coverage, and typed candidate/gold mismatch.
+- GREEN: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_metrics_decision.py -q` — `6 passed`.
+- Regression: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit -q` — `73 passed`; `git diff --check` passed.

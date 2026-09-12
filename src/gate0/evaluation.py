@@ -45,6 +45,15 @@ class ReviewerInputEnvelope:
     rows: tuple[ReviewerJudgmentInput, ...]
 
 
+def _mapping_digest_for(token_map: Sequence[Mapping[str, str]], *, mapping_version: str = "gate0-v1", config_digest: str = "0" * 64) -> str:
+    ordered = sorted((dict(row) for row in token_map), key=lambda row: str(row["blind_arm_token"]).encode())
+    return _digest({"mapping_version": mapping_version, "config_digest": config_digest, "token_map": ordered})
+
+
+def _input_digest_for(schema_version: str, rows: Sequence[Mapping[str, Any]]) -> str:
+    return _digest({"schema_version": schema_version, "rows": list(rows)})
+
+
 @dataclass(frozen=True)
 class Metric:
     metric_id: str
@@ -87,7 +96,8 @@ def _mapping_digest(token_map: Sequence[Mapping[str, str]]) -> str:
 
 def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
                         token_map: Sequence[Mapping[str, str]], expected_mapping_digest: str,
-                        expected_input_digest: str | None = None) -> ReviewerInputEnvelope:
+                        expected_input_digest: str | None = None,
+                        mapping_version: str = "gate0-v1", config_digest: str = "0" * 64) -> ReviewerInputEnvelope:
     candidate = Path(path).resolve(); root = Path(authorized_root).resolve()
     if not candidate.is_file() or root not in candidate.parents:
         raise ValueError("review input must be a regular file beneath authorized root")
@@ -96,7 +106,8 @@ def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
     if not isinstance(raw, Mapping) or set(raw) != {"schema_version", "input_digest", "blind_mapping_digest", "rows"}:
         raise ValueError("reviewer input envelope has unknown or missing fields")
     if raw["schema_version"] != "gate0.reviewer-input.v1": raise ValueError("invalid reviewer input schema")
-    if raw["blind_mapping_digest"] != expected_mapping_digest: raise ValueError("wrong blinding mapping digest")
+    computed_mapping = _mapping_digest_for(token_map, mapping_version=mapping_version, config_digest=config_digest)
+    if raw["blind_mapping_digest"] != expected_mapping_digest or raw["blind_mapping_digest"] != computed_mapping: raise ValueError("wrong blinding mapping digest")
     if expected_input_digest is not None and raw["input_digest"] != expected_input_digest: raise ValueError("wrong reviewer input digest")
     if not isinstance(raw["rows"], list): raise ValueError("reviewer rows must be an array")
     allowed = {"assertion_id","query_id","window_id","blind_arm_token","reviewer_id","grade","ambiguity","review_status","adjudication_ref","assertion"}
@@ -119,6 +130,8 @@ def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
         keys.add(key)
         rows.append(ReviewerJudgmentInput(*(str(item[k]) for k in ("assertion_id","query_id","window_id","blind_arm_token","reviewer_id")), int(item["grade"]), str(item["ambiguity"]), str(item["review_status"]), assertion, item.get("adjudication_ref")))
     if len({row.blind_arm_token for row in rows}) != 2: raise ValueError("exactly two blind arm tokens required")
+    computed_input = _input_digest_for(str(raw["schema_version"]), raw["rows"])
+    if str(raw["input_digest"]) != computed_input: raise ValueError("wrong reviewer input digest")
     return ReviewerInputEnvelope(str(raw["schema_version"]), str(raw["input_digest"]), str(raw["blind_mapping_digest"]), tuple(rows))
 
 
@@ -130,7 +143,10 @@ def reviewer_judgments(envelope: ReviewerInputEnvelope, *, token_map: Sequence[M
     if any(len(group) != 2 or len({r.reviewer_id for r in group}) != 2 for group in groups.values()): raise ValueError("exactly two distinct reviewers required")
     result = []
     for key, group in groups.items():
-        if len({r.grade for r in group}) > 1 and any(not r.adjudication_ref for r in group): raise ValueError("reviewer disagreement requires adjudication")
+        if any(r.review_status != "ACCEPTED" or r.ambiguity != "NONE" for r in group): raise ValueError("reviewer judgment is not final")
+        if len({r.grade for r in group}) > 1:
+            if any(not r.adjudication_ref for r in group) or len({r.adjudication_ref for r in group}) != 1: raise ValueError("reviewer disagreement requires adjudication")
+            raise ValueError("adjudicated final grade must be identical")
         row = group[0]
         result.append({"query_id": row.query_id, "window_id": row.window_id, "arm_id": mapping[row.blind_arm_token], "grade": row.grade, "blind_arm_token": row.blind_arm_token})
     return tuple(sorted(result, key=lambda row: (row["query_id"], row["arm_id"], row["window_id"])))
@@ -140,11 +156,37 @@ def _metric(metric_id: str, num: int, den: int, pop: str, status: str, validity:
     return Metric(metric_id, num, den, pop, status, validity, args["query_version_digest"], args["gold_version_digest"], args["judgment_version_digest"], args["ranking_digest"], args["baseline_digest"], kwargs.pop("calculation_version"), kwargs.get("arm_id"), kwargs.get("family_id"))
 
 
-def evaluate(queries: Iterable[Mapping[str, Any]], judgments: Iterable[Mapping[str, Any]], *, ranking_digest: str, baseline_digest: str, gold_version_digest: str, query_version_digest: str, validity: str = "VALID") -> EvaluationResult:
-    query_rows = tuple(queries); eval_pos = tuple(row for row in query_rows if row.get("presence") == "POSITIVE" and row.get("query_id", "").startswith("q")); absent = tuple(row for row in query_rows if row.get("presence") == "ABSENT")
+def _intersects(candidate: Mapping[str, Any], gold: Mapping[str, Any]) -> bool:
+    if "window_id" in gold and gold["window_id"] == candidate.get("window_id"): return True
+    try:
+        c_start, c_end = float(candidate["start"]), float(candidate["end"])
+        g_start, g_end = float(gold["start"]), float(gold["end"])
+        return max(c_start, g_start) < min(c_end, g_end)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def evaluate(queries: Iterable[Mapping[str, Any]], judgments: Iterable[Mapping[str, Any]], *, ranking_digest: str, baseline_digest: str, gold_version_digest: str, query_version_digest: str, validity: str = "VALID", ranked_candidates: Iterable[Mapping[str, Any]] | None = None, gold_events: Iterable[Mapping[str, Any]] | None = None, coverage: Mapping[str, int] | None = None) -> EvaluationResult:
+    query_rows = tuple(queries)
+    eval_pos = tuple(row for row in query_rows if row.get("presence") == "POSITIVE" and row.get("split", "EVALUATION") == "EVALUATION")
+    absent = tuple(row for row in query_rows if row.get("presence") == "ABSENT" and row.get("split", "EVALUATION") == "EVALUATION")
     if len(eval_pos) != 24: raise ValueError("expected exactly 24 positive evaluation queries")
+    family_counts = {family: sum(row.get("family") == family for row in eval_pos) for family in FAMILIES}
+    if family_counts != {family: 6 for family in FAMILIES}: raise ValueError("each positive family must contain exactly six queries")
+    if coverage is not None and sum(int(coverage.get(k, 0)) for k in ("succeeded", "failed", "omitted", "quarantined")) != int(coverage.get("planned", -1)): raise ValueError("incomplete target coverage")
     js = tuple(judgments); jdigest = _digest(js); args = {"query_version_digest": query_version_digest, "gold_version_digest": gold_version_digest, "judgment_version_digest": jdigest, "ranking_digest": ranking_digest, "baseline_digest": baseline_digest}
     by_q = {(row["query_id"], row["arm_id"]): int(row["grade"] == 2) for row in js}
+    if ranked_candidates is not None:
+        candidates = tuple(ranked_candidates); gold = tuple(gold_events or ())
+        by_q = {}
+        for query in eval_pos + absent:
+            for arm in ("metadata-floor", "offline-development-arm"):
+                eligible = [c for c in candidates if c.get("query_id") == query["query_id"] and c.get("arm_id", c.get("representation_arm_id")) == arm and c.get("rank") is not None and int(c.get("rank")) <= 10]
+                hits = []
+                for candidate in eligible:
+                    matching_gold = [g for g in gold if g.get("query_id") == query["query_id"] and g.get("grade") == 2 and g.get("revision_id", candidate.get("revision_id")) == candidate.get("revision_id") and _intersects(candidate, g)]
+                    hits.append(any(any(j.get("query_id") == query["query_id"] and j.get("window_id") == candidate.get("window_id") and j.get("arm_id") == arm and j.get("grade") == 2 for j in js) for _ in matching_gold))
+                by_q[(query["query_id"], arm)] = int(any(hits))
     semantic = tuple(by_q.get((row["query_id"], "offline-development-arm"), 0) for row in eval_pos); metadata = tuple(by_q.get((row["query_id"], "metadata-floor"), 0) for row in eval_pos)
     metrics: dict[str, Metric] = {}
     metrics["hit_at_10.metadata"] = _metric("hit_at_10.metadata", sum(metadata), 24, "evaluation_positive_24", "VALID" if validity == "VALID" else "INVALID_PROTOCOL", validity, args, calculation_version="hit_at_10.v1", arm_id="metadata-floor")

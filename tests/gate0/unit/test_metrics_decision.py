@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from gate0.evaluation import evaluate, load_reviewer_input, reviewer_judgments
+from gate0.evaluation import evaluate, load_reviewer_input, reviewer_judgments, _input_digest_for, _mapping_digest_for
 from gate0.stages.report import decide_gate, report
 
 
@@ -30,8 +30,10 @@ def _review_rows(hit=True):
 
 
 def _input(tmp_path, rows=None):
-    payload = {"schema_version": "gate0.reviewer-input.v1", "input_digest": "0" * 64, "blind_mapping_digest": "b" * 64,
-               "rows": rows if rows is not None else _review_rows()}
+    rows = rows if rows is not None else _review_rows()
+    token_map = ({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})
+    payload = {"schema_version": "gate0.reviewer-input.v1", "input_digest": _input_digest_for("gate0.reviewer-input.v1", rows), "blind_mapping_digest": _mapping_digest_for(token_map),
+               "rows": rows}
     path = tmp_path / "judgments.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
     return path
@@ -42,7 +44,7 @@ def test_reviewer_input_requires_exact_two_tokens_and_two_reviewers(tmp_path):
     envelope = load_reviewer_input(path, authorized_root=tmp_path, token_map=(
         {"blind_arm_token": "arm-a", "arm_id": "metadata-floor"},
         {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"},
-    ), expected_mapping_digest="b" * 64)
+    ), expected_mapping_digest=_mapping_digest_for(({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})))
     assert len(envelope.rows) == 96
     assert {row.blind_arm_token for row in envelope.rows} == {"arm-a", "arm-b"}
 
@@ -51,12 +53,12 @@ def test_duplicate_or_unknown_token_is_rejected(tmp_path):
     rows = _review_rows() + [dict(_review_rows()[0], blind_arm_token="arm-c")]
     with pytest.raises(ValueError, match="token|duplicate"):
         load_reviewer_input(_input(tmp_path, rows), authorized_root=tmp_path,
-            token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}), expected_mapping_digest="b" * 64)
+            token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}), expected_mapping_digest=_mapping_digest_for(({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})))
 
 
 def test_metrics_use_fixed_24_denominator_and_decision_precedence(tmp_path):
     envelope = load_reviewer_input(_input(tmp_path), authorized_root=tmp_path,
-        token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}), expected_mapping_digest="b" * 64)
+        token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}), expected_mapping_digest=_mapping_digest_for(({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})))
     judgments = reviewer_judgments(envelope, token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}))
     result = evaluate(_rows(), judgments, ranking_digest="r" * 64, baseline_digest="m" * 64, gold_version_digest="g" * 64, query_version_digest="q" * 64)
     assert result.metrics["hit_at_10.semantic"].numerator == 24
@@ -66,3 +68,33 @@ def test_metrics_use_fixed_24_denominator_and_decision_precedence(tmp_path):
     assert decide_gate(result, validity="INVALID_PROTOCOL", policy_status="ALLOW", repeat_status="EQUAL") == "INVALID_PROTOCOL"
     assert decide_gate(result, validity="NOT_RUN", policy_status="BLOCKED_PREREQUISITE", repeat_status="NOT_RUN") == "NOT_RUN"
     assert report(result, run_id="run-1", authority="owner", reviewers=("reviewer-1", "reviewer-2"), validity="VALID", policy_status="ALLOW", repeat_status="EQUAL") .gate_decision == "FAIL"
+
+
+def test_unresolved_review_status_and_tampered_digest_are_rejected(tmp_path):
+    rows = _review_rows()
+    rows[0] = dict(rows[0], review_status="UNREVIEWED")
+    path = _input(tmp_path, rows)
+    token_map = ({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})
+    envelope = load_reviewer_input(path, authorized_root=tmp_path, token_map=token_map, expected_mapping_digest=_mapping_digest_for(token_map))
+    with pytest.raises(ValueError, match="final"):
+        reviewer_judgments(envelope, token_map=token_map)
+
+
+def test_incomplete_family_and_target_coverage_are_rejected(tmp_path):
+    envelope = load_reviewer_input(_input(tmp_path), authorized_root=tmp_path,
+        token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}), expected_mapping_digest=_mapping_digest_for(({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})))
+    judgments = reviewer_judgments(envelope, token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}))
+    with pytest.raises(ValueError, match="24|six"):
+        evaluate([row for row in _rows() if row.get("query_id") != "q0"], judgments, ranking_digest="r" * 64, baseline_digest="m" * 64, gold_version_digest="g" * 64, query_version_digest="q" * 64)
+    with pytest.raises(ValueError, match="coverage"):
+        evaluate(_rows(), judgments, ranking_digest="r" * 64, baseline_digest="m" * 64, gold_version_digest="g" * 64, query_version_digest="q" * 64, coverage={"planned": 2, "succeeded": 1})
+
+
+def test_typed_ranked_candidate_and_gold_join_controls_hit(tmp_path):
+    envelope = load_reviewer_input(_input(tmp_path), authorized_root=tmp_path,
+        token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}), expected_mapping_digest=_mapping_digest_for(({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"})))
+    judgments = reviewer_judgments(envelope, token_map=({"blind_arm_token": "arm-a", "arm_id": "metadata-floor"}, {"blind_arm_token": "arm-b", "arm_id": "offline-development-arm"}))
+    candidates = [{"query_id":"q0","window_id":"w0","arm_id":"offline-development-arm","rank":1,"revision_id":"rev-1","start":0,"end":1}]
+    gold = [{"query_id":"q0","window_id":"other","revision_id":"rev-1","grade":2,"start":5,"end":6}]
+    result = evaluate(_rows(), judgments, ranking_digest="r" * 64, baseline_digest="m" * 64, gold_version_digest="g" * 64, query_version_digest="q" * 64, ranked_candidates=candidates, gold_events=gold)
+    assert result.per_query["q0"]["semantic"] == 0
