@@ -132,8 +132,9 @@ Targeted public documentation verification on 2026-09-12:
 | Current DeepSeek documentation does not establish native video/audio input for the vision model. | VERIFIED_CURRENT documentation boundary only | Do not infer video/audio capability; future adapter validation must re-check current docs/API. |
 | Provider runtime, account eligibility, retention, quality, pricing, local Qwen fitness, TwelveLabs comparison. | UNVERIFIED_CURRENT | No provider winner or cloud role is frozen. |
 
-The earlier audit text that described `deepseek-v4-flash-vision-exp` as
-retired/aliased was incorrect and is superseded by the post-audit verification.
+The earlier audit incorrectly claimed that the current DeepSeek vision model was
+no longer the active documented vision path. That claim is superseded by the
+post-audit verification above.
 
 Gate 0 admits one local text-to-sampled-visual-window arm. Local, DeepSeek,
 Gemini, and TwelveLabs are later policy-qualified benchmark arms with disjoint
