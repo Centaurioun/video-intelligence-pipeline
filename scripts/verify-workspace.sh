@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase-0 verification only: no repository, source, or remote mutation occurs.
+# Phase-0/Phase-0.5 verification only: no repository, source, or remote mutation occurs.
 set -uo pipefail
 
 workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,6 +25,7 @@ check_file() {
 for required_path in \
   README.md AGENTS.md .gitignore .env.example Video_Intelligence_Pipeline_Raporu_v1.0.md \
   docs/INDEX.md docs/audits/ASTRA_ARCHITECTURE_REVIEW_BRIEF.md \
+  docs/audits/PRE_ASTRA_EVIDENCE_SYNTHESIS.md \
   docs/implementation-spec-v1.1.md docs/audits/AUTHORITATIVE_REPORT_INTEGRITY.sha256 \
   docs/audits/SECRET_SCAN.md docs/audits/PHASE_0_REQUIREMENT_TRACEABILITY.md \
   docs/audits/PHASE_0_SIX_CYCLE_LEDGER.md \
@@ -33,6 +34,20 @@ for required_path in \
   src/README.md prototypes/google-video-analyzer/PHASE_0_RESEARCH_NOTE.md; do
   check_file "$required_path"
 done
+
+pre_astra_memo_count="$(find docs/research/pre-astra -maxdepth 1 -type f -name '[0-9][0-9]-*.md' | wc -l | tr -d ' ')"
+if [[ "$pre_astra_memo_count" == "12" ]]; then
+  pass 'Phase-0.5 has all 12 first-wave evidence memos'
+else
+  fail "Phase-0.5 first-wave memo count is ${pre_astra_memo_count}, expected 12"
+fi
+
+pre_astra_critique_count="$(find docs/research/pre-astra/cross-critiques -maxdepth 1 -type f -name '[0-9][0-9]-*.md' | wc -l | tr -d ' ')"
+if [[ "$pre_astra_critique_count" == "6" ]]; then
+  pass 'Phase-0.5 has all 6 cross-critiques'
+else
+  fail "Phase-0.5 cross-critique count is ${pre_astra_critique_count}, expected 6"
+fi
 
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   pass 'valid local Git repository'

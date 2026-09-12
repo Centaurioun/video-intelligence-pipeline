@@ -61,3 +61,20 @@ The review must:
 Do **not** implement a pipeline, provider adapter, database schema, search UI,
 MCP server, export path, or benchmark harness during this audit. Return an
 auditable design synthesis first.
+
+## Phase-0.5 orientation
+
+The repository now contains a bounded pre-Astra evidence packet:
+`docs/audits/PRE_ASTRA_EVIDENCE_SYNTHESIS.md`, twelve stream memos under
+`docs/research/pre-astra/`, and six cross-critiques under
+`docs/research/pre-astra/cross-critiques/`. Read the synthesis before opening
+individual memos. It identifies a staged ladder rather than one undifferentiated
+PoC: a 60–120 minute local diagnostic, a later stratified benchmark, and only
+then archive-scale reliability work. It also records the unresolved contracts
+that Astra must assign: one source/run/assertion identity join, assertion-level
+evidence classes, semantic-versus-PTS timing types, a fail-closed egress-policy
+decision, and a minimal Gate-0 artifact boundary.
+
+These are orientation constraints, not architecture approval. Provider/model,
+vector-space, canonicalization, orchestration, editing/QC, and UI choices remain
+reversible until measured evidence and the Astra decision log justify promotion.
