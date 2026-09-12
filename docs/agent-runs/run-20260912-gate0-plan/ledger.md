@@ -45,7 +45,7 @@
 - Final pre-push local SHA: `3e66a7a6204917d25df8024f739260abc0c06d83`
 - Final pre-push observed `origin/main`: `84dfb6c37bcc25a5e20a022c3b30af0771fa6311`
 - Race disposition: local was ahead-only by two commits; `origin/main` was an ancestor, so non-force fast-forward push was safe.
-- Final post-push local SHA: `3e66a7a6204917d25df8024f739260abc0c06d83`
-- Final post-push observed `origin/main`: `3e66a7a6204917d25df8024f739260abc0c06d83`
+- Final post-push local SHA at the completed boundary: `ba4f199c4bd08627eb2b8846012b6c220edbf892`
+- Final post-push observed `origin/main` at the completed boundary: `ba4f199c4bd08627eb2b8846012b6c220edbf892`
 - Pushed-state verifier: `bash scripts/verify-workspace.sh --require-pushed` passed.
 - Final repository turn state at this checkpoint: `SYNCED`.
