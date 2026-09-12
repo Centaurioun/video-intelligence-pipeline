@@ -176,6 +176,18 @@ whether two competent implementers can produce materially incompatible Gate-0
 systems and whether any task still requires inventing an interface, test
 oracle, command, or architecture decision.
 
+The second fresh red-team was then run at `f006efc5466004f022a760cda412edd03e4f1dee`
+and persisted at
+`docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team-2.md`.
+It returned `GATE0_IMPLEMENTATION_PLAN_NEEDS_WORK` with FRT2-01 through
+FRT2-03: the bwrap command lacked runtime mounts, several shared types still
+had incomplete shapes, and the policy golden path conflicted with the fixture
+map. The main agent accepted and integrated all three bounded corrections:
+the plan now pins `/usr/bin/python3.11` and exact read-only runtime mounts plus
+attestation; closes the named type shapes and symbol-closure check; and assigns
+`tests/gate0/fixtures/golden/policy.json` as a test-only T04-owned golden
+consumed by T09. A final fresh red-team after this remediation is required.
+
 ## Verification record
 
 | Check | Evidence state |

@@ -250,7 +250,7 @@ interfaces, not files created by this review:
 | Artifact publication | `src/gate0/artifacts.py`: `publish(attempt: AttemptContext, artifact: ArtifactEnvelope, payload: bytes) -> PublishedArtifact`; `PublishedArtifact` contains `artifact_id`, `payload_digest`, `path`, `availability_status`. |
 | Stage result | `src/gate0/stages/types.py`: `StageResult[Payload]` contains `stage_status`, `exit_code`, `attempt_id`, `output_artifact_refs`, `failure_refs`, and `payload`. |
 | Policy | `src/gate0/policy.py`: `PolicyDecision` contains `policy_decision_id`, `revision_scope`, `purpose`, `allowed_artifact_types`, `retention_class`, `expires_at`, `decision`, `effective_at_use`; `require_allow(decision: PolicyDecision, revision_id: str, purpose: str) -> None`. |
-| Egress | `src/gate0/egress.py`: `EgressGuard.request(destination: str, protocol: str, attempted_bytes: int) -> EgressDecision`; the decision records `decision`, `attempted_bytes`, `transmitted_bytes`, `event_id`, and no payload. |
+| Egress | `src/gate0/egress.py`: `EgressGuard.request(destination: str, protocol: str, attempted_bytes: int) -> EgressDecision`; `EgressDecision` is `{decision: str, destination: str, protocol: str, attempted_bytes: int, transmitted_bytes: int, event_id: str, payload: None}`. |
 | Decoder | `src/gate0/adapters/decoder.py`: `DecoderAdapter.iter_frames(source: RevisionRef, stream_index: int) -> Iterator[DecodedFrame]`; `DecodedFrame` contains raw PTS, time base, decoder ordinal, presentation order, source-frame identity, and pixels/status. |
 | Embedding | `src/gate0/adapters/embedding.py`: `EmbeddingAdapter.embed(text_or_pixels: EmbeddingInput) -> EmbeddingResult`; `EmbeddingResult` contains finite float64 vector or a named failure/status. |
 | Storage/clock | `src/gate0/adapters/runtime.py`: `ArtifactStore.read(ref: ArtifactRef) -> bytes`, `ArtifactStore.write_atomic(ref: ArtifactRef, payload: bytes) -> None`, `Clock.now() -> str`. |
@@ -260,8 +260,9 @@ interfaces, not files created by this review:
 The symbols above have these exact planning shapes and ownership: `AttemptContext`
 is `{run_id: str, attempt_id: str, stage: str, input_digest: str,
 config_digest: str, policy_decision_id: str|None, output_root: Path}` from
-`stages/types.py`; `ArtifactEnvelope` is the Section 9.1 envelope; and
-`ArtifactRef` is `{artifact_id: str, payload_digest: str, artifact_type: str}`.
+`stages/types.py`; `ArtifactEnvelope` is the Section 9.1 envelope with all
+fields required there; and `ArtifactRef` is `{artifact_id: str,
+payload_digest: str, artifact_type: str}` from `contracts/types.py`.
 `RevisionRef` is `{revision_id: str, content_id: str, locator: str,
 selected_stream_index: int}` from `contracts/types.py`. `DecodedFrame` is
 `{raw_pts_ticks: int, time_base_num: int, time_base_den: int,
@@ -279,27 +280,47 @@ evidence_state: str}`. `InventoryPayload` is the typed collection of source
 revision records and discovery decisions produced by T02. No other symbol is
 permitted as a cross-task dependency.
 
-`PolicyDecision` additionally carries `sensitivity_consent`,
+`PublishedArtifact` is `{artifact_id: str, payload_digest: str, path: Path,
+availability_status: str}` from `artifacts.py`; `StageResult[Payload]` is
+`{stage_status: str, exit_code: int, attempt_id: str,
+output_artifact_refs: tuple[ArtifactRef, ...], failure_refs: tuple[str, ...],
+payload: Payload}` from `stages/types.py`; and `RepresentationRecord` is the
+complete Section 9.2 `space/representation` record plus
+`representation_status: str` and `failure_reason: str|None` from
+`contracts/types.py`. `PolicyDecision` additionally carries `sensitivity_consent`,
 `provider_model_boundary`, `revocation_ref`, and `egress_manifest_digest`;
-these are required whenever the corresponding field is required by the
-Section 9.2 field matrix. All listed Python shapes serialize only through the
-named artifact records and never create extra runtime files.
+all listed policy fields are present in the in-memory and serialized decision,
+with `revocation_ref` nullable only where Section 9.2 marks it optional.
+`ReplayComparison` is `{equal: bool, first_difference: str|None,
+evidence_state: str}` and all other symbols in the boundary table have the
+field shapes stated in this paragraph or the immediately preceding table.
+All listed Python shapes serialize only through the named artifact records and
+never create extra runtime files. A static symbol-closure check must fail if a
+task card names a cross-task symbol absent from this table or these definitions.
 
-T04's launcher is literal: `/usr/bin/bwrap --die-with-parent --unshare-net
---clearenv --ro-bind "$REPO_ROOT" "$REPO_ROOT" --ro-bind "$INPUT_ROOT"
+T04's launcher is literal and uses the supported host runtime
+`/usr/bin/python3.11` (the file must report Python 3.11.9 during preflight):
+`/usr/bin/bwrap --die-with-parent --unshare-net --clearenv --ro-bind
+"$REPO_ROOT" "$REPO_ROOT" --ro-bind "$INPUT_ROOT"
 "$INPUT_ROOT" --bind "$OUTPUT_ROOT" "$OUTPUT_ROOT" --dev /dev --proc /proc
---chdir "$REPO_ROOT" --setenv PATH /usr/bin:/bin --setenv
-PYTHONNOUSERSITE 1 -- python -m gate0.cli <stage> --run "$RUN_DIR" --config
+--ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /lib64 /lib64
+--ro-bind /etc/ld.so.cache /etc/ld.so.cache --chdir "$REPO_ROOT"
+--setenv PATH /usr/bin:/bin --setenv PYTHONNOUSERSITE 1 --
+/usr/bin/python3.11 -m gate0.cli <stage> --run "$RUN_DIR" --config
 config/gate0/default.json --input-root "$INPUT_ROOT" --output-root
 "$OUTPUT_ROOT" --run-id "$RUN_ID"`. `REPO_ROOT` and `INPUT_ROOT` are
 read-only mounts; only `OUTPUT_ROOT` is writable. No home directory, socket,
 proxy, DNS configuration, or inherited environment is mounted. The launcher
-records the resolved bwrap path, `bwrap --version` bytes digest, argv digest,
-mount-policy digest, and child-boundary attestation in `run_manifest.json`.
-If `/usr/bin/bwrap` or the attestation is unavailable, it emits one redacted
-control event and exits 20; there is no fallback. The T04 sentinel starts a
-child that attempts DNS and HTTP proxy resolution and asserts both denial plus
-`transmitted_bytes=0`; T10 verifies the same sentinel under replay.
+records the resolved bwrap path, `bwrap --version` bytes digest, resolved
+interpreter path and SHA-256, Python version, read-only runtime mount list,
+argv digest, mount-policy digest, and child-boundary attestation in
+`run_manifest.json`. If any listed runtime path, `/usr/bin/python3.11`, or
+the attestation is unavailable/mismatched, it emits one redacted control event
+and exits 20; there is no fallback. The T04 launcher test asserts the exact
+runtime path and mount list as well as the child DNS/proxy denial sentinel.
+The T04 sentinel starts a child that attempts DNS and HTTP proxy resolution and
+asserts both denial plus `transmitted_bytes=0`; T10 verifies the same sentinel
+under replay.
 
 T08 metric IDs and formulas are fixed: `hit_at_10.metadata` and
 `hit_at_10.semantic` have population `evaluation_positive_24`, numerator
@@ -348,7 +369,7 @@ against the frozen run.
 
 The checked-in test-only map is exact: `tests/gate0/fixtures/catalog.json`,
 `tests/gate0/fixtures/README.md`,
-`tests/gate0/fixtures/golden/{config,schemas,inventory,labels,temporal,arms,ranking,metrics,lifecycle,replay}.json`,
+`tests/gate0/fixtures/golden/{config,schemas,inventory,labels,temporal,arms,ranking,metrics,lifecycle,policy,replay}.json`,
 `tests/gate0/fixtures/fakes/{decoder,embedding,filesystem,policy,egress,clock}.py`,
 and `tests/gate0/fixtures/media/gate0-smoke.mp4`. Golden values are authored
 from the specification and checked-in inputs, never generated by the function
@@ -420,7 +441,7 @@ version digests, and no ranking-readable labels.
 
 **Files:** Create `src/gate0/egress.py`, `src/gate0/stages/preflight.py`, and
 `scripts/gate0-run.sh`; test `tests/gate0/integration/test_preflight_egress.py`;
-golden `policy.json`.
+test-only golden `tests/gate0/fixtures/golden/policy.json`.
 
 **Interfaces:** Consumes discovery authorization plus revision-bound
 `PolicyDecision`; produces effective policy decisions and `EgressDecision`
@@ -501,7 +522,9 @@ metric records with explicit numerator/denominator/population IDs and a
 **Files:** Create `src/gate0/failure.py`, `src/gate0/repeat.py`,
 `src/gate0/stages/lifecycle.py`; tests
 `tests/gate0/unit/{test_failure_retention,test_rollback}.py`; goldens
-`lifecycle.json` and `policy.json`.
+`tests/gate0/fixtures/golden/{lifecycle,policy}.json`; `policy.json` is
+test-only input owned by T04 and consumed by T09, never a runtime control path
+or persisted artifact.
 
 **Interfaces:** Consumes `ArtifactStore`, `Clock`, `PolicyDecision`, and
 `StageResult`; produces sealed attempts/events with exact retry/interruption
