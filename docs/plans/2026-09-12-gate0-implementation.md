@@ -300,7 +300,19 @@ metrics; `ReplayComparison` is `{equal: bool, first_difference: str|None,
 evidence_state: str}`. `InventoryPayload` is the typed collection of source
 `{source_records: tuple[OccurrenceRevisionRecord, ...], discovery_records:
 tuple[DiscoveryAuthorizationRecord, ...], inventory_digest: str}` produced by
-T02. `ReplayProjection` is `{source_revision_ids: tuple[str, ...],
+T02. `DiscoveryAuthorizationRecord` has one required embedded
+`discovery_policy_decision` object with the exact `PolicyDecision` fields and
+`purpose=DISCOVER`; this embedded object is the canonical serialized owner of
+the discovery decision at T02 publication time in
+`schemas/gate0/discovery_authorizations.json`. The enclosing record's
+`policy_decision_id` equals the embedded object's ID, and each T02 artifact
+envelope foreign-key resolves to that embedded object before publication. T04
+copies the byte-identical embedded decision into its `policy_decisions.jsonl`
+effective-policy input/reference set; it does not create a second discovery
+decision. T01 validates the embedded object and local reference, while T04
+validates the copied reference and processing-purpose separation. Missing,
+expired, processing-purpose, or unlisted references are distinct golden
+failures. `ReplayProjection` is `{source_revision_ids: tuple[str, ...],
 target_rows: tuple[SampleTargetRecord, ...], selected_frame_ids: tuple[str, ...],
 representation_digests: tuple[str, ...], candidate_rows: tuple[RankedCandidateRecord, ...],
 failure_event_ids: tuple[str, ...], metric_rows: tuple[MetricRecord, ...]}`;
@@ -418,7 +430,9 @@ schema ownership.
 The Python aliases used by those payloads are exact Section 9.2 record
 aliases, not implementation-defined subsets: `OccurrenceRevisionRecord` maps
 to `occurrence_revision`; `DiscoveryAuthorizationRecord` to
-`discovery_authorization`; `SplitManifestRecord` to `split_manifest`;
+`discovery_authorization` with required `policy_decision_id` and embedded
+`discovery_policy_decision` fields owned by `schemas/gate0/discovery_authorizations.json`;
+`SplitManifestRecord` to `split_manifest`;
 `QueryRecord` to `query`; `GoldEventRecord` to `gold_event`;
 `SampleTargetRecord` to `sample_target` (serialized as rows in
 `window_sample_manifest.jsonl`); `RankedCandidateRecord` to
