@@ -111,3 +111,30 @@
     sessions. Recover orchestrated work from `AGENTS.md`, the governing issue,
     `docs/agent-runs/` ledger/memos, git SHAs, and current contracts rather than
     asking completed children to restate their full work.
+31. Every repo-working **main-agent** turn follows
+    `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`. Synchronize the canonical
+    local `main` and `origin/main` at both turn boundaries: before substantive
+    work/spawning children and again before the main agent sends its final
+    response.
+32. Start-of-turn synchronization is non-destructive: inspect branch/status,
+    preserve pre-existing tracked/untracked state, `git fetch --prune origin`,
+    compare ancestry, and fast-forward only when safe. Do not auto-stash, hard
+    reset, clean, force-push, or silently merge/rebase divergence. No child may be
+    spawned until the exact synchronized base SHA or an explicit sync blocker is
+    recorded.
+33. Before any end-of-turn push, fetch again to detect remote advancement, run
+    required verifier/secret/task checks, commit only authorized current-turn
+    tracked changes, and require a fast-forward-safe non-force push. After push,
+    fetch/compare again and require local `HEAD == origin/main`, then run the
+    pushed-state verifier when applicable.
+34. A read-only repo turn still performs final fetch/compare; it creates no
+    artificial commit. If safely behind-only, fast-forward before ending. Never
+    auto-add or delete pre-existing untracked files merely to make the trees look
+    identical.
+35. A repo-working main-agent turn ends either `SYNCED` with fresh local/remote SHA
+    equality evidence, or `SYNC_BLOCKED_<reason>` with all work preserved and the
+    blocker reported. Do not claim push/sync success from stale observation.
+36. Subagent lane branches remain local by default and are excluded from the
+    canonical sync requirement. Accepted child work becomes remotely durable only
+    after main-agent integration into `main` and successful end-of-turn canonical
+    synchronization.
