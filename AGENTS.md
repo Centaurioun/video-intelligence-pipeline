@@ -58,3 +58,12 @@
     with an explicit note over indiscriminate copying.
 20. Before a push, run the workspace verifier and secret audit; never use
     force-push to make the repository fit a plan.
+21. Repository-wide subagent model policy: every Codex subagent spawned for this
+    repository MUST be explicitly pinned to `gpt-5.6-luna` with reasoning effort
+    `medium` ("Luna Medium"). Do not spawn Terra, Sol, Astra, or any other model,
+    and do not rely on inherited/default child-agent model selection. This applies
+    to implementers, reviewers, critics, researchers, red-team agents, and any
+    other delegated role. If the current harness cannot explicitly pin both the
+    child model and reasoning effort to Luna Medium, do not spawn that subagent;
+    record the limitation/blocker instead. A direct user instruction in a later
+    task may explicitly override this repository-wide model policy.
