@@ -1,12 +1,12 @@
 # Orchestration Planning Index
 
-**Status:** navigation/index for planning history.  
+**Status:** navigation/index for planning history  
 **Current preferred branch:** `planning/superpowers-orchestration-v2`  
-**Repository-backed living handoff:** canonical `main` under `docs/project/`; Project-uploaded files are bootstrap/orientation only.  
-**Current canonical planning-read anchor:** `main@b8a05cc2fce21a4c7c48d68d54f1deff0c341c75`.  
-**Execution status:** Issue #13 residual-closure plan is approved and an exact Codex execution Goal has been prepared, but the Goal is **not activated/executed**. No multi-controller Pilot 1 execution is authorized. Pilot 1 remains explicitly blocked until Gate-0 receives a fresh synthetic COMPLETE certification and independent reconciliation.
+**Repository-backed living handoff:** canonical `main` under `docs/project/`; Project-uploaded files are bootstrap/orientation only  
+**Current repository handoff commit after Issue #13 reconciliation:** `main@9a9e18536108ebb4780b71432dbbff36fe0b940c`  
+**Execution status:** Issue #13 terminated `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_NEEDS_WORK`; Pilot 1 remains blocked. The next step is planning a new narrowly bounded CERT-B launcher-evidence closure task; no further implementation is authorized by this index.
 
-This index preserves orchestration planning history. For **current project state**, always read canonical `main` first:
+For current project state, always read canonical `main` first:
 
 1. `AGENTS.md`
 2. `docs/INDEX.md`
@@ -19,203 +19,128 @@ The repository handoff wins over stale planning-history assumptions.
 
 ---
 
-## A. Current architecture lineage
+## A. Architecture lineage
 
-Read these planning-history documents in order when architecture rationale is needed:
+Read these planning-history documents in order when architectural rationale is needed:
 
 1. `docs/superpowers/specs/2026-09-12-hierarchical-orchestration-design-v2.md`
-   - consolidated hierarchical-continuous-parallelism architecture;
-   - first two-controller pilot, deferred Portfolio integration, staged later scaling.
-
 2. `docs/audits/2026-09-12-independent-six-cycle-orchestration-review-v3.md`
-   - preserved independent architectural critique and simplification pass.
-
 3. `docs/audits/2026-09-12-v3-user-clarifications-and-consistency-pass.md`
-   - accepted clarifications: long-term 3–4-controller north star, TDD/DAG-aware READY priority, Git-backed bootstrap evidence, localized contract blocking, recovery SLA, Issue-vs-ledger authority, and performance-evidence model.
-
 4. `docs/audits/2026-09-12-post-issue12-terminal-reconciliation.md`
-   - **APPROVED by user**;
-   - preserves the existing topology after Issue #12;
-   - adds the two approved evidence-discipline refinements:
-     1. READY/ledger statements bind exact dependency evidence;
-     2. closeout distinguishes `CERTIFIED_CANDIDATE_SHA`, `CLOSEOUT_HEAD_SHA`, and external `REMOTE_DURABILITY` observation.
+5. `docs/audits/2026-09-12-post-issue13-terminal-reconciliation.md`
 
 The architecture north star remains:
 
-`Gate-0 synthetic closure -> 2-controller Pilot 1 -> measured disposition -> possible 3–4-controller / broader separately authorized cross-Gate expansion`.
+`Gate-0 synthetic COMPLETE -> 2-controller Pilot 1 -> measured disposition -> possible 3–4-controller / broader separately authorized cross-Gate expansion`.
+
+Issue #13 did not change this topology.
 
 ---
 
-## B. Approved immediate plan — Issue #13 residual closure
+## B. Preserved Issue #13 planning/execution history
 
-The user chose to close the three known Gate-0 residual blockers **before** Pilot 1 so the first multi-controller experiment measures orchestration rather than known implementation remediation.
-
-Supporting repository/code audit remains preserved unchanged:
+Supporting repository/code audit:
 
 - `docs/audits/2026-09-12-issue13-residual-closure-planning-audit.md`
 
-Base `superpowers:writing-plans` artifact remains preserved as planning history:
+Base `superpowers:writing-plans` artifact:
 
 - `docs/superpowers/plans/2026-09-12-gate0-residual-synthetic-certification-closure.md`
-- base-plan blob SHA: `7db42f3cad4cf48c8ae957641e3769f556d95021`
+- blob: `7db42f3cad4cf48c8ae957641e3769f556d95021`
 
-Normative approved evidence-binding amendment:
+Normative launcher evidence-binding amendment:
 
 - `docs/superpowers/plans/2026-09-12-gate0-residual-closure-amendment-1-launcher-evidence-binding.md`
-- amendment blob SHA: `0e8db8d78aaaa05f1843753ee893a42032c7a921`
+- blob: `0e8db8d78aaaa05f1843753ee893a42032c7a921`
 - approved plan-set commit: `43b88062056a9f4df3d7b12103e7c37b34ac219c`
 
-Current plan state:
-
-`ISSUE13_RESIDUAL_CLOSURE_PLAN_APPROVED_FOR_GOAL_PREPARATION`
-
-The amendment accepts these exact normalized launcher-policy digests:
-
-```text
-argv_digest = 5034e67ec47676b9dcb85dfa9595cc91a2687a1bdea0f8a4d776f77a80e0fa8e
-mount_policy_digest = 63640c6d0ca8685a3ddbcb059e493db50f90fa4da1f686756f98008b28bbd739
-```
-
-and tightens evidence binding so they must be computed from the normalized **actual final argv / actual derived mount sequence** that is validated and then executed, not returned as free-floating accepted constants.
-
-Only these run-specific values may be normalized:
-
-`REPO_ROOT`, `INPUT_ROOT`, `OUTPUT_ROOT`, `RUN_DIR`, `RUN_ID`, `STAGE`, `ATTESTATION_JSON`.
-
-The amendment adds mandatory RED drift tests for meaningful bwrap flags, mount mode/order, environment binding, interpreter invocation, CLI argument shape, config-digest mismatch, and same-final-argv exec binding.
-
-No new architecture mechanism, result artifact, Gate, dependency, or serialization barrier was added.
-
-The plan still closes only:
-
-- `G0-R1` — launcher/process-boundary attestation production, propagation, persistence, actual-command evidence binding, and run-manifest binding;
-- `G0-R2` — durable CLI predecessor/state-order enforcement;
-- `G0-R3` — semantic cross-artifact/dependency verifier closure.
-
----
-
-## C. Issue #13 intended execution topology after activation
-
-```text
-fresh main
-  -> P0 shared residual-contract freeze
-       -> immutable CONTRACT_FREEZE_SHA
-            -> R1 attestation primitives  --+
-            -> R2 predecessor state       --+ parallel Wave 1
-            -> R3 semantic verifier       --+
-                 |
-        R1 + R2 -> serialized CLI integration
-                 |
-          deterministic full regression
-                 |
-          CERTIFICATION_BASE_SHA
-                 |
-      3 fresh whole-branch certifiers
-                 |
-      PASS or one bounded remediation
-                 |
-      fresh recertification if needed
-                 |
-      COMPLETE / NEEDS_WORK
-```
-
-R1/R2/R3 are parallel only after the exact shared schema/interface freeze. `src/gate0/cli.py` is intentionally reserved for the later serialized integration packet because it consumes both R1 and R2.
-
-Amendment 1 remains inside the existing R1 write cone and does not alter this DAG.
-
----
-
-## D. Prepared Codex execution Goal
-
-Exact prepared Goal:
+Executed Goal:
 
 - `docs/goals/issue-13-close-gate0-residual-synthetic-certification-blockers-goal.md`
+- Goal preparation commit: `93abfa3aa3fa035e556fd1654f032168bb9205d0`
+- Goal blob: `4099164efb2ce5d56955079cccd714875fef16d2`
 
-Goal preparation commit:
+Durable run evidence:
 
-`93abfa3aa3fa035e556fd1654f032168bb9205d0`
+- `docs/agent-runs/run-20260912-issue13-residual/ledger.md`
+- `docs/agent-runs/run-20260912-issue13-residual/lanes/`
 
-Status:
+Issue #13 terminal implementation/certification state:
 
-`PREPARED — DO NOT EXECUTE UNTIL THE USER EXPLICITLY ACTIVATES THIS GOAL`
+- `CERTIFIED_CANDIDATE_SHA = ce42cdc8e9137963e8941b4fed0c0a5accfacbd7`
+- `CLOSEOUT_HEAD_SHA = fc8320ac0b4bce628627497cf6f9045dfb55fce2`
+- final Issue #13 bookkeeping head observed before independent handoff refresh: `8091dc1710838fd891790482c571f50a86932e05`
+- full synthetic suite evidence: `168 passed`
+- CERT-A: PASS
+- CERT-B: NEEDS_WORK
+- CERT-C: PASS
+- final substantive verdict: `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_NEEDS_WORK`
 
-The Goal binds execution to the approved plan-set commit/blob SHAs rather than to a floating planning branch interpretation.
+Detailed independent reconciliation:
 
-A GitHub tracker Issue #13 is not assumed to exist. The prepared Goal does not itself create or execute one.
+- `docs/audits/2026-09-12-post-issue13-terminal-reconciliation.md`
 
 ---
 
-## E. Current empirical/authorization boundaries
+## C. Current residual scope
 
-Do not manufacture or infer:
+The broad Issue #13 R1/R2/R3 closure should not be reopened wholesale.
 
-- actual Linux bwrap/Python host enforcement if unavailable — remains `NOT_OBSERVED`;
+The remaining bounded CERT-B dependency cone is:
+
+1. durable RED -> GREEN mutation tests for launcher flag, mount mode/order, environment binding, interpreter invocation, CLI argument shape, and config-digest drift;
+2. an injectable/observable exec seam proving the exact validated final argv reaches exec;
+3. an explicit final observed `argv_digest` / `mount_policy_digest` equality check against the exact transported attestation fields before exec;
+4. focused + full deterministic verification and fresh certification under a new bounded remediation budget.
+
+Actual Linux `/usr/bin/bwrap` + required Python host execution may remain `NOT_OBSERVED` if unavailable; it is not the current certification blocker.
+
+Because Issue #13 already consumed its one permitted whole-branch remediation generation, this residual work must be a new task/Goal rather than an unrecorded second Issue #13 remediation loop.
+
+A tracker/Goal number is not yet authoritative. Continuing the existing naming convention would make the next task tentatively Issue #14.
+
+---
+
+## D. Current process decision
+
+No new architecture brainstorming is indicated.
+
+The next appropriate method is a compact `superpowers:writing-plans` pass against fresh canonical `main` for the narrow CERT-B residual closure.
+
+That plan should be substantially smaller than Issue #13 and should not manufacture additional parallel lanes where only one launcher/test ownership cone exists.
+
+After user approval, prepare a fresh exact Codex Goal. Do not execute that Goal without explicit current activation.
+
+Pilot 1 remains blocked until a fresh Gate-0 synthetic COMPLETE result is independently reconciled.
+
+---
+
+## E. Durable state ownership
+
+Repository protocol remains:
+
+- execution controllers own task-local code/tests/ledgers/lane memos/receipts/candidate SHAs;
+- execution controllers do not normally update global `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` as part of their own success claim;
+- an independent reconciliation agent updates the canonical handoff after material terminal results;
+- `02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` changes only if orchestration architecture materially changes;
+- `00_PROJECT_CHARTER.md` changes only if durable mission/invariants change;
+- the user is not required to manually synchronize ChatGPT Project files.
+
+---
+
+## F. Empirical / authorization boundaries
+
+Do not infer or manufacture:
+
+- actual Linux host sandbox execution when unavailable;
 - real archive/media execution;
 - local-model feasibility/inference;
 - provider/cloud behavior;
 - Gate-0 real-corpus outcome;
 - Gate 1–3 execution authorization;
-- two-controller capacity/speedup;
-- host CPU/RAM/IO/FFmpeg safe envelope;
+- two-controller speedup/capacity;
+- CPU/RAM/IO/FFmpeg safe concurrency envelope;
 - Pilot-1 `PILOT_BASE_SHA`;
 - final 3–4-controller scale decision.
 
-Issue #13 may close the synthetic/static R1 implementation/evidence-binding gap without upgrading unavailable host execution to PASS.
-
----
-
-## F. Durable state ownership
-
-Current repository protocol controls:
-
-- execution controllers own task-local code, tests, lane memos, ledgers, receipts, candidate SHAs, and verification evidence;
-- execution controllers do **not** normally update global `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` as part of their own success claim;
-- after a material terminal execution/review/benchmark result, an independent ChatGPT/reconciliation agent verifies canonical evidence and updates `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` if global state materially changes;
-- `02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` changes only when the preferred architecture/orchestration materially changes;
-- `00_PROJECT_CHARTER.md` changes only when durable mission/invariants change;
-- the user is not asked to manually synchronize ChatGPT Project files.
-
----
-
-## G. Supporting protocols and history
-
-Current supporting planning set remains:
-
-- `docs/plans/2026-09-12-controller-task-packet-contract.md`
-- `docs/plans/2026-09-12-superpowers-skill-routing-matrix.md`
-- `docs/plans/2026-09-12-shared-contract-epoch-protocol.md` — later-phase mechanism; Pilot 1 uses immutable shared-contract SHAs
-- `docs/plans/2026-09-12-controller-lifecycle-and-mailbox-protocol.md`
-- `docs/plans/2026-09-12-concurrency-characterization-protocol.md`
-- `docs/plans/2026-09-12-portfolio-integrator-pilot-protocol.md`
-- `docs/plans/2026-09-12-custom-skill-candidate-evaluation.md`
-- `docs/decisions/2026-09-12-orchestration-rejected-alternatives.md`
-- `docs/research/2026-09-12-codex-multi-agent-and-agent-skills-notes.md`
-
-Historical refinement lineage remains preserved under `docs/audits/` and older `docs/plans/` documents; do not rewrite it to make history look cleaner.
-
----
-
-## H. Next meaningful event
-
-The next meaningful event is **explicit user activation of the prepared Issue #13 Codex execution Goal**.
-
-Until that happens:
-
-- do not implement R1/R2/R3;
-- do not create execution worktrees/lanes;
-- do not mutate canonical implementation code;
-- do not start Pilot 1;
-- do not infer Gate 1–3 authorization.
-
-When explicitly activated, the execution agent must:
-
-1. freshly synchronize canonical `main` and verify plan applicability;
-2. bind the exact approved plan-set commit/blob SHAs;
-3. create the task-local run ledger;
-4. execute P0 -> parallel R1/R2/R3 -> I1 -> deterministic verification -> three-lane certification exactly as governed;
-5. permit at most one bounded whole-branch remediation/recertification generation;
-6. return COMPLETE or NEEDS_WORK with separate `CERTIFIED_CANDIDATE_SHA`, `CLOSEOUT_HEAD_SHA`, and `REMOTE_DURABILITY` evidence;
-7. leave global handoff updates to the later independent reconciliation agent;
-8. keep Pilot 1 blocked until that reconciliation verifies fresh COMPLETE synthetic certification.
-
-No planning document or prepared Goal by itself authorizes real media/archive execution, model downloads, provider/cloud calls, Gate 1–3 outcomes, destructive actions, or Pilot 1.
+No planning artifact by itself authorizes implementation, real media/archive execution, model downloads, provider/cloud calls, later Gates, destructive actions, or Pilot 1.
