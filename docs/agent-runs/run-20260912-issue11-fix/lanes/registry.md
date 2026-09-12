@@ -70,3 +70,36 @@ agent's validator/test lanes and were not changed here.
 `READY_FOR_INTEGRATION` — registry restored and committed; no files outside
 the exclusive registry and lane memo were changed. The pre-existing ignored
 worktree-local `.venv-gate0` remains untracked and untouched.
+
+## Certification remediation follow-up
+
+The certification audit found that the registry's `required_payload_fields`
+metadata was stale relative to the executable schemas. The registry was
+updated in the same exclusive path to align all 13 owners. In particular,
+`discovery_authorizations.jsonl` now includes `policy_decision_id`;
+`gold_events.jsonl` includes its evidence/time/refinement fields;
+`run_manifest.json` includes its complete top-level required set;
+`ranked_candidates.jsonl` uses the schema's score/coverage/gold fields;
+`runtime_and_failure_ledger.json` uses the event definition fields; and
+`metrics.json` uses the complete metric item fields.
+
+A deterministic inline consistency check compared every registry list with
+the corresponding executable schema location (top-level, `payload`, or
+`$defs` item) and passed:
+
+```text
+registry_required_fields=PASS (13 owners; executable required sets aligned)
+```
+
+The focused suite was rerun on the current branch: `33 passed, 2 failed`.
+The two failures are unchanged and outside this lane: the test attempts to
+parse the Markdown `gate_decision.md` as JSON, and the count test reaches the
+validator's existing `foreign-key validation requires typed candidate
+artifacts` error rather than its expected `exactly 13` message. The verifier
+still passes:
+
+```text
+artifact_count=13
+foreign_keys=PASS (structural gate)
+schemas=PASS
+```
