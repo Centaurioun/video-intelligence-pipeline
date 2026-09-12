@@ -30,6 +30,10 @@ def canonical_bytes(value: Any) -> bytes:
     return canonical_text(value, trailing_lf=False).encode("utf-8")
 
 
+# Compatibility name used by the canonical JSON unit-test/API surface.
+canonical_json_bytes = canonical_bytes
+
+
 def canonical_jsonl(records: Iterable[Any]) -> str:
     rows = list(records)
     ids = [row.get("record_id") if isinstance(row, Mapping) else None for row in rows]
