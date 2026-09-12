@@ -2,8 +2,9 @@
 
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/Codex sessions  
 **Update ownership:** independent post-run reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
-**Last reconciled:** 2026-09-12  
-**Current reconciliation anchor:** remote `main@8091dc1710838fd891790482c571f50a86932e05` before this handoff-refresh commit  
+**Last reconciled:** 2026-09-13  
+**Current reconciliation anchor:** remote `main@8091dc1710838fd891790482c571f50a86932e05` before reconciliation documentation refreshes  
+**Detailed reconciliation:** `docs/audits/2026-09-13-post-issue13-terminal-reconciliation.md`  
 **Technical authority:** current verified repository evidence and explicit user authorization override this summary
 
 ---
@@ -28,7 +29,7 @@ Pilot 1 remains blocked until Gate-0 synthetic implementation obtains a fresh CO
 
 ### Independently MEASURED from GitHub during reconciliation
 
-- remote canonical `main` resolved to `8091dc1710838fd891790482c571f50a86932e05` before this handoff refresh;
+- remote canonical `main` resolved to `8091dc1710838fd891790482c571f50a86932e05` before reconciliation documentation refreshes;
 - Issue #13 durable run evidence exists under `docs/agent-runs/run-20260912-issue13-residual/`;
 - `CERTIFIED_CANDIDATE_SHA = ce42cdc8e9137963e8941b4fed0c0a5accfacbd7`;
 - `CLOSEOUT_HEAD_SHA = fc8320ac0b4bce628627497cf6f9045dfb55fce2`;
@@ -54,7 +55,7 @@ These command results were not re-executed by this reconciliation; they remain M
 
 ### Remote durability
 
-GitHub independently exposes remote `main@8091dc1710838fd891790482c571f50a86932e05` as the final Issue #13 bookkeeping state observed before this handoff refresh. The execution report states local `main == origin/main` at that point; local-worktree equality was not independently re-measured by this GitHub-only reconciliation.
+GitHub independently exposes remote `main@8091dc1710838fd891790482c571f50a86932e05` as the final Issue #13 bookkeeping state observed before reconciliation documentation refreshes. The execution report states local `main == origin/main` at that point; local-worktree equality was not independently re-measured by this GitHub-only reconciliation.
 
 ---
 
@@ -135,9 +136,9 @@ Because Issue #13 already consumed its one permitted whole-branch remediation ge
 
 A tracker/Goal number is not yet authoritative. If the existing numbering convention is continued, this may become a tentative Issue #14.
 
-Detailed reconciliation history is recorded on `planning/superpowers-orchestration-v2` at:
+Detailed reconciliation history is recorded on canonical `main` at:
 
-`docs/audits/2026-09-12-post-issue13-terminal-reconciliation.md`
+`docs/audits/2026-09-13-post-issue13-terminal-reconciliation.md`
 
 ---
 
@@ -210,7 +211,7 @@ A fresh agent should:
 2. read this file;
 3. read `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`;
 4. read `docs/project/STATE_MAINTENANCE_PROTOCOL.md`;
-5. inspect the Issue #13 run evidence and the post-Issue-13 reconciliation when relevant;
+5. inspect the Issue #13 run evidence and `docs/audits/2026-09-13-post-issue13-terminal-reconciliation.md` when relevant;
 6. then verify mutable/current claims against GitHub/repository state before acting.
 
 ChatGPT Project-uploaded files are bootstrap/orientation copies only and are not expected to be manually kept current.
