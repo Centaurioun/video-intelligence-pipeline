@@ -49,11 +49,11 @@
 
 ## End synchronization
 
-- Final authorized commit before receipt update: `219aca8`.
+- Final authorized commit before receipt update: `4577375`.
 - Final verifier: `bash scripts/verify-workspace.sh --require-pushed` passed.
 - Final fetch/race check: remote was an ancestor before push; non-force push
   completed; post-push local and `origin/main` both observed at
-  `219aca8210ff665041ccd63a5dc94e5cf6a1239d`.
+  `4577375dd0bbe6f7c9c368ceb84029884dab4d33`.
 - Final repository state: `SYNCED`.
 - Final plan verdict: `GATE0_IMPLEMENTATION_PLAN_NEEDS_WORK` because the
   bounded final parallel batch retained material P1/P2 blockers after the
