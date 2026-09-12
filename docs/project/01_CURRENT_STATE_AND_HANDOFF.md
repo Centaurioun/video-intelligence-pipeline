@@ -3,154 +3,181 @@
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/Codex sessions  
 **Update ownership:** independent post-run reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-12  
-**Current reconciliation anchor:** `b96efd86e0e3d0999d753e00495607dba68c62a4`  
+**Current reconciliation anchor:** remote `main@8091dc1710838fd891790482c571f50a86932e05` before this handoff-refresh commit  
 **Technical authority:** current verified repository evidence and explicit user authorization override this summary
 
 ---
 
 ## 1. Current Project State
 
-Gate-0 T00–T11 local/synthetic implementation has been executed through Issue #12.
+Gate-0 T00–T11 local/synthetic implementation has now been executed through the bounded Issue #13 residual-closure continuation.
 
-Terminal run disposition:
+Terminal substantive disposition:
 
 `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_NEEDS_WORK`
 
-Synchronization disposition recorded by the run:
+Gate 0 is **not** yet `M3_SYNTHETIC_READY`.
 
-`SYNCED`
+Issue #13 materially closed the broad ordered-stage / semantic-verifier / launcher-policy-shape gaps, but final CERT-B recertification found three narrower Amendment-1 evidence/certification blockers.
 
-The implementation is substantially built, but synthetic certification is not yet complete because three residual conformance blockers remain.
-
-Do **not** classify Gate 0 as `M3_SYNTHETIC_READY` yet.
+Pilot 1 remains blocked until Gate-0 synthetic implementation obtains a fresh COMPLETE certification and that result is independently reconciled.
 
 ---
 
-## 2. Verified / Matched Issue #12 Evidence
+## 2. Issue #13 Evidence State
 
-Committed Issue #12 run evidence records:
+### Independently MEASURED from GitHub during reconciliation
 
-- Python 3.11.9;
-- pytest 8.3.3;
-- exact Gate-0 lock environment;
-- `143 passed` for the full synthetic suite at the certified code state;
-- synthetic verifier PASS for requested deny-network/schema/structural-FK/exact-13/secrets/redaction/prohibited/no-provider/repeatability/comparison-closure checks;
-- `git diff --check` PASS;
-- workspace verification PASS;
-- policy/security whole-branch certification PASS;
-- final whole-branch disposition `NEEDS_WORK`.
+- remote canonical `main` resolved to `8091dc1710838fd891790482c571f50a86932e05` before this handoff refresh;
+- Issue #13 durable run evidence exists under `docs/agent-runs/run-20260912-issue13-residual/`;
+- `CERTIFIED_CANDIDATE_SHA = ce42cdc8e9137963e8941b4fed0c0a5accfacbd7`;
+- `CLOSEOUT_HEAD_SHA = fc8320ac0b4bce628627497cf6f9045dfb55fce2`;
+- post-candidate commits through `8091dc...` modify only run evidence/documentation, not implementation/test/schema/config behavior;
+- final CERT-A / CERT-B / CERT-C memos exist and were inspected;
+- certified launcher implementation and its durable tests were inspected directly.
 
-These are committed run claims/evidence. A later agent should distinguish newly re-executed `MEASURED` observations from evidence merely `MATCHED` to the committed run.
+### MATCHED to committed Issue #13 run/certification evidence
 
----
+Committed evidence records:
 
-## 3. Residual Gate-0 Blockers
+- full Gate-0 synthetic suite: `168 passed`;
+- full requested synthetic verifier: PASS for synthetic-only, deny-network, schemas, semantic foreign-key closure, exact 13 artifacts, secrets, redaction, prohibited artifacts, no-provider, repeatability, comparison closure, and manifest closure;
+- `git diff --check`: PASS;
+- pushed-state workspace verification recorded PASS;
+- CERT-A: PASS;
+- CERT-B: NEEDS_WORK;
+- CERT-C: PASS;
+- one permitted whole-branch remediation generation was consumed; no second generation was authorized;
+- final substantive verdict: `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_NEEDS_WORK`.
 
-### G0-R1 — Launcher / process-boundary attestation binding
+These command results were not re-executed by this reconciliation; they remain MATCHED to committed run evidence rather than newly MEASURED here.
 
-The launcher contains the intended no-network process boundary but does not yet fully produce, propagate, persist, and bind launcher-generated process-boundary attestation into `run_manifest.json`, including the required digest/sentinel evidence.
+### Remote durability
 
-Keep separate:
-
-- implementation/evidence-binding gap;
-- actual Linux `bwrap` + required Python host execution availability.
-
-The first can be closed synthetically/staticly. The second may remain `NOT_OBSERVED` if unavailable.
-
-### G0-R2 — Ordered CLI progression
-
-The CLI recognizes legal stage names but does not enforce legal predecessor/state progression against durable run state.
-
-### G0-R3 — Verifier semantic closure
-
-The current `--foreign-keys` verifier path remains structural and does not yet establish the full plan-required cross-artifact/dependency closure.
+GitHub independently exposes remote `main@8091dc1710838fd891790482c571f50a86932e05` as the final Issue #13 bookkeeping state observed before this handoff refresh. The execution report states local `main == origin/main` at that point; local-worktree equality was not independently re-measured by this GitHub-only reconciliation.
 
 ---
 
-## 4. Immediate Execution Decision
+## 3. What Issue #13 Successfully Closed
 
-Before the first multi-controller orchestration pilot, close G0-R1/R2/R3 with a narrow residual synthetic-certification continuation.
+The original three broad residual blocker classes were materially advanced:
 
-Do **not** rerun or redesign T00–T11 wholesale.
+- shared run-manifest/runtime-ledger residual contract defects were corrected and frozen;
+- legal CLI stages now have durable predecessor/state-order enforcement;
+- verifier foreign-key checking was upgraded from structural-only reporting to candidate-backed semantic closure;
+- launcher argv/mount policy normalization and config-bound fail-closed digest validation were implemented;
+- semantic closure covers the required sandbox-attestation/sentinel relationships;
+- fresh spec/interface and policy/security recertification passed.
 
-The intended next execution-planning target is tentatively:
-
-**Issue #13 — Close Gate-0 Residual Synthetic Certification Blockers**
-
-This continuation should touch only the dependency cones required to close R1/R2/R3, preserve current green behavior where possible, and finish with fresh whole-branch certification.
-
-The first multi-controller Pilot 1 begins only after Gate-0 synthetic implementation receives a fresh COMPLETE certification.
+The remaining failure is therefore a narrower launcher evidence/certification problem, not a reopening of the full R1/R2/R3 architecture.
 
 ---
 
-## 5. Current Authorization Boundary
+## 4. Remaining CERT-B Blockers
 
-Existing authorization remains narrow and does not automatically authorize:
+### G0-B1 — durable launcher mutation-test matrix incomplete
+
+The implementation rejects direct launcher drift probes, but durable repository tests do not yet cover the complete Amendment-1 matrix for:
+
+- meaningful bwrap security/control flag drift;
+- mount mode drift;
+- mount order drift;
+- environment-binding drift;
+- interpreter invocation drift;
+- CLI argument-shape drift;
+- config-bound digest mismatch.
+
+Manual/direct probes do not substitute for the required durable RED -> GREEN regression evidence.
+
+### G0-B2 — explicit exec-seam identity regression missing
+
+Production code validates `final_argv` and immediately passes that value to `os.execv`, but no injectable/observable regression proves that the exact validated final argv reaches the exec boundary.
+
+### G0-B3 — explicit final observed-digest -> attestation binding missing
+
+The final launch-policy validator derives normalized observed digests and compares them to config, while the launcher attestation separately carries policy digests. The final path still lacks an explicit equality check binding the final observed `argv_digest` / `mount_policy_digest` to the exact attestation fields transported to the child before exec.
+
+These are bounded Amendment-1 certification requirements. They do not require real Linux host execution to become observed.
+
+---
+
+## 5. Current Closeout Semantics
+
+For Issue #13:
+
+- **CERTIFIED_CANDIDATE_SHA:** `ce42cdc8e9137963e8941b4fed0c0a5accfacbd7`
+- **CLOSEOUT_HEAD_SHA:** `fc8320ac0b4bce628627497cf6f9045dfb55fce2`
+- **remote bookkeeping head observed before reconciliation refresh:** `8091dc1710838fd891790482c571f50a86932e05`
+
+GitHub comparison shows the commits after `CERTIFIED_CANDIDATE_SHA` are documentation/evidence-only. Do not relabel those later SHAs as the SHA on which substantive recertification executed.
+
+The task ledger itself intentionally cannot self-attest its own final bookkeeping SHA indefinitely. External remote-ref observation remains the authority for remote durability.
+
+---
+
+## 6. Immediate Next Action
+
+Do **not** start Pilot 1.
+
+Do **not** reopen P0, R2, R3, or T00–T11 wholesale.
+
+The next process step is a compact `superpowers:writing-plans` continuation against the current canonical repository state for a new bounded launcher-evidence certification-closure task.
+
+The next task should be limited to:
+
+1. persist the full Amendment-1 launcher mutation regression matrix with genuine RED -> GREEN evidence;
+2. add an injectable/observable exec seam proving same-final-argv identity;
+3. explicitly compare final observed launcher digests to the exact transported attestation digest fields before exec;
+4. run focused regression plus full Gate-0 deterministic verification;
+5. perform fresh certification sufficient to establish COMPLETE or NEEDS_WORK under a newly authorized bounded remediation budget.
+
+Because Issue #13 already consumed its one permitted whole-branch remediation generation, this must be a **new bounded task/Goal**, not an unrecorded second Issue #13 remediation loop.
+
+A tracker/Goal number is not yet authoritative. If the existing numbering convention is continued, this may become a tentative Issue #14.
+
+Detailed reconciliation history is recorded on `planning/superpowers-orchestration-v2` at:
+
+`docs/audits/2026-09-12-post-issue13-terminal-reconciliation.md`
+
+---
+
+## 7. Current Authorization Boundary
+
+The completed Issue #13 authorization does not automatically authorize another implementation task.
+
+Still not authorized merely by current state:
 
 - real archive/media execution;
 - model downloads;
 - provider/cloud calls;
-- external network egress;
+- external product/runtime network egress;
 - production Google Drive materialization;
 - Gate 1–3 execution;
+- Pilot 1;
 - real-media editing/render/export;
-- production promotion.
+- production promotion;
+- destructive cleanup.
 
-No spare agent/controller capacity creates authorization.
-
----
-
-## 6. Current Orchestration Planning State
-
-The preferred planning lineage is maintained on:
-
-`planning/superpowers-orchestration-v2`
-
-Post-Issue-12 reconciliation document:
-
-`docs/audits/2026-09-12-post-issue12-terminal-reconciliation.md`
-
-At the time of the reconciliation, the architecture remained intact with two evidence-discipline refinements:
-
-1. a packet is READY only when its exact dependency evidence/candidate/receipt binding is materialized;
-2. closeout semantics distinguish `CERTIFIED_CANDIDATE_SHA`, later `CLOSEOUT_HEAD_SHA`, and external `REMOTE_DURABILITY` observation.
-
-See `02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` for the condensed architecture direction.
+A new implementation continuation requires an explicit current Goal/authorization.
 
 ---
 
-## 7. Current Closeout Semantics
+## 8. Current Orchestration Architecture
 
-Future runs/controllers must distinguish:
+No topology change is required by Issue #13.
 
-- **CERTIFIED_CANDIDATE_SHA** — exact content state on which substantive tests/certification ran;
-- **CLOSEOUT_HEAD_SHA** — later branch head after receipt/ledger bookkeeping, if any;
-- **REMOTE_DURABILITY** — externally observed remote-ref durability/synchronization state.
+The current-best architecture remains:
 
-A closeout commit cannot self-attest its own final SHA from within itself.
+- rolling frontier inside controllers;
+- immutable dependency/candidate bindings;
+- TDD/DAG-aware READY semantics;
+- exclusive writer ownership;
+- durable Git-backed ledgers/receipts;
+- two-controller Pilot 1 only after Gate-0 synthetic COMPLETE;
+- deferred Portfolio integration for the first pilot;
+- measured later expansion toward 3–4 controllers if evidence justifies it.
 
-Documentation-only commits after certification may inherit prior substantive certification only after an independent diff check confirms no code/behavior change.
-
----
-
-## 8. Next Planning Sequence
-
-Current intended sequence:
-
-`Issue #12 NEEDS_WORK`
-→ `write exact residual-closure plan under Superpowers writing-plans`
-→ `user approval / exact execution authorization if required`
-→ `execute narrow G0-R1/R2/R3 closure`
-→ `fresh whole-branch certification`
-→ `Gate-0 synthetic COMPLETE`
-→ `reconcile orchestration design if needed`
-→ `Pilot-1 activation plan`
-→ `bootstrap/freeze/backup`
-→ `concurrency characterization`
-→ `exact task packets + authorization matrix`
-→ `two-controller Pilot 1`
-→ `measured disposition`
-→ `possible 3–4 controller expansion`
+`docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` remains current at the architectural level.
 
 ---
 
@@ -160,7 +187,7 @@ Still `NOT_OBSERVED` or not experimentally established:
 
 - actual required Linux bwrap/Python host-boundary execution;
 - real Gate-0 archive/corpus outcome;
-- real local semantic-model feasibility;
+- real local semantic-model feasibility/inference;
 - provider/cloud behavior;
 - archive-scale performance;
 - one-controller vs two-controller speedup;
@@ -183,6 +210,7 @@ A fresh agent should:
 2. read this file;
 3. read `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`;
 4. read `docs/project/STATE_MAINTENANCE_PROTOCOL.md`;
-5. then verify mutable/current claims against GitHub/repository state before acting.
+5. inspect the Issue #13 run evidence and the post-Issue-13 reconciliation when relevant;
+6. then verify mutable/current claims against GitHub/repository state before acting.
 
 ChatGPT Project-uploaded files are bootstrap/orientation copies only and are not expected to be manually kept current.
