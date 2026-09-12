@@ -7,11 +7,18 @@ run media, models, providers, or the Gate-0 pipeline against a real archive.
 import json
 from pathlib import Path
 
+import pytest
+
 from gate0.contracts.validator import ARTIFACT_FILENAMES
 
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "tests" / "gate0" / "fixtures"
+
+
+def _assert_no_forbidden_policy_paths(root: Path) -> None:
+    forbidden = sorted(path for path in root.rglob("policy.json") if path.is_file())
+    assert not forbidden, f"policy.json is forbidden under acceptance root: {forbidden}"
 
 
 def test_fixture_catalog_is_exact_and_covers_six_v11_roles():
@@ -81,3 +88,20 @@ def test_acceptance_receipt_preserves_unobserved_runtime_boundaries():
     assert "NOT_OBSERVED" in text
     assert "real" in text.lower() and "model" in text.lower()
     assert "13" in text
+
+
+def test_policy_json_is_rejected_under_a_synthetic_run_output_root(tmp_path):
+    run_root = tmp_path / "outputs" / "synthetic-run"
+    run_root.mkdir(parents=True)
+    (run_root / "policy.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(AssertionError, match="policy.json"):
+        _assert_no_forbidden_policy_paths(run_root)
+
+
+def test_second_policy_control_file_is_rejected(tmp_path):
+    control_root = tmp_path / "config" / "gate0"
+    control_root.mkdir(parents=True)
+    (control_root / "default.json").write_text("{}", encoding="utf-8")
+    (control_root / "policy.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(AssertionError, match="policy.json"):
+        _assert_no_forbidden_policy_paths(tmp_path)

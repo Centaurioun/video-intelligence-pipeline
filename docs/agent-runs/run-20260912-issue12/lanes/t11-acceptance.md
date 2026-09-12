@@ -66,3 +66,23 @@ runtime artifact was added.
 Status: DONE. The lane is ready for main-agent review/integration. The main
 agent must rerun whole-branch certification, workspace verification, push, and
 the pushed-state verifier before making the final completion claim.
+
+## Fix round 1
+
+Added two temporary-root acceptance tests covering the previously implicit
+policy-path boundary:
+
+- a `policy.json` placed below a synthetic run output root is rejected;
+- a second `config/gate0/policy.json` control file alongside `default.json` is
+  rejected.
+
+TDD evidence:
+
+```text
+RED: 4 passed, 2 failed (undefined acceptance rejection predicate)
+GREEN: 6 passed
+REGRESSION: 136 passed (`tests/gate0`)
+```
+
+The rejection predicate is test-only; no verifier or production behavior was
+changed. No unrelated paths were modified.
