@@ -4,8 +4,7 @@ Date: 2026-09-12. Review basis: repository HEAD
 `803628d4f3ebf4ce89a2b2828c494a211314e019`; issue #3; report §§57–60;
 `docs/audits/PRE_ASTRA_EVIDENCE_SYNTHESIS.md` §§5,13–16;
 `docs/research/pre-astra/cross-critiques/05-poc-gates.md`;
-`docs/research/pre-asra/cross-critiques/06-global-consistency.md` (path correction:
-`docs/research/pre-astra/cross-critiques/06-global-consistency.md`);
+`docs/research/pre-astra/cross-critiques/06-global-consistency.md`;
 `docs/research/pre-astra/12-adversarial-critic.md`, simplest PoC section.
 This memo records proposed architecture decisions, not benchmark results.
 Corpus, hardware feasibility, annotation agreement, quality and cost are
@@ -96,14 +95,16 @@ at most one primary hit, irrespective of how many copies appear.
 
 **REVERSIBLE experiment profile:** fixed 4-second, non-overlapping half-open
 technical windows from each selected stream's presentation origin; retain the
-final short window. Sample at window start + 0.25 + 0.5k seconds within bounds
-(2 FPS), selecting the first decoded presentation frame at or after each target
-inside the window, deduplicating repeated selected frames. If a tail contains
-no target, use its first decoded frame. Record actual source PTS/time base,
-stream, frame identity and missing samples; never substitute frame/FPS math.
-Non-monotonic/ambiguous timeline mapping is an explicit unsupported source
-failure. Fixed bounds are technical windows, not semantic event boundaries or
-edit-ready cuts. Zero-sample windows fail coverage rather than vanish.
+final short window. For the declared 2 FPS profile, sample at `0.0, 0.5, 1.0,
+...` seconds from the window start while targets remain inside the half-open
+window, selecting the first decoded presentation frame at or after each target,
+deduplicating repeated selected frames. If a tail contains no scheduled target,
+use its first decoded frame and record that fallback explicitly. Record actual
+source PTS/time base, stream, frame identity and missing samples; never
+substitute frame/FPS math. Non-monotonic/ambiguous timeline mapping is an
+explicit unsupported source failure. Fixed bounds are technical windows, not
+semantic event boundaries or edit-ready cuts. Zero-sample windows fail coverage
+rather than vanish.
 
 Baseline: token-set Jaccard similarity between unchanged query and original
 basename plus preexisting immediate parent-directory name. Unicode casefold,
@@ -111,8 +112,11 @@ split on non-letter/non-digit, no stemmer/stopword list; empty union scores 0.
 No annotation-derived filenames, titles, transcripts or descriptions. Every
 window of a revision receives its metadata score. Return all eligible windows
 ordered by decreasing score, then revision identity and window ordinal. Log
-all-zero queries and tie occupancy. This is an explicitly weak existing
-metadata floor; beating it does not demonstrate superiority to strong search.
+all-zero queries and tie occupancy. This is an explicitly weak transparent
+metadata floor. Because it does not model a human editor's manual scrubbing
+inside a selected source, beating it does **not** establish time savings versus
+manual search or superiority to a strong production search baseline; those are
+later benchmark questions.
 
 Semantic arm: one offline text-image embedding model; encode sampled frames,
 L2-normalize each frame vector, average within the window and normalize again;
@@ -150,15 +154,17 @@ no calibrated abstention claim or confidence percentage; forcing a threshold
 would introduce another tuning hypothesis. Later production search needs its
 own no-answer decision evaluation.
 
-**DEFERRED_TO_GATE:** provisional diagnostic PASS requires semantic Hit@10 at
-least 20/24 and paired improvement at least 5/24 over baseline, at least 3/6
-hits in each positive family, with all validity/safety/coverage/repeatability
-conditions satisfied. These integers operationalize approximately 0.80 success
-and 0.20 uplift without claiming power or production SLA. Report uncertainty
-and individual query results; correlated queries make population confidence
-claims unjustified. If baseline exceeds 19/24, the uplift condition cannot be
-met: retain the predeclared FAIL/no demonstrated need, never relax it after
-inspection. A later independent corpus can test a different hypothesis.
+**REVERSIBLE ACROSS PROTOCOL VERSIONS, FROZEN WITHIN A RUN:** provisional
+diagnostic PASS requires semantic Hit@10 at least 20/24 and paired improvement
+at least 5/24 over the declared metadata floor, at least 3/6 hits in each
+positive family, with all validity/safety/coverage/repeatability conditions
+satisfied. These integers operationalize approximately 0.80 success and 0.20
+uplift without claiming power, production SLA, or human-productivity effect.
+Report uncertainty and individual query results; correlated queries make
+population confidence claims unjustified. If baseline exceeds 19/24, the uplift
+condition cannot be met: retain the predeclared FAIL/no demonstrated need, never
+relax it after inspection. A later independent corpus can test a different
+hypothesis.
 
 ## Runtime, repeatability, failures and exact artifacts
 
