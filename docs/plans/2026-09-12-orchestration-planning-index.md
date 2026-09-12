@@ -4,7 +4,7 @@
 **Current preferred branch:** `planning/superpowers-orchestration-v2`  
 **Repository-backed living handoff:** canonical `main` under `docs/project/`; Project-uploaded files are bootstrap/orientation only.  
 **Current canonical planning-read anchor:** `main@b8a05cc2fce21a4c7c48d68d54f1deff0c341c75`.  
-**Execution status:** no Issue #13 execution Goal has been issued; no multi-controller Pilot 1 execution is authorized. Pilot 1 is explicitly blocked until Gate-0 receives a fresh synthetic COMPLETE certification.
+**Execution status:** Issue #13 residual-closure plan is approved and an exact Codex execution Goal has been prepared, but the Goal is **not activated/executed**. No multi-controller Pilot 1 execution is authorized. Pilot 1 remains explicitly blocked until Gate-0 receives a fresh synthetic COMPLETE certification and independent reconciliation.
 
 This index preserves orchestration planning history. For **current project state**, always read canonical `main` first:
 
@@ -46,35 +46,55 @@ The architecture north star remains:
 
 ---
 
-## B. Current immediate planning artifact — Issue #13 residual closure
+## B. Approved immediate plan — Issue #13 residual closure
 
 The user chose to close the three known Gate-0 residual blockers **before** Pilot 1 so the first multi-controller experiment measures orchestration rather than known implementation remediation.
 
-Supporting repository/code audit:
+Supporting repository/code audit remains preserved unchanged:
 
 - `docs/audits/2026-09-12-issue13-residual-closure-planning-audit.md`
 
-Exact `superpowers:writing-plans` artifact:
+Base `superpowers:writing-plans` artifact remains preserved as planning history:
 
 - `docs/superpowers/plans/2026-09-12-gate0-residual-synthetic-certification-closure.md`
+- base-plan blob SHA: `7db42f3cad4cf48c8ae957641e3769f556d95021`
 
-Current plan status:
+Normative approved evidence-binding amendment:
 
-`DRAFT FOR USER APPROVAL — no implementation authorization; no Codex execution Goal yet.`
+- `docs/superpowers/plans/2026-09-12-gate0-residual-closure-amendment-1-launcher-evidence-binding.md`
+- amendment blob SHA: `0e8db8d78aaaa05f1843753ee893a42032c7a921`
+- approved plan-set commit: `43b88062056a9f4df3d7b12103e7c37b34ac219c`
 
-The plan closes only:
+Current plan state:
 
-- `G0-R1` — launcher/process-boundary attestation production, propagation, persistence, and run-manifest binding;
+`ISSUE13_RESIDUAL_CLOSURE_PLAN_APPROVED_FOR_GOAL_PREPARATION`
+
+The amendment accepts these exact normalized launcher-policy digests:
+
+```text
+argv_digest = 5034e67ec47676b9dcb85dfa9595cc91a2687a1bdea0f8a4d776f77a80e0fa8e
+mount_policy_digest = 63640c6d0ca8685a3ddbcb059e493db50f90fa4da1f686756f98008b28bbd739
+```
+
+and tightens evidence binding so they must be computed from the normalized **actual final argv / actual derived mount sequence** that is validated and then executed, not returned as free-floating accepted constants.
+
+Only these run-specific values may be normalized:
+
+`REPO_ROOT`, `INPUT_ROOT`, `OUTPUT_ROOT`, `RUN_DIR`, `RUN_ID`, `STAGE`, `ATTESTATION_JSON`.
+
+The amendment adds mandatory RED drift tests for meaningful bwrap flags, mount mode/order, environment binding, interpreter invocation, CLI argument shape, config-digest mismatch, and same-final-argv exec binding.
+
+No new architecture mechanism, result artifact, Gate, dependency, or serialization barrier was added.
+
+The plan still closes only:
+
+- `G0-R1` — launcher/process-boundary attestation production, propagation, persistence, actual-command evidence binding, and run-manifest binding;
 - `G0-R2` — durable CLI predecessor/state-order enforcement;
 - `G0-R3` — semantic cross-artifact/dependency verifier closure.
 
-The plan found shared contract corrections directly inside those dependency cones and therefore serializes one small contract-freeze packet before parallel residual writers.
-
-One explicit contract interpretation still requires user approval before an execution Goal is issued: the canonical preimage semantics for config-bound `argv_digest` / `mount_policy_digest`. The plan proposes deterministic logical launcher/mount-policy templates and records their exact expected SHA-256 values.
-
 ---
 
-## C. Issue #13 intended execution topology after approval
+## C. Issue #13 intended execution topology after activation
 
 ```text
 fresh main
@@ -101,9 +121,31 @@ fresh main
 
 R1/R2/R3 are parallel only after the exact shared schema/interface freeze. `src/gate0/cli.py` is intentionally reserved for the later serialized integration packet because it consumes both R1 and R2.
 
+Amendment 1 remains inside the existing R1 write cone and does not alter this DAG.
+
 ---
 
-## D. Current empirical/authorization boundaries
+## D. Prepared Codex execution Goal
+
+Exact prepared Goal:
+
+- `docs/goals/issue-13-close-gate0-residual-synthetic-certification-blockers-goal.md`
+
+Goal preparation commit:
+
+`93abfa3aa3fa035e556fd1654f032168bb9205d0`
+
+Status:
+
+`PREPARED — DO NOT EXECUTE UNTIL THE USER EXPLICITLY ACTIVATES THIS GOAL`
+
+The Goal binds execution to the approved plan-set commit/blob SHAs rather than to a floating planning branch interpretation.
+
+A GitHub tracker Issue #13 is not assumed to exist. The prepared Goal does not itself create or execute one.
+
+---
+
+## E. Current empirical/authorization boundaries
 
 Do not manufacture or infer:
 
@@ -122,7 +164,7 @@ Issue #13 may close the synthetic/static R1 implementation/evidence-binding gap 
 
 ---
 
-## E. Durable state ownership
+## F. Durable state ownership
 
 Current repository protocol controls:
 
@@ -135,7 +177,7 @@ Current repository protocol controls:
 
 ---
 
-## F. Supporting protocols and history
+## G. Supporting protocols and history
 
 Current supporting planning set remains:
 
@@ -153,17 +195,27 @@ Historical refinement lineage remains preserved under `docs/audits/` and older `
 
 ---
 
-## G. Next meaningful event
+## H. Next meaningful event
 
-The next event is **user review of the exact Issue #13 residual-closure plan**, specifically including its launcher-digest normalization rule.
+The next meaningful event is **explicit user activation of the prepared Issue #13 Codex execution Goal**.
 
-If approved:
+Until that happens:
 
-1. create a separate exact Codex execution Goal for Issue #13 from fresh canonical main evidence;
-2. do not start Pilot 1;
-3. execute only the bounded residual synthetic closure under the plan;
-4. obtain fresh whole-branch COMPLETE/NEEDS_WORK certification;
-5. after terminal execution, independently reconcile repository evidence and update canonical `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` as required by `STATE_MAINTENANCE_PROTOCOL.md`;
-6. only a reconciled fresh COMPLETE result permits returning to Pilot-1 activation planning.
+- do not implement R1/R2/R3;
+- do not create execution worktrees/lanes;
+- do not mutate canonical implementation code;
+- do not start Pilot 1;
+- do not infer Gate 1–3 authorization.
 
-No planning document by itself authorizes real media/archive execution, model downloads, provider/cloud calls, Gate 1–3 outcomes, destructive actions, or Pilot 1.
+When explicitly activated, the execution agent must:
+
+1. freshly synchronize canonical `main` and verify plan applicability;
+2. bind the exact approved plan-set commit/blob SHAs;
+3. create the task-local run ledger;
+4. execute P0 -> parallel R1/R2/R3 -> I1 -> deterministic verification -> three-lane certification exactly as governed;
+5. permit at most one bounded whole-branch remediation/recertification generation;
+6. return COMPLETE or NEEDS_WORK with separate `CERTIFIED_CANDIDATE_SHA`, `CLOSEOUT_HEAD_SHA`, and `REMOTE_DURABILITY` evidence;
+7. leave global handoff updates to the later independent reconciliation agent;
+8. keep Pilot 1 blocked until that reconciliation verifies fresh COMPLETE synthetic certification.
+
+No planning document or prepared Goal by itself authorizes real media/archive execution, model downloads, provider/cloud calls, Gate 1–3 outcomes, destructive actions, or Pilot 1.
