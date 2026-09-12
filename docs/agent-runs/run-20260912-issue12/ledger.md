@@ -64,4 +64,7 @@
 - T09 lane: INTEGRATED; canonical commits `faf4101`, `a37516e`, `3fae85c`.
 - T09 review evidence: two bounded remediation rounds fixed retry identity, lifecycle uniqueness, rollback fields/transitions, and tombstone provenance; final rereview PASS.
 - T09: complete (focused 10 passed, full suite 120 passed).
+- T10 lane: INTEGRATED; canonical commits `85c60a5`, `dfa6779`, `2db3b85`.
+- T10 review evidence: two bounded remediation rounds fixed immutable repeat attempts, evidence-based verifier, and dual-mode replay; final rereview parks partial comparison-map exit handling.
+- T10: integrated with parked blocker; focused 10 passed, full suite 130 passed, combined verifier flags passed.
 - T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
