@@ -48,3 +48,51 @@ def test_executable_verifier_wires_schema_and_count_checks():
     result = subprocess.run([sys.executable, str(ROOT / "scripts/verify-gate0.py"), "--schemas", "--foreign-keys", "--artifact-count=13"], cwd=ROOT, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr + result.stdout
     assert "artifact_count=13" in result.stdout
+
+def test_run_manifest_schema_resolves_sandbox_and_requires_residual_state_surface():
+    schema = json.loads((SCHEMA_ROOT / "run_manifest.json").read_text())
+    expected = {
+        "schema_version", "run_id", "gate_owner_id", "source_revision_ids",
+        "config_digest", "dependency_lock_digest", "policy_decision_ids",
+        "thresholds", "runtime", "sandbox", "invocations", "blinding",
+        "stage_transitions", "attempts", "artifact_envelopes",
+        "representations", "repeat_comparisons", "status",
+    }
+    assert set(schema["required"]) == expected
+    assert schema["properties"]["sandbox"] == {"$ref": "#/$defs/sandbox"}
+    sandbox = schema["$defs"]["sandbox"]
+    assert sandbox["type"] == "object"
+    assert sandbox["additionalProperties"] is False
+    assert set(sandbox["required"]) == {
+        "bwrap_path", "bwrap_version", "bwrap_digest", "interpreter_path",
+        "interpreter_version", "interpreter_digest", "read_only_mounts",
+        "writable_mounts", "clearenv", "net_unshared", "argv_digest",
+        "mount_policy_digest", "child_network_sentinel",
+    }
+
+def test_run_and_stage_status_namespaces_are_distinct():
+    schema = json.loads((SCHEMA_ROOT / "run_manifest.json").read_text())
+    assert "REPORTED" not in schema["$defs"]["stage_status"]["enum"]
+    assert "REPORTED" in schema["$defs"]["run_status"]["enum"]
+    assert schema["properties"]["status"] == {"$ref": "#/$defs/run_status"}
+    assert schema["$defs"]["attempt"]["properties"]["stage_status"] == {"$ref": "#/$defs/stage_status"}
+    assert schema["$defs"]["transition"]["properties"]["from_status"] == {"$ref": "#/$defs/stage_status"}
+    assert schema["$defs"]["transition"]["properties"]["to_status"] == {"$ref": "#/$defs/stage_status"}
+
+def test_runtime_ledger_egress_blocked_schema_carries_zero_byte_sentinel_evidence():
+    schema = json.loads((SCHEMA_ROOT / "runtime_and_failure_ledger.json").read_text())
+    event = schema["$defs"]["event"]
+    assert {"policy_decision_id", "tool_identity", "destination", "protocol",
+            "attempted_bytes", "transmitted_bytes", "payload"} <= set(event["properties"])
+    assert event["properties"]["protocol"]["enum"] == ["DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"]
+    conditional = next(item for item in event["allOf"] if "if" in item)
+    assert conditional["if"]["properties"]["event_type"]["const"] == "EGRESS_BLOCKED"
+    required = set(conditional["then"]["required"])
+    assert {"policy_decision_id", "tool_identity", "destination", "protocol",
+            "attempted_bytes", "transmitted_bytes", "payload"} <= required
+    assert conditional["then"]["properties"]["transmitted_bytes"] == {"const": 0}
+    assert conditional["then"]["properties"]["payload"] == {"type": "null"}
+
+def test_runtime_ledger_membership_is_artifact_id_set():
+    schema = json.loads((SCHEMA_ROOT / "runtime_and_failure_ledger.json").read_text())
+    assert schema["$defs"]["event"]["properties"]["affected_refs"]["items"] == {"$ref": "#/$defs/id"}
