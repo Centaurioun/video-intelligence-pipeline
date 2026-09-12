@@ -3,174 +3,151 @@
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/Codex sessions  
 **Update ownership:** independent post-run reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-13  
-**Current reconciliation anchor:** remote `main@18111476765da791573313006248170a638e5083` before reconciliation documentation refreshes  
-**Detailed reconciliation:** `docs/audits/2026-09-13-post-issue14-terminal-reconciliation.md`  
+**Current reconciliation anchor:** canonical `main@57fc65311d2cdf96a1f4b78b9a97c52d31a0c752` remained unchanged during Pilot 1; Pilot evidence branch observed through `f545d24c7cd5271319383cb2c255caaf854e3bad` before reconciliation documentation refreshes  
+**Detailed reconciliation:** `docs/audits/2026-09-13-post-pilot1-terminal-reconciliation.md`  
 **Technical authority:** current verified repository evidence and explicit user authorization override this summary
 
 ---
 
 ## 1. Current Project State
 
-Gate-0 T00–T11 local/synthetic implementation has completed the bounded Issue #14 launcher-evidence continuation.
-
-Terminal substantive disposition:
+Gate-0 T00–T11 local/synthetic implementation remains:
 
 `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_COMPLETE`
 
-Gate-0 implementation maturity is now:
+Gate-0 implementation maturity remains:
 
 `M3_SYNTHETIC_READY`
 
-This is a synthetic implementation maturity statement only. The real Gate-0 diagnostic-retrieval experiment has not yet been run, so `M4_OUTCOME_GATED_READY` and `M5_GATE_EVIDENCE_COMPLETE` are not established.
+This is synthetic implementation readiness only. Real Gate-0 archive/corpus outcome evidence, model feasibility, provider behavior, archive-scale performance, and real process-boundary behavior are not established.
 
-The previous synthetic-certification prerequisite for Pilot 1 is cleared by independent reconciliation. Pilot 1 execution remains **not authorized** until the user separately activates the next orchestration step.
+The first bounded two-controller orchestration experiment (Pilot 1 / Issue #15) has now terminated with:
 
----
+`PILOT_1_NEEDS_WORK`
 
-## 2. Issue #14 Evidence State
+Measured topology disposition:
 
-### Independently MEASURED from GitHub during reconciliation
+`KEEP_2_CONTROLLERS`
 
-- remote canonical `main` resolved to `18111476765da791573313006248170a638e5083` before reconciliation documentation refreshes;
-- Issue #14 durable run evidence exists under `docs/agent-runs/run-20260913-issue14-launcher-evidence/`;
-- `CERTIFIED_CANDIDATE_SHA = e9a51b955900e8a2d0bc4bd9d28c95cadda8a45b`;
-- `CLOSEOUT_HEAD_SHA = 18111476765da791573313006248170a638e5083`;
-- the candidate delta from start base `d1db45ceb300d227793e2e901a0eb98660221bde` is limited to the Issue #14 ledger, `src/gate0/launcher_attestation.py`, and `tests/gate0/unit/test_launcher_attestation.py`;
-- the candidate directly implements B2/B3 and persists the B1 mutation-test matrix;
-- CERT-A, CERT-B, and CERT-C memos exist and all review the exact candidate SHA;
-- post-candidate commits through closeout add only certification/evidence documentation;
-- remote durability is independently observed at `main@18111476765da791573313006248170a638e5083` before this reconciliation refresh.
-
-### MATCHED to committed Issue #14 run/certification evidence
-
-Committed evidence records:
-
-- starting Gate-0 regression: `168 passed`;
-- focused launcher/config/preflight regression: `32 passed`;
-- full Gate-0 regression: `179 passed`;
-- synthetic verifier: PASS;
-- semantic candidate closure: PASS with exact artifact count `13`;
-- `py_compile`: PASS;
-- `git diff --check`: PASS;
-- workspace verification: PASS;
-- pushed-state verification: PASS;
-- CERT-A: PASS;
-- CERT-B: PASS;
-- CERT-C: PASS;
-- no remediation generation was required;
-- final substantive verdict: `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_COMPLETE`.
-
-These command results were not re-executed by this GitHub-only reconciliation and therefore remain MATCHED rather than newly MEASURED here.
+Do **not** expand to three controllers yet.
 
 ---
 
-## 3. What Issue #14 Closed
+## 2. Pilot 1 Terminal Evidence
 
-### G0-B1 — durable launcher mutation coverage — CLOSED
+### Independently verified from GitHub
 
-Eight durable Amendment-1 mutation tests cover:
+- canonical `main` stayed at `57fc65311d2cdf96a1f4b78b9a97c52d31a0c752` during Pilot 1;
+- remote Pilot branch exists at `pilot-1/issue15-20260913@f545d24c7cd5271319383cb2c255caaf854e3bad`;
+- durable run evidence exists under `docs/portfolio-runs/run-20260913-issue15-pilot1/` on that branch;
+- `PILOT_BASE_SHA = 57fc65311d2cdf96a1f4b78b9a97c52d31a0c752`;
+- Controller A candidate: `f772fc41cdeb4ec19ff2a46a0f2362d31b7172e3`, receipt binding `228a21746e4b2bf0709c3f27fa916642f7def3ea`;
+- Controller B candidate: `94114153d88660e7054cf750ee30090cc3b66397`, receipt binding `1efcf1b0a3f18d7093484c4ffc517e68abd8589b`;
+- fresh recertification target: `da0eaa57e453a953bfdc2353288b1f032f875ba6`;
+- fresh recertifier A: PASS;
+- fresh recertifier B: NEEDS_WORK;
+- fresh recertifier C: PASS within its assigned scope;
+- `CERTIFIED_CANDIDATE_SHA`: not established;
+- terminal disposition commit / `CLOSEOUT_HEAD_SHA`: `324d4464bf06263a3648c52962690caedabadfe6`;
+- later Pilot bookkeeping/remote head: `f545d24c7cd5271319383cb2c255caaf854e3bad`.
 
-- meaningful bwrap security/control flag drift;
-- mount mode drift;
-- mount order drift;
-- environment-binding drift;
-- interpreter invocation drift;
-- CLI argument-shape drift;
-- config-bound `argv_digest` drift;
-- config-bound `mount_policy_digest` drift.
+Do not relabel the recertification target or later bookkeeping SHA as a certified candidate.
 
-These were honestly recorded as baseline-GREEN characterization/regression evidence because the existing validator was already fail-closed.
+### MATCHED to committed Pilot evidence
 
-### G0-B2 — exact validated argv reaches exec boundary — CLOSED
+Committed Pilot evidence records:
 
-An injectable exec seam proves the argv delivered to `execv` equals the last successfully validated final argv.
+- single-controller comparator: 3 useful children;
+- two-controller characterization: 6 useful children;
+- corrected threaded rerun: approximately `0.025204 s` for 3 children and `0.025227 s` for 6 children, with overlap observed in the separate threaded experiment;
+- ready frontier: 1 vs 2;
+- integration backlog high-water: 0 vs 1;
+- injected recovery latency: `0.012534 s`;
+- zero remaining stale-base conflicts after remediation;
+- zero semantic conflicts;
+- zero rejected/parked candidates;
+- one of one permitted Issue #15 remediation generations consumed.
 
-### G0-B3 — explicit final observed-digest -> attestation/config binding — CLOSED
-
-The final launch path explicitly requires:
-
-`final observed argv digest == transported attestation argv_digest == config-bound argv_digest`
-
-and
-
-`final observed mount-policy digest == transported attestation mount_policy_digest == config-bound mount_policy_digest`
-
-before exec.
-
-No evidence requires reopening P0, R2, R3, schemas, ordered-stage enforcement, or semantic closure.
+These measurements were not re-executed by this GitHub-only reconciliation and therefore remain `MATCHED`, not newly `MEASURED` here.
 
 ---
 
-## 4. Current Closeout Semantics
+## 3. Remaining Pilot-1 Blocker
 
-For Issue #14:
+### P1-B1 — committed concurrency fixture is not reproducible
 
-- **CERTIFIED_CANDIDATE_SHA:** `e9a51b955900e8a2d0bc4bd9d28c95cadda8a45b`
-- **CLOSEOUT_HEAD_SHA:** `18111476765da791573313006248170a638e5083`
-- **REMOTE_DURABILITY:** GitHub independently observed remote `main@18111476765da791573313006248170a638e5083` before reconciliation documentation refreshes.
+Fresh recertifier B verified that the corrected identity, shared-contract bindings, Controller A/B path ownership, deterministic integration, stale-base handling, and static hygiene are acceptable.
 
-Substantive certification executed on the certified candidate SHA. Later closeout commits are evidence/documentation state and must not be relabeled as the substantive certification SHA.
+The remaining blocker is narrower:
+
+- `controllers/B/synthetic_characterization.py --mode two` remains sequential;
+- the corrected overlap result was produced by a separate threaded/barrier experiment recorded in remediation evidence;
+- therefore the claimed corrected concurrent measurement is not reproducible directly from the committed immutable artifact.
+
+The accepted resolution space is bounded: either commit a deterministic synchronized fixture and rerun/record the required measurement, or withdraw the corrected concurrency/topology claim. Because Issue #15 exhausted its remediation budget, any further correction requires a **new bounded Goal**.
+
+Do not reopen the full Pilot-1 architecture, Gate-0 implementation, or Controller A cone without direct evidence that broader replay is required.
+
+---
+
+## 4. Topology Disposition
+
+Current evidence supports:
+
+`KEEP_2_CONTROLLERS`
+
+It does **not** support:
+
+`EXPAND_TO_3_CONTROLLERS`
+
+The two-controller result is promising but not yet certifiable as a reproducible orchestration measurement because of P1-B1. Four-controller expansion is not in scope.
+
+`docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` remains current at the architectural level; no topology redesign is required by this terminal result.
 
 ---
 
 ## 5. Immediate Next Action
 
-Do **not** start Pilot 1 merely because Gate-0 reached `M3_SYNTHETIC_READY`.
+Do not start a three-controller experiment.
 
-The next process step, when the user requests continuation, is the already-anticipated **Pilot-1 activation planning step** based on the approved architecture in `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`.
+Do not perform an unrecorded second Issue #15 remediation generation.
 
-No new architecture brainstorming is required unless fresh repository evidence exposes a genuine architectural ambiguity. Pilot-1 execution itself requires separate explicit current authorization.
+The next process step is a compact `superpowers:writing-plans` continuation against fresh repository state for a **new bounded Pilot-1 reproducibility-closure task**.
 
-The intended sequence remains:
+That planning task should determine the minimum safe continuation needed to:
 
-`M3 synthetic readiness`
-→ `Pilot-1 activation plan`
-→ `bootstrap/freeze/backup`
-→ `concurrency characterization`
-→ `exact packets + authorization matrix`
-→ `two-controller Pilot 1`
-→ `measured disposition`
-→ `possible 3–4 controller expansion`
+1. make the Controller B two-controller concurrency characterization reproducible from a committed executable fixture;
+2. preserve deterministic task accounting and recovery evidence;
+3. rerun only the measurement/evidence surfaces actually invalidated by the fixture correction;
+4. run fresh certification sufficient to establish a terminal Pilot-1 COMPLETE or NEEDS_WORK disposition;
+5. retain exactly two controllers unless later measured evidence separately justifies expansion.
+
+The new plan should not assume that the entire Pilot must be replayed. If a broader replay is technically necessary, it must state why from dependency/evidence analysis.
+
+A new execution continuation requires explicit current user authorization after the plan/Goal is prepared.
 
 ---
 
 ## 6. Current Authorization Boundary
 
-Issue #14 and this reconciliation do **not** authorize:
+Current state does not authorize:
 
-- real archive/media execution;
+- real/protected archive/media execution;
 - model downloads;
 - provider/cloud calls;
 - external product/runtime network egress;
-- production Google Drive materialization;
 - Gate 1–3 execution;
-- Pilot 1 execution;
 - real-media editing/render/export;
 - production promotion;
-- destructive cleanup.
+- destructive cleanup;
+- three- or four-controller expansion;
+- canonical-main integration of the Pilot branch.
+
+The next bounded continuation is planning-only until separately activated.
 
 ---
 
-## 7. Current Orchestration Architecture
-
-No topology change is required by Issue #14.
-
-The current-best architecture remains:
-
-- rolling frontier inside controllers;
-- immutable dependency/candidate bindings;
-- TDD/DAG-aware READY semantics;
-- exclusive writer ownership;
-- durable Git-backed ledgers/receipts;
-- exactly two top-level controllers for Pilot 1 unless a later approved plan says otherwise;
-- deferred Portfolio integration for the first pilot;
-- measured later expansion toward 3–4 controllers if evidence justifies it.
-
-`docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` remains current at the architectural level.
-
----
-
-## 8. Important Current Unknowns
+## 7. Important Current Unknowns
 
 Still `NOT_OBSERVED` or not experimentally established:
 
@@ -178,20 +155,17 @@ Still `NOT_OBSERVED` or not experimentally established:
 - real Gate-0 archive/corpus outcome;
 - real local semantic-model feasibility/inference;
 - provider/cloud behavior;
+- heavy local-process contention under representative workloads;
 - archive-scale performance;
-- one-controller vs two-controller speedup;
-- aggregate useful child capacity;
-- local CPU/RAM/IO/FFmpeg safe concurrency envelope;
-- Portfolio Integrator performance;
-- cross-controller contract-change frequency;
-- host-loss recovery requirements;
-- need for a custom rolling-frontier skill.
+- production integration behavior;
+- three-controller accepted-throughput benefit;
+- four-controller accepted-throughput benefit.
 
-Do not infer these from synthetic success.
+Do not infer these from synthetic Pilot evidence.
 
 ---
 
-## 9. Fresh-Session Rule
+## 8. Fresh-Session Rule
 
 A fresh agent should:
 
@@ -201,7 +175,8 @@ A fresh agent should:
 4. read this file;
 5. read `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`;
 6. read `docs/project/STATE_MAINTENANCE_PROTOCOL.md`;
-7. inspect Issue #14 run evidence and `docs/audits/2026-09-13-post-issue14-terminal-reconciliation.md` when relevant;
-8. then verify mutable/current claims against GitHub/repository state before acting.
+7. inspect `docs/audits/2026-09-13-post-pilot1-terminal-reconciliation.md`;
+8. inspect the Pilot-1 disposition and fresh recertifier-B memo on `pilot-1/issue15-20260913` when relevant;
+9. then verify mutable/current claims against GitHub/repository state before acting.
 
-ChatGPT Project-uploaded files are bootstrap/orientation copies only and are not expected to be manually kept current.
+ChatGPT Project-uploaded files remain bootstrap/orientation copies only.
