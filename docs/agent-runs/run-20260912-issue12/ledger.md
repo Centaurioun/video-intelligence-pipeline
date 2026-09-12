@@ -83,3 +83,12 @@
 - Frozen certification base: `d84c5c578a760bc875c18c9dbb86ecb867a564fc`.
 - Single bounded remediation integrated as `bd139d7`; it closed the legal CLI, T08 malformed-evidence, T08 report-binding, and T10 partial-map findings.
 - T04 host process-boundary enforcement remains `NOT_OBSERVED` because `/usr/bin/bwrap` and `/usr/bin/python3.11` are unavailable; no fallback was introduced.
+
+## Whole-branch recertification
+
+- Recertification base: `c5fbb68e257d9ee15312d7bc57d2e104e81da6e1`.
+- SPEC certifier: `NEEDS_WORK`; memo `docs/agent-runs/run-20260912-issue12/lanes/recert-spec.md`, commit `4031da8`. Remaining blockers: ordered stage progression is not enforced against run state; verifier foreign-key/closure checks remain structural; T04 launcher attestation/sentinel is not persisted into `run_manifest.json` and host enforcement is `NOT_OBSERVED`.
+- DETERMINISM/TEST certifier: `NEEDS_WORK`; memo `docs/agent-runs/run-20260912-issue12/lanes/recert-det.md`, commit `73b243f`. Remaining blocker: launcher does not compute/publish `argv_digest`/`mount_policy_digest`, pass process-boundary attestation to the child, or bind it to `run_manifest.json`; actual bwrap/Python execution is `NOT_OBSERVED`.
+- POLICY/SECURITY certifier: `PASS`; memo `docs/agent-runs/run-20260912-issue12/lanes/recert-policy.md`, commit `f2b2a50`. No policy/security blocker found; unavailable real runtime/model/archive facts remain `NOT_OBSERVED`.
+- Final certification disposition: `NEEDS_WORK`; no further remediation generation permitted under the bounded Issue #12 instruction.
+- Recertification lanes are terminal and evidence is integrated on main.
