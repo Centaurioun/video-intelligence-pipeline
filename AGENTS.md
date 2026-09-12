@@ -1,13 +1,15 @@
 # Workspace Guidance
 
-1. Read `docs/INDEX.md` before making architecture or specification decisions.
+1. Read `docs/INDEX.md` before making architecture, specification, or implementation-planning decisions.
    Preserve `Video_Intelligence_Pipeline_Raporu_v1.0.md` as historical design
    evidence; it is not the current approved architecture contract.
 2. Treat `docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md`,
    `docs/architecture/ASTRA_DECISION_REGISTER.md`,
    `docs/architecture/CANONICAL_CONTRACTS.md`, and
    `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md` as the current architecture
-   handoff for Gate-0 specification drafting.
+   handoff; treat `docs/implementation-spec-v1.1.md` and
+   `docs/audits/GATE0_SPEC_NORMALIZATION_REVIEW.md` as the current approved-for-
+   planning Gate-0 implementation specification handoff.
 3. Read `reference-pack/` before `external/`. Inspect full external repositories
    only for a concrete, recorded question.
 4. Use targeted searches and key-file reads; do not recursively ingest or vendor
@@ -39,10 +41,11 @@
     settled facts.
 13. When evidence is absent, write `NOT_OBSERVED` rather than guessing. Current
     public documentation is not runtime validation.
-14. Architecture audit is complete, but implementation is not approved. The next
-    authorized task is a bounded Gate-0 implementation-specification draft. Do
-    not begin production implementation or real-archive execution before that
-    specification is reviewed and approved.
+14. Gate-0 Implementation Specification v1.1 has received explicit user approval
+    for **implementation planning only**. The next authorized task is a bounded
+    `writing-plans` implementation-planning pass. This approval does not authorize
+    production implementation, real-archive execution, model downloads, provider
+    requests, cloud egress, or later gates.
 15. Do not mutate third-party source in `external/`; curated copies belong in
     `reference-pack/<id>/source/` and must retain original path/revision
     provenance.
@@ -50,8 +53,11 @@
     refactor it into Gate 0 or reuse its browser-key/provider coupling.
 17. Gate 0 must remain local-only and minimal: no cloud fallback, ASR, VDF
     execution, vector service, Drive materializer, durable scheduler, custom UI,
-    edit/export/render pipeline, AI QC, MCP/agent orchestration, or full-archive
-    indexing unless the approved contract is explicitly revised in a new gate.
+    edit/export/render pipeline, AI QC, MCP/agent product orchestration, or full-
+    archive indexing unless the approved contract is explicitly revised in a new
+    gate. Repository process orchestration for Codex/subagents is governed
+    separately by `docs/architecture/SUBAGENT_LANE_PROTOCOL.md` and does not
+    authorize product/runtime orchestration.
 18. Verify important claims with actual commands or primary current documentation
     as appropriate. Do not label unobserved state as `VERIFIED`.
 19. Keep the workspace compact enough for limited-duration review. Prefer omission
@@ -67,3 +73,41 @@
     child model and reasoning effort to Luna Medium, do not spawn that subagent;
     record the limitation/blocker instead. A direct user instruction in a later
     task may explicitly override this repository-wide model policy.
+22. For substantial multi-agent work, follow
+    `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`. The main agent is the sole
+    canonical integrator. Every child uses an isolated branch/worktree lane and
+    never writes directly to `main`.
+23. Every spawned child receives an explicit run/lane identity, exact base SHA,
+    task, model/reasoning, read scope, and write mode. Review lanes write only
+    their unique lane memo/supporting artifacts; candidate-write lanes may edit
+    only an exclusive path set assigned by the main agent. Concurrent child
+    writers may not own the same path.
+24. Persist detailed child work under
+    `docs/agent-runs/<run_id>/lanes/<lane_id>.md` (plus explicitly assigned lane
+    artifacts) and commit it before handoff. The shared
+    `docs/agent-runs/<run_id>/ledger.md` is main-agent-owned. Do not use chat as
+    the only durable record.
+25. Child-to-main handoffs must be compact pointers: status, lane/branch, base and
+    head SHAs, memo path/commit, short changed-path list, verdict, and blockers.
+    Do not paste full lane memos, full diffs, long logs, or complete child analysis
+    into the main context; retrieve persisted detail on demand.
+26. Child completion is not acceptance. The main agent verifies the referenced
+    memo/commit and records an explicit `INTEGRATED`, `REJECTED`, or `PARKED`
+    disposition before cleanup. Preserve lane evidence even when candidate edits
+    are rejected.
+27. After durable handoff/disposition, explicitly close/terminate the child when
+    the harness provides such an operation. If explicit closure is unavailable,
+    record it as closed/completed-inactive and never reuse that child for new
+    work. Historical UI visibility does not imply an active child.
+28. Remove a child's worktree only after evidence is preserved. Delete its local
+    branch only after its candidate disposition and required lane evidence are
+    durable. Do not push remote per-agent branches by default; canonical main
+    integration is the normal remote durability surface unless the user directs
+    otherwise.
+29. Default to no nested child delegation. A subagent may not spawn grandchildren
+    unless the governing task explicitly permits it and the same Luna Medium,
+    isolation, persistence, compact-handoff, and closure rules can be enforced.
+30. Treat the repository as durable memory across context compaction or fresh
+    sessions. Recover orchestrated work from `AGENTS.md`, the governing issue,
+    `docs/agent-runs/` ledger/memos, git SHAs, and current contracts rather than
+    asking completed children to restate their full work.
