@@ -44,11 +44,50 @@ _REQUIRED = {
     "thresholds": ("semantic_hit_at_10_num", "semantic_hit_at_10_den", "paired_lift_num", "paired_lift_den", "family_hit_at_10_num", "family_hit_at_10_den"),
     "model": ("semantic_arm_id", "model_identity", "weights_digest", "processor_digest", "space_id", "dimension", "dtype", "offline_only", "provider_model_boundary"),
     "runtime": ("python_path", "python_version", "dependency_lock_path", "ffmpeg_path", "ffprobe_path", "blas_thread_count", "cache_policy"),
-    "policy": ("reviewer_ids", "policy_authority", "local_only", "egress_manifest_digest", "permitted_artifact_types", "provider_model_boundary", "revalidation"),
+    "policy": ("reviewer_ids", "policy_authority", "gate_owner_id", "local_only", "egress_manifest_digest", "permitted_artifact_types", "provider_model_boundary", "revalidation", "review_input"),
     "tie_rules": ("score_order", "candidate_key", "window_start_key", "numeric_identity"),
     "sandbox": ("bwrap_path", "bwrap_version", "bwrap_digest", "interpreter_path", "interpreter_version", "interpreter_digest", "read_only_mounts", "writable_mounts", "clearenv", "net_unshared", "child_network_sentinel"),
     "blinding": ("mapping_version", "blind_mapping_digest", "reviewer_count", "reviewer_visible_fields", "reviewer_hidden_fields", "token_map"),
 }
+
+
+def _validate_schema(value: Any, schema: dict[str, Any], path: str = "$",) -> None:
+    expected = schema.get("type")
+    valid = {"object": isinstance(value, dict), "array": isinstance(value, list), "string": isinstance(value, str), "integer": isinstance(value, int) and not isinstance(value, bool), "boolean": isinstance(value, bool), "null": value is None}
+    if expected and not any(valid.get(item, False) for item in (expected if isinstance(expected, list) else [expected])):
+        raise ConfigError(f"schema type at {path}: expected {expected}")
+    if "enum" in schema and value not in schema["enum"]:
+        raise ConfigError(f"schema enum at {path}")
+    if "const" in schema and value != schema["const"]:
+        raise ConfigError(f"schema invariant at {path}")
+    if isinstance(value, dict):
+        required = schema.get("required", [])
+        for key in required:
+            if key not in value:
+                raise ConfigError(f"required field: {path}.{key}")
+        properties = schema.get("properties", {})
+        if schema.get("additionalProperties") is False:
+            unknown = [key for key in value if key not in properties]
+            if unknown:
+                raise ConfigError(f"unknown field: {path}.{unknown[0]}")
+        for key, item in value.items():
+            if key in properties:
+                _validate_schema(item, properties[key], f"{path}.{key}")
+            elif isinstance(schema.get("additionalProperties"), dict):
+                _validate_schema(item, schema["additionalProperties"], f"{path}.{key}")
+        names = schema.get("propertyNames", {}).get("enum")
+        if names is not None and any(key not in names for key in value):
+            raise ConfigError(f"schema property name at {path}")
+        if names is not None and set(value) != set(names):
+            raise ConfigError(f"schema property cardinality at {path}")
+    elif isinstance(value, list):
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            raise ConfigError(f"schema minItems at {path}")
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            raise ConfigError(f"schema maxItems at {path}")
+        if "items" in schema:
+            for index, item in enumerate(value):
+                _validate_schema(item, schema["items"], f"{path}[{index}]")
 
 
 def _validate(data: dict[str, Any]) -> None:
@@ -110,6 +149,12 @@ def load_config(path: Path, lock_path: Path | None = None) -> ConfigDigest:
         raise ConfigError(f"invalid config: {exc}") from exc
     if not isinstance(data, dict):
         raise ConfigError("config must be an object")
+    schema_path = Path(__file__).resolve().parents[2] / "schemas/gate0/config.json"
+    try:
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ConfigError(f"config schema missing: {schema_path}") from exc
+    _validate_schema(data, schema)
     _validate(data)
     try:
         lock_bytes = lock_path.read_bytes()

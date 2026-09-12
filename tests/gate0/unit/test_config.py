@@ -17,6 +17,8 @@ def test_default_config_emits_stable_digests_and_immutable_profile():
     assert len(result.config_digest) == 64
     assert len(result.dependency_lock_digest) == 64
     assert result.python_version == "3.11.9"
+    assert result.config["policy"]["gate_owner_id"] == "gate0-owner"
+    assert result.config["policy"]["review_input"]["authorized_root"]
     assert result.config["windows"]["duration_seconds"] == 4
     with pytest.raises(TypeError):
         result.config["windows"]["duration_seconds"] = 5
@@ -60,3 +62,12 @@ def test_schema_round_trip_matches_config_shape():
 def test_missing_lock_is_rejected(tmp_path):
     with pytest.raises(ConfigError, match="lock"):
         load_config(CONFIG, lock_path=tmp_path / "missing.lock")
+
+
+def test_nested_schema_enum_is_enforced(tmp_path):
+    data = json.loads(CONFIG.read_text())
+    data["policy"]["provider_model_boundary"] = "remote"
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ConfigError, match="schema enum"):
+        load_config(path, lock_path=LOCK)

@@ -42,3 +42,27 @@ real media were contacted.
 
 `python -m pytest ...` cannot run on this host because `python` is absent and
 the available Python 3.14 has no pytest package.
+
+## Fix round 1
+
+Reviewer findings addressed:
+
+1. Added `policy.gate_owner_id` and `policy.review_input.authorized_root` to
+   the canonical config, closed schema, loader required fields, and tests.
+2. Replaced the root-only schema with nested closed objects, required fields,
+   types, enums, constants, array cardinalities, retention-class closure, and
+   schema-driven validation in `load_config`.
+3. Rechecked supported local runtimes. All discovered pytest launchers point to
+   unavailable `/Users/centaurioun` or broken Python 3.13 paths; no network
+   installation was attempted. Deterministic fallback evidence:
+   `python3` schema JSON parse, loader smoke test, `py_compile`, verifier, and
+   `git diff --check` all passed. The pytest blocker remains environmental and
+   tests were not weakened.
+
+Commands and observed outputs:
+
+- `PYTHONPATH=src python3 - <<...load_config...` → `OK gate0-owner {'authorized_root': 'tests/gate0/fixtures/review-input'}`.
+- `PYTHONPATH=src python3 -m py_compile src/gate0/config.py scripts/verify-gate0.py` → exit 0.
+- `python3 scripts/verify-gate0.py --config --digests` → exit 0; config digest `13c8dd57782fe0587861842d6f3dd85c131d2a12f99bec2ff745e7e2ecec1de6`; lock digest unchanged; `runtime_feasibility=NOT_OBSERVED`.
+- `git diff --check` → exit 0.
+- `PYTHONPATH=src python3 -m pytest ...` → `No module named pytest`; alternate project venv launchers have broken shebangs and unavailable interpreters.
