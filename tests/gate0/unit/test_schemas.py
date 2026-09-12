@@ -26,7 +26,15 @@ def _assert_closed(node, path="schema"):
 @pytest.mark.parametrize("artifact", ARTIFACT_FILENAMES)
 def test_every_artifact_schema_is_closed_and_has_required_fields(artifact):
     registry = json.loads((SCHEMA_ROOT / "registry.json").read_text())
-    schema = json.loads((SCHEMA_ROOT / registry["schemas"][artifact]).read_text())
+    schema_path = SCHEMA_ROOT / registry["schemas"][artifact]
+    if artifact == "gate_decision.md":
+        raw = schema_path.read_bytes()
+        assert raw and b"\r" not in raw
+        text = raw.decode("utf-8")
+        assert text == text.rstrip() + "\n"
+        assert text.strip()
+        return
+    schema = json.loads(schema_path.read_text())
     assert schema.get("properties") and schema.get("required")
     _assert_closed(schema, artifact)
 

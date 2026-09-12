@@ -58,3 +58,17 @@ interface. Identity collection proceeded; the command then stopped on unrelated
 cross-lane missing symbols (`canonical_json_bytes` and
 `gate0.contracts.validator`). No GREEN claim is made for the full suite until
 the canonical integrated implementation provides those interfaces.
+
+## Markdown schema-oracle correction (follow-up)
+
+Integrated focused testing exposed a schema-oracle defect: the parametrized
+test attempted `json.loads` on the `gate_decision.md` owner. The frozen contract
+defines that owner as normalized UTF-8 Markdown, not JSON. Added a branch that
+requires nonempty UTF-8 bytes, rejects CRLF/CR, and requires exact trailing
+whitespace normalization (`text == text.rstrip() + "\\n"`); the other 12
+artifact owners retain JSON closed-schema/property/required checks.
+
+The pre-fix integrated result was `34 passed, 1 failed` at the Markdown
+`JSONDecodeError`. On this lane's frozen checkout the production interfaces
+were not present, so the literal focused command still stops at collection;
+the fix is committed for rerun on the integrated branch.
