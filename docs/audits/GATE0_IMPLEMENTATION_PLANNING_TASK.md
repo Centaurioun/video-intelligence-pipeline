@@ -9,13 +9,14 @@ and later gates remain prohibited.
 
 1. `.agents/skills/video-intel-orchestrator/SKILL.md`
 2. `AGENTS.md`
-3. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
-4. `docs/implementation-spec-v1.1.md`
-5. `docs/audits/GATE0_SPEC_NORMALIZATION_REVIEW.md`
-6. `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md`
-7. `docs/architecture/CANONICAL_CONTRACTS.md`
-8. `docs/architecture/ASTRA_DECISION_REGISTER.md`
-9. `docs/INDEX.md`
+3. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+4. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
+5. `docs/implementation-spec-v1.1.md`
+6. `docs/audits/GATE0_SPEC_NORMALIZATION_REVIEW.md`
+7. `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md`
+8. `docs/architecture/CANONICAL_CONTRACTS.md`
+9. `docs/architecture/ASTRA_DECISION_REGISTER.md`
+10. `docs/INDEX.md`
 
 ## Required method
 
@@ -26,6 +27,12 @@ Use the repository-local `$video-intel-orchestrator` as coordinator. All spawned
 children MUST be explicitly pinned to Luna Medium and follow the repository
 subagent lane protocol: isolated worktree/branch, durable lane memo, compact
 pointer handoff, main-agent-only integration, explicit disposition, and closure.
+
+Before substantive work or any child spawn, execute the start-of-turn gate in
+`docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`: inspect status, preserve
+pre-existing user state, fetch/prune, safely converge canonical `main` with
+`origin/main`, and record the exact base SHA. If safe convergence is blocked,
+do not spawn children or proceed from a stale/ambiguous base.
 
 Create a run ledger before spawning children:
 
@@ -106,11 +113,19 @@ ambiguity before readiness.
 
 Before any readiness claim, invoke `verification-before-completion` and run the
 current workspace verifier, documentation integrity checks, secret checks, and
-pushed-state verification required by the repository. No force-push.
+lane/ledger integrity checks. Then execute the end-of-turn synchronization gate:
+finish/park and close child lanes, verify authorized changes, commit them, fetch
+again for remote-race detection, push `main` only as a safe fast-forward without
+force, fetch/compare again, require local `HEAD == origin/main`, and run the
+pushed-state verifier (`bash scripts/verify-workspace.sh --require-pushed` when
+applicable).
+
+If synchronization cannot complete safely, preserve all work and report an
+explicit `SYNC_BLOCKED_<reason>` state rather than claiming a clean completion.
 
 Report the final plan path, run ledger, child lanes/model settings, six-cycle
-record, red-team result, files changed, final SHA, remaining prerequisites, and
-exactly one verdict:
+record, red-team result, files changed, final SHA, start/final sync evidence,
+remaining prerequisites, and exactly one plan verdict:
 
 `GATE0_IMPLEMENTATION_PLAN_READY_FOR_EXECUTION_REVIEW`
 
@@ -118,5 +133,7 @@ or
 
 `GATE0_IMPLEMENTATION_PLAN_NEEDS_WORK`
 
-Even the first verdict does not authorize implementation. A separate explicit
+Also report the repository turn state as `SYNCED` or `SYNC_BLOCKED_<reason>`.
+
+Even the first plan verdict does not authorize implementation. A separate explicit
 user approval is required before code/test implementation begins.
