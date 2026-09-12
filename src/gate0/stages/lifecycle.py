@@ -11,6 +11,25 @@ class LifecycleError(ValueError):
 
 LEGAL = {"PLANNED": {"RUNNING"}, "RUNNING": {"SUCCEEDED", "PARTIAL", "FAILED", "BLOCKED", "CANCELLED"}}
 
+# One authority for the executable stage dependency graph.  ``repeat`` is a
+# read-only operation on a reported run and is intentionally not a stage here.
+STAGE_ORDER = (
+    "prepare", "inventory", "split", "label", "preflight",
+    "extract", "embed", "rank", "evaluate", "report",
+)
+STAGE_PREDECESSOR = {
+    "prepare": None,
+    "inventory": "prepare",
+    "split": "inventory",
+    "label": "split",
+    "preflight": "label",
+    "extract": "preflight",
+    "embed": "extract",
+    "rank": "embed",
+    "evaluate": "rank",
+    "report": "evaluate",
+}
+
 @dataclass(frozen=True)
 class StageTransitionRecord:
     transition_id: str
