@@ -357,8 +357,10 @@ expired, revoked, processing-purpose, duplicated, or differently scoped ID
 before publication. T04 carries only the reference and creates a distinct
 processing decision when needed; discovery never satisfies PROCESS,
 CACHE_READ, or PROJECTION_READ. The
-T04-owned `policy_decisions.jsonl` carries only distinct processing decisions;
-no discovery decision reference is serialized there; no envelope exception or
+The sole `policy_decisions.jsonl` owner carries the T02 discovery decision and
+any distinct T04 processing decisions; T04 appends only its distinct processing
+rows and never reserializes discovery decisions. No discovery decision
+reference is serialized there; no envelope exception or
 sentinel is permitted. `RepresentationRecord` has exactly the Section 9.2
 space/representation fields plus the two status fields; failed records omit
 `vector_digest`. All listed Python shapes serialize only through the named artifact records and
@@ -726,9 +728,10 @@ and validator results consumed by every later task.
 discovery authorization; `prepare` produces only
 `StageResult[PreparePayload]` with `output_artifact_refs=()` and
 `initialized=true`; `inventory` produces `source_manifest.json`,
-`discovery_authorizations.jsonl`, and a `StageResult[InventoryPayload]`; the
-discovery decision is serialized only through the sole `policy_decisions.jsonl`
-owner. T02
+`discovery_authorizations.jsonl`, and a `StageResult[InventoryPayload]`; its
+atomic publication set includes the new discovery row in the sole
+`policy_decisions.jsonl` owner before either discovery-scope artifact is
+published. T02
 also creates exactly one discovery-scope `PolicyDecision` in the sole
 `policy_decisions.jsonl` owner, with revision scope equal to the complete
 ordered source-manifest revision tuple. Every discovery row and both artifact

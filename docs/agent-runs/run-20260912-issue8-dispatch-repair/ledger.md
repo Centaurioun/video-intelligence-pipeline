@@ -43,3 +43,16 @@
 - disposition: `INTEGRATED` in one documentation-only pass across the erratum, implementation plan, closeout audit, index, AGENTS.md, SUBAGENT_LANE_PROTOCOL.md, and repository-local `.codex/config.toml`.
 - non-blocking note: scope-regression lane found no scope widening; its unavailable `.agents/` preflight script was recorded as `NOT_OBSERVED` in the lane memo.
 - production/runtime/test/fixture/schema/media/provider work: `NOT_STARTED`.
+
+## Certification wave
+
+- post-remediation frozen SHA: `3c6b67baca22d829e614ec851b2014ddc470dbbb`
+- lanes: `cert-interfaces`, `cert-policy`, `cert-process`
+- dispatch: native `collaboration.spawn_agent`, explicit `gpt-5.6-luna` / `medium`, isolated worktrees
+- state: `CLOSED`; `cert-policy` READY, `cert-interfaces` NEEDS_WORK (two documentation blockers), `cert-process` NEEDS_WORK (stale snapshot observations superseded by the follow-up pass). All memos preserved and children marked inactive.
+
+## Bounded follow-up
+
+- certification blockers integrated once: T02 atomic publication names the sole policy owner; T04 appends distinct processing rows without owning the policy artifact; closeout/index evidence refreshed.
+- follow-up remediation generation: `1` (within the allowed bounded budget).
+- next required step: one final fresh 3-lane certification wave from the new frozen SHA.

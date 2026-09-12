@@ -64,15 +64,21 @@ test tree; those are explicitly prohibited in this task. Static checks for this
 closeout include the tracked-file/scope review, exact artifact-count and
 owner-language searches, stale embedded-decision/reference searches, CLI and
 purpose-contract searches, secret audit, and `bash scripts/verify-workspace.sh`.
+The first certification wave found two documentation-only blockers: T02's
+atomic publication set did not name the sole policy owner, and the plan called
+the policy file T04-owned. Both were corrected in the bounded follow-up pass;
+the closeout audit and index were also refreshed against the native-dispatch
+ledger.
 Runtime policy enforcement, schema execution, fixture execution, media,
 network isolation, and model feasibility remain `NOT_OBSERVED`.
 
 ## Disposition
 
-The documentation remediation is present, but Issue #8 cannot be certified
-READY under its own mandatory parallel fresh-certification requirement while
-the child harness rejects explicitly pinned Luna Medium lanes. No further
-review/patch loop is authorized or attempted in this run.
+The documentation remediation and bounded follow-up are present. The native
+dispatch canary and twelve-lane discovery wave are evidenced, and the first
+certification wave produced two actionable documentation blockers that were
+integrated once. A final three-lane certification wave is required from the
+follow-up SHA; runtime enforcement remains `NOT_OBSERVED` by authorization.
 
 ## Verdict
 
