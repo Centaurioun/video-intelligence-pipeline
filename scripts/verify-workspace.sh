@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Phase-0/Phase-0.5 verification only: no repository, source, or remote mutation occurs.
+# Workspace verification through post-architecture audit. No repository, source,
+# media, or remote mutation occurs.
 set -uo pipefail
 
 workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,6 +28,7 @@ for required_path in \
   docs/INDEX.md docs/audits/ASTRA_ARCHITECTURE_REVIEW_BRIEF.md \
   docs/audits/PRE_ASTRA_EVIDENCE_SYNTHESIS.md \
   docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md docs/audits/ASTRA_SIX_CYCLE_LEDGER.md \
+  docs/audits/POST_ASTRA_SIX_CYCLE_REFINEMENT.md \
   docs/architecture/ASTRA_DECISION_REGISTER.md docs/architecture/CANONICAL_CONTRACTS.md \
   docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md \
   docs/implementation-spec-v1.1.md docs/audits/AUTHORITATIVE_REPORT_INTEGRITY.sha256 \
@@ -52,6 +54,13 @@ else
   fail "Phase-0.5 cross-critique count is ${pre_astra_critique_count}, expected 6"
 fi
 
+astra_memo_count="$(find docs/research/astra -maxdepth 1 -type f -name '[0-9][0-9]-*.md' 2>/dev/null | wc -l | tr -d ' ')"
+if [[ "$astra_memo_count" -ge 4 ]]; then
+  pass "architecture audit retains ${astra_memo_count} persisted reviewer memos"
+else
+  fail "architecture reviewer memo count is ${astra_memo_count}, expected at least 4 persisted memos"
+fi
+
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   pass 'valid local Git repository'
 else
@@ -74,9 +83,47 @@ else
   fail 'authoritative v1.0 report hash mismatch'
 fi
 
-rg -q '^\*\*STATUS: PENDING ARCHITECTURE AUDIT\*\*$' docs/implementation-spec-v1.1.md \
-  && pass 'implementation spec remains a pending stub' \
-  || fail 'implementation spec status is not the required pending stub'
+if rg -q '^\*\*STATUS: ARCHITECTURE AUDIT COMPLETE — READY FOR GATE-0 SPEC DRAFTING; SPEC NOT YET DRAFTED\*\*$' docs/implementation-spec-v1.1.md; then
+  pass 'implementation spec is architecture-audit-complete but remains undrafted'
+else
+  fail 'implementation spec lifecycle status is inconsistent with the completed architecture audit'
+fi
+
+if rg -q 'AUDIO_OBSERVED' AGENTS.md \
+  && rg -q 'MEASURED.*MATCHED' AGENTS.md \
+  && rg -q 'NOT_OBSERVED.*not.*evidence class' AGENTS.md; then
+  pass 'workspace guidance reflects the approved assertion-level evidence taxonomy'
+else
+  fail 'workspace guidance evidence taxonomy is stale or incomplete'
+fi
+
+if rg -q '0\.0, 0\.5, 1\.0' docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md \
+  && ! rg -q '0\.25-second steps.*2 FPS|0\.25 \+ 0\.5k.*2 FPS' docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md docs/research/astra/05-benchmark.md; then
+  pass 'Gate-0 2 FPS schedule is internally consistent at 0.5-second intervals'
+else
+  fail 'Gate-0 sampling schedule contains a 2-FPS arithmetic inconsistency'
+fi
+
+if rg -q 'deepseek-v4-flash-vision-exp' docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md \
+  && rg -q 'deepseek-v4-flash-vision-exp' docs/research/astra/03-provider.md \
+  && ! rg -q 'deepseek-v4-flash-vision-exp[^\n]*(retired|aliased)|retired/aliased' docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md docs/research/astra/03-provider.md; then
+  pass 'current DeepSeek vision-model documentation correction is reflected in architecture artifacts'
+else
+  fail 'stale DeepSeek vision-model claim remains in current architecture artifacts'
+fi
+
+if rg -q 'Architecture audit complete' README.md \
+  && rg -q 'GATE-0 IMPLEMENTATION SPECIFICATION' README.md; then
+  pass 'README points to Gate-0 specification drafting as the next planning step'
+else
+  fail 'README lifecycle state is stale'
+fi
+
+if rg -q '\| D28 \|.*\| `REVERSIBLE` \|' docs/architecture/ASTRA_DECISION_REGISTER.md; then
+  pass 'Gate-0 diagnostic thresholds are reversible across protocol versions and frozen per run'
+else
+  fail 'D28 threshold lifecycle is inconsistent with the Gate-0 contract'
+fi
 
 if ruby -ryaml -e 'd=YAML.load_file(ARGV[0]); abort unless d.is_a?(Hash) && d.fetch("references").length == 15' reference-pack/manifest.yaml >/dev/null 2>&1; then
   pass 'manifest.yaml parses and records 15 references'
