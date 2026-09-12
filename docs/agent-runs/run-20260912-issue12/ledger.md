@@ -92,3 +92,14 @@
 - POLICY/SECURITY certifier: `PASS`; memo `docs/agent-runs/run-20260912-issue12/lanes/recert-policy.md`, commit `f2b2a50`. No policy/security blocker found; unavailable real runtime/model/archive facts remain `NOT_OBSERVED`.
 - Final certification disposition: `NEEDS_WORK`; no further remediation generation permitted under the bounded Issue #12 instruction.
 - Recertification lanes are terminal and evidence is integrated on main.
+
+## Final integrated verification
+
+- Final verification base before synchronization: `071b5d9d45146d11837a4e5f784f1d93f51e6d2b`.
+- Environment: Python 3.11.9, pytest 8.3.3, exact `pytest==8.3.3` lock entry, `pip check` clean; no package installation or dependency change.
+- Full synthetic suite: `143 passed`.
+- Full Gate-0 verifier: all requested synthetic-only, deny-network, schema, structural FK, exact-13-artifact, secret, redaction, prohibited-artifact, no-provider, repeatability, and comparison-closure checks passed.
+- `git diff --check`: PASS. Secret audit: no high-confidence tracked secret matches. `bash scripts/verify-workspace.sh`: PASS.
+- Receipt updated with observed evidence at `docs/gate0/implementation-receipt.md`.
+- Pre-existing untracked `.agents/` and `video-intelligence-pipeline-prompt.md` remain preserved and untouched.
+- All Issue #12 child lanes have durable memos and are completed-inactive after disposition; no child remains an active implementation dependency.

@@ -37,7 +37,7 @@ revalidated by the T11 lane where noted:
 The T11 acceptance test is a projection over checked-in contracts and
 synthetic inputs. It does not claim that real runtime execution occurred.
 
-Final integrated-main observations at SHA `e49265b`:
+Final integrated-main observations at SHA `071b5d9`:
 
 - `.venv-gate0/bin/python --version`: Python 3.11.9; pytest 8.3.3; `pip check` reported no broken requirements.
 - `PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0 -q`: `143 passed`.
