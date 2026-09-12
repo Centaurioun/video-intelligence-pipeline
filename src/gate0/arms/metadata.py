@@ -7,7 +7,18 @@ from collections.abc import Iterable
 
 def metadata_tokens(query: str, basename: str, parent: str) -> set[str]:
     text = " ".join((query, basename, parent)).casefold()
-    return {token for token in re.split(r"[^\w]+", text, flags=re.UNICODE) if token and any(c.isalnum() for c in token)}
+    # Keep only Unicode letters/digits; underscores and all punctuation delimit.
+    tokens: list[str] = []
+    current: list[str] = []
+    for char in text:
+        if char.isalnum():
+            current.append(char)
+        elif current:
+            tokens.append("".join(current))
+            current = []
+    if current:
+        tokens.append("".join(current))
+    return set(tokens)
 
 
 def token_set_jaccard(left: Iterable[str], right: Iterable[str]) -> float:

@@ -71,14 +71,16 @@ def embed_windows(
             if row.coverage_status != "SUCCEEDED" or row.selected_frame_id is None:
                 failure = "SAMPLE_FAILED"
                 break
-            result = adapter.embed("pixels", pixels_by_frame.get(row.selected_frame_id))
+            pixels = pixels_by_frame.get(row.selected_frame_id)
+            if pixels is None:
+                failure = "MISSING_PIXELS"
+                break
+            result = adapter.embed("pixels", pixels)
             if result.vector is None or result.status != "SUCCESS":
                 failure = result.failure_reason or result.status
                 break
             try:
-                vector = tuple(float(v) for v in result.vector)
-                if any(not math.isfinite(v) for v in vector):
-                    raise ValueError("NON_FINITE")
+                vector = normalize_vector(tuple(float(v) for v in result.vector))
                 vectors.append(vector)
             except ValueError as exc:
                 failure = str(exc)

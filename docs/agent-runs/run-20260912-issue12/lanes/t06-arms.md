@@ -26,3 +26,10 @@
 - `python scripts/verify-gate0.py --representations --no-provider` was not run because the verifier is not present on this branch at T06 handoff (`NOT_OBSERVED`).
 - No model/provider/cloud/archive execution occurred; real model feasibility remains `NOT_OBSERVED`.
 - Repository commit signing via the configured 1Password SSH signer failed (`1Password: agent returned an error`); the scoped commit was created with `git -c commit.gpgsign=false`.
+
+## Fix round 1
+
+- Reviewer findings addressed: normalize every valid frame vector to finite L2 unit before target-tick mean pooling; split metadata on nonletters/non-digits including underscores; missing pixel payloads now produce `MISSING_PIXELS` status-only rows before adapter invocation.
+- RED: added unequal-magnitude, underscore-token, and missing-pixel tests; focused run failed 3 tests for the expected old behavior.
+- GREEN: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_arms.py -q` passed `7 passed`.
+- Regression: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q` passed `93 passed`; `git diff --check` passed.
