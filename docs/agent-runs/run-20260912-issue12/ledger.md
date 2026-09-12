@@ -67,4 +67,14 @@
 - T10 lane: INTEGRATED; canonical commits `85c60a5`, `dfa6779`, `2db3b85`.
 - T10 review evidence: two bounded remediation rounds fixed immutable repeat attempts, evidence-based verifier, and dual-mode replay; final rereview parks partial comparison-map exit handling.
 - T10: integrated with parked blocker; focused 10 passed, full suite 130 passed, combined verifier flags passed.
+- T11 lane: INTEGRATED; canonical commits `b83d38c`, `71ab331`.
+- T11 review evidence: one bounded remediation added temporary output-root and duplicate-control policy rejection; rereview PASS.
+- T11: complete (focused 6 passed, full suite 136 passed; workspace verifier retains three pre-existing/environmental failures).
+
+## Parked carry-forward findings for whole-branch certification
+
+- T04: launcher process-boundary attestation/sentinel persistence remains `NOT_OBSERVED`/unimplemented on host without bwrap/python3.11; preflight synthetic seams and verifier evidence pass.
+- T08: malformed mapping/uncertainty records can still be accepted or treated as misses instead of `INVALID_PROTOCOL` in edge cases.
+- T10: partial `repeat_comparisons` mappings can still return exit 0 in edge cases.
+- Workspace verifier: local branch must be `main` for canonical check; reference-pack integrity and preserved prototype `.env.local` are pre-existing/environmental failures in isolated lanes.
 - T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
