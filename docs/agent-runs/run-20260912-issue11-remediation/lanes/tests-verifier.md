@@ -43,3 +43,18 @@ No network, provider, media, model, or dependency operation was performed.
 `CANDIDATE_LOCAL`: tests/verifier changes ready for parent integration; GREEN
 and verifier acceptance remain pending cross-lane production interfaces and
 registry schemas.
+
+## Identity-test correction (follow-up)
+
+Integrated review identified that the original identity test treated the seed
+as the opaque-ID suffix. Corrected `test_identity.py` to test the frozen
+authority: `opaque_id(kind, seed)` deterministically hashes the canonical seed
+and returns a valid kind-prefixed ID, while `validate_opaque_id` independently
+accepts legal syntax (`revision_a-b`, `run_1_extra`) and rejects uppercase,
+path-like, Unicode, empty, and overlength values.
+
+The exact focused command was rerun with the available envelope-lane source
+interface. Identity collection proceeded; the command then stopped on unrelated
+cross-lane missing symbols (`canonical_json_bytes` and
+`gate0.contracts.validator`). No GREEN claim is made for the full suite until
+the canonical integrated implementation provides those interfaces.
