@@ -20,8 +20,8 @@ remediation generation has been exhausted; no further remediation was started.
 - Controller B milestone candidate: `94114153d88660e7054cf750ee30090cc3b66397`; receipt binding `1efcf1b0a3f18d7093484c4ffc517e68abd8589b`
 - `CERTIFIED_CANDIDATE_SHA`: **not established**; fresh recertification B did not pass
 - closeout branch head before this report: `3cef17e`
-- `CLOSEOUT_HEAD_SHA`: **pending this disposition commit**
-- `REMOTE_DURABILITY`: **NOT_OBSERVED until non-force branch push and fetch/compare**
+- `CLOSEOUT_HEAD_SHA`: `324d4464bf06263a3648c52962690caedabadfe6` (terminal disposition commit)
+- `REMOTE_DURABILITY`: `origin/pilot-1/issue15-20260913@324d4464bf06263a3648c52962690caedabadfe6` (non-force push, fetch, and compare PASS)
 
 The immutable SHA inspected by all fresh recertifiers was
 `da0eaa57e453a953bfdc2353288b1f032f875ba6`; it must not be relabeled as
