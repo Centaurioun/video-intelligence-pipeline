@@ -227,3 +227,32 @@ post-FRT3 state has no completed independent final red-team verdict.
 Reason: the required final post-remediation independent red-team handoff was
 not durably produced. This verdict authorizes no implementation or runtime
 execution. Final repository state: `SYNCED`.
+
+## Bounded parallel convergence disposition
+
+The serial parked-lane condition was not treated as a new six-cycle review.
+Under the user-authorized bounded convergence override, three independent Luna
+Medium review-only lanes were run in parallel from `eb1a23f8be60435ca8c57ca108c6661b42d4effc`.
+Their durable memos are `lanes/batch-interfaces.md`, `lanes/batch-runtime.md`,
+and `lanes/batch-policy.md`; all were CLOSED and preserved. Their justified
+union was integrated in one documentation-only remediation commit `c41f373`.
+
+A fresh Luna Medium final certifier from `c41f373` persisted
+`lanes/final-certifier.md` and found FC-01: the discovery-scope policy decision
+still lacked an unambiguous serialized owner and forward-reference contract.
+That bounded correction was integrated in `aed757e`, which explicitly assigned
+the embedded decision to the T02 discovery-authorization schema and defined
+T01/T04 validation.
+
+The final permitted parallel batch then ran from exact SHA `aed757e` in three
+verified isolated Luna Medium lanes. The durable memos are
+`lanes/final2-interfaces.md`, `lanes/final2-runtime.md`, and
+`lanes/final2-policy.md`; all were CLOSED and preserved. The batch retained
+material P1/P2 blockers: residual discovery-policy duplicate-owner/FK
+ambiguity, policy-purpose/use-context closure, missing T08 reviewer-input CLI
+closure, missing repeat-mode CLI closure, and a P2 gate-decision ownership
+ambiguity.
+
+The bounded sequence is exhausted. No additional review round is authorized
+under the current convergence limit. Issue #7 is not closed because both
+readiness questions remain unresolved at the final batch boundary.
