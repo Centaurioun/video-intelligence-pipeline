@@ -9,6 +9,8 @@
 - canonical `main` start sync: `2a0ad6f8d7fa3f88921ae1cd18119a282aac1ff5 == origin/main`
 - historical Pilot evidence: `origin/pilot-1/issue15-20260913@f545d24c7cd5271319383cb2c255caaf854e3bad`
 - scope: Controller-B committed synthetic fixture and dependent evidence only
+- `CERTIFIED_CANDIDATE_SHA`: `a833667d4a541849bd4fad6be027281d21632bd3`
+- terminal disposition: `PILOT_1_COMPLETE`; topology: `KEEP_2_CONTROLLERS`
 - forbidden scope: Controller A rerun, shared-contract edits, production/runtime edits, real media, providers, cloud, later Gates, and canonical-main integration
 
 ## RED baseline
