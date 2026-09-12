@@ -296,14 +296,32 @@ def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, 
                 _fail("representation sampling manifest digest mismatch")
     run = _record_payload(candidate["run_manifest.json"])
     sandbox = run.get("sandbox")
-    if not isinstance(sandbox, Mapping) or sandbox.get("child_network_sentinel") is not True:
-        _fail("sandbox child network sentinel is not enabled")
+    sandbox_fields = {"bwrap_path", "bwrap_version", "bwrap_digest", "interpreter_path",
+                      "interpreter_version", "interpreter_digest", "read_only_mounts",
+                      "writable_mounts", "clearenv", "net_unshared", "argv_digest",
+                      "mount_policy_digest", "child_network_sentinel"}
+    if not isinstance(sandbox, Mapping) or set(sandbox) != sandbox_fields:
+        _fail("complete sandbox attestation is required")
+    for field in ("bwrap_path", "bwrap_version", "bwrap_digest", "interpreter_path",
+                  "interpreter_version", "interpreter_digest", "argv_digest", "mount_policy_digest"):
+        if not isinstance(sandbox.get(field), str) or not sandbox[field]:
+            _fail("complete sandbox attestation is required")
+    if (not isinstance(sandbox.get("read_only_mounts"), list)
+            or not isinstance(sandbox.get("writable_mounts"), list)
+            or sandbox.get("clearenv") is not True
+            or sandbox.get("net_unshared") is not True
+            or sandbox.get("child_network_sentinel") is not True):
+        _fail("complete sandbox attestation is required")
     attempts = {a.get("attempt_id") for a in run.get("attempts", []) if isinstance(a, Mapping)}
     sentinels = [e for e in events if e.get("event_type") == "EGRESS_BLOCKED"]
     protocols = {e.get("protocol") for e in sentinels}
     if protocols != {"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"}:
         _fail("incomplete child network sentinel protocol group")
-    if not sentinels or len({e.get("attempt_id") for e in sentinels}) != 1 or next(iter({e.get("attempt_id") for e in sentinels})) not in attempts:
+    sentinel_attempt_ids = {e.get("attempt_id") for e in sentinels}
+    if not sentinels or len(sentinel_attempt_ids) != 1 or next(iter(sentinel_attempt_ids)) not in attempts:
+        _fail("sentinel attempt is not joined to preflight attempt")
+    sentinel_attempt = next(a for a in run.get("attempts", []) if isinstance(a, Mapping) and a.get("attempt_id") in sentinel_attempt_ids)
+    if sentinel_attempt.get("stage") != "preflight":
         _fail("sentinel attempt is not joined to preflight attempt")
     if len({e.get("policy_decision_id") for e in sentinels}) != 1:
         _fail("sentinel policy decision mismatch")

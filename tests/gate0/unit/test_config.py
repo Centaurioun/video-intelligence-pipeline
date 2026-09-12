@@ -6,6 +6,7 @@ import pytest
 
 from gate0.config import ConfigError, canonical_json_bytes, load_config
 from gate0.launcher_attestation import expected_argv_digest, expected_mount_policy_digest
+from gate0.launcher_attestation import ARGV_TEMPLATE, normalize_actual_argv
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -48,6 +49,18 @@ def test_canonical_sandbox_config_matches_literal_launcher_contract():
         "REPO_ROOT", "INPUT_ROOT", "/usr", "/lib", "/lib64", "/etc/ld.so.cache"
     ]
     assert config["sandbox"]["writable_mounts"] == ["OUTPUT_ROOT"]
+
+
+def test_launcher_normalization_rejects_run_value_in_wrong_structural_slot():
+    context = {"repo_root": "/repo", "input_root": "/input", "output_root": "/output",
+               "run_id": "run-1", "run_dir": "/run", "stage": "preflight"}
+    dynamic = {"REPO_ROOT": "/repo", "INPUT_ROOT": "/input", "OUTPUT_ROOT": "/output",
+               "RUN_ID": "run-1", "RUN_DIR": "/run", "STAGE": "preflight",
+               "REPO_ROOT/src": "/repo/src", "ATTESTATION_JSON": "{}"}
+    actual = [dynamic.get(value, value) for value in ARGV_TEMPLATE]
+    actual[1] = "preflight"
+    with pytest.raises(ValueError, match="SANDBOX_ATTESTATION"):
+        normalize_actual_argv(actual, context)
 
 
 def test_unknown_nested_field_is_rejected(tmp_path):

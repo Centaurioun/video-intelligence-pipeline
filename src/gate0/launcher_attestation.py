@@ -48,20 +48,42 @@ def build_bwrap_argv(context: Mapping[str, object], attestation_json: str) -> tu
     values = {"REPO_ROOT": str(context["repo_root"]), "INPUT_ROOT": str(context["input_root"]),
               "OUTPUT_ROOT": str(context["output_root"]), "RUN_ID": str(context["run_id"]),
               "RUN_DIR": str(context["run_dir"]), "STAGE": str(context["stage"]),
-              "ATTESTATION_JSON": attestation_json}
+              "ATTESTATION_JSON": attestation_json,
+              "REPO_ROOT/src": str(context["repo_root"]) + "/src"}
     return tuple(values.get(token, token) for token in ARGV_TEMPLATE)
 
 def normalize_actual_argv(actual_argv: tuple[str, ...] | list[str], context: Mapping[str, object]) -> tuple[str, ...]:
-    """Replace only approved run-specific values; preserve ordering and shape."""
-    vals = {str(context[k]): token for k, token in (("repo_root", "REPO_ROOT"), ("input_root", "INPUT_ROOT"),
-             ("output_root", "OUTPUT_ROOT"), ("run_id", "RUN_ID"), ("run_dir", "RUN_DIR"), ("stage", "STAGE"))}
-    vals[str(context["repo_root"]) + "/src"] = "REPO_ROOT/src"
-    result = tuple(vals.get(str(item), str(item)) for item in actual_argv)
-    # Attestation contents are intentionally opaque during policy-shape validation.
-    for i, item in enumerate(result):
-        if i and result[i-1] == "GATE0_SANDBOX_ATTESTATION_JSON":
-            result = result[:i] + ("ATTESTATION_JSON",) + result[i+1:]
-    return result
+    """Normalize only dynamic slots at their contract-defined positions.
+
+    Dynamic values are deliberately not replaced globally: a run value appearing
+    in a flag or a literal argument is an unexpected launcher shape and must
+    remain visible to the exact-template check.
+    """
+    if len(actual_argv) != len(ARGV_TEMPLATE):
+        raise ValueError("SANDBOX_ATTESTATION")
+    dynamic = {"REPO_ROOT": str(context["repo_root"]), "INPUT_ROOT": str(context["input_root"]),
+               "OUTPUT_ROOT": str(context["output_root"]), "RUN_ID": str(context["run_id"]),
+               "RUN_DIR": str(context["run_dir"]), "STAGE": str(context["stage"])}
+    normalized: list[str] = []
+    for actual, expected in zip(actual_argv, ARGV_TEMPLATE):
+        actual = str(actual)
+        if expected in dynamic:
+            if actual != dynamic[expected]:
+                raise ValueError("SANDBOX_ATTESTATION")
+            normalized.append(expected)
+        elif expected == "REPO_ROOT/src":
+            if actual != dynamic["REPO_ROOT"] + "/src":
+                raise ValueError("SANDBOX_ATTESTATION")
+            normalized.append(expected)
+        elif expected == "ATTESTATION_JSON":
+            if not actual:
+                raise ValueError("SANDBOX_ATTESTATION")
+            normalized.append(expected)
+        elif actual != expected:
+            raise ValueError("SANDBOX_ATTESTATION")
+        else:
+            normalized.append(expected)
+    return tuple(normalized)
 
 def derive_normalized_mount_policy(actual_argv: tuple[str, ...] | list[str], context: Mapping[str, object]) -> tuple[dict[str, str], ...]:
     norm = normalize_actual_argv(tuple(actual_argv), context)

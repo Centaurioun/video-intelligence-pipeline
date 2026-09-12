@@ -53,6 +53,28 @@ def test_missing_sentinel_protocol_fails(tmp_path):
     assert "sentinel" in result.stderr
 
 
+def test_sentinel_attempt_must_be_preflight(tmp_path):
+    root = clone(tmp_path)
+    path = root / "run_manifest.json"
+    data = json.loads(path.read_text())
+    data["attempts"][0]["stage"] = "inventory"
+    path.write_text(json.dumps(data))
+    result = run(root, "--foreign-keys")
+    assert result.returncode == 30
+    assert "preflight" in result.stderr
+
+
+def test_incomplete_sandbox_attestation_fails_closed(tmp_path):
+    root = clone(tmp_path)
+    path = root / "run_manifest.json"
+    data = json.loads(path.read_text())
+    del data["sandbox"]["bwrap_digest"]
+    path.write_text(json.dumps(data))
+    result = run(root, "--foreign-keys")
+    assert result.returncode == 30
+    assert "sandbox attestation" in result.stderr
+
+
 def test_extra_result_file_is_rejected(tmp_path):
     root = clone(tmp_path)
     (root / "unexpected.json").write_text("{}")
