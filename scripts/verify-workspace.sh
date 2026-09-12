@@ -241,10 +241,17 @@ else
   fail "high-confidence secret scan matched file(s): ${secret_matches//$'\n'/, }"
 fi
 
-if [[ -z "$(find src -type f ! -name README.md -print -quit)" ]]; then
-  pass 'no production source implementation is present'
+# Gate-0 implementation is explicitly authorized under src/gate0/. Keep the
+# source boundary fail-closed: src/README.md is repository documentation, and
+# every other src path must be within the authorized Gate-0 subtree.
+unexpected_source_path="$(find src -type f \
+  ! -path 'src/README.md' \
+  ! -path 'src/gate0/*' \
+  -print -quit)"
+if [[ -z "$unexpected_source_path" ]]; then
+  pass 'source files are limited to src/README.md and authorized src/gate0/ paths'
 else
-  fail 'unexpected production source file exists under src/'
+  fail "unexpected source file exists outside authorized paths: $unexpected_source_path"
 fi
 
 if command -v gh >/dev/null 2>&1; then
