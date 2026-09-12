@@ -91,7 +91,7 @@ fi
 
 if rg -q 'AUDIO_OBSERVED' AGENTS.md \
   && rg -q 'MEASURED.*MATCHED' AGENTS.md \
-  && rg -q 'NOT_OBSERVED.*not.*evidence class' AGENTS.md; then
+  && rg -q -U 'NOT_OBSERVED[[:space:][:print:]]{0,160}not[[:space:][:print:]]{0,80}evidence class' AGENTS.md; then
   pass 'workspace guidance reflects the approved assertion-level evidence taxonomy'
 else
   fail 'workspace guidance evidence taxonomy is stale or incomplete'
