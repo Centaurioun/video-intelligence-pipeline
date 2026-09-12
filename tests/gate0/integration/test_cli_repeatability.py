@@ -3,6 +3,8 @@ import subprocess
 import sys
 
 from gate0.repeat import compare_replays, frozen_input_digest, repeat_projection
+from gate0.launcher_attestation import encode_attestation
+from gate0.stages.preflight import SandboxAttestation
 
 
 def _run(tmp_path, **changes):
@@ -144,3 +146,36 @@ def test_cli_rejects_unknown_or_out_of_order_stage():
     result = subprocess.run([sys.executable, "-m", "gate0.cli", "bogus"],
                             cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
     assert result.returncode == 40
+
+
+def test_cli_blocks_nonrepeat_stage_until_durable_predecessor(tmp_path):
+    run = tmp_path / "run-1"; run.mkdir()
+    (run / "run_manifest.json").write_text(json.dumps({"run_id": "run-1", "stage_transitions": []}), encoding="utf-8")
+    result = subprocess.run([sys.executable, "-m", "gate0.cli", "inventory", "--run", str(run),
+                             "--config", "config/gate0/default.json", "--input-root", str(tmp_path),
+                             "--output-root", str(tmp_path), "--run-id", "run-1"],
+                            cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
+    assert result.returncode == 20
+    assert json.loads(result.stdout)["reason"] == "STAGE_PREDECESSOR"
+
+
+def test_cli_preflight_binds_attestation_and_four_child_sentinels(tmp_path):
+    run = tmp_path / "run-1"; run.mkdir()
+    transition = {"transition_id": "transition-label", "run_id": "run-1", "attempt_id": "attempt-label",
+                  "stage": "label", "from_status": "RUNNING", "to_status": "SUCCEEDED"}
+    manifest = {"run_id": "run-1", "stage_transitions": [transition], "policy_decision_ids": ["policy_process"]}
+    (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (run / "runtime_and_failure_ledger.json").write_text(json.dumps({"schema_version": "gate0.runtime_and_failure_ledger.v1", "events": []}), encoding="utf-8")
+    attestation = encode_attestation(SandboxAttestation.synthetic("0" * 64))
+    env = {**__import__("os").environ, "GATE0_SANDBOX_ATTESTATION_JSON": attestation, "GATE0_CHILD_NETWORK_SENTINEL": "1"}
+    result = subprocess.run([sys.executable, "-m", "gate0.cli", "preflight", "--run", str(run),
+                             "--config", "config/gate0/default.json", "--input-root", str(tmp_path),
+                             "--output-root", str(tmp_path), "--run-id", "run-1"],
+                            cwd=__file__.split("/tests/")[0], text=True, capture_output=True, env=env)
+    assert result.returncode == 20
+    assert json.loads(result.stdout)["status"] == "NOT_OBSERVED"
+    bound = json.loads((run / "run_manifest.json").read_text())
+    ledger = json.loads((run / "runtime_and_failure_ledger.json").read_text())
+    assert bound["sandbox"]["argv_digest"] == "5034e67ec47676b9dcb85dfa9595cc91a2687a1bdea0f8a4d776f77a80e0fa8e"
+    assert len(ledger["events"]) == 4
+    assert {event["protocol"] for event in ledger["events"]} == {"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"}

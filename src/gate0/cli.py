@@ -12,6 +12,83 @@ from gate0.repeat import frozen_input_digest
 from gate0.identity import opaque_id
 from gate0.failure import AttemptRecord
 from gate0.stages.lifecycle import advance_stage
+from gate0.run_state import stage_order_decision
+
+
+def _load_json(path: Path) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        raise ValueError("MALFORMED_MANIFEST")
+    if not isinstance(value, dict):
+        raise ValueError("MALFORMED_MANIFEST")
+    return value
+
+
+def _atomic_publish(manifest_path: Path, ledger_path: Path, manifest: dict, ledger: dict) -> None:
+    """Publish the two boundary artifacts together, restoring the first on failure."""
+    original_manifest = manifest_path.read_bytes()
+    original_ledger = ledger_path.read_bytes()
+    temp_manifest = temp_ledger = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=manifest_path.parent,
+                                        prefix=".manifest-", suffix=".tmp", delete=False) as h:
+            temp_manifest = Path(h.name); h.write(json.dumps(manifest, sort_keys=True, indent=2) + "\n"); h.flush(); os.fsync(h.fileno())
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=ledger_path.parent,
+                                        prefix=".ledger-", suffix=".tmp", delete=False) as h:
+            temp_ledger = Path(h.name); h.write(json.dumps(ledger, sort_keys=True, indent=2) + "\n"); h.flush(); os.fsync(h.fileno())
+        os.replace(temp_manifest, manifest_path); temp_manifest = None
+        os.replace(temp_ledger, ledger_path); temp_ledger = None
+    except OSError:
+        if temp_manifest: temp_manifest.unlink(missing_ok=True)
+        if temp_ledger: temp_ledger.unlink(missing_ok=True)
+        try:
+            manifest_path.write_bytes(original_manifest)
+        except OSError:
+            pass
+        raise
+
+
+def _preflight_binding(run: Path, config_path: Path, run_id: str) -> tuple[int, dict[str, object]]:
+    """Validate child attestation and persist its deny-boundary evidence."""
+    from gate0.launcher_attestation import decode_attestation, sentinel_ledger_events
+    try:
+        manifest_path, ledger_path = run / "run_manifest.json", run / "runtime_and_failure_ledger.json"
+        manifest = _load_json(manifest_path)
+        ledger = _load_json(ledger_path)
+        config = _load_json(config_path)
+        sandbox_config = config["sandbox"]
+        attestation_json = os.environ.get("GATE0_SANDBOX_ATTESTATION_JSON")
+        if not attestation_json or os.environ.get("GATE0_CHILD_NETWORK_SENTINEL") != "1":
+            raise ValueError("SANDBOX_ATTESTATION")
+        attestation = decode_attestation(attestation_json)
+        observed = attestation.to_dict()
+        # Host binary identity is observed at the boundary and may be NOT_OBSERVED;
+        # policy shape and digests remain config-bound.
+        for key in ("read_only_mounts", "writable_mounts", "clearenv", "net_unshared",
+                    "child_network_sentinel", "argv_digest", "mount_policy_digest"):
+            if observed.get(key) != sandbox_config.get(key):
+                raise ValueError("SANDBOX_ATTESTATION")
+        policy_ids = manifest.get("policy_decision_ids")
+        policy_id = policy_ids[-1] if isinstance(policy_ids, list) and policy_ids else "policy_unknown"
+        attempt_id = "attempt_preflight"
+        events = []
+        for event in sentinel_ledger_events(run_id=run_id, attempt_id=attempt_id,
+                 policy_decision_id=policy_id, egress_manifest_digest=config["policy"]["egress_manifest_digest"],
+                 now="1970-01-01T00:00:00Z"):
+            row = event.copy()
+            row.update({"event_type": "EGRESS_BLOCKED", "affected_refs": [],
+                        "reason": "child network denied", "occurred_at": "1970-01-01T00:00:00Z"})
+            events.append(row)
+        current = ledger.get("events")
+        if not isinstance(current, list):
+            raise ValueError("EGRESS_SENTINEL")
+        ledger["events"] = [*current, *events]
+        manifest["sandbox"] = observed
+        _atomic_publish(manifest_path, ledger_path, manifest, ledger)
+        return 20, {"command": "preflight", "status": "NOT_OBSERVED", "evidence_state": "NOT_OBSERVED"}
+    except (KeyError, TypeError, ValueError, OSError, json.JSONDecodeError):
+        return 20, {"command": "preflight", "status": "BLOCKED_PREREQUISITE", "reason": "SANDBOX_ATTESTATION"}
 
 
 def _repeat_parser() -> argparse.ArgumentParser:
@@ -136,9 +213,31 @@ def main(argv: list[str] | None = None) -> int:
         if any(flag in values[1:] for flag in ("--stage", "--repeat", "--mode")):
             return 40
         try:
-            _stage_parser().parse_args(values[1:])
+            args = _stage_parser().parse_args(values[1:])
         except SystemExit:
             return 40
+        run = Path(args.run).resolve()
+        output_root = Path(args.output_root).resolve()
+        if run != output_root / args.run_id:
+            return 20
+        manifest = None
+        if values[0] != "prepare":
+            try:
+                manifest = _load_json(run / "run_manifest.json")
+            except ValueError:
+                return 20
+        try:
+            decision = stage_order_decision(values[0], manifest)
+        except ValueError:
+            return 40
+        if not decision.allowed:
+            print(json.dumps({"command": values[0], "status": "BLOCKED_PREREQUISITE",
+                              "reason": decision.reason, "predecessor": decision.predecessor}, sort_keys=True))
+            return 20
+        if values[0] == "preflight":
+            code, projection = _preflight_binding(run, Path(args.config), args.run_id)
+            print(json.dumps(projection, sort_keys=True))
+            return code
         print(json.dumps({"command": values[0], "status": "NOT_OBSERVED", "evidence_state": "NOT_OBSERVED"}, sort_keys=True))
         return 20
     return _repeat(values[1:])
