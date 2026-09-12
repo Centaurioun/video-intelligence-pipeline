@@ -8,7 +8,7 @@
 | Controller B milestone | ACCEPTED | candidate `94114153d88660e7054cf750ee30090cc3b66397`, receipt binding `1efcf1b0a3f18d7093484c4ffc517e68abd8589b` |
 | deferred intake | ACCEPTED | exact reachability, path disjointness, frozen-base and contract checks |
 | integration candidate | ACCEPTED | isolated branch head after deterministic A-then-B cherry-pick |
-| three-lane certification | PENDING | certifier memos |
-| closeout | PENDING | disposition and remote comparison |
+| three-lane certification | NEEDS_WORK | initial A/B/C and fresh A/B/C memos; fresh B blocker remains |
+| closeout | NEEDS_WORK | `disposition.md`; no promotion to canonical main |
 
 Canonical `main` remains untouched during all portfolio steps.
