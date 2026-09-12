@@ -246,7 +246,7 @@ interfaces, not files created by this review:
 
 | Boundary | Canonical path and exact shape |
 |---|---|
-| Configuration | `src/gate0/config.py`: `load_config(path: Path) -> ConfigDigest`; `ConfigDigest` contains `config: Mapping[str, object]`, `config_digest: str`, `dependency_lock_digest: str`, `python_version: str`. |
+| Configuration | `src/gate0/config.py`: `load_config(path: Path) -> ConfigDigest`; `ConfigDigest` contains `config: Gate0Config`, `config_digest: str`, `dependency_lock_digest: str`, `python_version: str`. `Gate0Config` has exactly `corpus`, `windows`, `sampling`, `thresholds`, `model`, `runtime`, `policy`, `retention`, `tie_rules`, and `sandbox` objects as declared by `schemas/gate0/config.json`; unknown top-level or nested fields are rejected. |
 | Artifact publication | `src/gate0/artifacts.py`: `publish(attempt: AttemptContext, artifact: ArtifactEnvelope, payload: bytes) -> PublishedArtifact`; `PublishedArtifact` contains `artifact_id`, `payload_digest`, `path`, `availability_status`. |
 | Stage result | `src/gate0/stages/types.py`: `StageResult[Payload]` contains `stage_status`, `exit_code`, `attempt_id`, `output_artifact_refs`, `failure_refs`, and `payload`. |
 | Policy | `src/gate0/policy.py`: `PolicyDecision` contains `policy_decision_id`, `revision_scope`, `purpose`, `allowed_artifact_types`, `retention_class`, `expires_at`, `decision`, `effective_at_use`; `require_allow(decision: PolicyDecision, revision_id: str, purpose: str) -> None`. |
@@ -277,8 +277,17 @@ of source/window/target mappings, selected frame identities, vector digests or
 canonical values, candidate identities/order/scores, failure ledger, and
 metrics; `ReplayComparison` is `{equal: bool, first_difference: str|None,
 evidence_state: str}`. `InventoryPayload` is the typed collection of source
-revision records and discovery decisions produced by T02. No other symbol is
-permitted as a cross-task dependency.
+`{source_records: tuple[OccurrenceRevisionRecord, ...], discovery_records:
+tuple[DiscoveryAuthorizationRecord, ...], inventory_digest: str}` produced by
+T02. `ReplayProjection` is `{source_revision_ids: tuple[str, ...],
+target_rows: tuple[SampleTargetRecord, ...], selected_frame_ids: tuple[str, ...],
+representation_digests: tuple[str, ...], candidate_rows: tuple[RankedCandidateRecord, ...],
+failure_event_ids: tuple[str, ...], metric_rows: tuple[MetricRecord, ...]}`;
+all tuples are canonical ordered and required rows are never silently omitted.
+`StageResult[Payload]` may be instantiated only with the named inventory,
+split-label, preflight, sample, representation, ranking, evaluation, or repeat
+payload record tuples. No other symbol or generic payload is permitted as a
+cross-task dependency.
 
 `PublishedArtifact` is `{artifact_id: str, payload_digest: str, path: Path,
 availability_status: str}` from `artifacts.py`; `StageResult[Payload]` is
@@ -287,14 +296,23 @@ output_artifact_refs: tuple[ArtifactRef, ...], failure_refs: tuple[str, ...],
 payload: Payload}` from `stages/types.py`; and `RepresentationRecord` is the
 complete Section 9.2 `space/representation` record plus
 `representation_status: str` and `failure_reason: str|None` from
-`contracts/types.py`. `PolicyDecision` additionally carries `sensitivity_consent`,
-`provider_model_boundary`, `revocation_ref`, and `egress_manifest_digest`;
+`contracts/types.py`. `PolicyDecision` is `{policy_decision_id: str,
+revision_scope: tuple[str, ...], purpose: str, sensitivity_consent: str,
+allowed_artifact_types: tuple[str, ...], provider_model_boundary: str,
+retention_class: str, expires_at: str, revocation_ref: str|None,
+egress_manifest_digest: str, decision: str, effective_at_use: bool}`;
 all listed policy fields are present in the in-memory and serialized decision,
 with `revocation_ref` nullable only where Section 9.2 marks it optional.
 `ReplayComparison` is `{equal: bool, first_difference: str|None,
 evidence_state: str}` and all other symbols in the boundary table have the
 field shapes stated in this paragraph or the immediately preceding table.
-All listed Python shapes serialize only through the named artifact records and
+`ArtifactEnvelope` is `{artifact_id: str, artifact_type: str,
+schema_version: str, digest_algorithm: str, payload_digest: str,
+producer_attempt_id: str, input_artifact_refs: tuple[ArtifactRef, ...],
+policy_decision_id: str, retention_class: str, availability_status: str,
+created_at: str}`. `RepresentationRecord` has exactly the Section 9.2
+space/representation fields plus the two status fields; failed records omit
+`vector_digest`. All listed Python shapes serialize only through the named artifact records and
 never create extra runtime files. A static symbol-closure check must fail if a
 task card names a cross-task symbol absent from this table or these definitions.
 
@@ -321,6 +339,21 @@ runtime path and mount list as well as the child DNS/proxy denial sentinel.
 The T04 sentinel starts a child that attempts DNS and HTTP proxy resolution and
 asserts both denial plus `transmitted_bytes=0`; T10 verifies the same sentinel
 under replay.
+
+The authoritative expected-value source for the launcher attestation is the
+validated `sandbox` object in `config/gate0/default.json`, whose required
+fields are `bwrap_path`, `bwrap_version`, `bwrap_digest`, `interpreter_path`,
+`interpreter_version`, `interpreter_digest`, `read_only_mounts`,
+`writable_mounts`, `clearenv`, and `net_unshared`. The attestation object is
+canonical JSON with those fields plus `argv_digest`, `mount_policy_digest`, and
+`child_network_sentinel`. Preflight computes observed values and accepts only
+exact equality with the config values, `clearenv=true`, `net_unshared=true`,
+and `child_network_sentinel=true`; any missing, non-canonical, or unequal value
+emits `SANDBOX_ATTESTATION` and exits 20. The config and lock digests bind the
+expected values to the run. The T04 golden covers valid, missing, and
+mismatched cases; the 13 artifact schemas are the sole serialization authority
+for all cross-task records, and Python interfaces must round-trip to them
+without adding fields.
 
 T08 metric IDs and formulas are fixed: `hit_at_10.metadata` and
 `hit_at_10.semantic` have population `evaluation_positive_24`, numerator
@@ -565,7 +598,7 @@ above; golden `catalog.json` and all prior goldens.
 no new runtime artifact, only the bounded implementation receipt after the
 later approved implementation session.
 
-- [ ] Write the complete no-side-effect synthetic acceptance test, assert the exact seven-entry catalog and six v1.1 minimum roles, and run the T11 command; expected RED is a missing artifact, illegal side effect, or failed projection.
+- [ ] Write the complete no-side-effect synthetic acceptance test, assert the exact seven-entry catalog and six v1.1 minimum roles, reject `policy.json` under any run output root and reject any second policy control file, and run the T11 command; expected RED is a missing artifact, illegal side effect, or failed projection.
 - [ ] Implement no production behavior in this planning task; the later execution worker integrates only already-approved task outputs.
 - [ ] Rerun the exact T11 command after all later tasks; expected GREEN is all static/synthetic projections passing with exactly 13 outputs.
 - [ ] Run the full matrix command in the T11 row and require `bash scripts/verify-workspace.sh` to pass; runtime claims remain `NOT_OBSERVED`.

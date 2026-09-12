@@ -23,7 +23,8 @@
 | lane-process-compliance | CLOSED | INTEGRATED | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/lane-process-compliance.md` | `3960ea8` | review-only, Luna Medium, isolated preflight verified |
 | final-red-team-1 | CLOSED | REJECTED_THEN_REMEDIATED | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team.md` | `32d480e` | fresh Luna Medium isolated review; FR-01–FR-05 integrated |
 | final-red-team-2 | CLOSED | REJECTED_THEN_REMEDIATED | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team-2.md` | `44e07d2` | fresh Luna Medium isolated review; FRT2-01–FRT2-03 integrated |
-| final-red-team-3 | PLANNED | — | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team-3.md` | — | final fresh review after FRT2 remediation |
+| final-red-team-3 | CLOSED | REJECTED_THEN_REMEDIATED | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team-3.md` | `47c07f1` | fresh Luna Medium isolated review; FRT3-01–FRT3-03 integrated |
+| final-red-team-4 | PLANNED | — | `docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team-4.md` | — | final fresh review after FRT3 remediation |
 
 ## Required review sequence
 
@@ -41,9 +42,9 @@
 - Six cumulative cycles are recorded in
   `docs/audits/ISSUE7_GATE0_EXECUTION_REVIEW.md`; all six completed with
   `PASS_WITH_NORMALIZATION` and no early stop.
-- First and second fresh final red-teams returned NEEDS_WORK; all eight bounded
-  findings were integrated by the main agent. A final fresh red-team is
-  required before a READY verdict.
+- First, second, and third fresh final red-teams returned NEEDS_WORK; all
+  eleven bounded findings were integrated by the main agent. A final fresh
+  red-team is required before a READY verdict.
 
 ## End synchronization
 

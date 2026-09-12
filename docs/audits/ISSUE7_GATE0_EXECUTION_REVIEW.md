@@ -188,6 +188,19 @@ attestation; closes the named type shapes and symbol-closure check; and assigns
 `tests/gate0/fixtures/golden/policy.json` as a test-only T04-owned golden
 consumed by T09. A final fresh red-team after this remediation is required.
 
+The third fresh red-team was run at
+`ffc0553f433638080ed790580e05fded2041396d` and persisted at
+`docs/agent-runs/run-20260912-gate0-execution-review/lanes/final-red-team-3.md`.
+It closed the policy-golden path but returned FRT3-01/FRT3-02 as P1 blockers:
+the attestation acceptance rule and field-level type closure were still open,
+with a P3 recommendation for explicit policy-file rejection. The main agent
+accepted all three bounded findings and integrated config-bound exact
+attestation fields and equality/exit-20 cases; closed `Gate0Config`, inventory,
+replay, stage-payload, policy, envelope, and representation shapes; schema-only
+serialization authority; and the T11 rejection of policy files in runtime
+output or a second control path. A final fresh red-team after this remediation
+is required.
+
 ## Verification record
 
 | Check | Evidence state |
