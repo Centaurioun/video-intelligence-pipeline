@@ -108,7 +108,7 @@ RED: unknown/stale/revoked policy, secret, forbidden destination, missing prereq
 
 ### T05 — temporal windows and 2-FPS/VFR-safe sampling
 
-Depends on T02 and T04. Implement `extract` over fixed four-second half-open windows from the selected stream’s normalized presentation origin. For integer target tick `t` in 0..7, define `target_num=t`, `target_den=2`, `window_start_num=4*i`, and `window_start_den=1` as exact rationals. For a frame with raw PTS `r` and origin PTS `o` in time base `q`, define reduced `normalized_pts_num=(r-o)*time_base_num`, `normalized_pts_den=time_base_den`; then define `relative_num=normalized_pts_num-window_start_num*normalized_pts_den` and `relative_den=normalized_pts_den`. Select iff `target_num*relative_den <= relative_num*target_den` and `relative_num*window_end_den < window_end_num*relative_den`, with `window_end_num=4`, `window_end_den=1`, all by integer cross-multiplication. Never compare a float or a pre-rounded stream tick. Store `target_rational={numerator:t,denominator:2}`, raw PTS, origin PTS, normalized PTS, exact stream time base, normalized origin, required `mapping_ref`, and any derived stream tick only as a diagnostic with an explicit exact conversion status; a non-representable target is compared as a rational and is never rounded for selection. Select the first decoded presentation-order frame satisfying the named predicate; never derive a frame from seconds×FPS. The selected-stream rule is exactly one configured video stream index, or failure when configuration is absent and the probe exposes zero or multiple eligible video streams. Persist raw/normalized PTS, time base, stream, decoder ordinal, presentation order, DTS/frame index when available, source-frame identity, duplicate reason, and named coverage failures. Preserve one auditable row per target and conserve planned = succeeded + failed + omitted + quarantined.
+Depends on T02 and T04. Implement `extract` over fixed four-second half-open windows from the selected stream’s normalized presentation origin. For integer target tick `t` in 0..7, define `target_num=t`, `target_den=2`, `window_start_num=4*i`, and `window_start_den=1` as exact rationals. For a frame with raw PTS `r` and origin PTS `o` in time base `q`, define reduced `normalized_pts_num=(r-o)*time_base_num`, `normalized_pts_den=time_base_den`; then define `relative_num=normalized_pts_num-window_start_num*normalized_pts_den` and `relative_den=normalized_pts_den`. Select iff `target_num*relative_den <= relative_num*target_den` and `relative_num*window_end_den < window_end_num*relative_den`, with `window_end_num=4`, `window_end_den=1`, all by integer cross-multiplication. Never compare a float or a pre-rounded stream tick. Serialize the single `sample_target` wire row defined in the handoff: `tick`, rational `target_offset`, optional raw/normalized rational objects, status fields, and `mapping_ref` absent exactly when normalized PTS is absent; a derived stream tick is never a second wire field. A non-representable target is compared as a rational and is never rounded for selection. Select the first decoded presentation-order frame satisfying the named predicate; never derive a frame from seconds×FPS. The selected-stream rule is the resolved `RevisionRef` from T02 and cannot be changed in T05. Persist stream, decoder ordinal, presentation order, DTS/frame index when available, source-frame identity, duplicate reason, and named coverage failures in the defined row. Preserve one auditable row per target and conserve planned = succeeded + failed + omitted + quarantined.
 
 RED: negative/non-monotone/discontinuous/missing/out-of-range PTS, wrong stream, ambiguous time base, incomplete final window, and missing mapping reference produce explicit coverage/failure rows, never silent repair. Equal PTS is not itself ambiguous: decoder ordinal, then bytewise source-frame identity, must establish the frozen order; missing or invalid tie evidence is the failure. GREEN: fake decoder oracles produce exact selected PTS/frame outcomes for CFR, VFR, B-frame, malformed, duplicate, equal-PTS, boundary, and rational-time fixtures. The decoder adapter consumes the declared presentation sequence. Aggregate valid frame vectors over target slots in ascending target tick order; preserve unique-frame occupancy only as a diagnostic. REFACTOR: decoder/PTS seam remains injectable and its ordering authority is single-valued. Check temporal golden tests, target-slot aggregation, selected-stream rule, and target-conservation property tests.
 
@@ -199,7 +199,7 @@ The static verifier must check the exact artifact-owner table, the dependency-cl
 For this planning task, the exact plan fields below are the single-valued downstream handoff. They clarify implementation shape without adding a Gate-0 capability or a fourteenth artifact. Where the older architecture text says 12 result files, v1.1 plus this plan’s authority ruling controls; where a draft field matrix marks an implementation-required field optional, the required handoff field below controls for a valid rank-eligible run. Any implementation approval that rejects these clarifications must first produce a new versioned specification and re-run this planning task.
 
 - `run_manifest.json.runtime.python_version`, `.os_release_digest`, `.runtime_executable_digest`, `.dependency_lock_digest`, `.config_digest`, and `.blas_thread_control_digest` are required strings. `requirements/gate0.lock` is canonical UTF-8 LF text; `dependency_lock_digest` is SHA-256 over its exact bytes. `config_digest` is SHA-256 over canonical UTF-8 RFC-8785-style bytes of `config/gate0/default.json`. The lock digest is not folded into the config digest.
-- `window_sample_manifest.jsonl` selected/terminally mapped rows require `raw_pts_ticks` (integer), `origin_pts_ticks` (integer), `time_base_num` and `time_base_den` (positive integers), `normalized_pts_num` and `normalized_pts_den` (reduced integers), `target_num` and `target_den` (reduced integers), and `mapping_ref` (opaque ID). The exact mapping is `normalized_pts_num = (raw_pts_ticks - origin_pts_ticks) * time_base_num`, `normalized_pts_den = time_base_den`, reduced by GCD. For window `i`, define `relative_num = normalized_pts_num - (4*i)*normalized_pts_den` and `relative_den = normalized_pts_den`; selection is the literal pair of predicates `target_num*relative_den <= relative_num*target_den` and `relative_num*1 < 4*relative_den`, after cross-multiplication and without float/pre-rounding. A failure/omission row may omit `mapping_ref` only when it has no valid PTS mapping and records the named failure. The nonzero-origin oracle covers at least two windows and asserts that the second window still uses the relative end `<4` predicate.
+- `window_sample_manifest.jsonl` uses one canonical `sample_target` wire row: `target_id` (string), `tick` (integer), `target_offset` (`{numerator: int, denominator: int}`), optional `raw_pts` (`{ticks: int, time_base_num: int, time_base_den: int}`), optional `normalized_pts` (`{numerator: int, denominator: int}`), `pts_status`, `coverage_status`, optional `source_frame_id`, optional `decoder_ordinal`, optional `presentation_order`, optional `duplicate_reason`, and optional `mapping_ref`. The flat mathematical fields used in the predicate are internal names mapped exactly to these wire fields: `tick`/`target_offset` supplies `target_num/target_den`, `raw_pts` supplies `raw_pts_ticks/time_base_num/time_base_den`, and `normalized_pts` supplies `normalized_pts_num/normalized_pts_den`. `mapping_ref` is present exactly when `normalized_pts` is valid and absent otherwise; absence is never encoded as an empty string or null. The exact mapping is `normalized_pts_num = (raw_pts_ticks - origin_pts_ticks) * time_base_num`, `normalized_pts_den = time_base_den`, reduced by GCD. For window `i`, define `relative_num = normalized_pts_num - (4*i)*normalized_pts_den` and `relative_den = normalized_pts_den`; selection is the literal pair of predicates `target_num*relative_den <= relative_num*target_den` and `relative_num*1 < 4*relative_den`, after cross-multiplication and without float/pre-rounding. The nonzero-origin oracle covers at least two windows and asserts that the second window still uses the relative end `<4` predicate.
 - `run_manifest.json.representations[]` is the canonical representation record. Every rank-eligible record requires `vector_digest`, `vector_digest_algorithm=SHA-256`, `vector_encoding=float64_le_row_major`, `vector_length`, `normalization`, `pooling`, and `accumulation_order`. `vector_digest` hashes the exact little-endian IEEE-754 binary64 bytes of the final normalized vector in row-major element order; no JSON formatting is in its scope. Failed/zero/non-finite records require `representation_status` and `failure_reason` and omit `vector_digest`. `ranked_candidates.jsonl.representation_id` is the sole join; no separate digest-reference field or vector sidecar exists.
 
 The implementation plan, not a generic command example, is the only task-to-test command surface: the matrix below is authoritative, and every task-card `Check` must match its matrix row exactly. In every row, RED is expected to fail because the named behavior/oracle is not implemented; GREEN is accepted only when the named oracle passes: T00 canonical config/lock/runtime fields; T01 13-file/schema/FK/digest validation; T02 authorization and source immutability; T03 split leakage and blinding; T04 bwrap-unavailable, child-DNS/proxy, zero-byte, and secret denial; T05 nonzero-origin/nonunit-timebase/B-frame/equal-PTS/boundary sampling and conservation; T06 vector normalization/zero/no-fallback; T07 total-order ranking/collision; T08 metric denominator/decision precedence; T09 retry/retention/rollback/tombstone closure; T10 CLI/replay/vector digest; T11 complete synthetic no-side-effect acceptance.
@@ -246,7 +246,7 @@ interfaces, not files created by this review:
 
 | Boundary | Canonical path and exact shape |
 |---|---|
-| Configuration | `src/gate0/config.py`: `load_config(path: Path) -> ConfigDigest`; `ConfigDigest` contains `config: Gate0Config`, `config_digest: str`, `dependency_lock_digest: str`, `python_version: str`. `Gate0Config` has exactly `corpus`, `windows`, `sampling`, `thresholds`, `model`, `runtime`, `policy`, `retention`, `tie_rules`, and `sandbox` objects as declared by `schemas/gate0/config.json`; unknown top-level or nested fields are rejected. |
+| Configuration | `src/gate0/config.py`: `load_config(path: Path) -> ConfigDigest`; `ConfigDigest` contains `config: Gate0Config`, `config_digest: str`, `dependency_lock_digest: str`, `python_version: str`. `Gate0Config` has exactly `corpus`, `windows`, `sampling`, `thresholds`, `model`, `runtime`, `policy`, `retention`, `tie_rules`, `sandbox`, and `blinding` objects as declared by `schemas/gate0/config.json`; unknown top-level or nested fields are rejected. |
 | Artifact publication | `src/gate0/artifacts.py`: `publish(attempt: AttemptContext, artifact: ArtifactEnvelope, payload: bytes) -> PublishedArtifact`; `PublishedArtifact` contains `artifact_id`, `payload_digest`, `path`, `availability_status`. |
 | Stage result | `src/gate0/stages/types.py`: `StageResult[Payload]` contains `stage_status`, `exit_code`, `attempt_id`, `output_artifact_refs`, `failure_refs`, and `payload`. |
 | Policy | `src/gate0/policy.py`: `PolicyDecision` contains `policy_decision_id`, `revision_scope`, `purpose`, `allowed_artifact_types`, `retention_class`, `expires_at`, `decision`, `effective_at_use`; `require_allow(decision: PolicyDecision, revision_id: str, purpose: str) -> None`. |
@@ -338,10 +338,13 @@ lowercase 64-character SHA-256 strings. The complete nested shape is:
 | `retention` | exactly the five keys `SOURCE_REFERENCE`, `DERIVED_REPLAYABLE`, `DERIVED_RESTRICTED`, `AUDIT_MINIMUM`, `TOMBSTONE`; each value is `{owner: str, authority: str, start_event: str, expiry_event: str, time_zone: str, permitted_readers: tuple[str, ...], post_expiry_fields: tuple[str, ...], cleanup_action: str, rebuildability: Literal["rebuildable","not_rebuildable"]}` |
 | `tie_rules` | `score_order: Literal["descending"]`, `candidate_key: tuple[str, ...]`, `window_start_key: Literal["reduced_rational"]`, `numeric_identity: Literal["float64_row_major"]` |
 | `sandbox` | `bwrap_path: str`, `bwrap_version: str`, `bwrap_digest: str`, `interpreter_path: str`, `interpreter_version: Literal["3.11.9"]`, `interpreter_digest: str`, `read_only_mounts: tuple[str, ...]`, `writable_mounts: tuple[str, ...]`, `clearenv: Literal[true]`, `net_unshared: Literal[true]`, `child_network_sentinel: Literal[true]` |
+| `blinding` | `mapping_version: str`, `blind_mapping_digest: str`, `reviewer_count: int=2`, `reviewer_visible_fields: tuple[str, ...]`, `reviewer_hidden_fields: tuple[str, ...]`, `token_map: tuple[{blind_arm_token: str, arm_id: str}, ...]` |
 
 The schema enforces `len(target_ticks)=8`, the frozen population and
 threshold denominators above, all five retention keys, local-only/offline
-model policy, and the sandbox attestation invariants. T00 owns this schema,
+model policy, the sandbox attestation invariants, and a two-entry blinded
+arm-token map whose digest is the SHA-256 of its canonical ordered JSON bytes.
+T00 owns this schema,
 the config golden, its validator, and the `--config --digests` check; T01
 imports the validated `ConfigDigest` and does not redefine the config shape.
 When `windows.selected_stream_index` is non-null, T02 must verify that it
@@ -367,7 +370,9 @@ str}`, `RepresentationPayload{representation_records:
 tuple[RepresentationRecord, ...], representation_digests: tuple[str, ...]}`,
 `RankingPayload{candidate_rows: tuple[RankedCandidateRecord, ...],
 ranking_status: str}`, `EvaluationPayload{metric_rows: tuple[MetricRecord, ...],
-decision_status: str}`, and `RepeatPayload{replay_projection: ReplayProjection,
+decision_status: str}`, `PreparePayload{run_id: str, initialized: Literal[true]}`,
+`ReportPayload{metric_rows_digest: str, gate_decision_status: str}`, and
+`RepeatPayload{replay_projection: ReplayProjection,
 replay_comparison: ReplayComparison}`. Each named record mirrors one owning
 artifact schema field-for-field with no alternate aliases or implicit omission
 rules; the closure check validates field shapes, generic instantiations, and
@@ -386,27 +391,41 @@ types, required/optional/null rules, enum values, and canonical order. The
 alias-to-schema table is part of T01's field-level closure check; Python-only
 fields and silent omission are forbidden.
 
-The canonical `sample_target` row is `{target_id: str, target_offset: str,
-raw_pts: Rational|None, normalized_pts: Rational|None, pts_status: str,
+The canonical `sample_target` row is `{target_id: str, tick: int,
+target_offset: {numerator: int, denominator: int}, raw_pts:
+{ticks: int, time_base_num: int, time_base_den: int}|ABSENT,
+normalized_pts: {numerator: int, denominator: int}|ABSENT, pts_status: str,
 coverage_status: str, source_frame_id: str|None, decoder_ordinal: int|None,
-presentation_order: int|None, duplicate_reason: str|None, mapping_ref: str}`.
-The plan's flat sampling fields are the exact serialization of these rational
-objects: `target_num/target_den` is `target_offset`,
-`raw_pts_ticks/time_base_num/time_base_den` is `raw_pts`, and
-`normalized_pts_num/normalized_pts_den` is `normalized_pts`; they are not a
-second row schema. The alias table rejects an artifact filename or a
-Python-only record name that is not one of the normative record types.
+presentation_order: int|None, duplicate_reason: str|None, mapping_ref:
+str|ABSENT}`. The plan's flat mathematical names are internal aliases only:
+`tick`/`target_offset` supplies `target_num/target_den`, `raw_pts` supplies
+`raw_pts_ticks/time_base_num/time_base_den`, and `normalized_pts` supplies
+`normalized_pts_num/normalized_pts_den`; they are not serialized fields. The
+wire schema uses the literal absence rule `mapping_ref=ABSENT` iff
+`normalized_pts=ABSENT`; no empty string or null substitute is accepted. The
+alias table rejects an artifact filename or a Python-only record name that is
+not one of the normative record types.
 
 `run_manifest.json` has the exact top-level shape `{schema_version: str,
 run_id: str, source_revision_ids: tuple[str, ...], config_digest: str,
 dependency_lock_digest: str, policy_decision_ids: tuple[str, ...],
 thresholds: Thresholds, runtime: RuntimeIdentity, sandbox:
 SandboxAttestation, invocations: tuple[InvocationRecord, ...],
+blinding: BlindingBinding,
 stage_transitions: tuple[StageTransitionRecord, ...], attempts:
 tuple[AttemptRecord, ...], artifact_envelopes: tuple[ArtifactEnvelope, ...],
 representations: tuple[RepresentationRecord, ...], status: str,
 stop_reason: str|None}`. These closed records are serialized only by the
-`run_manifest.json` schema; the canonical stage controller
+`run_manifest.json` schema; `BlindingBinding` is
+`{mapping_version: str, blind_mapping_digest: str, token_map:
+tuple[{blind_arm_token: str, arm_id: str}, ...], reviewer_count: int,
+reviewer_visible_fields: tuple[str, ...], reviewer_hidden_fields:
+tuple[str, ...], access_scope: Literal["T08_only"]}`. The token map is
+created before reviewer input is accepted, is never exposed in the
+reviewer-input file or reviewer-visible projection, and is read only by T08
+after policy authorization. `blind_mapping_digest` is bound to the run's
+`config_digest` and is recomputed from the canonical ordered token map.
+The canonical stage controller
 `src/gate0/stages/lifecycle.py:advance_stage(attempt: AttemptContext,
 expected_predecessor: str, next_status: str) -> StageTransitionRecord` owns
 transition emission and is called by the CLI once for `prepare` and once for
@@ -591,7 +610,9 @@ ID/digest helpers, and validator results consumed by every later task.
 `tests/gate0/integration/test_inventory_policy.py`; golden `inventory.json`.
 
 **Interfaces:** Consumes `ArtifactStore`, `Clock`, local input root, and
-discovery authorization; produces `source_manifest.json`,
+discovery authorization; `prepare` produces only
+`StageResult[PreparePayload]` with `output_artifact_refs=()` and
+`initialized=true`; `inventory` produces `source_manifest.json`,
 `discovery_authorizations.jsonl`, and a `StageResult[InventoryPayload]`.
 
 - [ ] Write authorization/probe/source-immutability tests and run the T02 matrix command; expected RED is missing stage/result behavior.
@@ -697,17 +718,22 @@ blind_mapping_digest: str, rows: tuple[ReviewerJudgmentInput, ...]}`. Rows are
 `ReviewerJudgmentInput{assertion_id, query_id, window_id, blind_arm_token,
 reviewer_id, grade, ambiguity, review_status, adjudication_ref, assertion}`;
 `blind_arm_token` is an opaque pre-review token and its token-to-arm mapping is
-sealed in the authorized run config and unavailable to reviewer input. The
+the exact two-entry `run_manifest.json.blinding.token_map`, sealed before
+review input and unavailable to reviewer input. The
 reviewer-visible row contains no rank, score, provider, model, or undeclared
 metadata. T08 requires exactly two distinct authorized reviewers per
 `(query_id, window_id, blind_arm_token)`, rejects duplicate keys, requires
 grade/adjudication consistency, verifies the envelope and mapping digests, and
 joins only on the typed query/window/token key. It then is the sole producer
 of the post-ranking `window_judgments.jsonl` records and metric records with
-explicit numerator/denominator/population IDs and a
-`gate_decision.md` projection under the declared precedence.
+explicit numerator/denominator/population IDs. `evaluate` returns
+`StageResult[EvaluationPayload]`; `report` is a terminal projection stage
+returning `StageResult[ReportPayload]` with
+`output_artifact_refs=(metrics.json, gate_decision.md)` and no new logical
+record type. It writes only the declared `gate_decision.md` artifact under the
+declared precedence.
 
-- [ ] Write reviewer-input, blinding, two-reviewer, cardinality, absent-query, six-family, paired-population, leakage, and precedence tests; run the T08 command and expect RED.
+- [ ] Write reviewer-input, blinding, two-reviewer, exact-token-cardinality, duplicate-key, unknown-token, wrong-digest, reviewer-visible-leakage, absent-query, six-family, paired-population, leakage, and precedence tests in `tests/gate0/fixtures/golden/judgments.json`; run the T08 command and expect RED.
 - [ ] Implement only the specified metric formulas and mark unsupported runtime diagnostics `NOT_OBSERVED`.
 - [ ] Rerun the exact T08 command; expected GREEN is exact oracle numerators/denominators and decision states.
 - [ ] Run `python scripts/verify-gate0.py --metrics --decision-precedence --judgment-owner=T08 --review-input=tests/gate0/fixtures/golden/judgments.json`; expected result is PASS for static/synthetic checks.
