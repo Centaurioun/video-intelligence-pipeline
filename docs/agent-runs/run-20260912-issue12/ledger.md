@@ -1,0 +1,45 @@
+# Issue 12 Gate-0 T02-T11 execution ledger — run-20260912-issue12
+
+## Start synchronization
+
+- Repository: `/Users/yusuf/Repos/video-intelligence-pipeline`
+- Branch: `main`
+- Start local/main SHA after fetch and safe fast-forward: `0c557d38723d953c6ef6091d1b141d18ab669d89`
+- Start `origin/main`: `0c557d38723d953c6ef6091d1b141d18ab669d89`
+- Pre-existing untracked state preserved: `.agents/`, `video-intelligence-pipeline-prompt.md`.
+- Required environment observed: Python 3.11.9, pytest 8.3.3, repository-local `.venv-gate0/`.
+- Network/model/provider/cloud access: forbidden for this run.
+
+## Authority and task envelope
+
+- Governing goal: `docs/goals/issue-12-resume-issue9-t02-t11-goal.md`.
+- Governing plan: `docs/plans/2026-09-12-gate0-implementation.md`.
+- Normative spec: `docs/implementation-spec-v1.1.md` with narrow `docs/implementation-spec-v1.1.1-erratum.md` overlay.
+- T00/T01: accepted and canonical; no reopening absent concrete downstream regression.
+- Allowed: local/synthetic T02-T11 implementation, tests, fixtures, schemas, verifier wiring, receipt.
+- Forbidden: real archive/media execution, model downloads, provider/cloud/network access, later gates, dependency changes, source mutation.
+
+## Exact dependency DAG and ownership
+
+- T02 depends on T01; exclusive write set: `src/gate0/inventory.py`, `src/gate0/policy.py`, `src/gate0/stages/prepare.py`, `src/gate0/stages/inventory.py`, `tests/gate0/integration/test_inventory_policy.py`, `tests/gate0/fixtures/golden/inventory.json`.
+- T03 depends on T02; exclusive write set: `src/gate0/split.py`, `src/gate0/labels.py`, `tests/gate0/unit/test_split_labels.py`, `tests/gate0/fixtures/golden/labels.json`.
+- T04 depends on T02 and T03; exclusive write set: `src/gate0/egress.py`, `src/gate0/stages/preflight.py`, `scripts/gate0-run.sh`, `tests/gate0/integration/test_preflight_egress.py`, `tests/gate0/fixtures/golden/policy.json`.
+- T05 depends on T02 and T04; exclusive write set: `src/gate0/temporal.py`, `src/gate0/adapters/decoder.py`, `src/gate0/stages/extract.py`, `tests/gate0/media/`, `tests/gate0/fixtures/catalog.json`, `tests/gate0/fixtures/golden/temporal.json`.
+- T06 depends on T04 and T05; exclusive write set: `src/gate0/arms/`, `src/gate0/adapters/embedding.py`, `src/gate0/stages/embed.py`, `tests/gate0/unit/test_arms.py`, `tests/gate0/fixtures/golden/arms.json`.
+- T07 depends on T06; exclusive write set: `src/gate0/ranking.py`, `src/gate0/stages/rank.py`, `tests/gate0/unit/test_ranking.py`, `tests/gate0/fixtures/golden/ranking.json`.
+- T08 depends on T03 and T07; exclusive write set: `src/gate0/evaluation.py`, `src/gate0/stages/evaluate.py`, `src/gate0/stages/report.py`, `tests/gate0/unit/test_metrics_decision.py`, `tests/gate0/fixtures/golden/judgments.json`, `tests/gate0/fixtures/golden/metrics.json`.
+- T09 depends on T01-T08; exclusive write set: `src/gate0/failure.py`, `src/gate0/repeat.py`, `src/gate0/stages/lifecycle.py`, `tests/gate0/unit/test_failure_retention.py`, `tests/gate0/unit/test_rollback.py`, `tests/gate0/fixtures/golden/lifecycle.json`.
+- T10 depends on T09; exclusive write set: `src/gate0/repeat.py`, `src/gate0/cli.py`, `scripts/verify-gate0.py`, `tests/gate0/integration/test_cli_repeatability.py`, `tests/gate0/integration/test_verifier.py`, `tests/gate0/fixtures/golden/replay.json`.
+- T11 depends on T00-T10; exclusive write set: `tests/gate0/integration/test_synthetic_acceptance.py`, `docs/gate0/implementation-receipt.md`, verifier wiring explicitly named by the card, and prior golden/catalog updates only as required by the plan.
+
+## Wave records
+
+### Wave 1 — T02/T03
+
+- Frozen base: `0c557d38723d953c6ef6091d1b141d18ab669d89`
+- Ready tasks: T02, T03.
+- T02 lane: HANDOFF_READY; candidate head `ba2946ca14fbab21c1d5d7e820d012fb6d99f885`; memo `docs/agent-runs/run-20260912-issue12/lanes/t02-inventory.md`; verifier inventory flags `NOT_OBSERVED` on the T01-only base.
+- T02 implementation: INTEGRATED; canonical commits `5b21ccf`, `64283a1`, `fda06ca`.
+- T02 review lanes: INTEGRATED evidence `t02-review`, `t02-rereview`, `t02-rereview2`; final verdict SPEC PASS / QUALITY PASS after two bounded remediation rounds.
+- T02: complete (candidate plus review evidence integrated; focused 9 passed, full pre-T03 suite 50 passed).
+- T03 lane: BLOCKED until T02 is integrated because T03 consumes `source_manifest.json` and its typed inventory boundary.
