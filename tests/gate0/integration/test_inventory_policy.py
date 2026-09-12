@@ -47,6 +47,8 @@ def test_inventory_is_deterministic_and_resolves_configured_stream_without_mutat
     first = build_inventory((occurrence,), probe_by_revision={"rev_1": probe}, authorization=decision(("rev_1",)), selected_stream_index=0, now=NOW)
     second = build_inventory((occurrence,), probe_by_revision={"rev_1": probe}, authorization=decision(("rev_1",)), selected_stream_index=0, now=NOW)
     assert first.inventory_digest == second.inventory_digest
+    assert first.revision_refs[0].selected_stream_index == 0
+    assert first.revision_refs[0].selection_source == "config"
     assert first.source_records[0]["payload"]["stream_refs"] == [{"stream_index": 0, "stream_type": "video"}, {"stream_index": 1, "stream_type": "audio"}]
     assert first.source_records[0]["payload"]["source_status"] == "INCLUDED"
     assert first.source_records[0]["payload"]["custody"]["state"] == "PRESERVED"
@@ -73,6 +75,18 @@ def test_selected_stream_requires_unique_or_configured(tmp_path):
     probe = ProbeEvidence({"streams": [{"index": 0, "codec_type": "video"}, {"index": 2, "codec_type": "video"}]}, (1, 25))
     with pytest.raises(ValueError, match="AMBIGUOUS_STREAM"):
         build_inventory((occurrence,), {"rev_1": probe}, decision(("rev_1",)), selected_stream_index=None, now=NOW)
+
+
+def test_publication_is_all_or_nothing_and_rejects_non_discovery_policy(tmp_path):
+    source = tmp_path / "clip.bin"
+    source.write_bytes(b"x")
+    occurrence = SourceOccurrence("occ_1", "rev_1", "content_1", source)
+    probe = ProbeEvidence({"streams": [{"index": 0, "codec_type": "video"}]}, (1, 25))
+    output = tmp_path / "run"
+    with pytest.raises(PolicyDenied, match="discovery policy purpose"):
+        from gate0.stages.inventory import inventory
+        inventory(occurrences=(occurrence,), probe_by_revision={"rev_1": probe}, authorization=decision(("rev_1",), purpose="PROCESS"), output_root=output, selected_stream_index=0, now=NOW)
+    assert not output.exists()
 
 
 def test_require_allow_maps_hash_and_probe_to_discover_and_rejects_discover_for_process():

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import tempfile
 import json
 from typing import Any, Mapping
 
@@ -14,7 +15,7 @@ def inventory(*, occurrences: tuple[SourceOccurrence, ...] | list[SourceOccurren
     payload = build_inventory(occurrences, probe_by_revision, authorization, selected_stream_index, now=now)
     if output_root is not None:
         output_root = Path(output_root)
-        output_root.mkdir(parents=True, exist_ok=True)
+        output_root.parent.mkdir(parents=True, exist_ok=True)
         # Policy is serialized first; discovery artifacts are published only
         # after all foreign-key checks have completed.
         policy_record = {"record_id": authorization.policy_decision_id, "record_type": "policy_decision", "record_schema_version": "gate0.v1", "record_digest": "", "payload": authorization.to_dict()}
@@ -23,9 +24,16 @@ def inventory(*, occurrences: tuple[SourceOccurrence, ...] | list[SourceOccurren
         policy_bytes = canonical_jsonl_bytes([policy_record])
         source_bytes = canonical_bytes({"records": list(payload.source_records), "revision_ids": [o.revision_id for o in occurrences]})
         auth_bytes = canonical_jsonl_bytes(payload.discovery_records)
-        _atomic_write(output_root / "policy_decisions.jsonl", policy_bytes)
-        _atomic_write(output_root / "source_manifest.json", source_bytes)
-        _atomic_write(output_root / "discovery_authorizations.jsonl", auth_bytes)
+        # Stage all files outside the destination, then rename the complete
+        # set. A failed write cannot expose a partial discovery artifact set.
+        with tempfile.TemporaryDirectory(prefix="gate0-inventory-", dir=output_root.parent) as staging:
+            staging_path = Path(staging)
+            (staging_path / "policy_decisions.jsonl").write_bytes(policy_bytes)
+            (staging_path / "source_manifest.json").write_bytes(source_bytes)
+            (staging_path / "discovery_authorizations.jsonl").write_bytes(auth_bytes)
+            output_root.mkdir(parents=True, exist_ok=True)
+            for name in ("policy_decisions.jsonl", "source_manifest.json", "discovery_authorizations.jsonl"):
+                (staging_path / name).replace(output_root / name)
     return InventoryResult("SUCCEEDED", 0, attempt_id, (), (), payload)
 
 

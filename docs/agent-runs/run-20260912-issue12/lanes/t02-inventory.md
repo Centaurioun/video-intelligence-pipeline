@@ -67,3 +67,27 @@ shared `StageResult` integration remain for canonical T01/main integration.
 ## Handoff
 
 Candidate implementation is ready for main-agent review and cherry-pick.
+
+## Fix round 1 report
+
+Review findings addressed:
+
+1. Added typed `RevisionRef` with non-null resolved `selected_stream_index`
+   and `selection_source`; `InventoryPayload.revision_refs` is the downstream
+   handoff, while the schema-constrained source record remains closed.
+2. Added fail-closed pre-publication checks for DISCOVER purpose, exact
+   discovery artifact allowlist, complete ordered revision scope, and one
+   scalar decision. Publication now stages policy/source/authorization files
+   together and replaces them only after all are written, preventing partial
+   discovery artifacts on validation/write failure.
+3. Retained the exact typed result fields (`stage_status`, `exit_code`,
+   `attempt_id`, `output_artifact_refs`, `failure_refs`, `payload`) and removed
+   the prior ad-hoc stream-only handoff as the canonical downstream path.
+
+Fix TDD evidence:
+
+- RED: focused test run failed with missing `InventoryPayload.revision_refs`
+  and failed non-discovery publication assertion.
+- GREEN: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_inventory_policy.py -q` → `8 passed`.
+- Regression: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q` → `49 passed`.
+- `git diff --check` → clean.

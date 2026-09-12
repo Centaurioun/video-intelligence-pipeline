@@ -30,12 +30,23 @@ class ProbeEvidence:
 
 
 @dataclass(frozen=True)
+class RevisionRef:
+    """Resolved immutable source identity consumed by downstream stages."""
+    revision_id: str
+    content_id: str
+    locator: str
+    selected_stream_index: int
+    selection_source: str
+
+
+@dataclass(frozen=True)
 class InventoryPayload:
     source_records: tuple[dict[str, Any], ...]
     discovery_records: tuple[dict[str, Any], ...]
     policy_decision: PolicyDecision
     inventory_digest: str
     selected_streams: tuple[tuple[str, int, str], ...] = ()
+    revision_refs: tuple[RevisionRef, ...] = ()
 
 
 def _record(record_type: str, payload: dict[str, Any], seed: Any) -> dict[str, Any]:
@@ -66,12 +77,17 @@ def build_inventory(occurrences: tuple[SourceOccurrence, ...] | list[SourceOccur
     revisions = tuple(o.revision_id for o in occurrences)
     if not occurrences or len(set(revisions)) != len(revisions):
         raise ValueError("inventory requires unique non-empty revisions")
+    if authorization.purpose != "DISCOVER":
+        raise PolicyDenied("discovery policy purpose mismatch")
+    if authorization.allowed_artifact_types != ("source_manifest", "discovery_authorization"):
+        raise PolicyDenied("allowed artifact types mismatch")
     require_allow(PolicyUseContext(revisions[0], "DISCOVER", "DISCOVER", "source_manifest", authorization.provider_model_boundary, authorization.retention_class, now, expected_egress_manifest_digest or authorization.egress_manifest_digest, authorization, None))
     if tuple(authorization.revision_scope) != revisions:
         raise PolicyDenied("discovery policy scope mismatch")
     source_records: list[dict[str, Any]] = []
     auth_rows: list[dict[str, Any]] = []
     selected_streams: list[tuple[str, int, str]] = []
+    revision_refs: list[RevisionRef] = []
     for occurrence in occurrences:
         probe = probe_by_revision.get(occurrence.revision_id)
         if probe is None:
@@ -85,9 +101,10 @@ def build_inventory(occurrences: tuple[SourceOccurrence, ...] | list[SourceOccur
         except OSError as exc:
             raise ValueError("SOURCE_UNREADABLE") from exc
         selected_streams.append((occurrence.revision_id, selected, selection_source))
+        revision_refs.append(RevisionRef(occurrence.revision_id, occurrence.content_id, str(path), selected, selection_source))
         payload = {"occurrence_id": occurrence.occurrence_id, "revision_id": occurrence.revision_id, "content_id": occurrence.content_id, "locator": str(path), "byte_count": len(content), "digest_algorithm": "sha256", "content_digest": digest_bytes(content), "stream_refs": list(_stream_refs(probe)), "probe_ref": probe.probe_ref or digest_json(probe.ffprobe_json), "discovery_authorization_id": opaque_id("authorization", occurrence.revision_id), "source_status": "INCLUDED", "relation_ids": list(occurrence.relation_ids), "custody": {"state": "PRESERVED", "authority": "gate0", "recorded_at": now}}
         source_records.append(_record("occurrence_revision", payload, occurrence.revision_id))
         auth_payload = {"discovery_authorization_id": payload["discovery_authorization_id"], "occurrence_scope": [occurrence.occurrence_id], "locator_scope": [str(path)], "authority": "gate0", "purpose": "DISCOVER", "operations": ["DISCOVER", "HASH", "PROBE"], "expires_at": authorization.expires_at, "decision": authorization.decision, "decision_digest": digest_json(authorization.to_dict()), "policy_decision_id": authorization.policy_decision_id, "custody": payload["custody"]}
         auth_rows.append(_record("discovery_authorization", auth_payload, occurrence.revision_id))
     inventory_digest = digest_bytes(canonical_bytes({"source_records": source_records, "discovery_records": auth_rows, "policy_decision_id": authorization.policy_decision_id}))
-    return InventoryPayload(tuple(source_records), tuple(auth_rows), authorization, inventory_digest, tuple(selected_streams))
+    return InventoryPayload(tuple(source_records), tuple(auth_rows), authorization, inventory_digest, tuple(selected_streams), tuple(revision_refs))
