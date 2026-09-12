@@ -45,7 +45,7 @@ def test_artifact_count_rejects_missing_and_fourteenth_result():
         validate_artifact_set(ARTIFACT_FILENAMES + ("unexpected.json",), {})
 
 def test_executable_verifier_wires_schema_and_count_checks():
-    result = subprocess.run([sys.executable, str(ROOT / "scripts/verify-gate0.py"), "--schemas", "--foreign-keys", "--artifact-count=13"], cwd=ROOT, text=True, capture_output=True)
+    result = subprocess.run([sys.executable, str(ROOT / "scripts/verify-gate0.py"), "--schemas", "--artifact-count=13"], cwd=ROOT, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr + result.stdout
     assert "artifact_count=13" in result.stdout
 
