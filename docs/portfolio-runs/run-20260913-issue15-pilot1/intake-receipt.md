@@ -2,7 +2,7 @@
 
 **Integration branch:** `portfolio/integration/run-20260913-issue15-pilot1`
 **Integration base:** `PILOT_BASE_SHA=57fc65311d2cdf96a1f4b78b9a97c52d31a0c752`
-**Integration candidate SHA:** `04ebebe` (controller integration head before this receipt)
+**Integration candidate SHA:** `db0f357dd2fff05018543094bf9719ffeb7fed57` (immutable candidate reviewed by all three initial certifiers)
 
 Intake verified:
 

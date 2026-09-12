@@ -5,9 +5,9 @@ All values below are `MEASURED` in this run unless marked otherwise.
 | metric | value | evidence |
 |---|---:|---|
 | single-controller canary useful children | 3 | Controller B synthetic characterization |
-| single-controller canary wall-clock | 0.073922 s | Controller B receipt |
+| single-controller canary wall-clock | 0.073922 s (original comparator); 0.025204 s concurrent rerun | Controller B receipt and remediation-1 |
 | two-controller useful children | 6 | Controller B synthetic characterization |
-| two-controller wall-clock to pair completion | 0.077828 s | Controller B receipt |
+| two-controller wall-clock to pair completion | 0.077828 s (original sequential fixture); 0.025227 s concurrent rerun | Controller B receipt and remediation-1 |
 | ready-frontier width | 1 single / 2 pair | Controller B receipt |
 | integration backlog high-water | 0 single / 1 pair | Controller B receipt |
 | candidate-writer backlog | 1 | Controller B receipt |
@@ -19,6 +19,8 @@ All values below are `MEASURED` in this run unless marked otherwise.
 | portfolio integration elapsed | to be recorded at closeout | closeout timing |
 | certification elapsed | to be recorded at closeout | certifier receipts |
 
-The two-controller canary completed approximately 6.4% slower wall-clock than
-the one-controller comparator while processing twice the useful synthetic
-children. This is an orchestration measurement, not product capability.
+The original sequential fixture is superseded for concurrency claims. The
+corrected synchronized fixture observed overlap and completed 6 useful
+synthetic children in 0.025227 s versus 3 in 0.025204 s; this is effectively
+equal wall-clock at this host, with twice the useful work. This is an
+orchestration measurement, not product capability.

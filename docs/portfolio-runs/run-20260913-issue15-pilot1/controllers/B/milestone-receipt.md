@@ -1,10 +1,10 @@
 # Controller B immutable milestone receipt
 
-**Run:** `run-20260913-issue15-pilot1`  
-**Controller:** `B`  
-**Branch:** `agent/pilot1-controller-b`  
-**PILOT_BASE_SHA:** `abb3af7928466ab434ecbedcf2bd12a93fa4d13e`  
-**CANDIDATE_SHA:** `94114153d88660e7054cf750ee30090cc3b66397`  
+**Run:** `run-20260913-issue15-pilot1`
+**Controller:** `B`
+**Branch:** `agent/pilot1-controller-b`
+**PILOT_BASE_SHA:** `57fc65311d2cdf96a1f4b78b9a97c52d31a0c752`
+**CANDIDATE_SHA:** `94114153d88660e7054cf750ee30090cc3b66397`
 **Write cone:** `docs/portfolio-runs/run-20260913-issue15-pilot1/controllers/B/**`
 
 ## READY and authorization

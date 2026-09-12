@@ -1,7 +1,7 @@
 # Controller B authorization checks
 
-**Run:** `run-20260913-issue15-pilot1`  
-**Base:** `abb3af7928466ab434ecbedcf2bd12a93fa4d13e`
+**Run:** `run-20260913-issue15-pilot1`
+**Base:** `57fc65311d2cdf96a1f4b78b9a97c52d31a0c752`
 
 | check | result | evidence |
 |---|---|---|

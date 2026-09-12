@@ -51,4 +51,3 @@ state is treated as `MATCHED`, not newly measured by this packet.
 | frozen contract hashes resolve to the manifest/registry values | `MEASURED` | local `git hash-object` checks |
 | Gate-0 synthetic maturity is `M3_SYNTHETIC_READY` | `MATCHED` | current handoff and Issue #14 reconciliation; not rerun here |
 | real bwrap/Python boundary, real corpus, model feasibility, provider behavior, archive-scale performance | `NOT_OBSERVED` | forbidden or unavailable in this packet |
-
