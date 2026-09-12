@@ -1,0 +1,34 @@
+{
+  "schema_version": "gate0.v1",
+  "artifacts": ["source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl", "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md"],
+  "schemas": {
+    "source_manifest.json": "source_manifest.json",
+    "discovery_authorizations.jsonl": "discovery_authorizations.json",
+    "policy_decisions.jsonl": "policy_decisions.json",
+    "split_manifest.json": "split_manifest.json",
+    "queries.jsonl": "queries.json",
+    "gold_events.jsonl": "gold_events.json",
+    "window_judgments.jsonl": "window_judgments.json",
+    "window_sample_manifest.jsonl": "window_sample_manifest.json",
+    "run_manifest.json": "run_manifest.json",
+    "ranked_candidates.jsonl": "ranked_candidates.json",
+    "runtime_and_failure_ledger.json": "runtime_and_failure_ledger.json",
+    "metrics.json": "metrics.json",
+    "gate_decision.md": "gate_decision.md"
+  },
+  "required_payload_fields": {
+    "source_manifest.json": ["occurrence_id", "revision_id", "content_id", "locator", "byte_count", "digest_algorithm", "content_digest", "stream_refs", "probe_ref", "discovery_authorization_id", "source_status", "relation_ids"],
+    "discovery_authorizations.jsonl": ["discovery_authorization_id", "occurrence_scope", "locator_scope", "authority", "purpose", "operations", "expires_at", "decision", "decision_digest"],
+    "policy_decisions.jsonl": ["policy_decision_id", "revision_scope", "purpose", "sensitivity_consent", "allowed_artifact_types", "retention_class", "expires_at", "egress_manifest_digest", "decision", "effective_at_use"],
+    "split_manifest.json": ["split_version", "relation_component_id", "allocation", "frozen_at", "relation_inventory_digest", "leakage_status"],
+    "queries.jsonl": ["query_id", "text", "family", "presence", "split", "query_version", "query_version_digest"],
+    "gold_events.jsonl": ["assertion_id", "interval_id", "query_id", "revision_id", "reviewer_id", "grade", "rationale", "label_version", "review_status"],
+    "window_judgments.jsonl": ["judgment_id", "assertion_id", "query_id", "window_id", "arm_id", "reviewer_id", "grade", "ambiguity", "review_status"],
+    "window_sample_manifest.jsonl": ["target_id", "window_id", "interval_id", "tick", "target_offset", "pts_status", "coverage_status"],
+    "run_manifest.json": ["run_id", "gate_owner_id", "source_revision_ids", "config_digest", "dependency_lock_digest", "policy_decision_ids", "status"],
+    "ranked_candidates.jsonl": ["candidate_id", "query_id", "representation_id", "rank", "score"],
+    "runtime_and_failure_ledger.json": ["event_id", "attempt_id", "event_type", "event_status"],
+    "metrics.json": ["metric_id", "metric_type", "population_id", "numerator", "denominator", "status"],
+    "gate_decision.md": ["run_id", "metrics_digest", "gate_decision"]
+  }
+}
