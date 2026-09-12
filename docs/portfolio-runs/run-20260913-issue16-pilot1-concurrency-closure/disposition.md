@@ -10,8 +10,8 @@
 - `CONTINUATION_BASE_SHA`: `da0eaa57e453a953bfdc2353288b1f032f875ba6`
 - initial certification target: `381cc0ce48c6e1b5140a425bc6db8f60eb83bf84`
 - `CERTIFIED_CANDIDATE_SHA`: `a833667d4a541849bd4fad6be027281d21632bd3`
-- `CLOSEOUT_HEAD_SHA`: recorded by the final closeout commit
-- `REMOTE_DURABILITY`: recorded only after a fresh fetch of the authorized continuation branch
+- `CLOSEOUT_HEAD_SHA`: `df1e9aed0273ff3993e0a4cb23c49310535bb094`
+- `REMOTE_DURABILITY`: authorized `origin/issue16/pilot1-concurrency-closure@df1e9aed0273ff3993e0a4cb23c49310535bb094` after fresh fetch
 
 The certified candidate is the exact immutable target inspected by all three
 fresh recertifiers. The later closeout head contains evidence bookkeeping only
