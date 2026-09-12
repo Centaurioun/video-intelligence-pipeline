@@ -1,0 +1,158 @@
+"""Local, blinded post-ranking evaluation for Gate-0.
+
+This module deliberately accepts plain mappings at the stage boundary.  It does
+not import the ranker or labels: callers provide the frozen ranking projection
+and the post-ranking reviewer envelope, keeping the label firewall explicit.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Iterable, Mapping, Sequence
+
+from gate0.canonical_json import canonical_bytes
+
+
+TOKENS = {"arm-a", "arm-b"}
+FAMILIES = ("APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT")
+
+
+def _digest(value: Any) -> str:
+    return hashlib.sha256(canonical_bytes(value)).hexdigest()
+
+
+@dataclass(frozen=True)
+class ReviewerJudgmentInput:
+    assertion_id: str
+    query_id: str
+    window_id: str
+    blind_arm_token: str
+    reviewer_id: str
+    grade: int
+    ambiguity: str
+    review_status: str
+    assertion: Mapping[str, Any]
+    adjudication_ref: str | None = None
+
+
+@dataclass(frozen=True)
+class ReviewerInputEnvelope:
+    schema_version: str
+    input_digest: str
+    blind_mapping_digest: str
+    rows: tuple[ReviewerJudgmentInput, ...]
+
+
+@dataclass(frozen=True)
+class Metric:
+    metric_id: str
+    numerator: int
+    denominator: int
+    population_id: str
+    benchmark_status: str
+    validity: str
+    query_version_digest: str
+    gold_version_digest: str
+    judgment_version_digest: str
+    ranking_digest: str
+    baseline_digest: str
+    calculation_version: str
+    arm_id: str | None = None
+    family_id: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        result = {"metric_id": self.metric_id, "query_version_digest": self.query_version_digest,
+                  "gold_version_digest": self.gold_version_digest, "judgment_version_digest": self.judgment_version_digest,
+                  "ranking_digest": self.ranking_digest, "baseline_digest": self.baseline_digest,
+                  "population_id": self.population_id, "numerator": self.numerator, "denominator": self.denominator,
+                  "calculation_version": self.calculation_version, "benchmark_status": self.benchmark_status,
+                  "validity": self.validity}
+        return result
+
+
+@dataclass(frozen=True)
+class EvaluationResult:
+    metrics: Mapping[str, Metric]
+    judgments_digest: str
+    decision_status: str
+    per_query: Mapping[str, Mapping[str, int]]
+
+
+def _mapping_digest(token_map: Sequence[Mapping[str, str]]) -> str:
+    ordered = sorted((dict(row) for row in token_map), key=lambda row: row["blind_arm_token"].encode())
+    return _digest({"mapping_version": "gate0-v1", "config_digest": "0" * 64, "token_map": ordered})
+
+
+def load_reviewer_input(path: str | Path, *, authorized_root: str | Path,
+                        token_map: Sequence[Mapping[str, str]], expected_mapping_digest: str,
+                        expected_input_digest: str | None = None) -> ReviewerInputEnvelope:
+    candidate = Path(path).resolve(); root = Path(authorized_root).resolve()
+    if not candidate.is_file() or root not in candidate.parents:
+        raise ValueError("review input must be a regular file beneath authorized root")
+    try: raw = json.loads(candidate.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc: raise ValueError("invalid reviewer input") from exc
+    if not isinstance(raw, Mapping) or set(raw) != {"schema_version", "input_digest", "blind_mapping_digest", "rows"}:
+        raise ValueError("reviewer input envelope has unknown or missing fields")
+    if raw["schema_version"] != "gate0.reviewer-input.v1": raise ValueError("invalid reviewer input schema")
+    if raw["blind_mapping_digest"] != expected_mapping_digest: raise ValueError("wrong blinding mapping digest")
+    if expected_input_digest is not None and raw["input_digest"] != expected_input_digest: raise ValueError("wrong reviewer input digest")
+    if not isinstance(raw["rows"], list): raise ValueError("reviewer rows must be an array")
+    allowed = {"assertion_id","query_id","window_id","blind_arm_token","reviewer_id","grade","ambiguity","review_status","adjudication_ref","assertion"}
+    rows: list[ReviewerJudgmentInput] = []
+    keys: set[tuple[str, str, str, str]] = set()
+    known = {str(x["blind_arm_token"]): str(x["arm_id"]) for x in token_map}
+    if set(known) != TOKENS or len(known) != 2: raise ValueError("exactly two blind arm tokens required")
+    for item in raw["rows"]:
+        if not isinstance(item, Mapping) or not set(item).issubset(allowed): raise ValueError("unknown reviewer field")
+        required = {"assertion_id","query_id","window_id","blind_arm_token","reviewer_id","grade","ambiguity","review_status","assertion"}
+        if set(item) - {"adjudication_ref"} != required: raise ValueError("incomplete reviewer row")
+        token = item["blind_arm_token"]
+        if token not in known: raise ValueError("unknown blind arm token")
+        if item["grade"] not in (0, 1, 2) or item["ambiguity"] not in {"NONE","UNCERTAIN","AMBIGUOUS"}: raise ValueError("invalid reviewer grade")
+        if item["review_status"] not in {"UNREVIEWED","ACCEPTED","REJECTED","AMBIGUOUS"}: raise ValueError("invalid review status")
+        assertion = item["assertion"]
+        if not isinstance(assertion, Mapping) or set(assertion) != {"version","text","digest"}: raise ValueError("invalid assertion projection")
+        key = (str(item["query_id"]), str(item["window_id"]), str(token), str(item["reviewer_id"]))
+        if key in keys: raise ValueError("duplicate reviewer judgment key")
+        keys.add(key)
+        rows.append(ReviewerJudgmentInput(*(str(item[k]) for k in ("assertion_id","query_id","window_id","blind_arm_token","reviewer_id")), int(item["grade"]), str(item["ambiguity"]), str(item["review_status"]), assertion, item.get("adjudication_ref")))
+    if len({row.blind_arm_token for row in rows}) != 2: raise ValueError("exactly two blind arm tokens required")
+    return ReviewerInputEnvelope(str(raw["schema_version"]), str(raw["input_digest"]), str(raw["blind_mapping_digest"]), tuple(rows))
+
+
+def reviewer_judgments(envelope: ReviewerInputEnvelope, *, token_map: Sequence[Mapping[str, str]]) -> tuple[dict[str, Any], ...]:
+    mapping = {str(row["blind_arm_token"]): str(row["arm_id"]) for row in token_map}
+    if set(mapping) != TOKENS: raise ValueError("exactly two blind arm tokens required")
+    groups: dict[tuple[str, str, str], list[ReviewerJudgmentInput]] = {}
+    for row in envelope.rows: groups.setdefault((row.query_id, row.window_id, row.blind_arm_token), []).append(row)
+    if any(len(group) != 2 or len({r.reviewer_id for r in group}) != 2 for group in groups.values()): raise ValueError("exactly two distinct reviewers required")
+    result = []
+    for key, group in groups.items():
+        if len({r.grade for r in group}) > 1 and any(not r.adjudication_ref for r in group): raise ValueError("reviewer disagreement requires adjudication")
+        row = group[0]
+        result.append({"query_id": row.query_id, "window_id": row.window_id, "arm_id": mapping[row.blind_arm_token], "grade": row.grade, "blind_arm_token": row.blind_arm_token})
+    return tuple(sorted(result, key=lambda row: (row["query_id"], row["arm_id"], row["window_id"])))
+
+
+def _metric(metric_id: str, num: int, den: int, pop: str, status: str, validity: str, args: Mapping[str, str], **kwargs: Any) -> Metric:
+    return Metric(metric_id, num, den, pop, status, validity, args["query_version_digest"], args["gold_version_digest"], args["judgment_version_digest"], args["ranking_digest"], args["baseline_digest"], kwargs.pop("calculation_version"), kwargs.get("arm_id"), kwargs.get("family_id"))
+
+
+def evaluate(queries: Iterable[Mapping[str, Any]], judgments: Iterable[Mapping[str, Any]], *, ranking_digest: str, baseline_digest: str, gold_version_digest: str, query_version_digest: str, validity: str = "VALID") -> EvaluationResult:
+    query_rows = tuple(queries); eval_pos = tuple(row for row in query_rows if row.get("presence") == "POSITIVE" and row.get("query_id", "").startswith("q")); absent = tuple(row for row in query_rows if row.get("presence") == "ABSENT")
+    if len(eval_pos) != 24: raise ValueError("expected exactly 24 positive evaluation queries")
+    js = tuple(judgments); jdigest = _digest(js); args = {"query_version_digest": query_version_digest, "gold_version_digest": gold_version_digest, "judgment_version_digest": jdigest, "ranking_digest": ranking_digest, "baseline_digest": baseline_digest}
+    by_q = {(row["query_id"], row["arm_id"]): int(row["grade"] == 2) for row in js}
+    semantic = tuple(by_q.get((row["query_id"], "offline-development-arm"), 0) for row in eval_pos); metadata = tuple(by_q.get((row["query_id"], "metadata-floor"), 0) for row in eval_pos)
+    metrics: dict[str, Metric] = {}
+    metrics["hit_at_10.metadata"] = _metric("hit_at_10.metadata", sum(metadata), 24, "evaluation_positive_24", "VALID" if validity == "VALID" else "INVALID_PROTOCOL", validity, args, calculation_version="hit_at_10.v1", arm_id="metadata-floor")
+    metrics["hit_at_10.semantic"] = _metric("hit_at_10.semantic", sum(semantic), 24, "evaluation_positive_24", "VALID" if validity == "VALID" else "INVALID_PROTOCOL", validity, args, calculation_version="hit_at_10.v1", arm_id="offline-development-arm")
+    metrics["paired_lift.semantic_minus_metadata"] = _metric("paired_lift.semantic_minus_metadata", sum(s - m for s, m in zip(semantic, metadata)), 24, "evaluation_positive_24", "VALID" if validity == "VALID" else "INVALID_PROTOCOL", validity, args, calculation_version="paired_lift.v1")
+    for arm, metric_arm in (("metadata-floor", "metadata"), ("offline-development-arm", "semantic")):
+        for family in FAMILIES:
+            fam = tuple(row for row in eval_pos if row.get("family") == family)
+            metrics[f"family_hit_at_10.{metric_arm}.{family.lower()}"] = _metric(f"family_hit_at_10.{metric_arm}.{family.lower()}", sum(by_q.get((r["query_id"], arm), 0) for r in fam), len(fam), f"evaluation_family_{family.lower()}_6", "VALID", validity, args, calculation_version="hit_at_10.v1", arm_id=arm, family_id=family)
+        metrics[f"absent_query_diagnostic.{metric_arm}"] = _metric(f"absent_query_diagnostic.{metric_arm}", sum(by_q.get((r["query_id"], arm), 0) for r in absent), len(absent) or 1, "evaluation_absent_8", "VALID", validity, args, calculation_version="absent_query.v1", arm_id=arm)
+    return EvaluationResult(metrics, jdigest, "VALID" if validity == "VALID" else validity, {r["query_id"]: {"semantic": s, "metadata": m} for r, s, m in zip(eval_pos, semantic, metadata)})
