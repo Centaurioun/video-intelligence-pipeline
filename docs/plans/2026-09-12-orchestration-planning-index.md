@@ -2,7 +2,7 @@
 
 **Status:** navigation/index for planning history.  
 **Current preferred branch:** `planning/superpowers-orchestration-v2`  
-**Execution status:** no multi-controller execution authorized; Issue #12 remains the active canonical implementation task.
+**Execution status:** no multi-controller execution authorized; Issue #12 remains the active canonical implementation task and is NON-TERMINAL/MOVING.
 
 This index separates current preferred design from superseded/history documents so later sessions can recover the rationale without re-running the same brainstorming loops.
 
@@ -13,44 +13,59 @@ This index separates current preferred design from superseded/history documents 
 Read these first, in order:
 
 1. `docs/superpowers/specs/2026-09-12-hierarchical-orchestration-design-v2.md`
-   - current consolidated architecture draft;
-   - frozen-main two-controller pilot;
-   - deferred Portfolio integration;
+   - consolidated architecture draft;
+   - two-controller first pilot with deferred Portfolio integration;
+   - staged later scale-up;
    - Superpowers trigger routing;
    - task packets, shared contracts, resource budgets, rollout.
 
-2. `docs/audits/2026-09-12-hierarchical-orchestration-v2-self-review.md`
+2. `docs/audits/2026-09-12-independent-six-cycle-orchestration-review-v3.md`
+   - preserved independent architectural review;
+   - identifies Pilot-1 simplifications and real gaps;
+   - planning history only, not execution authorization.
+
+3. `docs/audits/2026-09-12-v3-user-clarifications-and-consistency-pass.md`
+   - current accepted interpretation of v2 + v3 before Issue #12 terminal reconciliation;
+   - preserves the long-term 3–4-controller/project-wide north star;
+   - makes READY priority TDD/DAG-aware;
+   - requires Git-backed non-canonical bootstrap evidence;
+   - localizes Pilot-1 shared-contract blocking to affected dependency cones;
+   - fixes recovery SLA, Issue-vs-ledger precedence, and performance-evidence semantics;
+   - concludes no remaining pre-Issue-12 architecture decision is required.
+
+4. `docs/audits/2026-09-12-hierarchical-orchestration-v2-self-review.md`
    - consistency/ambiguity/scope/Superpowers self-review;
    - names empirical facts that must wait for Issue #12/pilot evidence.
 
-3. `docs/plans/2026-09-12-controller-task-packet-contract.md`
-   - normative future packet shape.
+5. `docs/plans/2026-09-12-controller-task-packet-contract.md`
+   - normative future packet shape, subject to post-Issue-12 reconciliation and the v3 clarification.
 
-4. `docs/plans/2026-09-12-superpowers-skill-routing-matrix.md`
+6. `docs/plans/2026-09-12-superpowers-skill-routing-matrix.md`
    - lifecycle-triggered skill routing;
    - resolves SDD vs multi-writer concurrency conflict.
 
-5. `docs/plans/2026-09-12-shared-contract-epoch-protocol.md`
-   - one semantic contract owner per epoch;
-   - consumer stale revalidation/reimplementation.
+7. `docs/plans/2026-09-12-shared-contract-epoch-protocol.md`
+   - later-phase one-owner epoch mechanism;
+   - Pilot 1 instead uses immutable shared-contract SHAs per the v3 clarification.
 
-6. `docs/plans/2026-09-12-controller-lifecycle-and-mailbox-protocol.md`
-   - controller branches/issues/receipts and durable handoff lifecycle.
+8. `docs/plans/2026-09-12-controller-lifecycle-and-mailbox-protocol.md`
+   - controller branches/issues/receipts and durable handoff lifecycle;
+   - committed branch/candidate/receipt/ledger are technical authority; Issue is mailbox/index per v3 clarification.
 
-7. `docs/plans/2026-09-12-concurrency-characterization-protocol.md`
+9. `docs/plans/2026-09-12-concurrency-characterization-protocol.md`
    - characterize real child/controller/local resource capacity before changing limits.
 
-8. `docs/plans/2026-09-12-portfolio-integrator-pilot-protocol.md`
-   - deferred two-controller milestone integration/certification into a dedicated integration branch.
+10. `docs/plans/2026-09-12-portfolio-integrator-pilot-protocol.md`
+    - deferred two-controller milestone integration/certification into a dedicated integration branch.
 
-9. `docs/plans/2026-09-12-custom-skill-candidate-evaluation.md`
-   - no custom skill yet;
-   - pressure tests for a possible reusable rolling-frontier skill.
+11. `docs/plans/2026-09-12-custom-skill-candidate-evaluation.md`
+    - no custom skill yet;
+    - pressure tests for a possible reusable rolling-frontier skill.
 
-10. `docs/decisions/2026-09-12-orchestration-rejected-alternatives.md`
+12. `docs/decisions/2026-09-12-orchestration-rejected-alternatives.md`
     - rejected ideas + reasons + reconsideration triggers.
 
-11. `docs/research/2026-09-12-codex-multi-agent-and-agent-skills-notes.md`
+13. `docs/research/2026-09-12-codex-multi-agent-and-agent-skills-notes.md`
     - Codex multi-agent configuration research;
     - Agent Skills specification research;
     - open empirical questions.
@@ -79,7 +94,9 @@ Key contribution: controller branches, sole Portfolio Integrator, immutable mile
 - `docs/audits/2026-09-12-superpowers-brainstorming-six-cycle-refinement.md`
 - `docs/superpowers/specs/2026-09-12-hierarchical-orchestration-design.md` — first consolidated draft, now superseded by v2
 - `docs/audits/2026-09-12-hierarchical-orchestration-refinement-pass2.md`
-- `docs/superpowers/specs/2026-09-12-hierarchical-orchestration-design-v2.md` — **current preferred draft**
+- `docs/superpowers/specs/2026-09-12-hierarchical-orchestration-design-v2.md`
+- `docs/audits/2026-09-12-independent-six-cycle-orchestration-review-v3.md`
+- `docs/audits/2026-09-12-v3-user-clarifications-and-consistency-pass.md` — **current pre-Issue-12 interpretation**
 
 Key improvements:
 
@@ -88,9 +105,15 @@ Key improvements:
 - no global misuse of serial SDD as parallel scheduler;
 - separate remote reasoning vs local execution budgets;
 - non-file resource leases;
-- frozen-main two-controller pilot;
+- immutable `PILOT_BASE_SHA` for the first bounded pilot;
+- two-controller Pilot 1 without making two controllers the permanent topology;
 - deferred integration branch;
-- mailbox-style GitHub ownership;
+- TDD/DAG-aware READY priority;
+- immutable Pilot-1 shared-contract SHAs with dependency-cone-local blocking;
+- Git-backed bootstrap evidence outside canonical main;
+- explicit session/controller/host-loss recovery SLA;
+- committed branch/candidate/receipt/ledger technical authority with GitHub Issue as mailbox/index;
+- controlled canary + real portfolio-makespan performance evidence;
 - custom skill only after baseline RED.
 
 ---
@@ -106,7 +129,8 @@ Do not manufacture these before Issue #12 closes:
 - changed Codex config limits;
 - final Gate 1–3 execution authorization;
 - custom rolling-frontier skill;
-- final merge of planning process changes into canonical main.
+- final merge of planning process changes into canonical main;
+- exact bootstrap branch/run IDs or host-loss storage destination.
 
 These require terminal repository state, user authorization, or measured runtime evidence.
 
@@ -114,25 +138,27 @@ These require terminal repository state, user authorization, or measured runtime
 
 ## D. Next meaningful event
 
-The next high-information event is the terminal result of Issue #12.
+The next high-information event is the explicit terminal result of Issue #12.
 
 At that point:
 
-1. verify actual remote/local canonical state;
-2. reconcile v2 design to terminal repository;
+1. independently verify actual remote/local canonical state and Issue #12 terminal evidence;
+2. reconcile the v2 + v3 + clarification design against terminal repository state;
 3. update only assumptions invalidated by evidence;
-4. present reconciled design for user approval;
-5. use `superpowers:writing-plans` for the exact activation plan;
-6. create SHA/tag/bundle freeze;
-7. run concurrency characterization;
+4. present any materially changed design point for user approval;
+5. if architecture remains approved, use `superpowers:writing-plans` for the exact activation plan;
+6. materialize the non-canonical Git-backed bootstrap/freeze evidence surface plus SHA/tag/bundle recovery controls;
+7. run bounded concurrency characterization;
 8. finalize authorization matrix and READY packet files;
-9. run no-code orchestration pressure tests;
+9. run no-code orchestration/custom-skill pressure tests;
 10. only then issue the two Pilot-1 controller Goals.
 
 ---
 
 ## E. Planning stop rule
 
-Until Issue #12 terminal evidence arrives, additional speculative design work should be added only if it resolves a concrete contradiction in the current v2 documents.
+Until Issue #12 terminal evidence arrives, additional speculative orchestration design should be added only if it resolves a concrete contradiction in the current preferred planning set.
+
+The current consistency pass found no remaining architectural question that requires a user decision before Issue #12 finishes.
 
 Do not add features or layers merely because planning time is available. At this point empirical evidence is the limiting input, not idea generation.
