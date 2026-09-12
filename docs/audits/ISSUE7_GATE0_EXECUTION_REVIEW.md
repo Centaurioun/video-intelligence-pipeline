@@ -224,9 +224,10 @@ post-FRT3 state has no completed independent final red-team verdict.
 
 `GATE0_IMPLEMENTATION_PLAN_NEEDS_WORK`
 
-Reason: the required final post-remediation independent red-team handoff was
-not durably produced. This verdict authorizes no implementation or runtime
-execution. Final repository state: `SYNCED`.
+Reason: the bounded final parallel convergence sequence retained material
+P1/P2 blockers after its permitted review rounds were exhausted. This verdict
+authorizes no implementation or runtime execution. Final repository state:
+`SYNCED` at `219aca8210ff665041ccd63a5dc94e5cf6a1239d`.
 
 ## Bounded parallel convergence disposition
 
