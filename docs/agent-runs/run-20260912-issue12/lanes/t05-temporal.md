@@ -45,3 +45,16 @@ The decoder implementation is synthetic only; real FFmpeg behavior remains
 - GREEN: media suite `13 passed`.
 - Regression: unit + integration + media suites `85 passed`; `git diff --check`
   passed.
+
+## Fix round 2 (final bounded round)
+
+- RED: the new executable-oracle test failed with `KeyError: expected_rows`
+  before the golden update.
+- GREEN: catalog checksum verification and exact serialized target-row
+  comparison now pass for all seven fixtures.
+- The golden compares tick, PTS/coverage status, selected frame, raw PTS, and
+  normalized rational PTS for every target row, including explicit missing and
+  boundary failures.
+- Media suite: `14 passed`.
+- Regression: unit + integration + media suites `86 passed`; `git diff --check`
+  passed.
