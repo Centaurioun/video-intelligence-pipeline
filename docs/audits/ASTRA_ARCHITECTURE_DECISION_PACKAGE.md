@@ -10,6 +10,14 @@ Phase-0.5 synthesis, curated notes, and targeted provider documentation.
 Current documentation does not prove execution, quality, cost, account access,
 retention, or local model feasibility.
 
+**Execution provenance:** `Astra` is the historical name of issue #3 and this
+architecture gate. The run itself was mixed-model: Astra began the task but
+exhausted its usage window early; Terra Medium completed the lead synthesis and
+closeout. The artifact name therefore identifies the workflow/gate, not a claim
+that every decision was generated or independently reviewed by Astra. A later
+independent post-audit six-cycle review is recorded in
+`docs/audits/POST_ASTRA_SIX_CYCLE_REFINEMENT.md`.
+
 ## 1. Executive architecture verdict
 
 The accepted architecture is a small evidence-preserving retrieval experiment,
@@ -104,8 +112,8 @@ binds the observed source revision and occurrence context, sensitivity/consent,
 purpose, artifact types, processing boundary/provider/model, approval, retention,
 expiry, and egress digest/limits. Dispatch checks it before non-discovery
 derivatives or transfers. Unknown, expired, and revoked decisions deny, including
-governed cache access; immutable provenance remains. Browser keys and browser
-dispatch are prohibited. Gate 0 is local-only.
+governed cache access; immutable provenance remains. Browser keys and direct
+browser provider dispatch are prohibited. Gate 0 is local-only.
 
 ## 11. Retrieval/provider capability architecture
 
@@ -120,9 +128,12 @@ Targeted public documentation verification on 2026-09-12:
 | --- | --- | --- |
 | Gemini video understanding documentation describes video input with audio/visual processing and static/agentic modes. | VERIFIED_CURRENT documentation only | Native-video transport never proves frame precision. |
 | Same Gemini guide documents static-mode custom FPS/clipping and default sampling. | VERIFIED_CURRENT documentation only | Record requested coverage; do not infer exhaustive observed frames. |
-| DeepSeek Vision documents image+text with deepseek-flash; v1.0's deepseek-v4-flash-vision-exp is retired/aliased. | VERIFIED_CURRENT documentation only | Requested/resolved model IDs are separate; fixed v1.0 role is rejected. |
-| DeepSeek Chat schema shows text/image/image-file content. | VERIFIED_CURRENT documentation only | No native audio/video capability is assumed. |
+| DeepSeek's current Vision and Models documentation lists `deepseek-v4-flash-vision-exp` as the vision model and documents mixed text+image input. | VERIFIED_CURRENT documentation only | Preserve explicit model/input-mode provenance; sampled-frame video is image transport, not native video. |
+| Current DeepSeek documentation does not establish native video/audio input for the vision model. | VERIFIED_CURRENT documentation boundary only | Do not infer video/audio capability; future adapter validation must re-check current docs/API. |
 | Provider runtime, account eligibility, retention, quality, pricing, local Qwen fitness, TwelveLabs comparison. | UNVERIFIED_CURRENT | No provider winner or cloud role is frozen. |
+
+The earlier audit text that described `deepseek-v4-flash-vision-exp` as
+retired/aliased was incorrect and is superseded by the post-audit verification.
 
 Gate 0 admits one local text-to-sampled-visual-window arm. Local, DeepSeek,
 Gemini, and TwelveLabs are later policy-qualified benchmark arms with disjoint
@@ -149,18 +160,20 @@ explicit policy and benchmark impact record.
 ## 14. Gate-0 experiment contract
 
 The companion Gate 0 contract fixes corpus authority, 32 text-to-visual queries,
-two-human labels, a metadata baseline, one local arm, typed windows, artifacts,
-query-macro grade-2 Hit@10, provisional budgets, failure semantics,
-repeatability, and limited pass authority.
+two-human labels, a transparent metadata floor, one local arm, typed windows,
+artifacts, query-macro grade-2 Hit@10, provisional budgets, failure semantics,
+repeatability, and limited pass authority. Its corrected 2 FPS profile samples at
+0.5-second intervals. The metadata baseline is deliberately a floor, not a
+validated model of human manual scrubbing or a strong production search engine.
 
 ## 15. Later benchmark strategy and promotion rules
 
 Gate 1 uses fresh source-disjoint stratified data and one declared uncertainty:
-another representation, window profile, modality, cloud capability, or fusion
-method. All arms share task definition, labels, policy eligibility, identity/time
-contracts, baseline, resource/failure accounting, and outcome rules. Gate 2
-starts only with a measured capacity/recovery deficit. Gate 3 has separate
-technical and editorial evidence.
+another representation, window profile, modality, cloud capability, stronger
+baseline, or fusion method. All arms share task definition, labels, policy
+eligibility, identity/time contracts, resource/failure accounting, and outcome
+rules. Gate 2 starts only with a measured capacity/recovery deficit. Gate 3 has
+separate technical and editorial evidence.
 
 ## 16. Reuse matrix
 
@@ -241,4 +254,5 @@ fixtures, and edit round trips remain NOT_OBSERVED or UNVERIFIED_CURRENT.
 **ARCHITECTURE_READY_FOR_SPEC_DRAFTING.** A later task may draft a precise
 Gate-0 implementation specification from these contracts without re-deciding
 architecture. The project is not implementation-ready; actual execution must
-pass its preflight/runtime gates. implementation-spec-v1.1 remains pending.
+pass its preflight/runtime gates. `docs/implementation-spec-v1.1.md` is now an
+architecture-audit-complete stub awaiting that separate drafting task.
