@@ -29,6 +29,6 @@
     "ranked_candidates.jsonl": ["candidate_id", "query_id", "representation_id", "score_status", "coverage_status", "gold_accessed"],
     "runtime_and_failure_ledger.json": ["event_id", "event_type", "attempt_id", "affected_refs", "reason", "occurred_at"],
     "metrics.json": ["metric_id", "query_version_digest", "gold_version_digest", "judgment_version_digest", "ranking_digest", "baseline_digest", "population_id", "numerator", "denominator", "calculation_version", "benchmark_status", "validity"],
-    "gate_decision.md": ["run_id", "metrics_digest", "gate_decision"]
+    "gate_decision.md": ["run_id", "benchmark_status", "gate_decision", "stop_reason", "metrics_digest", "threshold_digest", "authority", "reviewers", "decided_at"]
   }
 }

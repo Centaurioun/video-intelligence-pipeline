@@ -103,3 +103,13 @@ artifact_count=13
 foreign_keys=PASS (structural gate)
 schemas=PASS
 ```
+
+## Final certification closure
+
+The final certification identified one remaining metadata mismatch: the
+`gate_decision.md` registry list represented only three fields while the
+artifact's closed logical-record prose defines nine. The registry-only fix
+now records the complete ordered set:
+`run_id`, `benchmark_status`, `gate_decision`, `stop_reason`,
+`metrics_digest`, `threshold_digest`, `authority`, `reviewers`, and
+`decided_at`. No schema, test, validator, or other path was changed.
