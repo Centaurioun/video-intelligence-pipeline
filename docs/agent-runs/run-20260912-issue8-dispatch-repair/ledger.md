@@ -58,3 +58,12 @@
 - next required step: one final fresh 3-lane certification wave from the new frozen SHA.
 - final certification lanes: `cert-final-interfaces`, `cert-final-policy`, `cert-final-process`; state `CLOSED` from frozen SHA `5e09a6256c95b3280fa2124c087a3d834238f027`.
 - final dispositions: `cert-final-interfaces=READY`, `cert-final-policy=READY`, `cert-final-process=READY_AFTER_AUDIT_REFRESH`; runtime enforcement remains `NOT_OBSERVED`.
+
+## Final synchronization receipt
+
+- pre-push canonical SHA: `6d3228183f5b5126ca96f5d30fa03732c7e39de6`
+- fetched origin before push: `13204e2b1bbca8e284dc148d344bb98f3fc5d3fe`
+- push: safe non-force fast-forward `13204e2..6d32281`
+- post-push local SHA: `6d3228183f5b5126ca96f5d30fa03732c7e39de6`
+- post-push origin/main SHA: `6d3228183f5b5126ca96f5d30fa03732c7e39de6`
+- state: `SYNCED`; pushed-state verifier pending final receipt commit.
