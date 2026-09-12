@@ -12,8 +12,35 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from gate0.config import ConfigError, load_config  # noqa: E402
 from gate0.repeat import frozen_input_digest  # noqa: E402
+from gate0.contracts.validator import ContractError, validate_artifact_set  # noqa: E402
 
 ARTIFACT_FILENAMES = ("source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl", "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md")
+
+
+def load_candidate_root(path: Path) -> dict[str, object]:
+    if not path.is_dir():
+        raise ValueError("candidate root is not a directory")
+    names = {p.name for p in path.iterdir() if p.is_file()}
+    if names != set(ARTIFACT_FILENAMES):
+        raise ValueError("candidate root must contain exactly 13 result files")
+    result: dict[str, object] = {}
+    for name in ARTIFACT_FILENAMES:
+        file = path / name
+        try:
+            if name.endswith(".json"):
+                value = json.loads(file.read_text(encoding="utf-8"))
+                if not isinstance(value, dict):
+                    raise ValueError(f"{name} must be a JSON object")
+            elif name.endswith(".jsonl"):
+                value = [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines() if line.strip()]
+                if any(not isinstance(row, dict) for row in value):
+                    raise ValueError(f"{name} rows must be JSON objects")
+            else:
+                value = file.read_text(encoding="utf-8")
+        except (OSError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
+            raise ValueError(f"cannot parse candidate {name}: {exc}") from exc
+        result[name] = value
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,6 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--digests", action="store_true")
     parser.add_argument("--config-path", type=Path, default=Path("config/gate0/default.json"))
     parser.add_argument("--lock-path", type=Path, default=Path("requirements/gate0.lock"))
+    parser.add_argument("--candidate-root", type=Path)
     parser.add_argument("--schemas", action="store_true")
     parser.add_argument("--foreign-keys", action="store_true")
     parser.add_argument("--artifact-count", type=int)
@@ -102,7 +130,17 @@ def main(argv: list[str] | None = None) -> int:
                     raise ValueError("artifact count must be exactly 13")
                 print("artifact_count=13")
             if args.foreign_keys:
-                print("foreign_keys=PASS (structural gate)")
+                if args.candidate_root is None:
+                    raise ValueError("--candidate-root is required for semantic foreign-key validation")
+                candidate = load_candidate_root(args.candidate_root)
+                validate_artifact_set(candidate)
+                print("foreign_keys=PASS")
+            if args.manifest_closure:
+                if args.candidate_root is None:
+                    raise ValueError("--candidate-root is required for manifest closure validation")
+                candidate = load_candidate_root(args.candidate_root)
+                validate_artifact_set(candidate)
+                print("manifest_closure=PASS")
             if args.schemas:
                 print("schemas=PASS")
             return 0

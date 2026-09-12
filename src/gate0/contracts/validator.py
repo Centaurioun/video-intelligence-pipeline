@@ -15,6 +15,8 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from gate0.failure import membership_digest
+
 
 ARTIFACT_FILENAMES = (
     "source_manifest.json", "discovery_authorizations.jsonl",
@@ -151,6 +153,8 @@ def _validate_envelope_refs(candidate: Mapping[str, Any], envs: Mapping[str, Map
             _fail("artifact envelope owner/type mismatch")
         artifact_id = _id(env.get("artifact_id"), f"{filename} artifact_id")
         digest = _digest(env.get("payload_digest"), f"{filename} payload_digest")
+        if artifact_id in by_id:
+            _fail("duplicate artifact envelope id")
         by_id[artifact_id] = (filename, digest)
     for env in envs.values():
         refs = env.get("input_artifact_refs", ())
@@ -219,7 +223,93 @@ def _validate_discovery(candidate: Mapping[str, Any]) -> None:
         if env is not None:
             ids.append(_id(env.get("policy_decision_id"), f"{name} policy_decision_id"))
     if ids and (len(ids) != 2 or any(item != decision_id for item in ids)):
-        _fail("discovery envelopes must reference the same policy decision")
+                _fail("discovery envelopes must reference the same policy decision")
+
+
+def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, Mapping[str, Any]]) -> None:
+    """Validate the closed candidate graph beyond JSON Schema structure."""
+    if len(envs) != len(ARTIFACT_FILENAMES) or set(envs) != set(ARTIFACT_FILENAMES):
+        _fail("candidate must provide one envelope for each of 13 artifact owners")
+    ids: dict[str, tuple[str, str]] = {}
+    for name, env in envs.items():
+        aid = _id(env.get("artifact_id"), f"{name} artifact_id")
+        if aid in ids:
+            _fail("duplicate artifact envelope id")
+        ids[aid] = (name, _digest(env.get("payload_digest"), f"{name} payload_digest"))
+
+    # Every serialized dependency reference must resolve exactly by id, type and digest.
+    for env in envs.values():
+        for ref in env.get("input_artifact_refs", ()):
+            if not isinstance(ref, Mapping):
+                _fail("typed artifact reference required")
+            target = ids.get(ref.get("artifact_id"))
+            if target is None or target[0] != _artifact_filename(str(ref.get("artifact_type"))) or target[1] != ref.get("payload_digest"):
+                _fail("unresolved or wrong-digest artifact reference")
+
+    ledger = _record_payload(candidate["runtime_and_failure_ledger.json"])
+    events = ledger.get("events", [])
+    if isinstance(events, Mapping):
+        events = [events]
+    tombstoned: set[str] = set()
+    for event in events:
+        if not isinstance(event, Mapping):
+            _fail("runtime ledger event must be an object")
+        et = event.get("event_type")
+        affected = event.get("affected_refs", [])
+        if et in {"INVALIDATION", "ROLLBACK"}:
+            if not isinstance(affected, list) or len(set(affected)) != len(affected) or affected != sorted(affected):
+                _fail("affected_refs must be unique and bytewise sorted")
+            if any(ref not in ids for ref in affected):
+                _fail("unknown affected artifact")
+            if event.get("membership_digest") != membership_digest(affected):
+                _fail("invalid membership digest")
+        if et == "TOMBSTONE":
+            tombstoned.update(affected)
+            aid = event.get("artifact_id")
+            if aid:
+                tombstoned.add(aid)
+    for aid in tombstoned:
+        name, _ = ids.get(aid, (None, None))
+        env = envs.get(name) if name else None
+        if env and env.get("availability_status") == "AVAILABLE":
+            _fail("tombstoned artifact remains AVAILABLE")
+
+    sampling = _rows(candidate["window_sample_manifest.jsonl"])
+    slots: set[str] = set(); ticks: set[tuple[Any, Any]] = set()
+    for row in sampling:
+        target = _id(row.get("target_id"), "target_id")
+        key = (row.get("window_id"), row.get("tick"))
+        if target in slots or key in ticks:
+            _fail("duplicate target slot")
+        slots.add(target); ticks.add(key)
+    reps = _record_payload(candidate["run_manifest.json"]).get("representations", [])
+    ranked = _rows(candidate["ranked_candidates.jsonl"])
+    ranked_ids = {ref.get("artifact_id") for row in ranked for ref in row.get("input_artifact_refs", []) if isinstance(ref, Mapping)}
+    if ranked_ids & tombstoned:
+        _fail("ranked candidate consumes tombstoned artifact")
+    sampling_digest = _digest(envs["window_sample_manifest.jsonl"].get("payload_digest"), "sampling payload_digest")
+    for rep in reps:
+        if rep.get("representation_id") in ranked_ids or reps:
+            if rep.get("pooling") != "MEAN_TARGET_SLOTS" or rep.get("accumulation_order") != "target_tick_ascending_serial":
+                _fail("representation target-slot declaration mismatch")
+            if rep.get("sampling_manifest_digest") != sampling_digest:
+                _fail("representation sampling manifest digest mismatch")
+    run = _record_payload(candidate["run_manifest.json"])
+    sandbox = run.get("sandbox")
+    if not isinstance(sandbox, Mapping) or sandbox.get("child_network_sentinel") is not True:
+        _fail("sandbox child network sentinel is not enabled")
+    attempts = {a.get("attempt_id") for a in run.get("attempts", []) if isinstance(a, Mapping)}
+    sentinels = [e for e in events if e.get("event_type") == "EGRESS_BLOCKED"]
+    protocols = {e.get("protocol") for e in sentinels}
+    if protocols != {"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"}:
+        _fail("incomplete child network sentinel protocol group")
+    if not sentinels or len({e.get("attempt_id") for e in sentinels}) != 1 or next(iter({e.get("attempt_id") for e in sentinels})) not in attempts:
+        _fail("sentinel attempt is not joined to preflight attempt")
+    if len({e.get("policy_decision_id") for e in sentinels}) != 1:
+        _fail("sentinel policy decision mismatch")
+    for e in sentinels:
+        if e.get("decision") not in {"DENY", "BLOCKED"} or e.get("outcome") not in {"DENY", "BLOCKED"} or not isinstance(e.get("attempted_bytes"), int) or e["attempted_bytes"] <= 0 or e.get("transmitted_bytes") != 0 or e.get("payload") is not None:
+            _fail("invalid child network sentinel evidence")
 
 
 def validate_artifact_set(candidate: Any, refs: Mapping[str, Any] | None = None) -> bool:
@@ -243,6 +333,8 @@ def validate_artifact_set(candidate: Any, refs: Mapping[str, Any] | None = None)
         candidate = refs
     artifacts = _artifact_payloads(candidate)
     _validate_discovery(artifacts)
+    envs = _envelopes(artifacts)
+    _validate_semantic_closure(artifacts, envs)
     return True
 
 
