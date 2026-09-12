@@ -37,6 +37,14 @@ revalidated by the T11 lane where noted:
 The T11 acceptance test is a projection over checked-in contracts and
 synthetic inputs. It does not claim that real runtime execution occurred.
 
+Final integrated-main observations at SHA `e49265b`:
+
+- `.venv-gate0/bin/python --version`: Python 3.11.9; pytest 8.3.3; `pip check` reported no broken requirements.
+- `PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0 -q`: `143 passed`.
+- Full synthetic Gate-0 verifier with deny-network, schemas, structural foreign keys, exact artifact count, secrets, redaction, prohibited-artifact, no-provider, repeatability, and comparison-closure flags: all PASS; `artifact_count=13`.
+- `git diff --check`: PASS; `bash scripts/verify-workspace.sh`: PASS.
+- Whole-branch recertification: policy/security PASS; specification and determinism/test certifiers NEEDS_WORK on remaining launcher process-boundary attestation and verifier/stage-order contract gaps. No further remediation generation was authorized.
+
 ## Reproducibility
 
 Use the repository-local Python 3.11.9 environment and no package
@@ -48,6 +56,7 @@ PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0 -q
 PYTHONPATH=src .venv-gate0/bin/python scripts/verify-gate0.py --schemas --foreign-keys --artifact-count=13 --synthetic-only
 ```
 
-The final whole-branch verifier and pushed-state checks are owned by the main
-agent after integration. This receipt must not be read as evidence of those
-checks until their command output is recorded by the main agent.
+The final pushed-state check remains a synchronization property and is
+recorded in the Issue #12 ledger after the non-force push. Host bwrap/Python
+process-boundary execution, model/provider feasibility, and real archive/media
+execution remain `NOT_OBSERVED`.
