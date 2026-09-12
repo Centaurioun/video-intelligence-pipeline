@@ -60,3 +60,36 @@ The final pushed-state check remains a synchronization property and is
 recorded in the Issue #12 ledger after the non-force push. Host bwrap/Python
 process-boundary execution, model/provider feasibility, and real archive/media
 execution remain `NOT_OBSERVED`.
+
+## Issue #14 launcher evidence closure
+
+The bounded Issue #14 continuation closed only the Amendment-1 CERT-B launcher
+evidence blockers. No package, provider, network, real-media, later-gate, or
+destructive operation was performed.
+
+`CERTIFIED_CANDIDATE_SHA = e9a51b955900e8a2d0bc4bd9d28c95cadda8a45b`
+
+- B1 has eight durable mutation tests covering security/control flag, mount
+  mode, mount order, environment binding, interpreter invocation, CLI shape,
+  and both config-bound digests. All eight were baseline-GREEN characterization
+  tests because the existing validator already rejected each mutation.
+- B3 has observed RED -> minimal GREEN -> regression for explicit final
+  observed argv/mount digest equality with transported attestation and config.
+- B2 has observed RED -> minimal GREEN -> regression for the injectable exec
+  seam receiving exactly the last successfully validated final argv.
+- Focused launcher/config/preflight regression: `32 passed`; full Gate-0
+  regression: `179 passed`; synthetic and semantic candidate verifiers: PASS;
+  `py_compile`, `git diff --check`, and workspace verification: PASS.
+
+Fresh certification dispositions from the exact candidate:
+
+- CERT-A: PASS — preservation/spec, ordered-stage behavior, semantic closure,
+  exact 13-artifact contract, and approved config/schema state.
+- CERT-B: PASS — complete B1/B2/B3 Amendment-1 evidence and main-path identity.
+- CERT-C: PASS — fail-closed policy/security and scope preservation.
+
+Actual Linux bwrap/Python child process-boundary execution is `NOT_OBSERVED`
+because the required host binaries/runtime are unavailable in this environment;
+the synthetic fail-closed evidence remains valid. This receipt does not
+authorize Pilot 1, later gates, provider/cloud calls, model downloads, or real
+archive/media execution.
