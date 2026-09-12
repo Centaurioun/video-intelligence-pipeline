@@ -57,4 +57,20 @@ All six children are `COMPLETED_INACTIVE`; no lane changed canonical implementat
 
 ## Final verification
 
-- Pending.
+## Remediation and certification evidence
+
+- Remediation wave commits integrated on canonical main: `724f1d0` (identity/envelope), `1783bb2` (schema B), `0196e6c` (schema C), `1cd965d` (typed FK validator), `d6a8c58` (T01 tests/verifier), `b473022` (schema A), `7683ae0` (canonical JSON compatibility fix), `91237e4` (opaque-ID oracle correction), `ffb687d` (cardinality diagnostic ordering), `c51bd88` (13-artifact registry), `5ea9b25` (Markdown gate-decision oracle), and `496551c` (workspace verifier Gate-0 allowlist).
+- Integrated TDD evidence observed:
+  - RED: unprefixed T00 collection failed with `ModuleNotFoundError: gate0`; `PYTHONPATH=src` rerun passed after tracing the documented src-layout convention.
+  - RED: canonical T01 collection failed because `canonical_json_bytes` was absent; fix lane observed 6 focused canonical tests passing after the compatibility alias.
+  - RED: schema suite failed with missing `schemas/gate0/registry.json`; registry lane restored it and observed verifier `artifact_count=13`, `schemas=PASS`.
+  - RED: artifact-count oracle failed before FK validation ordering; validator fix lane corrected ordering and observed the exact 13-artifact closure error.
+  - RED: Markdown gate-decision oracle attempted JSON parsing; test fix lane switched to normalized Markdown validation.
+  - GREEN/regression: `PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0 -q` → `41 passed in 0.08s`.
+  - GREEN verifier: `scripts/verify-gate0.py --config --digests` and `--schemas --foreign-keys --artifact-count=13` both passed; `bash scripts/verify-workspace.sh` passed.
+- Certification wave frozen SHA: `496551c04c2c5fcd64f740f88de28ff3aea1fe7c`.
+- Certification lanes: FK `7393d640de919b681008901810d65aa85b797e2f` PASS; schema `e55b666c53e1e02d03237727b66f6cc0022ac9d4` BLOCKED on registry required-field metadata mismatch; process `cff9f4ae70d24ad1990358fef3431bf267c2db83` NEEDS_WORK on durable TDD receipt and noncanonical isolated-worktree checks. The single bounded registry remediation is `ec6dafd`; recertification is required from that SHA. Canonical main verification remains the authoritative workspace result.
+
+## Final verification
+
+- Pending recertification, final full checks, and canonical push.
