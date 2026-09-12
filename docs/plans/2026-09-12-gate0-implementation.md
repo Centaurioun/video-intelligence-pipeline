@@ -390,7 +390,8 @@ tuple[RepresentationRecord, ...], representation_digests: tuple[str, ...]}`,
 ranking_status: str}`, `EvaluationPayload{metric_rows: tuple[MetricRecord, ...],
 decision_status: str}`, `PreparePayload{run_id: str, initialized: Literal[true]}`,
 `ReportPayload{metric_rows_digest: str, gate_decision_status: str}`, and
-`RepeatPayload{mode: Literal["frozen-index","full-pipeline"], replay_projection: ReplayProjection,
+`RepeatPayload{mode: Literal["frozen-index","full-pipeline"], frozen_input_digest: str,
+replay_projection: ReplayProjection,
 replay_comparison: ReplayComparison}`. Each named record mirrors one owning
 artifact schema field-for-field with no alternate aliases or implicit omission
 rules; the closure check validates field shapes, generic instantiations, and
@@ -508,7 +509,14 @@ inputs. Neither mode rewrites source, config, prior published artifacts, or
 primary result rows; both append only the new repeat attempt, transition,
 comparison, and failure references to the existing run manifest/failure
 ledger. The idempotency key is
-`run_id+repeat+mode+frozen_input_digest+config_digest`. A same-terminal-digest
+`run_id+repeat+mode+frozen_input_digest+config_digest`. For repeat, the
+`AttemptRecord.input_digest` is exactly `frozen_input_digest`, defined as the
+SHA-256 of canonical UTF-8 JSON bytes for the ordered object
+`{mode, source_revision_ids, sample_manifest_digest, representation_digests,
+ranking_digest, metrics_digest, config_digest}`. The source/window/target
+mapping and all prior rank/metric identities are therefore in scope; no
+filesystem traversal, timestamps, host data, or mutable cache is in scope. A
+same-terminal-digest
 repeat returns the prior replay comparison without appending a duplicate
 attempt or transition. In this precise sense `repeat` is read-only: the
 immutable source/run inputs and prior result artifacts are not mutated, while
@@ -616,16 +624,18 @@ the verifier expects the six v1.1 fixture IDs plus this seventh test-only case.
 ### T00 — approved workspace and configuration contract
 
 **Files:** Create `src/gate0/config.py`, `config/gate0/default.json`,
-`schemas/gate0/config.json`, and `requirements/gate0.lock`; test
+`schemas/gate0/config.json`, `requirements/gate0.lock`, and the minimal
+`scripts/verify-gate0.py` bootstrap; test
 `tests/gate0/unit/test_config.py`; fixture
 `tests/gate0/fixtures/golden/config.json`.
 
 **Interfaces:** Consumes the approved config path and lock bytes; validates the
 T00-owned `schemas/gate0/config.json`; produces `ConfigDigest` for T01/T04/T10
+and the verifier bootstrap for `--config --digests`
 and exit 30 for malformed, unknown-field, invariant, or mismatched input.
 
 - [ ] Write the failing config/lock/runtime golden tests, including unknown nested fields, requiredness, enum/invariant, and `schemas/gate0/config.json` round-trip cases, and run `python -m pytest tests/gate0/unit/test_config.py -q`; expected RED is missing loader/digest behavior or an assertion failure naming the absent digest.
-- [ ] Implement only `load_config` and the immutable config/lock digest shape in the listed files.
+- [ ] Implement only `load_config`, the immutable config/lock digest shape, and the minimal verifier bootstrap for `--config --digests` in the listed files; later tasks extend this same verifier path and no other task creates a second verifier.
 - [ ] Run the same command; expected GREEN is the named valid/invalid cases passing with exit-30 assertions.
 - [ ] Run `python scripts/verify-gate0.py --config --digests`; expected result is a passing static config/digest check, with runtime feasibility still `NOT_OBSERVED`.
 - [ ] Commit only the T00 paths with `git commit -m "gate0: define configuration contract"`.
@@ -636,8 +646,10 @@ and exit 30 for malformed, unknown-field, invariant, or mismatched input.
 `src/gate0/contracts/{types,validator}.py`, `schemas/gate0/registry.json` and
 the 13 schema files named above; tests `tests/gate0/unit/{test_identity,test_canonical_json,test_schemas}.py` and golden `schemas.json`.
 
-**Interfaces:** Consumes `ConfigDigest`; produces `ArtifactEnvelope`, opaque
-ID/digest helpers, and validator results consumed by every later task.
+**Interfaces:** Consumes `ConfigDigest`; extends the T00-owned
+`scripts/verify-gate0.py` bootstrap with `--schemas --foreign-keys
+--artifact-count=13`; produces `ArtifactEnvelope`, opaque ID/digest helpers,
+and validator results consumed by every later task.
 
 - [ ] Write valid and negative fixtures for every artifact/record type, including unknown fields, enum/status, FK, digest-scope, and 13-file-count cases; run the T01 pytest command from the matrix and expect RED.
 - [ ] Implement canonical serialization, ID validation, envelope creation, registry loading, and cross-artifact validation in the listed paths.
@@ -817,7 +829,7 @@ verifier evidence states. Missing options use exit 40, illegal predecessors
 exit 20, same terminal digest returns prior output, and changed identity starts
 a new run.
 
-- [ ] Write a table-driven test for every CLI/state/stdout-stderr case plus fresh-process cache policy; run the T10 command and expect RED.
+- [ ] Write a table-driven test for every CLI/state/stdout-stderr case plus fresh-process cache policy and repeat-digest cases for unchanged inputs, changed source/target mapping, changed representation/ranking identity, and changed configuration; run the T10 command and expect RED.
 - [ ] Implement fresh-process replay, immutable/cleared cache policy, vector-digest comparison, and verifier checks.
 - [ ] Rerun the exact T10 command; expected GREEN distinguishes identity equality from allowed host/runtime differences.
 - [ ] Run `python scripts/verify-gate0.py --repeatability --synthetic-only`; expected result is PASS for static/synthetic evidence.
