@@ -109,16 +109,58 @@ def validate_launch_policy(actual_argv: tuple[str, ...] | list[str], context: Ma
         raise ValueError("SANDBOX_ATTESTATION")
     return argv_digest, mount_digest
 
-def build_launcher_attestation(sandbox_config: Mapping[str, object], *, binary_probe: Callable[[Path], tuple[str, str]]) -> Any:
+def build_launcher_attestation(
+    sandbox_config: Mapping[str, object], *, argv_digest: str, mount_policy_digest: str,
+    binary_probe: Callable[[Path], tuple[str, str]]
+) -> Any:
     from gate0.stages.preflight import SandboxAttestation
-    argv, mount = expected_argv_digest(), expected_mount_policy_digest()
-    if sandbox_config.get("argv_digest") != argv or sandbox_config.get("mount_policy_digest") != mount:
+    if (sandbox_config.get("argv_digest") != argv_digest
+            or sandbox_config.get("mount_policy_digest") != mount_policy_digest):
         raise ValueError("SANDBOX_ATTESTATION")
     bp, bd = binary_probe(Path(str(sandbox_config["bwrap_path"])))
     ip, idigest = binary_probe(Path(str(sandbox_config["interpreter_path"])))
     return SandboxAttestation(str(sandbox_config["bwrap_path"]), bp, bd, str(sandbox_config["interpreter_path"]), ip, idigest,
       tuple(sandbox_config["read_only_mounts"]), tuple(sandbox_config["writable_mounts"]), bool(sandbox_config["clearenv"]),
-      bool(sandbox_config["net_unshared"]), bool(sandbox_config["child_network_sentinel"]), argv, mount)
+      bool(sandbox_config["net_unshared"]), bool(sandbox_config["child_network_sentinel"]),
+      argv_digest, mount_policy_digest)
+
+
+def prepare_validated_launch(
+    context: Mapping[str, object], sandbox_config: Mapping[str, object], *,
+    binary_probe: Callable[[Path], tuple[str, str]],
+) -> tuple[tuple[str, ...], Any]:
+    """Validate the final launcher and bind its observed policy to attestation."""
+    placeholder_argv = build_bwrap_argv(context, "ATTESTATION_JSON")
+    observed_argv_digest, observed_mount_digest = validate_launch_policy(
+        placeholder_argv, context, sandbox_config
+    )
+    attestation = build_launcher_attestation(
+        sandbox_config,
+        argv_digest=observed_argv_digest,
+        mount_policy_digest=observed_mount_digest,
+        binary_probe=binary_probe,
+    )
+    final_argv = build_bwrap_argv(context, encode_attestation(attestation))
+    final_argv_digest, final_mount_digest = validate_launch_policy(
+        final_argv, context, sandbox_config
+    )
+    if not (final_argv_digest == attestation.argv_digest == sandbox_config.get("argv_digest")):
+        raise ValueError("SANDBOX_ATTESTATION")
+    if not (final_mount_digest == attestation.mount_policy_digest == sandbox_config.get("mount_policy_digest")):
+        raise ValueError("SANDBOX_ATTESTATION")
+    return final_argv, attestation
+
+
+def launch(
+    context: Mapping[str, object], sandbox_config: Mapping[str, object], *,
+    binary_probe: Callable[[Path], tuple[str, str]],
+    execv: Callable[[str, list[str]], object],
+) -> None:
+    """Execute exactly the final argv that passed policy validation."""
+    final_argv, _attestation = prepare_validated_launch(
+        context, sandbox_config, binary_probe=binary_probe
+    )
+    execv(final_argv[0], list(final_argv))
 
 def encode_attestation(attestation: Any) -> str:
     return canonical_text(attestation.to_dict(), trailing_lf=False)
@@ -155,14 +197,7 @@ def main() -> None:
         if not path.is_file(): raise OSError(str(path))
         version = os.popen(f"{path} --version 2>/dev/null").read().splitlines()[0] if os.access(path, os.X_OK) else "NOT_OBSERVED"
         return version.removeprefix("Python "), hashlib.sha256(path.read_bytes()).hexdigest()
-    # First pass breaks only the attestation-value self-reference.
-    candidate = build_bwrap_argv(context, "ATTESTATION_JSON")
-    validate_launch_policy(candidate, context, config)
-    attestation = build_launcher_attestation(config, binary_probe=probe)
-    encoded = encode_attestation(attestation)
-    final_argv = build_bwrap_argv(context, encoded)
-    validate_launch_policy(final_argv, context, config)
-    os.execv(final_argv[0], list(final_argv))
+    launch(context, config, binary_probe=probe, execv=os.execv)
 
 if __name__ == "__main__":
     try: main()
