@@ -158,10 +158,18 @@ def is_binding_eligible(record: dict) -> bool
 
 # evidence.py
 METHOD_KINDS = ("deterministic", "model_scored", "human_judged")
+VERIFIER_PROVENANCE_FIELDS = (...)              # fields ONLY the verifier entry point computes
+def method_kind_of(record) -> str
+def is_verifier_produced(attestation) -> bool   # full-shape check; a bare AGREE flag is NOT evidence
 def may_consume_for_binding(record) -> bool
 def may_consume_for_pass(record, attestation) -> bool
 
-# attestation.py
+# attestation.py -- FIXTURE attestations ONLY. There is deliberately NO caller-facing
+# verifier-attestation constructor: a caller-supplied `agreement` is not evidence.
+def build_fixture_attestation(fixture_id, principal_kind, recipe_ref, recipe_digest,
+                              oracle_refs, *, fixture_scope="SYNTHETIC_FIXTURE") -> dict
+
+# verify.py
 def build_verifier_attestation_from_re_derivation(*, subjects, container_path, config_digest,
                                                   expected_total_tests=None) -> dict
     # agreement and independent_of_producer are COMPUTED, never caller-supplied
@@ -428,6 +436,13 @@ class TestPtsTable(unittest.TestCase):
         self.assertIsNone(self.t.first_at_or_after(1000))
         self.assertIsNone(self.t.first_strictly_after(88))
 
+    def test_covering_tick_returns_the_frame_actually_on_screen(self):
+        # 500 lies beyond the last PTS (88) but INSIDE the final frame's extent.
+        self.assertEqual(self.t.covering_tick(500), 88)
+        self.assertIsNone(self.t.first_at_or_after(500))     # snapping past EOF is None
+        self.assertEqual(self.t.covering_tick(0), 0)
+        self.assertIsNone(self.t.covering_tick(-1))
+
     def test_duplicates_are_retained_so_ordinals_are_stable(self):
         t = PtsTable(TimeBase(1, 10), (0, 0, 5))
         self.assertEqual(t.ticks, (0, 0, 5))
@@ -486,6 +501,16 @@ class PtsTable:
     def first_strictly_after(self, tick: int) -> int | None:
         i = bisect_right(self.ticks, tick)
         return self.ticks[i] if i < len(self.ticks) else None
+
+    def covering_tick(self, tick: int) -> int | None:
+        """The PTS of the frame COVERING `tick` (the last frame that has started).
+
+        `first_at_or_after` returns None past the final PTS, which is correct for
+        snapping but wrong for "which frame is on screen at t" -- the final frame
+        covers [last_pts, last_pts + tail). Use this for coverage questions.
+        """
+        i = bisect_right(self.ticks, tick)
+        return self.ticks[i - 1] if i > 0 else None
 
     def ordinal_of(self, tick: int) -> int | None:
         i = bisect_left(self.ticks, tick)
@@ -2001,6 +2026,13 @@ def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str, tool
             "derivation": "pts_start_tick->pts_end_tick",
             "retained_enumeration": bool(retain_enumeration),
         },
+        # A.3 REQUIRES these on the emitted C2. They describe the PRODUCING attempt;
+        # they are self-declared and are NOT certification evidence -- an independent
+        # verifier attestation is still mandatory before any technical PASS.
+        "method_kind": "deterministic",
+        "replay_availability": "replayable",
+        "frame_ordinal_basis": ({"ordering": "presentation", "dedupe_policy": "RETENTION"}
+                                if time_domain == "source_frame" else None),
         "produced_by_gate3_refinement_attempt": True,
     }
 
@@ -2041,9 +2073,31 @@ git commit -m "feat(gate3): deterministic refinement and binding eligibility"
 ```python
 # tests/gate3/test_evidence.py
 import unittest
-from gate3.evidence import may_consume_for_binding, may_consume_for_pass, method_kind_of
+from gate3.evidence import (VERIFIER_PROVENANCE_FIELDS, is_verifier_produced,
+                            may_consume_for_binding, may_consume_for_pass, method_kind_of)
 
 REFINED = {"evidence_class": "MEASURED", "time_domain": "source_pts", "produced_by_gate3_refinement_attempt": True}
+
+# The COMPLETE verifier-computed provenance shape (G3-DESIGN-v1 section 11 / Appendix A.10).
+# Only `gate3.verify.run_verification` can genuinely produce this; the literal exists so that
+# THIS early test can exercise the consumer without depending on a later task. If the frozen
+# shape ever drifts, `is_verifier_produced` rejects this literal and the test fails loudly.
+VERIFIER_ATT = {
+    "attestation_id": "att_fixture",
+    "verifier_attempt_id": "vatt_fixture",
+    "verifier_entry_point_id": "gate3.verify.run_verification",
+    "producing_entry_point_ids": ["gate3.refinement.refine"],
+    "named_inputs": ["fixture.mp4"],
+    "named_input_digest": "0" * 64,
+    "method": "re-derive-pts-membership-from-container",
+    "configuration_digest": "cfg-fixture",
+    "observations": [{"refinement_id": "r1", "endpoints_are_pts_members": True}],
+    "agreement": "AGREE",
+    "independent_of_producer": True,
+}
+
+MATCHED_DETERMINISTIC = {"evidence_class": "MATCHED", "method_kind": "deterministic",
+                         "replay_availability": "replayable"}
 
 class TestEvidence(unittest.TestCase):
     def test_non_canonical_claim_is_not_voided_but_is_unusable(self):
@@ -2055,16 +2109,33 @@ class TestEvidence(unittest.TestCase):
         self.assertEqual(method_kind_of(m), "model_scored")
         self.assertFalse(may_consume_for_pass(m, attestation=None))
 
-    def test_deterministic_matched_still_requires_attestation_for_pass(self):
-        m = {"evidence_class": "MATCHED", "method_kind": "deterministic", "replay_availability": "replayable"}
+    def test_caller_supplied_flag_pair_is_not_a_verifier_attestation(self):
+        # THE hole this task closes: two hand-written keys must never establish a PASS.
+        self.assertFalse(is_verifier_produced({"agreement": "AGREE",
+                                               "independent_of_producer": True}))
+        for field in ("verifier_attempt_id", "named_input_digest", "producing_entry_point_ids"):
+            self.assertIn(field, VERIFIER_PROVENANCE_FIELDS)
+
+    def test_partial_provenance_is_rejected(self):
+        partial = dict(VERIFIER_ATT)
+        partial.pop("named_input_digest")
+        self.assertFalse(is_verifier_produced(partial))
+        self.assertFalse(may_consume_for_pass(dict(MATCHED_DETERMINISTIC), attestation=partial))
+
+    def test_verifier_path_must_differ_from_every_producing_path(self):
+        alias = dict(VERIFIER_ATT, verifier_entry_point_id="gate3.refinement.refine")
+        self.assertFalse(is_verifier_produced(alias))           # no self-certification
+
+    def test_deterministic_matched_still_requires_an_attestation_for_pass(self):
+        m = dict(MATCHED_DETERMINISTIC)
         self.assertFalse(may_consume_for_pass(m, attestation=None))
-        att = {"agreement": "AGREE", "independent_of_producer": True}
-        self.assertTrue(may_consume_for_pass(m, attestation=att))
+        self.assertTrue(may_consume_for_pass(m, attestation=VERIFIER_ATT))
 
     def test_self_declared_determinism_alone_is_insufficient(self):
         m = {"evidence_class": "MEASURED", "method_kind": "deterministic", "replay_availability": "replayable"}
-        self.assertFalse(may_consume_for_pass(m, attestation={"agreement": "DISAGREE",
-                                                              "independent_of_producer": True}))
+        self.assertFalse(may_consume_for_pass(m, attestation=dict(VERIFIER_ATT, agreement="DISAGREE")))
+        self.assertFalse(may_consume_for_pass(m, attestation=dict(VERIFIER_ATT,
+                                                                  independent_of_producer=False)))
 
 if __name__ == "__main__":
     unittest.main()
@@ -2084,9 +2155,44 @@ from __future__ import annotations
 
 METHOD_KINDS = ("deterministic", "model_scored", "human_judged")
 
+#: Fields that ONLY an independent verifier entry point can compute. They are the evidence
+#: that a verification actually HAPPENED; a caller cannot honestly supply them.
+VERIFIER_PROVENANCE_FIELDS = (
+    "attestation_id",
+    "verifier_attempt_id",
+    "verifier_entry_point_id",
+    "producing_entry_point_ids",
+    "named_inputs",
+    "named_input_digest",
+    "method",
+    "configuration_digest",
+    "observations",
+)
+
 
 def method_kind_of(record: dict) -> str:
     return record.get("method_kind", "model_scored")
+
+
+def is_verifier_produced(attestation: dict | None) -> bool:
+    """True only for a full verifier-COMPUTED attestation record.
+
+    A caller-authored ``{"agreement": "AGREE", "independent_of_producer": True}`` is NOT
+    evidence: every provenance field must be present and non-empty, and the verifier entry
+    point must be distinct from every producing entry point (no self-certification).
+    """
+    if not isinstance(attestation, dict):
+        return False
+    for field in VERIFIER_PROVENANCE_FIELDS:
+        if not attestation.get(field):
+            return False
+    producers = attestation["producing_entry_point_ids"]
+    if not isinstance(producers, list) or not all(isinstance(p, str) and p for p in producers):
+        return False
+    if attestation["verifier_entry_point_id"] in producers:
+        return False
+    observations = attestation["observations"]
+    return isinstance(observations, list) and bool(observations)
 
 
 def may_consume_for_binding(record: dict) -> bool:
@@ -2106,15 +2212,15 @@ def may_consume_for_pass(record: dict, attestation: dict | None) -> bool:
         return False
     if record.get("replay_availability") != "replayable":
         return False
-    if not attestation:
+    if not is_verifier_produced(attestation):
         return False
-    return attestation.get("agreement") == "AGREE" and attestation.get("independent_of_producer") is True
+    return attestation["agreement"] == "AGREE" and attestation["independent_of_producer"] is True
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_evidence -v`
-Expected: PASS — `OK` (4 tests)
+Expected: PASS — `OK` (7 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -2125,33 +2231,27 @@ git commit -m "feat(gate3): local emission/consumption rules and determinism tok
 
 ---
 
-### Task 19: Verifier and fixture attestations
+### Task 19: Fixture attestation representation
 
 **Files:** Create `src/gate3/attestation.py`, `tests/gate3/test_attestation.py`
+
+**Design note (binding).** This task deliberately provides NO verifier-attestation
+constructor. An earlier draft offered `build_verifier_attestation(..., agreement="AGREE")`,
+which let a caller *assert* agreement and hard-coded `independent_of_producer=True` -- i.e. a
+rubber stamp (F6). The ONLY legitimate verifier-attestation constructor is
+`gate3.verify.build_verifier_attestation_from_re_derivation` (Task 30), because `agreement`
+and `independent_of_producer` must be COMPUTED by re-derivation. Consumption is guarded here
+by `gate3.evidence.is_verifier_produced` (Task 18), which requires the full provenance shape.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
 # tests/gate3/test_attestation.py
 import unittest
-from gate3.attestation import build_verifier_attestation, build_fixture_attestation
+from gate3.attestation import build_fixture_attestation
+from gate3.evidence import VERIFIER_PROVENANCE_FIELDS, is_verifier_produced
 
 class TestAttestation(unittest.TestCase):
-    def test_verifier_path_must_differ_from_producing_path(self):
-        with self.assertRaises(ValueError):
-            build_verifier_attestation(subject_refs=["r1"], verifier_entry_point_id="same",
-                                       producing_entry_point_id="same", named_inputs=["d1"],
-                                       method="re-derive", config_digest="c1",
-                                       observed_result=13, agreement="AGREE")
-
-    def test_valid_attestation_records_independence(self):
-        a = build_verifier_attestation(subject_refs=["r1"], verifier_entry_point_id="verify-gate3",
-                                       producing_entry_point_id="refine", named_inputs=["d1"],
-                                       method="re-derive", config_digest="c1",
-                                       observed_result=13, agreement="AGREE")
-        self.assertTrue(a["independent_of_producer"])
-        self.assertEqual(a["agreement"], "AGREE")
-
     def test_fixture_attestation_bars_real_authority(self):
         f = build_fixture_attestation("fx1", "SYNTHETIC_HUMAN", "recipe://fx1", "abc", ["o1"])
         self.assertEqual(f["fixture_scope"], "SYNTHETIC_FIXTURE")
@@ -2162,6 +2262,25 @@ class TestAttestation(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_fixture_attestation("fx1", "SYNTHETIC_HUMAN", "recipe://fx1", "abc", ["o1"],
                                       fixture_scope="REAL")
+
+    def test_fixture_attestation_rejects_an_unknown_principal(self):
+        with self.assertRaises(ValueError):
+            build_fixture_attestation("fx1", "REAL_EDITOR", "recipe://fx1", "abc", ["o1"])
+
+    def test_a_fixture_attestation_is_not_a_verifier_attestation(self):
+        f = build_fixture_attestation("fx1", "SYNTHETIC_HUMAN", "recipe://fx1", "abc", ["o1"])
+        self.assertFalse(is_verifier_produced(f))
+
+    def test_no_module_exposes_a_caller_supplied_agreement_constructor(self):
+        # Regression guard for F6: no public builder may accept `agreement=`.
+        import inspect
+        import gate3.attestation as mod
+        for name, fn in vars(mod).items():
+            if name.startswith("build_") and callable(fn):
+                self.assertNotIn("agreement", inspect.signature(fn).parameters)
+        self.assertIn("verifier_attempt_id", VERIFIER_PROVENANCE_FIELDS)
+        self.assertIn("named_input_digest", VERIFIER_PROVENANCE_FIELDS)
+        self.assertIn("producing_entry_point_ids", VERIFIER_PROVENANCE_FIELDS)
 
 if __name__ == "__main__":
     unittest.main()
@@ -2176,41 +2295,19 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'gate3.attestation'`
 
 ```python
 # src/gate3/attestation.py
-"""Frozen verifier-attestation and fixture-attestation representations (G3-DESIGN-v1 §11, §14)."""
+"""Frozen FIXTURE-attestation representation (G3-DESIGN-v1 sections 11 and 14).
+
+This module intentionally contains no verifier-attestation constructor. Verifier
+attestations are produced only by `gate3.verify.build_verifier_attestation_from_re_derivation`
+(Task 30), which computes `agreement` and `independent_of_producer` by re-derivation. See
+`gate3.evidence.is_verifier_produced` for the consumer-side full-shape check.
+"""
 from __future__ import annotations
-import hashlib
-
-
-def _digest(*parts: str) -> str:
-    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
-
-
-def build_verifier_attestation(*, subject_refs, verifier_entry_point_id, producing_entry_point_id,
-                               named_inputs, method, config_digest, observed_result,
-                               agreement, residual: int | None = None,
-                               tool_and_runtime_identity: dict | None = None,
-                               not_observed=()) -> dict:
-    if verifier_entry_point_id == producing_entry_point_id:
-        raise ValueError("verifier path must be distinct from the producing assertion path")
-    return {
-        "attestation_id": f"att_{_digest(verifier_entry_point_id, *subject_refs)}",
-        "subject_assertion_refs": list(subject_refs),
-        "verifier_entry_point_id": verifier_entry_point_id,
-        "producing_entry_point_id": producing_entry_point_id,
-        "named_inputs": list(named_inputs),
-        "method": method,
-        "configuration_digest": config_digest,
-        "observed_result": observed_result,
-        "agreement": agreement,
-        "independent_of_producer": True,
-        "residual": residual,
-        "tool_and_runtime_identity": tool_and_runtime_identity or {},
-        "NOT_OBSERVED": list(not_observed),
-    }
 
 
 def build_fixture_attestation(fixture_id: str, principal_kind: str, recipe_ref: str,
-                              recipe_digest: str, oracle_refs, *, fixture_scope: str = "SYNTHETIC_FIXTURE",
+                              recipe_digest: str, oracle_refs, *,
+                              fixture_scope: str = "SYNTHETIC_FIXTURE",
                               not_observed=()) -> dict:
     if fixture_scope != "SYNTHETIC_FIXTURE":
         raise ValueError("fixture_scope must be SYNTHETIC_FIXTURE")
@@ -2232,13 +2329,13 @@ def build_fixture_attestation(fixture_id: str, principal_kind: str, recipe_ref: 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_attestation -v`
-Expected: PASS — `OK` (4 tests)
+Expected: PASS — `OK` (5 tests)
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add src/gate3/attestation.py tests/gate3/test_attestation.py
-git commit -m "feat(gate3): verifier and fixture attestation representations"
+git commit -m "feat(gate3): fixture attestation representation (no caller-supplied verifier agreement)"
 ```
 
 ---
@@ -2775,17 +2872,56 @@ git commit -m "feat(gate3): timeline placements (L4)"
 # tests/gate3/test_qc.py
 import unittest
 from gate3.qc import QCReport, bare_pass_is_insufficient
+from gate3.evidence import is_verifier_produced
+
+TECHNICAL_CHECKS = [{"check": "T1", "result": "PASS", "evidence_class": "MEASURED"}]
+
+# The full verifier-computed provenance shape (see Task 18). A technical PASS is only
+# meaningful when it is backed by a verifier-COMPUTED attestation.
+VERIFIER_ATT = {
+    "attestation_id": "att_fixture",
+    "verifier_attempt_id": "vatt_fixture",
+    "verifier_entry_point_id": "gate3.verify.run_verification",
+    "producing_entry_point_ids": ["gate3.refinement.refine"],
+    "named_inputs": ["fixture.mp4"],
+    "named_input_digest": "0" * 64,
+    "method": "re-derive-pts-membership-from-container",
+    "configuration_digest": "cfg-fixture",
+    "observations": [{"refinement_id": "r1", "endpoints_are_pts_members": True}],
+    "agreement": "AGREE",
+    "independent_of_producer": True,
+}
 
 class TestQC(unittest.TestCase):
     def test_technical_scope_records_only_technical_checks(self):
         r = QCReport("q1", artifact_id="art1", qc_scope="technical",
-                     checks=[{"check": "T1", "result": "PASS", "evidence_class": "MEASURED"}])
+                     checks=list(TECHNICAL_CHECKS), verifier_attestation=VERIFIER_ATT)
         self.assertEqual(r.status, "PASS")
         self.assertEqual(r.qc_scope, "technical")
 
-    def test_editorial_checks_are_not_observed_in_this_frontier(self):
+    def test_technical_pass_is_blocked_without_a_verifier_attestation(self):
+        # F6: neither an absent attestation nor a hand-written flag pair establishes a PASS.
+        bare = QCReport("q1a", artifact_id="art1", qc_scope="technical", checks=list(TECHNICAL_CHECKS))
+        fabricated = QCReport("q1b", artifact_id="art1", qc_scope="technical",
+                              checks=list(TECHNICAL_CHECKS),
+                              verifier_attestation={"agreement": "AGREE",
+                                                    "independent_of_producer": True})
+        self.assertEqual(bare.status, "BLOCKED")
+        self.assertEqual(fabricated.status, "BLOCKED")
+        self.assertFalse(is_verifier_produced(fabricated.verifier_attestation))
+
+    def test_disagreeing_attestation_blocks_a_pass(self):
+        r = QCReport("q1c", artifact_id="art1", qc_scope="technical", checks=list(TECHNICAL_CHECKS),
+                     verifier_attestation=dict(VERIFIER_ATT, agreement="DISAGREE"))
+        self.assertEqual(r.status, "BLOCKED")
+
+    def test_editorial_scope_is_blocked_and_never_not_observed(self):
+        # `NOT_OBSERVED` is an assertion_status availability marker, NEVER an
+        # edit_qc_status value (canonical 7-value vocabulary: DRAFT|REFINED|REVIEWED|
+        # RENDERED|PASS|REVISE|BLOCKED).
         r = QCReport("q2", artifact_id="art1", qc_scope="editorial", checks=[])
-        self.assertEqual(r.status, "NOT_OBSERVED")
+        self.assertEqual(r.status, "BLOCKED")
+        self.assertNotEqual(r.status, "NOT_OBSERVED")
 
     def test_bare_edit_qc_status_pass_is_insufficient(self):
         self.assertTrue(bare_pass_is_insufficient({"edit_qc_status": "PASS"}))
@@ -2812,6 +2948,8 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'gate3.qc'`
 """Technical and editorial QC are distinct; qc_scope is a Gate-3-local profile field."""
 from __future__ import annotations
 from dataclasses import dataclass, field
+
+from gate3.evidence import is_verifier_produced
 
 SCOPES = ("technical", "editorial")
 EDITORIAL_CLASSES = ("VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE")
@@ -2843,9 +2981,12 @@ class QCReport:
             return "DRAFT"
         if not all(c.get("result") == "PASS" for c in self.checks):
             return "REVISE"
-        # §13: a technical PASS is invalid without the referenced verifier attestation.
-        att = self.verifier_attestation or {}
-        if att.get("agreement") != "AGREE" or att.get("independent_of_producer") is not True:
+        # section 13: a technical PASS is invalid without a verifier-COMPUTED attestation.
+        # is_verifier_produced rejects a caller-authored {"agreement": ..., "independent...": ...}.
+        if not is_verifier_produced(self.verifier_attestation):
+            return "BLOCKED"
+        if self.verifier_attestation["agreement"] != "AGREE" or \
+           self.verifier_attestation["independent_of_producer"] is not True:
             return "BLOCKED"
         return "PASS"
 
@@ -2860,7 +3001,7 @@ def bare_pass_is_insufficient(record: dict) -> bool:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_qc -v`
-Expected: PASS — `OK` (4 tests)
+Expected: PASS — `OK` (6 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -2994,6 +3135,7 @@ class Lease:
         self._acquired_at: float | None = None
         self._released_at: float | None = None
         self._peak_disk_mib = 0.0
+        self._resource_failure: str | None = None
 
     def __enter__(self) -> "Lease":
         lock = _lock_path()
@@ -3019,17 +3161,33 @@ class Lease:
 
     @property
     def observed_wall_clock_seconds(self) -> float | None:
+        """Final wall clock. None until the lease is RELEASED."""
         if self._acquired_at is None or self._released_at is None:
             return None
         return self._released_at - self._acquired_at
 
+    @property
+    def elapsed_seconds(self) -> float:
+        """Wall clock SO FAR. Valid while the lease is still held, so a caller can
+        compute a remaining budget. Use this inside the `with`, never
+        `observed_wall_clock_seconds`."""
+        if self._acquired_at is None:
+            return 0.0
+        end = self._released_at if self._released_at is not None else time.monotonic()
+        return end - self._acquired_at
+
+    def mark_resource_failure(self, reason: str) -> None:
+        """Record a breach even when the run stops early."""
+        self._resource_failure = reason
+
     def evidence(self) -> dict:
         wall = self.observed_wall_clock_seconds
-        failure = None
-        if wall is not None and wall > WALL_CLOCK_CEILING_SECONDS:
-            failure = "WALL_CLOCK_EXCEEDED"
-        elif self._peak_disk_mib > DISK_CEILING_MIB:
-            failure = "DISK_EXCEEDED"
+        failure = self._resource_failure          # an explicit early-stop breach wins
+        if failure is None:
+            if wall is not None and wall > WALL_CLOCK_CEILING_SECONDS:
+                failure = "WALL_CLOCK_EXCEEDED"
+            elif self._peak_disk_mib > DISK_CEILING_MIB:
+                failure = "DISK_EXCEEDED"
         ev = {
             "acquired_monotonic": self._acquired_at, "released_monotonic": self._released_at,
             "observed_wall_clock_seconds": wall,
@@ -3166,8 +3324,8 @@ git commit -m "feat(gate3): machine-readable Gate-3-local schemas"
 
 ```python
 # tests/gate3/test_fixturegen.py
-import unittest, tempfile, pathlib, struct
-from gate3.fixturegen import generate_fixture, RECIPES, build_mp4
+import unittest, tempfile, pathlib, struct, os
+from gate3.fixturegen import generate_fixture, RECIPES, build_mp4, scratch_dir
 
 class TestFixtureGen(unittest.TestCase):
     def test_generated_bytes_are_a_real_iso_bmff_container(self):
@@ -3203,6 +3361,24 @@ class TestFixtureGen(unittest.TestCase):
             with self.assertRaises(KeyError):
                 generate_fixture("nope", d, out_name="x.mp4")
 
+    def test_scratch_dir_honours_the_declared_artifact_root(self):
+        # F18: under the Task-38 lease every child must generate INSIDE the single
+        # watched GATE3_ARTIFACT_ROOT, otherwise the 256 MiB ceiling is unobservable.
+        with tempfile.TemporaryDirectory() as root:
+            os.environ["GATE3_ARTIFACT_ROOT"] = root
+            try:
+                with scratch_dir("probe") as d:
+                    self.assertTrue(str(pathlib.Path(d).resolve()).startswith(
+                        str(pathlib.Path(root).resolve())))
+                    self.assertTrue(pathlib.Path(d).is_dir())
+                    pathlib.Path(d, "blob.bin").write_bytes(b"x" * 16)
+                    self.assertTrue((pathlib.Path(root) / "probe" / "blob.bin").exists())
+            finally:
+                os.environ.pop("GATE3_ARTIFACT_ROOT", None)
+        # ...and falls back to ephemeral scratch when no root is declared.
+        with scratch_dir("fallback") as d:
+            self.assertTrue(pathlib.Path(d).is_dir())
+
 if __name__ == "__main__":
     unittest.main()
 ```
@@ -3227,9 +3403,33 @@ what makes the later measurement genuinely source-native against named bytes
 No container is committed: only the recipe and the oracle metadata are checked in.
 """
 from __future__ import annotations
+import contextlib
 import hashlib
+import os
 import pathlib
 import struct
+import tempfile
+
+
+@contextlib.contextmanager
+def scratch_dir(name: str = "gate3"):
+    """Yield scratch space for generated media and derived artifacts.
+
+    F18: when ``GATE3_ARTIFACT_ROOT`` is set (Task 38's single lease), EVERY synthetic
+    artifact must be written under that one watched root -- otherwise the 256 MiB
+    transient-media ceiling observes nothing. Under a declared root the directory is
+    deliberately NOT cleaned up, so the lease can measure CUMULATIVE disk. With no root
+    declared the helper falls back to ephemeral scratch.
+    """
+    root = os.environ.get("GATE3_ARTIFACT_ROOT")
+    if root:
+        d = pathlib.Path(root) / name
+        d.mkdir(parents=True, exist_ok=True)
+        yield str(d)
+    else:
+        with tempfile.TemporaryDirectory() as d:
+            yield d
+
 
 # --- ISO-BMFF box writers -------------------------------------------------
 
@@ -3360,6 +3560,7 @@ RECIPES = {
 }
 
 
+def scratch_dir(name: str = "gate3")         # context manager; honours GATE3_ARTIFACT_ROOT
 def generate_fixture(recipe_name: str, out_dir: str, *, out_name: str) -> dict:
     """Write deterministic synthetic container bytes.
 
@@ -3582,22 +3783,23 @@ and must never discover itself. See Task 38.)
 # tests/gate3/test_verify.py
 import unittest, tempfile, json, pathlib
 from gate3.verify import run_verification
+from gate3.fixturegen import scratch_dir
 
 class TestVerifier(unittest.TestCase):
     def test_verifier_entry_point_is_distinct_from_producer(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t30_1") as d:
             rep = run_verification(evidence_dir=d)
         self.assertEqual(rep["verifier_entry_point_id"], "gate3.verify.run_verification")
         self.assertNotIn(rep["verifier_entry_point_id"], rep["producing_entry_point_ids"])
 
     def test_verifier_writes_a_report_with_checks(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t30_2") as d:
             rep = run_verification(evidence_dir=d)
             self.assertTrue((pathlib.Path(d) / "verification-report.json").exists())
         self.assertTrue(rep["checks"])
 
     def test_verifier_reports_not_observed_rather_than_guessing(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t30_3") as d:
             rep = run_verification(evidence_dir=d)
         self.assertIn("NOT_OBSERVED", rep)
 
@@ -3723,7 +3925,7 @@ The Task 30 test must therefore assert **computed** independence and a real re-d
 ```python
 # tests/gate3/test_verify.py  (relevant cases)
     def test_verifier_re_derives_and_is_not_a_rubber_stamp(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t30_4") as d:
             out = generate_fixture("cfr_4s_shape", d, out_name="a.mp4")
             ref = refine(PtsTable(TimeBase(1, 25), (0, 13, 25, 38, 50)),
                          (0, 50), attempt_id="att1", tool_identity=TOOL,
@@ -3734,7 +3936,7 @@ The Task 30 test must therefore assert **computed** independence and a real re-d
         self.assertTrue(rep["attestation"]["independent_of_producer"])
 
     def test_verifier_disagrees_when_endpoints_are_not_pts_members(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t30_5") as d:
             out = generate_fixture("cfr_4s_shape", d, out_name="a.mp4")
             bad = {"refinement_id": "ref_bad", "start_ticks": 1, "end_ticks": 50}
             rep = run_verification(evidence_dir=d, subjects=[bad], container_path=out["path"])
@@ -3745,7 +3947,7 @@ The Task 30 test must therefore assert **computed** independence and a real re-d
                          ("gate3.refinement.refine", "gate3.fixturegen.generate_fixture"))
 
     def test_verifier_reports_not_observed_rather_than_guessing(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t30_6") as d:
             rep = run_verification(evidence_dir=d)
         self.assertIn("NOT_OBSERVED", rep)
 ```
@@ -3793,7 +3995,7 @@ git commit -m "feat(gate3): independent verifier entry point"
 ```python
 # tests/gate3/test_container_timing.py
 import unittest, tempfile, pathlib
-from gate3.fixturegen import generate_fixture, build_mp4
+from gate3.fixturegen import generate_fixture, build_mp4, scratch_dir
 from gate3.container import parse_iso_bmff_timing
 
 class TestContainerTiming(unittest.TestCase):
@@ -3803,7 +4005,7 @@ class TestContainerTiming(unittest.TestCase):
         return p
 
     def test_timing_is_measured_from_container_boxes(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t31_1") as d:
             out = generate_fixture("cfr_4s_shape", d, out_name="a.mp4")
             m = parse_iso_bmff_timing(out["path"])
         self.assertEqual(m["media_timescale"], 25)                 # from mdhd
@@ -3813,7 +4015,7 @@ class TestContainerTiming(unittest.TestCase):
     def test_measurement_follows_the_bytes_not_a_recipe(self):
         # Two containers with DIFFERENT stts must measure differently, proving the
         # value is read from the container rather than recovered from a recipe dict.
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t31_2") as d:
             a = self._write(d, "a.mp4", build_mp4(media_timescale=25,
                                                   sample_deltas=(13, 12, 13, 12, 13, 12, 13)))
             b = self._write(d, "b.mp4", build_mp4(media_timescale=1000,
@@ -3823,14 +4025,14 @@ class TestContainerTiming(unittest.TestCase):
         self.assertEqual(mb["media_timescale"], 1000)
 
     def test_nonzero_media_offset_is_read_from_the_edit_list(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t31_3") as d:
             out = generate_fixture("origin_nonzero", d, out_name="o.mp4")
             m = parse_iso_bmff_timing(out["path"])
         self.assertEqual(m["media_time_offset"], 125)
         self.assertEqual(m["origin_state"], "MEASURED")
 
     def test_rational_rate_survives_as_30000_over_1001(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t31_4") as d:
             out = generate_fixture("cfr_30000_1001", d, out_name="r.mp4")
             m = parse_iso_bmff_timing(out["path"])
         self.assertEqual(m["media_timescale"], 30000)
@@ -3840,7 +4042,7 @@ class TestContainerTiming(unittest.TestCase):
         self.assertNotEqual(period, Fraction(1, 30))
 
     def test_malformed_container_is_rejected_not_guessed(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t31_5") as d:
             p = self._write(d, "bad.mp4", b"not-a-container")
             with self.assertRaises(ValueError):
                 parse_iso_bmff_timing(str(p))
@@ -3969,7 +4171,7 @@ import unittest, tempfile
 from gate3.rational import Rational, TimeBase
 from gate3.pts import PtsTable
 from gate3.temporal import classify_vfr
-from gate3.fixturegen import generate_fixture
+from gate3.fixturegen import generate_fixture, scratch_dir
 from gate3.container import parse_iso_bmff_timing
 
 class TestDiscriminatingVfr(unittest.TestCase):
@@ -3977,8 +4179,9 @@ class TestDiscriminatingVfr(unittest.TestCase):
     CONTAINER BYTES, not an in-memory literal."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
+        self._scratch = scratch_dir("t32_setup")
+        d = self._scratch.__enter__()
+        self.addCleanup(lambda: self._scratch.__exit__(None, None, None))
         out = generate_fixture("vfr_nonuniform", tmp.name, out_name="vfr.mp4")
         m = parse_iso_bmff_timing(out["path"])
         self.measured = m
@@ -3996,12 +4199,17 @@ class TestDiscriminatingVfr(unittest.TestCase):
         naive_ordinal = target_ms * nominal // 1000
         self.assertEqual(naive_ordinal, 12)
         self.assertGreaterEqual(naive_ordinal, len(self.t.ticks))       # WRONG: out of range
-        correct_tick = self.t.first_at_or_after(target_ms)
+        # Which frame is actually on screen at 0.5 s? The one that STARTED at 280,
+        # whose extent runs to 780. `first_at_or_after` is None past the last PTS, so
+        # a coverage question must use covering_tick.
+        self.assertIsNone(self.t.first_at_or_after(target_ms))
+        correct_tick = self.t.covering_tick(target_ms)
         self.assertEqual(correct_tick, 280)                             # measured, correct
 
     def test_correct_method_uses_lookup_on_the_measured_pts(self):
-        self.assertEqual(self.t.first_at_or_after(500), 280)
+        self.assertEqual(self.t.covering_tick(500), 280)     # measured coverage
         self.assertEqual(self.t.first_at_or_after(40), 40)
+        self.assertEqual(self.t.covering_tick(40), 40)
 
     def test_classification_is_true_and_uses_measured_deltas(self):
         vfr, p, basis, deviation = classify_vfr(self.t, None)
@@ -4046,7 +4254,7 @@ git commit -m "test(gate3): discriminating VFR fixture (M3)"
 ```python
 # tests/gate3/test_m3_revision.py
 import unittest, tempfile
-from gate3.fixturegen import generate_fixture
+from gate3.fixturegen import generate_fixture, scratch_dir
 from gate3.container import parse_iso_bmff_timing
 
 class TestRevisionFixture(unittest.TestCase):
@@ -4054,7 +4262,7 @@ class TestRevisionFixture(unittest.TestCase):
         # The dedicated revision_reencode recipe must keep the INTENDED temporal
         # structure identical while changing the content digest, so the test isolates
         # stale-revision detection rather than a timing change.
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t33_1") as d:
             a = generate_fixture("cfr_4s_shape", d, out_name="v1.mp4")
             b = generate_fixture("revision_reencode", d, out_name="v2.mp4")
         self.assertNotEqual(a["sha256"], b["sha256"])                    # different bytes
@@ -4064,7 +4272,7 @@ class TestRevisionFixture(unittest.TestCase):
         self.assertEqual(ma["media_timescale"], mb["media_timescale"])
 
     def test_reuse_of_a_stale_refinement_against_new_bytes_is_blocked(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t33_2") as d:
             a = generate_fixture("cfr_4s_shape", d, out_name="v1.mp4")
             b = generate_fixture("revision_reencode", d, out_name="v2.mp4")
         stale = {"refinement_id": "ref_1", "source_content_digest": a["sha256"]}
@@ -4108,7 +4316,7 @@ git commit -m "test(gate3): source revision and re-encode fixture (M3)"
 ```python
 # tests/gate3/test_m3_origin_and_rate.py
 import unittest, tempfile
-from gate3.fixturegen import generate_fixture
+from gate3.fixturegen import generate_fixture, scratch_dir
 from gate3.container import parse_iso_bmff_timing
 from gate3.rational import Rational, TimeBase
 
@@ -4116,7 +4324,7 @@ class TestOriginAndRate(unittest.TestCase):
     def test_nonzero_origin_is_measured_from_container_bytes(self):
         # The origin claim MUST come from the container's edit list, not from a
         # convenience generator field.
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t34_1") as d:
             out = generate_fixture("origin_nonzero", d, out_name="o.mp4")
             m = parse_iso_bmff_timing(out["path"])
         self.assertEqual(m["media_time_offset"], 125)
@@ -4124,7 +4332,7 @@ class TestOriginAndRate(unittest.TestCase):
         self.assertNotIn("presentation_origin_ticks", out)   # no side-channel claim
 
     def test_30000_1001_rational_rate_is_measured_and_not_collapsed_to_30(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t34_2") as d:
             out = generate_fixture("cfr_30000_1001", d, out_name="r.mp4")
             m = parse_iso_bmff_timing(out["path"])
         self.assertEqual(m["media_timescale"], 30000)
@@ -4323,17 +4531,17 @@ from gate3.plan import EditPlanRevision
 from gate3.placement import TimelinePlacement
 from gate3.timeline import TimelineDomain
 from gate3.render_adapter import SyntheticRenderAdapter
-from gate3.fixturegen import generate_fixture
+from gate3.fixturegen import generate_fixture, scratch_dir
 from gate3.container import parse_iso_bmff_timing
 from gate3.verify import run_verification
 from gate3.attestation import build_fixture_attestation
-from gate3.evidence import may_consume_for_pass
+from gate3.evidence import is_verifier_produced, may_consume_for_pass
 
 TOOL = {"name": "gate3-deterministic", "version": "0.1.0"}
 
 class TestEndToEnd(unittest.TestCase):
     def test_chain_from_generated_bytes_through_real_verifier_to_attested_pass(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t36_1") as d:
             # 1. REAL named synthetic container bytes
             out_bytes = generate_fixture("cfr_4s_shape", d, out_name="e2e.mp4")
             # 2. timing MEASURED from the container, not from a recipe side-field
@@ -4364,6 +4572,8 @@ class TestEndToEnd(unittest.TestCase):
             self.assertIn(att["verifier_entry_point_id"], ("gate3.verify.run_verification",))
             self.assertNotIn(att["verifier_entry_point_id"], att["producing_entry_point_ids"])
             self.assertTrue(att["verifier_attempt_id"])
+            # the REAL verifier output satisfies the frozen full-provenance consumer check
+            self.assertTrue(is_verifier_produced(att))
             # 5. render round trip
             art = SyntheticRenderAdapter().render({"placements": [{
                 "placement_id": "p1", "timeline_start_ticks": placement.timeline_start_ticks,
@@ -4444,6 +4654,7 @@ git commit -m "test(gate3): end-to-end synthetic chain with attested pass (M3)"
 # tests/gate3/test_receipt.py
 import unittest, tempfile, pathlib
 from gate3.receipt import build_receipt
+from gate3.fixturegen import scratch_dir
 
 class TestReceipt(unittest.TestCase):
     def test_receipt_records_non_claims_and_not_observed(self):
@@ -4459,14 +4670,14 @@ class TestReceipt(unittest.TestCase):
         self.assertNotEqual(r["maturity_claimed"], "M3_SYNTHETIC_READY")
 
     def test_receipt_writes_json_and_markdown(self):
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t37_1") as d:
             build_receipt(candidate_sha="deadbeef", suite_command="x", passed=41,
                           lease_evidence={"resource_failure": None}, out_dir=d)
             self.assertTrue((pathlib.Path(d) / "receipt.json").exists())
 
     def test_fabricated_attestation_dict_cannot_make_m3_claimable(self):
         # A caller-constructed dict is NOT verifier evidence (F16).
-        with tempfile.TemporaryDirectory() as d:
+        with scratch_dir("t37_2") as d:
             r = build_receipt(candidate_sha="x", suite_command="c", passed=99,
                               lease_evidence={"resource_failure": None},
                               container_measurement_ref="m1", container_source_sha256="d1",
@@ -4588,14 +4799,16 @@ The Task 37 test must exercise the **negative** cases, not only `passed=0`:
         self.assertFalse(build_receipt(**base)["m3_would_be_claimable"])
         with_bytes = dict(base, container_measurement_ref="m1", container_source_sha256="d1")
         self.assertFalse(build_receipt(**with_bytes)["m3_would_be_claimable"])
-        with_att = dict(with_bytes, verifier_attestation={"agreement": "AGREE",
-                                                          "independent_of_producer": True})
+        with_att = dict(with_bytes, verifier_report_ref="report.json",
+                        verifier_attestation_id="att_1",
+                        verifier_entry_point_id="gate3.verify.run_verification",
+                        named_input_digest="d1", verifier_agreement="AGREE",
+                        verifier_independent=True)
         self.assertFalse(build_receipt(**with_att)["m3_would_be_claimable"])
         full = dict(with_att, discriminating_vfr_passed=True)
         self.assertTrue(build_receipt(**full)["m3_would_be_claimable"])
         disagreeing = dict(with_att, discriminating_vfr_passed=True,
-                           verifier_attestation={"agreement": "DISAGREE",
-                                                 "independent_of_producer": True})
+                           verifier_agreement="DISAGREE")
         self.assertFalse(build_receipt(**disagreeing)["m3_would_be_claimable"])
 ```
 
@@ -4660,9 +4873,12 @@ class TestSuiteBudget(unittest.TestCase):
             timed_out = None
             with Lease(evidence_dir=d, watched_dir=str(artifact_root)) as lease:
                 for name in sorted(modules):
-                    remaining = WALL_CLOCK_CEILING_SECONDS - lease.observed_wall_clock_seconds
+                    # elapsed_seconds is valid WHILE HELD; observed_wall_clock_seconds
+                    # is None until release.
+                    remaining = WALL_CLOCK_CEILING_SECONDS - lease.elapsed_seconds
                     if remaining <= 0:
                         timed_out = name
+                        lease.mark_resource_failure("WALL_CLOCK_EXCEEDED")
                         break
                     try:
                         proc = subprocess.run(
@@ -4670,6 +4886,7 @@ class TestSuiteBudget(unittest.TestCase):
                             capture_output=True, text=True, env=env, timeout=remaining)
                     except subprocess.TimeoutExpired:
                         timed_out = name
+                        lease.mark_resource_failure("WALL_CLOCK_EXCEEDED")
                         break
                     self.assertEqual(proc.returncode, 0, f"{name}: {proc.stderr[-2000:]}")
                     total += 1
