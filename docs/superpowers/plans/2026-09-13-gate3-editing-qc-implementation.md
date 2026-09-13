@@ -146,6 +146,8 @@ DISPOSITIONS = ("ADMITTED", "REJECTED", "DOWNGRADED")
 def observation_group_key(producer_kind, invocation_ref, config_digest, input_digests) -> str
 def validate_candidate(raw: dict) -> dict        # -> {"disposition", "reason_codes", "downgrades", "record"}
 def reject_predicate(raw: dict) -> list[str]     # evaluates BEFORE downgrade
+# The admitted record carries the full Appendix A.1 required set; the implementation
+# derives exactly TWO fields: observation_group_key and binding_eligible.
 
 # refinement.py
 def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str,
@@ -160,16 +162,40 @@ def may_consume_for_binding(record) -> bool
 def may_consume_for_pass(record, attestation) -> bool
 
 # attestation.py
-def build_verifier_attestation(subject_refs, verifier_entry_point_id, producing_entry_point_id,
-                               named_inputs, method, config_digest, observed_result, agreement) -> dict
+def build_verifier_attestation_from_re_derivation(*, subjects, container_path, config_digest,
+                                                  expected_total_tests=None) -> dict
+    # agreement and independent_of_producer are COMPUTED, never caller-supplied
+def run_verification(*, evidence_dir, subjects=None, container_path=None,
+                     config_digest="gate3-default") -> dict
+def parse_iso_bmff_timing(path) -> dict          # mdhd/stts/elst measurement
+def sample_deltas_from_pts(pts_ticks, tail_duration_ticks) -> tuple[int, ...]
 def build_fixture_attestation(fixture_id, principal_kind, recipe_ref, recipe_digest, oracle_refs) -> dict
 
 # lease.py
 WALL_CLOCK_CEILING_SECONDS = 300
 DISK_CEILING_MIB = 256
 MAX_CONCURRENCY = 1
-class Lease:  # context manager; records acquire/release, observed wall clock and peak disk
-    ...
+class MappingArtifact:               # canonical Derived Artifact; provenance REQUIRED
+    mapping_id, artifact_type, digest, parents, retention, availability, hop, method,
+    params, validated_sample, residual, producer_attempt_id, reconstruction, ...
+def missing_provenance(m: MappingArtifact) -> list[str]
+
+class EditPlanRevision:
+    ... plan_scope: "REAL" | "SYNTHETIC_FIXTURE"
+    @property real_authority_eligible; @property export_eligible
+
+class Lease:  # context manager; own monotonic wall clock + measured peak disk
+    def __init__(self, *, evidence_dir: str, watched_dir: str | None = None)
+    def sample_disk(self) -> None
+    @property observed_wall_clock_seconds
+
+def build_receipt(*, candidate_sha, suite_command, passed, lease_evidence,
+                  container_measurement_ref=None, container_source_sha256=None,
+                  verifier_report_ref=None, verifier_attestation_id=None,
+                  verifier_entry_point_id=None, named_input_digest=None,
+                  verifier_agreement=None, verifier_independent=None,
+                  discriminating_vfr_passed=None, out_dir=None,
+                  gate0_suite_executed=False) -> dict
 ```
 
 ## 3. M2 vs M3 map and dependency order
@@ -1255,25 +1281,29 @@ from gate3.mapping import MappingArtifact, validate_hop, HOP_SOURCE_PTS_TO_FRAME
 
 class TestMapping(unittest.TestCase):
     def test_exact_hop_requires_zero_residual_on_validated_sample(self):
-        m = MappingArtifact("m1", HOP_SOURCE_PTS_TO_FRAME, method="identity",
+        m = MappingArtifact("m1", "mapping_artifact", "d1", ("ref1",), "RETAIN", "AVAILABLE",
+                            HOP_SOURCE_PTS_TO_FRAME, method="identity",
                             params={"offset": 0, "scale_num": 1, "scale_den": 1},
                             validated_sample=(0, 13, 25), residual=0)
         self.assertEqual(validate_hop(m), "exact")
 
     def test_nonzero_residual_is_quantized_with_bound(self):
-        m = MappingArtifact("m2", HOP_SOURCE_PTS_TO_FRAME, method="affine",
+        m = MappingArtifact("m2", "mapping_artifact", "d2", ("ref1",), "RETAIN", "AVAILABLE",
+                            HOP_SOURCE_PTS_TO_FRAME, method="affine",
                             params={"offset": 1, "scale_num": 1, "scale_den": 1},
                             validated_sample=(0, 13), residual=1)
         self.assertEqual(validate_hop(m), "quantized")
 
     def test_unbounded_residual_is_unverified_and_cannot_bind(self):
-        m = MappingArtifact("m3", HOP_SOURCE_PTS_TO_FRAME, method="affine", params={},
+        m = MappingArtifact("m3", "mapping_artifact", "d3", ("ref1",), "RETAIN", "AVAILABLE",
+                            HOP_SOURCE_PTS_TO_FRAME, method="affine", params={},
                             validated_sample=(), residual=None)
         self.assertEqual(validate_hop(m), "unverified")
         self.assertFalse(m.may_support_binding())
 
     def test_piecewise_is_default_and_affine_is_declared_degenerate(self):
-        m = MappingArtifact("m4", HOP_SOURCE_PTS_TO_FRAME, method="piecewise",
+        m = MappingArtifact("m4", "mapping_artifact", "d4", ("ref1",), "RETAIN", "AVAILABLE",
+                            HOP_SOURCE_PTS_TO_FRAME, method="piecewise",
                             params={"segments": []}, validated_sample=(0,), residual=0)
         self.assertEqual(m.mapping_form, "piecewise_segments")
 
@@ -1303,7 +1333,14 @@ HOPS = (HOP_SOURCE_PTS_TO_FRAME, HOP_FRAME_TO_PROXY, HOP_PROXY_TO_TIMELINE, HOP_
 
 @dataclass(frozen=True)
 class MappingArtifact:
+    # Canonical Derived-Artifact identity/provenance is REQUIRED: a mapping artifact
+    # cannot be emitted without it (CANONICAL_CONTRACTS section 1).
     mapping_id: str
+    artifact_type: str                # const "mapping_artifact"
+    digest: str
+    parents: tuple[str, ...]
+    retention: str
+    availability: str
     hop: str
     method: str                       # identity | affine | frame_list | piecewise
     params: dict
@@ -1311,12 +1348,21 @@ class MappingArtifact:
     residual: int | None
     producer_attempt_id: str | None = None
     reconstruction: bool = False
+    digest_algorithm: str = "sha256"
     parent_artifact_digest: str | None = None
     derivations: tuple[str, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         if self.hop not in HOPS:
             raise ValueError(f"unknown hop: {self.hop}")
+        if self.artifact_type != "mapping_artifact":
+            raise ValueError("artifact_type must be mapping_artifact")
+        if not self.digest:
+            raise ValueError("a mapping artifact requires a content digest")
+        if not self.parents:
+            raise ValueError("a mapping artifact requires at least one parent ref")
+        if not self.retention or not self.availability:
+            raise ValueError("retention and availability are required")
 
     @property
     def mapping_form(self) -> str:
@@ -1324,6 +1370,17 @@ class MappingArtifact:
 
     def may_support_binding(self) -> bool:
         return (not self.reconstruction) and self.residual is not None and bool(self.validated_sample)
+
+
+def missing_provenance(m: MappingArtifact) -> list[str]:
+    """A mapping artifact may not be EMITTED or consumed for PASS without its
+    canonical Derived-Artifact provenance."""
+    missing = []
+    for attr in ("mapping_id", "artifact_type", "digest", "parents", "producer_attempt_id",
+                 "retention", "availability"):
+        if not getattr(m, attr):
+            missing.append(attr)
+    return missing
 
 
 def validate_hop(m: MappingArtifact) -> str:
@@ -1547,21 +1604,45 @@ git commit -m "feat(gate3): refinement-request envelope"
 import unittest
 from gate3.ingress import reject_predicate, validate_candidate, observation_group_key
 
+# The minimum preserved upstream claim (Appendix A.1 required set, minus the two
+# fields Task 15 DERIVES: observation_group_key and binding_eligible).
 BASE = {
-    "assertion_id": "a1", "source_revision_id": "rev1", "time_domain": "semantic_seconds",
-    "start": 1, "end": 5, "endpoint_semantics": "half_open",
-    "evidence_class": "VISUALLY_OBSERVED", "producer_kind": "model",
-    "invocation_ref": "inv1", "precision": "semantic-window", "input_coverage": ["f0"],
+    "assertion_id": "a1", "source_revision_id": "rev1", "interval_id": "iv1",
+    "time_domain": "semantic_seconds", "start": 1, "end": 5,
+    "endpoint_semantics": "half_open", "evidence_class": "VISUALLY_OBSERVED",
+    "producer_kind": "model", "invocation_ref": "inv1",
+    "precision": "semantic-window", "uncertainty": "unknown",
+    "assertion_status": "ACTIVE", "refinement_eligibility": "NOT_ELIGIBLE",
+    "input_coverage": ["f0"],
 }
 
 class TestIngress(unittest.TestCase):
-    def test_measured_and_source_pts_are_ADMITTED_not_rejected(self):
-        raw = dict(BASE, evidence_class="MEASURED", time_domain="source_pts", precision="source-pts")
+    def test_valid_measured_source_pts_with_deterministic_method_is_ADMITTED(self):
+        # A well-formed upstream MEASURED/source_pts claim carries a RECORDED
+        # deterministic method, so it survives the downgrade predicate. It is
+        # admitted as preserved upstream evidence and is still NOT binding-eligible.
+        raw = dict(BASE, evidence_class="MEASURED", time_domain="source_pts",
+                   precision="source-pts", refinement_eligibility="ELIGIBLE",
+                   method={"tool": "upstream-probe", "derivation": "pts_endpoints"})
         self.assertEqual(reject_predicate(raw), [])
         out = validate_candidate(raw)
         self.assertEqual(out["disposition"], "ADMITTED")
         self.assertEqual(out["record"]["evidence_class"], "MEASURED")
+        self.assertEqual(out["record"]["time_domain"], "source_pts")
         self.assertFalse(out["record"]["binding_eligible"])
+        self.assertEqual(out["record"]["refinement_eligibility"], "ELIGIBLE")
+
+    def test_admitted_record_carries_every_appendix_A1_required_field(self):
+        raw = dict(BASE, evidence_class="MEASURED", time_domain="source_pts",
+                   precision="source-pts", method={"tool": "t", "derivation": "d"})
+        rec = validate_candidate(raw)["record"]
+        for key in ("assertion_id","source_revision_id","interval_id","time_domain","start","end",
+                    "endpoint_semantics","evidence_class","producer_kind","invocation_ref",
+                    "precision","uncertainty","assertion_status","refinement_eligibility",
+                    "observation_group_key","binding_eligible"):
+            self.assertIn(key, rec, f"admitted record missing A.1 required field {key}")
+        # no invented keys: the record adds ONLY the two Gate-3-local derived fields
+        self.assertEqual(set(rec) - set(raw), {"observation_group_key", "binding_eligible"})
 
     def test_zero_length_is_rejected_and_never_also_downgraded(self):
         raw = dict(BASE, start=5, end=5)
@@ -1649,6 +1730,14 @@ def reject_predicate(raw: dict) -> list[str]:
         reasons.append("COVERAGE_DROPPED_UNDER_PARTIAL")
     if raw.get("asserts_policy_authorization"):
         reasons.append("CANDIDATE_MAY_NOT_ASSERT_POLICY")
+    # Appendix A.1 required claim fields. `uncertainty` is NOT here: an omitted
+    # uncertainty is DOWNGRADED to an explicit unknown, never rejected.
+    for field, code in (("interval_id", "MISSING_INTERVAL_ID"),
+                        ("assertion_id", "MISSING_ASSERTION_ID"),
+                        ("assertion_status", "MISSING_ASSERTION_STATUS"),
+                        ("refinement_eligibility", "MISSING_REFINEMENT_ELIGIBILITY")):
+        if raw.get(field) in (None, ""):
+            reasons.append(code)
     return reasons
 
 
@@ -1672,6 +1761,10 @@ def validate_candidate(raw: dict) -> dict:
         return {"disposition": "REJECTED", "reason_codes": reasons, "downgrades": [], "record": None}
     downgrades = _downgrade_predicate(raw)
     record = dict(raw)
+    # Preserve the upstream claim as-is; derive only the two Gate-3-local fields.
+    record.setdefault("uncertainty", "unknown")          # explicit unknown, never 0
+    record.setdefault("assertion_status", "ACTIVE")
+    record.setdefault("refinement_eligibility", "NOT_ELIGIBLE")
     record["binding_eligible"] = False
     record["observation_group_key"] = observation_group_key(
         raw["producer_kind"], raw["invocation_ref"], raw.get("config_digest", ""),
@@ -1690,6 +1783,7 @@ def validate_candidate(raw: dict) -> dict:
         record["time_domain"] = "semantic_seconds"
         record["precision"] = "semantic-window"
         record["assertion_status"] = "UNCERTAIN"
+        record["refinement_eligibility"] = "NOT_ELIGIBLE"
         return {"disposition": "DOWNGRADED", "reason_codes": [], "downgrades": downgrades,
                 "record": record}
     return {"disposition": "ADMITTED", "reason_codes": [], "downgrades": [], "record": record}
@@ -2422,6 +2516,7 @@ class EditPlanRevision:
     source_revision_ids: list = field(default_factory=list)
     supersedes: str | None = None
     derived_from_refs: list = field(default_factory=list)
+    plan_scope: str = "REAL"          # REAL | SYNTHETIC_FIXTURE
 
     def __post_init__(self) -> None:
         # Defensive copy so the "immutable" revision cannot be mutated in place.
@@ -2442,9 +2537,29 @@ class EditPlanRevision:
             if not isinstance(decision, EditorialDecision):
                 raise ValueError("a plan must pin an EditorialDecision record, not "
                                  f"{type(decision).__name__}")
-            if not decision.real_authority_eligible:
-                raise ValueError("a synthetic/fixture editorial principal cannot "
-                                 "authorize plan consumption")
+            if self.plan_scope not in ("REAL", "SYNTHETIC_FIXTURE"):
+                raise ValueError("plan_scope must be REAL or SYNTHETIC_FIXTURE")
+            if self.plan_scope == "SYNTHETIC_FIXTURE":
+                # Structural synthetic chain testing is permitted, but ONLY with a
+                # fixture-scoped synthetic principal, and the plan is then
+                # structurally barred from real authority.
+                if (decision.principal_kind != "SYNTHETIC_HUMAN"
+                        or decision.fixture_scope != "SYNTHETIC_FIXTURE"):
+                    raise ValueError("a SYNTHETIC_FIXTURE plan may pin only a "
+                                     "fixture-scoped SYNTHETIC_HUMAN decision")
+            elif not decision.real_authority_eligible:
+                raise ValueError("a REAL plan requires a real eligible human "
+                                 "editorial decision; a synthetic principal cannot "
+                                 "authorize real plan consumption")
+
+    @property
+    def real_authority_eligible(self) -> bool:
+        """A fixture-scoped plan is NEVER eligible for real authority, PASS or export."""
+        return self.plan_scope == "REAL"
+
+    @property
+    def export_eligible(self) -> bool:
+        return self.real_authority_eligible
 
     @property
     def digest(self) -> str:
@@ -3152,6 +3267,22 @@ def _stsc_stsz_stco(sample_count: int) -> bytes:
     return stsc + stsz + stco
 
 
+def sample_deltas_from_pts(pts_ticks: tuple[int, ...], tail_duration_ticks: int) -> tuple[int, ...]:
+    """Derive the stts sample-duration table from a presentation PTS sequence.
+
+    sample_count == len(pts_ticks). The durations are the consecutive PTS
+    differences PLUS one explicit final sample duration. The final duration is the
+    LAST SAMPLE's extent, NOT another presentation PTS -- this is what keeps T1/T5
+    tail semantics coherent and stops the parser inventing a phantom frame.
+    """
+    if len(pts_ticks) < 1 or tail_duration_ticks <= 0:
+        raise ValueError("need at least one PTS and a positive tail duration")
+    diffs = [pts_ticks[i + 1] - pts_ticks[i] for i in range(len(pts_ticks) - 1)]
+    if any(d <= 0 for d in diffs):
+        raise ValueError("presentation PTS must be strictly increasing")
+    return tuple(diffs + [tail_duration_ticks])
+
+
 def build_mp4(*, media_timescale: int, sample_deltas: tuple[int, ...],
               media_time_offset: int = 0, variant_tag: bytes = b"") -> bytes:
     duration = sum(sample_deltas)
@@ -3165,27 +3296,41 @@ def build_mp4(*, media_timescale: int, sample_deltas: tuple[int, ...],
     return _ftyp() + moov + free + _box(b"mdat", b"\x00" * 8)
 
 
+# Each recipe declares the PRESENTATION PTS sequence plus one explicit final sample
+# duration. The stts table is DERIVED (see sample_deltas_from_pts), so the measured
+# presentation sequence is exactly `pts_ticks` -- the approved T7 precedent.
 RECIPES = {
-    "cfr_4s_shape": {"media_timescale": 25, "sample_deltas": (13, 12, 13, 12, 13, 12, 13),
+    "cfr_4s_shape": {"media_timescale": 25,
+                     "pts_ticks": (0, 13, 25, 38, 50, 63, 75, 88), "tail_duration_ticks": 12,
                      "check_in_method": "recipe + oracle metadata only"},
-    "cfr_30000_1001": {"media_timescale": 30000, "sample_deltas": (1001, 1001, 1001),
+    "cfr_30000_1001": {"media_timescale": 30000,
+                       "pts_ticks": (0, 1001, 2002), "tail_duration_ticks": 1001,
                        "check_in_method": "recipe + oracle metadata only"},
-    "vfr_nonuniform": {"media_timescale": 1000, "sample_deltas": (40, 40, 80, 120, 500),
+    "vfr_nonuniform": {"media_timescale": 1000,
+                       "pts_ticks": (0, 40, 80, 160, 280), "tail_duration_ticks": 500,
                        "check_in_method": "recipe + oracle metadata only"},
-    # Same timing as the control, different bytes -> a genuine re-encode/revision case.
-    "revision_reencode": {"media_timescale": 25, "sample_deltas": (13, 12, 13, 12, 13, 12, 13),
+    # Same intended temporal structure and timing as the control, DIFFERENT bytes.
+    "revision_reencode": {"media_timescale": 25,
+                          "pts_ticks": (0, 13, 25, 38, 50, 63, 75, 88), "tail_duration_ticks": 12,
                           "variant_tag": b"reencode-v2",
                           "check_in_method": "recipe + oracle metadata only"},
-    "origin_nonzero": {"media_timescale": 25, "sample_deltas": (13, 12, 13, 12, 13, 12, 13),
+    "origin_nonzero": {"media_timescale": 25,
+                       "pts_ticks": (0, 13, 25, 38, 50, 63, 75, 88), "tail_duration_ticks": 12,
                        "media_time_offset": 125,
                        "check_in_method": "recipe + oracle metadata only"},
 }
 
 
 def generate_fixture(recipe_name: str, out_dir: str, *, out_name: str) -> dict:
+    """Write deterministic synthetic container bytes.
+
+    Returns byte identity/path metadata only. Technical timing claims MUST be
+    obtained by measuring the generated bytes with `gate3.container.parse_iso_bmff_timing`,
+    never from these convenience fields.
+    """
     r = RECIPES[recipe_name]
-    blob = build_mp4(media_timescale=r["media_timescale"],
-                     sample_deltas=tuple(r["sample_deltas"]),
+    deltas = sample_deltas_from_pts(tuple(r["pts_ticks"]), r["tail_duration_ticks"])
+    blob = build_mp4(media_timescale=r["media_timescale"], sample_deltas=deltas,
                      media_time_offset=r.get("media_time_offset", 0),
                      variant_tag=r.get("variant_tag", b""))
     path = pathlib.Path(out_dir) / out_name
@@ -3195,12 +3340,11 @@ def generate_fixture(recipe_name: str, out_dir: str, *, out_name: str) -> dict:
         "path": str(path),
         "sha256": hashlib.sha256(blob).hexdigest(),
         # Digest of the timing-carrying structures only, so a revision can share
-        # timing while differing in bytes.
-        "container_sha256_of_stts": hashlib.sha256(_stts(tuple(r["sample_deltas"]))
-                                                   + _mdhd(r["media_timescale"],
-                                                           sum(r["sample_deltas"]))).hexdigest(),
+        # intended timing while differing in bytes.
+        "container_sha256_of_stts": hashlib.sha256(
+            _stts(deltas) + _mdhd(r["media_timescale"], sum(deltas))).hexdigest(),
         "media_timescale": r["media_timescale"],
-        "sample_deltas": list(r["sample_deltas"]),
+        "sample_count": len(deltas),
         "media_time_offset": r.get("media_time_offset", 0),
         "byte_count": len(blob),
     }
@@ -3276,7 +3420,7 @@ Expected: FAIL — `FileNotFoundError: tests/gate3/fixtures/catalog.json`
      "expected_properties": {"vfr": "true",
                              "naive_seconds_times_nominal_fps_wrong": true,
                              "correct_lookup_right": true}},
-    {"id": "fx_revision_reencode", "recipe": "cfr_30000_1001",
+    {"id": "fx_revision_reencode", "recipe": "revision_reencode",
      "expected_properties": {"content_digest_differs_from_control": true}},
     {"id": "fx_origin_nonzero", "recipe": "origin_nonzero",
      "expected_properties": {"presentation_origin_ticks": 125, "origin_state": "MEASURED"}},
@@ -3726,6 +3870,10 @@ def parse_iso_bmff_timing(path: str) -> dict:
         count, delta = struct.unpack_from(">II", raw, off)
         deltas.extend([delta] * count)
         off += 8
+    # One PTS per SAMPLE. This loop appends exactly once per sample, so the list
+    # ALREADY holds the n sample start times: [0, d0, d0+d1, ...]. The accumulated
+    # total is the media duration, and the final sample's duration is its own
+    # extent -- NOT a further presentation PTS. Do NOT slice off the last entry.
     pts, acc = [], 0
     for d in deltas:
         pts.append(acc)
@@ -3737,7 +3885,10 @@ def parse_iso_bmff_timing(path: str) -> dict:
     return {
         "media_timescale": media_timescale,
         "sample_deltas": tuple(deltas),
+        "sample_count": len(deltas),
         "pts_ticks": tuple(pts),
+        "media_duration_ticks": sum(deltas),
+        "tail_duration_ticks": deltas[-1] if deltas else None,
         "media_time_offset": media_time_offset,
         "origin_state": "MEASURED" if media_time_offset else "ZERO",
         "derivation": DERIVATION,
@@ -3773,27 +3924,42 @@ git commit -m "feat(gate3): source-native container timing measurement (M3)"
 
 ```python
 # tests/gate3/test_m3_discriminating_vfr.py
-import unittest
+import unittest, tempfile
 from gate3.rational import Rational, TimeBase
 from gate3.pts import PtsTable
 from gate3.temporal import classify_vfr
+from gate3.fixturegen import generate_fixture
+from gate3.container import parse_iso_bmff_timing
 
 class TestDiscriminatingVfr(unittest.TestCase):
+    """M3 discriminating evidence: the measured sequence comes from generated
+    CONTAINER BYTES, not an in-memory literal."""
+
     def setUp(self):
-        # genuinely non-uniform: deltas 40,40,80,120,500 ms at tb 1/1000
-        self.t = PtsTable(TimeBase(1, 1000), (0, 40, 80, 160, 280, 780))
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = generate_fixture("vfr_nonuniform", tmp.name, out_name="vfr.mp4")
+        m = parse_iso_bmff_timing(out["path"])
+        self.measured = m
+        self.t = PtsTable(TimeBase(m["media_timescale"], 1), m["pts_ticks"])
+        self.assertEqual(m["media_timescale"], 1000)      # measured from mdhd
 
-    def test_naive_seconds_times_nominal_fps_gives_the_WRONG_frame(self):
-        nominal = 25
-        target_seconds = Rational(1, 2)                       # 0.5 s
-        naive_ordinal = int(target_seconds.numerator * nominal // target_seconds.denominator)
-        # correct: first enumerated tick at or after 500 ms
-        correct_tick = self.t.first_at_or_after(500)
-        self.assertEqual(naive_ordinal, 12)                   # wrong frame index
-        self.assertEqual(correct_tick, 780)                   # the frame actually covering 0.5 s
+    def test_measured_sequence_is_the_declared_vfr_sequence(self):
+        self.assertEqual(self.measured["pts_ticks"], (0, 40, 80, 160, 280))
+        self.assertEqual(self.measured["tail_duration_ticks"], 500)
 
-    def test_correct_method_uses_lookup_on_the_enumerated_pts(self):
-        self.assertEqual(self.t.first_at_or_after(500), 780)
+    def test_naive_seconds_times_nominal_fps_gives_the_WRONG_ordinal(self):
+        # 0.5 s at a nominal 25 fps would be ordinal 12 -- but the measured container
+        # has only five presentation samples, so ordinal 12 does not exist at all.
+        nominal, target_ms = 25, 500
+        naive_ordinal = target_ms * nominal // 1000
+        self.assertEqual(naive_ordinal, 12)
+        self.assertGreaterEqual(naive_ordinal, len(self.t.ticks))       # WRONG: out of range
+        correct_tick = self.t.first_at_or_after(target_ms)
+        self.assertEqual(correct_tick, 280)                             # measured, correct
+
+    def test_correct_method_uses_lookup_on_the_measured_pts(self):
+        self.assertEqual(self.t.first_at_or_after(500), 280)
         self.assertEqual(self.t.first_at_or_after(40), 40)
 
     def test_classification_is_true_and_uses_measured_deltas(self):
@@ -3840,23 +4006,29 @@ git commit -m "test(gate3): discriminating VFR fixture (M3)"
 # tests/gate3/test_m3_revision.py
 import unittest, tempfile
 from gate3.fixturegen import generate_fixture
+from gate3.container import parse_iso_bmff_timing
 
 class TestRevisionFixture(unittest.TestCase):
-    def test_same_logical_source_different_bytes_is_a_different_revision(self):
+    def test_reencode_shares_intended_timing_but_changes_bytes(self):
+        # The dedicated revision_reencode recipe must keep the INTENDED temporal
+        # structure identical while changing the content digest, so the test isolates
+        # stale-revision detection rather than a timing change.
         with tempfile.TemporaryDirectory() as d:
-            a = generate_fixture("cfr_4s_shape", d, out_name="v1.bin")
-            b = generate_fixture("cfr_30000_1001", d, out_name="v2.bin")
-            self.assertNotEqual(a["sha256"], b["sha256"])
+            a = generate_fixture("cfr_4s_shape", d, out_name="v1.mp4")
+            b = generate_fixture("revision_reencode", d, out_name="v2.mp4")
+        self.assertNotEqual(a["sha256"], b["sha256"])                    # different bytes
+        self.assertEqual(a["container_sha256_of_stts"], b["container_sha256_of_stts"])  # same timing
+        ma, mb = parse_iso_bmff_timing(a["path"]), parse_iso_bmff_timing(b["path"])
+        self.assertEqual(ma["pts_ticks"], mb["pts_ticks"])
+        self.assertEqual(ma["media_timescale"], mb["media_timescale"])
 
     def test_reuse_of_a_stale_refinement_against_new_bytes_is_blocked(self):
         with tempfile.TemporaryDirectory() as d:
-            a = generate_fixture("cfr_4s_shape", d, out_name="v1.bin")
-            b = generate_fixture("cfr_30000_1001", d, out_name="v2.bin")
-            stale = {"refinement_id": "ref_1", "source_content_digest": a["sha256"]}
-            resolved_against = b["sha256"]
-            self.assertNotEqual(stale["source_content_digest"], resolved_against)
-            blocked = stale["source_content_digest"] != resolved_against
-            self.assertTrue(blocked)
+            a = generate_fixture("cfr_4s_shape", d, out_name="v1.mp4")
+            b = generate_fixture("revision_reencode", d, out_name="v2.mp4")
+        stale = {"refinement_id": "ref_1", "source_content_digest": a["sha256"]}
+        self.assertNotEqual(stale["source_content_digest"], b["sha256"])
+        self.assertTrue(stale["source_content_digest"] != b["sha256"])
 
 if __name__ == "__main__":
     unittest.main()
@@ -3896,24 +4068,27 @@ git commit -m "test(gate3): source revision and re-encode fixture (M3)"
 # tests/gate3/test_m3_origin_and_rate.py
 import unittest, tempfile
 from gate3.fixturegen import generate_fixture
+from gate3.container import parse_iso_bmff_timing
 from gate3.rational import Rational, TimeBase
-from gate3.temporal import resolve_start
 
 class TestOriginAndRate(unittest.TestCase):
-    def test_nonzero_origin_is_normalised_from_measured_origin(self):
+    def test_nonzero_origin_is_measured_from_container_bytes(self):
+        # The origin claim MUST come from the container's edit list, not from a
+        # convenience generator field.
         with tempfile.TemporaryDirectory() as d:
-            out = generate_fixture("origin_nonzero", d, out_name="o.bin")
-        origin = out["presentation_origin_ticks"]
-        self.assertEqual(origin, 125)
-        tb = TimeBase(1, 25)
-        absolute_ticks = tuple(t - origin for t in out["pts_ticks"])
-        self.assertEqual(absolute_ticks, (0, 13, 25, 38))
+            out = generate_fixture("origin_nonzero", d, out_name="o.mp4")
+            m = parse_iso_bmff_timing(out["path"])
+        self.assertEqual(m["media_time_offset"], 125)
+        self.assertEqual(m["origin_state"], "MEASURED")
+        self.assertNotIn("presentation_origin_ticks", out)   # no side-channel claim
 
-    def test_30000_1001_rational_rate_is_not_collapsed_to_30(self):
+    def test_30000_1001_rational_rate_is_measured_and_not_collapsed_to_30(self):
         with tempfile.TemporaryDirectory() as d:
-            out = generate_fixture("cfr_30000_1001", d, out_name="r.bin")
-        self.assertEqual(out["time_base"], {"num": 1, "den": 30000})
-        period = Rational(out["time_base"]["num"], out["time_base"]["den"]) * Rational(1001, 1)
+            out = generate_fixture("cfr_30000_1001", d, out_name="r.mp4")
+            m = parse_iso_bmff_timing(out["path"])
+        self.assertEqual(m["media_timescale"], 30000)
+        period = Rational(m["sample_deltas"][0], m["media_timescale"])   # 1001/30000
+        self.assertEqual(period, Rational(1001, 30000))
         self.assertNotEqual(period, Rational(1, 30))
 
 if __name__ == "__main__":
@@ -3953,6 +4128,7 @@ git commit -m "test(gate3): non-zero origin and rational rate fixtures (M3)"
 ```python
 # tests/gate3/test_render_roundtrip.py
 import unittest
+import hashlib
 from gate3.mapping import MappingArtifact, HOP_TIMELINE_TO_RENDERED, validate_hop
 from gate3.render_adapter import SyntheticRenderAdapter
 
@@ -3975,6 +4151,21 @@ class TestRenderRoundTrip(unittest.TestCase):
         back = a.resolve_output_frame(out, 10)
         self.assertEqual(back["timeline_tick"], 10)
         self.assertEqual(back["source_interval"], (0, 50))
+
+    def test_render_artifact_is_a_canonical_derived_artifact(self):
+        a = SyntheticRenderAdapter()
+        out = a.render({"placements": [{"placement_id": "p1", "timeline_start_ticks": 0,
+                                        "timeline_end_ticks": 10, "source_interval": (0, 10)}]})
+        art = out["artifact"]
+        for key in ("artifact_id","artifact_type","digest","parents","producer_attempt_id",
+                    "mapping_artifact_ref","retention","availability","coordinate_domain"):
+            self.assertIn(key, art, f"render artifact missing {key}")
+        self.assertEqual(art["artifact_type"], "rendered_output")
+        self.assertEqual(art["coordinate_domain"], "rendered_output")
+        self.assertEqual(art["scope"], "SYNTHETIC_FIXTURE")
+        self.assertFalse(art["production_eligible"])
+        self.assertTrue(art["digest"])
+        self.assertGreater(len(art["output_bytes"]), 0)
 
     def test_output_timestamp_is_never_presented_as_a_source_cut(self):
         a = SyntheticRenderAdapter()
@@ -4017,8 +4208,33 @@ class SyntheticRenderAdapter:
             mapping_id="map_rendered_1", hop=HOP_TIMELINE_TO_RENDERED, method="identity",
             params={"segments": segments}, validated_sample=(0,), residual=0,
             producer_attempt_id="render_att_1", reconstruction=False,
+            artifact_type="mapping_artifact", digest="d" * 16, parents=["plan_r1"],
+            retention="RETAIN", availability="AVAILABLE",
         )
-        return {"rendered_frame_count": total, "mapping": mapping, "segments": segments}
+        # The render artifact is a canonical Derived Artifact in its own right: it must
+        # carry identity, digest/type, parents, producer attempt and retention, plus the
+        # rendered_output coordinate identity and synthetic-only scope.
+        payload = repr([(s["placement_id"], s["rendered"]) for s in segments]).encode()
+        artifact = {
+            "artifact_id": "art_rendered_1",
+            "artifact_type": "rendered_output",
+            "digest": hashlib.sha256(payload).hexdigest(),
+            "digest_algorithm": "sha256",
+            "byte_count": len(payload),
+            "parents": ["plan_r1"],
+            "producer_attempt_id": "render_att_1",
+            "mapping_artifact_ref": mapping.mapping_id,
+            "coordinate_domain": "rendered_output",
+            "output_time_base": {"num": 1, "den": 1000},
+            "render_kind": "SYNTHETIC_TEST_HARNESS",
+            "scope": "SYNTHETIC_FIXTURE",
+            "production_eligible": False,
+            "retention": "EPHEMERAL",
+            "availability": "AVAILABLE",
+            "output_bytes": payload,
+        }
+        return {"artifact": artifact, "rendered_frame_count": total, "mapping": mapping,
+                "segments": segments}
 
     def resolve_output_frame(self, out: dict, output_tick: int) -> dict:
         for s in out["segments"]:
@@ -4066,46 +4282,88 @@ from gate3.plan import EditPlanRevision
 from gate3.placement import TimelinePlacement
 from gate3.timeline import TimelineDomain
 from gate3.render_adapter import SyntheticRenderAdapter
-from gate3.attestation import build_verifier_attestation, build_fixture_attestation
+from gate3.fixturegen import generate_fixture
+from gate3.container import parse_iso_bmff_timing
+from gate3.verify import run_verification
+from gate3.attestation import build_fixture_attestation
 from gate3.evidence import may_consume_for_pass
 
 TOOL = {"name": "gate3-deterministic", "version": "0.1.0"}
 
 class TestEndToEnd(unittest.TestCase):
-    def test_chain_candidate_to_synthetic_render_with_attested_pass(self):
-        table = PtsTable(TimeBase(1, 25), (0, 13, 25, 38, 50))
-        ref = refine(table, (0, 50), attempt_id="att1", tool_identity=TOOL,
-                     time_domain="source_pts", precision="source-pts",
-                     source_revision_id="rev1", source_content_digest="d1", stream_index=0)
-        decision = EditorialDecision("d1", "human", "editor:fixture", ref["refinement_id"], 1,
-                                     "ACCEPT", "fixture structural test",
-                                     ["keep"], "pm1",
-                                     fixture_scope="SYNTHETIC_FIXTURE")
-        plan = EditPlanRevision("PLAN_1", 1, placements=["p1"],
-                                pinned_refinements={ref["refinement_id"]: ref},
-                                pinned_decisions={ref["refinement_id"]: decision.decision_id},
-                                source_revision_ids=["rev1"])
-        placement = TimelinePlacement("p1", "PLAN_1", 1, ref["refinement_id"], decision.decision_id,
-                                      "V1", 1, 0, 50, "map1", TimelineDomain("tlA", TimeBase(1, 1000)))
-        out = SyntheticRenderAdapter().render({"placements": [{
-            "placement_id": "p1", "timeline_start_ticks": placement.timeline_start_ticks,
-            "timeline_end_ticks": placement.timeline_end_ticks, "source_interval": (0, 50)}]})
-        att = build_verifier_attestation(
-            subject_refs=[ref["refinement_id"]], verifier_entry_point_id="gate3.verify.run_verification",
-            producing_entry_point_id="gate3.refinement.refine", named_inputs=["fixture_digest"],
-            method="re-derive-pts-endpoints", config_digest="cfg1", observed_result=(0, 50),
-            agreement="AGREE")
-        fx = build_fixture_attestation("fx1", "SYNTHETIC_HUMAN", "recipe://fx1", "abc", ["o1"])
-        record = dict(ref, method_kind="deterministic", replay_availability="replayable")
-        self.assertTrue(may_consume_for_pass(record, attestation=att))
-        self.assertFalse(fx["real_authority_eligible"])
-        self.assertEqual(plan.plan_revision, 1)
-        self.assertEqual(out["rendered_frame_count"], 50)
+    def test_chain_from_generated_bytes_through_real_verifier_to_attested_pass(self):
+        with tempfile.TemporaryDirectory() as d:
+            # 1. REAL named synthetic container bytes
+            out_bytes = generate_fixture("cfr_4s_shape", d, out_name="e2e.mp4")
+            # 2. timing MEASURED from the container, not from a recipe side-field
+            meas = parse_iso_bmff_timing(out_bytes["path"])
+            table = PtsTable(TimeBase(meas["media_timescale"], 1), meas["pts_ticks"])
+            # 3. deterministic Gate-3 refinement from the measured enumeration
+            ref = refine(table, (0, 50), attempt_id="att1", tool_identity=TOOL,
+                         time_domain="source_pts", precision="source-pts",
+                         source_revision_id="rev1",
+                         source_content_digest=out_bytes["sha256"], stream_index=0)
+            decision = EditorialDecision("d1", "SYNTHETIC_HUMAN", "fixture:editor",
+                                         ref["refinement_id"], 1, "ACCEPT",
+                                         "structural fixture chain test", ["keep"], "pm1",
+                                         fixture_scope="SYNTHETIC_FIXTURE")
+            plan = EditPlanRevision("PLAN_1", 1, placements=["p1"],
+                                    pinned_refinements={ref["refinement_id"]: ref},
+                                    pinned_decisions={ref["refinement_id"]: decision},
+                                    source_revision_ids=["rev1"],
+                                    plan_scope="SYNTHETIC_FIXTURE")
+            placement = TimelinePlacement("p1", "PLAN_1", 1, ref["refinement_id"], decision.decision_id,
+                                          "V1", 1, 0, 50, "map1", TimelineDomain("tlA", TimeBase(1, 1000)))
+            # 4. the INDEPENDENT verifier re-derives; agreement is COMPUTED
+            rep = run_verification(evidence_dir=d, subjects=[ref], container_path=out_bytes["path"])
+            att = rep["attestation"]
+            self.assertEqual(att["agreement"], "AGREE")            # computed, not supplied
+            self.assertTrue(att["independent_of_producer"])         # computed from entry-point identity
+            self.assertEqual(att["verifier_entry_point_id"], "gate3.verify.run_verification")
+            self.assertIn(att["verifier_entry_point_id"], ("gate3.verify.run_verification",))
+            self.assertNotIn(att["verifier_entry_point_id"], att["producing_entry_point_ids"])
+            self.assertTrue(att["verifier_attempt_id"])
+            # 5. render round trip
+            art = SyntheticRenderAdapter().render({"placements": [{
+                "placement_id": "p1", "timeline_start_ticks": placement.timeline_start_ticks,
+                "timeline_end_ticks": placement.timeline_end_ticks, "source_interval": (0, 50)}]})
+            # 6. a fixture-scoped plan and synthetic principal carry NO real authority
+            fx = build_fixture_attestation("fx1", "SYNTHETIC_HUMAN", "recipe://fx1", "abc", ["o1"])
+            self.assertFalse(fx["real_authority_eligible"])
+            self.assertFalse(plan.real_authority_eligible)
+            self.assertFalse(plan.export_eligible)
+            # 7. technical consumption requires the COMPUTED attestation
+            record = dict(ref, method_kind="deterministic", replay_availability="replayable")
+            self.assertTrue(may_consume_for_pass(record, attestation=att))
+            self.assertFalse(may_consume_for_pass(record, attestation={"agreement": "AGREE",
+                                                                      "independent_of_producer": True}))
+            self.assertEqual(art["artifact"]["artifact_type"], "rendered_output")
+            self.assertTrue(art["artifact"]["digest"])
+
+    def test_real_plan_cannot_pin_a_synthetic_principal(self):
+        ref = {"refinement_id": "r1", "produced_by_gate3_refinement_attempt": True,
+               "evidence_class": "MEASURED", "time_domain": "source_pts",
+               "method": {"retained_enumeration": True}}
+        d = EditorialDecision("d1", "SYNTHETIC_HUMAN", "fixture:editor", "r1", 1, "ACCEPT",
+                              "structural", [], None, fixture_scope="SYNTHETIC_FIXTURE")
+        with self.assertRaises(ValueError):
+            EditPlanRevision("PLAN_R", 1, placements=["p1"],
+                             pinned_refinements={"r1": ref}, pinned_decisions={"r1": d},
+                             plan_scope="REAL")
 
     def test_synthetic_decision_carries_no_real_authority(self):
         d = EditorialDecision("d1", "SYNTHETIC_HUMAN", "fixture:editor", "ref_1", 1, "ACCEPT",
                               "structural test only", [], None, fixture_scope="SYNTHETIC_FIXTURE")
         self.assertFalse(d.real_authority_eligible)
+
+    def test_caller_supplied_agreement_cannot_establish_a_pass(self):
+        # self-asserted determinism is NOT certification evidence
+        ref = {"refinement_id": "r9", "produced_by_gate3_refinement_attempt": True,
+               "evidence_class": "MEASURED", "time_domain": "source_pts",
+               "method": {"retained_enumeration": True}, "method_kind": "deterministic",
+               "replay_availability": "replayable"}
+        fabricated = {"agreement": "AGREE", "independent_of_producer": True}
+        self.assertFalse(may_consume_for_pass(ref, attestation=fabricated))
 
 if __name__ == "__main__":
     unittest.main()
@@ -4165,6 +4423,33 @@ class TestReceipt(unittest.TestCase):
                           lease_evidence={"resource_failure": None}, out_dir=d)
             self.assertTrue((pathlib.Path(d) / "receipt.json").exists())
 
+    def test_fabricated_attestation_dict_cannot_make_m3_claimable(self):
+        # A caller-constructed dict is NOT verifier evidence (F16).
+        with tempfile.TemporaryDirectory() as d:
+            r = build_receipt(candidate_sha="x", suite_command="c", passed=99,
+                              lease_evidence={"resource_failure": None},
+                              container_measurement_ref="m1", container_source_sha256="d1",
+                              discriminating_vfr_passed=True)
+        self.assertFalse(r["m3_would_be_claimable"])
+
+    def test_m3_claimable_only_with_verifier_linked_evidence(self):
+        base = dict(candidate_sha="x", suite_command="c", passed=99,
+                    lease_evidence={"resource_failure": None},
+                    container_measurement_ref="m1", container_source_sha256="d1",
+                    discriminating_vfr_passed=True)
+        linked = dict(base, verifier_report_ref="report.json",
+                      verifier_attestation_id="att_1",
+                      verifier_entry_point_id="gate3.verify.run_verification",
+                      named_input_digest="d1", verifier_agreement="AGREE",
+                      verifier_independent=True)
+        self.assertTrue(build_receipt(**linked)["m3_would_be_claimable"])
+        # DISAGREE, self-referential entry point, or absent report all block
+        for bad in (dict(linked, verifier_agreement="DISAGREE"),
+                    dict(linked, verifier_entry_point_id="gate3.refinement.refine"),
+                    dict(linked, verifier_report_ref=None),
+                    dict(linked, verifier_independent=False)):
+            self.assertFalse(build_receipt(**bad)["m3_would_be_claimable"])
+
 if __name__ == "__main__":
     unittest.main()
 ```
@@ -4199,7 +4484,12 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
                   lease_evidence: dict,
                   container_measurement_ref: str | None = None,
                   container_source_sha256: str | None = None,
-                  verifier_attestation: dict | None = None,
+                  verifier_report_ref: str | None = None,
+                  verifier_attestation_id: str | None = None,
+                  verifier_entry_point_id: str | None = None,
+                  named_input_digest: str | None = None,
+                  verifier_agreement: str | None = None,
+                  verifier_independent: bool | None = None,
                   discriminating_vfr_passed: bool | None = None,
                   out_dir: str | None = None,
                   gate0_suite_executed: bool = False) -> dict:
@@ -4209,9 +4499,14 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
         resource_failure is None,
         bool(container_measurement_ref),
         bool(container_source_sha256),
-        bool(verifier_attestation),
-        (verifier_attestation or {}).get("agreement") == "AGREE",
-        (verifier_attestation or {}).get("independent_of_producer") is True,
+        # Evidence must be TRACEABLE to an actual verifier run, not a caller dict.
+        bool(verifier_report_ref),
+        bool(verifier_attestation_id),
+        bool(verifier_entry_point_id),
+        bool(named_input_digest),
+        verifier_agreement == "AGREE",
+        verifier_independent is True,
+        verifier_entry_point_id != "gate3.refinement.refine",   # entry point distinct
         discriminating_vfr_passed is True,
     ])
     receipt = {
@@ -4221,8 +4516,12 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
         "lease_evidence": lease_evidence,
         "container_measurement_ref": container_measurement_ref,
         "container_source_sha256": container_source_sha256,
-        "verifier_attestation_id": (verifier_attestation or {}).get("attestation_id"),
-        "verifier_agreement": (verifier_attestation or {}).get("agreement"),
+        "verifier_report_ref": verifier_report_ref,
+        "verifier_attestation_id": verifier_attestation_id,
+        "verifier_entry_point_id": verifier_entry_point_id,
+        "named_input_digest": named_input_digest,
+        "verifier_agreement": verifier_agreement,
+        "verifier_independent": verifier_independent,
         "discriminating_vfr_passed": discriminating_vfr_passed,
         "gate0_suite_executed": gate0_suite_executed,
         "gate0_non_regression_basis": "structural: no Gate-0 path created/modified/deleted",
@@ -4289,35 +4588,64 @@ import unittest, tempfile, pathlib, subprocess, time, os
 from gate3.lease import Lease, WALL_CLOCK_CEILING_SECONDS, directory_mib
 
 CHILD_ENV_FLAG = "GATE3_SUITE_CHILD"
-# The budget task must NOT discover itself: the child would try to take the lease the
-# parent already holds and would fail. Exclude it explicitly.
-EXCLUDED = "test_suite_budget.py"
+# Two exclusions are required (F17): the budget task must not discover ITSELF, and the
+# lease's own self-tests must not run inside the parent lease (nested-lease collision).
+EXCLUDED = {"test_suite_budget.py", "test_lease.py"}
 
 
 @unittest.skipIf(os.environ.get(CHILD_ENV_FLAG) == "1",
                  "running as the budget task's own child suite")
 class TestSuiteBudget(unittest.TestCase):
-    def test_suite_runs_inside_the_owner_ceiling_under_one_lease(self):
+    def test_lease_self_tests_run_before_the_parent_lease(self):
+        # Verification step A (F17): lease self-tests acquire their own lease, so they
+        # must be executed OUTSIDE the parent leased suite.
+        env = {**os.environ, "PYTHONPATH": "src"}
+        proc = subprocess.run(["python3", "-m", "unittest", "tests.gate3.test_lease", "-q"],
+                              capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-2000:])
+
+    def test_suite_runs_inside_the_owner_ceiling_under_one_cumulative_budget(self):
+        # Verification step B (F17/F18/F19): every OTHER module runs serially under ONE
+        # lease, against ONE explicit synthetic-artifact root, within ONE CUMULATIVE
+        # 300 s deadline.
         with tempfile.TemporaryDirectory() as d:
-            with Lease(evidence_dir=d, watched_dir=d) as lease:
-                env = {**os.environ, "PYTHONPATH": "src", CHILD_ENV_FLAG: "1"}
-                patterns = [p.name for p in pathlib.Path("tests/gate3").glob("test_*.py")
-                            if p.name != EXCLUDED]
-                total = 0
-                for name in sorted(patterns):
-                    proc = subprocess.run(
-                        ["python3", "-m", "unittest", f"tests.gate3.{name[:-3]}", "-q"],
-                        capture_output=True, text=True, env=env,
-                        timeout=WALL_CLOCK_CEILING_SECONDS)
+            artifact_root = pathlib.Path(d) / "gate3-synthetic-artifacts"
+            artifact_root.mkdir()
+            env = {**os.environ, "PYTHONPATH": "src", CHILD_ENV_FLAG: "1",
+                   "GATE3_ARTIFACT_ROOT": str(artifact_root)}
+            modules = [p.name for p in pathlib.Path("tests/gate3").glob("test_*.py")
+                       if p.name not in EXCLUDED]
+            total = 0
+            timed_out = None
+            with Lease(evidence_dir=d, watched_dir=str(artifact_root)) as lease:
+                for name in sorted(modules):
+                    remaining = WALL_CLOCK_CEILING_SECONDS - lease.observed_wall_clock_seconds
+                    if remaining <= 0:
+                        timed_out = name
+                        break
+                    try:
+                        proc = subprocess.run(
+                            ["python3", "-m", "unittest", f"tests.gate3.{name[:-3]}", "-q"],
+                            capture_output=True, text=True, env=env, timeout=remaining)
+                    except subprocess.TimeoutExpired:
+                        timed_out = name
+                        break
                     self.assertEqual(proc.returncode, 0, f"{name}: {proc.stderr[-2000:]}")
                     total += 1
                     lease.sample_disk()
             ev = lease.evidence()
+        if timed_out is not None:
+            self.assertEqual(ev["resource_failure"], "WALL_CLOCK_EXCEEDED")
         self.assertGreater(total, 0)
         self.assertEqual(ev["concurrency"], 1)
-        self.assertIsNone(ev["resource_failure"])
         self.assertLess(ev["observed_wall_clock_seconds"], WALL_CLOCK_CEILING_SECONDS)
         self.assertLessEqual(ev["observed_peak_disk_mib"], 256)
+
+    def test_only_the_self_and_lease_modules_are_excluded(self):
+        # Nothing else may be silently dropped from the mandatory leased run.
+        modules = {p.name for p in pathlib.Path("tests/gate3").glob("test_*.py")}
+        self.assertTrue(modules - EXCLUDED, "the leased suite must not be empty")
+        self.assertEqual(EXCLUDED, {"test_suite_budget.py", "test_lease.py"})
 
     def test_a_breach_is_recorded_as_negative_evidence_not_hidden(self):
         import gate3.lease as lease_mod
@@ -4585,7 +4913,8 @@ The C2 record: the **only** binding-eligible producer. Requires Gate-3 refinemen
   "title": "gate3.refinement", "type": "object", "additionalProperties": false,
   "required": ["refinement_id","attempt_id","source_revision_id","source_content_digest","stream_index",
                "evidence_class","time_domain","precision","start_ticks","end_ticks",
-               "endpoint_semantics","time_base","method","produced_by_gate3_refinement_attempt"],
+               "endpoint_semantics","time_base","method","method_kind","replay_availability",
+               "produced_by_gate3_refinement_attempt"],
   "properties": {
     "refinement_id": {"type":"string"}, "attempt_id": {"type":"string"},
     "source_revision_id": {"type":"string"}, "source_content_digest": {"type":"string"},
@@ -4605,8 +4934,8 @@ The C2 record: the **only** binding-eligible producer. Requires Gate-3 refinemen
     "frame_ordinal_basis": {"type":"object",
       "properties":{"ordering":{"const":"presentation"},"dedupe_policy":{"const":"RETENTION"}}},
     "produced_by_gate3_refinement_attempt": {"const":true},
-    "method_kind": {"enum":["deterministic","model_scored","human_judged"]},
-    "replay_availability": {"type":"string"},
+    "method_kind": {"const":"deterministic"},
+    "replay_availability": {"type":"string","minLength":1},
     "uncertainty": {"type":"array"}, "validation_results": {"type":"array"},
     "supersedes": {"type":"string"}, "superseded_by": {"type":"string"}
   }
@@ -4628,7 +4957,7 @@ A model/tool principal is type-invalid here; a synthetic human is fixture-scoped
     "decided_on_refinement": {"type":"string"}, "decided_on_revision": {"type":"integer"},
     "decision_class": {"enum":["ACCEPT","REJECT","MODIFY"]},
     "rationale": {"type":"string","minLength":1},
-    "options_considered": {"type":"array","items":{"type":"object"}},
+    "options_considered": {"type":"array","items":{"type":"string"}},
     "presentation_manifest_ref": {"type":"string"},
     "accepted_sub_interval_ref": {"type":"string"},
     "requested_modification": {"type":"string"},
@@ -4665,10 +4994,13 @@ Immutable; pins refined intervals **and** live editorial decisions.
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "gate3.edit_plan_revision", "type": "object", "additionalProperties": false,
   "required": ["plan_id","plan_revision","digest","placements","pinned_refinements",
-               "pinned_decisions","source_revision_ids"],
+               "pinned_decisions","source_revision_ids","plan_scope"],
   "properties": {
     "plan_id": {"type":"string"}, "plan_revision": {"type":"integer","minimum":1},
     "digest": {"type":"string"},
+    "plan_scope": {"enum":["REAL","SYNTHETIC_FIXTURE"]},
+    "real_authority_eligible": {"type":"boolean"},
+    "export_eligible": {"type":"boolean"},
     "placements": {"type":"array","items":{"type":"string"}},
     "pinned_refinements": {"type":"object"},
     "pinned_decisions": {"type":"object"},
@@ -4712,9 +5044,17 @@ Immutable; pins refined intervals **and** live editorial decisions.
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "gate3.mapping_artifact", "type": "object", "additionalProperties": false,
-  "required": ["mapping_id","hop","method","mapping_form","validated_sample","residual","reconstruction"],
+  "required": ["mapping_id","artifact_type","digest","parents","producer_attempt_id","retention",
+               "availability","hop","method","mapping_form","validated_sample","residual","reconstruction"],
   "properties": {
     "mapping_id": {"type":"string"},
+    "artifact_type": {"const":"mapping_artifact"},
+    "digest": {"type":"string","minLength":1},
+    "digest_algorithm": {"type":"string"},
+    "parents": {"type":"array","items":{"type":"string"},"minItems":1},
+    "producer_attempt_id": {"type":"string","minLength":1},
+    "retention": {"type":"string","minLength":1},
+    "availability": {"type":"string","minLength":1},
     "hop": {"enum":["source_pts_to_frame","frame_to_proxy","proxy_to_timeline","timeline_to_rendered"]},
     "method": {"enum":["identity","affine","frame_list","piecewise"]},
     "mapping_form": {"enum":["affine","piecewise_segments"]},
@@ -4723,11 +5063,9 @@ Immutable; pins refined intervals **and** live editorial decisions.
     "residual": {"type":["integer","null"]},
     "exactness": {"enum":["exact","quantized","unverified"]},
     "reconstruction": {"type":"boolean"},
-    "producer_attempt_id": {"type":"string"},
     "parent_artifact_digest": {"type":"string"},
     "from_domain": {"enum":["semantic_seconds","technical_window","matched_offset","source_pts","source_frame","proxy_time","timeline_time","rendered_output"]},
-    "to_domain": {"enum":["semantic_seconds","technical_window","matched_offset","source_pts","source_frame","proxy_time","timeline_time","rendered_output"]},
-    "retention": {"type":"string"}, "availability": {"type":"string"}
+    "to_domain": {"enum":["semantic_seconds","technical_window","matched_offset","source_pts","source_frame","proxy_time","timeline_time","rendered_output"]}
   }
 }
 ```
@@ -4750,7 +5088,8 @@ Immutable; pins refined intervals **and** live editorial decisions.
                              "evidence_class":{"enum":["MEASURED","MATCHED","VISUALLY_OBSERVED","AUDIO_OBSERVED","EDITORIAL_INFERENCE"]}}}},
     "supporting_evidence_refs": {"type":"array","items":{"type":"string"}},
     "verifier_attestation_ref": {"type":"string"},
-    "render_artifact_ref": {"type":"string"}
+    "render_artifact_ref": {"type":"string"},
+    "g3_pass_requires": {"const":"verifier_attestation_ref when qc_scope=technical and edit_qc_status=PASS"}
   }
 }
 ```
@@ -4762,12 +5101,14 @@ Independence is **computed** by the verifier, never caller-supplied.
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "gate3.verifier_attestation", "type": "object", "additionalProperties": false,
   "required": ["attestation_id","subject_assertion_refs","verifier_entry_point_id",
-               "producing_entry_point_ids","named_inputs","method","configuration_digest",
-               "observed_result","agreement","independent_of_producer","NOT_OBSERVED"],
+               "verifier_attempt_id","producing_entry_point_ids","named_inputs","named_input_digest",
+               "method","configuration_digest","observed_result","agreement",
+               "independent_of_producer","NOT_OBSERVED"],
   "properties": {
     "attestation_id": {"type":"string"},
     "subject_assertion_refs": {"type":"array","items":{"type":"string"}},
     "verifier_entry_point_id": {"type":"string"},
+    "verifier_attempt_id": {"type":"string","minLength":1},
     "producing_entry_point_ids": {"type":"array","items":{"type":"string"}},
     "named_inputs": {"type":"array","items":{"type":"string"}},
     "named_input_digest": {"type":"string"},
@@ -4846,20 +5187,21 @@ EXPECTED_REQUIRED = {
  "prerevision": {"record_id","occurrence_ref","revision_resolution"},
  "refinement": {"refinement_id","attempt_id","source_revision_id","source_content_digest","stream_index",
    "evidence_class","time_domain","precision","start_ticks","end_ticks","endpoint_semantics","time_base",
-   "method","produced_by_gate3_refinement_attempt"},
+   "method","method_kind","replay_availability","produced_by_gate3_refinement_attempt"},
  "editorial_decision": {"decision_id","principal_kind","principal_ref","decided_on_refinement",
    "decided_on_revision","decision_class","rationale","options_considered"},
  "presentation_manifest": {"shown","order","visible_scores","ordering_policy","tie_break_policy","scores_authority"},
  "edit_plan_revision": {"plan_id","plan_revision","digest","placements","pinned_refinements",
-   "pinned_decisions","source_revision_ids"},
+   "pinned_decisions","source_revision_ids","plan_scope"},
  "timeline_placement": {"placement_id","plan_id","plan_revision","source_interval_ref",
    "editorial_decision_ref","track","order_index","timeline_start_ticks","timeline_end_ticks",
    "mapping_artifact_ref","timeline_domain","playback_speed","transition"},
- "mapping_artifact": {"mapping_id","hop","method","mapping_form","validated_sample","residual","reconstruction"},
+ "mapping_artifact": {"mapping_id","artifact_type","digest","parents","producer_attempt_id","retention",
+   "availability","hop","method","mapping_form","validated_sample","residual","reconstruction"},
  "qc_report": {"report_id","artifact_id","qc_scope","edit_qc_status","checks","supporting_evidence_refs"},
  "verifier_attestation": {"attestation_id","subject_assertion_refs","verifier_entry_point_id",
-   "producing_entry_point_ids","named_inputs","method","configuration_digest","observed_result",
-   "agreement","independent_of_producer","NOT_OBSERVED"},
+   "verifier_attempt_id","producing_entry_point_ids","named_inputs","named_input_digest",
+   "method","configuration_digest","observed_result","agreement","independent_of_producer","NOT_OBSERVED"},
  "fixture_attestation": {"fixture_id","fixture_scope","principal_kind","production_eligible",
    "real_authority_eligible","generated_from_recipe_ref","recipe_digest","oracle_refs","NOT_OBSERVED"},
  "run_manifest": {"run_id","attempt_id","idempotency_key","input_revision_refs","policy_decision_refs",
@@ -4927,6 +5269,15 @@ class TestSchemas(unittest.TestCase):
             text = (SCHEMAS / f"{name}.json").read_text()
             for bad in ("TBD","TODO","FIXME"):
                 self.assertNotIn(bad, text)
+
+    def test_editorial_options_considered_is_array_of_strings(self):
+        doc = json.loads((SCHEMAS / "editorial_decision.json").read_text())
+        self.assertEqual(doc["properties"]["options_considered"]["items"], {"type": "string"})
+
+    def test_qc_pass_requires_an_attestation_ref_condition(self):
+        doc = json.loads((SCHEMAS / "qc_report.json").read_text())
+        self.assertIn("g3_pass_requires", doc["properties"])
+        self.assertEqual(doc["required"], set(EXPECTED_REQUIRED["qc_report"]))
 
     def test_no_gate3_schema_invents_a_canonical_token(self):
         allowed = CANONICAL_DOMAINS | CANONICAL_STATUS | G3_LOCAL_TOKENS | {
@@ -5053,3 +5404,69 @@ Task 31 measures `mdhd`/`stts`/`elst`.** Cost if wrong: M3's central substrate c
 `writing-plans` standard forbids fabricating a RED. Ruling: **label them verification tasks with a
 capability-absence check, executed as their verification contract**; no fake failing test is claimed. Cost
 if wrong: a reviewer could mistake a necessarily-green check for a genuine RED.
+
+---
+
+## Appendix D — F1–F19 adjudication and bounded plan repair (NORMATIVE)
+
+An independent Gate-3 coordinator review returned `NOT EXECUTABLE AS WRITTEN — BOUNDED PLAN REPAIR
+REQUIRED`. **Every finding was independently re-verified by the root controller against the current plan
+text. All nineteen were VERIFIED TRUE. None was false.** Repairs are applied in-place above; this appendix
+is the durable adjudication record.
+
+| # | Finding | Verdict | Severity | Decisive evidence (pre-repair) | Correction applied |
+| --- | --- | --- | --- | --- | --- |
+| F1 | Task 15 ADMITTED test contradicts its downgrade rule | **VERIFIED TRUE** | BLOCKING | `BASE` had no `method`; `_downgrade_predicate` adds `EXACTNESS_WITHOUT_DETERMINISTIC_METHOD` for `source_pts` without method → disposition DOWNGRADED, test asserted ADMITTED | ADMITTED test now supplies a recorded deterministic `method`; a separate downgrade test retains the rule unweakened |
+| F2 | Task 15 output ≠ Appendix A.1 required fields | **VERIFIED TRUE** | BLOCKING | `validate_candidate` produced only `binding_eligible` + `observation_group_key`; A.1 requires 16 fields incl. `interval_id`, `refinement_eligibility`, `uncertainty`, `assertion_status` | Reject predicate now requires `interval_id`/`assertion_id`/`assertion_status`/`refinement_eligibility`; record preserves the full claim and derives exactly two fields; new completeness test; A.1 ↔ Task 15 ↔ Task 26 aligned |
+| F3 | `options_considered` type mismatch (object vs `["keep"]`) | **VERIFIED TRUE** | MATERIAL | A.4 said `items: object`; Task 20 used string list | Frozen to `array[string]` in A.4, Task 20, Task 26 check |
+| F4 | Task 22 blocks the required M3 synthetic chain | **VERIFIED TRUE** | BLOCKING | Task 22 raised unless `decision.real_authority_eligible`; Task 36 pins a `SYNTHETIC_FIXTURE` decision → unreachable | Two-track rule: REAL plans require a real eligible human decision; `plan_scope="SYNTHETIC_FIXTURE"` may pin only a fixture-scoped `SYNTHETIC_HUMAN`, and is structurally barred via `real_authority_eligible`/`export_eligible` = False; A.6 updated |
+| F5 | Task 36 pins `decision.decision_id` not the record | **VERIFIED TRUE** | BLOCKING | `pinned_decisions={...: decision.decision_id}` | Task 36 now pins the `EditorialDecision` object; Task 22 enforcement left intact |
+| F6 | Task 36 bypasses the independent verifier | **VERIFIED TRUE** | BLOCKING | `build_verifier_attestation(..., agreement="AGREE")` caller-supplied | Task 36 now generates container bytes, measures them, calls `run_verification(...)`, and consumes its COMPUTED attestation; a negative test proves a caller AGREE cannot establish a pass |
+| F7 | A.10 missing frozen `verifier_attempt_id` | **VERIFIED TRUE** | MATERIAL | A.10 required list lacked it | `verifier_attempt_id` and `named_input_digest` added to required + properties |
+| F8 | A.3 C2 machine-readable shape too weak | **VERIFIED TRUE** | MATERIAL | `method_kind`/`replay_availability` present but optional | Both added to `required`; `method_kind` const `deterministic` for the Gate-3-emitted C2; verification remains separately mandatory |
+| F9 | A.8 omits canonical Derived-Artifact provenance | **VERIFIED TRUE** | MATERIAL | required list had no digest/type/parents/producer/retention/availability | A.8 requires `artifact_type`,`digest`,`parents`,`producer_attempt_id`,`retention`,`availability`; Task 12 `MappingArtifact` carries them as required fields; `missing_provenance()` helper added |
+| F10 | QC schema does not structurally gate technical PASS | **VERIFIED TRUE** | MATERIAL | `verifier_attestation_ref` optional | Schema declares `g3_pass_requires` in-band and Task 26 asserts it; the mandatory conditional is enforced in the Gate-3 QC validator (Task 24) and proved by an M3 negative test |
+| F11 | ISO-BMFF sample-count/PTS model inconsistent | **VERIFIED TRUE** | BLOCKING | `cfr_4s_shape` had 7 `stts` deltas but Task 31 expected 8 PTS | Recipes now declare `pts_ticks` + an explicit `tail_duration_ticks`; `sample_deltas_from_pts` derives the table (n samples); the parser returns one PTS per sample (8 for the control) and reports the tail separately. Verified by direct computation: `pts == (0,13,25,38,50,63,75,88)`, measured span `88/7` |
+| F12 | Revision fixture wired to the wrong recipe | **VERIFIED TRUE** | MATERIAL | catalog + Task 33 used `cfr_30000_1001` | Both now use the dedicated `revision_reencode` recipe; the test asserts same intended timing and different bytes |
+| F13 | Task 34 reads fields the generator does not produce | **VERIFIED TRUE** | BLOCKING | read `out["presentation_origin_ticks"]`, `out["pts_ticks"]`, `out["time_base"]` | Task 34 now uses `generate_fixture` → `parse_iso_bmff_timing` and asserts from measured bytes; the generator returns byte identity only |
+| F14 | Discriminating VFR not bound to real bytes | **VERIFIED TRUE** | BLOCKING | hand-built in-memory `PtsTable` | Task 32 now generates the `vfr_nonuniform` container and measures it; the naive ordinal is shown to be out of range against the measured sequence |
+| F15 | Synthetic render round trip emits no artifact | **VERIFIED TRUE** | MATERIAL | returned only `rendered_frame_count`, `mapping`, `segments` | A narrow deterministic render artifact is now emitted with id/type/digest/byte_count/parents/producer attempt/mapping ref/`rendered_output` identity/synthetic scope, and asserted by a test |
+| F16 | Receipt accepts a fabricated attestation dict | **VERIFIED TRUE** | BLOCKING | test set `m3_would_be_claimable` True from a caller dict | Receipt now requires `verifier_report_ref`, `verifier_attestation_id`, `verifier_entry_point_id`, `named_input_digest`, `verifier_agreement`, `verifier_independent`, plus entry-point distinctness; negative tests added |
+| F17 | Task 38 nested-lease collision | **VERIFIED TRUE** | BLOCKING | excluded only `test_suite_budget.py`; `test_lease` acquired its own lease inside the parent | Lease self-tests now run BEFORE the parent lease as verification step A; the leased suite (step B) excludes `test_suite_budget.py` **and** `test_lease.py` |
+| F18 | Task 38 disk ceiling does not observe generated media | **VERIFIED TRUE** | BLOCKING | `watched_dir=d` (the evidence temp dir), children used their own temp dirs | One explicit `GATE3_ARTIFACT_ROOT` is created and watched; the lease samples that root during the run |
+| F19 | Task 38 timeout is not a cumulative budget | **VERIFIED TRUE** | BLOCKING | fresh `timeout=300` per subprocess | Cumulative deadline: `remaining = 300 − elapsed_since_acquire` bounds each child; `TimeoutExpired` is caught, `WALL_CLOCK_EXCEEDED` recorded, and the suite stops without erasing negative evidence |
+
+**Controller Rulings added by this repair**
+
+- **R-8.** *Task 15's ADMITTED test was unsatisfiable as written.* Basis: the downgrade rule is required by
+  the approved spec (exactness without a recorded deterministic method must not be treated as refinement).
+  Ruling: fix the **test input**, never the rule. Cost if wrong: weakening the rule would let a
+  model-declared `source_pts` enter as if it were deterministic.
+- **R-9.** *Two-track plan authority.* Basis: spec §14 permits synthetic human principals for **structural**
+  chain testing while barring real authority; Task 22's single rule made the required M3 chain impossible.
+  Ruling: add `plan_scope`, keep the real-authority requirement for REAL plans. Cost if wrong: a fixture
+  plan could be mistaken for real editorial authority — mitigated by `real_authority_eligible` and
+  `export_eligible` both being False and by the fixture attestation.
+- **R-10.** *`stts` sample count equals the presentation PTS count, with the final duration as the tail.*
+  Basis: approved T1/T5 tail semantics plus the T7 `cfr_4s` precedent (`88/7`). Ruling: derive `stts` from
+  consecutive PTS differences plus one explicit tail duration; the parser emits one PTS per sample and
+  reports the tail separately. Cost if wrong: an off-by-one frame at every tail, or a phantom PTS.
+- **R-11.** *The generator exposes byte identity only; all timing claims are measured.* Basis: spec §20
+  requires measurement against named bytes. Ruling: `generate_fixture` returns path/digest/count metadata;
+  `parse_iso_bmff_timing` is the sole source of timing claims. Cost if wrong: circular "measurement" of an
+  authored field, which is exactly what F13/F14 exposed.
+- **R-12.** *Verifier independence and receipt authority are computed, never supplied.* Basis: spec §11 and
+  the "self-declared determinism is insufficient" invariant. Ruling: `run_verification` computes
+  `agreement` and `independent_of_producer`; the receipt consumes verifier-linked evidence only. Cost if
+  wrong: the gate's central independence property would be asserted rather than evidenced.
+- **R-13.** *Lease self-tests are separated from the leased mandatory suite.* Basis: the owner's
+  concurrency-1 lease. Ruling: `test_lease` runs before the parent lease; the leased run excludes it and
+  the budget module. Cost if wrong: either a nested-lease failure that hides the real suite, or a suite that
+  silently excludes coverage. Both are guarded by an explicit exclusion assertion.
+- **R-14.** *One explicit synthetic-artifact root, one cumulative budget.* Basis: the owner's 300 s / 256 MiB
+  ceilings are for the COMPLETE serial suite. Ruling: children share `GATE3_ARTIFACT_ROOT`, watched by the
+  lease; each child is bounded by the remaining cumulative time. Cost if wrong: the ceiling would measure
+  the wrong footprint or a per-child timeout would mask a total overrun.
+
+**No finding required a new architecture or specification decision, so execution is not blocked on
+`GOAL_NEEDS_ARCHITECTURE_REVIEW`.**
