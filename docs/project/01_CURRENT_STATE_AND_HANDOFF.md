@@ -3,8 +3,16 @@
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/DeepSeek Harness/Codex sessions  
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-13  
-**Canonical anchor before this reconciliation refresh:** `main@55e3910b0dea920914823ccbd0174e6b5e8924f1`  
-**Latest reconciliation:** `docs/audits/2026-09-13-deepseek-harness-four-gate-executor-reconciliation.md`  
+**Canonical anchor before this reconciliation refresh:** `main@b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4`  
+**Latest reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
+**Prior reconciliation:** `docs/audits/2026-09-13-deepseek-harness-four-gate-executor-reconciliation.md`  
+**Reconciliation snapshot (remote Gate refs, 2026-09-13):**
+
+- Gate 0: `controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
+- Gate 1: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
+- Gate 2: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
+- Gate 3: `controller/gate3/portfolio-v1@369f41e57216fad2dc1ded08a7a3c566b28b6002`
+
 **Four-Gate bootstrap branch:** `portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`  
 **DeepSeek executor amendment:** `docs/superpowers/specs/2026-09-13-deepseek-harness-four-gate-executor-amendment.md`  
 **Technical authority:** explicit current user authorization and verified governing repository evidence override this summary.
@@ -12,6 +20,8 @@
 ---
 
 ## 1. Current Global State
+
+**Material event reconciled by this refresh:** Gate 2 transitioned `M1_CONTRACTED` → `M3_SYNTHETIC_READY` at its certified synthetic frontier. Gate 1's already-material `M3_SYNTHETIC_READY` transition was also recovered here from durable Gate-local evidence after the handoff had remained at stale `M1`.
 
 Gate-0 synthetic implementation: `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_COMPLETE`.
 
@@ -29,9 +39,11 @@ Stage-A certification closeout: `95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`.
 
 Stage B: `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`.
 
+Stage-B Gate-0 evidence state: `STAGE_B_C2_IMPLEMENTATION_PLAN_REVISION_AWAITING_OWNER_APPROVAL`. No Stage-B `CERTIFIED_CANDIDATE_SHA` exists.
+
 Provider-probe diagnostic: `STAGE_B_PROVIDER_PROBE_DIAGNOSTIC_ARCHITECTURE_REVIEW_REQUIRED`.
 
-Accepted Gate-0 continuation base: `865c55c30147eb5320a80b70344f6201f98332f8`.
+Gate-0 execution base: `865c55c30147eb5320a80b70344f6201f98332f8` (see the Gate-1 caveat in §4: this base is never acceptable as a real Gate-1 prerequisite).
 
 Issue #17: `INACTIVE`.
 
@@ -64,7 +76,7 @@ Bootstrap evidence:
 
 ## 3. Active Executor Architecture
 
-Portfolio governance is executor-agnostic. The preferred active Gate controller is now:
+Portfolio governance is executor-agnostic. The preferred active Gate controller is:
 
 `DEEPSEEK_HARNESS`
 
@@ -93,31 +105,121 @@ Durable Goal semantics are current-frontier, not unconditional Gate completion. 
 
 ## 4. Gate Controller Refs / States
 
-Gate 0 controller branch now carries the DeepSeek profile at:
+Refs below are the dated reconciliation snapshot from the header unless a Gate is explicitly labelled
+`MOVING`. Each ref is the freshly re-fetched remote head, not a locally cached tracking ref.
 
-`controller/gate0/portfolio-v1@8afddd32702ccc2ac510e7c393872704651a5425`
+### Gate 0 — Diagnostic Retrieval
 
-Maturity remains `M3_SYNTHETIC_READY`. Immediate substantive frontier remains the narrow Stage-B architecture/evidence-semantics review. Do not start broad remediation first.
+Controller:
 
-Gate 1 controller:
+`controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
 
-`controller/gate1/portfolio-v1@4aae6351fc837d1fd44c03a3776ac2259d6e085b`
+Maturity remains `M3_SYNTHETIC_READY`. Stage-B disposition remains
+`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`; no Stage-B certified
+candidate exists.
 
-Maturity remains `M1_CONTRACTED`; benchmark/winner outcome remains `NOT_OBSERVED`. Reversible benchmark preparation may be separately planned; no winner selection without evidence.
+Current substantive frontier: owner review/approval of the revised (revision 2) C² implementation plan
+before Implementation Phase A. Phase A (Tasks 1–8) is unauthorized pending that approval; Task 9's live
+signed App-Sandbox hostname probe requires separate explicit owner authorization. No plan task has been
+executed. A plan revision is not implementation completion.
 
-Gate 2 controller:
+### Gate 1 — Representation / Capability Benchmark
 
-`controller/gate2/portfolio-v1@89ae0cf5c1feaaecc7b59434860d7f6f6e11f460`
+Controller:
 
-Maturity remains `M1_CONTRACTED`; reliability/scale deficit remains `NOT_OBSERVED`. Measurement/recovery/failure-injection preparation may be separately planned; do not adopt infrastructure without measured need.
+`controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
 
-Gate 3 controller:
+Maturity: `M3_SYNTHETIC_READY` (recovered here from durable Gate-local evidence; the previous
+`M1_CONTRACTED` entry was stale).
 
-`controller/gate3/portfolio-v1@1d3a89bb21d9a3785458c80e10667e8e46e647cb`
+Certified synthetic candidate: `2db80cdc666ef28e00e078db53d107b00a2bd41c`.
 
-Maturity remains `M1_CONTRACTED`; protected-media editing/export remains `NOT_OBSERVED` and unauthorized. Synthetic temporal/edit/QC preparation may be separately planned.
+Readiness receipt: `docs/gates/gate1/synthetic-readiness-receipt.md`.
 
-Each Gate-local `COORDINATOR_STATE.md` declares `DEEPSEEK_HARNESS` as preferred active executor and Codex as admin/fallback/non-co-writer.
+Real benchmark, model, provider and winner evidence: `NOT_OBSERVED`. The recorded synthetic fixture result
+(Arm A `Hit@1 = 0.5`, Arm B `Hit@1 = 1.0`) is test-fixture evidence only.
+
+Frontier: `PARKED_UPSTREAM_DEPENDENCY` — real Gate-1 execution awaits an exact validity-bearing Gate-0
+terminal milestone/receipt SHA. The Gate-0 continuation base `865c55c30147eb5320a80b70344f6201f98332f8`
+is never acceptable as that prerequisite. No model/provider winner may be selected without measured
+evidence. No real benchmark is authorized by this refresh.
+
+### Gate 2 — Reliability / Scale
+
+Controller:
+
+`controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
+
+Maturity: `M3_SYNTHETIC_READY`.
+
+Certified candidate: `88bff2e1be00bf3717a48c00a3529cabce3d16b5` — the revision that produced the verified
+M2/M3 evidence and that the receipts cite.
+
+Gate-local M3 closeout / state reconciliation: `2ff37268d032af7287fc1f685e0e76f5b7654d2d`
+(documentation-only; the pre-reconciliation closeout head was `ffe06da2cc1b26ea9f77125b108ed88312d352f4`).
+No verification is claimed to have run at any SHA after the certified candidate; the certification remains
+valid for later heads only because every post-candidate commit is documentation-only.
+
+Verified at the certified candidate (Gate-local `MEASURED`, `MATCHED` by the independent reconciliation):
+
+- M2 criteria 9/9 and M3 criteria 8/8 derive true;
+- 233 Gate-2 tests pass and `scripts/verify-gate2.sh` exits `0`;
+- the `M4` request is refused with exit `2`.
+
+Reliability/scale deficit: `NOT_OBSERVED`.
+
+Mechanism justified: `NONE` (nine mechanism rows, zero adoption).
+
+M4: `NOT AUTHORIZED / NOT READY`.
+
+Execution authorization: `EXECUTED AND EXHAUSTED` at the certified `M3` frontier; it authorizes no further
+Gate-2 implementation. Any further Gate-2 implementation requires new explicit owner authorization at an
+exact candidate identity.
+
+Frontier: `PARKED_UPSTREAM_DEPENDENCY`.
+
+Primary blockers for real Gate-2 outcome work:
+
+- `DEP-1` — `PARKED_UPSTREAM_GATE0`: an executable honest Gate-0 serial baseline with its own accepted receipt;
+- `DEP-5` — exact authorized real Gate-2 workload;
+- `DEP-6` — frozen real upstream dependency set;
+- `DEP-9` — accepted real runtime/sandbox identity;
+
+together with the existing Gate-0 remediation dependencies `DEP-2`, `DEP-3`, `DEP-4`, `DEP-10`
+(`PARKED_GATE0_REMEDIATION`) and the real-outcome bound `DEP-7` (`PARKED_FOR_REAL_OUTCOME_PROTOCOL`), all
+parked as recorded in Gate-local state. `DEP-8` remains `RESOLVED` only for the synthetic Gate-2 artifact
+surface.
+
+`M3_SYNTHETIC_READY` does **not** mean real pipeline reliability, archive-scale readiness, production
+readiness, a measured reliability/scale deficit, justification of any infrastructure mechanism, or `M4`
+readiness.
+
+Queued Gate-2 hardening `C-1`…`C-10` remains `QUEUED_NON_BLOCKING_HARDENING`: non-blocking, unexecuted, and
+**not** authorized merely by this reconciliation. Acting on it now would stale the certified candidate and
+require a newly authorized recertification cycle, which does not exist.
+
+### Gate 3 — Editing / QC
+
+Controller:
+
+`controller/gate3/portfolio-v1@369f41e57216fad2dc1ded08a7a3c566b28b6002`
+
+Maturity remains `M1_CONTRACTED`. Protected-media editing/export and production QC remain `NOT_OBSERVED`
+and unauthorized. No Gate-3 implementation exists.
+
+Current substantive frontier: implementation-plan remediation after a plan certification. The plan
+`docs/superpowers/plans/2026-09-13-gate3-editing-qc-implementation.md` was certified at frozen SHA
+`7d39003b87b908704b3da5422f01761850c809ac` (plan blob `c2f9d937a2cdbd7375871f02c88b3cb3c8e52608`) and
+returned `G3_PLAN_NEEDS_WORK` (7 verified blocking + 26 verified material defects).
+`G3_PLAN_EXECUTION_SHA` is deliberately `NOT BOUND` and no implementation run ledger exists. A plan verdict
+is not a Gate promotion and is not treated as one.
+
+### Common Gate-local invariants
+
+Each Gate-local `COORDINATOR_STATE.md` declares `DEEPSEEK_HARNESS` as preferred active executor and Codex as
+admin/fallback/non-co-writer. Each binds `docs/architecture/CANONICAL_CONTRACTS.md` blob
+`c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` and states that the branch may not widen its Gate, alter shared
+contracts unilaterally, promote another Gate, or merge directly to canonical `main`.
 
 ---
 
@@ -179,6 +281,7 @@ Still prohibited without separate explicit authority:
 - Linux preservation mutation;
 - Network Extension/system filtering;
 - broad entitlement widening merely to force PASS;
+- Gate-2 hardening `C-1`…`C-10`;
 - destructive cleanup;
 - force push, hard reset, `git clean`, reflog destruction;
 - direct Gate-controller writes to canonical `main`.
@@ -187,21 +290,27 @@ The executor transition itself authorizes none of those actions.
 
 ---
 
-## 8. Exact Immediate Next Action
+## 8. Exact Immediate Next Action — Per-Gate Frontiers
 
-Run one bounded admin Codex synchronization task from `/Users/yusuf/Repos/video-intelligence-pipeline` to:
+Each Gate's frontier is independent. Do not run a single serial portfolio workflow.
 
-1. fetch current remote state;
-2. fast-forward the admin worktree non-destructively to current `origin/main` when safe;
-3. fast-forward each existing Gate worktree/controller branch to the exact remote heads listed above;
-4. verify the five-worktree topology remains intact;
-5. verify the new executor amendment/profile/policy/activation plan are visible;
-6. start no Gate implementation.
+- **Gate 0:** owner review/approval decision on the revised C² implementation plan before Implementation
+  Phase A. Separately, a later explicit authorization would be required for Task 9's live signed probe. Do
+  not start Phase A.
+- **Gate 1:** remain `PARKED_UPSTREAM_DEPENDENCY`. The next enabling event is an exact validity-bearing
+  Gate-0 terminal milestone/receipt SHA; then new authorization for real benchmark execution. Do not run a
+  real benchmark and do not select a winner.
+- **Gate 2:** remain `PARKED_UPSTREAM_DEPENDENCY` at `M3_SYNTHETIC_READY`. Enabling events are `DEP-1`,
+  `DEP-5`, `DEP-6` and `DEP-9` above; then new authorization for an exact real workload. Do not measure
+  real reliability/scale, adopt infrastructure, or implement `C-1`…`C-10`.
+- **Gate 3:** remediate the implementation plan against the 7 blocking and 26 material findings from
+  `G3_PLAN_NEEDS_WORK`, or hold at `M1_CONTRACTED` pending owner direction. Do not execute the plan, write
+  implementation, or touch protected media.
 
-After synchronization, open four fresh ChatGPT Gate-coordinator conversations. Each coordinator must verify current authority and then produce a Gate-specific DeepSeek Harness durable Goal/root-controller prompt. Harness capability preflight must pass before Goal/subagent operation is claimed active.
+No Gate implementation was started by this reconciliation.
 
 ---
 
 ## 9. Fresh-Session Rule
 
-Repository evidence wins over chat memory and uploaded project copies. Fresh agents must read canonical project authority, the DeepSeek executor amendment/profile/policy, and their exact Gate-local `COORDINATOR_STATE.md`, then verify mutable SHAs before acting.
+Repository evidence wins over chat memory and uploaded project copies. Fresh agents must read canonical project authority, the DeepSeek executor amendment/profile/policy, and their exact Gate-local `COORDINATOR_STATE.md`, then re-verify mutable SHAs before acting. The refs in §4 are a dated reconciliation snapshot; re-fetch before treating any of them as current.
