@@ -72,8 +72,10 @@ def assemble_stage_b_receipt(
         if target not in lifecycle_value and source in lifecycle_value:
             lifecycle_value[target] = lifecycle_value[source]
     child_value = dict(child)
-    if "observed" not in child_value and child_value.get("boundary") == "APP_SANDBOX":
-        child_value["observed"] = True
+    if child_value.get("observed") is not True:
+        raise ValueError("CHILD_INHERITANCE_OBSERVATION_MISSING")
+    if lifecycle_value.get("post_cleanup_alive") is False:
+        lifecycle_value.setdefault("no_orphaned_children", True)
     receipt = {
         "schema_version": STAGE_B_SCHEMA_VERSION,
         "status": "SUCCEEDED",

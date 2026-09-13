@@ -182,7 +182,7 @@ def run_worker(config: Mapping[str, Any]) -> dict[str, Any]:
     receipt = {"schema_version": "stage-b-worker.v1", "status": "SUCCEEDED" if before == after and network_ok else "NEEDS_WORK",
                "run_id": cfg["run_id"], "stage_a": stage_a_receipt, "filesystem": filesystem,
                "ffprobe": ffprobe, "network": network,
-               "child_inheritance": {"boundary": "APP_SANDBOX", "evidence": "WORKER_CHILD"},
+               "child_inheritance": {"boundary": "APP_SANDBOX", "evidence": "WORKER_CHILD", "observed": True},
                "immutable_identity_before": before, "immutable_identity_after": after}
     target = Path(cfg["worker_receipt"]); target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")

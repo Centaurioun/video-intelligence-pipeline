@@ -212,17 +212,17 @@ def main(argv: list[str] | None = None) -> int:
         executable = app_executable(app)
         before = sha256_path(app)
         signing, bundle, entitlements = inspect_signature(app, absolute(args.codesign, "codesign"))
-        if metadata:
-            for key, observed in (("signing", signing), ("bundle", bundle), ("entitlements", entitlements)):
-                supplied = metadata.get(key)
-                if supplied is not None and supplied != observed:
-                    raise ValueError(f"{key.upper()}_METADATA_MISMATCH")
         run_id = args.run_id or f"stage-b-{int(time.time())}"
         template = _read_json(absolute(args.config_template, "config_template")) if args.config_template else {}
         metadata = {}
         for option, key in ((args.signing_metadata, "signing"), (args.bundle_metadata, "bundle"), (args.entitlements_metadata, "entitlements")):
             if option:
                 metadata[key] = _read_json(absolute(option, key + "_metadata"))
+        if metadata:
+            for key, observed in (("signing", signing), ("bundle", bundle), ("entitlements", entitlements)):
+                supplied = metadata.get(key)
+                if supplied is not None and supplied != observed:
+                    raise ValueError(f"{key.upper()}_METADATA_MISMATCH")
         values = {key: getattr(args, key) or template.get(key) for key in
                   ("repo_root", "python_executable", "model_root", "synthetic_root", "synthetic_media", "ffmpeg", "ffprobe", "deny_root")}
         if any(not value for value in values.values()):
