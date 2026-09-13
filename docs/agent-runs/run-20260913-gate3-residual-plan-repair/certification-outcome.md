@@ -166,3 +166,88 @@ This record does **not** claim the repaired plan is unusable, and does **not** c
 violation. It records that the plan is **not yet executable** and that the repair's own validation method
 had a blind spot. Gate-3 maturity remains **`M1_CONTRACTED`**; no promotion is claimed or performed, no
 implementation run ledger exists, and `G3_PLAN_EXECUTION_SHA` is **NOT BOUND**.
+
+---
+
+# APPENDIX — lane B (contract/evidence fidelity), appended verbatim
+
+**Lane id:** `d6a9c96a-5114-45a7-82fc-01c4e124408e`
+**Frozen SHA confirmed:** YES — HEAD `b70ce2fa…`, frozen `1e61853f…` is an ancestor, plan blob
+`6391dcaea72a7cb6c6de41feb65ac3402ac31955` identical. Read-only: nothing written to the repo.
+**Method:** extracted all 77 python blocks + the 12 Appendix-A JSON bodies into `/tmp/laneB/tree` and
+executed the plan's own modules/tests there (Python 3.14.7). 33 of 39 modules run: 30 green; RED were
+`test_mapping` (4 errors), `test_schemas` (1 failure + 1 error), `test_m3_revision` (1 error).
+**LANE_VERDICT: NEEDS_CORRECTION** (4 blocking, 7 material).
+
+## Lane B CLEAN areas (independently confirmed)
+
+Vocabulary fidelity CLEAN (0 violations across all 12 bodies; runtime ingress rejects out-of-vocabulary
+`evidence_class`/`producer_kind`; `NOT_OBSERVED` is never a class). T7 persistence CLEAN (measured-span
+primary, declared rate accepted only within one tick, deviation persisted on the record via
+`validation_results`). T1 tail CLEAN on the specified requirements (MISMATCH cannot bind; validated tail
+representable in C2 with `TAIL_DERIVATION`; no fake frame). T9-vs-T7 CLEAN on the rule and both fixtures.
+C2 binding CLEAN for domain gating. **O-6 subject binding CLEAN — lane B could NOT construct a bypass**,
+including with a real verifier attestation, a different record, a wrong measured digest, and an omitted
+digest (fail-closed). QC CLEAN and fail-closed. Schema/runtime agreement: A.7, A.8, A.9, A.10, A.12 CLEAN
+and validated. Maturity/non-claims CLEAN. Scope/prohibitions CLEAN. Immutability CLEAN. Ceilings CLEAN.
+
+## Lane B blocking findings
+
+### BLK-B1 — Task 37's receipt script calls the REMOVED kwarg (M3 receipt path unreachable)
+
+- **Severity:** BLOCKING. **Controller verification: CONFIRMED.**
+- **Evidence:** plan L5967 `verifier_attestation=attestation,` in `scripts/make-gate3-receipt.py`, while
+  `build_receipt` (L5829–L5839) takes `verifier_report` / `subject_ref` / `source_content_digest` and has
+  **no** `verifier_attestation` parameter. Executed: `TypeError: build_receipt() got an unexpected keyword
+  argument 'verifier_attestation'`. The script also omits `verifier_report=` / `subject_ref=` /
+  `source_content_digest=`, so a mere rename would still trip `VERIFIER_REPORT_INVALID`. Task 38 Step 5 runs
+  this script on the M3 exit path.
+- **Affected:** Tasks 37 and 38; the M3 milestone.
+- **Also stale:** §2's interface block (L251) still advertises `verifier_attestation=None`, and Appendix D
+  (L7217) records this exact defect as "Migrated" while describing the superseded signature.
+- **This is a REGRESSION INTRODUCED BY THE O-7 REPAIR:** the implementation and its tests were updated but
+  the script call site and the §2 interface were not. It is the *same defect class* as the original
+  blocking finding (a Task 37 call site using a removed kwarg) — the repair repeated the error it was
+  fixing. Recorded plainly so the next repair checks EVERY call site of a changed signature.
+- **Smallest likely future repair surface:** update the script to pass
+  `verifier_report=report, subject_ref=..., source_content_digest=...`, and align §2.
+
+### BLK-B2 / BLK-B3 / BLK-B4 — duplicates of BLK-A1, BLK-A2, BLK-A3
+
+Lane B independently reproduced the Task 12 `producer_attempt_id` ERRORs, the Task 26 / A.13
+`MappingArtifact` + list-vs-set defects, and the Task 33 post-`scratch_dir` `FileNotFoundError`. These are
+the same defects as BLK-A1, BLK-A2 and BLK-A3; recorded as duplicates, not as new findings.
+
+## Lane B material findings (controller-verified)
+
+| # | Finding | Verification |
+| --- | --- | --- |
+| M1 | **§2's interface constant contradicts Task 9 and ruling O-3**: L163 says `DISCONTINUITY_GAP_MULTIPLE = 4` while L1272 (the implementation) says `3` and the Task 9 test asserts 3. With 4, the approved 6-tick gap fixture (3.79×) is NOT detected and Task 17's `DISCONTINUITY_SPANNED` test fails | **CONFIRMED** — an inconsistency introduced when the implementation was changed to 3 and the interface was not |
+| M2 | `refine()` can emit a binding-eligible C2 that A.3 rejects: L2574 checks only the 5-token Gate-3-local `PRECISION_TOKENS`, while A.3 pins `precision` to `["source-pts","source-frame"]` | CONFIRMED |
+| M3 | Ingress admits records missing A.1-required keys (`origin_description`, `stream_index`, `evidence_assertion_refs`, `producer_attempt_id`), contradicting L171–172 | CONFIRMED (BLK-6 residual) |
+| M4 | `ResolvedInterval.to_candidate_fields()` emits `supersedes` and `occurrence_ref`, neither an A.1 property under `additionalProperties:false`, and omits every A.1 required key — contradicting its own docstring and O-9's claim | **CONFIRMED** (L1793–1794) |
+| M5 | The receipt never OPENS `verifier_report_ref`/`container_measurement_ref`; it gates on truthiness only and hashes the caller's in-memory dict. Lane B manufactured `m3_would_be_claimable=True` with both refs pointing at non-existent files | CONFIRMED |
+| M6 | `_tail_is_validated` is a pure shape test: a caller-fabricated `tail` dict with no container facts yields a binding-eligible tail at an arbitrary `end_ticks` | CONFIRMED |
+| M7 | The authoritative runner never executes `test_suite_budget` (the only ceiling-observing module), and `make-gate3-receipt.py` hardcodes `lease_evidence={"resource_failure": None}` (L5961) instead of reading the persisted `lease-evidence.json`, so the RESOURCE_FAILURE gate is satisfied by a literal rather than by observation. The Task 38 test that asserts the runner "contains test_suite_budget" passes only because the string appears in the `grep -v` EXCLUSION | CONFIRMED (L5961) |
+
+## Lane B NOT_OBSERVED
+
+No implementation exists at the frozen revision, so every runtime judgement is execution of code
+extracted from the plan into `/tmp`, not a repository run. `test_suite_budget` was not executed (it
+recursively runs the suite under a nested lease), so whole-suite wall-clock/disk conformance and observed
+concurrency at suite scale are NOT_OBSERVED. A.2/A.4/A.6 runtime→schema conformance is exercised by no
+plan test; A.5/A.11 are produced as dicts but never schema-validated. `test_contract_compat` was not
+executed (needs repo cwd + git); both asserted blobs were verified directly instead. Gate-0's suite cannot
+be executed in this worktree. Effective child model/reasoning identity is not verifiable from this
+session. The plan's Appendix D Generation-2/3 "FIXED" claims cannot be re-observed from any persisted
+reviewer transcript.
+
+---
+
+## Updated union after lane B
+
+**VERIFIED BLOCKING: 5** — BLK-A1, BLK-A2, BLK-A3, BLK-A4, BLK-B1.
+**VERIFIED MATERIAL: 15** — MAT-A1…MAT-A8 plus M1–M7 above (M3 overlaps an A-finding; deduplicated).
+
+`PLAN_VERDICT = G3_PLAN_NEEDS_WORK` is unchanged and now more strongly supported. Lane C was still
+running when this appendix was persisted; its verdict will be appended by a later ledger-only commit.
