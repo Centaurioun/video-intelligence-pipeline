@@ -3,10 +3,12 @@
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/Codex sessions  
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-13  
-**Canonical anchor before this reconciliation refresh:** `main@8681a922d944e2db11c6f4353a420ca31f493ace`  
-**Current planning evidence:** `planning/superpowers-orchestration-v2@fd72fe2ad4401d64f50457dcb9c6b3ff6a106299`  
-**Latest reconciliation:** `docs/audits/2026-09-13-gate0-model-acquisition-reconciliation.md`  
-**Technical authority:** explicit current user authorization and verified canonical repository evidence override this summary.
+**Canonical anchor before this reconciliation refresh:** `main@805e1e555185c3bde97e7a2cfe2b8efd31718465`  
+**Approved native-macOS design:** `design/native-macos-gate0-execution-20260913@09df2c82e860dbe9f6137471fe98b523b43026c8`  
+**Final Stage-A planning head:** `planning/native-macos-gate0-execution-20260913@78c6b5ab8533b7f7ede2194f1a6077c2984e064a`  
+**Latest Stage-A implementation evidence:** `implementation/macos-stage-a-20260913@5cf695b47ba03f96984ac955950d57c012b9cef6`  
+**Latest reconciliation:** `docs/audits/2026-09-13-post-stage-a-blocked-reconciliation.md`  
+**Technical authority:** explicit current user authorization and verified governing repository evidence override this summary.
 
 ---
 
@@ -20,92 +22,110 @@ Gate-0 maturity:
 
 `M3_SYNTHETIC_READY`
 
-Pilot-1 terminal disposition:
+Current primary platform direction:
 
-`PILOT_1_COMPLETE`
+`NATIVE_APPLE_SILICON_MACOS`
 
-Current orchestration topology:
+Approved staged execution architecture:
 
-`KEEP_2_CONTROLLERS`
+`STAGE_A_NATIVE_UNSANDBOXED_SYNTHETIC_CPU -> STAGE_B_MINIMAL_APP_SANDBOX_FEASIBILITY -> LATER_SCORED_PROTECTED_ACTIVATION`
 
-Prepared real Gate-0 Goal:
+Linux/bwrap status:
+
+`FROZEN_DORMANT_BACKEND`
+
+Latest Stage-A terminal disposition:
+
+`STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_BLOCKED`
+
+Primary blocker:
+
+`BLOCKED_NATIVE_PYTHON_3119`
+
+Prepared real Gate-0 Goal / Issue #17:
 
 `INACTIVE`
 
-No three-/four-controller expansion, protected-corpus processing, runtime installation, host provisioning, model execution/smoke, or scored Gate-0 execution is authorized by current state.
+Stage B:
+
+`NOT_STARTED`
+
+No Gate promotion occurred. Stage-A BLOCKED is an environmental/runtime-plan result, not negative retrieval evidence.
 
 ---
 
-## 2. Pilot-1 Certified Evidence
+## 2. Preserved Authority
 
-- `PILOT_BASE_SHA = 57fc65311d2cdf96a1f4b78b9a97c52d31a0c752`
-- `CONTINUATION_BASE_SHA = da0eaa57e453a953bfdc2353288b1f032f875ba6`
-- `CERTIFIED_CANDIDATE_SHA = a833667d4a541849bd4fad6be027281d21632bd3`
-- `CLOSEOUT_HEAD_SHA = f7dc1ad45a75f586aa940a8c7736c63664a4a4f6`
-- Issue #16 remote evidence: `origin/issue16/pilot1-concurrency-closure@c3e56e8741927798ca3cbf00d18a68f81ba71930`
-- fresh Issue #16 recertifier A/B/C: PASS
+Frozen canonical pre-pivot anchor:
 
-This is orchestration evidence only, not retrieval-quality or real-media evidence.
+`805e1e555185c3bde97e7a2cfe2b8efd31718465`
+
+Frozen planning/acquisition anchor:
+
+`fd72fe2ad4401d64f50457dcb9c6b3ff6a106299`
+
+Linux/bwrap dormant preservation:
+
+`archive/linux-bwrap-pre-macos-pivot-20260913@e29af835563bee9a1ca759a2fbeb7d4f1d62f508`
+
+Native-macOS pre-pivot recovery baseline:
+
+`archive/macos-native-pivot-base-20260913@755f5b2776921d02332fce55b2c1562dce982969`
+
+These preservation lines remain governance-frozen and must not be rewritten, rebased, force-moved, repurposed, or merged into without explicit authorization.
 
 ---
 
-## 3. Real Gate-0 Planning, Research, and Acquisition
+## 3. Approved Native-macOS Design
 
-Prepared readiness plan:
+Approved design:
 
-`docs/superpowers/plans/2026-09-13-gate0-real-diagnostic-activation-readiness.md`
+`docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md`
 
-Plan blob:
+Design branch/head:
 
-`0020d78f91cd50eac59acb33705453f848e86465`
+`design/native-macos-gate0-execution-20260913@09df2c82e860dbe9f6137471fe98b523b43026c8`
 
-Inactive Goal:
+Design blob:
 
-`docs/goals/issue-17-gate0-real-diagnostic-activation-goal.md`
+`928bbe0895d78e7f9b64f7bad8c1e764be71c279`
 
-Goal blob:
+Approval receipt:
 
-`3664fac54dfb792153fd273e9a7de736ace75db7`
+`docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md`
 
-Corrected prerequisite audit:
+Approval receipt blob:
 
-`docs/audits/2026-09-13-gate0-real-diagnostic-prerequisite-preflight-corrected.md`
+`ebc00b3fea6c5b44fef6d9de92fa575fccb8b1a8`
 
-Blob:
+Key approved direction:
 
-`df2a1a4a1026695fea7ec95002025e8969f7e8bb`
+- native Apple-Silicon macOS is the primary platform;
+- the scientific Gate-0 core remains unchanged;
+- platform-specific execution is separated;
+- Stage A is unsandboxed synthetic/non-protected CPU feasibility only;
+- Stage B later tests a minimal App Sandbox boundary for scored/protected use;
+- Linux/bwrap remains frozen dormant portability evidence;
+- MPS is deferred until CPU feasibility succeeds;
+- historical Linux evidence must never be relabeled as macOS evidence.
 
-Host/model decision record:
+The design explicitly says Python 3.11.9 is preferred, not a scientific requirement; changing that interpreter decision requires a separate explicit design decision rather than ad hoc substitution.
 
-`docs/decisions/2026-09-13-gate0-host-model-resolution.md`
+---
 
-Blob:
+## 4. Frozen SigLIP Acquisition
 
-`148210abbf962c13383eec4a7928a54a1b9069ff`
-
-Model/host research:
-
-`docs/research/gate0/2026-09-13-model-host-research.md`
-
-Research blob:
-
-`5d4fc9847ff1f8ce26ac52551277ba5bc11927d2`
-
-The research selected Google `google/siglip-base-patch16-224` as the preferred Gate-0 semantic model candidate.
-
-### Durable acquisition
-
-Acquisition planning/evidence head:
-
-`planning/superpowers-orchestration-v2@fd72fe2ad4401d64f50457dcb9c6b3ff6a106299`
-
-Acquisition disposition:
-
-`MODEL_ACQUISITION_COMPLETE`
-
-Frozen model identity:
+Frozen candidate:
 
 `google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`
+
+Primary weights:
+
+`model.safetensors`
+
+Measured SHA-256:
+
+`2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`
 
 Acquisition receipt:
 
@@ -123,16 +143,6 @@ Manifest blob:
 
 `f801383f406fae7aa6a9b4916ad16df4bc245f8c`
 
-Primary acquired weights:
-
-`model.safetensors`
-
-Measured SHA-256:
-
-`2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`
-
-The remote manifest records ten files; eight repository files were acquired, `.gitattributes` was excluded as repository metadata, and duplicate `pytorch_model.bin` was deliberately not acquired. Model binaries remain outside Git.
-
 Acquisition license disposition:
 
 `LICENSE_AUDIT_CONDITIONAL`
@@ -141,131 +151,186 @@ Remote-code metadata disposition:
 
 `REMOTE_CODE_NOT_REQUIRED`
 
-Independent acquisition reconciliation:
-
-`docs/audits/2026-09-13-gate0-model-acquisition-reconciliation.md`
+Stage A rechecked all eight acquired repository assets against the frozen manifest and recorded matches. The model was not loaded, executed, repaired, or replaced.
 
 ---
 
-## 4. Current Prerequisites
+## 5. Stage-A Execution Evidence
 
-The former implementation-missing blocker was an authority error and remains removed. Canonical `main` contains the Gate-0 synthetic runtime, CLI, launcher attestation, stages, temporal/extraction logic, schemas, fixtures/tests, verifier, and implementation receipt.
+Implementation branch:
 
-Synthetic implementation/CLI/schema/verifier/temporal surface: `READY`.
+`implementation/macos-stage-a-20260913@5cf695b47ba03f96984ac955950d57c012b9cef6`
 
-### Model artifact identity / provenance
+Implementation branch is remotely durable at that exact SHA.
 
-The model-selection and acquisition-identity prerequisite is substantially narrowed:
+Run ID:
 
-- exact immutable model revision: `READY`;
-- acquired required model/config/processor/tokenizer artifacts: `READY` for acquisition scope;
-- local byte-level model provenance/digests: `READY` for acquisition scope;
-- acquisition-time model-card/publisher license evidence: `LICENSE_AUDIT_CONDITIONAL`;
-- arbitrary repository remote code: not required by metadata audit.
+`run-20260913-macos-stage-a`
 
-This does not establish executable runtime feasibility.
+Terminal feasibility receipt:
 
-### Host / sandbox
+`docs/gate0/macos-stage-a-feasibility-receipt.md`
 
-`BLOCKED_PREREQUISITE`
+Receipt blob:
 
-The observed planning host is macOS/arm64. The frozen real Gate-0 boundary requires an eligible Linux environment with literal `/usr/bin/bwrap`, literal `/usr/bin/python3.11` reporting Python 3.11.9, exact bwrap argv/mount/clearenv/network-deny behavior, child sentinel, and decoder/runtime resolution inside the sandbox.
+`bd90306f92eda54d706847116cb6ec067e0bd69b`
 
-CPU-only Linux x86_64 remains the preferred first-smoke host class in principle. No eligible host has been provisioned or measured.
+Runtime receipt:
 
-### Runtime / dependency closure
+`docs/gate0/macos-stage-a-runtime-receipt.md`
 
-`BLOCKED_PREREQUISITE`
+Runtime receipt blob:
 
-Still unresolved:
+`149ed45e1e251dc4710855a33e525a5e2db8658c`
 
-- exact Python 3.11.9-compatible runtime/package lock;
-- wheel/package hashes and dependency licenses;
-- Transformers/PyTorch/tokenizer/SentencePiece/Pillow/safetensors/native-library closure;
-- runtime installation on the intended Linux host;
-- FFmpeg/ffprobe resolution inside the frozen sandbox;
-- offline/no-egress loading behavior in the real child process;
-- representation dimension observed at runtime;
-- deterministic media-free smoke;
-- RAM/storage/throughput/resource measurements.
+Verification audit:
 
-Overall prerequisite state remains blocked on host + runtime + later smoke, not on model identity/acquisition.
+`docs/audits/2026-09-13-macos-stage-a-verification.md`
+
+Audit blob:
+
+`38f700dc6c9d869be7846051d469ca433d76bff5`
+
+Run ledger:
+
+`docs/agent-runs/run-20260913-macos-stage-a/ledger.md`
+
+Final ledger blob:
+
+`880ca1c075bca7e61d2d05264fd0a3484c891ef4`
+
+### Host/runtime observations
+
+Measured host:
+
+- macOS 26.6.2 / Darwin 25.6.0;
+- native `arm64`.
+
+Observed installed interpreter candidates:
+
+- `/opt/homebrew/bin/python3` → Python 3.14.7 / arm64;
+- `/usr/bin/python3` → Python 3.9.6 / arm64;
+- already-present uv-managed `/Users/yusuf/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/bin/python3.11` was observed but rejected because the Stage-A plan required exactly Python 3.11.9.
+
+Official CPython 3.11.9 universal2 installer:
+
+- package SHA-256: `b6cfdee2571ca56ee895043ca1e7110fb78a878cee3eb0c21accb2de34d24b55`;
+- signature/notarization: recorded as valid;
+- user-home install: non-executable because it retained an absolute load reference to `/Library/Frameworks/Python.framework/Versions/3.11/Python`;
+- system install: required unavailable root authorization.
+
+Therefore:
+
+`BLOCKED_NATIVE_PYTHON_3119`
+
+No Stage-A venv, deterministic dependency lock, binary-wheel closure, `pip check`, real SigLIP load, harness smoke, clean-process repeatability, or final certification candidate was produced.
+
+### FFmpeg/ffprobe
+
+Native tools were established:
+
+- FFmpeg 9.0.1: `/opt/homebrew/bin/ffmpeg`, arm64, SHA-256 `9f5ddd4f8b36eb07b0c5d60ab6ea1e618bedd70bc45feab82b4dc23be1596ad1`;
+- FFprobe 9.0.1: `/opt/homebrew/bin/ffprobe`, arm64, SHA-256 `0ecd5e1affb1466b129b4f65bee261e9ab625c4d4a2e7c3e9089f63d44808605`.
+
+The integrated pure FFmpeg adapter recorded 8 focused tests passing under the historical synthetic environment. Independent review remains `PARKED / NEEDS_WORK` because executable architecture evidence and the native fixture's exact persisted/asserted PTS/time-base oracle/generation argv still need closure in a continuation.
+
+### Historical regression
+
+The Stage-A artifacts consistently record the existing Gate-0 synthetic suite as:
+
+`187 passed`
+
+This is synthetic regression evidence only.
+
+### Verifier evidence conflict
+
+The final run ledger states the two required platform-neutral `verify-gate0.py` commands exited 0, but the committed Stage-A verification audit says those commands were not run because the controller historical environment was unavailable.
+
+Independent reconciliation therefore classifies that verifier-pass assertion as:
+
+`CONTROLLER_RECORDED_WITH_DOCUMENTATION_CONFLICT`
+
+Do not upgrade it to independently verified evidence until a future continuation reruns the commands and persists unambiguous fresh results.
 
 ---
 
-## 5. Immediate Next Action
+## 6. Current Blockers and `NOT_OBSERVED`
 
-Do **not** activate Issue #17.
+Primary active blocker:
 
-Do **not** install the SigLIP runtime on the current macOS planning host as evidence for Gate-0 execution readiness.
+`BLOCKED_NATIVE_PYTHON_3119`
 
-Do **not** provision a Linux host/VM/container yet without a bounded executable plan.
+Still `NOT_OBSERVED` / not established:
 
-The next step is **planning only** for the coupled Linux-host/runtime installation sequence using the now-acquired immutable SigLIP bundle.
+- accepted native Stage-A Python runtime identity;
+- exact dependency lock and wheel hashes/licenses;
+- real SigLIP model/processor execution;
+- observed processor/preprocessing digests from runtime;
+- observed embedding dimension and finite-vector behavior;
+- clean-process repeatability;
+- Stage-A harness receipt pair;
+- actual Stage-A resource measurements;
+- native FFmpeg synthetic fixture's final exact PTS/time-base oracle execution evidence;
+- OS-enforced macOS no-egress/App-Sandbox evidence;
+- real/protected media behavior;
+- scored Gate-0 retrieval outcome;
+- Stage-B feasibility;
+- archive-scale/production behavior.
 
-That planning task must:
-
-1. derive the exact Linux host acceptance target from the frozen `/usr/bin/bwrap` + `/usr/bin/python3.11` 3.11.9 contract;
-2. determine whether the preferred target should be an already-existing Linux x86_64 host, a newly provisioned local VM, or another explicitly local/non-cloud environment;
-3. define the exact runtime/package dependency-resolution and lock procedure for the acquired SigLIP revision without installing it yet;
-4. keep host provisioning and package/runtime installation as separately authorized execution steps;
-5. define how the acquired model bundle will be transferred/mounted into the Linux environment without treating the current macOS staging path as a production policy;
-6. define the later media-free sandbox/model smoke and its pass/fail evidence;
-7. preserve the current Gate-0 contract rather than weakening it for convenience.
-
-Only after that host/runtime plan is independently reconciled should provisioning or installation be authorized.
-
----
-
-## 6. Deferred User Inputs
-
-Before Issue #17 activation the project still requires:
-
-- owner-approved already-local corpus identity/root;
-- discovery and processing authorization/policy, retention, expiry/revocation, and zero-egress boundary;
-- source/session/revision/copy-relation inventory and split feasibility;
-- two independent labelers and adjudicator;
-- frozen 24-positive + 8-plausible-absent evaluation queries;
-- eight separate development queries;
-- later source-native probing of authorized media.
-
-These remain intentionally deferred until host/runtime/model smoke feasibility is established.
+`CERTIFIED_CANDIDATE_SHA = NOT_CREATED`.
 
 ---
 
-## 7. Current Authorization Boundary
+## 7. Immediate Next Action
 
-Current state does not authorize protected-media access, corpus-root crawling, runtime/package/tool installation, host/VM/container provisioning, model execution/smoke, provider/cloud inference, scored Gate-0 execution, Gates 1–3 execution, editing/render/export, production promotion, destructive cleanup, topology expansion, or weakening of the frozen Linux sandbox contract.
+Do **not** resume Stage A yet.
 
-The acquired SigLIP bundle may be treated as a frozen external model asset for later separately authorized host/runtime work. Its existence does not itself authorize installation or execution.
+Do **not** use sudo merely to satisfy the old Python 3.11.9 path.
 
-Issue #17 remains inactive.
+Do **not** silently substitute Python 3.11.15, 3.14.7, or another interpreter.
+
+Do **not** start Stage B.
+
+The next task is a **narrow interpreter-resolution design/research spike only**.
+
+It should determine the smallest defensible Stage-A interpreter decision by comparing:
+
+1. preserving exact Python 3.11.9 through a non-root, attributable user-space managed CPython distribution;
+2. revising Stage A to the already-present native uv-managed CPython 3.11.15 while preserving the Python 3.11 minor series;
+3. another native version only if primary compatibility evidence shows the first two are unsuitable.
+
+The decision must evaluate provenance, licensing, native arm64 identity, compatibility of the bounded Stage-A dependency set, binary-wheel closure expectations, reproducibility/locking, and whether any option changes scientific/evidence semantics.
+
+This next spike is research/design only. No installation, package mutation, model load, Stage-A continuation, Stage B, protected-media access, Issue #17 activation, or Gate promotion should occur until the user explicitly approves the resulting interpreter decision.
 
 ---
 
-## 8. Important `NOT_OBSERVED` Facts
+## 8. Current Authorization Boundary
 
-Still `NOT_OBSERVED` or unestablished:
+The completed Stage-A execution authorization has terminated in `BLOCKED` state.
 
-- eligible Linux bwrap/Python child-boundary execution;
-- actual network-deny behavior on that host;
-- complete Python 3.11.9 dependency closure;
-- model load/processor execution;
-- runtime representation dimension and finite-vector behavior;
-- deterministic media-free smoke;
-- FFmpeg/ffprobe behavior inside the real sandbox;
-- real decoder/PTS behavior on authorized media;
-- real artifact/report closure;
-- indexing/query latency and resource use;
-- real Gate-0 retrieval outcome;
-- archive-scale and production behavior.
+Current repository state does not itself authorize a new interpreter acquisition path, a Python-version relaxation, package/runtime installation, model execution, protected-media access, Stage-B execution, scored Gate-0 execution, Issue #17 activation, Gate promotion, MPS, provider/cloud inference, destructive cleanup, or preservation mutation.
 
-Do not infer these from acquisition, research, or synthetic implementation.
+A subsequent user-approved interpreter decision may authorize a narrowly scoped Stage-A continuation.
 
 ---
 
 ## 9. Fresh-Session Rule
 
-A fresh agent should read, in order: `AGENTS.md`; `docs/INDEX.md`; `docs/project/00_PROJECT_CHARTER.md`; this file; `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`; `docs/project/STATE_MAINTENANCE_PROTOCOL.md`; post-Issue16 reconciliation; Gate-0 preflight authority correction and corrected preflight; host/model decision record and reconciliation; model/host research and research reconciliation; SigLIP acquisition receipt/manifest and acquisition reconciliation; then the frozen Gate-0 contract and prepared Issue #17 plan/Goal when relevant. Verify mutable/current claims against GitHub before acting.
+A fresh repo-capable agent should read, in order:
+
+1. `AGENTS.md`;
+2. `docs/INDEX.md`;
+3. `docs/project/00_PROJECT_CHARTER.md`;
+4. this file;
+5. `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`;
+6. `docs/project/STATE_MAINTENANCE_PROTOCOL.md`;
+7. `docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md` from the approved design branch;
+8. the Stage-A approval, original plan, and audit amendment from `planning/native-macos-gate0-execution-20260913`;
+9. `docs/audits/2026-09-13-post-stage-a-blocked-reconciliation.md`;
+10. the Stage-A receipts/audit/ledger on `implementation/macos-stage-a-20260913`;
+11. frozen acquisition receipt/manifest and preservation manifests when relevant.
+
+Verify mutable/current claims against GitHub before acting.
 
 ChatGPT Project-uploaded files remain bootstrap/orientation copies only.
