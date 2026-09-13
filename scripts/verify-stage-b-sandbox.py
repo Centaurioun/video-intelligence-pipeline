@@ -19,6 +19,7 @@ equality, never by prefix, integer coercion, or field presence:
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import json
 from pathlib import Path
 import sys
@@ -225,6 +226,43 @@ def _hostname_row(receipt: Mapping[str, Any]) -> Mapping[str, Any] | None:
     return row if isinstance(row, Mapping) else None
 
 
+def _declares_usable_wall_clock_pair(receipt: Mapping[str, Any]) -> bool:
+    """Whether the hostname row declares a parseable start/end wall-clock pair.
+
+    Run-specific timestamp *values* legitimately vary between identical
+    signed-app repetitions, but the *presence shape* of the wall-clock bounds is
+    structural: a repetition that declares no usable pair is not the same
+    structural observation as one that does.  ``compare_stage_b_v2_receipts``
+    normalises ``started_at``/``finished_at`` away at every depth, so this
+    presence parity is enforced here before the comparison is accepted.
+    """
+    row = _hostname_row(receipt)
+    if row is None:
+        return False
+    window = row.get("attribution_window")
+    if not isinstance(window, Mapping):
+        return False
+    for field in ("started_at", "finished_at"):
+        value = window.get(field)
+        if not isinstance(value, str) or not value:
+            return False
+        try:
+            datetime.fromisoformat(value)
+        except ValueError:
+            return False
+    return True
+
+
+def _wall_clock_presence_parity(first: Mapping[str, Any],
+                                second: Mapping[str, Any]) -> tuple[bool, str | None]:
+    """Repeatability requires the same structural wall-clock bound presence."""
+    if _declares_usable_wall_clock_pair(first) == _declares_usable_wall_clock_pair(second):
+        return True, None
+    return False, (
+        "network.probes.hostname_resolver_shaped.attribution_window."
+        "wall_clock_presence")
+
+
 def _same_reference(left: Path, right: Path) -> bool:
     """Whether two reference paths denote the same evidence file.
 
@@ -422,6 +460,9 @@ def main(argv: list[str] | None = None) -> int:
                 artifact_path=args.target_safety_artifact, now=args.now)
             if args.repeat_receipt:
                 second = _read(args.repeat_receipt)
+                parity, parity_reason = _wall_clock_presence_parity(first, second)
+                if not parity:
+                    raise ValueError(f"REPEATABILITY_MISMATCH:{parity_reason}")
                 equal, reason = compare_stage_b_v2_receipts(first, second)
                 if not equal:
                     raise ValueError(f"REPEATABILITY_MISMATCH:{reason}")

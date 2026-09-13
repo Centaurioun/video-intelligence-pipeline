@@ -16,6 +16,7 @@ non-empty repeatability fields the spec requires.
 from __future__ import annotations
 
 import copy
+from collections.abc import Mapping
 import dataclasses
 import hashlib
 import json
@@ -589,18 +590,52 @@ def test_phasea_f1_record_outside_the_declared_row_window_is_never_pass(tmp_path
     assert payload["derived"]["c12_pass_eligible"] is False
 
 
-def test_phasea_f1_certifier_case_record_inside_capture_but_outside_row_window(tmp_path):
-    """The exact certifier reproduction: a 12:00:00.9 record against a
-    12:00:00.000000-12:00:00.100000 declared window inside a 12:00:00-12:00:01
-    capture window must not be admitted as the row's attributable denial."""
-    receipt = _receipt(hostname_overrides={"attribution_window": _narrow_attribution_window()})
+# Blocker 1 (independent certifier reproduction): a declared ``attribution_window``
+# that IS bound to the capture window on the monotonic axis and boot identity but
+# declares NO wall-clock pair.  ``RawOsRecord`` carries only a wall-clock
+# ``timestamp``, so such a window is structurally incapable of bounding the
+# admitted record.  The pre-remediation engine fell back to the capture-window
+# selection and reported PASS; it must now fail closed as
+# ``ATTRIBUTION_WINDOW_MISSING`` named at C12 (C13 stays capture-admissible).
+MONOTONIC_ONLY_ATTRIBUTION_WINDOW = {
+    "started_monotonic_ns": STARTED_MONOTONIC_NS,
+    "finished_monotonic_ns": FINISHED_MONOTONIC_NS,
+    "boot_id": BOOT_ID,
+}
+
+
+def test_phasea_blocker1_monotonic_only_row_window_is_attribution_window_missing(tmp_path):
+    """The exact certifier reproduction: capture window 12:00:00-12:00:01,
+    admitted record 12:00:00.9, declared window monotonic-only (no
+    ``started_at``/``finished_at``).
+
+    The record is inside the capture window, so C13 remains SATISFIED; the
+    declared-window falsifier is named at C12 and must surface as the top-level
+    ``failure_code`` rather than being collapsed.
+    """
+    receipt = _receipt(hostname_overrides={
+        "attribution_window": dict(MONOTONIC_ONLY_ATTRIBUTION_WINDOW)})
     capture = _capture(records=[_raw_record(timestamp=OUTSIDE_WINDOW_RECORD)])
     result = _run_cli(_write_case(tmp_path, receipt, capture=capture))
     assert result.returncode == 20, result.stdout
-    assert result.returncode != 0
     payload = _cli_payload(result)
     assert payload["verdict"] != "PASS"
-    assert payload["failure_code"] == "ATTRIBUTION_RECORD_OUTSIDE_WINDOW"
+    assert payload["failure_code"] == "ATTRIBUTION_WINDOW_MISSING"
+    assert payload["derived"]["c12_pass_eligible"] is False
+    assert payload["derived"]["network_authorization_closure"] == "SATISFIED"
+    assert payload["failing_predicate"] == "C12"
+
+
+def test_phasea_blocker1_monotonic_only_row_window_is_named_by_the_engine():
+    """The engine itself names the falsifier at C12, never PASS."""
+    receipt = _receipt(hostname_overrides={
+        "attribution_window": dict(MONOTONIC_ONLY_ATTRIBUTION_WINDOW)})
+    capture = _capture(records=[_raw_record(timestamp=OUTSIDE_WINDOW_RECORD)])
+    result = _engine(receipt, capture=capture)
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["failure_code"] == "ATTRIBUTION_WINDOW_MISSING"
+    assert result["failing_predicate"] == "C12"
+    assert result["derived"]["c12_pass_eligible"] is False
 
 
 def test_phasea_f1_outside_window_is_named_by_the_engine():
@@ -763,5 +798,179 @@ def test_phasea_f3_matching_flag_override_is_still_pass(tmp_path):
     result = _run_cli(path,
                       "--os-evidence-capture", str(tmp_path / "capture.json"),
                       "--target-safety-artifact", str(tmp_path / "target-safety.json"))
+    assert result.returncode == 0, result.stderr
+    assert _cli_payload(result)["verdict"] == "PASS"
+
+
+# ---------------------------------------------------------------------------
+# Blocker 1b / F-B: the row's declared window is read more than once.  A
+# stateful Mapping can return a binding-failing window to the bounding read and
+# a binding-holding window to the envelope read, admitting a record the first
+# declared window cannot explain.  The row window is snapshotted once so one
+# consistent declaration governs the whole C12 derivation.
+# ---------------------------------------------------------------------------
+
+class _StatefulAttributionWindowRow(Mapping):
+    """A hostname row whose ``get("attribution_window")`` changes between reads."""
+
+    def __init__(self, base: dict, first_window: dict, later_window: dict) -> None:
+        self._base = dict(base)
+        self._first = first_window
+        self._later = later_window
+        self._reads = 0
+
+    def __getitem__(self, key):
+        return self._base[key]
+
+    def __iter__(self):
+        return iter(self._base)
+
+    def __len__(self):
+        return len(self._base)
+
+    def get(self, key, default=None):
+        if key == "attribution_window":
+            self._reads += 1
+            return self._first if self._reads == 1 else self._later
+        return self._base.get(key, default)
+
+
+def test_phasea_fb_stateful_row_window_is_not_admitted():
+    """The declared window is disjoint from the capture; a stateful ``get``
+    returns the capture window to the second read.  One snapshot must govern
+    both reads, so the declared disjoint window fails the envelope, not PASS."""
+    declared_disjoint = {
+        "started_monotonic_ns": STARTED_MONOTONIC_NS,
+        "finished_monotonic_ns": FINISHED_MONOTONIC_NS,
+        "started_at": "2020-01-01T00:00:00+00:00",
+        "finished_at": "2020-01-01T00:00:01+00:00",
+        "boot_id": BOOT_ID,
+    }
+    binding_window = {
+        "started_monotonic_ns": STARTED_MONOTONIC_NS,
+        "finished_monotonic_ns": FINISHED_MONOTONIC_NS,
+        "started_at": WINDOW_START, "finished_at": WINDOW_END, "boot_id": BOOT_ID,
+    }
+    receipt = _receipt()
+    base_row = dict(receipt["network"]["probes"][HOSTNAME])
+    base_row["attribution_window"] = declared_disjoint
+    receipt["network"]["probes"][HOSTNAME] = _StatefulAttributionWindowRow(
+        base_row, declared_disjoint, binding_window)
+    result = _engine(receipt)
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["verdict"] != "PASS"
+    assert result["derived"]["c12_pass_eligible"] is False
+    assert result["failure_code"] == "ATTRIBUTION_RECORD_OUTSIDE_WINDOW"
+
+
+# ---------------------------------------------------------------------------
+# Issue 2 / F-C: the embedded worker subreceipt is not cross-checked, so a
+# worker namespace that contradicts the outer hostname row still PASSes.  A5 /
+# spec 7.1 bind the OS evidence -> probe execution -> receipt row chain; a
+# declared worker hostname row must agree with the outer row on every
+# attribution-relevant field.
+# ---------------------------------------------------------------------------
+
+def _mirror_worker_hostname_row(receipt: dict, override: dict | None = None) -> None:
+    """Mirror the (already path-bound) outer row into ``worker_receipt``.
+
+    ``_write_case`` rewrites the outer row's ``os_evidence_ref`` to the on-disk
+    capture name, so the mirror is built after that rewrite; ``override`` then
+    injects the disagreement under test.
+    """
+    outer_row = receipt["network"]["probes"][HOSTNAME]
+    worker_row = copy.deepcopy(outer_row)
+    if override:
+        worker_row.update(override)
+    receipt["worker_receipt"] = {
+        "schema_version": WORKER_SCHEMA_VERSION_V2,
+        "network": {"probes": {HOSTNAME: worker_row}},
+    }
+
+
+@pytest.mark.parametrize("override", [
+    pytest.param({"process_identity": CHILD_PID + 1}, id="process_identity"),
+    pytest.param({"probe_execution_id": f"{RUN_ID}:other"}, id="probe_execution_id"),
+    pytest.param({"attribution_window": dict(MONOTONIC_ONLY_ATTRIBUTION_WINDOW)},
+                 id="attribution_window"),
+    pytest.param({"attempted": False}, id="attempted"),
+    pytest.param({"denied_stage": "TRANSPORT"}, id="denied_stage"),
+    pytest.param({"connected": True}, id="connected"),
+    pytest.param({"transmitted_bytes": 5}, id="transmitted_bytes"),
+    pytest.param({"os_evidence_ref": "evidence/other.ndjson"}, id="os_evidence_ref"),
+])
+def test_phasea_fc_disagreeing_embedded_worker_row_never_passes(tmp_path, override):
+    receipt = _receipt()
+    path = _write_case(tmp_path, receipt)
+    _mirror_worker_hostname_row(receipt, override=override)
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+    result = _run_cli(path)
+    assert result.returncode == 20, result.stdout
+    payload = _cli_payload(result)
+    assert payload["verdict"] != "PASS"
+    assert payload["derived"]["c12_pass_eligible"] is False
+    assert payload["failure_code"] == "ATTRIBUTION_LINKAGE_BROKEN"
+    assert payload["failing_predicate"] == "C12"
+
+
+def test_phasea_fc_disagreeing_worker_row_is_named_by_the_engine():
+    receipt = _receipt()
+    _mirror_worker_hostname_row(receipt, override={"process_identity": CHILD_PID + 1})
+    result = _engine(receipt)
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["failure_code"] == "ATTRIBUTION_LINKAGE_BROKEN"
+    assert result["failing_predicate"] == "C12"
+
+
+def test_phasea_fc_agreeing_embedded_worker_row_is_still_pass(tmp_path):
+    """The matching control: a worker row that mirrors the outer row PASSes."""
+    receipt = _receipt()
+    path = _write_case(tmp_path, receipt)
+    _mirror_worker_hostname_row(receipt)
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+    result = _run_cli(path)
+    assert result.returncode == 0, result.stderr
+    payload = _cli_payload(result)
+    assert payload["verdict"] == "PASS"
+    assert payload["derived"]["c12_pass_eligible"] is True
+
+
+# ---------------------------------------------------------------------------
+# Issue 3 / F-D: repeatability ignores the presence shape of the wall-clock
+# bounds because ``_VARIANT_KEYS`` drops ``started_at``/``finished_at`` at every
+# depth.  Timestamp VALUES may legitimately vary; the presence of a usable
+# wall-clock pair is structural and must be compared.
+# ---------------------------------------------------------------------------
+
+def test_phasea_fd_wall_clock_presence_change_is_a_repeatability_difference(tmp_path):
+    """A wall-clock-bounded receipt and a monotonic-only receipt are not the
+    same structural observation, so ``--repeat-receipt`` must report a
+    repeatability difference rather than sampling them as identical."""
+    first = _receipt()
+    first_path = _write_case(tmp_path, first)
+    second = copy.deepcopy(first)
+    window = second["network"]["probes"][HOSTNAME]["attribution_window"]
+    del window["started_at"]
+    del window["finished_at"]
+    second_path = tmp_path / "repeat.json"
+    second_path.write_text(json.dumps(second), encoding="utf-8")
+    result = _run_cli(first_path, "--repeat-receipt", str(second_path))
+    assert result.returncode == 20, result.stdout
+    assert result.stdout.strip() == ""
+    assert "REPEATABILITY_MISMATCH" in result.stderr
+    assert "wall_clock_presence" in result.stderr
+
+
+def test_phasea_fd_timestamp_value_differences_are_still_repeatable(tmp_path):
+    """The matching control: differing timestamp VALUES remain repeatable."""
+    first = _receipt()
+    first_path = _write_case(tmp_path, first)
+    second = copy.deepcopy(first)
+    window = second["network"]["probes"][HOSTNAME]["attribution_window"]
+    window["started_at"] = "2026-09-13T12:00:00.200000+00:00"
+    window["finished_at"] = "2026-09-13T12:00:00.800000+00:00"
+    second_path = tmp_path / "repeat.json"
+    second_path.write_text(json.dumps(second), encoding="utf-8")
+    result = _run_cli(first_path, "--repeat-receipt", str(second_path))
     assert result.returncode == 0, result.stderr
     assert _cli_payload(result)["verdict"] == "PASS"

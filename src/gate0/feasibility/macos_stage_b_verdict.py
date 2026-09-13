@@ -297,6 +297,86 @@ def _hostname_row(receipt: Any) -> Mapping[str, Any] | None:
     return row if isinstance(row, Mapping) else None
 
 
+def _snapshot_hostname_row(row: Any) -> Mapping[str, Any] | None:
+    """Materialize a hostname row once, so no later read can change under us.
+
+    A caller-supplied ``Mapping`` may be stateful: reading the same key twice
+    can return two different values (Phase-A remediation F-B).  Materializing
+    the row -- and its ``attribution_window`` mapping -- exactly once makes every
+    downstream read observe the same declaration, so a window that fails to
+    bound the admitted record cannot be swapped for one that does.
+    """
+    if not isinstance(row, Mapping):
+        return None
+    snapshot: dict[str, Any] = dict(row)
+    window = snapshot.get("attribution_window")
+    if isinstance(window, Mapping):
+        snapshot["attribution_window"] = dict(window)
+    return snapshot
+
+
+def _worker_hostname_row(receipt: Any) -> Mapping[str, Any] | None:
+    """The hostname row embedded in the worker subreceipt, when declared."""
+    if not isinstance(receipt, Mapping):
+        return None
+    worker = receipt.get("worker_receipt")
+    if not isinstance(worker, Mapping):
+        return None
+    network = worker.get("network")
+    if not isinstance(network, Mapping):
+        return None
+    probes = network.get("probes")
+    if not isinstance(probes, Mapping):
+        return None
+    row = probes.get(HOSTNAME_PROBE_KEY_V2)
+    return row if isinstance(row, Mapping) else None
+
+
+# A5/§7.1: the attribution-relevant fields the embedded worker hostname row must
+# agree on with the outer receipt row.  A worker namespace that contradicts the
+# certification row is a broken linkage chain, not a detail.
+_WORKER_ATTRIBUTION_BINDING_FIELDS: tuple[str, ...] = (
+    "process_identity", "probe_execution_id", "attribution_window",
+    "attempted", "denied_stage", "connected", "transmitted_bytes",
+    "os_evidence_ref",
+)
+
+
+def _normalized_binding_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        try:
+            return {key: _normalized_binding_value(item)
+                    for key, item in sorted(value.items())}
+        except (TypeError, ValueError):
+            return value
+    if isinstance(value, (list, tuple)):
+        return [_normalized_binding_value(item) for item in value]
+    return value
+
+
+def _worker_subreceipt_binds(receipt: Any, outer_row: Mapping[str, Any]) -> bool:
+    """A5/§7.1: a declared worker hostname row must agree with the outer row.
+
+    An absent worker hostname namespace declares no competing attribution row,
+    so it is not a disagreement.  When one is declared, every
+    attribution-relevant field must be present and equal on both rows --
+    presence parity included, so a worker row that omits a field the outer row
+    declares is a disagreement rather than an implicit match.
+    """
+    worker_row = _snapshot_hostname_row(_worker_hostname_row(receipt))
+    if worker_row is None:
+        return True
+    for field in _WORKER_ATTRIBUTION_BINDING_FIELDS:
+        if (field in outer_row) != (field in worker_row):
+            return False
+        if field not in outer_row:
+            continue
+        if (_normalized_binding_value(outer_row[field])
+                != _normalized_binding_value(worker_row[field])):
+            return False
+    return True
+
+
 def _capture_field(capture: Any, name: str) -> Any:
     if isinstance(capture, Mapping):
         return capture.get(name)
@@ -488,6 +568,50 @@ def _capture_from_mapping(capture: Mapping[str, Any],
     )
 
 
+def _row_window_wall_clock_usable(window: Mapping[str, Any]) -> bool:
+    """Whether a declared window carries a parseable wall-clock start/end pair.
+
+    ``RawOsRecord`` carries only a wall-clock ``timestamp``; the monotonic
+    bounds are not used by :func:`select_single_candidate`.  A declared window
+    without a usable wall-clock pair therefore cannot bound the admitted
+    record, no matter how well its monotonic bounds lie inside the capture.
+    """
+    started_at = window.get("started_at")
+    finished_at = window.get("finished_at")
+    if not isinstance(started_at, str) or not started_at:
+        return False
+    if not isinstance(finished_at, str) or not finished_at:
+        return False
+    try:
+        _parse_wall_clock(started_at)
+        _parse_wall_clock(finished_at)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _declares_unusable_bound_row_window(row: Any,
+                                        capture: OsEvidenceCapture) -> bool:
+    """A declared window that IS bound to the capture but cannot bound a record.
+
+    True only when the row declares a mapping ``attribution_window`` whose boot
+    identity and monotonic interval are inside the capture window (so
+    :func:`_window_binding_holds` holds) and which nevertheless lacks a usable
+    wall-clock pair.  Such a window is structurally incapable of explaining the
+    admitted record, so candidate selection must fail closed rather than fall
+    back to the capture window.  A window that is *not* bound to the capture
+    keeps its existing code (``ATTRIBUTION_RECORD_OUTSIDE_WINDOW``).
+    """
+    if not isinstance(row, Mapping):
+        return False
+    window = row.get("attribution_window")
+    if not isinstance(window, Mapping):
+        return False
+    if not _window_binding_holds(window, capture.window):
+        return False
+    return not _row_window_wall_clock_usable(window)
+
+
 def _row_bounded_selection_window(row: Any,
                                   capture: OsEvidenceCapture) -> CaptureWindow | None:
     """The row's declared attribution window, when it is bound to the capture.
@@ -504,7 +628,10 @@ def _row_bounded_selection_window(row: Any,
     itself bound to the capture window (boot mismatch or no containment).  Those
     cases are already named ``ATTRIBUTION_RECORD_OUTSIDE_WINDOW`` by
     :func:`_window_binding_holds` on the envelope / refinement path, so this
-    helper deliberately does not change which code they report.
+    helper deliberately does not change which code they report.  A window that
+    IS bound but carries no usable wall-clock pair is named
+    ``ATTRIBUTION_WINDOW_MISSING`` by :func:`_declares_unusable_bound_row_window`
+    before this helper can fall back to the capture window.
     """
     if not isinstance(row, Mapping):
         return None
@@ -513,15 +640,11 @@ def _row_bounded_selection_window(row: Any,
         return None
     if not _window_binding_holds(window, capture.window):
         return None
-    started_at = window.get("started_at")
-    finished_at = window.get("finished_at")
-    if not isinstance(started_at, str) or not started_at:
-        return None
-    if not isinstance(finished_at, str) or not finished_at:
+    if not _row_window_wall_clock_usable(window):
         return None
     return CaptureWindow(
-        started_at=started_at,
-        finished_at=finished_at,
+        started_at=window.get("started_at"),
+        finished_at=window.get("finished_at"),
         started_monotonic_ns=window.get("started_monotonic_ns"),
         finished_monotonic_ns=window.get("finished_monotonic_ns"),
         boot_id=window.get("boot_id"),
@@ -550,9 +673,19 @@ def _select_candidate(capture: Any, *, row: Any = None,
       intentionally off for the C13 closure component, whose §7.1 item 6
       evidence is the capture-admissible OS denial itself; the row-level
       attribution falsifier is owned and named by C12.
+    * Phase-A generation-2 blocker 1: a declared window that IS bound to the
+      capture window but carries no usable wall-clock pair cannot bound the
+      admitted record (``RawOsRecord`` has only a wall-clock ``timestamp``), so
+      it fails closed with ``ATTRIBUTION_WINDOW_MISSING`` instead of silently
+      falling back to the capture-window selection.  The C13 closure component
+      is unaffected because it never binds by the row window.
     """
     if capture is None:
         return None
+    if isinstance(row, Mapping):
+        # F-B: one materialization of the row governs capture reconstruction,
+        # window bounding and the row-window decision below.
+        row = _snapshot_hostname_row(row)
     if _capture_field(capture, "query_status") != "COMPLETE":
         return None
     if _capture_field(capture, "loss_reported") is not False:
@@ -572,6 +705,18 @@ def _select_candidate(capture: Any, *, row: Any = None,
         capture.records, child_pid=capture.child_pid, window=capture.window)
     if bound_by_row_window:
         row_window = _row_bounded_selection_window(row, capture)
+        if row_window is None and _declares_unusable_bound_row_window(row, capture):
+            # A bound declared window without a usable wall-clock pair cannot
+            # bound a wall-clock-timestamped record.  Fail closed rather than
+            # admitting the capture-window selection.
+            return {
+                "observed_stage": NOT_OBSERVED,
+                "candidate_count": 0,
+                "failure_code": ATTRIBUTION_WINDOW_MISSING,
+                "probe_execution_id": capture.probe_execution_id,
+                "child_pid": capture.child_pid,
+                "window": capture.window,
+            }
         if row_window is not None:
             bounded = select_single_candidate(
                 capture.records, child_pid=capture.child_pid, window=row_window)
@@ -698,12 +843,26 @@ def derive_c12_eligibility(
     row = _hostname_row(receipt)
     if row is None:
         return result
+    # F-B: one snapshot governs the whole C12 derivation, so a stateful row
+    # mapping cannot present one declared window to the bounding read and a
+    # different one to the envelope/refinement read.
+    row = _snapshot_hostname_row(row)
+    if row is None:
+        return result
 
     # A0/A3: only an attempt that actually ran inside its own execution can be
     # admitted.  ``attempted`` is an OBSERVATION primitive, so it is read here
     # rather than inferred from the presence of a capture.
     if row.get("attempted") is not True:
         result["failure_code"] = PROBE_NOT_EXECUTED
+        return result
+
+    # A5/§7.1: the embedded worker subreceipt must declare the same attribution
+    # row.  A worker namespace that contradicts the outer row is a broken
+    # linkage chain -- fail closed at C12, never certify the outer row against
+    # producer evidence that disagrees with it.
+    if not _worker_subreceipt_binds(receipt, row):
+        result["failure_code"] = ATTRIBUTION_LINKAGE_BROKEN
         return result
 
     denied_stage = row.get("denied_stage")
@@ -727,8 +886,15 @@ def derive_c12_eligibility(
     # before the S2 stage-fidelity comparison so the specific falsifier is
     # named rather than being collapsed into STAGE_FIDELITY_VIOLATION when the
     # row declared RESOLVER_SUPPORT but the record falls outside its window.
-    if selection.get("failure_code") == ATTRIBUTION_RECORD_OUTSIDE_WINDOW:
+    selection_code = selection.get("failure_code")
+    if selection_code == ATTRIBUTION_RECORD_OUTSIDE_WINDOW:
         result["failure_code"] = ATTRIBUTION_RECORD_OUTSIDE_WINDOW
+        return result
+    # Blocker 1: a bound but wall-clock-less declared window cannot bound the
+    # admitted record, so it is named here rather than falling through to the
+    # capture-window selection (which would admit the record regardless).
+    if selection_code == ATTRIBUTION_WINDOW_MISSING:
+        result["failure_code"] = ATTRIBUTION_WINDOW_MISSING
         return result
 
     # S2: the declared stage must equal the verifier-observed stage.
@@ -997,8 +1163,19 @@ def _refine_c12_failure(receipt: Any, captures: Mapping[str, Any],
         return STAGE_FIDELITY_VIOLATION
     if code == C12_STAGE_NOT_SATISFYING:
         return C12_STAGE_NOT_SATISFYING
+    # A specific attribution falsifier already named by
+    # ``derive_c12_eligibility`` is preserved rather than being collapsed into
+    # the coarser ``STAGE_NOT_OBSERVED``/re-selection path.
+    # ``ATTRIBUTION_WINDOW_MISSING`` and ``ATTRIBUTION_LINKAGE_BROKEN`` are
+    # named there; the outside-window code is behaviour-preserving but kept
+    # explicit so the top-level code cannot drift.
+    if code in (ATTRIBUTION_WINDOW_MISSING, ATTRIBUTION_RECORD_OUTSIDE_WINDOW,
+                ATTRIBUTION_LINKAGE_BROKEN):
+        return code
 
-    row = _hostname_row(receipt)
+    # F-B: the same single snapshot governs refinement, so the code named here
+    # cannot be derived from a different declared window than eligibility used.
+    row = _snapshot_hostname_row(_hostname_row(receipt))
     if row is None:
         return PROBE_NOT_EXECUTED
     if row.get("attempted") is not True:
