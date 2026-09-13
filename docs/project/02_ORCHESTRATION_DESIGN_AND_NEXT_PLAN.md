@@ -3,7 +3,7 @@
 **Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
 **Update frequency:** only after material orchestration/design changes  
 **Last refreshed:** 2026-09-13  
-**Execution authority:** none created by this document
+**Execution authority:** none created by this document; current explicit user authorization controls
 
 ---
 
@@ -13,15 +13,15 @@ The preferred orchestration remains **Hierarchical Continuous Parallelism** with
 
 Optimize accepted milestone throughput rather than visible agent count. A barrier exists only for a real dependency, shared-contract freeze, resource conflict, canonical-state requirement, or certification boundary.
 
-Superpowers routing remains trigger-based: architecture/interface design → `brainstorming`; approved design → `writing-plans`; isolated implementation → `using-git-worktrees`; independent work → `dispatching-parallel-agents`; coupled execution → `subagent-driven-development` where appropriate; behavior change → `test-driven-development`; unexpected failure → `systematic-debugging`; completion/review → review and verification skills.
+Superpowers routing remains trigger-based: approved design → `writing-plans`; isolated implementation → `using-git-worktrees`; independent work → `dispatching-parallel-agents`; coupled execution → `subagent-driven-development`; behavior change → `test-driven-development`; unexpected failure → `systematic-debugging`; candidate completion/review → review skills; completion claims → `verification-before-completion`.
 
-Current controller topology remains `KEEP_2_CONTROLLERS`; expansion is evidence-dependent, not a quota.
+Repository child-agent policy remains verified `gpt-5.6-luna` with reasoning effort `medium` unless explicitly overridden by the user. Current controller topology remains `KEEP_2_CONTROLLERS`; expansion is evidence-dependent, not a quota.
 
 ---
 
 ## 2. Current Platform Architecture
 
-The approved execution direction is native Apple-Silicon macOS.
+The approved execution direction remains native Apple-Silicon macOS.
 
 Governing design:
 
@@ -33,125 +33,179 @@ Execution profiles:
 Gate-0 scientific core
         |
         +-- macos_native_dev_cpu_v1
-        |      Stage A; synthetic/non-protected; unsandboxed native feasibility
+        |      Stage A; CERTIFIED PASS; synthetic/non-protected native CPU reference
         |
         +-- macos_app_sandbox_v1
-        |      Stage B candidate; NOT_STARTED
+        |      Stage B; NOT_STARTED; authorized bounded feasibility packet
         |
         +-- linux_bwrap_v1
                frozen dormant portability backend
 ```
 
-Scientific invariants remain unchanged: source-native PTS/timebase, no VFR `seconds × nominal FPS` frame identity, frozen model/runtime/config identity before scoring, deterministic ranking/repeatability, provenance/evidence discipline, and no cloud/provider fallback.
+Scientific invariants remain unchanged: source-native PTS/timebase, no VFR `seconds × nominal FPS` frame identity, frozen model/runtime/config identity before scoring, deterministic ranking/repeatability, provenance/evidence discipline, and no provider/cloud fallback.
 
 Linux/bwrap preservation remains untouched.
 
 ---
 
-## 3. Stage-A Python 3.14 Continuation
+## 3. Stage-A Certified PASS
 
-Planning authority:
-
-`planning/native-macos-gate0-execution-20260913@046b835b1ec538047433fc6cd6d93fe0c4105f95`
-
-Continuation closeout:
-
-`implementation/macos-stage-a-py314-continuation-20260913@62ef071584dc65d08b6b54fe12a249689acae77d`
-
-Controller disposition:
-
-`STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_PASS`
-
-Independent reconciliation verifies the substantive technical feasibility evidence: CPython 3.14.7/native arm64 runtime identity, complete binary-only hash-pinned dependency closure, frozen local SigLIP CPU execution, Transformers 5.17.0 pooled-output integration, deterministic 768-dimensional image/text representations across clean processes, native FFmpeg/ffprobe PTS/time-base evidence, resource observations, historical regression, and fresh verifier checks.
-
-Independent current state is nevertheless:
-
-`STAGE_A_TECHNICAL_PASS_EVIDENCE_ESTABLISHED_CERTIFICATION_LINEAGE_CLOSURE_REQUIRED`
-
-Reason: controller-reported `CERTIFIED_CANDIDATE_SHA = ddc60fd146a6a7230f408d5d79ba209dcd21076f`, but substantive remediation commit `8bbb1288ce2670bb2ad757f5e3e7d9b96b295428` subsequently changed the Stage-A harness to capture the resource/preprocessing evidence requested by certification. Per the project state protocol, certification must bind the exact post-remediation substantive SHA.
-
-Detailed reconciliation:
-
-`docs/audits/2026-09-13-post-stage-a-py314-pass-reconciliation.md`
-
----
-
-## 4. Immediate Sequencing
-
-The current dependency chain is:
-
-`Stage-A technical feasibility evidence established`
-→ `exact post-remediation certification closure on 8bbb1288...`
-→ `independent reconciliation of certification closure`
-→ `Stage-B minimal App Sandbox feasibility planning`
-→ `separate Stage-B user authorization/execution`
-→ `independent Stage-B reconciliation`
-→ `later scored/protected Gate-0 activation decision`
-
-The next action is deliberately narrow. It is **not** another implementation generation and is **not** Stage B.
-
-Freeze:
+Exact substantive certified candidate:
 
 `8bbb1288ce2670bb2ad757f5e3e7d9b96b295428`
 
-as the candidate for one fresh post-remediation certification closure. Run/persist the three certification scopes and required verification against exactly that SHA. If all pass, create only documentation/memo closeout commits after it and bind the certified-candidate field to `8bbb1288...`.
+Certification branch / closeout:
 
-If certification finds a substantive problem, return `NEEDS_WORK` and stop rather than widening the closure task.
+`certification/macos-stage-a-py314-post-remediation-20260913@95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`
 
----
+Independent current state:
 
-## 5. Stage-B Boundary
+`STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_CERTIFIED_PASS`
 
-Stage B remains `NOT_STARTED`.
+All three post-remediation certifiers reviewed exactly the substantive candidate and returned `PASS`. Candidate-to-certification-closeout changes are documentation/certification evidence only.
 
-After exact Stage-A certification closure is independently verified, the next project activity should be **planning only** for `macos_app_sandbox_v1`.
+`REMOTE_DURABILITY = PASS`
 
-The approved Stage-B objective remains a minimal signed App-Sandboxed runner/helper, not a GUI product. Synthetic/non-protected feasibility must demonstrate the real Python/PyTorch/Transformers/FFmpeg child stack under inherited sandbox constraints, declared filesystem permissions, sanitized environment, no network client/server entitlement, active network-denial evidence, signing/entitlement identity, and deterministic lifecycle/attestation behavior.
+Detailed reconciliation:
 
-If App Sandbox cannot preserve the required boundary without disproportionate complexity, return to architecture review. Do not silently weaken security semantics.
+`docs/audits/2026-09-13-post-stage-a-certification-pass-reconciliation.md`
 
-No Stage-B implementation/execution is authorized by this sequencing document.
-
----
-
-## 6. Integration / Closeout Rules
-
-Always distinguish:
-
-- `CERTIFIED_CANDIDATE_SHA` — exact substantive SHA on which certification ran;
-- `CLOSEOUT_HEAD_SHA` — later documentation/bookkeeping head;
-- `REMOTE_DURABILITY` — externally observed remote state.
-
-Production code changed after a candidate cannot inherit that candidate's certification label without recertification. A documentation commit after certification likewise must not be described as the substantive candidate.
-
-Candidate-writing lanes require verification/disposition before integration. Review findings must be evaluated before application. Use bounded remediation and bounded recertification rather than endless loops.
+This does not change Gate-0 scientific maturity beyond `M3_SYNTHETIC_READY` and does not constitute retrieval-quality evidence, Issue #17 execution, Gate promotion, or protected/scored processing.
 
 ---
 
-## 7. Current Authorization Boundary
+## 4. Stage-B Implementation Shape
 
-Issue #17 remains inactive.
+The approved Stage-B objective is a minimal **signed App-Sandboxed macOS runner**, not a GUI product.
 
-Current state does not authorize Stage-B implementation/execution, App-Sandbox signing/build execution, protected/archive-media access, held-out/scored Gate-0, Gate promotion, MPS, provider/cloud inference, alternate model/revision acquisition, destructive cleanup, or preservation mutation.
+The preferred minimal implementation shape for the feasibility packet is:
 
-The only immediate repository execution target is the narrow Stage-A certification-lineage closure described above.
+1. a Foundation-only Swift executable built with SwiftPM;
+2. staged into a deterministic minimal `.app` bundle for actual App Sandbox entitlement enforcement;
+3. locally code-signed with an observed stable Apple Development identity when available;
+4. launched as the sandbox parent;
+5. uses Foundation `Process` to launch the frozen Stage-A CPython 3.14.7 worker and FFmpeg/ffprobe as child processes, relying on measured inherited App Sandbox behavior;
+6. versioned macOS-specific attestation/receipt evidence, separate from preserved Linux/bwrap schemas;
+7. synthetic-only filesystem and active no-egress sentinel tests.
 
-For exact SHAs, evidence, blockers, and `NOT_OBSERVED` state, read `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` first.
+No AppKit/SwiftUI interface is required. No XPC privilege separation is required for this feasibility packet because the design specifically tests inherited same-sandbox child execution rather than a helper with a different privilege profile.
+
+A full Xcode project is not the default because the repository currently has no Xcode/SwiftPM product and Stage B needs only a tiny Foundation process wrapper. SwiftPM plus deterministic bundle staging minimizes new project metadata while still producing a real signed `.app` bundle whose entitlements can be inspected and enforced.
+
+Signing preflight must discover actual code-signing identities. Prefer an existing Apple Development identity because it provides a stable designated requirement across local rebuilds. Ad-hoc signing may be used only as an explicitly recorded exploratory preflight; it cannot by itself satisfy the final stable-signing-identity PASS criterion.
 
 ---
 
-## 8. Preserved History
+## 5. Stage-B Filesystem Strategy
 
-Detailed historical orchestration planning remains on `planning/superpowers-orchestration-v2`.
+The frozen Stage-A interpreter, venv, model bundle, FFmpeg/ffprobe, repository source, synthetic fixture, and output roots currently live outside the future app container.
 
-Native-macOS design/planning remains on:
+The feasibility packet must first test the exact certified external paths rather than silently vendor, copy, re-download, mutate, or substitute them.
 
-- `design/native-macos-gate0-execution-20260913`;
-- `planning/native-macos-gate0-execution-20260913`.
+For the bounded automated feasibility spike, the plan may generate narrowly scoped App Sandbox temporary absolute-path file exceptions for the exact measured read-only runtime/model/source/tool roots and exact run-scoped writable output root. This mechanism is feasibility evidence only and must be recorded in the entitlement attestation. It is not production authorization and must not be broadened to whole user/home or Homebrew roots when a narrower measured dependency closure is available.
 
-Preservation refs remain:
+Security-scoped bookmarks remain relevant to a later production-quality file-acquisition design, but they do not solve arbitrary external executable launching by themselves. If the real frozen Python/FFmpeg stack cannot run under the narrow declared policy, Stage B returns `NEEDS_WORK` or `BLOCKED`; it must not silently bundle a replacement runtime or weaken filesystem policy.
 
-- `archive/linux-bwrap-pre-macos-pivot-20260913`;
-- `archive/macos-native-pivot-base-20260913`.
+---
 
-Do not rewrite historical blocked Stage-A evidence, rejected alternatives, or dormant Linux evidence merely because later native-macOS evidence supersedes an earlier implementation decision.
+## 6. Stage-B Network and Lifecycle Evidence
+
+The Stage-B app must carry `com.apple.security.app-sandbox = true` and omit both network client and network server entitlements.
+
+The sandboxed Python child must actively attempt harmless synthetic probes for:
+
+- remote TCP;
+- loopback/same-machine TCP;
+- DNS/UDP;
+- proxy-shaped destinations;
+- provider-shaped destinations.
+
+The controller must distinguish an OS-boundary denial such as `EPERM` / `Operation not permitted` from ordinary refusal, DNS failure, timeout, or unreachable routing. Denied probes must record zero successful application payload transmission. Loopback validation should use an external host-side sentinel listener so zero received application bytes can be measured independently.
+
+Child lifecycle is a runner-owned property on macOS: the Swift parent must explicitly bound/terminate owned child processes on cancellation or termination and tests must prove no Stage-B-owned child remains. Do not claim Linux `PDEATHSIG` semantics or equivalent kernel behavior when only explicit parent lifecycle management was measured.
+
+---
+
+## 7. Stage-B Sequencing
+
+The dependency chain is now:
+
+`Stage-A exact certification PASS`
+→ `persist Stage-B implementation plan`
+→ `Stage-B shared contract / build-signing preflight`
+→ `freeze minimal macOS Stage-B contract`
+→ `parallel independent implementation lanes`
+→ `controller integration + deterministic/static checks`
+→ `synthetic sandbox execution evidence`
+→ `parallel three-lane certification from one frozen candidate`
+→ `Stage-B terminal closeout`
+→ `independent reconciliation`
+→ `later protected/scored Gate-0 decision`
+
+The Stage-B implementation branch must be created from:
+
+`certification/macos-stage-a-py314-post-remediation-20260913@95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`
+
+not from canonical `main`, because `main` is the global state/handoff surface and is not assumed to contain the certified Stage-A production lineage.
+
+The certified Stage-A scientific/runtime dependency remains anchored at:
+
+`8bbb1288ce2670bb2ad757f5e3e7d9b96b295428`.
+
+---
+
+## 8. Stage-B PASS Boundary
+
+Stage B cannot PASS unless measured evidence establishes all of the following on the real signed sandbox artifact and inherited children:
+
+- actual App Sandbox identity;
+- expected signing and entitlement identity;
+- child inheritance for Python and FFmpeg/ffprobe;
+- frozen Stage-A runtime/model/tool identities unchanged;
+- CPU-only Python/PyTorch/Transformers/SigLIP smoke succeeds;
+- FFmpeg/ffprobe smoke succeeds with source-native PTS/time-base evidence;
+- declared source/model/runtime paths behave read-only;
+- declared output path behaves writable;
+- unauthorized filesystem access is denied;
+- remote TCP is denied by the sandbox boundary;
+- required loopback TCP is denied by the sandbox boundary;
+- DNS/UDP is denied by the sandbox boundary;
+- proxy/provider-shaped attempts are denied;
+- denied probes show zero successful application payload transmission;
+- no provider/model fallback occurs;
+- child lifecycle is deterministic and bounded;
+- repeatability/attestation evidence is produced;
+- verifier and three independent certifiers pass;
+- no protected/archive media was used.
+
+Failure to establish a required property is `NEEDS_WORK` or `BLOCKED`, never silent contract relaxation.
+
+---
+
+## 9. Stage-B Terminal Dispositions
+
+Exactly one terminal disposition is allowed:
+
+- `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_PASS`
+- `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK`
+- `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_BLOCKED`
+
+On PASS distinguish:
+
+- `CERTIFIED_CANDIDATE_SHA`;
+- `CLOSEOUT_HEAD_SHA`;
+- `REMOTE_DURABILITY`.
+
+After Stage-B terminal closeout, stop. Do not begin protected/archive execution, held-out/scored Gate-0, Issue #17, MPS, or Gate promotion.
+
+---
+
+## 10. Current Authorization Boundary
+
+The user explicitly authorized the bounded Stage-B synthetic feasibility implementation/execution necessary to implement the approved design after the implementation plan is persisted.
+
+Authorized: isolated branches/worktrees, minimal native runner/helper, bundle/build metadata, local compilation/signing, App Sandbox entitlements, synthetic fixtures, frozen Stage-A CPU runtime/model/tool invocation, harmless network-denial sentinels, filesystem probes, receipts/audits, normal non-force pushes.
+
+Prohibited: protected/archive media; held-out/scored Gate-0; Issue #17 activation; Gate promotion; MPS/CUDA; provider/cloud inference; model download/change; Stage-C/production; Linux preservation mutation; Network Extension/system filtering; destructive cleanup; force push; hard reset; `git clean`; reflog destruction.
+
+For exact SHAs, evidence, and `NOT_OBSERVED` state, read `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` first.
