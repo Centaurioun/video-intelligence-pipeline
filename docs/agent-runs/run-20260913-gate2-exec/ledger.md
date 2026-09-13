@@ -165,3 +165,78 @@ at `CERTIFIED_CANDIDATE_SHA` stale without an authorised second cycle to re-cert
 
 Maturity is unaffected: every one of the 17 `M2`/`M3` criteria derives true, and none of the above
 loosens a criterion or makes a false statement true.
+
+---
+
+# 14. POST-TERMINAL RECONCILIATION (appended; earlier sections are historical and unaltered)
+
+This section is **appended** after the terminal report. Nothing above it has been rewritten, and no
+historical TDD, review or verification evidence was altered.
+
+## 14.1 Trigger
+
+Independent ChatGPT reconciliation of the terminal report found that the substantive M3 receipt and
+verification evidence supported the reported conclusion, but that Gate-local durable state was
+**stale**: `docs/gates/gate2/COORDINATOR_STATE.md` at head `ffe06da2…` still said maturity
+`M1_CONTRACTED`, implementation authorization `NOT GRANTED`, and that `G2-WP3` execution awaited
+initial owner approval. That was no longer true after the authorised execution run completed.
+
+## 14.2 Reconciled facts
+
+| Field | Value |
+| --- | --- |
+| `CERTIFIED_CANDIDATE_SHA` | `88bff2e1be00bf3717a48c00a3529cabce3d16b5` |
+| Pre-reconciliation terminal head | `ffe06da2cc1b26ea9f77125b108ed88312d352f4` |
+| `STATE_RECONCILIATION_COMMIT_SHA` | recorded in the terminal report for this reconciliation; a commit cannot cite its own identity |
+| Final technical maturity | `M3_SYNTHETIC_READY` |
+| Reliability/scale deficit | `NOT_OBSERVED` |
+| Mechanism justified | `NONE` |
+| `M4` | `NOT AUTHORIZED / NOT READY` |
+| Terminal Goal state | `GOAL_PARKED_UPSTREAM_DEPENDENCY` |
+| Implementation authorization | executed and **exhausted** at the certified `M3` frontier; authorizes no further implementation |
+
+## 14.3 Historical `CONTROLLER_TERMINAL_SHA` fields
+
+The `CONTROLLER_TERMINAL_SHA` values recorded in §2 and §12 (`2f6cce8a…` and `594bc88…`) became
+**historical** as further documentation-only commits were appended after them. That is expected
+behaviour of a branch head, not an error: each was accurate for the head at the moment it was
+recorded. The identity that matters for evidence is `CERTIFIED_CANDIDATE_SHA`, which is unchanged and
+still the revision the receipts cite. This reconciliation commit itself becomes the new terminal head
+and will in turn become historical if further documentation commits are appended.
+
+## 14.4 Verification re-confirmed during reconciliation
+
+Re-run at the start of this reconciliation against the certified candidate: **233 tests OK**;
+`scripts/verify-gate2.sh` exit `0`; `M2` evidence 9/9 true; `M3` evidence 8/8 true; the `M4` request
+refused with exit `2`; nine mechanism rows with `adoption` false and `reliability_deficit_observed`
+false in the derived report; and the three commits after the certified candidate are
+documentation-only.
+
+## 14.5 BR-1 verification-transcript nuance (preserved, not hidden)
+
+`evidence/final-verification.txt` check 11 contains a real, recorded `JSONDecodeError`. Its first
+ad-hoc display pipeline piped the harness `run` wrapper's echoed command line into `json.load`, so the
+non-JSON echo line broke the parse. Checks 9 and 10 had the identical wrapper defect; those were fixed
+and the whole script re-run, while check 11's display pipeline was left as it stood and the check
+passed on its substantive limbs.
+
+Consequences, recorded rather than hidden:
+
+- the `JSONDecodeError` is **not** an `M3` blocker and the historical transcript is **not** rewritten;
+- it is **not** claimed that every diagnostic subcommand was clean;
+- in the same check the targeted test
+  `tests.gate2.integration.test_runner.TestBranchReachability.test_clean_negative_BR1_is_reachable`
+  ran and passed, and the independently derived `M3-2` evidence key (`clean_negative_exercised`)
+  records `True`, because `gate2.runner.run_synthetic_protocol` returns `BR-1`
+  `NO_DEFICIT_OBSERVED` for a real synthetic run;
+- `BR-1` is therefore supported by a passing targeted test plus derived evidence, **not** by the
+  failed ad-hoc display pipeline. Anyone re-deriving the claim should read the `M3-2` evidence key and
+  re-run the targeted test rather than parsing the echoed transcript line.
+
+## 14.6 Queued hardening is unchanged and unexecuted
+
+The `C-1` … `C-10` items in §13 remain `QUEUED_NON_BLOCKING_HARDENING`. None was implemented in this
+reconciliation run, and no implementation, test, schema, config or script file was modified. The
+independent final re-review classified them as non-blocking; acting on them now would stale the
+certification of `CERTIFIED_CANDIDATE_SHA` and require a newly authorised recertification cycle, which
+does not exist.
