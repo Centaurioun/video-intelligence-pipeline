@@ -3,11 +3,11 @@
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/Codex sessions  
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-13  
-**Canonical anchor before this reconciliation refresh:** `main@805e1e555185c3bde97e7a2cfe2b8efd31718465`  
+**Canonical anchor before this reconciliation refresh:** `main@35992559047f019da63e31a4e85a13e5c7b0358d`  
 **Approved native-macOS design:** `design/native-macos-gate0-execution-20260913@09df2c82e860dbe9f6137471fe98b523b43026c8`  
-**Final Stage-A planning head:** `planning/native-macos-gate0-execution-20260913@78c6b5ab8533b7f7ede2194f1a6077c2984e064a`  
-**Latest Stage-A implementation evidence:** `implementation/macos-stage-a-20260913@5cf695b47ba03f96984ac955950d57c012b9cef6`  
-**Latest reconciliation:** `docs/audits/2026-09-13-post-stage-a-blocked-reconciliation.md`  
+**Current Stage-A planning authority:** `planning/native-macos-gate0-execution-20260913@046b835b1ec538047433fc6cd6d93fe0c4105f95`  
+**Latest Stage-A continuation evidence:** `implementation/macos-stage-a-py314-continuation-20260913@62ef071584dc65d08b6b54fe12a249689acae77d`  
+**Latest reconciliation:** `docs/audits/2026-09-13-post-stage-a-py314-pass-reconciliation.md`  
 **Technical authority:** explicit current user authorization and verified governing repository evidence override this summary.
 
 ---
@@ -34,23 +34,23 @@ Linux/bwrap status:
 
 `FROZEN_DORMANT_BACKEND`
 
-Latest Stage-A terminal disposition:
+Latest controller Stage-A terminal disposition:
 
-`STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_BLOCKED`
+`STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_PASS`
 
-Primary blocker:
+Independent reconciliation state:
 
-`BLOCKED_NATIVE_PYTHON_3119`
-
-Prepared real Gate-0 Goal / Issue #17:
-
-`INACTIVE`
+`STAGE_A_TECHNICAL_PASS_EVIDENCE_ESTABLISHED_CERTIFICATION_LINEAGE_CLOSURE_REQUIRED`
 
 Stage B:
 
 `NOT_STARTED`
 
-No Gate promotion occurred. Stage-A BLOCKED is an environmental/runtime-plan result, not negative retrieval evidence.
+Prepared real Gate-0 Goal / Issue #17:
+
+`INACTIVE`
+
+No Gate promotion has occurred. The remaining Stage-A issue is certification-lineage closure, not a runtime/scientific feasibility blocker.
 
 ---
 
@@ -72,252 +72,197 @@ Native-macOS pre-pivot recovery baseline:
 
 `archive/macos-native-pivot-base-20260913@755f5b2776921d02332fce55b2c1562dce982969`
 
-These preservation lines remain governance-frozen and must not be rewritten, rebased, force-moved, repurposed, or merged into without explicit authorization.
-
----
-
-## 3. Approved Native-macOS Design
-
-Approved design:
-
-`docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md`
-
-Design branch/head:
-
-`design/native-macos-gate0-execution-20260913@09df2c82e860dbe9f6137471fe98b523b43026c8`
-
-Design blob:
-
-`928bbe0895d78e7f9b64f7bad8c1e764be71c279`
-
-Approval receipt:
-
-`docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md`
-
-Approval receipt blob:
-
-`ebc00b3fea6c5b44fef6d9de92fa575fccb8b1a8`
-
-Key approved direction:
-
-- native Apple-Silicon macOS is the primary platform;
-- the scientific Gate-0 core remains unchanged;
-- platform-specific execution is separated;
-- Stage A is unsandboxed synthetic/non-protected CPU feasibility only;
-- Stage B later tests a minimal App Sandbox boundary for scored/protected use;
-- Linux/bwrap remains frozen dormant portability evidence;
-- MPS is deferred until CPU feasibility succeeds;
-- historical Linux evidence must never be relabeled as macOS evidence.
-
-The design explicitly says Python 3.11.9 is preferred, not a scientific requirement; changing that interpreter decision requires a separate explicit design decision rather than ad hoc substitution.
-
----
-
-## 4. Frozen SigLIP Acquisition
-
-Frozen candidate:
-
-`google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`
-
-Primary weights:
-
-`model.safetensors`
-
-Measured SHA-256:
-
-`2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`
-
-Acquisition receipt:
-
-`docs/model-acquisition/gate0/siglip-base-patch16-224/acquisition-receipt.md`
-
-Receipt blob:
-
-`61723f17a96227a886fe6b5bfe42f1be0c9bf279`
-
-Artifact manifest:
-
-`docs/model-acquisition/gate0/siglip-base-patch16-224/artifact-manifest.json`
-
-Manifest blob:
-
-`f801383f406fae7aa6a9b4916ad16df4bc245f8c`
-
-Acquisition license disposition:
-
-`LICENSE_AUDIT_CONDITIONAL`
-
-Remote-code metadata disposition:
-
-`REMOTE_CODE_NOT_REQUIRED`
-
-Stage A rechecked all eight acquired repository assets against the frozen manifest and recorded matches. The model was not loaded, executed, repaired, or replaced.
-
----
-
-## 5. Stage-A Execution Evidence
-
-Implementation branch:
+Historical first Stage-A blocked attempt:
 
 `implementation/macos-stage-a-20260913@5cf695b47ba03f96984ac955950d57c012b9cef6`
 
-Implementation branch is remotely durable at that exact SHA.
+Its disposition remains historically true:
+
+`STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_BLOCKED / BLOCKED_NATIVE_PYTHON_3119`
+
+The later continuation does not rewrite that event.
+
+---
+
+## 3. Approved Native-macOS Runtime Amendment
+
+Approved design branch/head:
+
+`design/native-macos-gate0-execution-20260913@09df2c82e860dbe9f6137471fe98b523b43026c8`
+
+Stage-A Python 3.14 planning authority:
+
+`planning/native-macos-gate0-execution-20260913@046b835b1ec538047433fc6cd6d93fe0c4105f95`
+
+Runtime amendment:
+
+`docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md`
+
+Runtime amendment blob:
+
+`5e60d34573df4def3b1603c9c3bcbee5737a34d8`
+
+Continuation-plan amendment:
+
+`docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md`
+
+Plan amendment blob:
+
+`1c5a8444629740f57a9c002710582c6ec564cb0e`
+
+The exact CPython 3.11.9 constraint was retired for Stage A after a separate diagnostic established that it was an over-specific acquisition constraint, not a scientific Gate-0 requirement. The frozen Stage-A continuation runtime is CPython 3.14.7/native arm64 from the existing Homebrew `python@3.14` lineage.
+
+---
+
+## 4. Independently Verified Stage-A Technical Evidence
+
+Continuation branch:
+
+`implementation/macos-stage-a-py314-continuation-20260913@62ef071584dc65d08b6b54fe12a249689acae77d`
 
 Run ID:
 
-`run-20260913-macos-stage-a`
+`run-20260913-macos-stage-a-py314-continuation`
 
-Terminal feasibility receipt:
+Verified closeout artifact blobs:
 
-`docs/gate0/macos-stage-a-feasibility-receipt.md`
+- runtime receipt: `74a837a2aa70b1d563681157c327800057a83893`
+- feasibility receipt: `5a678528bbf5fcf38be3e94e29895e22f9116672`
+- verification audit: `6661f3dd94c0c10fb43180bc412c6389e622998c`
+- run ledger: `5046d5656513cd19d6b01364694aa3ab633f1273`
 
-Receipt blob:
+### Runtime / lock
 
-`bd90306f92eda54d706847116cb6ec067e0bd69b`
+Verified continuation evidence records:
 
-Runtime receipt:
+- requested interpreter `/opt/homebrew/bin/python3`;
+- resolved interpreter `/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/bin/python3.14`;
+- CPython `3.14.7`, native `arm64`, `macosx-26.0-arm64`;
+- resolved executable SHA-256 `87d4df53fd91304be5bac391fb204643c36b7df2023c04a0953bcbc7d4fdf634`;
+- Homebrew `python@3.14 3.14.7` provenance;
+- complete 41-distribution binary-only hash-pinned lock, digest `d20752c0a55fa9552303bce6372fdb2172934bd95ec21e26463af997d77adfbc`;
+- `protobuf==7.36.1`, wheel SHA-256 `3cf2ee25d006cee57294a1196ea43b37feb78e0dcd1e8af5c1aeddb777655aca`;
+- clean `pip check`.
 
-`docs/gate0/macos-stage-a-runtime-receipt.md`
+### Frozen SigLIP / representations
 
-Runtime receipt blob:
+Frozen model remains:
 
-`149ed45e1e251dc4710855a33e525a5e2db8658c`
+`google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`
 
-Verification audit:
+Primary weights SHA-256:
 
-`docs/audits/2026-09-13-macos-stage-a-verification.md`
+`2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`
 
-Audit blob:
+The continuation records all eight frozen bundle assets verified and unchanged, local/offline CPU-only loading, `transformers==5.17.0`, explicit `.pooler_output` extraction, and finite non-zero image/text vectors of dimension 768.
 
-`38f700dc6c9d869be7846051d469ca433d76bff5`
+Authoritative vector digests:
 
-Run ledger:
+- image: `ebc1b4bcd02b11a163de4d27febfd5f3d031eea39cbb6f9f40ccac694e1dd6ae`
+- text: `d7f2f70b6c6b4121c70eb2fe1e5b9cf9a13eacaeec92549f18e648114a10717e`
 
-`docs/agent-runs/run-20260913-macos-stage-a/ledger.md`
+Two clean-process receipts compare equal.
 
-Final ledger blob:
+### Native temporal/tool evidence
 
-`880ca1c075bca7e61d2d05264fd0a3484c891ef4`
+FFmpeg/ffprobe 9.0.1 were measured as arm64 with digests:
 
-### Host/runtime observations
+- FFmpeg: `9f5ddd4f8b36eb07b0c5d60ab6ea1e618bedd70bc45feab82b4dc23be1596ad1`
+- FFprobe: `0ecd5e1affb1466b129b4f65bee261e9ab625c4d4a2e7c3e9089f63d44808605`
 
-Measured host:
+Synthetic source-native oracle:
 
-- macOS 26.6.2 / Darwin 25.6.0;
-- native `arm64`.
+- stream index `0`;
+- time base `1/1000`;
+- PTS `[0, 200, 400, 600]`.
 
-Observed installed interpreter candidates:
+No nominal-FPS frame identity is used.
 
-- `/opt/homebrew/bin/python3` → Python 3.14.7 / arm64;
-- `/usr/bin/python3` → Python 3.9.6 / arm64;
-- already-present uv-managed `/Users/yusuf/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/bin/python3.11` was observed but rejected because the Stage-A plan required exactly Python 3.11.9.
+### Verification / resources
 
-Official CPython 3.11.9 universal2 installer:
+The committed continuation audit records:
 
-- package SHA-256: `b6cfdee2571ca56ee895043ca1e7110fb78a878cee3eb0c21accb2de34d24b55`;
-- signature/notarization: recorded as valid;
-- user-home install: non-executable because it retained an absolute load reference to `/Library/Frameworks/Python.framework/Versions/3.11/Python`;
-- system install: required unavailable root authorization.
+- focused continuation tests: `188 passed`;
+- preserved historical Gate-0 baseline: `202 passed`;
+- both required platform-neutral verifier commands: exit `0`;
+- `git diff --check`: PASS;
+- tracked-secret scan: PASS;
+- wall/resource observations including process/child `ru_maxrss`, `hw.memsize`, `vm_stat`, and `vm.swapusage`;
+- simultaneous combined peak: `NOT_OBSERVED`.
 
-Therefore:
-
-`BLOCKED_NATIVE_PYTHON_3119`
-
-No Stage-A venv, deterministic dependency lock, binary-wheel closure, `pip check`, real SigLIP load, harness smoke, clean-process repeatability, or final certification candidate was produced.
-
-### FFmpeg/ffprobe
-
-Native tools were established:
-
-- FFmpeg 9.0.1: `/opt/homebrew/bin/ffmpeg`, arm64, SHA-256 `9f5ddd4f8b36eb07b0c5d60ab6ea1e618bedd70bc45feab82b4dc23be1596ad1`;
-- FFprobe 9.0.1: `/opt/homebrew/bin/ffprobe`, arm64, SHA-256 `0ecd5e1affb1466b129b4f65bee261e9ab625c4d4a2e7c3e9089f63d44808605`.
-
-The integrated pure FFmpeg adapter recorded 8 focused tests passing under the historical synthetic environment. Independent review remains `PARKED / NEEDS_WORK` because executable architecture evidence and the native fixture's exact persisted/asserted PTS/time-base oracle/generation argv still need closure in a continuation.
-
-### Historical regression
-
-The Stage-A artifacts consistently record the existing Gate-0 synthetic suite as:
-
-`187 passed`
-
-This is synthetic regression evidence only.
-
-### Verifier evidence conflict
-
-The final run ledger states the two required platform-neutral `verify-gate0.py` commands exited 0, but the committed Stage-A verification audit says those commands were not run because the controller historical environment was unavailable.
-
-Independent reconciliation therefore classifies that verifier-pass assertion as:
-
-`CONTROLLER_RECORDED_WITH_DOCUMENTATION_CONFLICT`
-
-Do not upgrade it to independently verified evidence until a future continuation reruns the commands and persists unambiguous fresh results.
+The verifier-document conflict from the first blocked attempt is resolved by the fresh continuation evidence.
 
 ---
 
-## 6. Current Blockers and `NOT_OBSERVED`
+## 5. Certification-Lineage Closure Still Required
 
-Primary active blocker:
+Controller-reported:
 
-`BLOCKED_NATIVE_PYTHON_3119`
+`CERTIFIED_CANDIDATE_SHA = ddc60fd146a6a7230f408d5d79ba209dcd21076f`
+
+Independent Git history shows substantive production remediation after that candidate:
+
+`8bbb1288ce2670bb2ad757f5e3e7d9b96b295428` — `fix: capture Stage-A resource and preprocessing evidence`
+
+This commit changes `src/gate0/feasibility/macos_stage_a.py` to add the exact resource/preprocessing evidence that the initial runtime/evidence certification requested.
+
+Final closeout:
+
+`62ef071584dc65d08b6b54fe12a249689acae77d`
+
+is documentation-only relative to `8bbb1288...`, and the final ledger/audit state that certification findings passed after remediation. However, durable evidence does not bind three final certifier memos to exactly `8bbb1288...`, and the reported `CERTIFIED_CANDIDATE_SHA` still points to the pre-remediation candidate.
+
+Per `STATE_MAINTENANCE_PROTOCOL.md`, this must be closed before independent reconciliation promotes Stage A to fully certified PASS.
+
+This is a bookkeeping/certification-lineage issue, not a negative technical Stage-A result.
+
+---
+
+## 6. Immediate Next Action
+
+Do **not** begin Stage B yet.
+
+Run one narrow **post-remediation Stage-A certification closure** only:
+
+1. freeze `8bbb1288ce2670bb2ad757f5e3e7d9b96b295428` as the exact certification candidate;
+2. fresh-run the required Stage-A verification against that exact SHA;
+3. run/persist the three certification scopes against exactly that SHA;
+4. if all pass, bind `CERTIFIED_CANDIDATE_SHA` to `8bbb1288...` in new closeout evidence;
+5. commit only certification/closeout documentation after the candidate;
+6. push normally and verify remote durability;
+7. stop.
+
+If a certifier finds a substantive defect, return `NEEDS_WORK` instead of silently remediating beyond the separately bounded certification closure.
+
+Only after independent verification of that closure should Stage-B minimal App Sandbox feasibility planning begin.
+
+---
+
+## 7. Current Authorization Boundary
+
+The Stage-A technical continuation has terminated. Current canonical state does not itself authorize Stage-B implementation/execution, protected/archive access, scored Gate-0, Issue #17 activation, Gate promotion, MPS, provider/cloud inference, model/revision changes, destructive cleanup, or preservation mutation.
+
+The next bounded action is certification-lineage closure only.
+
+---
+
+## 8. Important `NOT_OBSERVED` Facts
 
 Still `NOT_OBSERVED` / not established:
 
-- accepted native Stage-A Python runtime identity;
-- exact dependency lock and wheel hashes/licenses;
-- real SigLIP model/processor execution;
-- observed processor/preprocessing digests from runtime;
-- observed embedding dimension and finite-vector behavior;
-- clean-process repeatability;
-- Stage-A harness receipt pair;
-- actual Stage-A resource measurements;
-- native FFmpeg synthetic fixture's final exact PTS/time-base oracle execution evidence;
-- OS-enforced macOS no-egress/App-Sandbox evidence;
-- real/protected media behavior;
+- true simultaneous combined Stage-A memory peak;
+- Stage-B App Sandbox execution-boundary feasibility;
+- OS-enforced macOS network-denial behavior for the real Python/PyTorch/FFmpeg child stack;
+- protected/archive-media behavior;
 - scored Gate-0 retrieval outcome;
-- Stage-B feasibility;
+- Issue #17 execution;
 - archive-scale/production behavior.
-
-`CERTIFIED_CANDIDATE_SHA = NOT_CREATED`.
-
----
-
-## 7. Immediate Next Action
-
-Do **not** resume Stage A yet.
-
-Do **not** use sudo merely to satisfy the old Python 3.11.9 path.
-
-Do **not** silently substitute Python 3.11.15, 3.14.7, or another interpreter.
-
-Do **not** start Stage B.
-
-The next task is a **narrow interpreter-resolution design/research spike only**.
-
-It should determine the smallest defensible Stage-A interpreter decision by comparing:
-
-1. preserving exact Python 3.11.9 through a non-root, attributable user-space managed CPython distribution;
-2. revising Stage A to the already-present native uv-managed CPython 3.11.15 while preserving the Python 3.11 minor series;
-3. another native version only if primary compatibility evidence shows the first two are unsuitable.
-
-The decision must evaluate provenance, licensing, native arm64 identity, compatibility of the bounded Stage-A dependency set, binary-wheel closure expectations, reproducibility/locking, and whether any option changes scientific/evidence semantics.
-
-This next spike is research/design only. No installation, package mutation, model load, Stage-A continuation, Stage B, protected-media access, Issue #17 activation, or Gate promotion should occur until the user explicitly approves the resulting interpreter decision.
-
----
-
-## 8. Current Authorization Boundary
-
-The completed Stage-A execution authorization has terminated in `BLOCKED` state.
-
-Current repository state does not itself authorize a new interpreter acquisition path, a Python-version relaxation, package/runtime installation, model execution, protected-media access, Stage-B execution, scored Gate-0 execution, Issue #17 activation, Gate promotion, MPS, provider/cloud inference, destructive cleanup, or preservation mutation.
-
-A subsequent user-approved interpreter decision may authorize a narrowly scoped Stage-A continuation.
 
 ---
 
 ## 9. Fresh-Session Rule
 
-A fresh repo-capable agent should read, in order:
+Read, in order:
 
 1. `AGENTS.md`;
 2. `docs/INDEX.md`;
@@ -325,12 +270,10 @@ A fresh repo-capable agent should read, in order:
 4. this file;
 5. `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`;
 6. `docs/project/STATE_MAINTENANCE_PROTOCOL.md`;
-7. `docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md` from the approved design branch;
-8. the Stage-A approval, original plan, and audit amendment from `planning/native-macos-gate0-execution-20260913`;
-9. `docs/audits/2026-09-13-post-stage-a-blocked-reconciliation.md`;
-10. the Stage-A receipts/audit/ledger on `implementation/macos-stage-a-20260913`;
-11. frozen acquisition receipt/manifest and preservation manifests when relevant.
+7. approved native-macOS design;
+8. Stage-A Python 3.14 runtime/plan amendments on `planning/native-macos-gate0-execution-20260913`;
+9. `docs/audits/2026-09-13-post-stage-a-py314-pass-reconciliation.md`;
+10. Stage-A continuation receipts/audit/ledger at `implementation/macos-stage-a-py314-continuation-20260913@62ef071584dc65d08b6b54fe12a249689acae77d`;
+11. preservation and acquisition evidence when relevant.
 
 Verify mutable/current claims against GitHub before acting.
-
-ChatGPT Project-uploaded files remain bootstrap/orientation copies only.
