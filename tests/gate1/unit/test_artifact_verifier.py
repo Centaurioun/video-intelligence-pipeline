@@ -210,7 +210,7 @@ def _report_payload() -> dict[str, Any]:
         "benchmark_status": "FAIL",
         "primary_metric_id": "query_macro_hit_at_1",
         "primary_value": 0.0,
-        "arm_values": {"arm-a": 0.5, "arm-b": 1.0},
+        "arm_values": {"arm-a": 1.0, "arm-b": 1.0},
         "coverage": {"arm-a": 2, "arm-b": 2},
         "failure_class": "QUALITY",
         "conclusion": "NO_MEANINGFUL_ADVANTAGE_DEMONSTRATED",
@@ -650,5 +650,64 @@ def test_ranking_input_manifest_must_name_the_consumed_inputs():
     candidate = _candidate()
     candidate["run_manifest.json"]["ranking_input_artifacts"] = ["comparison_contract.json"]
     _recompute_manifest(candidate)
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+# --- M3 remediation: outcome artifacts must be recomputable (certifier 2) --- #
+
+def test_forged_report_arm_values_are_rejected():
+    candidate = _candidate()
+    candidate["benchmark_report.json"]["arm_values"] = {"arm-a": 0.0, "arm-b": 0.99}
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_forged_report_primary_value_is_rejected():
+    candidate = _candidate()
+    candidate["benchmark_report.json"]["primary_value"] = 0.99
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_forged_report_conclusion_is_rejected():
+    candidate = _candidate()
+    candidate["benchmark_report.json"]["conclusion"] = "ARM_A_DEFINITIVELY_SUPERIOR_WINNER"
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_forged_report_status_is_rejected():
+    candidate = _candidate()
+    candidate["benchmark_report.json"]["benchmark_status"] = "PASS"
+    candidate["benchmark_report.json"]["failure_class"] = None
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_forged_ranking_order_is_rejected():
+    candidate = _candidate()
+    rows = candidate["ranked_candidates.jsonl"]
+    for row in rows:
+        if row["record_id"] == "rank-arm-b-q1-c1":
+            row["rank"] = 2
+        elif row["record_id"] == "rank-arm-b-q1-c2":
+            row["rank"] = 1
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_forged_ranking_score_is_rejected():
+    candidate = _candidate()
+    for row in candidate["ranked_candidates.jsonl"]:
+        if row["record_id"] == "rank-arm-a-q1-c1":
+            row["score"] = 0.25
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_forged_coverage_accounting_is_rejected():
+    candidate = _candidate()
+    candidate["benchmark_report.json"]["coverage"] = {"arm-a": 0, "arm-b": 0}
     with pytest.raises(VerificationError):
         verify_artifact_set(candidate, mode="SYNTHETIC")

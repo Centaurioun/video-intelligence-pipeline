@@ -17,15 +17,23 @@ from gate1.artifacts import (
     JSONL_ARTIFACTS,
     ENVELOPE_OWNED_FIELDS,
     ArtifactError,
+    capability_descriptor_from_payload,
+    comparison_contract_from_payload,
     contract_digest,
     derived_run_id,
     descriptor_digest,
+    embedding_record_from_payload,
     frozen_protocol_digest,
+    judgment_from_payload,
     load_artifact_root,
+    policy_decision_from_payload,
     policy_digest,
+    ranked_candidate_payload,
 )
 from gate1.canonical_json import canonical_jsonl
 from gate1.contracts.types import BENCHMARK_STATUSES
+from gate1.evaluation import evaluate_comparison
+from gate1.ranking import rank_arm
 
 _SHA40 = re.compile(r"^[0-9a-f]{40}$")
 
@@ -306,6 +314,83 @@ def _verify_receipt(candidate: Mapping[str, Any], mode: str) -> None:
              "receipt Gate-0 terminal SHA must match the frozen dependency reference")
 
 
+def _report_payload(report: Any) -> dict[str, Any]:
+    return {
+        "comparison_id": report.comparison_id,
+        "validity": report.validity,
+        "benchmark_status": report.benchmark_status,
+        "primary_metric_id": report.primary_metric_id,
+        "primary_value": report.primary_value,
+        "arm_values": dict(report.arm_values),
+        "coverage": dict(report.coverage),
+        "failure_class": report.failure_class,
+        "conclusion": report.conclusion,
+    }
+
+
+def _verify_recomputation(candidate: Mapping[str, Any]) -> None:
+    """Recompute the outcome from the frozen inputs and require it to match.
+
+    The frozen protocol digest covers the comparison inputs. Without an
+    independent recomputation of the rankings and the report, a self-consistent
+    post-freeze forgery of the scientific outcome would otherwise verify. The
+    verifier therefore rebuilds both from the stored inputs and judgments and
+    refuses any artifact that is not the deterministic result.
+    """
+    try:
+        contract = comparison_contract_from_payload(candidate["comparison_contract.json"])
+        records = [embedding_record_from_payload(row)
+                   for row in candidate["embedding_results.jsonl"]]
+        judgments = tuple(judgment_from_payload(row) for row in candidate["judgments.jsonl"])
+
+        grouped: dict[str, dict[str, dict[str, Any]]] = {}
+        for record in records:
+            bucket = grouped.setdefault(record.envelope.arm_id, {"query": {}, "candidate": {}})
+            kind = record.payload.kind
+            key = record.payload.query_id if kind == "query" else record.payload.candidate_id
+            if key is None:
+                raise VerificationError("an embedding record is missing its query/candidate key")
+            bucket[kind][key] = record
+
+        rankings: dict[str, tuple[Any, ...]] = {}
+        for arm_id in contract.arm_ids:
+            bucket = grouped.get(arm_id, {"query": {}, "candidate": {}})
+            candidate_keys = sorted(bucket["candidate"])
+            rows: list[Any] = []
+            for query_key in sorted(bucket["query"]):
+                if not candidate_keys:
+                    continue
+                rows.extend(
+                    rank_arm(
+                        bucket["query"][query_key],
+                        tuple(bucket["candidate"][key] for key in candidate_keys),
+                    )
+                )
+            rankings[arm_id] = tuple(rows)
+
+        expected_rankings = sorted(
+            (ranked_candidate_payload(row) for rows in rankings.values() for row in rows),
+            key=lambda row: row["record_id"],
+        )
+        _require(candidate["ranked_candidates.jsonl"] == expected_rankings,
+                 "ranked_candidates.jsonl is not the deterministic ranking of the frozen inputs")
+
+        synthetic_fault = candidate["run_manifest.json"]["synthetic_fault"]
+        failures = ({"event_type": "RESOURCE_OPERABILITY"},) if (
+            synthetic_fault == "RESOURCE_OPERABILITY"
+        ) else ()
+        report = evaluate_comparison(
+            contract, rankings, judgments, failures, synthetic_fault=synthetic_fault
+        )
+        _require(candidate["benchmark_report.json"] == _report_payload(report),
+                 "benchmark_report.json is not the deterministic evaluation of the "
+                 "frozen inputs and judgments")
+    except VerificationError:
+        raise
+    except (KeyError, TypeError, ValueError, IndexError) as exc:
+        raise VerificationError(f"outcome recomputation failed closed: {exc}") from exc
+
+
 def verify_artifact_set(
     candidate: Mapping[str, Any], *, mode: str, schema_root: Path | None = None
 ) -> None:
@@ -323,6 +408,7 @@ def verify_artifact_set(
     _verify_references(candidate)
     _verify_envelope_firewall(candidate)
     _verify_synthetic_boundary(candidate, mode)
+    _verify_recomputation(candidate)
     _verify_report_status(candidate)
     _verify_failure_ledger(candidate)
     _verify_receipt(candidate, mode)

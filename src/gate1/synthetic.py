@@ -28,12 +28,16 @@ from gate1.artifacts import (
     ARTIFACT_FILENAMES,
     EXACT_REBUILD_UNAVAILABLE,
     TOMBSTONE_AVAILABILITY,
+    capability_descriptor_from_payload,
+    comparison_contract_from_payload,
     contract_digest,
     derived_run_id,
     descriptor_digest,
     embedding_record_payload,
     failure_ledger_payload,
     frozen_protocol_digest,
+    judgment_from_payload,
+    policy_decision_from_payload,
     policy_digest,
     ranked_candidate_payload,
     write_artifact_root,
@@ -86,69 +90,6 @@ def _read_json(path: Path) -> Any:
 def _read_jsonl(path: Path) -> list[Any]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
             if line.strip()]
-
-
-def comparison_contract_from_payload(payload: Mapping[str, Any]) -> ComparisonContract:
-    return ComparisonContract(
-        comparison_id=payload["comparison_id"],
-        execution_mode=payload["execution_mode"],
-        question=payload["question"],
-        estimand=payload["estimand"],
-        changed_axis=payload["changed_axis"],
-        pinned_controls=dict(payload["pinned_controls"]),
-        arm_ids=tuple(payload["arm_ids"]),
-        operation=payload["operation"],
-        primary_metric=dict(payload["primary_metric"]),
-        decision_rule=dict(payload["decision_rule"]),
-        validity_rules=dict(payload["validity_rules"]),
-        dependency_refs=dict(payload["dependency_refs"]),
-        policy_eligibility=dict(payload["policy_eligibility"]),
-        tie_rule=payload["tie_rule"],
-        retry_policy=payload["retry_policy"],
-        resource_budget=dict(payload["resource_budget"]),
-        owner_approval_ref=payload["owner_approval_ref"],
-    )
-
-
-def capability_descriptor_from_payload(payload: Mapping[str, Any]) -> CapabilityDescriptor:
-    return CapabilityDescriptor(
-        record_id=payload["record_id"],
-        arm_id=payload["arm_id"],
-        capability_revision=payload["capability_revision"],
-        provider_family=payload["provider_family"],
-        operation=payload["operation"],
-        input_mode=payload["input_mode"],
-        requested_model=payload["requested_model"],
-        resolved_backend=payload["resolved_backend"],
-        runtime_revision=payload["runtime_revision"],
-        config_digest=payload["config_digest"],
-        space_id=payload["space_id"],
-        policy_decision_id=payload["policy_decision_id"],
-        window_profile_digest=payload["window_profile_digest"],
-        metric=payload["metric"],
-        normalization=payload["normalization"],
-    )
-
-
-def policy_decision_from_payload(payload: Mapping[str, Any]) -> PolicyDecision:
-    return PolicyDecision(
-        record_id=payload["record_id"],
-        policy_decision_id=payload["policy_decision_id"],
-        decision=payload["decision"],
-        processing_boundary=payload["processing_boundary"],
-    )
-
-
-def judgment_from_payload(payload: Mapping[str, Any]) -> Judgment:
-    return Judgment(
-        record_id=payload["record_id"],
-        query_id=payload["query_id"],
-        candidate_id=payload["candidate_id"],
-        relevant=bool(payload["relevant"]),
-        reviewer_id=payload["reviewer_id"],
-        synthetic=bool(payload["synthetic"]),
-        evidence_class=payload["evidence_class"],
-    )
 
 
 def _envelope(

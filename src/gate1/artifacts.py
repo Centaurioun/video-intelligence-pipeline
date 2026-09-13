@@ -13,9 +13,12 @@ from typing import Any
 from gate1.canonical_json import canonical_bytes, canonical_jsonl, sha256_digest
 from gate1.contracts.types import (
     BenchmarkEnvelope,
+    CapabilityDescriptor,
+    ComparisonContract,
     EmbeddingPayload,
     EmbeddingRecord,
     Judgment,
+    PolicyDecision,
     RankedCandidate,
 )
 
@@ -176,6 +179,107 @@ def judgment_payload(judgment: Judgment) -> dict[str, Any]:
         "synthetic": judgment.synthetic,
         "evidence_class": judgment.evidence_class,
     }
+
+
+# --------------------------------------------------------------------------- #
+# Canonical payload -> record (inverse of the serializers above)
+# --------------------------------------------------------------------------- #
+
+def comparison_contract_from_payload(payload: Mapping[str, Any]) -> ComparisonContract:
+    return ComparisonContract(
+        comparison_id=payload["comparison_id"],
+        execution_mode=payload["execution_mode"],
+        question=payload["question"],
+        estimand=payload["estimand"],
+        changed_axis=payload["changed_axis"],
+        pinned_controls=dict(payload["pinned_controls"]),
+        arm_ids=tuple(payload["arm_ids"]),
+        operation=payload["operation"],
+        primary_metric=dict(payload["primary_metric"]),
+        decision_rule=dict(payload["decision_rule"]),
+        validity_rules=dict(payload["validity_rules"]),
+        dependency_refs=dict(payload["dependency_refs"]),
+        policy_eligibility=dict(payload["policy_eligibility"]),
+        tie_rule=payload["tie_rule"],
+        retry_policy=payload["retry_policy"],
+        resource_budget=dict(payload["resource_budget"]),
+        owner_approval_ref=payload["owner_approval_ref"],
+    )
+
+
+def capability_descriptor_from_payload(payload: Mapping[str, Any]) -> CapabilityDescriptor:
+    return CapabilityDescriptor(
+        record_id=payload["record_id"],
+        arm_id=payload["arm_id"],
+        capability_revision=payload["capability_revision"],
+        provider_family=payload["provider_family"],
+        operation=payload["operation"],
+        input_mode=payload["input_mode"],
+        requested_model=payload["requested_model"],
+        resolved_backend=payload["resolved_backend"],
+        runtime_revision=payload["runtime_revision"],
+        config_digest=payload["config_digest"],
+        space_id=payload["space_id"],
+        policy_decision_id=payload["policy_decision_id"],
+        window_profile_digest=payload["window_profile_digest"],
+        metric=payload["metric"],
+        normalization=payload["normalization"],
+    )
+
+
+def policy_decision_from_payload(payload: Mapping[str, Any]) -> PolicyDecision:
+    return PolicyDecision(
+        record_id=payload["record_id"],
+        policy_decision_id=payload["policy_decision_id"],
+        decision=payload["decision"],
+        processing_boundary=payload["processing_boundary"],
+    )
+
+
+def judgment_from_payload(payload: Mapping[str, Any]) -> Judgment:
+    return Judgment(
+        record_id=payload["record_id"],
+        query_id=payload["query_id"],
+        candidate_id=payload["candidate_id"],
+        relevant=bool(payload["relevant"]),
+        reviewer_id=payload["reviewer_id"],
+        synthetic=bool(payload["synthetic"]),
+        evidence_class=payload["evidence_class"],
+    )
+
+
+def embedding_record_from_payload(payload: Mapping[str, Any]) -> EmbeddingRecord:
+    envelope = payload["envelope"]
+    body = payload["payload"]
+    return EmbeddingRecord(
+        envelope=BenchmarkEnvelope(
+            record_id=envelope["record_id"],
+            comparison_id=envelope["comparison_id"],
+            run_id=envelope["run_id"],
+            attempt_id=envelope["attempt_id"],
+            arm_id=envelope["arm_id"],
+            input_refs=tuple(envelope["input_refs"]),
+            consumed_coverage=dict(envelope["consumed_coverage"]),
+            raw_response_artifact_ref=envelope["raw_response_artifact_ref"],
+            absence_reason=envelope["absence_reason"],
+            requested_model=envelope["requested_model"],
+            resolved_backend=envelope["resolved_backend"],
+            config_digest=envelope["config_digest"],
+            policy_decision_id=envelope["policy_decision_id"],
+            provider_status=envelope["provider_status"],
+            per_item_errors=tuple(envelope["per_item_errors"]),
+            wall_time_ms=envelope["wall_time_ms"],
+        ),
+        payload=EmbeddingPayload(
+            space_id=body["space_id"],
+            representation_id=body["representation_id"],
+            query_id=body["query_id"],
+            candidate_id=body["candidate_id"],
+            kind=body["kind"],
+            vector=tuple(body["vector"]) if body["vector"] is not None else None,
+            failure_reason=body["failure_reason"],
+        ),
+    )
 
 
 # --------------------------------------------------------------------------- #
