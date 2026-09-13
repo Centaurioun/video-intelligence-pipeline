@@ -1,7 +1,7 @@
 # Gate-0 Stage-B C² Hostname / Resolver-Shaped Evidence Design
 
 **Date:** 2026-09-13
-**Status:** `C² DESIGN SPECIFICATION — REVISION 2 (OWNER-REQUIRED CORRECTIONS APPLIED), FOR OWNER REVIEW; NOT IMPLEMENTATION AUTHORITY`
+**Status:** `C² DESIGN SPECIFICATION — REVISION 3 (OWNER-APPROVED REVISION 2 WITH THE PRE-AUTHORIZED §8.4 CONSISTENCY CORRECTION); OWNER-APPROVED SPECIFICATION; NOT IMPLEMENTATION AUTHORITY`
 **Gate:** Gate 0 — Diagnostic Retrieval
 **Controller branch:** `controller/gate0/portfolio-v1`
 **Specification base (frozen):** `220aa11db2fe3eaba5fb8e8b95a2dff5b094403a`
@@ -24,6 +24,7 @@ step recorded here. The owner's subsequent spec-review decision was
 |---|---|---|---|
 | 1 | — | Initial C² specification | Owner-approved C² architecture direction |
 | 2 | `00a537a3939b37d7d92fee1a008b2128e8286ec0` (spec blob `ca28a87c7740a277bd1cddc8fb1b09e83cd322c8`) | Owner review returned `APPROVE_WITH_REQUIRED_CHANGES`; four required spec-only corrections applied — C13/C14 primitive model replaced by the verifier-derived `network_authorization_closure`; `target_safety_state` made verifier-derived; C12 satisfaction frozen to `RESOLVER_SUPPORT` only with `TRANSPORT` non-satisfying; terminology and verdict-vocabulary corrections — plus four frozen owner rulings (backend_id, `additionalProperties`, registry, three-way tagging) | Owner spec-review decision |
+| 3 | `aba910c3f89ab5c1dc4084fb1fc59379d7c47b33` (spec blob `c6105a758d7547609cb171b366a616005df704c6`) | Owner approved revision 2 subject only to the non-architectural §8.4 wording consistency correction. §8.4 narrowed so that only an (A) observation whose **satisfying** stage is `RESOLVER_SUPPORT` may satisfy C12, with `TRANSPORT` factual but non-satisfying. No other architecture semantics altered. | Owner approval of revision 2 plus the pre-authorized consistency correction |
 
 The C² architecture direction remains approved and is **not** reopened by this revision.
 `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` remains accepted (§18). This document is **spec-only**;
@@ -321,7 +322,8 @@ presented as a transport-stage denial.
 
 - **(A) Hostname / resolver-shaped application-path evidence** — one isolated child, one attempt,
   provider-neutral synthetic intent label, an OS App-Sandbox denial attributable by process and
-  window exclusivity, stage class `RESOLVER_SUPPORT` or `TRANSPORT`, `connected = false`,
+  window exclusivity, factual observed stage class `RESOLVER_SUPPORT` or `TRANSPORT`,
+  `connected = false`,
   measured `transmitted_bytes == 0`, raw OS record retained. It must not imply that any name
   resolved, that a transport stage was reached, or that a provider was addressed.
 - **(B) Provider-identity-specific transport evidence** — an OS TRANSPORT denial whose retained
@@ -329,7 +331,11 @@ presented as a transport-stage denial.
   wildcard `remote:*:443` record and the generic numeric sentinel are **not** (B). Under C², (B)
   remains `NOT_OBSERVED` unless separately and directly measured under separate authorization.
 
-C² may be satisfied by (A) together with all required predicates; C² never claims (B).
+(A) may contain a factual observed stage of `RESOLVER_SUPPORT` or `TRANSPORT`. Under the current C²
+contract, however, **only (A) whose satisfying stage is `RESOLVER_SUPPORT` may satisfy C12**. A
+`TRANSPORT`-stage observation is factual evidence but is non-satisfying under S9 and therefore
+yields Stage B `NEEDS_WORK` unless a future separately approved architecture revision changes that
+rule (§9.1, S9/S10, §15.2, T13). C² never claims (B).
 
 ### 8.5 Name / destination attribution is explicitly NOT_OBSERVED
 
