@@ -1,7 +1,7 @@
 # Lane memo — planning-artifacts
 
-**Run:** `run-20260913-gate0-preflight-correction`  
-**Lane:** `planning-artifacts`  
+**Run:** `run-20260913-gate0-preflight-correction`
+**Lane:** `planning-artifacts`
 **Scope:** read-only verification of planning-lineage artifacts and Issue #17 inactivity; no plan/Goal or production-file edits.
 
 ## Base and artifact identity
@@ -36,4 +36,3 @@ This confirms the two-lineage rule: planning/audit artifacts are anchored on the
 ## Finding
 
 The historical preflight, prepared plan, and inactive Goal remain intact and exactly identifiable. The implementation-missing conclusion must be corrected by reference to canonical `main`; this lane found no planning-artifact contradiction requiring plan or Goal changes.
-

@@ -1,8 +1,8 @@
 # Lane host-model — Gate-0 prerequisite correction
 
-Run: `run-20260913-gate0-preflight-correction`  
-Lane: `host-model`  
-Base inspected: canonical `main` at `4736b2e7ef3fa4646acc4ccfe3f767a0cc823359`  
+Run: `run-20260913-gate0-preflight-correction`
+Lane: `host-model`
+Base inspected: canonical `main` at `4736b2e7ef3fa4646acc4ccfe3f767a0cc823359`
 Planning context: `planning/superpowers-orchestration-v2` at `aba43be1b9462656575c8450ee2b910ace5290df`
 
 ## Scope and safety boundary
@@ -76,4 +76,3 @@ Linux execution host and a separately authorized, already-local or explicitly
 acquired compatible semantic model/runtime. User corpus/query/labeler inputs
 remain downstream and must not be collected by archive discovery before those
 technical prerequisites are resolved.
-
