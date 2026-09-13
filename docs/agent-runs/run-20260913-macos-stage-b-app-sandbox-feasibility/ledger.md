@@ -29,6 +29,6 @@ The substantive candidate is the current implementation HEAD after the bounded l
 ## Verification
 
 - SwiftPM tests: 8 passed.
-- Gate-0 unit and integration tests: 217 passed.
+- Gate-0 full test suite: 227 passed.
 - Python compile and shell syntax checks passed.
 - Final disposition: `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_BLOCKED`.
