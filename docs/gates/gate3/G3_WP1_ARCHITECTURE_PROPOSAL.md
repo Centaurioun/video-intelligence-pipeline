@@ -417,12 +417,16 @@ not a passed test. **`FX-01` and `FX-02` are marked mandatory, but their oracles
 non-uniformity criterion (U7), which is unresolved**, so the matrix is less determinate than its
 "mandatory" column suggests.
 
-**Prior-art warning (the reason U7 is load-bearing).** Gate-0's own CFR control `cfr_4s` carries PTS
-`[0, 13, 25, 38, 50, 63, 75, 88]` at time base `1/25` — **non-uniform consecutive deltas** arising from
-integer-tick rounding of a nominally uniform 25 fps stream. A naive "any non-uniform delta ⇒ VFR" rule
-would therefore **misclassify Gate-0's own CFR negative control as VFR**. This is precisely why the
-classification criterion must be derived from a measured rule that tolerates timebase rounding, and why
-`FX-01`'s negative-control value depends on the U7 answer rather than being self-evident.
+**Prior-art warning (the reason U7 is load-bearing).** Gate-0's CFR baseline fixture `cfr_4s` carries PTS
+ticks `[0, 13, 25, 38, 50, 63, 75, 88]` at time base `1/25`. Its frames sit ≈0.5 s apart (it feeds Gate-0's
+2 FPS target schedule), so the tick deltas alternate **13, 12, 13, 12, …** — i.e. **consecutive presentation
+deltas are genuinely non-uniform** (0.52 s, 0.48 s alternating) purely because a nominally uniform ≈0.5 s
+spacing cannot be expressed exactly in 1/25 ticks. (Verified directly from
+`tests/gate0/fixtures/catalog.json`.) A naive "any non-uniform delta ⇒ VFR" rule would therefore
+**misclassify Gate-0's own CFR negative control as VFR**. This is precisely why the classification criterion
+must tolerate timebase rounding, and why `FX-01`'s negative-control value depends on the U7 answer rather
+than being self-evident. It also shows the criterion cannot be "tick deltas are equal" in the naive sense —
+the fixture's own control would fail it.
 
 **Mandatory/optional split is CONDITIONAL on the §9 substrate fork:** under the recommended reading
 (real named bytes required) all 7 are mandatory; under the Gate-0 metadata-only precedent only `FX-06` and
