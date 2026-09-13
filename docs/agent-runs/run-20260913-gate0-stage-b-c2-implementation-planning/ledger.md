@@ -93,11 +93,43 @@ Executable only under separate future authorization: the live signed-app run (I1
 whether the target macOS build exposes stable structured log fields), and R2/R4 (git-history
 properties). Each is recorded with an explicit fail-closed consequence; none is a TODO.
 
+## Plan revision 2 — owner review returned `APPROVE_WITH_REQUIRED_CHANGES`
+
+The owner reviewed plan candidate `c9f66faa6fd02025ce90528d685cf4155b115d0b`
+(blob `9968a92c172ae9dd280d7c4d4dbac3b4ea77c66f`) and returned
+`APPROVE_WITH_REQUIRED_CHANGES` with eight required corrections. The C² architecture and the
+corrected specification remain `OWNER_APPROVED` and were not reopened. Plan revision 2 applies
+all eight:
+
+| # | Correction | Applied as |
+|---|---|---|
+| A | No partial-v2 intermediate state | Task 1 removes the ambiguous `STAGE_B_SCHEMA_VERSION` alias entirely, keeps the v1 assembler explicitly on `_V1`, and implements the **complete** v2 structural validator before any v2 producer exists; Task 5 adds `assemble_stage_b_v2_receipt` as the only v2 producer. Tests assert incomplete-v2 rejection from the first v2-dispatch commit, v1-emission preservation, no field-presence upgrade, and no v2-labelled v1 envelope. |
+| B | A0 must be real execution isolation | New `macos_stage_b_probe_entrypoint.py`; `subprocess.Popen` dedicated child with a real captured PID, marker-bounded lifetime, App-Sandbox inheritance evidence, documented linkage chain, companions excluded, and `EXECUTION_IDENTITY_NOT_DISTINCT` with no same-process fallback. Live inheritance remains a fail-closed limitation, not a weakening. |
+| C | PASS fixtures must satisfy C13 and C15 | `tests/gate0/conftest.py` provides four fixture classes (COMPLETE_PASS_CANDIDATE, C15_NOT_OBSERVED, C13_NOT_OBSERVED, C12_STAGE_CASE) plus a `target_safety_artifact` factory, so stage tests always supply valid evidence for every earlier predicate and the fixed precedence is directly observable. |
+| D | Derived fields must not reappear in generic producer rows | `V2_GENERIC_ROW_FIELDS` carries primitives only; `derive_row_boundary_outcome` moves the mapping to the verifier for all five rows; parametrized tests reject eight derived field names on both a generic and the hostname row. |
+| E | Task 8 commit must include its source changes | §4.3 commit-closure table; Task 8 stages both modified source files explicitly and ends with a `git status` closure assertion. |
+| F | Historical freeze must target named paths/refs | §4.4 replaces the whole-tree `git diff` with a seven-path blob manifest pinned at its own frozen ref plus eight ref-position assertions by exact SHA. |
+| G | Final verification against the approved base | §4.5 derives `IMPLEMENTATION_BASE_SHA` from the plan document's own last-touching commit with a post-approval-edit guard; §4.2 pins `DENIAL_ERRNOS` + `_is_sandbox_denial` by AST digest `a32f8609…` instead of a whole-file or `git log | head` check. |
+| H | Target-safety artifact semantics consistent | §4.6 defines TARGET_CANDIDATE_SELECTED vs TARGET_VALIDATED_FOR_C15; the artifact is renamed `*.target-safety-validation-attempt.json` with `artifact_role: VALIDATION_ATTEMPT`; `derive_target_safety_state` returns `VALIDATED` only when every required check is `PASS`. |
+
+Additionally, the plan now states the two authorization frontiers explicitly (§0): Implementation
+Phase A covers Tasks 1–8 with no live signed probe execution, and Task 9 is a separate
+live-synthetic execution gate requiring its own explicit owner authorization. Task 10 is split into
+10A (Phase-A closeout, may run before Task 9) and 10B (post-Task-9 Stage-B disposition).
+
+Four internal-consistency gaps found by the re-run self-review were fixed inline: the fixture
+receipt now carries the same `run_config_digest` as the target-safety artifact binding; the
+entitlement object declares `inventory_complete` and `temporary_exceptions`; the C13 predicate
+returns `NOT_OBSERVED` when the inventory is incomplete (with a dedicated test); and the observed
+stage used by stage-fidelity tests comes from the caller-supplied capture mapping rather than any
+receipt field.
+
 ## Terminal state
 
 - C² architecture: `OWNER_APPROVED`
 - C² corrected specification: `OWNER_APPROVED` (revision 3, blob `b2d282dd…`)
-- Implementation plan: `CREATED / AWAITING OWNER REVIEW`
+- Implementation plan: revision 2, `CREATED / AWAITING OWNER REVIEW`
 - Implementation: `NOT AUTHORIZED` (not started; no Task 1 step executed)
+- Task 9 live signed probe: `NOT AUTHORIZED` (separate owner gate)
 - Stage B: `NEEDS_WORK`; maturity `M3_SYNTHETIC_READY`; no `CERTIFIED_CANDIDATE_SHA`
-- Disposition: `GOAL_BLOCKED_AUTHORIZATION` — `STAGE_B_C2_IMPLEMENTATION_PLAN_AWAITING_OWNER_APPROVAL`
+- Disposition: `GOAL_BLOCKED_AUTHORIZATION` — `STAGE_B_C2_IMPLEMENTATION_PLAN_REVISION_AWAITING_OWNER_APPROVAL`

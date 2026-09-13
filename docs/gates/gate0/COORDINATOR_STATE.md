@@ -11,7 +11,7 @@ I MAY NOT WIDEN GATE 0, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
 - Controller branch: `controller/gate0/portfolio-v1`
 - Worktree: `/Users/yusuf/Repos/video-intelligence-pipeline-gate0`
 - Maturity: `M3_SYNTHETIC_READY`
-- Evidence state: `STAGE_B_C2_IMPLEMENTATION_PLAN_AWAITING_OWNER_APPROVAL` (Stage-B disposition remains `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`; no Stage-B `CERTIFIED_CANDIDATE_SHA` exists)
+- Evidence state: `STAGE_B_C2_IMPLEMENTATION_PLAN_REVISION_AWAITING_OWNER_APPROVAL` (Stage-B disposition remains `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`; no Stage-B `CERTIFIED_CANDIDATE_SHA` exists)
 - Preferred active executor: `DEEPSEEK_HARNESS`
 - Codex role: admin synchronization / fallback / separately authorized verification; never a simultaneous writer with Harness on this branch.
 - Harness controller profile: canonical `origin/main:docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md`
@@ -19,8 +19,9 @@ I MAY NOT WIDEN GATE 0, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
 - Durable Goal semantics: advance Gate 0 only to the highest currently authorized dependency-safe frontier; stop as current-frontier complete, parked, blocked, or architecture-review-required rather than inventing work.
 - C² architecture direction: owner-approved (`C² — staged hostname / provider-shaped denial with route-class composition`); the architecture-choice gate is closed.
 - Written C² specification: `docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md` — **revision 3, OWNER_APPROVED** (owner approved revision 2 subject only to the pre-authorized §8.4 consistency correction; correction commit `71fd8dc01914c87eb87b2170fc96de5f7c0dd939`, spec blob `b2d282dd12b032d39f3da1cba9b569e57cfa9738`). §8.4 now narrows C12 satisfaction to a `RESOLVER_SUPPORT` satisfying stage; no other architecture semantics altered.
-- C² implementation plan: `docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md` — 10 tasks / 55 steps, bound to spec commit `71fd8dc`; self-review `PASS`; **CREATED, AWAITING OWNER REVIEW**.
-- Current substantive frontier: owner review/approval of the C² implementation plan before any implementation execution. Implementation, remediation, and any runtime/schema/verifier/entitlement/signing change remain unauthorized; no plan task has been executed.
+- C² implementation plan: `docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md` — **revision 2** (10 tasks; owner plan review returned `APPROVE_WITH_REQUIRED_CHANGES` and Corrections A–H are applied), bound to spec commit `71fd8dc`; self-review `PASS`; **CREATED, AWAITING OWNER REVIEW**.
+- Implementation authorization is phased: **Phase A** = Tasks 1–8 (code/schema/verifier/tests/fixtures, no live signed probe execution); **Task 9** = live signed App-Sandbox hostname probe, requiring a **separate explicit owner authorization** after Phase A.
+- Current substantive frontier: owner review/approval of the revised C² implementation plan before Implementation Phase A. Implementation, remediation, and any runtime/schema/verifier/entitlement/signing change remain unauthorized; no plan task has been executed and the live signed probe is not authorized.
 - Architecture review (completed): `docs/audits/2026-09-13-stage-b-provider-probe-architecture-review.md`; shared-contract ruling `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED`.
 - Diagnostic pointer: canonical `docs/audits/2026-09-13-post-provider-probe-diagnostic-reconciliation.md`.
 - Shared contract binding: `docs/architecture/CANONICAL_CONTRACTS.md` blob `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`.
