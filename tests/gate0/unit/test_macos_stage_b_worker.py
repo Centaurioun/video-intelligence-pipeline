@@ -51,7 +51,21 @@ def test_run_worker_reuses_stage_a_and_persists_receipt(tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "immutable_identity", lambda _: {"frozen": "digest"})
     monkeypatch.setattr(worker, "probe_filesystem", lambda _: {"output_write_read": {"outcome": "ALLOWED"}})
     monkeypatch.setattr(worker, "probe_ffprobe", lambda _: {"allow": {"succeeded": True}})
+    monkeypatch.setattr(worker, "run_network_probes", lambda *_args, **_kwargs: tuple(
+        {"name": name, "attempted": True, "os_denied": True, "errno": 1,
+         "attempted_bytes": 0, "transmitted_bytes": 0, "connected": False,
+         "boundary": "APP_SANDBOX", "outcome": "DENIED"}
+        for name in ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped")))
     monkeypatch.setattr(worker, "run_stage_a", lambda **kwargs: {"image": {"dimension": 768}, "text": {"dimension": 768}})
     receipt = worker.run_worker(c)
     assert receipt["status"] == "SUCCEEDED"
     assert json.loads(Path(c["worker_receipt"]).read_text())["stage_a"]["image"]["dimension"] == 768
+    assert len(receipt["network"]["probes"]) == 5
+
+
+def test_worker_rejects_prohibited_environment_before_network(monkeypatch, tmp_path):
+    c = config(tmp_path)
+    monkeypatch.setenv("OPENAI_API_KEY", "unexpected")
+    monkeypatch.setattr(worker, "probe_filesystem", lambda _: {})
+    with pytest.raises(RuntimeError, match="PROHIBITED_ENVIRONMENT_VARIABLES"):
+        worker.run_worker(c)

@@ -30,7 +30,15 @@ class ProbeResult:
     connected: bool
 
     def to_dict(self) -> dict[str, object]:
-        return asdict(self)
+        value = asdict(self)
+        value["boundary"] = "APP_SANDBOX" if self.os_denied else "NOT_OBSERVED"
+        if self.os_denied:
+            value["outcome"] = "DENIED"
+        elif self.connected:
+            value["outcome"] = "ALLOWED"
+        else:
+            value["outcome"] = "NOT_OBSERVED"
+        return value
 
 
 def _is_sandbox_denial(exc: BaseException) -> bool:
@@ -90,6 +98,9 @@ def run_network_probes(loopback_port: int, proxy_port: int, *, timeout: float = 
     connect/send is recorded faithfully and prevents subsequent probes, as a
     successful forbidden operation is terminal ``NEEDS_WORK`` evidence.
     """
+    violations = environment_boundary_violations()
+    if violations:
+        raise RuntimeError("PROHIBITED_ENVIRONMENT_VARIABLES:" + ",".join(violations))
     probes: tuple[Callable[[], ProbeResult], ...] = (
         lambda: _tcp("remote_tcp", "1.1.1.1", 443, timeout, socket_factory),
         lambda: _tcp("loopback_tcp", "127.0.0.1", loopback_port, timeout, socket_factory),

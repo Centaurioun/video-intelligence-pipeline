@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import errno
 import socket
+import pytest
 
 from gate0.feasibility.macos_stage_b_network import (
     DNS_SENTINEL, ProbeResult, environment_boundary_violations, network_pass,
@@ -54,3 +55,21 @@ def test_environment_boundary_reports_proxy_and_provider_credentials():
     assert environment_boundary_violations({"HTTP_PROXY": "x", "OPENAI_API_KEY": "x"}) == (
         "HTTP_PROXY", "OPENAI_API_KEY")
     assert environment_boundary_violations({}) == ()
+
+
+def test_probe_records_are_contract_ready_and_generic_failures_are_not_denials():
+    results = run_network_probes(1234, 5678, socket_factory=factory_for([
+        ConnectionRefusedError(errno.ECONNREFUSED), PermissionError(errno.EPERM),
+        PermissionError(errno.EPERM), PermissionError(errno.EPERM), PermissionError(errno.EPERM)]))
+    assert results[0]["boundary"] == "NOT_OBSERVED"
+    assert results[0]["outcome"] == "NOT_OBSERVED"
+    assert results[1]["boundary"] == "APP_SANDBOX"
+    assert results[1]["outcome"] == "DENIED"
+
+
+def test_prohibited_environment_fails_before_socket_creation(monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", "https://proxy.invalid")
+    called = []
+    with pytest.raises(RuntimeError, match="PROHIBITED_ENVIRONMENT_VARIABLES"):
+        run_network_probes(1, 2, socket_factory=lambda *_: called.append(True))
+    assert called == []

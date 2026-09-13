@@ -16,6 +16,7 @@ import subprocess
 from typing import Any, Mapping
 
 from gate0.feasibility.macos_stage_a import run_stage_a
+from gate0.feasibility.macos_stage_b_network import network_pass, run_network_probes
 
 
 PATH_KEYS = (
@@ -155,6 +156,17 @@ def run_worker(config: Mapping[str, Any]) -> dict[str, Any]:
     cfg = dict(config)
     before = immutable_identity(cfg)
     filesystem = probe_filesystem(cfg)
+    # Do this check in the child as well as in the probe module: no probe may
+    # start if inherited proxy credentials or provider configuration slipped
+    # through the launcher environment.
+    from gate0.feasibility.macos_stage_b_network import environment_boundary_violations
+    violations = environment_boundary_violations()
+    if violations:
+        raise RuntimeError("PROHIBITED_ENVIRONMENT_VARIABLES:" + ",".join(violations))
+    network = {
+        "probes": list(run_network_probes(
+            int(cfg.get("loopback_port", 0)), int(cfg.get("proxy_port", 0))))
+    }
     runtime = cfg.get("runtime_identity", {"device": "cpu"})
     stage_a_receipt = run_stage_a(
         model_root=Path(cfg["model_root"]), synthetic_root=Path(cfg["synthetic_root"]),
@@ -164,9 +176,11 @@ def run_worker(config: Mapping[str, Any]) -> dict[str, Any]:
     )
     ffprobe = probe_ffprobe(cfg)
     after = immutable_identity(cfg)
-    receipt = {"schema_version": "stage-b-worker.v1", "status": "SUCCEEDED" if before == after else "NEEDS_WORK",
+    network_ok = network_pass(network["probes"])
+    receipt = {"schema_version": "stage-b-worker.v1", "status": "SUCCEEDED" if before == after and network_ok else "NEEDS_WORK",
                "run_id": cfg["run_id"], "stage_a": stage_a_receipt, "filesystem": filesystem,
-               "ffprobe": ffprobe, "child_inheritance": {"boundary": "APP_SANDBOX", "evidence": "WORKER_CHILD"},
+               "ffprobe": ffprobe, "network": network,
+               "child_inheritance": {"boundary": "APP_SANDBOX", "evidence": "WORKER_CHILD"},
                "immutable_identity_before": before, "immutable_identity_after": after}
     target = Path(cfg["worker_receipt"]); target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
