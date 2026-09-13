@@ -147,7 +147,7 @@ These are not optional polish. Each is a required part of the named later task.
 
 ### Task 8 — fixture classes, negative-oracle, repeatability and freeze matrix
 
-- **RED:** predicate/repeatability fixture errors with `conftest.py` removed. **GREEN:** 736 passed. **Commit:** `636c8d0`.
+- **RED:** predicate/repeatability fixture errors with `conftest.py` removed. **GREEN:** 704 passed. **Commit:** `636c8d0`.
 - Delivered `tests/gate0/conftest.py` (the repository's only pytest config) with the five required fixture classes, the N1–N24 named-oracle map, §16 repeatability oracles, exact-string cross-version oracles, and the plan §4.4 historical freeze manifest (seven blobs + eight ref-position assertions). No committed test was deleted or weakened.
 
 ### Cross-lane hardening — `6d5512b` (whole-phase + task-7 review findings)
@@ -180,7 +180,9 @@ These three are carried into the Task 9 authorization gate as required work.
 - Shared contracts, spec v1.1/v1.1.1, `registry.json`, entitlement renderer, signing/Swift: **empty diff** versus the approved base.
 - Protected-symbol AST pin and the historical freeze manifest: 18 passed.
 - `scripts/verify-workspace.sh`: only its three pre-existing, causally unrelated failures; secret scan PASS.
-- `tests/gate0`: **736 passed, 0 failed**, green at every one of the 17 commits from the approved base.
+- `tests/gate0`: **736 passed, 0 failed** at the `6d5512b` frontier (704 at `636c8d0`, 242 at the approved base `0ed4ae84`), green at every one of the **18** commits from the approved base.
+
+  > Correction (certification wave 2, finding C-F2/F3): an earlier revision of this ledger stated "736 passed" for `636c8d0` and "17 commits". Verified by `git archive` collection at each revision: `636c8d0` = **704** collected, `6d5512b` = **736**, and `git rev-list --count 0ed4ae84..f6231de` = **18** (15 to the `6d5512b` frontier). The superseded numbers were arithmetic slips, not fabricated runs; every revision was in fact green.
 - Task 9 was **not** executed; no live signed hostname probe occurred; `C12 = NOT_OBSERVED`; Stage B = `NEEDS_WORK`.
 
 ## Phase-A certification outcome and bounded remediation (generation 1 of max 2)
@@ -275,3 +277,128 @@ implementer, reviewer, and certifier lane in this run was therefore spawned
   certification lanes in a harness that exposes a verifiable Luna Medium child).
   It does **not** itself change any Gate-0 security or evidence property, and no
   Phase-A or Task-9 authorization is implied by it.
+
+## Phase-A certification wave 2 — three independent lanes from frozen `f6231de`
+
+Per the repository convergence policy, three independent certifier lanes ran in
+parallel from the same frozen source SHA `f6231de337ff8dd99fff53efdacd1899f958d649`
+(docs HEAD `1aa8518`). Lane memos:
+`lanes/certifier-a-f1-adversarial.md`, `lanes/certifier-b-regression.md`,
+`lanes/certifier-c-phase-a.md`. Dispositions: **INTEGRATED** (evidence retained;
+findings carried into remediation generation 2).
+
+| Lane | Verdict | Substance |
+|---|---|---|
+| A — adversarial falsifier (F1/attribution window) | **NOT_CERTIFIED** | Re-opened F1 by deleting two keys: a schema-legal **monotonic-only** `attribution_window` (monotonic pair + `boot_id`, no `started_at`/`finished_at`) still yields exit 0 / `PASS` / `c12_pass_eligible true` with the record at `12:00:00.900000`. Medium findings: worker-receipt namespace not cross-checked (A5); repeatability comparison ignores wall-clock presence. Judged the C13-`SATISFIED`-while-C12-`NOT_OBSERVED` reporting **defensible, not a mis-report**, subject to owner ratification of the capture-level reading of §7.1 item 6. |
+| B — regression + closure integrity | **CERTIFIED** | Pre/post `git archive` comparison of `9f860b4` vs `f6231de` with identical fixtures: all seven previously closed false-PASS routes byte-identical and still denied; the only behavioural change is the intended F1 flip. Protected AST digest independently recomputed = `a32f8609…`. Suite green under a socket/probe-entrypoint audit hook. Independently reported the **same** monotonic-only hole as residual **R1 (Important)** — two lanes converged on it. Test-quality defect: two F1 oracles are duplicates (effective new coverage 18, not 19). |
+| C — whole-Phase-A | **NOT_CERTIFIED** | Every security/evidence property PASSED (authorization boundary, plan integrity, task scope, verdict truthfulness, frozen surfaces, no live execution — suite green under an out-of-repo socket/DNS/`os.exec`/probe-entrypoint guard). One **disclosure** blocker: the plan's Task-7/10A oracle `test_phase_a_outcome_is_needs_work_because_c15_is_not_observed` was renamed to `..._because_c13_is_not_observed` in `d733890` and the substitution was not disclosed. Also found ledger accuracy defects (see D4 below) and a stale `COORDINATOR_STATE.md` frontier. |
+
+Main-agent adjudication (independently reproduced, not accepted on narrative):
+
+- **Blocker 1 (code, blocking).** Reproduced by the main agent through the real
+  CLI: monotonic-only window + record at `12:00:00.900000` → `exit 0`, `PASS`,
+  `c12_pass_eligible True`. Root cause: `_window_binding_holds` returns `True`
+  when both wall-clock fields are `None`, and `_row_bounded_selection_window`
+  then returns `None`, which `_select_candidate` reads as "not bound" and falls
+  back to the capture-window selection. Because `RawOsRecord` carries only a
+  wall-clock `timestamp`, a wall-clock-less declared window is structurally
+  incapable of bounding the admitted record and must fail closed. Assigned to
+  remediation generation 2.
+- **Blocker 2 (disclosure, blocking).** Verified by direct inspection: the plan
+  (Task 7 Step 1, plan line ~1186) names the oracle
+  `test_phase_a_outcome_is_needs_work_because_c15_is_not_observed` and asserts
+  `failing_predicate == "C15"`; `git log -S` shows `b65a209` added it and
+  `d733890` replaced it with the C13 variant. The implementation is
+  **spec-correct** — spec §15.1 and plan §4.1 both fix C13 before C15, and once
+  C13 binds C8–C12 (§7.1 item 6) the honest first failure without a live capture
+  is C13 — and coverage was preserved by a new oracle,
+  `test_c15_is_the_first_failure_when_the_c12_capture_is_admissible`. The defect
+  is that plan-conformance substitution and ledger-accuracy corrections were not
+  disclosed, and this ledger had claimed "no committed test was deleted or
+  weakened". Remediated by documentation only.
+- **Findings F-C (Medium, A5 worker-namespace cross-check), F-D (Medium,
+  repeatability wall-clock presence parity), F-B (Low, unmemoized double read)
+  and the duplicate-oracle test defect** were assigned to the same generation as
+  the union pass, per the repository's one-remediation-pass convergence rule.
+
+This is remediation generation 2 of the policy maximum of 2. If material
+blockers survive it, the phase stops at its `NEEDS_WORK` verdict rather than
+entering an unbounded loop.
+
+### Remediation generation 2 — disposition INTEGRATED (`b3a177b`)
+
+The final authorized generation (2 of the policy maximum of 2) closed the union
+of blockers from certification wave 2 in
+`b3a177b` (three source files; +14 oracles, −1 duplicate; `tests/gate0`
+755 → **769 passed**).
+
+Main-agent verification, again independently through the real CLI:
+
+| Case | Observed |
+|---|---|
+| Blocker 1: monotonic-only `attribution_window` + record at `12:00:00.900000` | exit **20**, `NEEDS_WORK`, `failure_code=ATTRIBUTION_WINDOW_MISSING`, `failing_predicate=C12`, `c12_pass_eligible=false` (was exit 0 / PASS) |
+| Control: wall-clock-bounded, record inside both windows | exit **0**, `PASS`, `c12_pass_eligible=true` |
+| Control: row window equal to the capture window | exit **0**, `PASS`, `c12_pass_eligible=true` |
+| F-C: declared embedded worker row disagreeing with the outer row | exit **20**, `ATTRIBUTION_LINKAGE_BROKEN`, C12 |
+| F-C control: declared embedded worker row agreeing (helper and exact post-write copy) | exit **0**, `PASS` |
+| F-B: stateful `attribution_window` Mapping | fails closed (`ATTRIBUTION_RECORD_OUTSIDE_WINDOW`) |
+| F-D: `--repeat-receipt` bounded vs monotonic-only | exit **20**, `REPEATABILITY_MISMATCH:…wall_clock_presence`; value-only difference still repeatable |
+
+Also re-verified: changed paths are exactly the three owned files; plan blob
+unmodified; shared-contract / registry / entitlement-renderer / signing-Swift
+surfaces diff empty versus `0ed4ae84`; protected-symbol AST pin passes;
+`macos_stage_b_network.py` untouched; the 65-test attribution-binding file green
+(seven previously closed routes still denied); the duplicate oracle is gone.
+
+### D4 — disclosed plan-conformance deviation (was certifier C's blocking item)
+
+The frozen plan's Task 7 Step 1 defines the Phase-A outcome oracle
+`test_phase_a_outcome_is_needs_work_because_c15_is_not_observed` asserting
+`failing_predicate == "C15"`, and Task 10A Step 2 runs that exact node id.
+`b65a209` added it; `d733890` replaced it with
+`test_phase_a_outcome_is_needs_work_because_c13_is_not_observed` asserting
+`failing_predicate == "C13"` and `failure_code == "C13_NOT_OBSERVED"`. The
+substitution was **not disclosed** in this ledger, which had claimed no committed
+test was deleted or weakened. Verified directly by the main agent
+(`git log -S` plus inspection of both bodies).
+
+The substitution is **spec-correct**: spec §15.1 and plan §4.1 both fix C13
+before C15, and once C13 binds C8–C12 (§7.1 item 6) the honest first failure
+without a live capture is C13, not C15. Coverage was preserved by the added
+oracle `test_c15_is_the_first_failure_when_the_c12_capture_is_admissible`. The
+residual defect was disclosure and ledger accuracy, both now corrected — no code
+change is required, but the plan text and the implementation remain textually
+divergent and the owner may prefer to record the plan step as superseded.
+
+### Accuracy corrections to this ledger
+
+- Task 8 `GREEN` was recorded as "736 passed" for `636c8d0`; verified by
+  `git archive` collection, the true figure is **704** at `636c8d0` (736 belongs
+  to the later `6d5512b` frontier).
+- "all 17 commits from the approved base are green" — the true count is **18**
+  commits to `f6231de` (15 to the `6d5512b` frontier); every one is green.
+  Corrected at the Task 10A section above.
+
+### Residuals carried forward (not blockers, all fail-closed)
+
+- **R-worker (from F-C).** A `worker_receipt` that declares *no* hostname
+  namespace at all is not treated as a disagreement, because the v2 validator
+  does not require the worker subreceipt to carry a `network.probes` hostname
+  row. A *declared but contradictory* worker row can no longer pass; an *absent*
+  one is simply not cross-checked. This is a weaker binding, not a fail-open
+  regression (it is strictly stronger than the pre-`b3a177b` behaviour), and
+  closing it needs a contract/schema decision outside this phase's ownership.
+- **F-B.** The double-read is fixed by snapshotting, but the underlying
+  engine-API exposure to a stateful `Mapping` was only reachable programmatically
+  and never through JSON.
+- **F-D.** Enforced at the certification surface
+  (`scripts/verify-stage-b-sandbox.py --repeat-receipt`), not inside
+  `compare_stage_b_v2_receipts`; a caller of the contract function directly
+  still sees the old comparison semantics.
+- **Ledger/CLI path.** The v1 CLI path returns exit 0 regardless of status
+  (pre-existing; `--repeat-receipt` and the v2 path return 0 only on PASS).
+- **Top-level v2 closure.** The receipt object has no `additionalProperties:
+  false` at its top level, so a producer-authored `derived` block is accepted
+  and ignored; it cannot produce a PASS.
+- The previously recorded I4, I6, I7 and the T8 residual disclosure stand
+  unchanged.
