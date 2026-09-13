@@ -139,3 +139,46 @@ These are not optional polish. Each is a required part of the named later task.
 | 1 | Phase-A authorization received; preflight PASS | HEAD `0ed4ae8`, plan blob `45dd8ce3…`, spec blob `b2d282dd…` |
 | 2 | Task 1 RED observed, GREEN verified, committed | focused 25 passed; regression 49 passed; full suite 256 passed |
 
+
+### Task 7 — verdict engine, stage fidelity, cross-version verifier
+
+- **RED:** two collection `ImportError`s. **GREEN:** focused 40 passed. **Commit:** `b65a209`.
+- **Review disposition:** `CHANGES_REQUIRED` (1 Critical, 3 Important). Fixed in `6d5512b` (see below).
+
+### Task 8 — fixture classes, negative-oracle, repeatability and freeze matrix
+
+- **RED:** predicate/repeatability fixture errors with `conftest.py` removed. **GREEN:** 736 passed. **Commit:** `636c8d0`.
+- Delivered `tests/gate0/conftest.py` (the repository's only pytest config) with the five required fixture classes, the N1–N24 named-oracle map, §16 repeatability oracles, exact-string cross-version oracles, and the plan §4.4 historical freeze manifest (seven blobs + eight ref-position assertions). No committed test was deleted or weakened.
+
+### Cross-lane hardening — `6d5512b` (whole-phase + task-7 review findings)
+
+Seven fail-open routes were reproduced through the real verifier CLI and are now closed, each with a failing oracle first (22 RED → 32 GREEN in `test_macos_stage_b_v2_attribution_binding.py`):
+
+| # | Route | Now |
+|---|---|---|
+| F1 (Critical) | row `process_identity` never compared to capture `child_pid` | exit 20 / `ATTRIBUTION_PROCESS_MISMATCH` |
+| F2 | row window never bound to the capture window/boot id | exit 20 / `ATTRIBUTION_RECORD_OUTSIDE_WINDOW` |
+| F3 (Critical) | v2 CLI never ran `validate_stage_b_v2_receipt`; out-of-contract receipts certified PASS | exit 20 / `INVALID_RECEIPT:<code>`, terminal codes preserved |
+| F4 | `repeatability: {}` satisfied the predicate | exit 20 / `REPEATABILITY_FAILURE` |
+| I1 | `attempted: false` did not block C12 | exit 20 / `PROBE_NOT_EXECUTED` |
+| I3 | capture integrity digests never recomputed | exit 20 (inadmissible capture) |
+| I5 | C13 did not bind the signing attestation | exit 20 / C13 `FAILED` |
+
+A fixture repair (`tests/gate0/conftest.py` + three test files) then supplied real recomputed digests, non-empty repeatability evidence and valid signing inputs, restoring the suite to green without weakening any assertion.
+
+### Recorded deviations (NOT fail-open; conformance/diagnostic gaps)
+
+- **I4** — `select_single_candidate` collapses any transport-class record to `NOT_OBSERVED`, so `TRANSPORT` can never be the recorded factual stage and `C12_STAGE_NOT_SATISFYING` is unreachable, although spec S9/§8.4 says TRANSPORT "may be recorded as the factual observed stage". Strictly the fail-closed direction; a conformance/diagnostic gap plus a mislabel (one transport record reports `ATTRIBUTION_MULTIPLE_CANDIDATES` with count 0).
+- **I6** — `environment_sanitation_state` and `run_config_digest` are required by the engine (C5–C7, C13, C15) but are emitted by no v2 producer and are absent from the schema. Fail-closed (⇒ `NEEDS_WORK`), but a producer-generated v2 receipt can never PASS until Task 9 closes it.
+- **I7** — on a generic-probe success `run_worker` omits the hostname row, so the assembled subreceipt fails `MISSING_NETWORK_PROBE` and a genuine terminal generic success is reported as a structural failure rather than its terminal code. Fail-closed (exit 20).
+
+These three are carried into the Task 9 authorization gate as required work.
+
+### Phase-A verification (Task 10A)
+
+- Plan unmodified since approval: `git diff --quiet 0ed4ae84..HEAD -- <plan>` → clean.
+- Shared contracts, spec v1.1/v1.1.1, `registry.json`, entitlement renderer, signing/Swift: **empty diff** versus the approved base.
+- Protected-symbol AST pin and the historical freeze manifest: 18 passed.
+- `scripts/verify-workspace.sh`: only its three pre-existing, causally unrelated failures; secret scan PASS.
+- `tests/gate0`: **736 passed, 0 failed**, green at every one of the 17 commits from the approved base.
+- Task 9 was **not** executed; no live signed hostname probe occurred; `C12 = NOT_OBSERVED`; Stage B = `NEEDS_WORK`.
