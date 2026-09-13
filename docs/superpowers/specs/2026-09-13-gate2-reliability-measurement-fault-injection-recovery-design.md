@@ -2,11 +2,30 @@
 
 ## G2-WP1 — Measurement, Failure-Injection, Recovery & Mechanism-Selection Design
 
-**Status:** `DRAFT_FOR_ARCHITECTURE_REVIEW` — **NOT APPROVED. NOT SELF-APPROVED.**
-**Date:** 2026-09-13
+**Status:** `USER_APPROVED_ARCHITECTURE` — owner-approved at the architecture-review gate.
+**Approval date:** 2026-09-13
+**Approving authority:** explicit owner authorization — Gate-2 G2-WP1 architecture-review disposition
+**Prior reviewed design blob:** `3acc03faafa86b02ca4a977c3abf8e0a85d0bd0d`
+**Constrained erratum scope applied to that blob:** `REG-5`, `PRE-1`, `NIT-1`, `NIT-2` (see §21.1)
 **Gate:** Gate 2 only. This document advances no other gate.
 **Work package:** G2-WP1 (design/architecture package — not infrastructure implementation)
 **Author:** DeepSeek Harness Gate-2 root controller (controller / scheduler / integrator / verifier)
+
+| Approval field | Value |
+| --- | --- |
+| Approved architecture dispositions | `AR-1` … `AR-6` (§21.2) |
+| Current maturity | `M1_CONTRACTED` |
+| Pre-deficit maturity ceiling | `M3_SYNTHETIC_READY` |
+| Implementation authorization | **NOT GRANTED** |
+| Mechanism justification | **none** — all nine mechanisms remain NOT justified |
+| Shared contract | consumed, never modified (`c0b665d7…`) |
+
+> **`OWNER_ARCHITECTURE_APPROVAL` is not `INDEPENDENT_CERTIFICATION_HISTORY`.** The owner approval
+> resolves the architecture-review gate for this design. It does **not** rewrite the historical
+> certification record, and this revision has **not** undergone another independent certification
+> generation. The independent certification history stands exactly as recorded in §20; the
+> residual defects that history identified are closed by the owner-directed erratum in §21.1,
+> which is an owner-authorized correction, not a certification.
 
 > This design concludes that **no reliability or scale mechanism is justified today**, and it
 > deliberately provides no mechanism recommendation. Its subject is the *measurement and
@@ -57,8 +76,10 @@ reads nothing and silently loses `max_concurrent_without_new_measurement: 1`.
 | E | `docs/agent-runs/run-20260913-gate2-wp1/lanes/E-mechanism-selection-red-team.md` | Adversarial review, rigged-baseline guards, over-claim register |
 | — | `docs/agent-runs/run-20260913-gate2-wp1/ledger.md` | Run ledger, preflight, dispositions (controller-owned) |
 
-Lane memos are **candidate evidence**; their findings were independently re-verified by the
-controller against the bytes before any were promoted into this design (§18).
+Lane memos are **candidate evidence**. Findings were checked against the bytes **where the
+controller records doing so**; §18.1 states precisely what was and was not re-verified, including
+one promoted claim that was **not** independently re-verified before the first commit (the
+placeholder-digest count, corrected during certification).
 
 ### Process note — Superpowers brainstorming
 
@@ -246,7 +267,7 @@ currently undetected by any layer, which matters because R-1/R-2 and retry eligi
 on `attempt_id` while the gate that admits work does not.
 
 **Honest unreachability.** Classes (d), (g-rebuild) and (l) are **structurally unreachable** today
-and must be recorded `UNREACHABLE` with their structural reason. Classes (b) and (c-live) are
+and must be recorded `UNREACHABLE` with their structural reason. Classes (b) and (c) live-injection are
 **`NOT_YET_HARNESSED`** — reachable in principle via the declared `PYTHONPATH` shim, but no harness
 exists yet; they must not be recorded as structurally excluded, and must never be scored as
 passing. Neither state may be silently dropped.
@@ -279,7 +300,7 @@ Rules that govern the whole table:
 | Duplicated work | duplicate attempts + keys | Group attempts by idempotency key with equal digests, subtract legal retry edges | `MEASURABLE_WITH_STATED_LIMITS` — identical-digest recomputation only; duplicated *effect* on outputs is invisible |
 | Lost previously completed work | lost artifacts + ids | Diff successive artifact envelopes; cross-check retention class and cleanup action | `MEASURABLE_WITH_STATED_LIMITS` — needs a prior manifest; work never persisted as an envelope is invisible |
 | Recovery outcome | categorical | Reconstruct per stage from transitions + attempts | `MEASURABLE_WITH_STATED_LIMITS` — a process dying before writing a transition leaves no trace |
-| Recovery latency | seconds (wall) | Difference of recorded ISO-8601 timestamps | `NOT_RELIABLY_MEASURABLE` — structurally impossible, not merely limited: every attempt and transition timestamp in the frozen code is the constant default `1970-01-01T00:00:00Z` (`src/gate0/failure.py:57`, `src/gate0/stages/lifecycle.py:65`), and the `repeat` path calls the transition builder without a `now` (`src/gate0/cli.py:185-186`). Only report generation (and one validator formatting path) uses real time, and on a different artifact. See §5.1 item 5 |
+| Recovery latency | seconds (wall) | Difference of recorded ISO-8601 timestamps | `NOT_RELIABLY_MEASURABLE` — structurally impossible, not merely limited: every attempt and transition timestamp in the frozen code is the constant default `1970-01-01T00:00:00Z` (`src/gate0/failure.py:57`, `src/gate0/stages/lifecycle.py:65`), and the `repeat` path calls the transition builder without a `now` (`src/gate0/cli.py:185-186`). Only report generation (and one validator policy-expiry comparison path) uses real time, and on a different artifact. See §5.1 item 5 |
 | Total wall time | seconds | **External** time observation of the whole command is authoritative; manifest timestamps contribute only the constant epoch value and must not be substituted for it | `MEASURABLE_WITH_STATED_LIMITS` — observed BSD `time` reports `real` at 2-decimal resolution; the manifest side is `NOT_OBSERVED` as a clock |
 | Throughput | units/second | Completed units ÷ wall time, **unit of work declared explicitly** | `MEASURABLE_WITH_STATED_LIMITS` — inherits both limits; comparison invalid unless the unit is identical |
 | Peak memory | bytes (declared) | External time observation's max RSS; or post-`wait` child `ru_maxrss` | `MEASURABLE_WITH_STATED_LIMITS` — Darwin reports **bytes**, Linux **kilobytes**; unit must be declared per host; serial workload only |
@@ -767,6 +788,9 @@ unsupported today.
 
 ## 15. Dependency / park register
 
+> **Post-approval status.** This table is the pre-approval analysis and is preserved as such. The
+> owner-approved disposition of each dependency is recorded in §21.3.
+
 | ID | Parked dependency cone | Owner | Why parked | Unblock condition |
 | --- | --- | --- | --- | --- |
 | **DEP-1** | B0 is not executable end-to-end (`prepare…report` return `NOT_OBSERVED`) | Gate 0 | Gate 2 may not implement Gate-0 stage bodies; a capacity test against a stub is fabricated evidence | A complete simplest honest end-to-end serial baseline with its own receipt |
@@ -811,6 +835,10 @@ The following sentences must not appear in any Gate-2 protocol, preregistration,
 ## 17. Open architecture-review questions (the approvals this design needs)
 
 These are decisions Gate 2 may not make for itself.
+
+> **Answered.** These questions were answered by explicit owner authorization on 2026-09-13. The
+> approved dispositions are recorded in §21.2. This section is preserved as the record of what was
+> open at review time.
 
 | ID | Question | Why Gate 2 cannot answer it |
 | --- | --- | --- |
@@ -937,13 +965,103 @@ So generation 1's 13 blockers were closed, and the **first remediation pass intr
 textual defects of its own** — an over-claimed completion status, an identifier collision between
 `§4(c)` sub-mode labels and the new deficit-class IDs, a numbering gap at `§9.7`, and a stale
 cross-reference in the run ledger. All four are corrected in this second and final remediation
-pass, together with the non-blocking comments those lanes raised.
+pass.
+
+**Not all non-blocking certification comments were addressed.** Generation-2 comment `N-C3` (the
+residual tension between §5's contention wording and `DEP-7`/§13.2/`AR-4`) and `N-C5` (this
+section's correction list omits the remediated CERT-3 `C-1`/`C-2`/`C-3`) remain open. They are
+recorded in the run ledger, not silently dropped.
 
 **Status of this revision.** The four generation-2 defects are corrected here, and a bounded
-closure check is scheduled against this revision; its result is **not known at this commit** and
-is therefore recorded in the run ledger rather than asserted here. This revision must not be
-described as fully certified until that check is recorded.
+closure check was scheduled against this revision; its result was **not known at this commit**
+and is therefore recorded in the run ledger rather than asserted here. *[Recorded later: that
+bounded closure check ran — one lane passed with zero blockers, the other returned blocked with
+`REG-4` and `REG-5`. `REG-4` was fixed in the ledger; `REG-5` and the further items are closed by
+the owner-directed erratum and approval record in §21.]*
 
 **Unresolved at freeze:** no open blocker and nothing that blocks architecture review; the four
 defects found in the first remediation pass are corrected above. The design intentionally carries
 open questions AR-1…AR-6 (§17) that Gate 2 may not answer for itself.
+
+---
+
+## 21. Owner architecture approval and constrained erratum
+
+### 21.1 Owner-directed constrained erratum
+
+This section records an **owner-authorized correction**, not a certification generation. The
+repository's bounded-convergence limit (at most two remediation generations after the discovery
+wave) was already reached and remains respected; nothing here is a third autonomous generation.
+The edits are the exact residual defects recorded in the run ledger (its §8.3).
+
+| ID | Defect as recorded | Correction applied |
+| --- | --- | --- |
+| `REG-5` | §20.1 claimed the first remediation pass corrected the four generation-2 defects "together with the non-blocking comments those lanes raised", although `N-C3` and `N-C5` were not addressed | The false completeness claim is removed; §20.1 now states explicitly that `N-C3` and `N-C5` were **not** addressed and are recorded in the run ledger |
+| `PRE-1` | The evidence-appendices paragraph claimed lane findings "were independently re-verified by the controller against the bytes before any were promoted", contradicting the corrected §18/§18.1 | Replaced with a precise statement: findings were checked against the bytes **where the controller records doing so**, and §18.1 identifies what was and was not re-verified, including the one promoted claim that was not |
+| `NIT-1` | Residual `(c-live)` shorthand survived the `§4(c)` sub-mode rename to `live-injection`/`offline-synthesis` | Replaced with the approved class-(c) `live-injection` terminology |
+| `NIT-2` | The validator real-time path was described as a "formatting path" | Replaced with the technically correct "validator policy-expiry comparison path" |
+
+Two additional **bookkeeping pointers** were added so the approval record is coherent. They change
+no scientific or architectural substance:
+
+1. §15 and §17 carry short pointers to §21.2/§21.3, because those sections record the state that
+   was open at review time and is now answered or dispositioned.
+2. §20.1's forward-looking "Status of this revision" paragraph — written when the bounded closure
+   check had not yet run — carries a bracketed note recording the closure-check outcome that has
+   since occurred. §20 and §20.1 otherwise remain the **historical** certification record.
+
+Historical lane memos were **not** rewritten. Their original outputs — including the erroneous
+placeholder count and the superseded `(c-live)` label — remain exactly as written; the corrections
+live in this design and in the run ledger.
+
+### 21.2 Owner-approved architecture dispositions (`AR-1`–`AR-6`)
+
+Approved 2026-09-13 by explicit owner authorization. Recorded without widening their meaning.
+
+| ID | Approved disposition |
+| --- | --- |
+| `AR-1` | The recorded-failure retry deadlock is **not** an intended architecture rule. The frozen contract already states that retries are new attempts and that attempt identity is distinct from logical idempotency identity; no shared-contract change is authorized or required merely to make that invariant executable. The stage-level terminal-row block is an **upstream Gate-0 implementation mismatch**. Gate 2 must not repair Gate-0 code, in this run or in the M2/M3 synthetic plan. → `AR-1 = RESOLVED_ARCHITECTURALLY`; `DEP-2 = PARKED_GATE0_REMEDIATION` |
+| `AR-2` | Gate 2 may define **Gate-2-local** measurement/preregistration/result artifact types under the existing conceptual Derived Artifact + Policy envelopes. This creates no new Gate-0 result artifact and does not alter the Gate-0 fixed artifact inventory. `CANONICAL_CONTRACTS.md` is **not** modified. The plan may define exact Gate-2-local paths, schemas, validators and ownership. Every later governed execution must bind an effective policy decision permitting the specific Gate-2 artifact types. → `AR-2 = APPROVED_GATE2_LOCAL_ARTIFACT_SURFACE`; `DEP-8 = RESOLVED_FOR_SYNTHETIC_GATE2_PLANNING` |
+| `AR-3` | A complete simplest honest end-to-end serial baseline is a **required** precondition for any future real capacity/reliability conclusion; timing or fault-testing `NOT_OBSERVED` stubs would manufacture evidence. **However** this approval does **not** authorize Gate-0 implementation, so `DEP-1` remains `PARKED_UPSTREAM_GATE0`. The M2/M3 synthetic scaffolding plan must be independently runnable against Gate-2-owned synthetic fixtures and fakes and must not require missing Gate-0 stage bodies. Real capacity/fault measurement remains blocked until Gate 0 separately supplies an executable honest serial baseline with its own accepted receipt |
+| `AR-4` | Do **not** invent or freeze a universal production-derived numeric contention threshold. Any comparison limb requiring a numeric limit uses an **experiment-local, reversible, preregistered** bound frozen before that experiment. Synthetic fixture/oracle bounds may be defined where necessary to test that the M2/M3 machinery behaves correctly; they must be labelled synthetic/protocol-test values and must never be promoted into a production SLA or archive-scale requirement. A later real workload protocol freezes its own justified bound before its run. → `AR-4 = RESOLVED_EXPERIMENT_LOCAL_ONLY`; `DEP-7 = PARKED_FOR_REAL_OUTCOME_PROTOCOL` (not an M2/M3 blocker) |
+| `AR-5` | Split the issue. Do **not** add `target_set_digest` to the logical idempotency-key formula merely to fix persistence: the current code deliberately keeps it outside that key and compares it separately in retry eligibility. The observed defect is **persistence/reconstructability** — attempt serialization drops `target_set_digest`, `error_class` and `sealed`, so retry legality cannot be reconstructed from the persisted record. That is a Gate-0 serialization defect which Gate 2 records and must not repair. → `AR-5A = IDEMPOTENCY_KEY_FORMULA_NOT_CHANGED`; `AR-5B = GATE0_ATTEMPT_SERIALIZATION_REMEDIATION_REQUIRED`; `DEP-3 = PARKED_GATE0_REMEDIATION` |
+| `AR-6` | The design correctly refuses to preselect any reliability/scale mechanism; **no mechanism is justified today**. Explicitly not justified: persistence mechanism adoption; cache infrastructure; durable queue; durable scheduler; retry/backoff service; distributed lease system; persistent vector service; Drive materialization service; proxy lifecycle infrastructure. Highest reachable maturity before deficit evidence is `M3_SYNTHETIC_READY`; current maturity remains `M1_CONTRACTED`; `M4_OUTCOME_GATED_READY` remains prohibited until an exact authorized real workload, frozen upstream dependencies, and a valid preregistered outcome protocol exist. → `AR-6 = APPROVED`; `PRE_DEFICIT_CEILING = M3_SYNTHETIC_READY` |
+
+### 21.3 Dependency disposition after approval
+
+| DEP | Post-approval status |
+| --- | --- |
+| `DEP-1` | `PARKED_UPSTREAM_GATE0` — a real executable serial baseline is required before any real capacity/reliability conclusion; not authorized here |
+| `DEP-2` | `PARKED_GATE0_REMEDIATION` — resolved architecturally by `AR-1`; remediation needs separate Gate-0 authority |
+| `DEP-3` | `PARKED_GATE0_REMEDIATION` — `AR-5B`; the idempotency-key formula is not changed |
+| `DEP-4` | `PARKED_UPSTREAM_GATE0` — no Gate-0 projection-rebuild entrypoint; approximated in Gate 2 only by synthetic fakes |
+| `DEP-5` | `PARKED_UPSTREAM_DEPENDENCY` — no real authorized Gate-2 workload |
+| `DEP-6` | `PARKED_UPSTREAM_DEPENDENCY` — no frozen real upstream dependency set |
+| `DEP-7` | `PARKED_FOR_REAL_OUTCOME_PROTOCOL` — `AR-4`; not an M2/M3 blocker |
+| `DEP-8` | `RESOLVED_FOR_SYNTHETIC_GATE2_PLANNING` — `AR-2` |
+| `DEP-9` | `PARKED_UPSTREAM_DEPENDENCY` — no accepted real runtime/sandbox identity |
+| `DEP-10` | `PARKED_GATE0_REMEDIATION` — transition↔attempt referential integrity remains Gate-0-owned |
+
+Parked dependencies may be represented in the Gate-2 M2/M3 plan **only** by synthetic fakes or
+interfaces. They must not be "fixed" there.
+
+### 21.4 Run accounting clarification
+
+The `G2-WP1` run used **14** Harness child invocations: **13 substantive** discovery and
+certification lanes (5 discovery; 3 certification generation 1; 3 certification generation 2; 2
+certification generation 3), plus **1 separate capability-probe child** used only to verify that
+the subagent backend existed and worked before delegation was relied upon. The probe produced no
+design content and is not a discovery or certification lane.
+
+### 21.5 What this approval does and does not authorize
+
+**Authorized:** the constrained erratum recorded in §21.1; persistence of the approved `AR-1`–`AR-6`
+dispositions; transition of this design through the Superpowers `writing-plans` workflow; and the
+production of one implementation plan for reversible Gate-2 `M2_SCAFFOLDED` → `M3_SYNTHETIC_READY`
+synthetic preparation — **production of the plan only, not its execution**.
+
+**Not authorized:** implementation of any kind; `M4`; real or protected media; provider/cloud
+inference; model download or change; Gate-0 remediation; mechanism adoption; canonical-`main`
+integration; gate promotion.
+
+**Implementation authorization: NOT GRANTED.**
