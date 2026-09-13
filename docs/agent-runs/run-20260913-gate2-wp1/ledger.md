@@ -45,11 +45,17 @@ Durable goal: `goal-25eae9d3-c49c-4857-ace1-15b1a7650fec`, revision 1, `maxGoalR
 | # | Identity | Type | Task | Memo | Status | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | `5488b6ee-094e-49eb-ad29-8633484b0786` | one-shot | Harness capability probe (read-only) | none (returned inline) | finished | `ACCEPTED` as preflight evidence; closed/inactive |
-| A | `1a8dda7b-9939-44f6-a5ad-329b39c87d4a` | one-shot | Canonical-contract / idempotency factual audit | `lanes/A-contract-idempotency-facts.md` | pending | pending |
-| B | `1c3c1b38-02c0-4705-a44e-c76cad471d12` | one-shot | Fault model & recovery semantics | `lanes/B-fault-recovery-semantics.md` | pending | pending |
-| C | `7f224760-a469-41f3-92a3-1fa3fdd75dd2` | one-shot | Capacity / measurement protocol | `lanes/C-capacity-measurement-protocol.md` | pending | pending |
-| D | `e5c21b3c-63cc-4d8a-a349-9bd3efe220fa` | one-shot | Evidence-to-mechanism decision rules + maturity exit criteria | `lanes/D-evidence-to-mechanism-decision-rules.md` | pending | pending |
-| E | `f29451b0-62bb-420b-a231-88673f055f3a` | one-shot | Mechanism-selection / YAGNI red team | `lanes/E-mechanism-selection-red-team.md` | pending | pending |
+| A | `1a8dda7b-9939-44f6-a5ad-329b39c87d4a` | one-shot | Canonical-contract / idempotency factual audit | `lanes/A-contract-idempotency-facts.md` | finished (359 lines) | `INTEGRATED` — definitions table and contradiction register C-1…C-11 promoted into design §3/§15 after controller re-verification; closed/inactive |
+| B | `1c3c1b38-02c0-4705-a44e-c76cad471d12` | one-shot | Fault model & recovery semantics | `lanes/B-fault-recovery-semantics.md` | finished (249 lines) | `INTEGRATED` — 13 definitions, 12-class taxonomy, survivability, determinism rules promoted into design §3/§4/§7; closed/inactive |
+| C | `7f224760-a469-41f3-92a3-1fa3fdd75dd2` | one-shot | Capacity / measurement protocol | `lanes/C-capacity-measurement-protocol.md` | finished (397 lines) | `INTEGRATED` — measurement variable table, policy limits, no-threshold rule promoted into design §2.3/§5/§6/§9.7; closed/inactive |
+| D | `e5c21b3c-63cc-4d8a-a349-9bd3efe220fa` | one-shot | Evidence-to-mechanism decision rules + maturity exit criteria | `lanes/D-evidence-to-mechanism-decision-rules.md` | finished (289 lines) | `INTEGRATED` — decision procedure, deficit taxonomy, per-mechanism table, M2/M3 exit criteria promoted into design §9/§10/§11/§12; closed/inactive |
+| E | `f29451b0-62bb-420b-a231-88673f055f3a` | one-shot | Mechanism-selection / YAGNI red team | `lanes/E-mechanism-selection-red-team.md` | finished (572 lines) | `INTEGRATED` — rigged-baseline guards, scope-creep audit, falsification tests T1–T9, over-claim register promoted into design §10.1/§13/§14/§16; envelope hazard F0.1 promoted to binding rule G2-A1; closed/inactive |
+| CERT-1 | `60e9e004-0250-4d89-9c8d-62e08a2d957f` | one-shot | Certification: contract boundary & internal consistency | `lanes/CERT-1-contract-consistency.md` | finished (208 lines) | `ACCEPTED` — `CERTIFIED_PASS_WITH_COMMENTS`, 0 blockers, 6 non-blocking comments; all 6 fixed in remediation; closed/inactive |
+| CERT-2 | `3e1f610d-0faa-4fae-b390-276b736ce0b1` | one-shot | Certification: evidence classes & falsifiability | `lanes/CERT-2-evidence-falsifiability.md` | finished (438 lines) | `ACCEPTED` — `CERTIFIED_BLOCKED`, 6 blockers B1–B6; all reproduced by the controller and fixed in remediation; closed/inactive |
+| CERT-3 | `345b5dee-a7d0-4557-a71c-26fdc69a1ceb` | one-shot | Certification: adversarial falsification & code citations | `lanes/CERT-3-adversarial-falsification.md` | finished (369 lines) | `ACCEPTED` — `CERTIFIED_BLOCKED`, 7 blockers B-1…B-7; all reproduced by the controller and fixed in remediation; closed/inactive |
+| CERT2-1 | (see §9) | one-shot | Generation-2 re-certification | pending | pending | pending |
+| CERT2-2 | (see §9) | one-shot | Generation-2 re-certification | pending | pending | pending |
+| CERT2-3 | (see §9) | one-shot | Generation-2 re-certification | pending | pending | pending |
 
 All five discovery lanes started from the same frozen controller SHA `89ae0cf5…`.
 
@@ -88,11 +94,48 @@ Consequence recorded for G2-WP1: the Gate-0 `config/gate0/default.json` runtime/
 | `attempt` records are persisted only on the `repeat` path | `src/gate0/cli.py:182-191` |
 | Gate-0 T00–T11 verification was local/synthetic with real runtime execution, host enforcement, model feasibility and archive execution `NOT_OBSERVED` | `origin/main:docs/gate0/implementation-receipt.md` |
 
-## 6. Open items / next frontier
+## 6. Design artifact and deterministic self-check
 
-1. Collect and independently verify the five discovery lane memos.
-2. Synthesize the single G2-WP1 design artifact (root-owned; 12 required answers).
-3. Deterministic self-check: placeholders, contradictions, ambiguity, scope creep, shared-contract non-mutation.
-4. Certification wave on the frozen design SHA.
-5. Commit to `controller/gate2/portfolio-v1`, push, verify remote equality.
-6. Terminate as `GOAL_NEEDS_ARCHITECTURE_REVIEW` — the first Gate-2 design is not self-approved.
+| Item | Value |
+| --- | --- |
+| Design path | `docs/superpowers/specs/2026-09-13-gate2-reliability-measurement-fault-injection-recovery-design.md` |
+| Design status | `DRAFT_FOR_ARCHITECTURE_REVIEW` — not self-approved |
+| Certified design commit | `082a195e648f8fa6f1fdcf01ef8434139fa9c49d` |
+| Certified design blob | `433ae434626b17112ad635688c339923a80daa09` |
+| Size | 779 lines |
+
+Deterministic checks run by the controller against the committed artifact:
+
+| Check | Result |
+| --- | --- |
+| All 12 required questions present as sections | PASS (Q1–Q12 each present) |
+| Placeholder scan | PASS (only the word "placeholder" describing placeholder *digests* and the placeholder-scan criteria) |
+| Cross-reference audit — every `§N` and `§N.M` reference resolves to a real heading | PASS (fixed one dangling `§14 O2` reference before commit) |
+| Mechanism-discipline grep | PASS — ≥9 explicit `NOT justified` assertions; no recommendation |
+| Shared-contract blob unchanged | PASS — `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` at controller HEAD |
+| Workspace verifier (pre-change baseline vs post-change) | Identical 3 pre-existing environmental failures before and after; no new failure; secret scan PASS. The 3 are: `local branch is not main` (by design — Gate controller branch), `reference-pack source/map integrity check failed` (`external/` unpopulated), `prototype .env.local is absent or not ignored` |
+| Pre-existing untracked state preserved | PASS — `.agents/` was never staged, modified, or deleted |
+
+## 7. Verification performed by the controller (candidate evidence → accepted evidence)
+
+Lane assertions were re-checked against the bytes rather than accepted on the child's word:
+
+- `STAGE_REENTRY` predicate, and that it is keyed on stage and not `attempt_id`;
+- the five-part idempotency key and the exclusion of `target_set_digest`;
+- the `NOT_OBSERVED` / exit-20 CLI branch for non-`repeat`, non-`preflight` stages;
+- `_RUNTIME_ONLY` stripping of replay identity;
+- absence of seed/concurrency/repetition fields in the frozen config;
+- byte-identity of `src/`, `schemas/`, `tests/`, `config/`, `requirements/`, `scripts/` between controller HEAD and `origin/main`;
+- the environment facts recorded in ledger §4;
+- the §4.1 lane acceptance check: zero tracked/staged changes, all untracked paths inside the assigned run directory or pre-existing, and all five preflight tuples reporting `head_sha = base_sha = 89ae0cf5…`;
+- a supersession check across all 273 refs confirming the only Gate-2 artifact anywhere is `COORDINATOR_STATE.md` — no pre-existing approved Gate-2 design exists.
+
+Lane claims that are structural inference rather than observation were labelled as such and were **not** promoted to `MEASURED`.
+
+## 8. Open items / next frontier
+
+1. Collect and disposition the three certification lane memos.
+2. Resolve any justified blockers in at most one remediation pass (bounded convergence).
+3. Commit certification evidence; push `controller/gate2/portfolio-v1`; verify remote equality.
+4. Terminate as `GOAL_NEEDS_ARCHITECTURE_REVIEW` — the first Gate-2 design is not self-approved.
+5. Await architecture answers to AR-1…AR-6 (design §17) before any `writing-plans` transition.
