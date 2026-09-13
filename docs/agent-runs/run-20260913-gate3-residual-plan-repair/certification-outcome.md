@@ -251,3 +251,137 @@ reviewer transcript.
 
 `PLAN_VERDICT = G3_PLAN_NEEDS_WORK` is unchanged and now more strongly supported. Lane C was still
 running when this appendix was persisted; its verdict will be appended by a later ledger-only commit.
+
+---
+
+# APPENDIX — lane C (residual closure, adversarial), appended verbatim
+
+**Lane id:** `ef5a6076-b638-4152-8318-21bd95b025db`
+**Frozen SHA confirmed:** YES — HEAD `b70ce2f` is one ledger-only commit later; the plan file is
+byte-identical at both (`6391dcaea72a7cb6c6de41feb65ac3402ac31955`). Strictly read-only; code extracted to
+`/tmp` and executed, never in the repo.
+**Execution summary:** 218 tests ran in the throwaway tree. Genuine plan-caused failures: `test_mapping`
+4 ERROR, `test_schemas` 1 FAIL + 1 ERROR, `test_m3_revision` 1 ERROR.
+**LANE_VERDICT: NEEDS_CORRECTION.**
+
+## Lane C confirms the repair genuinely fixed most of the residual set
+
+**BLK dispositions:** BLK-1 FIXED (L4411 imports `RECIPES`); BLK-2 FIXED (L5113–L5114 bind `d`; no
+`tmp.name` outside Appendix D history); BLK-3 FIXED — recomputed byte-exactly (writer payload =
+version/flags, entry_count +4, `>IiHH` segment_duration +8, media_time +12; parser reads `elst[0] + 12`;
+executed: `origin_nonzero` measures 125, `origin_state` MEASURED); BLK-4 FIXED (keyword-only call);
+BLK-5 FIXED (M2 list names 29 modules including `test_fixturegen`); BLK-6 FIXED per O-1 (executed
+`test_ingress` 15/15); BLK-7 FIXED per O-2 (executed `test_placement` 8/8).
+
+**MAT dispositions:** FIXED — 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 16, 20, 21, 22, 23, 24, 25, and 13 per
+owner ruling O-3. **NOT_FIXED / partial:** 15, 17, 18, 19, 26 (details below).
+
+**O-rulings:** O-1, O-2, O-4, O-5, O-6, O-8, O-10 APPLIED_EXACTLY. **O-3** applied in Task 9 (L1272 = 3)
+but §2 L163 says 4. **O-7 DEVIATES.** **O-9 DEVIATES.**
+
+## Lane C blocking findings
+
+| # | Finding | Controller verification |
+| --- | --- | --- |
+| **NB-1** | Task 37 Step 5 / Task 38 Step 5 cannot run: `scripts/make-gate3-receipt.py` L5967 passes `verifier_attestation=attestation` → `TypeError`; no `verifier_report`/`subject_ref`/`source_content_digest` passed either; §2 L245–258 still declares `verifier_attestation=None` | CONFIRMED (same as BLK-B1) |
+| **NB-2** | Task 12's four own tests ERROR: L1515/L1525/L1536/L1546 omit `producer_attempt_id`; L1600 now raises. Claimed `OK (4 tests)` unreachable. M2 task | CONFIRMED (same as BLK-A1) |
+| **NB-3** | **Appendix A.13 L6918 `self.assertEqual(doc["required"], set(EXPECTED_REQUIRED["qc_report"]))` compares a JSON list to a set → always FAIL.** Lane C notes this is **pre-existing and never previously reported** by any certification. A.13 is the normative Task 26 module → M2 cannot certify. (L6866 shows the correct `set(doc["required"])` pattern) | **CONFIRMED — NEW, not previously reported** |
+| **NB-4** | A.13's repair-added L6992 `MappingArtifact(...)` omits the required positional `artifact_type`, `params`, `validated_sample`, `residual` → `TypeError`. **This is the test the repair itself added for MAT-23/§12F** | CONFIRMED |
+| **NB-5** | §2 L163 `DISCONTINUITY_GAP_MULTIPLE = 4` (added by this repair) contradicts Task 9 L1272 `= 3` and L1233's assertion; the plan's own calibration only holds at 3 (6-tick gap = 3.79×; multiple 4 would miss it) | CONFIRMED |
+| **NB-6** | Task 33 L5203 parses generated files outside the `scratch_dir` `with` (L5197–L5199) → `FileNotFoundError` under the task's own Step 4 command; passes only inside Task 38's routed root | CONFIRMED (same as BLK-A3) |
+
+## Lane C regressions introduced by this repair
+
+- **Two malformed markdown fences in Task 15: L2122 and L2287 are ``` ```- [ ] **Step N…** ``` — the
+  closing fence is glued to prose.** `grep -c '^```[^a-z ]'` = **2 in the repaired plan, 0 in the
+  pre-repair plan.** Under CommonMark these fences never close, breaking the plan's code-block structure.
+  **CONFIRMED — a structural regression introduced by the repair's own splices.**
+- §5 item 3's `PtsTable` consumer list was "corrected" to include Task 8, which has no `PtsTable`.
+
+## Lane C false-FIXED claims in this repair's ledger
+
+- MAT-5 "FIXED": only the A.10-shape half is; the fabrication half is open (bypass below).
+- MAT-15, MAT-18, MAT-19 "FIXED": the frozen text does not support any of the three.
+- MAT-17, MAT-26 "FIXED": partial only.
+- The repair ledger's §6 checks D/G/I ("0 failures", "every claimed count equals its distinct names",
+  "17/17 probes incl. receipt-from-report") are contradicted: A.13 counts 17 vs claimed 16, the receipt
+  script raises `TypeError`, and the glued fences were missed.
+- Appendix D L7217 ("Task 37 still passed the removed `verifier_attestation=` kwarg … Migrated to
+  `verifier_report_ref` …") is false at this blob, and L7156/L7261 describe `build_receipt` as taking the
+  superseded `verifier_attestation` record.
+
+## Lane C self-contradictions and stale references
+
+§2 L163 (4) vs Task 9 L1272/L1233 (3); §2 L251 vs Task 37 L5834; Task 26 L4088 ("17") vs A.13 L7020
+("16"); §1 L109 ("39 modules") vs its 38-item list; Task 13's `to_candidate_fields` docstring vs the keys
+A.1 rejects; six Step-2 `FileNotFoundError` lines vs the R-7 prose beneath them; Appendix C L7080
+("Task 9 modifies `pts.py`") vs Task 9's `Files:` line. Stale: §2's `build_receipt` block and new L163;
+Appendix D L7156/L7217/L7261; Appendix C L7080/L7081/L7084; §5 item 3's Task 8; §1's source table missing
+`schema_subset.py` and `runmanifest.py`.
+
+## Lane C bypass attempt (adversarial, executed)
+
+Minted a full-shape **forged** verifier attestation without ever running the verifier, using the plan's own
+extracted `evidence.py`, with `named_input_digest` = sha256 of attacker-chosen bytes and
+`subject_assertion_refs` = the target refinement id: `is_verifier_produced=True`,
+`attestation_covers=True`, `may_consume_for_pass=True`. Second bypass: Task 37's own positive test passes
+with a hand-written `REPORT`/`ATTESTATION` literal (10/10 green), so `m3_would_be_claimable` remains
+reachable from literals. **The gate is structural only.** (Lane B reached the same conclusion from the
+receipt side; lane B's O-6 subject-binding check passed because it did not attempt to forge the
+attestation itself.)
+
+## Lane C material findings (new)
+
+- `docs/gate3/run-manifest.json` is declared as created (§1 L123, Task 38 L6014) but `build_run_manifest(...,
+  out_dir=str(artifact_root))` L6108 writes only inside a `tempfile.TemporaryDirectory()` that is deleted —
+  **no path writes the declared artifact** (same for `docs/gate3/evidence/`).
+- Task 15's glued fences L2122/L2287 break the code-block structure.
+- `ResolvedInterval.to_candidate_fields()` (L1793–L1794) emits two keys A.1 rejects.
+- §6.2 M11 lists only two production deliverables; O-10's `runmanifest.py` is a third, unlisted.
+- §2's `PtsTable` contract omits `covering_tick`/`ordinal_of` (defined in Task 3).
+
+## Lane C NOT_OBSERVED
+
+Effective child model/reasoning identity (no surface). The repair's private validation scripts are not in
+the repository, so its "17/17 probes" cannot be re-observed — only contradicted by the above. Runtime
+behaviour of Task 38's `run-gate3-suite.sh` as a whole was not executed (requires the full tree); only its
+per-module content was read and parsed.
+
+---
+
+# FINAL UNION — all three lanes
+
+**Lane verdicts:** A `294d4711` NEEDS_CORRECTION; B `d6a9c96a` NEEDS_CORRECTION; C `ef5a6076`
+NEEDS_CORRECTION. **Unanimous.**
+
+**VERIFIED BLOCKING: 6** — BLK-A1/B2 (Task 12 tests vs the MAT-10 enforcement), BLK-A2/B3 (Task 26/A.13:
+list-vs-set, `MappingArtifact` args, tuple-vs-array), BLK-A3/B4 (Task 33 post-`scratch_dir` parse),
+BLK-A4 (Task 29 guard vs Task 30's `verify.py`), **BLK-B1 (Task 37 script passes the removed kwarg — a
+regression the O-7 repair introduced)**, **NB-3 (A.13's list-vs-set assertion — pre-existing, never
+previously reported by any certification)**.
+
+**VERIFIED MATERIAL: 20+**, including the §2 constant contradiction (4 vs 3), the receipt never opening
+the refs it gates on, the fabricated-tail-dict gap, the declared-but-never-written run manifest, Task 15's
+two glued markdown fences, and the incomplete Appendix C corrections.
+
+**FALSE-FIXED claims in this repair's own ledger:** MAT-5, MAT-15, MAT-17 (partial), MAT-18, MAT-19,
+MAT-26 (partial), plus §6's validation claims D/G/I.
+
+**PLAN_VERDICT = `G3_PLAN_NEEDS_WORK`.** Per the owner's section 17, this task performed no further repair,
+launched no further certification wave, did not bind `G3_PLAN_EXECUTION_SHA`, and did not start
+implementation.
+
+## Honest summary of net progress
+
+The repair **genuinely closed** BLK-1…BLK-7 and at least 16 of the MAT items, and three lanes independently
+confirmed the vocabulary, T7-persistence, A.7/A.8/A.9/A.10/A.12, maturity, scope, immutability and ceiling
+surfaces as CLEAN. But it **introduced at least five new blocking regressions of exactly the
+"declared-green test cannot pass" class this certification exists to catch**, two of its own Appendix C/D
+"FIXED" records are not supported by the frozen text, and Task 37's real receipt path is dead. The plan is
+**not certifiable** at blob `6391dcaea72a7cb6c6de41feb65ac3402ac31955`.
+
+**The recurring root cause across both failed generations is the same:** the repair validated the plan as
+TEXT (counts, syntax, a selected module subset) instead of as a SYSTEM (every module assembled and
+executed, the authoritative runner run end to end, and every call site of every changed signature
+re-checked). Lane C's finding that two markdown fences were broken by the repair's own splices — invisible
+to a text scan — is the same failure mode as BLK-B1.
