@@ -17,7 +17,11 @@ I MAY NOT WIDEN GATE 3, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
 - Harness controller profile: canonical `origin/main:docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md`
 - Resource policy: canonical `origin/main:docs/portfolio/portfolio-v1/resource-policy-v2.yaml`
 - Durable Goal semantics: advance Gate 3 only through synthetic/reversible, authorized, dependency-safe temporal/edit/QC preparation; park when upstream evidence or protected-media authority is required.
-- Current substantive frontier: Gate-3-specific design/planning for source-native temporal refinement, edit-plan/render/QC scaffolding using synthetic fixtures only.
+- Approved architecture baseline: `36f5002028bd06481c184e64cbf318ceaa9bbfbc` — architecture approved by the human owner, incorporating the G3-WP1R independent ingress certification and 23 owner decisions. Architecture approval only: it is NOT Gate promotion, protected-media authorization, production-editing authorization, provider/cloud authorization, or authorization to write canonical main.
+- Approved design specification: `docs/superpowers/specs/2026-09-13-gate3-editing-qc-approved-design.md` (`G3-DESIGN-v1`), which freezes the eleven specification-level temporal choices and the verifier/fixture attestation representations.
+- Historical (preserved, not rewritten): `docs/gates/gate3/G3_WP1_ARCHITECTURE_PROPOSAL.md`.
+- Current substantive frontier: human review of the persisted approved design specification (`G3-DESIGN-v1`). This is a review of the specification, not a reopening of G3-WP1 architecture discovery. `writing-plans` and implementation remain unauthorized until that review concludes.
+- Maturity ceiling under current authorization: `M3_SYNTHETIC_READY` is the highest potentially reachable Gate-3 maturity; `M4_OUTCOME_GATED_READY` and real/protected-media Gate-3 execution remain unavailable until separately authorized.
 - Shared contract binding: `docs/architecture/CANONICAL_CONTRACTS.md` blob `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`.
 - Parent Harness agent role: controller/scheduler/integrator/verifier; delegate independent bounded work to self-contained subagents after capability preflight.
 - Writer-child rule: exclusive path ownership or isolated temporary child worktree; parent/controller alone integrates accepted work.

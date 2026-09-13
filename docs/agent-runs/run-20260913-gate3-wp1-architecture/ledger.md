@@ -526,3 +526,67 @@ the G3-WP1R continuation a **fresh independent review did return** against the c
 3 blocking, 6 material and 4 non-blocking findings; all were adjudicated and remediated (§9.7). **Every
 load-bearing chain link now has a returned independent adversarial review.** Nothing in this run remains
 under controller-only review.
+
+### 9.8 G3-DESIGN-v1 — owner approval and approved design specification
+
+**Owner approval received and bound.** The human owner approved the G3-WP1 Gate-3 architecture baseline at
+exact SHA `36f5002028bd06481c184e64cbf318ceaa9bbfbc`, incorporating the completed G3-WP1R independent
+ingress certification, together with **23 governing decisions**. The approval is architecture approval
+only: it is **not** Gate promotion, protected-media authorization, production-editing authorization,
+provider/cloud authorization, or authorization to write canonical `main`.
+
+**Preflight at approval:** controller `HEAD` == approved SHA; `origin/main` ==
+`b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4`; contract blob ==
+`c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`; remote equality PASS. Nothing was forced backward.
+
+**Artifact created:** `docs/superpowers/specs/2026-09-13-gate3-editing-qc-approved-design.md` (`G3-DESIGN-v1`).
+Located under `docs/superpowers/specs/` because that directory holds **approved** specs and this artifact is
+now owner-approved — the earlier reason for keeping the *unapproved* proposal under `docs/gates/gate3/` no
+longer applies. The proposal is **preserved unchanged** at its historical SHA.
+
+**What the specification resolves (the substantive new work).** All eleven specification-level temporal
+choices the proposal left open are now frozen, each with a rationale and the invariant it serves:
+
+| ID | Frozen choice |
+| --- | --- |
+| T1 | Tail: explicit `end_is_stream_tail` + `UNCERTAIN`, **not binding-eligible** until a measured extent; `last_pts + delta` only under a recorded uniform regime |
+| T2 | `source_frame` = 0-based presentation-order ordinal, **duplicates retained**; a deduped basis is a different declared basis; decode-order ordinals never populate it |
+| T3 | Snapping: start = first PTS ≥ requested; end = first PTS > requested; request and resolution retained as **distinct typed values** |
+| T4 | Exact rational arithmetic; decimals are **display-only**, round-half-even, never persisted as source truth |
+| T5 | `duration = end_pts − start_pts`; last frame's own extent recorded separately, `UNCERTAIN` at tail |
+| T6 | `precision` is a derivation/domain token only; status never overloaded into it |
+| T7 | Non-uniformity: tri-state, derived from **measured** deltas with a **one-tick quantization tolerance** |
+| T8 | DTS required only when reordering is present (`has_b_frames > 0` or any `pts ≠ dts`) |
+| T9 | A refinement must **not span a discontinuity** — split with a gap record, or `BLOCKED` |
+| T10 | Mapping hops validated by **sampled round-trip** with declared residual; trusting transcode config is rejected |
+| T11 | Timeline = integer ticks in a declared exact-rational time base, half-open |
+
+**Why T7 is the load-bearing one.** Gate-0's own CFR baseline `cfr_4s` has time base `1/25` with frames
+≈0.5 s apart, so its tick deltas alternate **13, 12, 13, 12** and its presentation deltas are 0.52/0.48 s —
+genuinely non-uniform purely from integer quantization of an exact 0.5 s spacing. **Strict tick-delta
+equality would misclassify Gate-0's own negative control as VFR**, so the one-tick tolerance is required,
+not a convenience. (Verified directly from `tests/gate0/fixtures/catalog.json`.)
+
+**Also frozen here because the owner required it in the specification:** the verifier-attestation
+representation (§11) — including the requirement that M3 certification use a verifier path **distinct from
+the producing assertion path**, referenced by the run evidence, with self-declared
+`method_kind`/`replay_availability` explicitly **insufficient** on its own; and the fixture-attestation
+representation (§14) — `fixture_scope = SYNTHETIC_FIXTURE`, `production_eligible = false`,
+`real_authority_eligible = false`, barring synthetic human principals from real editorial authority.
+
+**Spec self-review (controller-performed, §26):** three defects found and fixed in place — **S-1** a
+non-existent file name cited in an authority basis; **S-2** (material) owner decisions 2 and 4 were each
+rendered as a single thin clause although each carries three substantive sub-clauses, fixed by adding
+dedicated §3.1/§3.2; **S-3** a duplicate list item introduced by the S-2 fix, removed. Clean passes:
+no placeholders; all eleven choices frozen; no task list/sequencing/implementation code (the only fenced
+blocks are the two owner-required data shapes); proposal byte-identical to its approved-baseline blob
+(`351a03d896d1b0171b6c66b3e6713d4791e62de3`); maturity `M1_CONTRACTED` retained with the M4 ceiling
+recorded.
+
+**Independent verification:** dispatched as a separate-context read-only child against this artifact with
+its own 23-decision coverage check; result and controller adjudication recorded in §9.9.
+
+**Boundaries honoured:** no implementation, scaffolding, execution, protected-media work, provider
+inference, model change, destructive Git, or canonical-main write. **No architecture reopening** — the
+next human review is a review of the persisted specification, not a reopening of G3-WP1 discovery.
+`writing-plans` was **not** invoked.
