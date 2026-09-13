@@ -1,0 +1,23 @@
+schema_version: 1
+portfolio_epoch: portfolio-v1
+worktrees:
+  gate0:
+    path: /Users/yusuf/Repos/video-intelligence-pipeline-gate0
+    branch: controller/gate0/portfolio-v1
+    execution_base_sha: 865c55c30147eb5320a80b70344f6201f98332f8
+    state: PLANNED
+  gate1:
+    path: /Users/yusuf/Repos/video-intelligence-pipeline-gate1
+    branch: controller/gate1/portfolio-v1
+    execution_base_sha: 2d9981c1de62b77df6b095aadbc72439a86356a3
+    state: PLANNED
+  gate2:
+    path: /Users/yusuf/Repos/video-intelligence-pipeline-gate2
+    branch: controller/gate2/portfolio-v1
+    execution_base_sha: 2d9981c1de62b77df6b095aadbc72439a86356a3
+    state: PLANNED
+  gate3:
+    path: /Users/yusuf/Repos/video-intelligence-pipeline-gate3
+    branch: controller/gate3/portfolio-v1
+    execution_base_sha: 2d9981c1de62b77df6b095aadbc72439a86356a3
+    state: PLANNED

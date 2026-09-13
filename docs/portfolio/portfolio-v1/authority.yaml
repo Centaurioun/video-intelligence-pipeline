@@ -1,0 +1,19 @@
+schema_version: 1
+portfolio_epoch: portfolio-v1
+bootstrap_run_id: run-20260913-four-gate-portfolio-bootstrap-v1
+repository: Centaurioun/video-intelligence-pipeline
+portfolio_authority_sha: 2d9981c1de62b77df6b095aadbc72439a86356a3
+design:
+  branch: design/four-gate-portfolio-orchestration-20260913
+  approved_design_head: e69832477313c65e5ddd78e611d2eed4f5d78746
+  spec_path: docs/superpowers/specs/2026-09-13-four-gate-portfolio-orchestration-design.md
+plan:
+  branch: planning/four-gate-portfolio-bootstrap-20260913
+  plan_head: 8b5f4990703dec8c939f4f18d4852887b8508af0
+  path: docs/superpowers/plans/2026-09-13-four-gate-portfolio-bootstrap-plan.md
+activation_state: BOOTSTRAP_ONLY
+gate_execution_bases:
+  gate0: 865c55c30147eb5320a80b70344f6201f98332f8
+  gate1: 2d9981c1de62b77df6b095aadbc72439a86356a3
+  gate2: 2d9981c1de62b77df6b095aadbc72439a86356a3
+  gate3: 2d9981c1de62b77df6b095aadbc72439a86356a3
