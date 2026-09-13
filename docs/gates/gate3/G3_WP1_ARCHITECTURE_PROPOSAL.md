@@ -137,18 +137,38 @@ PTS enumeration is stated below as a **proposal**, not as settled authority.
 
 ### 4.2 Proposed Gate-3-local encoding rules on existing §4 slots
 
+> **Binding status — read this first.** The rules below are **proposals, not frozen Gate-3 rules.** Five of
+> them correspond to questions that **remain open human decisions** (§14.1): the frame-index basis, the
+> requested-time snapping policy, the decimal-projection rounding rule, the non-uniformity classification
+> criterion, and whether DTS evidence is mandatory for a `source_frame` claim. Where a rule below touches
+> one of those, it is marked **`[RECOMMENDED DEFAULT — NOT FROZEN; see §14.1]`** and is offered only to
+> make the design concrete for review. A competent implementer must **not** treat a marked rule as settled;
+> the human owner's decision in §14.1 overrides it. The remaining rules are proposals that do not correspond
+> to an open §14.1 item, and are likewise not frozen until design approval.
+
 `source_pts` as primary with `source_frame` **derived** and `NOT_OBSERVED` unless a validated
-presentation-order PTS enumeration for that revision/stream is retained; exact rational time (integer
-ticks + reduced rational time base; decimals are derived, labelled convenience only); exact-rational rate
-fields (a single "nominal FPS" is never the rate of record); no rounding in internal arithmetic
-(floor/at-or-after for target selection — a Gate-0 precedent — and round-half-even only for decimal
-display, both recorded as explicit fields); full origin recording (absolute stream PTS ticks, time base,
-`first_presentation_pts`, container/stream `start_pts` and `start_time`, `origin_basis` token); a change of
-origin basis is a **new** record; `source_frame` as a presentation-order ordinal, with a decode-order
-ordinal never occupying that field; DTS/reorder evidence living in the mapping artifact (the §4 envelope
-has no DTS slot); `vfr` as tri-state derived from measured consecutive presentation-timestamp deltas, never
-from differing metadata rates; affine mapping only as a declared degenerate case, otherwise
-frame-list/piecewise; a missing hop is `NOT_OBSERVED`, never assumed identity.
+presentation-order PTS enumeration for that revision/stream is retained; `source_frame` as a
+presentation-order ordinal **`[RECOMMENDED DEFAULT — NOT FROZEN; see §14.1]`**; exact rational time
+(integer ticks + reduced rational time base; decimals are derived, labelled convenience only);
+exact-rational rate fields (a single "nominal FPS" is never the rate of record); full origin recording
+(absolute stream PTS ticks, time base, `first_presentation_pts`, container/stream `start_pts` and
+`start_time`, `origin_basis` token); a change of origin basis is a **new** record; DTS/reorder evidence
+living in the mapping artifact (the §4 envelope has no DTS slot) **`[RECOMMENDED DEFAULT — NOT FROZEN;
+see §14.1]`**; a missing hop is `NOT_OBSERVED`, never assumed identity.
+
+Two further rules are deliberately **withheld** from this section rather than stated, because they are
+open §14.1 decisions and stating them would silently resolve policy:
+
+- **Requested-time snapping / decimal rounding.** The candidate policies (first-PTS-≥-target, nearest
+  frame, floor/inward truncation, refuse-and-require-human-pick; and for display: exact-rational-only,
+  round-half-even, truncate-toward-zero, truncate-toward−∞) are **not selected here.** The design requires
+  only that *a* policy is chosen, recorded as an explicit field, and that the request and the resolved
+  result are retained as distinct typed values.
+- **Non-uniformity classification criterion.** Whether non-uniformity is decided by strict integer-tick
+  equality, a ±1-tick tolerance, a per-stream scope, or accepts a human-set threshold is **not selected
+  here.** The design requires only that the classification is derived from **measured consecutive
+  presentation-timestamp deltas** (never from differing metadata rate fields) and that frame arithmetic
+  depends on the enumerated PTS list rather than on the classification.
 
 ### 4.3 Hard errors vs represented uncertainty
 
@@ -515,11 +535,26 @@ detection, caption engines, audio policy, and any provider — all remain candid
 
 ### 14.1 Temporal semantics (blocking M2/M3 rule freezing)
 
-Tail/last-frame end PTS; frame-index basis; requested-time snapping; decimal projection rounding;
-"duration" semantics under half-open + speed/transition/overlap; `precision` vocabulary shape;
-non-uniformity classification criterion/scope; whether DTS evidence is mandatory for a `source_frame`
-claim; discontinuity policy; mapping-hop validation requirement (is `copyts` trust acceptable?);
-timeline-domain representation. (Full option sets with consequence-if-wrong: lane A memo §Unresolved.)
+**Relationship to §4.2:** §4.2 deliberately **withholds** any rule that would resolve an item in this list.
+Where §4.2 carries a candidate rule for one of these topics it is marked
+**`[RECOMMENDED DEFAULT — NOT FROZEN]`** and is non-binding for review convenience only. **None of the
+items below is resolved anywhere in this proposal**, and no implementer may treat §4.2 as settling them.
+
+Open items — each requires an explicit owner decision before M2/M3 rules can be frozen:
+
+1. Tail / last-frame end PTS (options and consequences: lane A memo, U1).
+2. Frame-index basis — 0-based presentation ordinal, deduplicated ordinal, decode ordinal, or count-from-start (U2).
+3. Requested-time snapping policy — **withheld from §4.2** (U3).
+4. Decimal projection rounding — **withheld from §4.2** (U4).
+5. "Duration" semantics under half-open + speed/transition/overlap (U5).
+6. `precision` vocabulary shape (U6).
+7. Non-uniformity classification criterion/scope — **withheld from §4.2** (U7).
+8. Whether DTS evidence is mandatory for a `source_frame` claim (U8).
+9. Discontinuity policy (U9).
+10. Mapping-hop validation requirement — is trust in the transcode config (`copyts`) acceptable? (U10)
+11. Timeline-domain representation (U11).
+
+Full option sets with consequence-if-wrong for every item: lane A memo §Unresolved.
 
 ### 14.2 Architecture, contract, and authorization
 
