@@ -29,15 +29,15 @@ Tasks 1–8 and Phase-A closeout Task 10A only. **Task 9 (live signed synthetic 
 
 | Task | Deliverable | Status |
 |---|---|---|
-| 1 | v2 version fence + complete fail-closed v2 validator (no partial-v2) | pending |
-| 2 | Target-candidate ruleset, offline validator, derived target-safety state | pending |
-| 3 | Host-side OS sandbox-evidence instrument | pending |
-| 4 | Dedicated-process hostname probe + A0 attribution envelope | pending |
-| 5 | `assemble_stage_b_v2_receipt` as the only v2 producer | pending |
-| 6 | Row derivation, C13 network_authorization_closure, C12 eligibility | pending |
-| 7 | Verdict engine, stage fidelity, cross-version verifier | pending |
-| 8 | Fixture classes + N/U/I/R/S matrix + historical freeze | pending |
-| 10A | Phase-A closeout | pending |
+| 1 | v2 version fence + complete fail-closed v2 validator (no partial-v2) | complete (b12747f + fixes fa5e5c2, d99031e) |
+| 2 | Target-candidate ruleset, offline validator, derived target-safety state | complete (ffaeb58 + fix a9bd493) |
+| 3 | Host-side OS sandbox-evidence instrument | complete (8d2e290) |
+| 4 | Dedicated-process hostname probe + A0 attribution envelope | complete (bd1e457 + fix 8d35c3f) |
+| 5 | `assemble_stage_b_v2_receipt` as the only v2 producer | complete (9f61554 + fix 47f970c) |
+| 6 | Row derivation, C13 network_authorization_closure, C12 eligibility | complete (1ca97d0 + fix d733890) |
+| 7 | Verdict engine, stage fidelity, cross-version verifier | complete (b65a209 + fix 6d5512b) |
+| 8 | Fixture classes + N/U/I/R/S matrix + historical freeze | complete (636c8d0) |
+| 10A | Phase-A closeout | complete (8039de4) — docs/evidence closeout only; no Task-9 work |
 
 ## Shared-file / interface conflict scan
 
@@ -182,3 +182,31 @@ These three are carried into the Task 9 authorization gate as required work.
 - `scripts/verify-workspace.sh`: only its three pre-existing, causally unrelated failures; secret scan PASS.
 - `tests/gate0`: **736 passed, 0 failed**, green at every one of the 17 commits from the approved base.
 - Task 9 was **not** executed; no live signed hostname probe occurred; `C12 = NOT_OBSERVED`; Stage B = `NEEDS_WORK`.
+
+## Phase-A certification outcome and bounded remediation (generation 1 of max 2)
+
+An independent Phase-A certifier operating through the real CLI
+(`scripts/verify-stage-b-sandbox.py`) returned **NOT_CERTIFIED** for
+`6d5512bc60f13365e8c3b227b5a1e3b7d5e0cf5b` (docs closeout HEAD `8039de4`).
+The suite was green (736/0) and every previously closed route stayed closed;
+the finding is a genuine gap in the newly added Stage-B v2 attribution rule.
+
+| ID | Severity | Finding |
+|---|---|---|
+| F1 | **Critical (blocking)** | The row's declared `attribution_window` never bounded the admitted OS record. A receipt whose row window was `12:00:00.000000–12:00:00.100000` while the admitted record sat at `12:00:00.900000` still produced `verdict PASS`, `c12_pass_eligible true`, exit **0**. The envelope check only required `row_window ⊆ capture_window`, while candidates were filtered by the *capture* window, so a record outside the row's declared window was still admissible. This contradicts spec §10.1 A2/A3 and §10.2's explicit falsifier ("R's timestamp outside A's declared window"). |
+| F2 | Important | A raw capture record with a non-string `verbatim_line` raised `TypeError` in `_recompute_capture_digest`, escaping as a traceback with exit **1** instead of the contract's exit 20. Fail-closed in effect (never PASS), but a contract deviation. |
+| F3 | Important (auditability) | `--os-evidence-capture` / `--target-safety-artifact` were honoured even when the receipt's own declared reference pointed at a missing file, and the verdict JSON echoed neither the path nor the digest of the evidence actually used, so a PASS was not traceable back to concrete evidence. |
+| F5 | Minor (documentation) | This ledger's own status table still listed Tasks 1–8 and 10A as `pending`. |
+
+F5 was fixed by the main agent (status table above corrected; no source change).
+
+F1/F2/F3 were assigned to one bounded remediation generation (TDD, failing
+oracles first) after which the resulting SHA is re-certified from frozen.
+
+Certification items that **PASSED** and must not regress: `tests/gate0` 736/0;
+green at every revision from the approved base; protected-symbol AST pin
+(`a32f8609…`) and the eight-key `PROHIBITED` tuple; the 7 frozen blobs and 8
+refs; empty frozen-surface diff versus the approved base; no vendor hostname;
+the plan unedited since approval; all seven named false-PASS routes denied;
+no real socket or probe-entrypoint execution; `C12 = NOT_OBSERVED`; Stage B
+`NEEDS_WORK`; no promotion.
