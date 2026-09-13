@@ -16,7 +16,8 @@ REQUIRED_FIELDS = frozenset({
     "child_inheritance", "lifecycle", "repeatability", "prohibited_actions",
 })
 _DENIAL_KEYS = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped")
-_VARIANT_KEYS = frozenset({"wall_seconds", "pid", "process_id", "started_at", "finished_at"})
+_VARIANT_KEYS = frozenset({"wall_seconds", "pid", "process_id", "child_pid",
+                           "cleanup_duration_milliseconds", "started_at", "finished_at"})
 
 
 def _require_mapping(value: Any, name: str) -> Mapping[str, Any]:
