@@ -3619,6 +3619,8 @@ def build_verifier_attestation_from_re_derivation(*, subjects, container_path: s
             "|".join(r["refinement_id"] for r in subjects).encode()).hexdigest()[:16],
         "subject_assertion_refs": [r["refinement_id"] for r in subjects],
         "verifier_entry_point_id": VERIFIER_ID,
+        "verifier_attempt_id": "vatt_" + hashlib.sha256(
+            (container_path + VERIFIER_ID).encode()).hexdigest()[:16],
         "producing_entry_point_ids": list(PRODUCING_IDS),
         "named_inputs": [container_path],
         "named_input_digest": hashlib.sha256(pathlib.Path(container_path).read_bytes()).hexdigest(),
