@@ -222,7 +222,7 @@ gated on a declared barrier handshake. "Kill after N seconds" is prohibited.
 | --- | --- | --- | --- | --- | --- |
 | **(a)** Interruption before stage start | Between manifest load and the ordering-gate decision | Fixture manifest omitting the predecessor's `SUCCEEDED` row — no exception needed | Exit `20`, `status=BLOCKED_PREREQUISITE`, reasoned; manifest bytes unchanged | Any appended transition for a stage that never ran | **YES** |
 | **(b)** Interruption during an attempt | The only **CLI-reachable** in-process side-effect boundaries: the paired boundary publish, the `repeat` publish, the `preflight` binding. (Some stage modules also perform durable writes and are reachable from tests, though not from the CLI.) | External `PYTHONPATH` shim raising at the *N*th `os.replace`/`os.fsync`; or malformed input state | Exit `20`; paired artifacts both-old or restored; run dir parseable | Parseable manifest paired with a stale ledger; exit `0` while one of the pair was never replaced | Needs shim (harness-scoped synthetic) |
-| **(c)** Failure after partial artifact creation | Between the two `os.replace` calls of the paired publish; and between temp write + `fsync` and the `repeat` replace | C1 live: shim raises after the first replace (barrier-verified). C2 offline: synthesize the resulting state by truncation | The inconsistency is *detected*, not silently accepted | Exit `0` with a manifest/ledger pair whose digests disagree | PARTIAL (live needs shim) |
+| **(c)** Failure after partial artifact creation | Between the two `os.replace` calls of the paired publish; and between temp write + `fsync` and the `repeat` replace | live-injection: shim raises after the first replace (barrier-verified). offline-synthesis: synthesize the resulting state by truncation | The inconsistency is *detected*, not silently accepted | Exit `0` with a manifest/ledger pair whose digests disagree | PARTIAL (live needs shim) |
 | **(d)** Retry of a failed logical job | The ordering gate, reached from the CLI | Fixture with a `FAILED` terminal row for stage `S` plus `SUCCEEDED` for its predecessor; re-invoke `S` | Exit `20`, reason `STAGE_REENTRY`; the `FAILED` row is **preserved** | A second terminal row for `S` in one run, or a `FAILED` row disappearing | **NO — structurally blocked** (§15 DEP-2) |
 | **(e)** Repeated submission of same idempotency key | `repeat` duplicate-comparison early return; non-`repeat` ordering gate | Invoke identical argv twice, two fresh processes | Exit `0`/`EQUAL` with **no** new attempts, transitions, or comparisons | A second comparison row or attempt pair for identical inputs | **YES** |
 | **(f)** Reconstruction of current state after restart | The ordering projection is a pure function of persisted transition rows; restart = new process, same bytes | Fresh interpreter re-evaluating the decision for all stages; plus a fresh-process `repeat` | Identical decision vector across processes | Any decision differing across processes for unchanged bytes | **YES** |
@@ -264,7 +264,7 @@ Rules that govern the whole table:
   latency, throughput, memory, or cost target derived from production expectation, product
   requirement, vendor claim, public benchmark, or intuition. This is **not** a ban on
   preregistered experiment-local bounds: `I5`, `P5`, the §10.1 pass/fail limbs, `M2-1` and
-  `M3-6` all *require* numeric bounds. Such bounds must be declared experiment-local and
+  `M3-6` all *require* numeric bounds wherever a limb gates on a comparison. Such bounds must be declared experiment-local and
   reversible, must be frozen before the run that tests them, and must never be reused as,
   promoted to, or read as production targets.
 - The Gate-0 diagnostic retrieval gates (20/24, 5/24, 3/6) are **retrieval-quality** thresholds
@@ -279,7 +279,7 @@ Rules that govern the whole table:
 | Duplicated work | duplicate attempts + keys | Group attempts by idempotency key with equal digests, subtract legal retry edges | `MEASURABLE_WITH_STATED_LIMITS` — identical-digest recomputation only; duplicated *effect* on outputs is invisible |
 | Lost previously completed work | lost artifacts + ids | Diff successive artifact envelopes; cross-check retention class and cleanup action | `MEASURABLE_WITH_STATED_LIMITS` — needs a prior manifest; work never persisted as an envelope is invisible |
 | Recovery outcome | categorical | Reconstruct per stage from transitions + attempts | `MEASURABLE_WITH_STATED_LIMITS` — a process dying before writing a transition leaves no trace |
-| Recovery latency | seconds (wall) | Difference of recorded ISO-8601 timestamps | `NOT_RELIABLY_MEASURABLE` — structurally impossible, not merely limited: every attempt and transition timestamp in the frozen code is the constant default `1970-01-01T00:00:00Z` (`src/gate0/failure.py:57`, `src/gate0/stages/lifecycle.py:65`), and the `repeat` path calls the transition builder without a `now` (`src/gate0/cli.py:185-186`). Only report generation uses real time, on a different artifact. See §5.1 item 5 |
+| Recovery latency | seconds (wall) | Difference of recorded ISO-8601 timestamps | `NOT_RELIABLY_MEASURABLE` — structurally impossible, not merely limited: every attempt and transition timestamp in the frozen code is the constant default `1970-01-01T00:00:00Z` (`src/gate0/failure.py:57`, `src/gate0/stages/lifecycle.py:65`), and the `repeat` path calls the transition builder without a `now` (`src/gate0/cli.py:185-186`). Only report generation (and one validator formatting path) uses real time, and on a different artifact. See §5.1 item 5 |
 | Total wall time | seconds | **External** time observation of the whole command is authoritative; manifest timestamps contribute only the constant epoch value and must not be substituted for it | `MEASURABLE_WITH_STATED_LIMITS` — observed BSD `time` reports `real` at 2-decimal resolution; the manifest side is `NOT_OBSERVED` as a clock |
 | Throughput | units/second | Completed units ÷ wall time, **unit of work declared explicitly** | `MEASURABLE_WITH_STATED_LIMITS` — inherits both limits; comparison invalid unless the unit is identical |
 | Peak memory | bytes (declared) | External time observation's max RSS; or post-`wait` child `ru_maxrss` | `MEASURABLE_WITH_STATED_LIMITS` — Darwin reports **bytes**, Linux **kilobytes**; unit must be declared per host; serial workload only |
@@ -484,14 +484,14 @@ A preregistered protocol that cannot produce "the simpler architecture passed an
 is needed" is not a test but a procurement document. This capability must be stated in the
 protocol artifact and checked by an independent certifier **before** the first run.
 
-### 9.8 Causal deficit classification set (`C1`–`C7`) — the enumerated set
+### 9.7 Causal deficit classification set (`C1`–`C7`) — the enumerated set
 
 The step-`S7` classification assigns **at most one** class per measured deficit. A deficit that
 matches more than one class is `BR-5`.
 
 | ID | Class | Establishes when… | Falsely suggested by | Distinguisher |
 | --- | --- | --- | --- | --- |
-| `C1` | Capacity | A declared resource quantity exceeds a preregistered bound while correctness is preserved | A slowdown with no named resource and no declared bound | Capacity is about a bound; latency is about time |
+| `C1` | Capacity | A declared resource quantity exceeds a preregistered bound while correctness is preserved | A slowdown with no named resource and no declared bound; a resolver `errno=8` read as a sandbox capacity denial | Capacity is about a bound; latency is about time. The `errno=8` case is discriminated by `C7` |
 | `C2` | Latency | Time-to-complete for a defined unit exceeds a preregistered deadline while resources are within bounds | A cold start, a one-off build, debug logging, or a single sample presented as a distribution | Preregistered deadline + defined unit + declared repetitions + no concurrent heavy execution |
 | `C3` | Durability / data-loss | An admitted `SUCCEEDED` attempt's declared output is absent or unrebuildable after a preregistered interruption | Bytes removed under a declared retention expiry with a retained tombstone; an omitted target treated as an absent row | Unaccounted absence versus a legal retention transition |
 | `C4` | Concurrency / consistency | ≥2 executors interleave on one logical unit or shared projection producing divergent state | Two attempts sharing input digest but differing in config/tool digest (legitimately distinct); a retry chain misread as duplication | Compare the full idempotency-key input set |
@@ -503,7 +503,7 @@ This is the set that `M3-4` quantifies over. Classification itself is `EDITORIAL
 unless the mapping rule `I6` was frozen, in which case it is a deterministic application of a
 frozen rule to `MEASURED` inputs.
 
-### 9.9 No-invented-threshold rule
+### 9.8 No-invented-threshold rule
 
 Any later comparison must be preregistered **before** the run that tests it, stating before
 execution: the hypothesis; the exact variable and unit; the direction; the decision rule
@@ -642,9 +642,10 @@ decidable by a command or a named artifact. **None is satisfied today.**
   disposition emitter, **including `BR-1 NO_DEFICIT_OBSERVED`** — proving the negative path is
   reachable, not merely declared.
 - [ ] **M3-3** A synthetic case violating target conservation is observed to fail closed.
-- [ ] **M3-4** Each class in the enumerated set `C1`–`C7` (§9.8) has at least one synthetic
-  positive case and one false-suggestion discrimination case; the `errno=8` versus
-  attributed-denial distinction is one of the `C1`/`C7` cases.
+- [ ] **M3-4** Each class in the enumerated set `C1`–`C7` (§9.7) has at least one synthetic
+  positive case and one false-suggestion discrimination case. The `errno=8` versus
+  attributed-denial distinction is the `C1` case: a resolver failure read as a sandbox capacity
+  denial is a `C1` false suggestion, and `C7` supplies the discriminator that says so.
 - [ ] **M3-5** The decision procedure, **actually executed** (not merely schema-checked), emits a
   machine-readable disposition for all nine mechanisms, each with an explicit `adoption: false`
   field. Asserting the field exists in a schema does not satisfy this; the emitted artifacts from
@@ -653,14 +654,17 @@ decidable by a command or a named artifact. **None is satisfied today.**
 - [ ] **M3-7** A scope receipt states in the artifact itself that synthetic results are not
   production outcomes.
 - [ ] **M3-8** No production SLA, availability target, or capacity guarantee appears in any
-  Gate-2 artifact: a case-insensitive scan of Gate-2 artifacts for
+  Gate-2 **protocol, preregistration, or measurement report** (this design rationale is excluded,
+  since it necessarily quotes the forbidden claims in order to forbid them): a case-insensitive
+  scan of those artifacts for
   `SLA|service level|production target|guarantee|availability target|\bp99\b|\bp95\b` returns no
-  match outside an explicit prohibition sentence.
+  match.
 
 ### 11.3 Maturity ceiling
 
 - **Claimable today: `M1_CONTRACTED`.** This package produces design rules, not scaffolding, so
-  no `M2` criterion can yet be true.
+  no `M2` criterion can yet be true. The correct present-day disposition of the §9 procedure is
+  `BR-9 PRECONDITION_UNMET`, because precondition `P6` is unsatisfied — **not** a deficit claim.
 - **Highest reachable before any deficit evidence: `M3_SYNTHETIC_READY`.** Both tiers are
   reversible, synthetic, local-only, and require no authorized real workload.
 - **`M4_OUTCOME_GATED_READY` must not be claimed**, for three independently sufficient reasons:
@@ -689,7 +693,9 @@ decidable by a command or a named artifact. **None is satisfied today.**
 | Whether retry/backoff helps | No measured transient failure class | A measured transient class with retry-as-new-attempt outcomes |
 | Whether `M4` readiness is achievable | Requires all three preconditions at once | All three simultaneously satisfied |
 
-**A mechanism's *absence* must never be reported as the mechanism's *deficiency*.**
+**A mechanism's *absence* must never be reported as the mechanism's *deficiency*.** Today the
+correct disposition of the §9 procedure is `BR-9 PRECONDITION_UNMET` (precondition `P6`
+unsatisfied), which is not a deficit finding and licenses no mechanism.
 
 ---
 
@@ -826,11 +832,11 @@ implementation, and implementation remains separately gated.
 | Check | Result |
 | --- | --- |
 | **Placeholder scan** — no `TODO`/`TBD`/`XXX`/vague requirement left | PASS (performed by the controller over this file) |
-| **Internal consistency** — no section contradicts another | PASS: §2.2 (baseline not executable) is consistent with §11.3 (`M1` claimable, `M4` not) and §12; §9's legitimate-negative branch is consistent with §13's rejection of pre-emptive adoption; no mechanism is recommended anywhere |
+| **Internal consistency** — no section contradicts another | PASS **after correction**: §2.2 (baseline not executable) is consistent with §11.3 (`M1` claimable, `M4` not) and §12; §9's legitimate-negative branch is consistent with §13's rejection of pre-emptive adoption; no mechanism is recommended anywhere. The first remediation pass introduced a class-identifier collision between the §4(c) sub-mode labels and the new §9.7 deficit-class IDs; generation-2 certification caught it and it is corrected here (§20.1) |
 | **Scope check** — focused enough for one implementation plan | PASS: the object is one measurement-and-decision apparatus, deferring any mechanism to a later, separately authorized comparison |
-| **Ambiguity check** — each requirement has one reading | PASS for the load-bearing items: definitions carry observable predicates (§3); the decision rule names all terminal branches (§9.5); exit criteria are command/artifact-decidable (§11) |
+| **Ambiguity check** — each requirement has one reading | PASS **after correction** for the load-bearing items: definitions carry observable predicates (§3); the decision rule names all terminal branches (§9.5); exit criteria are command/artifact-decidable (§11). The same identifier collision was an ambiguity defect and is corrected (§20.1) |
 | **Shared-contract non-mutation** | PASS: this file is a new Gate-2 path; no `docs/architecture/` file is touched; the contract blob is unchanged |
-| **Evidence labelling** | **PARTIAL at first commit, corrected in remediation.** §8 separates `MEASURED`, structural `EDITORIAL_INFERENCE`, and `NOT_OBSERVED`. However the first committed revision promoted one child-lane assertion **without** the byte re-verification §18.1 claimed: the placeholder-digest count ("eight" instead of six). The certification wave caught it; §20 records the correction. Four other child claims were re-counted and corrected in the same pass |
+| **Evidence labelling** | **PARTIAL at first commit, corrected in remediation.** §8 separates `MEASURED`, structural `EDITORIAL_INFERENCE`, and `NOT_OBSERVED`. However the first committed revision promoted one child-lane assertion **without** the byte re-verification §18.1 claimed: the placeholder-digest count ("eight" instead of six). Generation-1 certification caught it. The same pass re-counted and corrected five further child-lane claims: (i) the blanket `NOT_OBSERVED` CLI claim, which omitted the `BLOCKED_PREREQUISITE` refusal; (ii) retry **legality** classified as reliably measurable although attempt serialization drops its inputs; (iii) recovery latency classified as measurable although the records carry only the constant epoch; (iv) the claim that the Gate-2 worktree has no `docs/superpowers/`, when the directory exists and only the amendment file is absent; (v) the retry bound attributed to the frozen contract although it lives in the Gate-0 experiment contract. §20 records all of it |
 | **Speculative-infrastructure adoption** | PASS: none; all nine mechanisms marked `NOT justified today` |
 | **Self-approval** | PASS (i.e. correctly avoided): status remains `DRAFT_FOR_ARCHITECTURE_REVIEW` |
 
@@ -897,19 +903,47 @@ at most one additional remediation generation). Corrections applied:
    structural reasons named and DEP-3 widened to both dropped fields;
 6. a `BR-9 PRECONDITION_UNMET` terminal branch added, and the disposition branches renamed
    `BR-1`–`BR-9` so they cannot be confused with the `T1`–`T9` experiments;
-7. the causal deficit class set `C1`–`C7` enumerated in §9.8 so `M3-4` is decidable;
-8. supersession discipline added to §9.9 to prevent iterated re-preregistration;
+7. the causal deficit class set `C1`–`C7` enumerated in §9.7 so `M3-4` is decidable;
+8. supersession discipline added to §9.8 to prevent iterated re-preregistration;
 9. the `T2` cache hit-rate-floor failure limb removed as a rigged-baseline mode;
 10. the meta-guard wired to `M2-9`; `M2-4`, `M2-6` and `M3-8` given explicit guard scope and
     scan patterns; `M3-5` tied to execution rather than schema presence;
 11. relied-upon blobs pinned by digest in rule G2-A1; DEP-9 added for the absent runtime/sandbox
     identity;
 12. §16 given a Gate-1 arm-selection prohibition; the envelope-hazard sentence corrected;
-13. §18/§18.1 corrected to stop overstating the verification actually performed.
+13. §18/§18.1 corrected to stop overstating the verification actually performed;
+14. the `§4(c)` sub-mode labels renamed to `live-injection`/`offline-synthesis` (§20.1);
+15. the `§9.7`/`§9.8` numbering gap closed, and the stale `§9.7` reference corrected in the run
+    ledger (§20.1);
+16. `M3-8`'s scan scoped to the protocol/preregistration/report artifacts, and `M3-4`'s `errno=8`
+    example bound to a single owning class (§20.1).
 
-The corrected revision was re-certified by a second certification generation before this design
-was reported as ready for architecture review. No blocker resolution required a shared-contract
-change; the contract blob remained `c0b665d7…` throughout.
+No blocker resolution required a shared-contract change; the contract blob remained
+`c0b665d7…` throughout.
 
-**Unresolved at freeze:** nothing that blocks architecture review. The design intentionally
-carries open questions AR-1…AR-6 (§17) that Gate 2 may not answer for itself.
+### 20.1 Generation-2 certification and the second remediation pass
+
+The revision produced by the first remediation pass was frozen at
+`f161b544a44d8b91867ea8f37a95bff0812c2204` (blob `7edd0a2841a39cce818b99a165c95fccf8ac130f`) and
+certified by three further independent lanes from that exact SHA:
+
+| Lane | Verdict on generation 1 | New defects found |
+| --- | --- | --- |
+| CERT2-A — blocker closure (CERT-2 B1–B6, CERT-1 #1–#6) | `CERTIFIED_PASS_WITH_COMMENTS` | 0 blockers; 12/12 assigned items closed substantively |
+| CERT2-B — blocker closure (CERT-3 B-1…B-7, C-1…C-5) | `CERTIFIED_BLOCKED` | 1 new defect (§20 asserted a completed re-certification that had not happened) |
+| CERT2-C — regression hunt | `CERTIFIED_BLOCKED` | 3 new defects (the same §20 over-claim; an identifier collision; a stale cross-reference in the ledger) |
+
+So generation 1's 13 blockers were closed, and the **first remediation pass introduced four
+textual defects of its own** — an over-claimed completion status, an identifier collision between
+`§4(c)` sub-mode labels and the new deficit-class IDs, a numbering gap at `§9.7`, and a stale
+cross-reference in the run ledger. All four are corrected in this second and final remediation
+pass, together with the non-blocking comments those lanes raised.
+
+**Status of this revision.** The four generation-2 defects are corrected here, and a bounded
+closure check is scheduled against this revision; its result is **not known at this commit** and
+is therefore recorded in the run ledger rather than asserted here. This revision must not be
+described as fully certified until that check is recorded.
+
+**Unresolved at freeze:** no open blocker and nothing that blocks architecture review; the four
+defects found in the first remediation pass are corrected above. The design intentionally carries
+open questions AR-1…AR-6 (§17) that Gate 2 may not answer for itself.
