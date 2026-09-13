@@ -455,3 +455,45 @@ def v2_stage_capture():
 def target_safety_artifact():
     """A digest-valid, unexpired, all-checks-PASS artifact bound to the receipt."""
     return make_target_safety_artifact
+
+
+# ---------------------------------------------------------------------------
+# Task 9: signed-run selection gate.
+#
+# The live signed-app nodes in
+# ``tests/gate0/integration/test_macos_stage_b_v2_sandbox.py`` carry the
+# ``requires_signed_app`` marker.  They are selected ONLY by the explicit
+# ``--run-signed-app`` flag and are otherwise *deselected* -- not skipped -- so a
+# run without the flag never collects them as passing and never reports them as
+# a silently-satisfied skip.  These hooks live in this file because the
+# repository has no ``__init__.py`` files: a second ``conftest.py`` anywhere in
+# the tree resolves to the same ``conftest`` module name and displaces the
+# shared fixture module for every test that does ``import conftest``.
+# ---------------------------------------------------------------------------
+
+SIGNED_APP_MARKER = "requires_signed_app"
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--run-signed-app", action="store_true", default=False,
+        help="run the live signed Stage-B app nodes (requires the built signed bundle).",
+    )
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line(
+        "markers",
+        f"{SIGNED_APP_MARKER}: live signed Stage-B app execution; selected only by --run-signed-app",
+    )
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if config.getoption("--run-signed-app"):
+        return
+    deselected = [item for item in items if item.get_closest_marker(SIGNED_APP_MARKER) is not None]
+    if not deselected:
+        return
+    for item in deselected:
+        items.remove(item)
+    config.hook.pytest_deselected(items=deselected)
