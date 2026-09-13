@@ -45,7 +45,7 @@ that requires the controller/environment lane and an already-built signed app.
 
 ## Handoff
 
-candidate_head_sha=0a4b39a949a8c5782b549e58c2fa7f74b109d092
-memo_commit_sha=PENDING_AMEND
+candidate_head_sha=67e23a1765c365d821ca6268e8b4fc761da9fc44
+memo_commit_sha=67e23a1765c365d821ca6268e8b4fc761da9fc44
 verdict=CANDIDATE_COMPLETE
 blockers=pytest unavailable in system Python; real macOS signed execution not run in this isolated lane
