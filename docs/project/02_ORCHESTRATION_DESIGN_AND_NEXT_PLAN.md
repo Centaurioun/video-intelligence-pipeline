@@ -3,7 +3,9 @@
 **Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
 **Update frequency:** only after material orchestration/design changes  
 **Last refreshed:** 2026-09-13  
-**Execution authority:** none created by this document; current explicit user authorization controls
+**Execution authority:** none created by this document; current explicit user authorization controls  
+**Published Stage-B plan:** `planning/macos-stage-b-app-sandbox-feasibility-20260913@549314cae82f4559e37ba64d8a7299b7907444e6`  
+**Plan path/blob:** `docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-b-app-sandbox-feasibility.md` / `97189b7322edd4de03ea5a61adad50e330460691`
 
 ---
 
@@ -78,21 +80,23 @@ This does not change Gate-0 scientific maturity beyond `M3_SYNTHETIC_READY` and 
 
 The approved Stage-B objective is a minimal **signed App-Sandboxed macOS runner**, not a GUI product.
 
-The preferred minimal implementation shape for the feasibility packet is:
+The published plan chooses:
 
 1. a Foundation-only Swift executable built with SwiftPM;
 2. staged into a deterministic minimal `.app` bundle for actual App Sandbox entitlement enforcement;
-3. locally code-signed with an observed stable Apple Development identity when available;
+3. locally code-signed with an observed stable Apple Development identity for final PASS;
 4. launched as the sandbox parent;
-5. uses Foundation `Process` to launch the frozen Stage-A CPython 3.14.7 worker and FFmpeg/ffprobe as child processes, relying on measured inherited App Sandbox behavior;
+5. uses Foundation `Process` to launch the frozen Stage-A CPython 3.14.7 worker and FFmpeg/ffprobe as inherited child processes;
 6. versioned macOS-specific attestation/receipt evidence, separate from preserved Linux/bwrap schemas;
-7. synthetic-only filesystem and active no-egress sentinel tests.
+7. synthetic-only filesystem and active no-egress sentinel tests;
+8. explicit bounded child lifecycle control;
+9. two-run repeatability and three independent final certifiers.
 
 No AppKit/SwiftUI interface is required. No XPC privilege separation is required for this feasibility packet because the design specifically tests inherited same-sandbox child execution rather than a helper with a different privilege profile.
 
-A full Xcode project is not the default because the repository currently has no Xcode/SwiftPM product and Stage B needs only a tiny Foundation process wrapper. SwiftPM plus deterministic bundle staging minimizes new project metadata while still producing a real signed `.app` bundle whose entitlements can be inspected and enforced.
+A full Xcode project is not the default because the repository currently has no Xcode/SwiftPM product and Stage B needs only a tiny Foundation process wrapper. SwiftPM plus deterministic bundle staging minimizes new project metadata while still producing a real signed `.app` bundle whose entitlements and designated requirement can be inspected.
 
-Signing preflight must discover actual code-signing identities. Prefer an existing Apple Development identity because it provides a stable designated requirement across local rebuilds. Ad-hoc signing may be used only as an explicitly recorded exploratory preflight; it cannot by itself satisfy the final stable-signing-identity PASS criterion.
+Ad-hoc signing may be used only as an explicitly recorded diagnostic preflight; it cannot by itself satisfy the final stable-signing-identity PASS criterion.
 
 ---
 
@@ -102,7 +106,7 @@ The frozen Stage-A interpreter, venv, model bundle, FFmpeg/ffprobe, repository s
 
 The feasibility packet must first test the exact certified external paths rather than silently vendor, copy, re-download, mutate, or substitute them.
 
-For the bounded automated feasibility spike, the plan may generate narrowly scoped App Sandbox temporary absolute-path file exceptions for the exact measured read-only runtime/model/source/tool roots and exact run-scoped writable output root. This mechanism is feasibility evidence only and must be recorded in the entitlement attestation. It is not production authorization and must not be broadened to whole user/home or Homebrew roots when a narrower measured dependency closure is available.
+For this bounded automated spike, the published plan permits narrowly scoped App Sandbox temporary absolute-path file exceptions for exact measured read-only runtime/model/source/tool roots and the exact run-scoped writable output root. This mechanism is feasibility evidence only and must be recorded in entitlement attestation. It is not production authorization and must not be broadened to whole user/home or Homebrew roots when a narrower measured dependency closure is available.
 
 Security-scoped bookmarks remain relevant to a later production-quality file-acquisition design, but they do not solve arbitrary external executable launching by themselves. If the real frozen Python/FFmpeg stack cannot run under the narrow declared policy, Stage B returns `NEEDS_WORK` or `BLOCKED`; it must not silently bundle a replacement runtime or weaken filesystem policy.
 
@@ -120,23 +124,25 @@ The sandboxed Python child must actively attempt harmless synthetic probes for:
 - proxy-shaped destinations;
 - provider-shaped destinations.
 
-The controller must distinguish an OS-boundary denial such as `EPERM` / `Operation not permitted` from ordinary refusal, DNS failure, timeout, or unreachable routing. Denied probes must record zero successful application payload transmission. Loopback validation should use an external host-side sentinel listener so zero received application bytes can be measured independently.
+The controller must distinguish an OS-boundary denial such as `EPERM` / `Operation not permitted` from ordinary refusal, DNS failure, timeout, or unreachable routing. Denied probes must record zero successful application payload transmission. Loopback validation uses external host-side sentinel listeners so accepted connections/bytes are independently observable.
 
-Child lifecycle is a runner-owned property on macOS: the Swift parent must explicitly bound/terminate owned child processes on cancellation or termination and tests must prove no Stage-B-owned child remains. Do not claim Linux `PDEATHSIG` semantics or equivalent kernel behavior when only explicit parent lifecycle management was measured.
+Child lifecycle is a runner-owned property on macOS: the Swift parent explicitly bounds/terminates owned child processes on cancellation or termination and tests prove no Stage-B-owned direct child remains. Do not claim Linux `PDEATHSIG` semantics or equivalent kernel behavior when only explicit parent lifecycle management was measured.
 
 ---
 
 ## 7. Stage-B Sequencing
 
-The dependency chain is now:
+The plan is now persisted and the immediate dependency chain is:
 
 `Stage-A exact certification PASS`
-→ `persist Stage-B implementation plan`
-→ `Stage-B shared contract / build-signing preflight`
-→ `freeze minimal macOS Stage-B contract`
-→ `parallel independent implementation lanes`
+→ `published Stage-B plan @ 549314ca...`
+→ `create Stage-B implementation branch from certification closeout`
+→ `authority/toolchain/signing preflight`
+→ `freeze Stage-B receipt/shared contract`
+→ `parallel runner/lifecycle/signing-worker/network implementation lanes`
 → `controller integration + deterministic/static checks`
-→ `synthetic sandbox execution evidence`
+→ `synthetic signed App Sandbox execution evidence`
+→ `parallel review + bounded remediation`
 → `parallel three-lane certification from one frozen candidate`
 → `Stage-B terminal closeout`
 → `independent reconciliation`
@@ -152,6 +158,10 @@ The certified Stage-A scientific/runtime dependency remains anchored at:
 
 `8bbb1288ce2670bb2ad757f5e3e7d9b96b295428`.
 
+Executable plan authority:
+
+`planning/macos-stage-b-app-sandbox-feasibility-20260913@549314cae82f4559e37ba64d8a7299b7907444e6`
+
 ---
 
 ## 8. Stage-B PASS Boundary
@@ -159,7 +169,7 @@ The certified Stage-A scientific/runtime dependency remains anchored at:
 Stage B cannot PASS unless measured evidence establishes all of the following on the real signed sandbox artifact and inherited children:
 
 - actual App Sandbox identity;
-- expected signing and entitlement identity;
+- stable expected signing and entitlement identity;
 - child inheritance for Python and FFmpeg/ffprobe;
 - frozen Stage-A runtime/model/tool identities unchanged;
 - CPU-only Python/PyTorch/Transformers/SigLIP smoke succeeds;
@@ -202,7 +212,7 @@ After Stage-B terminal closeout, stop. Do not begin protected/archive execution,
 
 ## 10. Current Authorization Boundary
 
-The user explicitly authorized the bounded Stage-B synthetic feasibility implementation/execution necessary to implement the approved design after the implementation plan is persisted.
+The user explicitly authorized the bounded Stage-B synthetic feasibility implementation/execution described by the published plan.
 
 Authorized: isolated branches/worktrees, minimal native runner/helper, bundle/build metadata, local compilation/signing, App Sandbox entitlements, synthetic fixtures, frozen Stage-A CPU runtime/model/tool invocation, harmless network-denial sentinels, filesystem probes, receipts/audits, normal non-force pushes.
 
