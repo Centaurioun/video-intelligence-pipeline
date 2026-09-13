@@ -1,0 +1,265 @@
+# Run ledger — G3-WP1 synthetic temporal / edit-QC architecture freeze
+
+**Run ID:** `run-20260913-gate3-wp1-architecture`
+**Gate:** GATE 3 — EDITING / QC (only)
+**Ledger ownership:** Gate-3 root controller (main-agent-owned; lane memos are child-owned)
+**Status:** `IN_PROGRESS` → terminates at `GOAL_NEEDS_ARCHITECTURE_REVIEW`
+
+---
+
+## 1. Authority binding (verified this run)
+
+| Binding | Value | Verification |
+| --- | --- | --- |
+| Worktree | `/Users/yusuf/Repos/video-intelligence-pipeline-gate3` | `pwd`, `git rev-parse --show-toplevel` |
+| Controller branch | `controller/gate3/portfolio-v1` | `git rev-parse --abbrev-ref HEAD` |
+| Gate-3 controller head | `1d3a89bb21d9a3785458c80e10667e8e46e647cb` | matches handoff expectation exactly |
+| Remote controller ref | `origin/controller/gate3/portfolio-v1` = same SHA | local `HEAD` == origin tracking ref (no unpushed divergence) |
+| Canonical `origin/main` | `b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4` | matches handoff expectation exactly |
+| Merge base (main ↔ controller branch) | `2d9981c1de62b77df6b095aadbc72439a86356a3` | controller branch is 2 ahead / 10 behind `origin/main` |
+| Canonical-contract blob | `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` | `docs/architecture/CANONICAL_CONTRACTS.md`; **identical** at controller `HEAD` and `origin/main` |
+
+Handoff expectation matched exactly on every binding, so the handoff was **not** stale and no
+re-anchoring was performed.
+
+### 1.1 Governing-document location note
+
+Three documents named by the Gate-3 controller prompt exist **only on canonical `origin/main`**,
+not in the Gate-3 controller branch tree (the branch was cut 10 commits behind main):
+
+- `docs/superpowers/specs/2026-09-13-deepseek-harness-four-gate-executor-amendment.md`
+- `docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md`
+- `docs/portfolio/portfolio-v1/resource-policy-v2.yaml`
+
+This is consistent with `docs/gates/gate3/COORDINATOR_STATE.md` line 17–18, which explicitly
+binds those two portfolio documents to canonical `origin/main` paths. They were read from
+`origin/main` for this run. No branch merge/rebase was performed.
+
+---
+
+## 2. Capability preflight
+
+| # | Required capability | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | Correct active worktree | `VERIFIED` | `/Users/yusuf/Repos/video-intelligence-pipeline-gate3` |
+| 2 | Correct controller branch | `VERIFIED` | `controller/gate3/portfolio-v1` |
+| 3 | Current `origin/main` + controller heads | `VERIFIED` | `git fetch --prune origin`; SHAs above |
+| 4 | No concurrent writer controller | `VERIFIED_BY_OBSERVABLE_SIGNALS` | no `index.lock`/ref lock anywhere in common git dir; `HEAD` == origin tracking ref; tracked tree clean (only pre-existing untracked `.agents/`). Codex desktop processes are running but hold no lock and no branch divergence. |
+| 5 | Durable Goal capability | `VERIFIED` | `goal-b7f7df7f-427f-4cc8-a781-4648e994021f` created, `activation: armed` |
+| 6 | Goal-round continuation | `AVAILABLE` (not required this run) | composition exposes `max_goal_rounds`; run deliberately stops at architecture review |
+| 7 | Subagent delegation backend | `VERIFIED` | `subagent` tool; 6 separate-context read-only children dispatched |
+| 8 | Repository/shell/file capability | `VERIFIED` | git 2.55.0, python3 3.14.7, ffmpeg/ffprobe 9.0.1, jq 1.8.2 present |
+| 9 | Portfolio resource limits / heavy lease | `READ`, lease **not consumed** | `resource-policy-v2.yaml`; no FFmpeg/model execution performed this run. An idle `ollama serve` process was observed but not used. |
+
+**Delegation model-verification limitation (recorded, not fabricated):** AGENTS.md rule 21's
+"Luna Medium" model policy is written for **Codex** subagents. Harness children inherit the
+Harness composition and the `subagent` tool exposes no model/effort override, so the children's
+effective model/reasoning is `NOT_VERIFIABLE_FROM_HARNESS_TOOL_SURFACE`. The direct user
+authority for this run explicitly authorizes Harness subagent delegation
+(`DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md` §Subagent operating rules), so delegation proceeded
+with the limitation recorded rather than a fictional conformance claim.
+
+---
+
+## 3. Verified Gate-3 state
+
+- Maturity: **`M1_CONTRACTED`** — independently re-verified, not assumed.
+  Defined/declared at `docs/gates/gate3/COORDINATOR_STATE.md:13` and
+  `docs/project/00_PROJECT_CHARTER.md:98`.
+- Protected-media editing/export: **`NOT_OBSERVED` and NOT AUTHORIZED**
+  (`docs/gates/gate3/COORDINATOR_STATE.md:14,25`; canonical handoff §4 Gate 3).
+- No Gate promotion has occurred; no promotion is claimed or performed by this run.
+
+### 3.1 Load-bearing finding: the maturity ladder is DEFINED-BUT-NOT-ADOPTED
+
+`docs/project/00_PROJECT_CHARTER.md` §4 (lines 93–102) **enumerates** the maturity state names
+`M0_NOT_STARTED`, `M1_CONTRACTED`, `M2_SCAFFOLDED`, `M3_SYNTHETIC_READY`,
+`M4_OUTCOME_GATED_READY`, `M5_GATE_EVIDENCE_COMPLETE`.
+
+A full-tree grep at controller `HEAD` **and** `origin/main` shows those tokens appear **only** in that
+enumeration, with `M3_SYNTHETIC_READY` used many times but always **for Gate 0** and never defined there.
+
+**However — independently verified by the controller after an early correction from lane F — a semantic
+definition of the ladder does exist on two unmerged planning refs**, not on canonical `main`:
+
+- `origin/planning/continuous-parallelism-v1` @ `911045d9492edb085a13fe3188b0a84bfe2c6d4d`
+- `planning/superpowers-orchestration-v2` @ `fd72fe2ad4401d64f50457dcb9c6b3ff6a106299` (local)
+
+`docs/plans/2026-09-12-project-wide-continuous-parallelism-roadmap.md` §3 "Maturity model" (lines 48–56)
+defines all six states:
+
+| State | Meaning |
+| --- | --- |
+| `M0_NOT_STARTED` | no accepted work |
+| `M1_CONTRACTED` | question, interfaces, authority, success/failure rules frozen |
+| `M2_SCAFFOLDED` | provider-neutral/local skeletons, fake seams, fixtures, test harnesses exist |
+| `M3_SYNTHETIC_READY` | reversible synthetic implementation and deterministic tests pass |
+| `M4_OUTCOME_GATED_READY` | all preparatory work complete; only predecessor evidence/promotion decision blocks execution |
+| `M5_GATE_EVIDENCE_COMPLETE` | actual gate question executed/validated under its governing protocol |
+
+A **Gate-3-specific packet catalog** also exists at
+`docs/plans/2026-09-12-gate-controller-task-catalog.md` §"Gate 3 Controller — Editing / QC" (lines 193–231):
+`G3-00` candidate-to-edit typed contract (`M1_CONTRACTED`); `G3-10` synthetic source-native
+timing/refinement fixtures (`M2`/`M3` when authorized); `G3-20` human editorial decision records;
+`G3-30` edit-plan/timeline interchange contract (OTIO/Premiere/FFmpeg remain candidates, not frozen
+winners); `G3-40` render/QC acceptance harness; `G3-50` synthetic editing round-trip certification
+(`M3` or `M4`); `G3-60` real-media editing/export execution — **BLOCKED until separately authorized**.
+
+**Why this is still not Gate-3 authority:**
+
+1. Both documents self-declare as drafts — roadmap: "**Status:** DRAFT / future orchestration plan. …
+   It does not authorize Gate 1–3 implementation"; catalog: "**Status:** planning-only task
+   decomposition. No Gate 1–3 execution authorization is created by this document."
+2. Neither ref is an ancestor of `origin/main` (both `git merge-base --is-ancestor` = NO; verified).
+3. `docs/INDEX.md`: "A planning-branch document is not execution authorization merely because it exists."
+4. `docs/project/STATE_MAINTENANCE_PROTOCOL.md` §6: "A planning-branch conclusion does not become
+   current execution authority merely because it exists."
+5. The catalog itself requires each packet to be reconciled against canonical state before becoming an
+   issue/Goal, so the criteria are logical but not yet acceptance-testable.
+
+**Net effect:** the ladder is **DEFINED-BUT-NOT-ADOPTED**, not undefined. A `PROPOSED_DESIGN` may adopt the
+one-line semantic definitions verbatim (with planning provenance cited), but the **testable** Gate-3
+M2/M3 acceptance criteria still must be proposed and explicitly human-approved. This is reported as an
+unresolved decision, not silently invented.
+
+### 3.2 M3 precedent found (Gate-0, for evidence *shape* only)
+
+`docs/gate0/implementation-receipt.md` shows how Gate 0 justified `M3_SYNTHETIC_READY`:
+bounded authorized synthetic implementation, deterministic fixture oracles, a synthetic verifier
+with explicit flags, an exact persisted-artifact count, recorded reproducibility commands, a
+`CERTIFIED_CANDIDATE_SHA`, and explicit `NOT_OBSERVED` for all real runtime behavior.
+This precedent informs the *shape* of a Gate-3 M3 claim. It grants no Gate-3 authority and is
+not an interface to depend on.
+
+---
+
+## 4. Verified prior art directly relevant to Gate-3 temporal design
+
+`src/gate0/temporal.py` (152 lines) and `src/gate0/adapters/decoder.py` (46 lines) already
+implement, at synthetic maturity:
+
+- exact rational time with gcd normalisation — `Rational(numerator, denominator)`;
+- non-zero/negative presentation origin normalisation — `normalized_pts(raw, origin, tb_num, tb_den)`;
+- a literal half-open window predicate that explicitly does not round;
+- presentation-order sampling with `dts_ticks`/`decoder_ordinal`/`presentation_order`/
+  `frame_index`/`source_frame_identity` kept distinct;
+- fail-closed handling for `MIXED_TIME_BASE` and `MISSING_TIE_EVIDENCE`;
+- duplicate-source-frame detection (`REPEATED_SOURCE_FRAME`).
+
+`tests/gate0/fixtures/catalog.json` already defines exactly **seven** synthetic temporal fixtures
+covering CFR, VFR + non-unit timebase, non-zero/negative PTS origin, duplicate PTS, missing PTS,
+equal-PTS decoder-order tie, and half-open end boundary.
+
+**Critical limitation verified:** those fixtures are *checked-in JSON metadata*
+(`codec_container: "synthetic-decoder/raw"`) consumed by a `SyntheticDecoder` seam. There is
+**no real ffprobe/decode path anywhere in `src/gate0`** — `tests/gate0/media/test_ffprobe_adapter.py`
+tests the `SyntheticDecoder`, not FFmpeg. The Gate-0 receipt confirms
+"real decoder/media behavior remains `NOT_OBSERVED`".
+
+Consequence: Gate 3 has no existing real-bytes measurement path to inherit. Whether
+`M3_SYNTHETIC_READY` for Gate 3 requires real locally-generated synthetic media bytes (so that
+`source_pts`/`source_frame` can be `MEASURED` "against named bytes/stream" per
+`CANONICAL_CONTRACTS.md` §2) or whether checked-in metadata oracles suffice is a **material
+architecture fork** and is escalated, not decided.
+
+---
+
+## 5. Baseline repository-health finding (pre-existing, not caused by this run)
+
+`bash scripts/verify-workspace.sh` exits with **3 failures** at the Gate-3 controller head.
+`git status --porcelain` showed only the pre-existing untracked `.agents/` skill install, and
+`scripts/verify-workspace.sh` is byte-identical on `origin/main` (no diff), so **none of these
+were caused by this run**:
+
+1. `FAIL local branch is not main` — inherent: this is a Gate controller branch, and the script
+   is the canonical-`main` verifier.
+2. `FAIL reference-pack source/map integrity check failed` — `python3 scripts/build-reference-pack.py
+   --check` reports `copied=0 verified=0 failed=132`, entirely because `external/` is not
+   materialized in this worktree. AGENTS.md rule 3 in fact directs reading `reference-pack/`
+   before `external/`.
+3. `FAIL prototype .env.local is absent or not ignored` — the check requires
+   `prototypes/google-video-analyzer/.env.local` to *exist* and be ignored; the file is absent.
+
+The secret scan and all tracked-file/credential checks **PASS**. This is reported as an
+observation for the human owner; no attempt was made to "fix" it, because doing so would be
+outside Gate-3 scope and could touch canonical/admin surfaces.
+
+---
+
+## 6. Frontier decision
+
+The Gate-3 substantive frontier authorized for this run is exactly one work package:
+**G3-WP1 — synthetic temporal / edit-QC architecture freeze**, an architecture-only task under the
+Superpowers brainstorming approval gate. No implementation, no scaffolding, no production schemas,
+no execution plan. The run terminates at `GOAL_NEEDS_ARCHITECTURE_REVIEW`.
+
+No other Gate-3 work package was executed or planned.
+
+---
+
+## 7. Lane dispositions
+
+All six lanes were **READ-ONLY** and ran as separate-context children bound to the exact SHAs in §1.
+The controller independently re-verified every load-bearing claim before integration. **Lane consensus was
+not treated as verification.**
+
+| Lane | Question | Memo | Disposition | Controller verification performed |
+| --- | --- | --- | --- | --- |
+| A | Temporal model | `lanes/a-temporal-model.md` | `INTEGRATED` | §4 envelope slots re-read from `CANONICAL_CONTRACTS.md`; the "no contract change required" claim checked against §4 field list |
+| B | Synthetic fixture matrix | `lanes/b-fixture-matrix.md` | `INTEGRATED` | Gate-0 fixture pattern (`catalog.json`, `SyntheticDecoder`, absence of a real ffprobe path) independently confirmed; `.gitignore` `media/` entry confirmed |
+| C | Editorial decision / plan / versioning | `lanes/c-editorial-plan-versioning.md` | `INTEGRATED` | `edit_qc_status` value set re-read from §3; `supersedes`/`supersede` rule re-read from §1; lane's "no criteria defined" claim corrected by §3.1 |
+| D | Render artifact / QC boundary | `lanes/d-render-qc-boundary.md` | `INTEGRATED` | §2 `producer` enum and `MEASURED` "named bytes/stream with derivation" wording re-read to validate the admissibility-gate mechanism |
+| F | M2/M3 acceptance criteria | `lanes/f-m2-m3-criteria.md` | `INTEGRATED` | **Early correction independently verified**: planning refs exist, carry the ladder definitions and the G3 packet catalog, are not ancestors of `origin/main`, and self-declare as planning-only. Ledger §3.1 amended accordingly. |
+| G | Pre-Astra editing/QC evidence | `lanes/g-pre-astra-evidence.md` | `INTEGRATED` | Target blob `ed1e362a…` and the C1–C5 conflicts spot-checked against `CANONICAL_CONTRACTS.md` §2/§3/§4 and the pre-Astra document |
+
+### 7.1 Corrections accepted during the run
+
+1. **Ledger §3.1 corrected (from lane F).** The original text claimed no maturity criteria exist anywhere
+   in the repository. Independently verified as true only for `controller HEAD` and `origin/main`; the
+   definitions exist on two unmerged planning refs. The conclusion survives for different reasons
+   (draft, unmerged, non-authorizing). §3.1 now reads **DEFINED-BUT-NOT-ADOPTED**.
+2. **Terminology correction (from lane F).** `NOT_AUTHORIZED` appears nowhere in the repository
+   (`grep` → 0 hits). Repository vocabulary is `NOT_OBSERVED`, explicit `Forbidden:` lists, and
+   `benchmark_status = NOT_RUN` / `BLOCKED_PREREQUISITE`. The proposal uses "not authorized" as
+   descriptive prose only and introduces no new status namespace.
+3. **Load-bearing M1 finding (from lane F).** Under the definition Gate 3 itself cites, "interfaces
+   frozen", "authority frozen", and "success/failure rules frozen" are unmet, so Gate 3 may be
+   `M1`-partial rather than `M1_CONTRACTED`. Escalated, **not** silently ratified.
+4. **Lane B / Lane D disagreement recorded, not smoothed over.** Lane D's synthetic round trip wants one
+   deliberate speed change; lane B leans defer. Presented as an open decision.
+
+### 7.2 Children closed
+
+All six children reported terminal results and are **inactive**. No child wrote to the worktree, created
+a commit, or mutated any ref; verified after the wave by `git status --porcelain` showing only the
+pre-existing untracked `.agents/` plus this run's own artifacts. No child worktree or lane branch was
+created (read-only lanes may share the Gate worktree per the executor amendment §6).
+
+---
+
+## 8. Run artifacts produced
+
+| Path | Role |
+| --- | --- |
+| `docs/gates/gate3/G3_WP1_ARCHITECTURE_PROPOSAL.md` | the architecture proposal for human review (`PROPOSED — NOT APPROVED`) |
+| `docs/agent-runs/run-20260913-gate3-wp1-architecture/ledger.md` | this ledger (controller-owned) |
+| `docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/a-temporal-model.md` | lane A memo |
+| `docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/b-fixture-matrix.md` | lane B memo |
+| `docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/c-editorial-plan-versioning.md` | lane C memo |
+| `docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/d-render-qc-boundary.md` | lane D memo |
+| `docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/f-m2-m3-criteria.md` | lane F memo |
+| `docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/g-pre-astra-evidence.md` | lane G memo |
+
+**Not produced (deliberately):** implementation code, scaffolding, production schemas, fixture media, a
+render pipeline, an implementation plan, or any protected-media artifact. No maturity promotion.
+
+---
+
+## 9. Terminal state
+
+`GOAL_NEEDS_ARCHITECTURE_REVIEW`
+
+Gate-3 maturity remains **`M1_CONTRACTED`** (with the M1-thinness caveat recorded in §7.1 item 3). The
+design has **not** been self-approved. No implementation authorization has been inferred. No Gate
+promotion, protected-media operation, provider call, model change, destructive Git operation, or
+canonical-`main` write occurred.
