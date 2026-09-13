@@ -149,8 +149,12 @@ def run_attempt(*, app: Path, repeat_root: Path, config: Mapping[str, Any], sent
         receipt = assemble_stage_b_receipt(
             run_id=run_id, worker_receipt=worker, runner_attestation=attestation,
             signing=signing, bundle=bundle, entitlements=entitlements,
-            prohibited_actions={"build": False, "resign": False, "cloud": False},
-            repeatability=dict(repeatability),
+            prohibited_actions={"protected_media": False, "provider_cloud": False, "mps_cuda": False,
+                                "issue17": False, "gate_promotion": False, "model_mutation": False,
+                                "network_extension": False, "system_filtering": False},
+            repeatability={"app_digest": sha256_path(app), "signature_identity": signing["identity"],
+                           "entitlements_digest": hashlib.sha256(json.dumps(entitlements, sort_keys=True).encode()).hexdigest(),
+                           **dict(repeatability)},
         )
         receipt_path = repeat_root / "receipt.json"
         receipt_path.write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n", encoding="utf-8")

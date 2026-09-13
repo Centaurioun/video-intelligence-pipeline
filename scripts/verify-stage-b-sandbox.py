@@ -19,6 +19,7 @@ from gate0.feasibility.macos_stage_b_contract import (
 )
 
 PROBES = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped")
+PROHIBITED = ("protected_media", "provider_cloud", "mps_cuda", "issue17", "gate_promotion", "model_mutation", "network_extension", "system_filtering")
 
 
 def _mapping(value: Any, label: str) -> Mapping[str, Any]:
@@ -74,9 +75,18 @@ def _verify_security_evidence(receipt: Mapping[str, Any], *, synthetic_only: boo
     lifecycle = _mapping(receipt.get("lifecycle"), "lifecycle")
     if lifecycle.get("no_orphaned_children") is not True:
         raise ValueError("ORPHAN_CHILD_EVIDENCE_MISSING")
+    if lifecycle.get("exit_status") != 0 or lifecycle.get("termination_reason") != "completed" or lifecycle.get("post_cleanup_alive") is not False:
+        raise ValueError("LIFECYCLE_COMPLETION_EVIDENCE_MISSING")
     child = _mapping(receipt.get("child_inheritance"), "child_inheritance")
-    if child.get("observed") is not True:
+    if child.get("observed") is not True or child.get("boundary") != "APP_SANDBOX":
         raise ValueError("CHILD_INHERITANCE_EVIDENCE_MISSING")
+    prohibited = _mapping(receipt.get("prohibited_actions"), "prohibited_actions")
+    for key in PROHIBITED:
+        if prohibited.get(key) is not False:
+            raise ValueError(f"PROHIBITED_ACTION_NOT_CLOSED:{key}")
+    repeatability = _mapping(receipt.get("repeatability"), "repeatability")
+    for key in ("app_digest", "signature_identity", "entitlements_digest"):
+        _nonempty(repeatability.get(key), f"REPEATABILITY_{key.upper()}")
 
 
 def verify_receipt(receipt: Mapping[str, Any], *, synthetic_only: bool = True) -> dict[str, Any]:

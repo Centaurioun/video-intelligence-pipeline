@@ -63,6 +63,17 @@ def assemble_stage_b_receipt(
     for name, value in (("runtime_identity", runtime_identity), ("model", model), ("ffmpeg", ffmpeg)):
         if not isinstance(value, Mapping):
             raise ValueError(f"{name.upper()}_EVIDENCE_MISSING")
+    lifecycle_value = dict(lifecycle)
+    # Swift Codable uses camelCase; preserve the measured values under the
+    # contract's snake_case names without inventing any status.
+    for source, target in (("exitStatus", "exit_status"), ("terminationReason", "termination_reason"),
+                           ("postCleanupAlive", "post_cleanup_alive"), ("cleanupDurationMilliseconds", "cleanup_duration_milliseconds"),
+                           ("childPID", "child_pid")):
+        if target not in lifecycle_value and source in lifecycle_value:
+            lifecycle_value[target] = lifecycle_value[source]
+    child_value = dict(child)
+    if "observed" not in child_value and child_value.get("boundary") == "APP_SANDBOX":
+        child_value["observed"] = True
     receipt = {
         "schema_version": STAGE_B_SCHEMA_VERSION,
         "status": "SUCCEEDED",
@@ -72,7 +83,7 @@ def assemble_stage_b_receipt(
         "bundle": dict(bundle), "signing": dict(signing), "entitlements": dict(entitlements),
         "runtime_identity": dict(runtime_identity), "model": dict(model), "ffmpeg": dict(ffmpeg),
         "filesystem": dict(filesystem), "network": dict(network),
-        "child_inheritance": dict(child), "lifecycle": dict(lifecycle),
+        "child_inheritance": child_value, "lifecycle": lifecycle_value,
         "repeatability": dict(repeatability), "prohibited_actions": dict(prohibited_actions),
     }
     return validate_stage_b_receipt(receipt)

@@ -22,7 +22,11 @@ def receipt() -> dict:
         "bundle": {"app_sandbox": True}, "signing": {"signature_status": "VALID", "identity": "Apple Development: synthetic", "designated_requirement": "anchor apple generic"},
         "entitlements": {"app_sandbox": True, "network_client": False, "network_server": False, "inherit": False},
         "runtime_identity": {}, "model": {}, "ffmpeg": {}, "filesystem": {"allow": "PASS", "deny": {"boundary": "APP_SANDBOX", "outcome": "DENIED"}},
-        "network": {"probes": probes}, "child_inheritance": {}, "lifecycle": {}, "repeatability": {}, "prohibited_actions": {},
+        "network": {"probes": probes},
+        "child_inheritance": {"observed": True, "boundary": "APP_SANDBOX"},
+        "lifecycle": {"no_orphaned_children": True, "exit_status": 0, "termination_reason": "completed", "post_cleanup_alive": False},
+        "repeatability": {"app_digest": "a", "signature_identity": "Apple Development: synthetic", "entitlements_digest": "e"},
+        "prohibited_actions": {"protected_media": False, "provider_cloud": False, "mps_cuda": False, "issue17": False, "gate_promotion": False, "model_mutation": False, "network_extension": False, "system_filtering": False},
     }
 
 
