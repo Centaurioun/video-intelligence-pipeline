@@ -27,7 +27,7 @@ fi
 
 echo "== Gate-0 surface unchanged =="
 surface_sha="$(PYTHONPATH=src python3 -c "import pathlib;from gate2.evidence import gate0_surface_digest;print(gate0_surface_digest(pathlib.Path('.')))")"
-if [[ "$surface_sha" == "2069f2e009233218637961ed0ce26e76ec8dc67bb82e390a0a9e3526c0c7dfa7" ]]; then
+if [[ "$surface_sha" == "a814a03853110bec2d5aa0e7400f4676b84aeccbc81953fe3d244b08fb7a40af" ]]; then
   pass "Gate-0 surface aggregate digest unchanged"
 else
   fail "Gate-0 surface aggregate digest changed: $surface_sha"

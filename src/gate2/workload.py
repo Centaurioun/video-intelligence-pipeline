@@ -22,7 +22,7 @@ DIMENSIONS = (
     "repetitions",
 )
 
-MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT = 1
+from gate2 import MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT  # single authority
 
 
 class WorkloadError(ValueError):
@@ -40,10 +40,17 @@ class WorkloadSpec:
     concurrency: int = 1
     repetitions: int = 2
 
+    def __post_init__(self) -> None:
+        # An invalid spec must not be constructible, so it cannot be serialized or
+        # passed around before anybody validates it.
+        self.validate()
+
     def validate(self) -> None:
         for name in ("jobs", "stages", "artifact_bytes", "cost_units", "repetitions"):
             if getattr(self, name) < 1:
                 raise WorkloadError(f"{name} must be >= 1")
+        if self.concurrency < 1:
+            raise WorkloadError("concurrency must be >= 1")
         if self.fault_position < 0 or self.fault_position >= self.stages:
             raise WorkloadError("fault_position must index a declared stage")
         if self.concurrency > MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT:

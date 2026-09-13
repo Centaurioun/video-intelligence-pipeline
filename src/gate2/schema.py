@@ -57,10 +57,12 @@ def validate(document: Any, schema: Mapping[str, Any], path: str = "$") -> None:
         raise SchemaError(f"{path}: value not in enum")
 
     if isinstance(document, str):
-        if "pattern" in schema and re.fullmatch(schema["pattern"], document) is None:
-            raise SchemaError(f"{path}: pattern mismatch")
+        # Placeholder detection comes first, so a placeholder is rejected for being
+        # a placeholder rather than incidentally failing the field's pattern.
         if schema.get("placeholder") is False and document.strip().casefold() in PLACEHOLDERS:
             raise SchemaError(f"{path}: placeholder value rejected")
+        if "pattern" in schema and re.fullmatch(schema["pattern"], document) is None:
+            raise SchemaError(f"{path}: pattern mismatch")
 
     if isinstance(document, (int, float)) and not isinstance(document, bool):
         if "minimum" in schema and document < schema["minimum"]:

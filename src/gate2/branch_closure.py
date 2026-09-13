@@ -23,6 +23,11 @@ _REASONS: dict[FaultClass, str] = {
     FaultClass.L_CONCURRENT_WRITER: "out of envelope: the portfolio fixes one writer per Gate branch",
 }
 
+_CROSS_REFERENCE: dict[FaultClass, str] = {
+    FaultClass.D_RETRY_FAILED_JOB: "UPSTREAM_PARKED_DEP-2",
+    FaultClass.G_PROJECTION_REBUILD: "UPSTREAM_PARKED_DEP-4",
+}
+
 REPRESENTATIVE_PAYLOADS: dict[FaultClass, dict[str, Any]] = {
     FaultClass.A_BEFORE_STAGE_START: {"manifest": {"stage_transitions": []}},
     FaultClass.E_REPEATED_IDEMPOTENCY_KEY: {"second_submission": True},
@@ -50,6 +55,6 @@ def branch_closure_register() -> tuple[dict[str, Any], ...]:
             "fault_class": fault_class.value,
             "register": register,
             "reason": reason,
-            "cross_reference": None,
+            "cross_reference": _CROSS_REFERENCE.get(fault_class),
         })
     return tuple(rows)

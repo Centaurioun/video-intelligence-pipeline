@@ -7,7 +7,10 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
+import re
+
 from gate0.identity import digest_json
+from gate2 import MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT
 
 I_FIELDS = (
     "workload_identity",
@@ -35,11 +38,18 @@ _MECHANISM_TOKENS = (
     "vector service", "drive materializer", "proxy service",
 )
 
-_MAX_CONCURRENCY = 1
 
 
 class ProtocolError(ValueError):
     """A protocol input, seal or precondition is invalid.  Fail closed."""
+
+
+# Word-boundary matching: a substring test would reject ordinary words such as
+# "release", which contains "lease".
+_MECHANISM_PATTERN = re.compile(
+    r"\b(?:" + "|".join(re.escape(token) for token in _MECHANISM_TOKENS) + r")\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -131,10 +141,9 @@ def _reject_mechanism_preselection(payload: Mapping[str, Any]) -> None:
             for item in value:
                 walk(item)
         elif isinstance(value, str):
-            token = value.casefold()
-            for banned in _MECHANISM_TOKENS:
-                if banned in token:
-                    raise ProtocolError(f"mechanism preselection: {banned}")
+            match = _MECHANISM_PATTERN.search(value)
+            if match:
+                raise ProtocolError(f"mechanism preselection: {match.group(0)}")
 
     walk(payload)
 
@@ -166,7 +175,7 @@ def check_preconditions(sealed: SealedProtocol) -> PreconditionResult:
     record(bool(inputs_.upstream_bindings_frozen), "P6")
     record(inputs_.configuration_identity.get("producer",
                                               "deterministic_tool") == "deterministic_tool", "P7")
-    record(int(protocol.get("concurrency", 1)) <= _MAX_CONCURRENCY, "P8")
+    record(int(protocol.get("concurrency", 1)) <= MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT, "P8")
     return PreconditionResult(tuple(met), tuple(unmet))
 
 

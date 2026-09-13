@@ -21,7 +21,7 @@ class TestPackage(unittest.TestCase):
         self.assertEqual(gate2.SHARED_CONTRACT_SHA256,
                          "87d3b05e15d68afb2e11377e83c82e57efba408102c3541e7c403c2405d38daa")
         self.assertEqual(gate2.GATE0_SURFACE_AGGREGATE_SHA256,
-                         "2069f2e009233218637961ed0ce26e76ec8dc67bb82e390a0a9e3526c0c7dfa7")
+                         "a814a03853110bec2d5aa0e7400f4676b84aeccbc81953fe3d244b08fb7a40af")
 
     def test_config_repeats_the_same_bindings(self):
         config = json.loads((REPO_ROOT / "config/gate2/default.json").read_text(encoding="utf-8"))
@@ -44,3 +44,32 @@ class TestPackage(unittest.TestCase):
         text = (REPO_ROOT / "requirements/gate2.lock").read_text(encoding="utf-8")
         self.assertNotIn("==", text)
         self.assertIn("NO third-party dependencies", text)
+
+
+class TestFrozenBindingsAreFalsifiable(unittest.TestCase):
+    """The pinned digests must recompute from repository bytes, not just match literals."""
+
+    def test_the_pinned_frozen_surface_digest_recomputes_from_repository_bytes(self):
+        import gate2
+        from gate2.evidence import gate0_surface_digest
+        self.assertEqual(gate0_surface_digest(REPO_ROOT), gate2.GATE0_SURFACE_AGGREGATE_SHA256)
+
+    def test_the_pinned_contract_hash_recomputes_from_repository_bytes(self):
+        import gate2
+        actual = hashlib.sha256(
+            (REPO_ROOT / "docs/architecture/CANONICAL_CONTRACTS.md").read_bytes()).hexdigest()
+        self.assertEqual(actual, gate2.SHARED_CONTRACT_SHA256)
+
+    def test_the_frozen_surface_digest_ignores_gitignored_bytecode(self):
+        import gate2
+        from gate2.evidence import gate0_surface_digest
+        pyc = REPO_ROOT / "src/gate0/__pycache__/probe.cpython-314.pyc"
+        pyc.parent.mkdir(parents=True, exist_ok=True)
+        created = not pyc.exists()
+        try:
+            pyc.write_bytes(b"bytecode-must-not-affect-the-digest")
+            self.assertEqual(gate0_surface_digest(REPO_ROOT),
+                             gate2.GATE0_SURFACE_AGGREGATE_SHA256)
+        finally:
+            if created:
+                pyc.unlink()

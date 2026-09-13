@@ -49,9 +49,15 @@ def gate0_surface_digest(repo_root: Path) -> str:
     rows = []
     for tree in gate2.FROZEN_SURFACE_TREES:
         for path in sorted((repo_root / tree).rglob("*")):
-            if path.is_file():
-                rows.append({"path": str(path.relative_to(repo_root)),
-                             "sha256": sha256_file(path)})
+            if not path.is_file():
+                continue
+            # Skip gitignored bytecode: a digest of the frozen surface must be a
+            # function of committed bytes only, or it cannot be reproduced on a
+            # clean checkout.
+            if "__pycache__" in path.parts or path.suffix in {".pyc", ".pyo"}:
+                continue
+            rows.append({"path": str(path.relative_to(repo_root)),
+                         "sha256": sha256_file(path)})
     return hashlib.sha256(
         json.dumps(rows, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()

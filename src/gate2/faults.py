@@ -55,7 +55,7 @@ HARNESSED: tuple[FaultClass, ...] = tuple(
     if fault_class not in UNREACHABLE_TODAY and fault_class not in NOT_YET_HARNESSED
 )
 
-_LEGAL_RETENTION = {
+LEGAL_RETENTION = {
     "AVAILABLE": {"QUARANTINED"},
     "QUARANTINED": {"CLEANUP_PENDING"},
     "CLEANUP_PENDING": {"CLEANED", "TOMBSTONED"},
@@ -88,7 +88,12 @@ class InjectionResult:
         }
 
 
-def inject(fault_class: FaultClass, payload: Mapping[str, Any]) -> InjectionResult:
+def inject(fault_class: FaultClass | str, payload: Mapping[str, Any]) -> InjectionResult:
+    if not isinstance(fault_class, FaultClass):
+        try:
+            fault_class = FaultClass(fault_class)
+        except ValueError as exc:
+            raise InjectionError(f"unknown fault class: {fault_class!r}") from exc
     if fault_class in UNREACHABLE_TODAY:
         raise InjectionError(
             f"fault class {fault_class.value} is structurally unreachable today; "
@@ -108,8 +113,9 @@ def inject(fault_class: FaultClass, payload: Mapping[str, Any]) -> InjectionResu
 
 
 def _a(payload: Mapping[str, Any]) -> dict[str, Any]:
-    return dict(disposition="BLOCKED_PREREQUISITE", detected=True, mutated=False,
-                false_success=False)
+    predecessor_ok = bool(payload.get("predecessor_succeeded", False))
+    return dict(disposition="ADMITTED" if predecessor_ok else "BLOCKED_PREREQUISITE",
+                detected=not predecessor_ok, mutated=False, false_success=False)
 
 
 def _e(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -139,7 +145,7 @@ def _i(payload: Mapping[str, Any]) -> dict[str, Any]:
 
 def _j(payload: Mapping[str, Any]) -> dict[str, Any]:
     chain = list(payload.get("chain", []))
-    legal = all(after in _LEGAL_RETENTION.get(before, set())
+    legal = all(after in LEGAL_RETENTION.get(before, set())
                 for before, after in zip(chain, chain[1:]))
     return dict(disposition="ADVANCED" if legal else "ILLEGAL_TRANSITION",
                 detected=not legal, mutated=False, false_success=False)

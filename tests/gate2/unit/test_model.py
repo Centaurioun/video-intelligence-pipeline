@@ -125,6 +125,7 @@ class TestProjectionAndRecovery(unittest.TestCase):
 
     def test_all_six_recovery_predicates_hold_for_a_clean_ledger(self):
         ledger = ledger_with(planned=1)
+        ledger.materialize()
         predicates = recovery_predicates(ledger)
         self.assertEqual(tuple(predicates), ("R-1", "R-2", "R-3", "R-4", "R-5", "R-6"))
         self.assertTrue(all(predicates.values()), msg=str(predicates))
@@ -141,3 +142,85 @@ class TestProjectionAndRecovery(unittest.TestCase):
     def test_r3_holds_when_the_fault_carries_its_error_record(self):
         ledger = ledger_with(stage_status="FAILED", error_class="TRANSIENT_IO")
         self.assertTrue(recovery_predicates(ledger)["R-3"])
+
+
+class TestPredicateFalsification(unittest.TestCase):
+    """Every R-predicate must be able to fail, and AR-5A must be guarded."""
+
+    def test_r1_fails_on_a_duplicate_terminal_row(self):
+        ledger = JobLedger(planned=1)
+        attempt = Attempt.for_job(job(), stage_status="SUCCEEDED")
+        ledger.record(attempt)
+        ledger.record(attempt)
+        self.assertFalse(recovery_predicates(ledger)["R-1"])
+
+    def test_r2_fails_when_a_referenced_artifact_is_missing(self):
+        ledger = JobLedger(planned=1)
+        attempt = Attempt.for_job(job(), stage_status="SUCCEEDED")
+        ledger.record(attempt)
+        ledger.reference_artifact(attempt.attempt_id, "artifact-1")
+        ledger.materialize()
+        self.assertFalse(recovery_predicates(ledger)["R-2"])
+
+    def test_r2_fails_when_a_rehash_disagrees_with_the_recorded_digest(self):
+        ledger = JobLedger(planned=1)
+        attempt = Attempt.for_job(job(), stage_status="SUCCEEDED")
+        ledger.record(attempt)
+        ledger.reference_artifact(attempt.attempt_id, "artifact-1")
+        ledger.retain_artifact("artifact-1", "a" * 64)
+        ledger.rehash_artifact("artifact-1", "b" * 64)
+        ledger.materialize()
+        self.assertFalse(recovery_predicates(ledger)["R-2"])
+
+    def test_r2_holds_when_the_rehash_agrees(self):
+        ledger = JobLedger(planned=1)
+        attempt = Attempt.for_job(job(), stage_status="SUCCEEDED")
+        ledger.record(attempt)
+        ledger.reference_artifact(attempt.attempt_id, "artifact-1")
+        ledger.retain_artifact("artifact-1", "a" * 64)
+        ledger.rehash_artifact("artifact-1", "a" * 64)
+        ledger.materialize()
+        self.assertTrue(recovery_predicates(ledger)["R-2"])
+
+    def test_r2_holds_for_an_explicitly_rebuildable_artifact(self):
+        ledger = JobLedger(planned=1)
+        attempt = Attempt.for_job(job(), stage_status="SUCCEEDED")
+        ledger.record(attempt)
+        ledger.reference_artifact(attempt.attempt_id, "artifact-1")
+        ledger.declare_rebuildable("artifact-1")
+        ledger.materialize()
+        self.assertTrue(recovery_predicates(ledger)["R-2"])
+
+    def test_r5_fails_before_materialization(self):
+        self.assertFalse(recovery_predicates(ledger_with())["R-5"])
+
+    def test_r5_fails_when_a_retained_record_changes_after_materialization(self):
+        ledger = ledger_with(planned=1)
+        ledger.materialize()
+        self.assertTrue(recovery_predicates(ledger)["R-5"])
+        ledger.record(Attempt.for_job(job("other"), stage_status="SUCCEEDED"))
+        ledger.planned = 2
+        self.assertFalse(recovery_predicates(ledger)["R-5"])
+
+    def test_r6_fails_on_an_illegal_retention_skip(self):
+        ledger = ledger_with()
+        ledger.materialize()
+        ledger.advance_retention("AVAILABLE")
+        ledger.advance_retention("CLEANED")
+        self.assertFalse(recovery_predicates(ledger)["R-6"])
+
+    def test_r6_holds_for_a_legal_retention_chain(self):
+        ledger = ledger_with()
+        ledger.materialize()
+        for status in ("AVAILABLE", "QUARANTINED", "CLEANUP_PENDING", "CLEANED"):
+            ledger.advance_retention(status)
+        self.assertTrue(recovery_predicates(ledger)["R-6"])
+
+    def test_idempotency_key_excludes_target_set_digest(self):
+        a = job("extract")
+        b = LogicalJob(run_id=a.run_id, stage=a.stage, input_digest=a.input_digest,
+                       config_digest=a.config_digest,
+                       tool_environment_digest=a.tool_environment_digest,
+                       target_set_digest="f" * 64)
+        self.assertNotEqual(a.target_set_digest, b.target_set_digest)
+        self.assertEqual(a.idempotency_key, b.idempotency_key)

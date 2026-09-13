@@ -4,6 +4,7 @@ import unittest
 from gate2.branch_closure import REPRESENTATIVE_PAYLOADS, branch_closure_register
 from gate2.faults import (
     FAULT_CLASSES,
+    FaultClass,
     HARNESSED,
     NOT_YET_HARNESSED,
     UNREACHABLE_TODAY,
@@ -31,9 +32,19 @@ class TestCoverage(unittest.TestCase):
             self.assertEqual(inject(fault_class, payload).to_dict(),
                              inject(fault_class, payload).to_dict(), msg=fault_class.value)
 
-    def test_no_harnessed_class_reports_false_success(self):
+    def test_no_harnessed_class_reports_false_success_for_its_representative_payload(self):
         for fault_class, payload in REPRESENTATIVE_PAYLOADS.items():
             self.assertFalse(inject(fault_class, payload).false_success, msg=fault_class.value)
+
+    def test_a_swallowed_recovery_failure_is_the_documented_false_success_oracle(self):
+        result = inject(FaultClass.H_INTERRUPTED_RECOVERY, {"recovery_swallowed": True})
+        self.assertTrue(result.false_success)
+        self.assertFalse(result.detected)
+
+    def test_parked_classes_carry_an_upstream_marker(self):
+        rows = {row["fault_class"]: row for row in branch_closure_register()}
+        self.assertEqual(rows["d"]["cross_reference"], "UPSTREAM_PARKED_DEP-2")
+        self.assertEqual(rows["g"]["cross_reference"], "UPSTREAM_PARKED_DEP-4")
 
     def test_register_records_a_reason_for_every_unharnessed_class(self):
         register = branch_closure_register()

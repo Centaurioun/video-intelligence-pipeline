@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Iterable
 
 from gate0.identity import digest_bytes, digest_json, opaque_id
+from gate2.faults import LEGAL_RETENTION
 
 TERMINAL_STATUSES = frozenset({"SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED", "BLOCKED"})
 TRANSIENT_ERROR_CLASS = "TRANSIENT_IO"
@@ -105,6 +106,16 @@ class JobLedger:
     files: set[str] = field(default_factory=set)
     claimed: set[str] = field(default_factory=set)
     inconsistent: set[str] = field(default_factory=set)
+    # R-2 support: retained artifact digests, fresh re-hashes, rebuildable names
+    # and per-attempt artifact references.
+    artifacts: dict[str, str] = field(default_factory=dict)
+    rehashed: dict[str, str] = field(default_factory=dict)
+    rebuildable: set[str] = field(default_factory=set)
+    artifact_refs: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # R-5 support: the projection digest captured at materialization time.
+    recorded_projection_digest: str | None = None
+    # R-6 support: the retention chain actually taken.
+    retention_chain: list[str] = field(default_factory=list)
 
     def record(self, attempt: Attempt) -> None:
         self.attempts.append(attempt)
@@ -117,6 +128,29 @@ class JobLedger:
 
     def declare_inconsistent(self, name: str) -> None:
         self.inconsistent.add(name)
+
+    def retain_artifact(self, name: str, digest: str) -> None:
+        """Register an artifact's recorded digest."""
+        self.artifacts[name] = digest
+
+    def rehash_artifact(self, name: str, digest: str) -> None:
+        """Record a fresh recomputation of an artifact's bytes."""
+        self.rehashed[name] = digest
+
+    def declare_rebuildable(self, name: str) -> None:
+        self.rebuildable.add(name)
+
+    def reference_artifact(self, attempt_id: str, name: str) -> None:
+        self.artifact_refs[attempt_id] = tuple(
+            self.artifact_refs.get(attempt_id, ())) + (name,)
+
+    def advance_retention(self, status: str) -> None:
+        self.retention_chain.append(status)
+
+    def materialize(self) -> str:
+        """Capture the current-state projection digest at materialization time."""
+        self.recorded_projection_digest = rebuild_projection(self)["projection_digest"]
+        return self.recorded_projection_digest
 
     def terminal_attempts(self) -> tuple[Attempt, ...]:
         return tuple(a for a in self.attempts if a.stage_status in TERMINAL_STATUSES)
@@ -185,15 +219,41 @@ def recovery_predicates(ledger: JobLedger) -> dict[str, bool]:
     terminal = ledger.terminal_attempts()
     pairs = [(a.job.run_id, a.attempt_id, a.job.stage) for a in terminal]
     r1 = len(pairs) == len(set(pairs))
-    r2 = all(a.sealed for a in terminal)
+
+    # R-2: every SUCCEEDED attempt's referenced artifacts are retained and re-hash
+    # to their recorded digests, or are declared exactly rebuildable.
+    r2 = True
+    for attempt in terminal:
+        if attempt.stage_status != "SUCCEEDED":
+            continue
+        for name in ledger.artifact_refs.get(attempt.attempt_id, ()):
+            if name in ledger.rebuildable:
+                continue
+            recorded = ledger.artifacts.get(name)
+            observed = ledger.rehashed.get(name)
+            if recorded is None or observed is None or recorded != observed:
+                r2 = False
+
     # R-3: every non-successful terminal attempt carries its error record, so the
     # fault is an output row rather than an absent one.  A clean ledger satisfies
     # this vacuously.
     faults = [a for a in terminal if a.stage_status != "SUCCEEDED"]
     r3 = all(a.error_class is not None for a in faults)
     r4 = ledger.conservation_holds()
-    r5 = rebuild_projection(ledger)["projection_digest"] == rebuild_projection(ledger)["projection_digest"]
-    r6 = not ledger.inconsistent_artifacts()
+
+    # R-5: a fresh rebuild must equal the projection recorded at materialization,
+    # and materialization must actually have happened.  This is falsifiable: a
+    # retained record mutated after materialization changes the fresh digest.
+    fresh = rebuild_projection(ledger)["projection_digest"]
+    r5 = (ledger.recorded_projection_digest is not None
+          and fresh == ledger.recorded_projection_digest)
+
+    # R-6: every retention transition actually taken is legal under the closed map.
+    chain = ledger.retention_chain
+    r6 = ((not chain or chain[0] == "AVAILABLE")
+          and all(after in LEGAL_RETENTION.get(before, set())
+                  for before, after in zip(chain, chain[1:])))
+
     return {"R-1": r1, "R-2": r2, "R-3": r3, "R-4": r4, "R-5": r5, "R-6": r6}
 
 

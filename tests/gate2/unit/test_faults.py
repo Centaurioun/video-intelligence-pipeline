@@ -114,3 +114,47 @@ class TestInjection(unittest.TestCase):
         first = inject(FaultClass.I_CORRUPT_AT_REST, {"payload": "{truncated"})
         second = inject(FaultClass.I_CORRUPT_AT_REST, {"payload": "{truncated"})
         self.assertEqual(first.to_dict(), second.to_dict())
+
+
+class TestFaultRobustness(unittest.TestCase):
+    """Non-adversarial payloads must not be reported as detected."""
+
+    def test_negative_direction_for_corrupt_at_rest(self):
+        result = inject(FaultClass.I_CORRUPT_AT_REST, {"payload": '{"ok": 1}'})
+        self.assertFalse(result.detected)
+        self.assertEqual(result.disposition, "ACCEPTED")
+
+    def test_negative_direction_for_identity_drift(self):
+        result = inject(FaultClass.K_IDENTITY_DRIFT,
+                        {"sealed_digest": "a" * 64, "observed_digest": "a" * 64})
+        self.assertFalse(result.detected)
+        self.assertEqual(result.disposition, "EQUAL")
+
+    def test_negative_direction_for_repeated_idempotency_key(self):
+        result = inject(FaultClass.E_REPEATED_IDEMPOTENCY_KEY, {"second_submission": False})
+        self.assertFalse(result.detected)
+        self.assertEqual(result.disposition, "FIRST_SUBMISSION")
+
+    def test_class_a_admits_when_the_predecessor_succeeded(self):
+        result = inject(FaultClass.A_BEFORE_STAGE_START, {"predecessor_succeeded": True})
+        self.assertEqual(result.disposition, "ADMITTED")
+        self.assertFalse(result.detected)
+
+    def test_inject_accepts_a_string_class_and_coerces_it(self):
+        result = inject("i", {"payload": "{truncated"})
+        self.assertIs(result.fault_class, FaultClass.I_CORRUPT_AT_REST)
+        self.assertEqual(result.to_dict()["fault_class"], "i")
+
+    def test_inject_rejects_an_unknown_class_with_InjectionError(self):
+        with self.assertRaises(InjectionError):
+            inject("zz", {})
+
+    def test_builder_registry_equals_harnessed_asserted_from_a_test(self):
+        # Asserted from a test so the guard survives `python -O`.
+        from gate2.faults import _BUILDERS
+        self.assertEqual(set(_BUILDERS), set(HARNESSED))
+
+    def test_class_h_models_a_swallowed_failure_as_an_undetected_false_success(self):
+        result = inject(FaultClass.H_INTERRUPTED_RECOVERY, {"recovery_swallowed": True})
+        self.assertTrue(result.false_success)
+        self.assertFalse(result.detected)

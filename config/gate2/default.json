@@ -4,7 +4,7 @@
   "bindings": {
     "shared_contract_blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
     "shared_contract_sha256": "87d3b05e15d68afb2e11377e83c82e57efba408102c3541e7c403c2405d38daa",
-    "gate0_surface_aggregate_sha256": "2069f2e009233218637961ed0ce26e76ec8dc67bb82e390a0a9e3526c0c7dfa7",
+    "gate0_surface_aggregate_sha256": "a814a03853110bec2d5aa0e7400f4676b84aeccbc81953fe3d244b08fb7a40af",
     "approved_design_blob": "0fee9ae94c1640e665edd98ac11305838fd099ec",
     "erratum_commit_sha": "a546e65b76a990e6e40d3f67619a8fa2e63bc855",
     "gate_execution_base_sha": "2d9981c1de62b77df6b095aadbc72439a86356a3",

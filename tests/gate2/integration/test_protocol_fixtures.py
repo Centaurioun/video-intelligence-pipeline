@@ -76,6 +76,19 @@ class TestInvalidProtocols(unittest.TestCase):
         with self.assertRaises(ProtocolError):
             ProtocolInputs(**payload).seal()
 
+    def test_stale_contract_fixture_is_rejected_only_by_the_contract_enum(self):
+        valid = load("valid.json")
+        stale = load("stale_contract.json")
+        differing = {k for k in set(valid) | set(stale) if valid.get(k) != stale.get(k)}
+        self.assertEqual(differing, {"shared_contract_blob"})
+        with self.assertRaises(SchemaError):
+            validate(stale, load_schema("preregistration"))
+
+    def test_placeholder_fixture_is_rejected_by_the_placeholder_rule(self):
+        with self.assertRaises(SchemaError) as caught:
+            validate(load("placeholder.json"), load_schema("preregistration"))
+        self.assertIn("placeholder", str(caught.exception))
+
     def test_missing_experiment_local_bound_is_rejected_by_preconditions(self):
         sealed = ProtocolInputs(**(base_payload() | {"experiment_bounds": {}})).seal()
         self.assertIn("P5", check_preconditions(sealed).unmet)

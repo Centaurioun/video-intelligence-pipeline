@@ -51,3 +51,29 @@ class TestDeterminism(unittest.TestCase):
 
     def test_to_dict_is_stable(self):
         self.assertEqual(generate(spec()).to_dict(), generate(spec()).to_dict())
+
+
+class TestSpecConstruction(unittest.TestCase):
+    """An invalid spec must not be constructible, and the ceiling has one authority."""
+
+    def test_an_over_ceiling_spec_cannot_be_constructed(self):
+        with self.assertRaises(ValueError):
+            WorkloadSpec(jobs=2, stages=1, artifact_bytes=8, cost_units=1,
+                         fault_position=0, seed=1, concurrency=2)
+
+    def test_concurrency_below_one_is_rejected_at_construction(self):
+        for bad in (0, -1):
+            with self.assertRaises(ValueError):
+                WorkloadSpec(jobs=2, stages=1, artifact_bytes=8, cost_units=1,
+                             fault_position=0, seed=1, concurrency=bad)
+
+    def test_zero_jobs_is_rejected_at_construction(self):
+        with self.assertRaises(ValueError):
+            WorkloadSpec(jobs=0, stages=1, artifact_bytes=8, cost_units=1,
+                         fault_position=0, seed=1)
+
+    def test_the_concurrency_ceiling_has_a_single_authority(self):
+        import gate2
+        from gate2 import workload
+        self.assertIs(workload.MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT,
+                      gate2.MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT)

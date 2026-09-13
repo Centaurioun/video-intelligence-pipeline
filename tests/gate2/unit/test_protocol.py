@@ -111,3 +111,37 @@ class TestPreconditions(unittest.TestCase):
                                             "repetitions": 1, "concurrency": 2},
                    upstream_bindings_frozen=True).seal())
         self.assertIn("P8", result.unmet)
+
+
+class TestRemainingPreconditions(unittest.TestCase):
+    """P1, P2, P3 and P7 must be exercisable, not merely hardcoded."""
+
+    def test_p1_is_unmet_without_a_workload_identity(self):
+        self.assertIn("P1", check_preconditions(inputs(workload_identity={}).seal()).unmet)
+
+    def test_p2_is_unmet_without_a_configuration_identity(self):
+        self.assertIn("P2", check_preconditions(inputs(configuration_identity={}).seal()).unmet)
+
+    def test_p3_is_unmet_without_an_integer_seed_and_a_repetition(self):
+        result = check_preconditions(inputs(
+            fault_capacity_protocol={"fault_class": "a", "boundary": "b",
+                                     "seed": "not-an-int", "repetitions": 0,
+                                     "concurrency": 1}).seal())
+        self.assertIn("P3", result.unmet)
+
+    def test_p7_is_unmet_for_a_non_deterministic_producer(self):
+        result = check_preconditions(inputs(
+            configuration_identity={"config_digest": "a" * 64,
+                                    "tool_environment_digest": "b" * 64,
+                                    "producer": "model"}).seal())
+        self.assertIn("P7", result.unmet)
+
+    def test_an_ordinary_word_containing_lease_is_not_preselection(self):
+        sealed = inputs(classification_rule={"note": "initial release"}).seal()
+        self.assertEqual(len(sealed.freeze_digest), 64)
+
+    def test_the_concurrency_ceiling_has_a_single_authority(self):
+        import gate2
+        from gate2 import protocol
+        self.assertIs(protocol.MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT,
+                      gate2.MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT)
