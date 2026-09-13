@@ -688,3 +688,57 @@ exists**. Both remain `NOT_OBSERVED`. The plan is **not** claimed defect-free.
 schemas-as-code, protected-media work, provider inference, model change, destructive Git, or canonical-main
 write. `writing-plans` **was** invoked (as authorized); `subagent-driven-development` and `executing-plans`
 were **not**. Gate-3 maturity remains **`M1_CONTRACTED`**.
+
+### 9.11 G3-EXEC — execution authorization, preflight, and plan remediation (handoff state)
+
+**Owner authorization received:** execution of the Gate-3 synthetic implementation frontier, subject to a
+mandatory bounded pre-execution plan remediation. It is NOT Gate promotion and NOT maturity promotion.
+
+**Fresh preflight — all clean:** worktree/branch correct; local `HEAD` == `origin/controller/gate3/portfolio-v1`
+== `d621100e527bec929c5afe4af16076a71097e370`; `origin/main` == `b7ded2ee…`; contract blob == `c0b665d7…`;
+approved spec present at `0f3c2fcf…` and **not rewritten**; architecture baseline `36f5002` present; no git
+locks; tree clean except pre-existing untracked `.agents/`; **no implementation existed**. No authority had
+moved, so nothing was reconciled or forced.
+
+**Goal bookkeeping:** the durable Goal could not resume as-is — the tool reported it had exhausted its 8
+rounds. With the owner's explicit permission to revise it, `maxGoalRounds` was raised to **40** and the Goal
+resumed (`phase: active`). No competing Goal was created. The Goal's stored `blockedReason` still describes
+the earlier specification step because the tool declines to refresh it while blocked; this ledger is the
+authoritative record.
+
+**Bounded pre-execution remediation (5.1–5.3) COMPLETE — commit `477db2f48e264a4d606ed2489fe80dcaa1682060`:**
+- **Appendix A** — all twelve Gate-3 schemas stated as complete JSON bodies (`additionalProperties: false`,
+  exact required-key sets, enums reproduced verbatim from `CANONICAL_CONTRACTS.md` §2/§3/§4, no invented
+  canonical token; `edit_qc_status` restricted to the canonical seven with `NOT_OBSERVED` excluded;
+  refinement is the only binding-eligible shape; fixture attestation bars real authority). Task 26's
+  parse-only test replaced with 12 structural stdlib-`unittest` checks.
+- **Appendix B** — exactly 38 tasks, no phantom Task 39; Tasks 1–29 = M2 prerequisites, 30–38 = M3
+  additional set; **final M2 check = Task 29**, **final M3 check = Task 38**; maturity is determined by
+  satisfied evidence, not task number; execution-base / plan / M2-candidate / M3-candidate / closeout SHAs
+  listed as distinct.
+- **Appendix C** — the SDD pre-execution scan table plus rulings R-1…R-7 with basis and cost-if-wrong.
+
+**PROCESS FAILURE, DISCLOSED:** the writer child dispatched to perform this remediation stalled for three
+rounds and landed nothing; it was interrupted and the controller wrote Appendices A–C itself. Consequently
+Appendices A–C are **controller-authored, not independently produced**.
+
+**§5.4 INDEPENDENT REVIEW — DID NOT RETURN.** A fresh separate-context read-only review of the remediation
+was dispatched against `477db2f`; it ran two rounds without returning and was stopped. **It returned no
+findings.** Therefore:
+- **`G3_PLAN_EXECUTION_SHA` is NOT bound.**
+- **No implementation task was started**, correctly, because the authorization forbids beginning before
+  §5.4 completes.
+- The remediation received **no independent adversarial review**. This is a disclosed gap of the same class
+  as ledger §9.5, and it must be closed before Task 1.
+
+**State at handoff:** `HEAD` = `477db2f` == remote (durability PASS); plan 5,055 lines; `src/gate3`,
+`tests/gate3`, `schemas/gate3` all **absent**; `origin/main` and the contract blob **unchanged**; Gate-3
+maturity **`M1_CONTRACTED`**; the conditional local-tool fallback trigger **NOT fired**; no protected media,
+provider inference, model change, contract edit, other-gate change, destructive Git, or canonical-main write.
+
+**Exact remaining work:** (1) perform the §5.4 independent review of `477db2f` and adjudicate it;
+(2) bind `G3_PLAN_EXECUTION_SHA`; (3) create the SDD workspace and a NEW Gate-3 implementation run ledger
+under `docs/agent-runs/` with an implementation-specific run id (do NOT repurpose this file); (4) execute
+Tasks 1–38 under subagent-driven-development with TDD and per-task two-stage review; (5) M2 and M3
+certification evidence and the 21-point closing report. Session context was exhausted before step (1)
+could complete.
