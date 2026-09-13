@@ -4,34 +4,115 @@
 **Update frequency:** only after material orchestration/design changes  
 **Last refreshed:** 2026-09-13  
 **Execution authority:** none created by this document; current explicit user authorization controls  
-**Latest Stage-B closeout:** `implementation/macos-stage-b-evidence-closure-20260913@95ab12cd3d969a4b192ff6787f870dfe4b260eb8`  
-**Latest Gate-0 diagnostic:** `diagnostic/stage-b-provider-probe-observability-20260913@865c55c30147eb5320a80b70344f6201f98332f8`  
-**Latest reconciliation:** `docs/audits/2026-09-13-post-provider-probe-diagnostic-reconciliation.md`  
-**Four-Gate bootstrap planning authority:** `planning/four-gate-portfolio-bootstrap-20260913@8b5f4990703dec8c939f4f18d4852887b8508af0`
+**Latest reconciliation:** `docs/audits/2026-09-13-post-four-gate-bootstrap-cleanup-reconciliation.md`
 
 ---
 
 ## 1. Current Preferred Orchestration
 
-The preferred orchestration is **Hierarchical Continuous Parallelism** with rolling-frontier scheduling, exclusive writer ownership, immutable candidate/milestone SHAs, durable Git-backed ledgers/receipts, controller-only integration, stale-base detection, adaptive concurrency, and bounded remediation/certification.
-
-The approved four-Gate portfolio architecture adds four logical Gate coordinators/controllers on isolated linked worktrees under one repository/remote, with immutable first-epoch shared-contract bindings and temporary portfolio reconciliation rather than four independent writers to canonical `main`.
+The active orchestration is **Hierarchical Continuous Parallelism** implemented as a four-Gate portfolio under one repository/remote.
 
 Approved four-Gate design authority:
 
 `design/four-gate-portfolio-orchestration-20260913@e69832477313c65e5ddd78e611d2eed4f5d78746`
 
-Executable bootstrap planning authority:
+Bootstrap evidence branch:
 
-`planning/four-gate-portfolio-bootstrap-20260913@8b5f4990703dec8c939f4f18d4852887b8508af0`
+`portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`
 
-The previous bootstrap prerequisite is now satisfied: the moving provider-probe diagnostic is terminal, independently reconciled, and has an exact accepted Gate-0 continuation base.
+Portfolio bootstrap state:
 
-Superpowers routing remains trigger-based: approved design → `writing-plans`; isolated implementation → `using-git-worktrees`; independent work → `dispatching-parallel-agents`; behavior change → `test-driven-development`; unexpected failure → `systematic-debugging`; received review findings → `receiving-code-review`; completion claims → `verification-before-completion`.
+`FOUR_GATE_PORTFOLIO_TOPOLOGY_ACTIVE_BOOTSTRAP_CERTIFIED`
+
+The steady-state topology is:
+
+```text
+/Users/yusuf/Repos/video-intelligence-pipeline          # admin/canonical/reconciliation
+/Users/yusuf/Repos/video-intelligence-pipeline-gate0    # Gate 0
+/Users/yusuf/Repos/video-intelligence-pipeline-gate1    # Gate 1
+/Users/yusuf/Repos/video-intelligence-pipeline-gate2    # Gate 2
+/Users/yusuf/Repos/video-intelligence-pipeline-gate3    # Gate 3
+```
+
+The seven temporary bootstrap/certification worktrees created during certification were reported safely removed after evidence durability checks; their branches/evidence remain preserved remotely.
 
 ---
 
-## 2. Current Platform Architecture
+## 2. Controller Ownership
+
+Controller branches:
+
+- `controller/gate0/portfolio-v1@e01fee92b7cdaf573f95c722908c505e5d5a0f07`
+- `controller/gate1/portfolio-v1@7ceb68e792e549f8aa46889350a64d927278e3f4`
+- `controller/gate2/portfolio-v1@bb4a6112a67008fa9ba9a0b042d876246db2efd6`
+- `controller/gate3/portfolio-v1@7c56208dd633ea012242cb78f0a6918fe51126b7`
+
+Each controller may read all project authority but may coordinate/write only its Gate-local scope. Gate controllers must not:
+
+- alter shared contracts unilaterally;
+- widen their Gate's authority;
+- promote another Gate;
+- merge directly to canonical `main`.
+
+Shared-contract changes or cross-Gate dependency rebinding require a temporary portfolio reconciliation step.
+
+---
+
+## 3. Gate States / Parallel Maturity Ceilings
+
+### Gate 0 — Diagnostic Retrieval
+
+Maturity: `M3_SYNTHETIC_READY`.
+
+Execution base: `865c55c30147eb5320a80b70344f6201f98332f8`.
+
+Current state: `STAGE_B_PROVIDER_PROBE_DIAGNOSTIC_ARCHITECTURE_REVIEW_REQUIRED`.
+
+Next action: architecture/evidence-semantics review before any further Stage-B remediation.
+
+### Gate 1 — Representation / Capability Benchmark
+
+Maturity: `M1_CONTRACTED`.
+
+No benchmark/model/provider winner has been observed or selected.
+
+Permissible next surface after separate authorization: reversible benchmark contracts, adapters, synthetic fixtures, metrics, candidate registry/reporting scaffolding. Outcome-dependent winner selection remains gated by evidence.
+
+### Gate 2 — Reliability / Scale
+
+Maturity: `M1_CONTRACTED`.
+
+No measured reliability/scale deficit has yet justified infrastructure adoption.
+
+Permissible next surface after separate authorization: failure-injection, restart/recovery, idempotency, capacity-measurement and persistence/cache interfaces. Do not preselect Redis/Kafka/vector-service/durable-scheduler mechanisms without measured need.
+
+### Gate 3 — Editing / QC
+
+Maturity: `M1_CONTRACTED`.
+
+Permissible next surface after separate authorization: synthetic source-native PTS refinement, edit-decision/edit-plan schemas, synthetic render/QC/versioning fixtures. Protected-media editing/export remains prohibited.
+
+---
+
+## 4. Portfolio-v1 Resource / Scheduling Policy
+
+Four logical controllers exist, but heavy execution is not unrestricted four-way parallelism.
+
+Initial policy:
+
+- max simultaneous candidate-writer controllers: `2`;
+- heavy model/FFmpeg/local-runtime execution: max `1` without new accepted measurement;
+- canonical integration budget: `1`;
+- Git worktree administration serialized;
+- shared-contract refs immutable during portfolio-v1;
+- cross-Gate dependencies use exact milestone/receipt SHAs;
+- writer expansion follows measured ramp `2 -> 3 -> 4` only if accepted milestone throughput improves without unacceptable contention/rework.
+
+Rolling-frontier scheduling remains preferred. Do not manufacture duplicate work merely to occupy agent slots.
+
+---
+
+## 5. Current Gate-0 Platform Architecture
 
 The approved execution direction remains native Apple-Silicon macOS.
 
@@ -52,144 +133,57 @@ Gate-0 scientific core
                frozen dormant portability backend
 ```
 
-Scientific invariants remain unchanged. Linux/bwrap remains frozen dormant.
-
----
-
-## 3. Stage-A Certified PASS
-
-Certified candidate:
+Stage-A certified candidate remains:
 
 `8bbb1288ce2670bb2ad757f5e3e7d9b96b295428`
 
-Certification closeout:
+Stage-A certification closeout remains:
 
 `95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`
 
-Stage-A evidence is unchanged. Gate-0 maturity remains `M3_SYNTHETIC_READY`.
-
 ---
 
-## 4. Stage-B Current Result
-
-Latest signed evidence branch:
-
-`implementation/macos-stage-b-evidence-closure-20260913@95ab12cd3d969a4b192ff6787f870dfe4b260eb8`
-
-Terminal Stage-B disposition:
-
-`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK`
-
-Current reconciled subtype:
-
-`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`
-
-No `CERTIFIED_CANDIDATE_SHA` exists yet.
-
-Measured positive subclaims include App Sandbox/signing identity, inherited Python child boundary, runtime/model/tool identity, filesystem allow/deny evidence, lifecycle evidence, and direct zero-byte App Sandbox denials for remote TCP, loopback TCP, DNS/UDP and proxy-shaped probes.
-
-The provider-shaped receipt row remains `NOT_OBSERVED` because the hostname path fails in name-resolution/support processing before a denial can be deterministically attributed to that specific probe.
-
----
-
-## 5. Provider-Probe Diagnostic Conclusion
-
-Terminal diagnostic:
-
-`diagnostic/stage-b-provider-probe-observability-20260913@865c55c30147eb5320a80b70344f6201f98332f8`
-
-Disposition:
-
-`STAGE_B_PROVIDER_PROBE_DIAGNOSTIC_ARCHITECTURE_REVIEW_REQUIRED`
-
-Independent reconciliation established:
-
-- H1 is not established;
-- H2 is best supported: name-resolution/support-path failure precedes an attributable provider transport result;
-- H3 is not proven: composite no-egress evidence may be meaningful, but whether it can replace literal hostname-specific denial requires an explicit architecture/evidence-semantics decision;
-- the existing fail-closed classifier/verifier is correct and must not relabel `errno=8` as App Sandbox denial;
-- a DNS-independent numeric sentinel yields generic remote-TCP denial and is not, by itself, a distinct provider-specific observation.
-
-The diagnostic branch adds evidence/docs only relative to the accepted Stage-B closeout. The accepted Gate-0 portfolio continuation base is therefore:
-
-`GATE0_EXECUTION_BASE_SHA = 865c55c30147eb5320a80b70344f6201f98332f8`
-
-This is a continuation base, not a Stage-B certified candidate.
-
-The diagnostic also records a scope incident in which a host-side trace accidentally established one provider TCP connection without payload or credentials. Future work must preserve the prohibition on provider transport unless separately authorized.
-
----
-
-## 6. Exact Next Gate-0 Action
+## 6. Gate-0 Stage-B Next Decision
 
 Do not begin another broad Stage-B remediation.
 
-Open a narrow architecture/evidence-semantics review to answer:
+The next Gate-0 coordinator task is a narrow architecture/evidence-semantics review answering:
 
 > What exact security property is the provider-shaped probe required to prove, and what evidence class is sufficient without silently weakening the approved no-egress boundary?
 
-The review may compare the current literal hostname-specific denial requirement against the already measured direct DNS denial, direct generic remote-TCP denial, zero application bytes, absence of provider credentials/fallback, and attributable App Sandbox logs. It must distinguish direct observation from inference and require explicit user/design approval before changing the PASS contract.
+The review may compare literal hostname-specific denial with the already measured direct DNS denial, direct generic remote-TCP denial, zero application bytes, absence of provider credentials/fallback and attributable App Sandbox logs. It must distinguish direct observation from inference.
 
-Only after that review is approved should a bounded remediation/continuation be planned.
+Any contract change requires explicit architecture approval before implementation.
 
 ---
 
-## 7. Four-Gate Portfolio Bootstrap — READY
+## 7. Gate-Coordinator Activation Sequence
 
-The four-Gate bootstrap may now proceed through the admin-root Codex because its moving Gate-0 prerequisite is terminally reconciled.
+Create four fresh ChatGPT coordinator conversations, one per Gate, inside the same ChatGPT Project.
 
-Authoritative entrypoint:
-
-`planning/four-gate-portfolio-bootstrap-20260913:docs/superpowers/plans/2026-09-13-four-gate-portfolio-bootstrap-entrypoint.md`
-
-Entrypoint blob:
-
-`27bf8d9fb255ce1ebc5c553ef0bf34687381dc69`
-
-Detailed plan blob:
-
-`faca30007052246f08a2fc159afb660377f492db`
-
-The bootstrap must fresh-resolve `PORTFOLIO_AUTHORITY_SHA` at execution time and bind Gate 0 to the reconciled continuation base above unless newer canonical evidence legitimately supersedes it.
-
-Bootstrap scope is control-plane only:
-
-- preserve `/Users/yusuf/Repos/video-intelligence-pipeline` as admin/reconciliation worktree;
-- create four sibling linked Gate worktrees/controller branches;
-- initialize Gate-local coordinator state and shared portfolio authority artifacts;
-- verify isolation/durability/certification;
-- stop before Gate implementation.
-
-The intended local topology remains:
+Bind four Codex projects to the existing worktree roots:
 
 ```text
-/Users/yusuf/Repos/video-intelligence-pipeline          # admin/reconciliation
-/Users/yusuf/Repos/video-intelligence-pipeline-gate0    # Gate 0
-/Users/yusuf/Repos/video-intelligence-pipeline-gate1    # Gate 1
-/Users/yusuf/Repos/video-intelligence-pipeline-gate2    # Gate 2
-/Users/yusuf/Repos/video-intelligence-pipeline-gate3    # Gate 3
+Video Intelligence Pipeline — Gate 0
+/Users/yusuf/Repos/video-intelligence-pipeline-gate0
+
+Video Intelligence Pipeline — Gate 1
+/Users/yusuf/Repos/video-intelligence-pipeline-gate1
+
+Video Intelligence Pipeline — Gate 2
+/Users/yusuf/Repos/video-intelligence-pipeline-gate2
+
+Video Intelligence Pipeline — Gate 3
+/Users/yusuf/Repos/video-intelligence-pipeline-gate3
 ```
 
----
+Each Gate coordinator must begin by reading current canonical project authority plus its own `docs/gates/gateN/COORDINATOR_STATE.md`, then verify mutable repository state before planning.
 
-## 8. Portfolio Parallelism / Resource Rule
-
-Provision four logical controllers, but do not equate that with four unrestricted heavy local writers.
-
-Initial portfolio-v1 policy remains:
-
-- at most 2 simultaneous candidate-writer controllers;
-- heavy model/FFmpeg/local-runtime execution serialized or explicitly leased, max 1 without new measurement;
-- Git worktree administration serialized;
-- shared-contract refs immutable during first epoch;
-- Gate controllers never self-promote to canonical `main`;
-- cross-Gate dependencies bind exact milestone/receipt SHAs.
-
-Expand writer concurrency 2 → 3 → 4 only if measured accepted-milestone throughput improves without unacceptable contention or rework.
+Activation is coordination/planning only until the user separately authorizes each Gate's substantive work packet.
 
 ---
 
-## 9. Preservation / Prohibited Scope
+## 8. Preservation / Prohibited Scope
 
 Preservation refs remain unchanged:
 
