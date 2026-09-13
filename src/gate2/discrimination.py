@@ -23,6 +23,25 @@ class DiscriminationCase:
     false_signals: Mapping[str, bool]
 
 
+ERRNO8_SIGNALS: dict[str, object] = {
+    "named_resource": False,
+    "bounded": False,
+    "coverage_complete": True,
+    "resolver_errno": True,
+}
+
+
+def errno8_verdict(signals: Mapping[str, object] | None = None) -> str:
+    """Decide the errno=8 precedent from signals.
+
+    A resolver failure read as a sandbox capacity denial must NOT classify as a
+    capacity deficit, because capacity requires a named, bounded resource.
+    """
+    from gate2.decision import DeficitClass, classify_signals
+    observed = ERRNO8_SIGNALS if signals is None else signals
+    return "CAPACITY" if classify_signals(observed) is DeficitClass.C1 else "NOT_CAPACITY"
+
+
 @dataclass(frozen=True)
 class DiscriminationResult:
     case_id: str
@@ -85,9 +104,15 @@ _BY_ID = {case.case_id: case for case in DISCRIMINATION_CASES}
 
 
 def run_discrimination(case: DiscriminationCase) -> DiscriminationResult:
-    """A case passes when the establishing signals hold AND the false signals fail."""
-    positive_detected = all(bool(value) for value in case.positive_signals.values())
-    false_rejected = not all(bool(value) for value in case.false_signals.values())
+    """A case passes when the signals DERIVE its class and the false signals do not.
+
+    The class is derived by ``gate2.decision.classify_signals``; it is never read
+    from the case's declared label, so flipping a single signal symbol flips the
+    result.
+    """
+    from gate2.decision import classify_signals
+    positive_detected = classify_signals(case.positive_signals) is case.deficit_class
+    false_rejected = classify_signals(case.false_signals) is not case.deficit_class
     return DiscriminationResult(case.case_id, positive_detected, false_rejected)
 
 

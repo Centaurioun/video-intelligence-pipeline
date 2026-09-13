@@ -63,6 +63,86 @@ def gate0_surface_digest(repo_root: Path) -> str:
     ).hexdigest()
 
 
+GATE2_ARTIFACT_ROOTS: tuple[str, ...] = ("src/gate2", "schemas/gate2", "config/gate2",
+                                         "tests/gate2")
+GATE2_ARTIFACT_FILES: tuple[str, ...] = ("scripts/verify-gate2.sh",)
+
+# The scanner's own module necessarily contains these patterns as literals, so it
+# is excluded from its own scan; the exclusion is asserted by a test.
+SCANNER_SELF = "src/gate2/evidence.py"
+
+_MEDIA_ACCESS_PATTERN = (
+    r"import\s+(?:cv2|ffmpeg|av|moviepy|imageio)\b"
+    r"|subprocess\.[A-Za-z_]+\([^)]*ffmpeg"
+    r"|open\([^)]*\"\.(?:mp4|mov|mxf|mkv|avi)\""
+)
+
+EGRESS_ATTESTATION_PATH = "config/gate2/egress-attestation.json"
+METAGUARD_CONFIRMATION_PATH = "docs/gates/gate2/receipts/metaguard-certifier-confirmation.md"
+
+
+def gate2_artifacts(repo_root: Path) -> list[Path]:
+    """Every Gate-2 artifact in scope for the egress and media scans."""
+    files: list[Path] = []
+    for rel in GATE2_ARTIFACT_ROOTS:
+        base = repo_root / rel
+        if base.is_dir():
+            files.extend(p for p in sorted(base.rglob("*")) if p.is_file())
+    for rel in GATE2_ARTIFACT_FILES:
+        candidate = repo_root / rel
+        if candidate.is_file():
+            files.append(candidate)
+    receipts = repo_root / "docs/gates/gate2/receipts"
+    if receipts.is_dir():
+        files.extend(p for p in sorted(receipts.rglob("*.md")) if p.is_file())
+    return files
+
+
+def _scan(root: Path, pattern: str, extra_files: tuple[Path, ...] = ()) -> bool:
+    files = [p for p in gate2_artifacts(root) if str(p.relative_to(root)) != SCANNER_SELF]
+    files.extend(extra_files)
+    if not files:
+        return False  # fail closed on an empty scope
+    import re as _re
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        if _re.search(pattern, text, _re.MULTILINE):
+            return False
+    return True
+
+
+def scan_egress_surface(repo_root: Path, extra_files: tuple[Path, ...] = ()) -> bool:
+    """True when no Gate-2 artifact declares a network import surface."""
+    return _scan(repo_root, NETWORK_IMPORT_PATTERN, extra_files)
+
+
+def scan_media_surface(repo_root: Path, extra_files: tuple[Path, ...] = ()) -> bool:
+    """True when no Gate-2 artifact declares a media-access surface."""
+    return _scan(repo_root, _MEDIA_ACCESS_PATTERN, extra_files)
+
+
+def egress_attestation_matches_scope(repo_root: Path) -> bool:
+    """The scope attestation must declare zero counters and match the actual scope."""
+    path = repo_root / EGRESS_ATTESTATION_PATH
+    if not path.is_file():
+        return False
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    for counter in ("transmitted_bytes", "protected_or_real_media_reads",
+                    "provider_or_cloud_calls", "model_downloads"):
+        if document.get(counter) != 0:
+            return False
+    declared = set(document.get("scanned_artifact_scope", ()))
+    actual = set(GATE2_ARTIFACT_ROOTS) | set(GATE2_ARTIFACT_FILES) | {
+        "docs/gates/gate2/receipts"}
+    return declared == actual
+
+
 def scan_lock_files(repo_root: Path) -> bool:
     """True when no mechanism dependency appears in any Gate lock file."""
     import re
@@ -70,16 +150,6 @@ def scan_lock_files(repo_root: Path) -> bool:
         path = repo_root / name
         if path.is_file() and re.search(MECHANISM_SCAN_PATTERN, path.read_text(encoding="utf-8"),
                                         re.IGNORECASE):
-            return False
-    return True
-
-
-def scan_egress_surface(repo_root: Path) -> bool:
-    """True when the Gate-2 package contains no network import surface."""
-    import re
-    for path in sorted((repo_root / "src/gate2").rglob("*.py")):
-        if re.search(NETWORK_IMPORT_PATTERN, path.read_text(encoding="utf-8"),
-                     re.MULTILINE):
             return False
     return True
 
@@ -188,9 +258,14 @@ def collect_evidence(repo_root: Path) -> dict[str, bool]:
     except Exception:
         evidence["no_mechanism_dependency"] = False
 
-    # M2-7 - no network import surface in the Gate-2 package.
+    # M2-7 - no network or media access surface anywhere in the Gate-2 artifact
+    # set, and a scope attestation that declares zero counters and matches the
+    # audited scope.
     try:
-        evidence["local_only_zero_egress"] = scan_egress_surface(repo_root)
+        evidence["local_only_zero_egress"] = bool(
+            scan_egress_surface(repo_root)
+            and scan_media_surface(repo_root)
+            and egress_attestation_matches_scope(repo_root))
     except Exception:
         evidence["local_only_zero_egress"] = False
 
@@ -202,21 +277,38 @@ def collect_evidence(repo_root: Path) -> dict[str, bool]:
             and tuple(sorted(row["fault_class"] for row in register))
             == tuple(sorted(fault_class.value for fault_class in FAULT_CLASSES)))
         # Design M2-8 cites the design 10.1 per-mechanism branch-closure conditions,
-        # recorded machine-readably in gate2.decision.REQUIRED_MEASURED_PATTERN.
-        from gate2.decision import MECHANISMS, REQUIRED_MEASURED_PATTERN
-        mechanism_closure_complete = all(
-            REQUIRED_MEASURED_PATTERN.get(name) for name in MECHANISMS)
+        # recorded machine-readably one per mechanism.  The condition is derived by
+        # joining each mechanism to the experiment oracle that closes its branch, so
+        # an incomplete map or a blank oracle fails closed.
+        from gate2.decision import MECHANISMS
+        from gate2.experiments import mechanism_closure_conditions
+        closure = mechanism_closure_conditions()
+        mechanism_closure_complete = (
+            set(closure) == set(MECHANISMS)
+            and all(record["oracle"] for record in closure.values()))
         evidence["branch_closure_recorded"] = bool(
             fault_register_complete and mechanism_closure_complete)
     except Exception:
         evidence["branch_closure_recorded"] = False
 
-    # M2-9 - the meta-guard accepts the sealed protocol.
+    # M2-9 - the meta-guard is decided from the SEALED protocol's own declared
+    # bounds, and requires the independent certifier's written confirmation that
+    # the protocol can return the clean negative (design section 9.6).  A sealed
+    # protocol that declares no bound therefore fails this key.
     try:
-        result = check_clean_negative_reachable(
+        sealed_for_guard = _sealed_protocol()
+        declared = dict(sealed_for_guard.inputs.experiment_bounds)
+        guard = check_clean_negative_reachable(
             declared_dispositions=[member.value for member in Disposition],
-            bounds={"duplicate_work_count": 0}, observations_are_complete=True)
-        evidence["metaguard_reachable"] = bool(result.reachable)
+            bounds=declared,
+            observations_are_complete=bool(declared))
+        confirmation = repo_root / METAGUARD_CONFIRMATION_PATH
+        signed_off = False
+        if confirmation.is_file():
+            text = confirmation.read_text(encoding="utf-8")
+            signed_off = all(phrase in text for phrase in
+                             ("BR-1", "NO_DEFICIT_OBSERVED", "independent"))
+        evidence["metaguard_reachable"] = bool(guard.reachable and signed_off)
     except Exception:
         evidence["metaguard_reachable"] = False
 

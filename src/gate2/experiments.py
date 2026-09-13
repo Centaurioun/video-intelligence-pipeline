@@ -60,6 +60,44 @@ LICENSE_IS_A_MECHANISM: tuple[str, ...] = (
 
 _BY_ID = {experiment.experiment_id: experiment for experiment in EXPERIMENTS}
 
+# Machine-readable per-mechanism branch closure: the design's 10.1 condition that
+# closes each mechanism's branch, named by the experiment that carries it.
+MECHANISM_CLOSURE: dict[str, str] = {
+    "persistence": "T1",
+    "cache": "T2",
+    "queue": "T3",
+    "scheduler": "T4",
+    "retry-backoff": "T5",
+    "lease": "T6",
+    "vector-persistence": "T7",
+    "drive-materialization": "T8",
+    "proxy-lifecycle": "T9",
+}
+
+
+def mechanism_closure_conditions(closure: dict[str, str] | None = None,
+                                 experiments: tuple[FalsificationExperiment, ...] | None = None,
+                                 ) -> dict[str, dict[str, str]]:
+    """Join each mechanism to the experiment oracle that closes its branch.
+
+    Returns only the mechanisms whose closure condition is genuinely recorded, so
+    an incomplete map or a missing experiment yields a short result and the caller
+    can fail closed.
+    """
+    mapping = MECHANISM_CLOSURE if closure is None else closure
+    registry = {e.experiment_id: e for e in (EXPERIMENTS if experiments is None else experiments)}
+    records: dict[str, dict[str, str]] = {}
+    for mechanism, experiment_id in mapping.items():
+        experiment = registry.get(experiment_id)
+        if experiment is None or not experiment.oracle:
+            continue
+        records[mechanism] = {
+            "experiment_id": experiment_id,
+            "oracle": experiment.oracle,
+            "licensed_on_fail": experiment.licensed_on_fail,
+        }
+    return records
+
 
 @dataclass(frozen=True)
 class ExperimentOutcome:

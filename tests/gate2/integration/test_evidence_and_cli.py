@@ -113,3 +113,89 @@ class TestReceipts(unittest.TestCase):
         self.assertIn("APPROVED_DESIGN_BLOB_SHA", text)
         self.assertIn("0fee9ae94c1640e665edd98ac11305838fd099ec", text)
         self.assertIn("certified candidate", text)
+
+
+class TestEvidencePredicatesAreFalsifiable(unittest.TestCase):
+    """Each derived key must be able to go False for a real reason."""
+
+    def test_m2_7_fails_when_a_gate2_artifact_declares_a_network_import(self):
+        import tempfile
+        from pathlib import Path as _Path
+        from gate2.evidence import scan_egress_surface
+        self.assertTrue(scan_egress_surface(REPO_ROOT))
+        with tempfile.TemporaryDirectory() as tmp:
+            planted = _Path(tmp) / "planted.py"
+            # Built from parts so this test file does not itself contain the literal
+            # that the scanner looks for.
+            planted.write_text("import " + "socket" + "\n", encoding="utf-8")
+            self.assertFalse(scan_egress_surface(REPO_ROOT, extra_files=(planted,)))
+
+    def test_m2_7_fails_when_a_gate2_artifact_declares_a_media_access(self):
+        import tempfile
+        from pathlib import Path as _Path
+        from gate2.evidence import scan_media_surface
+        self.assertTrue(scan_media_surface(REPO_ROOT))
+        with tempfile.TemporaryDirectory() as tmp:
+            planted = _Path(tmp) / "planted.py"
+            planted.write_text("import " + "cv" + "2" + "\n", encoding="utf-8")
+            self.assertFalse(scan_media_surface(REPO_ROOT, extra_files=(planted,)))
+
+    def test_m2_7_fails_when_the_scope_attestation_is_missing_or_stale(self):
+        import tempfile
+        from pathlib import Path as _Path
+        from gate2.evidence import egress_attestation_matches_scope
+        self.assertTrue(egress_attestation_matches_scope(REPO_ROOT))
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertFalse(egress_attestation_matches_scope(_Path(tmp)))
+
+    def test_m2_8_fails_when_a_mechanism_has_no_recorded_closure_condition(self):
+        from gate2.experiments import MECHANISM_CLOSURE, mechanism_closure_conditions
+        self.assertEqual(set(mechanism_closure_conditions()), set(MECHANISM_CLOSURE))
+        incomplete = {k: v for k, v in MECHANISM_CLOSURE.items() if k != "lease"}
+        self.assertNotIn("lease", mechanism_closure_conditions(incomplete))
+
+    def test_m2_8_fails_when_an_experiment_oracle_is_blank(self):
+        from gate2.experiments import EXPERIMENTS, FalsificationExperiment, mechanism_closure_conditions
+        blanked = tuple(
+            FalsificationExperiment(e.experiment_id, e.owner, e.fixture_kind, "",
+                                    e.licensed_on_fail, e.limb_conditional, e.limb_outcomes)
+            if e.experiment_id == "T1" else e for e in EXPERIMENTS)
+        self.assertNotIn("persistence",
+                         mechanism_closure_conditions(experiments=blanked))
+
+    def test_m2_9_is_false_when_the_protocol_declares_no_experiment_local_bound(self):
+        from gate2.decision import Disposition
+        from gate2.metaguard import check_clean_negative_reachable
+        result = check_clean_negative_reachable(
+            declared_dispositions=[m.value for m in Disposition],
+            bounds={}, observations_are_complete=False)
+        self.assertFalse(result.reachable)
+
+    def test_m2_9_requires_the_independent_certifier_confirmation(self):
+        confirmation = (REPO_ROOT
+                        / "docs/gates/gate2/receipts/metaguard-certifier-confirmation.md")
+        self.assertTrue(confirmation.is_file())
+        text = confirmation.read_text(encoding="utf-8")
+        for phrase in ("BR-1", "NO_DEFICIT_OBSERVED", "independent"):
+            self.assertIn(phrase, text)
+
+    def test_losing_m2_9_evidence_blocks_M2(self):
+        present = dict(collect_evidence(REPO_ROOT))
+        present["metaguard_reachable"] = False
+        report = evaluate_bundle(EvidenceBundle(present=present))
+        self.assertEqual(report.maturity, "M1_CONTRACTED")
+        self.assertIn("M2-9", report.failed_criteria)
+
+    def test_losing_m2_7_evidence_blocks_M2(self):
+        present = dict(collect_evidence(REPO_ROOT))
+        present["local_only_zero_egress"] = False
+        report = evaluate_bundle(EvidenceBundle(present=present))
+        self.assertEqual(report.maturity, "M1_CONTRACTED")
+        self.assertIn("M2-7", report.failed_criteria)
+
+    def test_losing_m2_8_evidence_blocks_M2(self):
+        present = dict(collect_evidence(REPO_ROOT))
+        present["branch_closure_recorded"] = False
+        report = evaluate_bundle(EvidenceBundle(present=present))
+        self.assertEqual(report.maturity, "M1_CONTRACTED")
+        self.assertIn("M2-8", report.failed_criteria)

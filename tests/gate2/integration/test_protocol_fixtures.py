@@ -38,7 +38,7 @@ def base_payload():
 
 
 class TestValidProtocol(unittest.TestCase):
-    def test_all_five_fixtures_exist(self):
+    def test_all_six_fixtures_exist(self):
         for name in ("valid.json", "missing_digest.json", "placeholder.json",
                      "stale_contract.json", "mechanism_preselect.json", "child_network.json"):
             self.assertTrue((FIXTURES / name).is_file(), msg=name)

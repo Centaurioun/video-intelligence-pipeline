@@ -249,6 +249,8 @@ def recovery_predicates(ledger: JobLedger) -> dict[str, bool]:
           and fresh == ledger.recorded_projection_digest)
 
     # R-6: every retention transition actually taken is legal under the closed map.
+    # A chain must start at AVAILABLE, which is the same precondition injector (j)
+    # applies: the two readers of LEGAL_RETENTION agree on well-formedness.
     chain = ledger.retention_chain
     r6 = ((not chain or chain[0] == "AVAILABLE")
           and all(after in LEGAL_RETENTION.get(before, set())

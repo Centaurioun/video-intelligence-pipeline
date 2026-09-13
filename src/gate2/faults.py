@@ -144,7 +144,12 @@ def _i(payload: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _j(payload: Mapping[str, Any]) -> dict[str, Any]:
+    # Same well-formedness rule as model.recovery_predicates R-6: a chain must
+    # start at AVAILABLE before any transition is legal.
     chain = list(payload.get("chain", []))
+    if chain and chain[0] != "AVAILABLE":
+        return dict(disposition="ILLEGAL_TRANSITION", detected=True, mutated=False,
+                    false_success=False)
     legal = all(after in LEGAL_RETENTION.get(before, set())
                 for before, after in zip(chain, chain[1:]))
     return dict(disposition="ADVANCED" if legal else "ILLEGAL_TRANSITION",

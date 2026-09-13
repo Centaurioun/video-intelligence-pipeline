@@ -1,0 +1,19 @@
+{
+  "schema_version": "gate2.v1",
+  "attestation": "SYNTHETIC_LOCAL_ONLY",
+  "transmitted_bytes": 0,
+  "protected_or_real_media_reads": 0,
+  "provider_or_cloud_calls": 0,
+  "model_downloads": 0,
+  "scanned_artifact_scope": [
+    "src/gate2",
+    "schemas/gate2",
+    "config/gate2",
+    "tests/gate2",
+    "scripts/verify-gate2.sh",
+    "docs/gates/gate2/receipts"
+  ],
+  "basis": "No network, media-access or provider API is present anywhere in the scanned scope; the scope list is asserted against the actually-audited scope by gate2.evidence.egress_attestation_matches_scope, so adding an artifact without extending this list fails M2-7 closed.",
+  "evidence_class": "MEASURED",
+  "scope_note": "These are code-level structural facts about the Gate-2 artifact set, not runtime network measurements. Nothing in this scope opens a socket, decodes media, or downloads a model."
+}

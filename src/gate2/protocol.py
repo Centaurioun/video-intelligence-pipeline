@@ -47,7 +47,8 @@ class ProtocolError(ValueError):
 # Word-boundary matching: a substring test would reject ordinary words such as
 # "release", which contains "lease".
 _MECHANISM_PATTERN = re.compile(
-    r"\b(?:" + "|".join(re.escape(token) for token in _MECHANISM_TOKENS) + r")\b",
+    r"(?<![A-Za-z0-9])(?:" + "|".join(re.escape(token) for token in _MECHANISM_TOKENS)
+    + r")(?![A-Za-z])",
     re.IGNORECASE,
 )
 
@@ -91,9 +92,13 @@ class SealedProtocol:
         come from the sealed inputs, so any tampered field is detected.
         """
         payload = self.inputs.canonical_payload()
+        if not isinstance(observed, Mapping):
+            raise ProtocolError("observed payload must be a mapping")
         for key, value in observed.items():
             if key not in payload:
                 raise ProtocolError(f"unknown protocol input: {key}")
+            if not isinstance(value, Mapping):
+                raise ProtocolError(f"protocol input {key} must be a mapping")
             payload[key] = dict(value)
         if digest_json(payload) != self.freeze_digest:
             raise ProtocolError("freeze digest mismatch")

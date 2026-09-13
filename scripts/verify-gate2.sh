@@ -40,11 +40,19 @@ else
   pass "no mechanism dependency in any Gate lock file"
 fi
 
-echo "== Gate-2 egress-surface scan (M2-7) =="
-if grep -Eq 'import socket|import requests|import urllib|import http|from socket|from urllib' -r src/gate2; then
-  fail "a network import surface exists in src/gate2"
+echo "== Gate-2 whole-scope egress and media scan (M2-7) =="
+if PYTHONPATH=src python3 -c "
+import pathlib, sys
+from gate2.evidence import (scan_egress_surface, scan_media_surface,
+                            egress_attestation_matches_scope)
+root = pathlib.Path('.')
+ok = (scan_egress_surface(root) and scan_media_surface(root)
+      and egress_attestation_matches_scope(root))
+sys.exit(0 if ok else 1)
+"; then
+  pass "no network or media access surface in the Gate-2 artifact scope, and the scope attestation matches"
 else
-  pass "no network import surface in src/gate2"
+  fail "a network or media access surface, or a stale egress attestation, exists in the Gate-2 artifact scope"
 fi
 
 echo "== Forbidden-claim scan (M3-8) =="

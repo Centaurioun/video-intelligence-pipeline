@@ -74,6 +74,37 @@ REQUIRED_MEASURED_PATTERN: dict[str, str] = {
 }
 
 
+def classify_signals(signals: Mapping[str, Any]) -> "DeficitClass | None":
+    """Derive at most one deficit class from measured signals.
+
+    The class is *derived from the signals*, never read off a declared label, so
+    flipping a signal changes the verdict.  ``None`` means no class is
+    established.  Rules follow the design's discrimination summary.
+    """
+    def on(name: str) -> bool:
+        return bool(signals.get(name, False))
+
+    def at_least(name: str, threshold: int) -> bool:
+        value = signals.get(name, 0)
+        return isinstance(value, int) and not isinstance(value, bool) and value >= threshold
+
+    if on("named_resource") and on("bounded") and on("coverage_complete"):
+        return DeficitClass.C1
+    if at_least("repetitions", 2) and on("defined_unit") and on("deadline_declared"):
+        return DeficitClass.C2
+    if on("absent") and on("not_rebuildable") and on("illegal_transition"):
+        return DeficitClass.C3
+    if on("same_full_key") and on("divergent_state"):
+        return DeficitClass.C4
+    if on("interruption_preregistered") and on("counted_events") and on("target_state_reached"):
+        return DeficitClass.C5
+    if on("fault_non_invalidating") and on("denominator_identical") and on("superlinear"):
+        return DeficitClass.C6
+    if on("carrier_absent") and on("fact_available"):
+        return DeficitClass.C7
+    return None
+
+
 @dataclass(frozen=True)
 class DecisionResult:
     disposition: Disposition
