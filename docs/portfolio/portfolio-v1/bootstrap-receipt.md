@@ -44,7 +44,7 @@ Measured isolation: distinct linked-worktree Git directories and per-worktree in
 
 ## Remote durability
 
-Bootstrap branch `portfolio/bootstrap-v1` is durable at `4bf2c438a04678f006b050041c0dac87fb16bbe7`. All four controller refs were freshly fetched and equal their local heads (see table above). `REMOTE_DURABILITY=PASS`.
+Bootstrap branch `portfolio/bootstrap-v1` initial contract commit `4bf2c438a04678f006b050041c0dac87fb16bbe7` and final closeout commit `cd4a3590315d1cf12904e3ab167d65531f13d09d` are remotely durable; the current branch SHA is `cd4a3590315d1cf12904e3ab167d65531f13d09d`. All four controller refs were freshly fetched and equal their local heads (see table above). `REMOTE_DURABILITY=PASS`.
 
 ## Non-actions
 
