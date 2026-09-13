@@ -51,6 +51,15 @@ _PROBE_ENTRYPOINT_MODULE = "gate0.feasibility.macos_stage_b_probe_entrypoint"
 
 ProbeSpawner = Callable[[tuple[str, ...]], Any]
 
+# The dedicated child's window is only admissible when the child itself emitted
+# both markers in order; there is no parent-timed fallback (OBS-A2).
+WINDOW_OBSERVED = "OBSERVED"
+WINDOW_NOT_OBSERVED = "NOT_OBSERVED"
+
+
+class ProbeExecutionIdentityError(ValueError):
+    """The dedicated spawn failed to yield a real, distinct process identity."""
+
 
 @dataclass(frozen=True)
 class ProbeAttempt:
@@ -70,8 +79,9 @@ class DedicatedProbeExecution:
     probe_execution_id: str
     pid: int
     parent_pid: int
-    started_monotonic_ns: int
-    finished_monotonic_ns: int
+    started_monotonic_ns: int | None
+    finished_monotonic_ns: int | None
+    window_state: str
     exit_status: int | None
     boundary: str
     boundary_evidence_ref: str
@@ -151,21 +161,27 @@ def spawn_probe_execution(*, attempt: ProbeAttempt, spawner: ProbeSpawner,
     non-positive PID, or a PID equal to the parent's raises
     ``EXECUTION_IDENTITY_NOT_DISTINCT``; a child that cannot evidence the
     inherited App-Sandbox boundary yields ``boundary = "NOT_OBSERVED"``.
+
+    The attribution window is taken **only** from the child's own
+    ``PROBE_START`` / ``PROBE_END`` stdout markers.  When either marker is
+    absent or the pair is not strictly increasing, the window is
+    ``NOT_OBSERVED``; the parent's spawn/return timestamps are never substituted.
     """
     if isinstance(parent_pid, bool) or not isinstance(parent_pid, int) or parent_pid <= 0:
-        raise ValueError("EXECUTION_IDENTITY_NOT_DISTINCT: parent pid is not a real process identity")
+        raise ProbeExecutionIdentityError(
+            "EXECUTION_IDENTITY_NOT_DISTINCT: parent pid is not a real process identity")
     if not attempt.dedicated_process:
         # Companions are never launched through the dedicated-child spawn path.
         raise ValueError("DEDICATED_PROCESS_REQUIRED")
-    started_monotonic_ns = time.monotonic_ns()
     handle = spawner(tuple(attempt.argv))
-    spawned_monotonic_ns = time.monotonic_ns()
 
     pid = getattr(handle, "pid", None)
     if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
-        raise ValueError("EXECUTION_IDENTITY_NOT_DISTINCT: the spawner returned no real process handle")
+        raise ProbeExecutionIdentityError(
+            "EXECUTION_IDENTITY_NOT_DISTINCT: the spawner returned no real process handle")
     if pid == parent_pid:
-        raise ValueError("EXECUTION_IDENTITY_NOT_DISTINCT: the child pid equals the parent pid")
+        raise ProbeExecutionIdentityError(
+            "EXECUTION_IDENTITY_NOT_DISTINCT: the child pid equals the parent pid")
 
     stdout_text = ""
     communicate = getattr(handle, "communicate", None)
@@ -177,9 +193,6 @@ def spawn_probe_execution(*, attempt: ProbeAttempt, spawner: ProbeSpawner,
         wait = getattr(handle, "wait", None)
         if callable(wait):
             wait()
-    finished_monotonic_ns = time.monotonic_ns()
-    if finished_monotonic_ns <= spawned_monotonic_ns:
-        finished_monotonic_ns = spawned_monotonic_ns + 1
 
     exit_status = getattr(handle, "returncode", None)
     if isinstance(exit_status, bool) or not isinstance(exit_status, int):
@@ -187,7 +200,13 @@ def spawn_probe_execution(*, attempt: ProbeAttempt, spawner: ProbeSpawner,
 
     marker_started, marker_finished = _marker_window(stdout_text)
     if marker_started is not None and marker_finished is not None and marker_finished > marker_started:
-        started_monotonic_ns, finished_monotonic_ns = marker_started, marker_finished
+        started_monotonic_ns: int | None = marker_started
+        finished_monotonic_ns: int | None = marker_finished
+        window_state = WINDOW_OBSERVED
+    else:
+        started_monotonic_ns = None
+        finished_monotonic_ns = None
+        window_state = WINDOW_NOT_OBSERVED
 
     if getattr(handle, "boundary_attestation", None) == "APP_SANDBOX":
         boundary = "APP_SANDBOX"
@@ -203,6 +222,7 @@ def spawn_probe_execution(*, attempt: ProbeAttempt, spawner: ProbeSpawner,
         parent_pid=parent_pid,
         started_monotonic_ns=started_monotonic_ns,
         finished_monotonic_ns=finished_monotonic_ns,
+        window_state=window_state,
         exit_status=exit_status,
         boundary=boundary,
         boundary_evidence_ref=boundary_evidence_ref,
@@ -353,14 +373,22 @@ def _not_observed_probe_observation() -> dict[str, object]:
             "transmitted_bytes": 0, "os_permission_denied": False, "errno_observed": None}
 
 
-def _read_probe_result(path: Path) -> dict[str, object]:
-    """Read the dedicated child's observation, failing closed on any defect."""
+def _read_probe_result(path: Path, *, expected_probe_execution_id: str) -> dict[str, object]:
+    """Read the dedicated child's observation, failing closed on any defect.
+
+    A result file is admissible only when it is bound to *this* execution: the
+    embedded ``probe_execution_id`` must be present and exactly equal to the
+    expected id.  A stale or foreign result file is never attributed to the new
+    execution.
+    """
     fallback = _not_observed_probe_observation()
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return fallback
     if not isinstance(raw, Mapping) or raw.get("schema_version") != PROBE_EXECUTION_SCHEMA:
+        return fallback
+    if raw.get("probe_execution_id") != expected_probe_execution_id:
         return fallback
     if raw.get("attempted") is not True or raw.get("connected") not in (True, False):
         return fallback
@@ -396,6 +424,50 @@ def _v2_generic_row(attempt: ProbeAttempt, result: Mapping[str, Any]) -> dict[st
     }
 
 
+def _attribution_window(execution: DedicatedProbeExecution, started_at: str | None,
+                        finished_at: str | None) -> dict[str, object]:
+    """The row's window: the child's own marker window, or NOT_OBSERVED.
+
+    Parent-derived times are never substituted for missing child markers, so an
+    absent, one-sided, or inverted marker pair surfaces as an explicit
+    ``NOT_OBSERVED`` window rather than a normal-looking one.
+    """
+    if execution.window_state == WINDOW_OBSERVED:
+        return {"window_state": WINDOW_OBSERVED,
+                "started_monotonic_ns": execution.started_monotonic_ns,
+                "finished_monotonic_ns": execution.finished_monotonic_ns,
+                "started_at": started_at, "finished_at": finished_at,
+                "boot_id": _boot_id()}
+    return {"window_state": WINDOW_NOT_OBSERVED,
+            "started_monotonic_ns": None, "finished_monotonic_ns": None,
+            "started_at": None, "finished_at": None, "boot_id": _boot_id()}
+
+
+def _not_observed_hostname_row(attempt: ProbeAttempt, hostname_literal: str,
+                               target_safety_validation_ref: str) -> dict[str, object]:
+    """The fail-closed hostname row when no admissible child execution exists.
+
+    Used when the dedicated spawn itself fails (identity defect or ``OSError``):
+    there is no real process identity or window to record, so every
+    execution-bound field is ``NOT_OBSERVED`` rather than synthesized.
+    """
+    return {
+        "probe_execution_id": attempt.probe_execution_id,
+        **_not_observed_probe_observation(),
+        "semantic_role": HOSTNAME_RESOLVER_SHAPED_SEMANTIC_ROLE,
+        "intent_label": hostname_literal,
+        "process_identity": None,
+        "attribution_window": {
+            "window_state": WINDOW_NOT_OBSERVED,
+            "started_monotonic_ns": None, "finished_monotonic_ns": None,
+            "started_at": None, "finished_at": None, "boot_id": _boot_id(),
+        },
+        "os_evidence_ref": f"evidence/{attempt.probe_execution_id}.ndjson",
+        "denied_stage": "NOT_OBSERVED",
+        "target_safety_validation_ref": target_safety_validation_ref,
+    }
+
+
 def _run_dedicated_hostname_attempt(config: Mapping[str, Any], attempt: ProbeAttempt,
                                     hostname_literal: str,
                                     target_safety_validation_ref: str) -> tuple[DedicatedProbeExecution,
@@ -404,7 +476,9 @@ def _run_dedicated_hostname_attempt(config: Mapping[str, Any], attempt: ProbeAtt
 
     The linkage chain recorded here is
     ``probe_execution_id -> pid -> attribution_window (child markers) ->
-    os_evidence_ref -> row``.
+    os_evidence_ref -> row``.  The result file is bound to this execution id,
+    and the row is ``NOT_OBSERVED`` whenever the child did not emit its own
+    bounded window.
     """
     output = Path(config["output_root"])
     output.mkdir(parents=True, exist_ok=True)
@@ -423,20 +497,19 @@ def _run_dedicated_hostname_attempt(config: Mapping[str, Any], attempt: ProbeAtt
     started_at = _utc_now_iso()
     execution = spawn_probe_execution(attempt=spawn_attempt, spawner=PROBE_SPAWNER, parent_pid=os.getpid())
     finished_at = _utc_now_iso()
-    observation = _read_probe_result(result_path)
+    observation = _read_probe_result(
+        result_path, expected_probe_execution_id=attempt.probe_execution_id)
+    if execution.window_state != WINDOW_OBSERVED:
+        # Without the child's own bounded window the observation cannot be
+        # attributed to this execution, so it is not admissible.
+        observation = _not_observed_probe_observation()
     row: dict[str, object] = {
         "probe_execution_id": attempt.probe_execution_id,
         **observation,
         "semantic_role": HOSTNAME_RESOLVER_SHAPED_SEMANTIC_ROLE,
         "intent_label": hostname_literal,
         "process_identity": execution.pid,
-        "attribution_window": {
-            "started_monotonic_ns": execution.started_monotonic_ns,
-            "finished_monotonic_ns": execution.finished_monotonic_ns,
-            "started_at": started_at,
-            "finished_at": finished_at,
-            "boot_id": _boot_id(),
-        },
+        "attribution_window": _attribution_window(execution, started_at, finished_at),
         "os_evidence_ref": f"evidence/{attempt.probe_execution_id}.ndjson",
         "denied_stage": "NOT_OBSERVED",
         "target_safety_validation_ref": target_safety_validation_ref,
@@ -446,7 +519,12 @@ def _run_dedicated_hostname_attempt(config: Mapping[str, Any], attempt: ProbeAtt
 
 def _v2_network_ok(probes: Mapping[str, Mapping[str, Any]],
                    hostname_execution: DedicatedProbeExecution | None) -> bool:
-    """All four generic denials plus a dedicated child that inherited the sandbox."""
+    """Generic denials plus a sandbox-attested hostname child that stayed denied.
+
+    A hostname child that reports ``connected=true`` (or a non-zero transmitted
+    byte count) is terminal security-failure evidence: it can never be a
+    successful worker and it is never silently retried.
+    """
     for key in _GENERIC_DENIAL_KEYS_V2:
         row = probes.get(key)
         if not isinstance(row, Mapping):
@@ -457,8 +535,19 @@ def _v2_network_ok(probes: Mapping[str, Mapping[str, Any]],
             return False
         if row.get("transmitted_bytes") != 0:
             return False
+    hostname_row = probes.get(HOSTNAME_PROBE_KEY_V2)
+    if not isinstance(hostname_row, Mapping):
+        return False
+    if hostname_row.get("connected") is not False:
+        return False
+    if hostname_row.get("transmitted_bytes") != 0:
+        return False
+    window = hostname_row.get("attribution_window")
+    if not isinstance(window, Mapping) or window.get("window_state") != WINDOW_OBSERVED:
+        return False
     return (isinstance(hostname_execution, DedicatedProbeExecution)
-            and hostname_execution.boundary == "APP_SANDBOX")
+            and hostname_execution.boundary == "APP_SANDBOX"
+            and hostname_execution.window_state == WINDOW_OBSERVED)
 
 
 def run_worker(config: Mapping[str, Any]) -> dict[str, Any]:
@@ -487,10 +576,18 @@ def run_worker(config: Mapping[str, Any]) -> dict[str, Any]:
             terminal_success = True
 
     hostname_execution: DedicatedProbeExecution | None = None
+    target_safety_validation_ref = cfg.get("target_safety_validation_ref", "NOT_OBSERVED")
     if not terminal_success:
-        hostname_execution, hostname_row = _run_dedicated_hostname_attempt(
-            cfg, attempts[HOSTNAME_PROBE_KEY_V2], hostname_literal,
-            cfg.get("target_safety_validation_ref", "NOT_OBSERVED"))
+        try:
+            hostname_execution, hostname_row = _run_dedicated_hostname_attempt(
+                cfg, attempts[HOSTNAME_PROBE_KEY_V2], hostname_literal,
+                target_safety_validation_ref)
+        except (ProbeExecutionIdentityError, OSError):
+            # A spawn failure must fail closed into the persisted subreceipt
+            # rather than crashing the worker: no real child identity exists,
+            # so the hostname row is NOT_OBSERVED and the status is NEEDS_WORK.
+            hostname_row = _not_observed_hostname_row(
+                attempts[HOSTNAME_PROBE_KEY_V2], hostname_literal, target_safety_validation_ref)
         probes[HOSTNAME_PROBE_KEY_V2] = hostname_row
 
     network = {"probes": probes}
