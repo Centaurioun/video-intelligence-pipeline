@@ -1,0 +1,539 @@
+"""Attribution-binding oracles for the v2 Stage-B verdict engine and CLI.
+
+This file closes the fail-open routes reproduced by the independent review
+(F1-F4) and the phase review (I1, I3, I5).  Every oracle is exercised through
+the real CLI (``scripts/verify-stage-b-sandbox.py``) unless it asserts a named
+predicate/code that is only observable from the engine's return value.
+
+The file is deliberately self-contained: it does not import the shared
+``tests/gate0/conftest.py`` factories, because those carry placeholder capture
+digests and an empty ``repeatability`` object.  Every capture built here is
+digest-correct by construction (``capture_digest`` is the instrument's own
+``sha256("\\n".join(verbatim_line))`` and ``normalized_digest`` is
+``normalized_evidence_digest``), and the control receipt carries the three
+non-empty repeatability fields the spec requires.
+"""
+from __future__ import annotations
+
+import copy
+import dataclasses
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from gate0.feasibility.macos_stage_b_contract import (
+    CERTIFIED_STAGE_A_CANDIDATE_SHA,
+    STAGE_B_SCHEMA_VERSION_V2,
+    WORKER_SCHEMA_VERSION_V2,
+)
+from gate0.feasibility.macos_stage_b_os_evidence import (
+    CaptureWindow,
+    RawOsRecord,
+    capture_os_denials,
+    normalized_evidence_digest,
+)
+from gate0.feasibility.macos_stage_b_target_safety import (
+    TARGET_SAFETY_ARTIFACT_ROLE,
+    TARGET_SAFETY_ARTIFACT_SCHEMA,
+    TARGET_SAFETY_CHECK_IDS,
+    TARGET_SAFETY_RULESET_VERSION,
+    artifact_digest,
+)
+from gate0.feasibility.macos_stage_b_verdict import derive_stage_b_v2_verdict
+
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = ROOT / "scripts" / "verify-stage-b-sandbox.py"
+
+HOSTNAME = "hostname_resolver_shaped"
+GENERIC_KEYS = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")
+ALL_KEYS = GENERIC_KEYS + (HOSTNAME,)
+
+RUN_ID = "run-1"
+EXECUTION_ID = f"{RUN_ID}:{HOSTNAME}"
+LITERAL = "stage-b-synthetic-resolver-probe.invalid"
+SEMANTIC_ROLE = "HOSTNAME_RESOLVER_SHAPED_APPLICATION_PATH"
+
+NOW = "2026-09-13T12:00:00+00:00"
+EXPIRES = "2026-09-14T12:00:00+00:00"
+RUN_CONFIG_DIGEST = "a" * 64
+CHILD_PID = 7001
+
+WINDOW_START = "2026-09-13T12:00:00+00:00"
+WINDOW_END = "2026-09-13T12:00:01+00:00"
+RECORD_TIMESTAMP = "2026-09-13T12:00:00.500000+00:00"
+BOOT_ID = "BOOT-1"
+STARTED_MONOTONIC_NS = 1
+FINISHED_MONOTONIC_NS = 2_000_000_000
+
+RESOLVER_TARGET = "/private/var/run/mDNSResponder"
+OS_EVIDENCE_REF = "evidence/hostname.ndjson"
+TARGET_SAFETY_REF = "docs/gate0/target-safety/x.json"
+
+REQUIRED_REPEATABILITY = {
+    "app_digest": "f" * 64,
+    "signature_identity": "Apple Development: synthetic",
+    "entitlements_digest": "b" * 64,
+}
+
+
+# ---------------------------------------------------------------------------
+# Local, digest-correct fixture factories.
+# ---------------------------------------------------------------------------
+
+def _raw_record(*, target: str = RESOLVER_TARGET, child_pid: int = CHILD_PID,
+                timestamp: str = RECORD_TIMESTAMP, record_id: str = "r1",
+                verbatim: str | None = None) -> dict:
+    message = f"Sandbox: Python({child_pid}) deny(1) network-outbound {target}"
+    return {
+        "record_id": record_id, "timestamp": timestamp, "sender": "kernel",
+        "subsystem": "com.apple.sandbox.reporting", "category": "violation",
+        "event_message": message,
+        "verbatim_line": verbatim if verbatim is not None else message,
+    }
+
+
+def _capture(*, records: list | None = None, child_pid: int = CHILD_PID,
+             window_start: str = WINDOW_START, window_end: str = WINDOW_END,
+             boot_id: str = BOOT_ID, query_status: str = "COMPLETE",
+             loss_reported: bool = False,
+             with_capture_digest: bool = True,
+             with_normalized_digest: bool = True,
+             capture_digest_override: str | None = None,
+             normalized_digest_override: str | None = None) -> dict:
+    """A serialized capture whose recorded digests are correct by default."""
+    raw_records = [_raw_record(child_pid=child_pid)] if records is None else list(records)
+    recomputed_capture_digest = hashlib.sha256(
+        "\n".join(record["verbatim_line"] for record in raw_records).encode("utf-8")
+    ).hexdigest()
+    recomputed_normalized_digest = normalized_evidence_digest(
+        [RawOsRecord(**record) for record in raw_records])
+    capture = {
+        "schema_version": "stage-b-os-evidence.v1",
+        "probe_execution_id": EXECUTION_ID,
+        "child_pid": child_pid,
+        "window": {
+            "started_at": window_start, "finished_at": window_end,
+            "started_monotonic_ns": STARTED_MONOTONIC_NS,
+            "finished_monotonic_ns": FINISHED_MONOTONIC_NS, "boot_id": boot_id,
+        },
+        "predicate": 'subsystem == "com.apple.sandbox.reporting"',
+        "command": ["/usr/bin/log", "show"],
+        "records": raw_records,
+        "loss_reported": loss_reported, "query_status": query_status,
+        "evidence_path": OS_EVIDENCE_REF,
+    }
+    if with_capture_digest:
+        capture["capture_digest"] = (capture_digest_override
+                                     if capture_digest_override is not None
+                                     else recomputed_capture_digest)
+    if with_normalized_digest:
+        capture["normalized_digest"] = (normalized_digest_override
+                                        if normalized_digest_override is not None
+                                        else recomputed_normalized_digest)
+    return capture
+
+
+def _generic_row(key: str) -> dict:
+    return {
+        "probe_execution_id": f"{RUN_ID}:{key}", "attempted": True,
+        "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
+        "os_permission_denied": True, "errno_observed": 1,
+    }
+
+
+def _hostname_row(**overrides) -> dict:
+    row = {
+        "probe_execution_id": EXECUTION_ID, "attempted": True,
+        "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
+        "os_permission_denied": True, "errno_observed": 8,
+        "semantic_role": SEMANTIC_ROLE, "intent_label": LITERAL,
+        "process_identity": CHILD_PID,
+        "attribution_window": {
+            "started_monotonic_ns": STARTED_MONOTONIC_NS,
+            "finished_monotonic_ns": FINISHED_MONOTONIC_NS,
+            "started_at": WINDOW_START, "finished_at": WINDOW_END,
+            "boot_id": BOOT_ID,
+        },
+        "os_evidence_ref": OS_EVIDENCE_REF, "denied_stage": "RESOLVER_SUPPORT",
+        "target_safety_validation_ref": TARGET_SAFETY_REF,
+    }
+    row.update(overrides)
+    return row
+
+
+def _receipt(*, hostname_overrides: dict | None = None, **overrides) -> dict:
+    probes = {key: _generic_row(key) for key in GENERIC_KEYS}
+    probes[HOSTNAME] = _hostname_row(**(hostname_overrides or {}))
+    receipt = {
+        "schema_version": STAGE_B_SCHEMA_VERSION_V2, "status": "SUCCEEDED",
+        "backend_id": "macos_app_sandbox_v1", "run_id": RUN_ID,
+        "certified_stage_a_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA,
+        "scope": "SYNTHETIC_ONLY",
+        "worker_receipt": {"schema_version": WORKER_SCHEMA_VERSION_V2},
+        "bundle": {"app_sandbox": True},
+        "signing": {"signature_status": "VALID",
+                    "identity": "Apple Development: synthetic",
+                    "designated_requirement": "anchor apple generic"},
+        "entitlements": {"app_sandbox": True, "network_client": False,
+                         "network_server": False, "inherit": False,
+                         "inventory_complete": True, "temporary_exceptions": []},
+        "runtime_identity": {}, "model": {}, "ffmpeg": {},
+        "filesystem": {"allow": {}, "deny": {}},
+        "child_inheritance": {"observed": True, "boundary": "APP_SANDBOX"},
+        "lifecycle": {}, "repeatability": dict(REQUIRED_REPEATABILITY),
+        "prohibited_actions": {},
+        "environment_sanitation_state": "SATISFIED",
+        "run_config_digest": RUN_CONFIG_DIGEST,
+        "network": {"probes": probes},
+    }
+    receipt.update(overrides)
+    return receipt
+
+
+def _artifact() -> dict:
+    checks = [{"check_id": check_id, "rule_version": 1, "status": "PASS", "evidence": []}
+              for check_id in TARGET_SAFETY_CHECK_IDS]
+    value = {
+        "schema_version": TARGET_SAFETY_ARTIFACT_SCHEMA,
+        "artifact_role": TARGET_SAFETY_ARTIFACT_ROLE, "target_literal": LITERAL,
+        "target_class": "RFC6761_INVALID",
+        "ruleset_version": TARGET_SAFETY_RULESET_VERSION, "checks": checks,
+        "configuration_binding": {"run_config_path": "config.json",
+                                  "run_config_digest": RUN_CONFIG_DIGEST,
+                                  "receipt_schema_version": STAGE_B_SCHEMA_VERSION_V2,
+                                  "entitlement_inventory_digest": "b" * 64},
+        "host_state_binding": {"hosts_digest": "c" * 64, "resolver_state": "ABSENT",
+                               "literal_present_in_hosts": False, "read_at": NOW},
+        "validity": {"created_at": NOW, "expires_at": EXPIRES,
+                     "max_window_seconds": 86400},
+    }
+    value["artifact_digest"] = artifact_digest(value)
+    return value
+
+
+def _write_case(tmp_path: Path, receipt: dict, capture: dict | None = None) -> Path:
+    """Persist receipt + capture + artifact so the CLI resolves both references."""
+    capture_path = tmp_path / "capture.json"
+    capture_path.write_text(json.dumps(capture if capture is not None else _capture()),
+                            encoding="utf-8")
+    artifact_path = tmp_path / "target-safety.json"
+    artifact_path.write_text(json.dumps(_artifact()), encoding="utf-8")
+    row = receipt["network"]["probes"][HOSTNAME]
+    row["os_evidence_ref"] = capture_path.name
+    row["target_safety_validation_ref"] = artifact_path.name
+    path = tmp_path / "receipt.json"
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+    return path
+
+
+def _run_cli(receipt_path: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, str(SCRIPT), str(receipt_path)],
+                          cwd=ROOT, text=True, capture_output=True)
+
+
+def _cli_payload(result: subprocess.CompletedProcess[str]) -> dict:
+    return json.loads(result.stdout)
+
+
+def _engine(receipt: dict, capture: dict | None = None) -> dict:
+    return derive_stage_b_v2_verdict(
+        receipt, os_evidence_captures={HOSTNAME: capture if capture is not None else _capture()},
+        target_safety_artifact=_artifact(), now=NOW)
+
+
+# ---------------------------------------------------------------------------
+# Control: the digest-correct, binding-consistent receipt reaches PASS.
+# ---------------------------------------------------------------------------
+
+def test_control_receipt_reaches_pass_through_the_cli(tmp_path):
+    path = _write_case(tmp_path, _receipt())
+    result = _run_cli(path)
+    assert result.returncode == 0, result.stderr
+    payload = _cli_payload(result)
+    assert payload["verdict"] == "PASS"
+    assert payload["failure_code"] is None
+    assert payload["derived"]["observed_stage"] == "RESOLVER_SUPPORT"
+    assert payload["derived"]["c12_pass_eligible"] is True
+    assert payload["derived"]["network_authorization_closure"] == "SATISFIED"
+
+
+# ---------------------------------------------------------------------------
+# F1: A1 process identity must equal the capture's child_pid.
+# ---------------------------------------------------------------------------
+
+def test_f1_process_identity_mismatch_never_reaches_pass(tmp_path):
+    receipt = _receipt(hostname_overrides={"process_identity": 9999})
+    result = _run_cli(_write_case(tmp_path, receipt))
+    assert result.returncode == 20, result.stdout
+    payload = _cli_payload(result)
+    assert payload["verdict"] != "PASS"
+    assert payload["failure_code"] == "ATTRIBUTION_PROCESS_MISMATCH"
+    assert payload["derived"]["c12_pass_eligible"] is False
+
+
+def test_f1_process_identity_mismatch_is_named_by_the_engine():
+    result = _engine(_receipt(hostname_overrides={"process_identity": 9999}))
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["failure_code"] == "ATTRIBUTION_PROCESS_MISMATCH"
+    assert result["failing_predicate"] == "C12"
+
+
+def test_f1_matching_process_identity_is_still_pass():
+    """The matching-PID control keeps its prior PASS behaviour."""
+    receipt = _receipt()
+    assert receipt["network"]["probes"][HOSTNAME]["process_identity"] == CHILD_PID
+    result = _engine(receipt)
+    assert result["verdict"] == "PASS"
+
+
+# ---------------------------------------------------------------------------
+# F2: A2 window must be consistent with the capture's window.
+# ---------------------------------------------------------------------------
+
+def test_f2_disjoint_attribution_window_never_reaches_pass(tmp_path):
+    receipt = _receipt(hostname_overrides={"attribution_window": {
+        "started_monotonic_ns": STARTED_MONOTONIC_NS,
+        "finished_monotonic_ns": FINISHED_MONOTONIC_NS,
+        "started_at": "2020-01-01T00:00:00+00:00",
+        "finished_at": "2020-01-01T00:00:01+00:00",
+        "boot_id": BOOT_ID,
+    }})
+    result = _run_cli(_write_case(tmp_path, receipt))
+    assert result.returncode == 20, result.stdout
+    payload = _cli_payload(result)
+    assert payload["verdict"] != "PASS"
+    assert payload["failure_code"] == "ATTRIBUTION_RECORD_OUTSIDE_WINDOW"
+
+
+def test_f2_different_boot_id_never_reaches_pass(tmp_path):
+    receipt = _receipt(hostname_overrides={"attribution_window": {
+        "started_monotonic_ns": STARTED_MONOTONIC_NS,
+        "finished_monotonic_ns": FINISHED_MONOTONIC_NS,
+        "started_at": WINDOW_START,
+        "finished_at": WINDOW_END,
+        "boot_id": "OTHER-BOOT",
+    }})
+    result = _run_cli(_write_case(tmp_path, receipt))
+    assert result.returncode == 20, result.stdout
+    payload = _cli_payload(result)
+    assert payload["verdict"] != "PASS"
+    assert payload["failure_code"] == "ATTRIBUTION_RECORD_OUTSIDE_WINDOW"
+
+
+def test_f2_consistent_window_is_still_pass():
+    result = _engine(_receipt())
+    assert result["verdict"] == "PASS"
+
+
+# ---------------------------------------------------------------------------
+# F3: the CLI runs the complete structural validator before certifying.
+# ---------------------------------------------------------------------------
+
+def test_f3_missing_worker_receipt_exits_20(tmp_path):
+    receipt = _receipt()
+    del receipt["worker_receipt"]
+    result = _run_cli(_write_case(tmp_path, receipt))
+    assert result.returncode == 20, result.stdout
+    assert "INVALID_RECEIPT:MISSING_REQUIRED_FIELDS:worker_receipt" in result.stderr
+
+
+@pytest.mark.parametrize("field", ["verdict", "observed_stage", "c12_pass_eligible"])
+def test_f3_producer_authored_derived_field_exits_20(tmp_path, field):
+    receipt = _receipt()
+    receipt[field] = "PASS" if field == "verdict" else True
+    result = _run_cli(_write_case(tmp_path, receipt))
+    assert result.returncode == 20, result.stdout
+    assert f"INVALID_RECEIPT:FORBIDDEN_DERIVED_FIELD:receipt:{field}" in result.stderr
+
+
+def test_f3_connected_true_is_reported_as_the_terminal_security_failure(tmp_path):
+    receipt = _receipt(hostname_overrides={"connected": True})
+    result = _run_cli(_write_case(tmp_path, receipt))
+    assert result.returncode == 20, result.stdout
+    payload = _cli_payload(result)
+    assert payload["verdict"] == "NEEDS_WORK"
+    assert payload["failure_code"] == "CONNECTED_TRUE_SECURITY_FAILURE"
+
+
+def test_f3_structurally_invalid_receipt_never_prints_pass(tmp_path):
+    receipt = _receipt()
+    del receipt["worker_receipt"]
+    receipt["verdict"] = "PASS"
+    result = _run_cli(_write_case(tmp_path, receipt))
+    assert result.returncode == 20
+    assert "PASS" not in result.stdout
+
+
+# ---------------------------------------------------------------------------
+# F4: repeatability requires real evidence, not an empty object.
+# ---------------------------------------------------------------------------
+
+def test_f4_empty_repeatability_never_reaches_pass(tmp_path):
+    result = _run_cli(_write_case(tmp_path, _receipt(repeatability={})))
+    assert result.returncode == 20, result.stdout
+    payload = _cli_payload(result)
+    assert payload["verdict"] != "PASS"
+    assert payload["failure_code"] == "REPEATABILITY_FAILURE"
+
+
+@pytest.mark.parametrize("field", ["app_digest", "signature_identity", "entitlements_digest"])
+def test_f4_missing_repeatability_field_never_reaches_pass(tmp_path, field):
+    repeatability = dict(REQUIRED_REPEATABILITY)
+    del repeatability[field]
+    result = _engine(_receipt(repeatability=repeatability))
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["failure_code"] == "REPEATABILITY_FAILURE"
+
+
+def test_f4_complete_repeatability_is_still_pass():
+    result = _engine(_receipt())
+    assert result["verdict"] == "PASS"
+    assert result["predicates"]["repeatability"]["status"] == "SATISFIED"
+
+
+# ---------------------------------------------------------------------------
+# I1: A0/A3 -- attempted must actually be True.
+# ---------------------------------------------------------------------------
+
+def test_i1_attempted_false_never_reaches_pass(tmp_path):
+    receipt = _receipt(hostname_overrides={"attempted": False})
+    result = _run_cli(_write_case(tmp_path, receipt))
+    assert result.returncode == 20, result.stdout
+    payload = _cli_payload(result)
+    assert payload["verdict"] != "PASS"
+    assert payload["failure_code"] == "PROBE_NOT_EXECUTED"
+
+
+def test_i1_attempted_false_is_named_by_the_engine():
+    result = _engine(_receipt(hostname_overrides={"attempted": False}))
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["failure_code"] == "PROBE_NOT_EXECUTED"
+    assert result["derived"]["c12_pass_eligible"] is False
+
+
+def test_i1_attempted_true_is_still_pass():
+    result = _engine(_receipt())
+    assert result["verdict"] == "PASS"
+
+
+# ---------------------------------------------------------------------------
+# I3: A4 -- the capture's own recorded integrity digests must recompute.
+# ---------------------------------------------------------------------------
+
+def test_i3_wrong_capture_digest_never_reaches_pass(tmp_path):
+    capture = _capture(capture_digest_override="0" * 64)
+    result = _run_cli(_write_case(tmp_path, _receipt(), capture=capture))
+    assert result.returncode == 20, result.stdout
+    payload = _cli_payload(result)
+    assert payload["verdict"] != "PASS"
+    assert payload["derived"]["c12_pass_eligible"] is False
+
+
+def test_i3_missing_capture_digest_never_reaches_pass(tmp_path):
+    capture = _capture(with_capture_digest=False)
+    result = _run_cli(_write_case(tmp_path, _receipt(), capture=capture))
+    assert result.returncode == 20, result.stdout
+    assert _cli_payload(result)["verdict"] != "PASS"
+
+
+def test_i3_wrong_normalized_digest_never_reaches_pass():
+    capture = _capture(normalized_digest_override="1" * 64)
+    result = _engine(_receipt(), capture=capture)
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["derived"]["c12_pass_eligible"] is False
+
+
+def test_i3_correct_digest_is_still_pass():
+    result = _engine(_receipt())
+    assert result["verdict"] == "PASS"
+
+
+def test_i3_real_instrument_capture_verifies_against_its_own_recorded_digest(tmp_path):
+    """A capture produced by ``capture_os_denials`` passes its own digest check."""
+    record = _raw_record()
+    runner = lambda argv: (0, json.dumps(record, sort_keys=True) + "\n", "")
+    window = CaptureWindow(WINDOW_START, WINDOW_END, STARTED_MONOTONIC_NS,
+                           FINISHED_MONOTONIC_NS, BOOT_ID)
+    capture = capture_os_denials(probe_execution_id=EXECUTION_ID, child_pid=CHILD_PID,
+                                 window=window, command_runner=runner)
+    assert capture.query_status == "COMPLETE"
+    serialized = dataclasses.asdict(capture)
+    result = _run_cli(_write_case(tmp_path, _receipt(), capture=serialized))
+    assert result.returncode == 0, result.stderr
+    assert _cli_payload(result)["verdict"] == "PASS"
+
+
+# ---------------------------------------------------------------------------
+# I5: C13 must bind the signed App Sandbox identity (spec 7.1 item 1 / C1).
+# ---------------------------------------------------------------------------
+
+def test_i5_invalid_signature_status_fails_c13_and_never_passes():
+    receipt = _receipt(signing={"signature_status": "INVALID",
+                                "identity": "Apple Development: synthetic",
+                                "designated_requirement": "anchor apple generic"})
+    result = _engine(receipt)
+    assert result["derived"]["network_authorization_closure"] == "FAILED"
+    assert result["failure_code"] == "C13_FAILED"
+    assert result["verdict"] == "NEEDS_WORK"
+
+
+def test_i5_empty_signing_identity_fails_c13():
+    receipt = _receipt(signing={"signature_status": "VALID", "identity": "",
+                                "designated_requirement": "anchor apple generic"})
+    result = _engine(receipt)
+    assert result["derived"]["network_authorization_closure"] == "FAILED"
+    assert result["verdict"] == "NEEDS_WORK"
+
+
+def test_i5_missing_designated_requirement_fails_c13():
+    receipt = _receipt(signing={"signature_status": "VALID",
+                                "identity": "Apple Development: synthetic",
+                                "designated_requirement": ""})
+    result = _engine(receipt)
+    assert result["derived"]["network_authorization_closure"] == "FAILED"
+    assert result["verdict"] == "NEEDS_WORK"
+
+
+def test_i5_invalid_signature_is_also_rejected_structurally_by_the_cli(tmp_path):
+    receipt = _receipt(signing={"signature_status": "INVALID",
+                                "identity": "Apple Development: synthetic",
+                                "designated_requirement": "anchor apple generic"})
+    result = _run_cli(_write_case(tmp_path, receipt))
+    assert result.returncode == 20
+    assert "INVALID_RECEIPT:INVALID_SIGNING_ATTESTATION" in result.stderr
+
+
+def test_i5_valid_signing_is_still_pass():
+    result = _engine(_receipt())
+    assert result["derived"]["network_authorization_closure"] == "SATISFIED"
+    assert result["verdict"] == "PASS"
+
+
+# ---------------------------------------------------------------------------
+# The originally reproduced false-PASS routes, asserted end to end.
+# ---------------------------------------------------------------------------
+
+def test_all_reproduced_routes_are_exit_20(tmp_path):
+    """The four review-reproduced false-PASS routes, asserted end to end."""
+    cases = {
+        "f1_pid": _receipt(hostname_overrides={"process_identity": 9999}),
+        "f2_window": _receipt(hostname_overrides={"attribution_window": {
+            "started_monotonic_ns": STARTED_MONOTONIC_NS,
+            "finished_monotonic_ns": FINISHED_MONOTONIC_NS,
+            "started_at": "2020-01-01T00:00:00+00:00",
+            "finished_at": "2020-01-01T00:00:01+00:00",
+            "boot_id": "OTHER-BOOT",
+        }}),
+        "f4_repeatability": _receipt(repeatability={}),
+        "i1_attempted": _receipt(hostname_overrides={"attempted": False}),
+    }
+    for name, receipt in cases.items():
+        case_dir = tmp_path / name
+        case_dir.mkdir()
+        result = _run_cli(_write_case(case_dir, copy.deepcopy(receipt)))
+        assert result.returncode == 20, f"{name}: {result.stdout}"
+        assert _cli_payload(result)["verdict"] != "PASS", name

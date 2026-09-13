@@ -33,6 +33,7 @@ Evidence discipline enforced here:
 """
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields as dataclass_fields
 from datetime import datetime, timezone
@@ -56,6 +57,7 @@ from gate0.feasibility.macos_stage_b_os_evidence import (
     CaptureWindow,
     OsEvidenceCapture,
     RawOsRecord,
+    normalized_evidence_digest,
     select_single_candidate,
 )
 from gate0.feasibility.macos_stage_b_target_safety import derive_target_safety_state
@@ -209,7 +211,12 @@ def derive_network_authorization_closure(receipt: Any, *, captures: Any = None) 
     if any(key in premise.documented_exception_keys for key in exceptions):
         return FAILED
 
-    # §7.1 item 1: signed App Sandbox identity.
+    # §7.1 item 1: signed App Sandbox identity (C1).  The closure does not
+    # delegate this to the structural validator: an invalid or empty signature
+    # attestation is a FAILED closure, not an unavailable one.  It is evaluated
+    # after the §7.1 items 8+9 terminal scan below, so a real successful
+    # connection or positive byte count is always named as the terminal FAILED
+    # failure rather than being downgraded by an unrelated missing attestation.
     if entitlements.get("app_sandbox") is not True:
         return NOT_OBSERVED
     bundle = receipt.get("bundle")
@@ -241,6 +248,18 @@ def derive_network_authorization_closure(receipt: Any, *, captures: Any = None) 
             return FAILED
         if row.get("connected") is not False:
             return NOT_OBSERVED
+
+    # §7.1 item 1: signed App Sandbox identity (C1), evaluated after the
+    # terminal scan above.
+    signing = receipt.get("signing")
+    if not isinstance(signing, Mapping):
+        return NOT_OBSERVED
+    if signing.get("signature_status") != "VALID":
+        return FAILED
+    for signing_field in ("identity", "designated_requirement"):
+        signing_value = signing.get(signing_field)
+        if not isinstance(signing_value, str) or not signing_value.strip():
+            return FAILED
 
     # §7.1 item 6: the four independent runtime companion OS denials (C8-C11)
     # **and** the hostname/resolver-shaped C12 denial.  The C12 row is a
@@ -281,6 +300,102 @@ def _capture_field(capture: Any, name: str) -> Any:
     if isinstance(capture, Mapping):
         return capture.get(name)
     return getattr(capture, name, None)
+
+
+def _is_positive_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _parse_wall_clock(value: Any) -> datetime:
+    if not isinstance(value, str) or not value:
+        raise ValueError("WALL_CLOCK_INVALID")
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _recompute_capture_digest(records: Iterable[RawOsRecord]) -> str:
+    """The instrument's canonical raw-capture digest.
+
+    ``macos_stage_b_os_evidence.capture_os_denials`` computes
+    ``sha256("\\n".join(record.verbatim_line ...))``.  That module exports no
+    recompute helper for this value, and this module may not modify the
+    instrument, so the identical fields and serialization are recomputed here
+    rather than inventing a second algorithm.
+    """
+    return hashlib.sha256(
+        "\n".join(record.verbatim_line for record in records).encode("utf-8")
+    ).hexdigest()
+
+
+def _capture_integrity_holds(capture: OsEvidenceCapture) -> bool:
+    """A4/§14: the capture's own recorded integrity digests must recompute.
+
+    Absence is never a pass: a missing digest fails closed exactly like a
+    mismatched one.  ``normalized_digest`` is recomputed with the instrument's
+    own exported function; ``capture_digest`` mirrors the instrument's
+    canonical serialization.
+    """
+    records = capture.records
+    if not isinstance(records, (tuple, list)):
+        return False
+    recorded_capture = capture.capture_digest
+    recorded_normalized = capture.normalized_digest
+    if not isinstance(recorded_capture, str) or not recorded_capture:
+        return False
+    if not isinstance(recorded_normalized, str) or not recorded_normalized:
+        return False
+    if recorded_capture != _recompute_capture_digest(records):
+        return False
+    return recorded_normalized == normalized_evidence_digest(records)
+
+
+def _window_binding_holds(row_window: Mapping[str, Any], capture_window: Any) -> bool:
+    """A2/linkage: the row's declared window must lie within the capture window.
+
+    The boot identity must match and the row interval must be contained by (or
+    equal to) the capture interval, on the monotonic axis always and on the
+    wall-clock axis whenever the row declares wall-clock bounds.
+    """
+    if not isinstance(capture_window, CaptureWindow):
+        return False
+    row_boot = row_window.get("boot_id")
+    if not isinstance(row_boot, str) or not row_boot:
+        return False
+    if not isinstance(capture_window.boot_id, str) or not capture_window.boot_id:
+        return False
+    if row_boot != capture_window.boot_id:
+        return False
+
+    row_started = row_window.get("started_monotonic_ns")
+    row_finished = row_window.get("finished_monotonic_ns")
+    if not _is_positive_int(row_started) or not _is_positive_int(row_finished):
+        return False
+    capture_started = capture_window.started_monotonic_ns
+    capture_finished = capture_window.finished_monotonic_ns
+    if not _is_positive_int(capture_started) or not _is_positive_int(capture_finished):
+        return False
+    if row_started < capture_started or row_finished > capture_finished:
+        return False
+
+    row_started_at = row_window.get("started_at")
+    row_finished_at = row_window.get("finished_at")
+    if row_started_at is None and row_finished_at is None:
+        return True
+    capture_started_at = capture_window.started_at
+    capture_finished_at = capture_window.finished_at
+    if not all(isinstance(value, str) and value for value in
+               (row_started_at, row_finished_at, capture_started_at, capture_finished_at)):
+        return False
+    try:
+        observed_started = _parse_wall_clock(row_started_at)
+        observed_finished = _parse_wall_clock(row_finished_at)
+        window_started = _parse_wall_clock(capture_started_at)
+        window_finished = _parse_wall_clock(capture_finished_at)
+    except (TypeError, ValueError):
+        return False
+    return window_started <= observed_started and observed_finished <= window_finished
 
 
 _RAW_OS_RECORD_FIELDS: tuple[str, ...] = tuple(
@@ -391,6 +506,11 @@ def _select_candidate(capture: Any, *, row: Any = None) -> dict[str, Any] | None
             return None
     if not isinstance(capture, OsEvidenceCapture):
         return None
+    # A4/§14: an unverifiable capture is not a capture.  Its recorded integrity
+    # digests must recompute, otherwise the row is NOT_OBSERVED and C13 can
+    # never be SATISFIED from it.
+    if not _capture_integrity_holds(capture):
+        return None
     selection = select_single_candidate(
         capture.records, child_pid=capture.child_pid, window=capture.window)
     return {
@@ -398,6 +518,11 @@ def _select_candidate(capture: Any, *, row: Any = None) -> dict[str, Any] | None
         "candidate_count": selection.candidate_count,
         "failure_code": selection.failure_code,
         "probe_execution_id": capture.probe_execution_id,
+        # The PID and window actually used by ``select_single_candidate``.  The
+        # receipt row must be bound to these (A1/A2), not merely to
+        # internally-sane values of its own.
+        "child_pid": capture.child_pid,
+        "window": capture.window,
     }
 
 
@@ -419,25 +544,37 @@ def _c12_closure_component_admissible(captures: Any, row: Any) -> bool:
 
 
 def _attribution_envelope_holds(row: Mapping[str, Any], selection: Mapping[str, Any]) -> bool:
-    """A0-A6: the minimum admissible attribution envelope (spec §10.1)."""
+    """A0-A6: the minimum admissible attribution envelope (spec §10.1).
+
+    A1 is bound to the PID the capture actually selected on
+    (``selection["child_pid"]``), not merely to a positive integer on the row;
+    a process mismatch between the record and the attempt is exactly the §10.2
+    falsifier.  A2 is likewise bound to the capture window: the row's declared
+    interval must be the same boot and lie inside the capture interval.
+    """
     # A0: isolated, separately identified probe execution.
     execution_id = row.get("probe_execution_id")
     if not isinstance(execution_id, str) or not execution_id:
         return False
-    # A1: process identity bound to the receipt row.
-    process_identity = row.get("process_identity")
-    if (isinstance(process_identity, bool) or not isinstance(process_identity, int)
-            or process_identity <= 0):
+    # A0/A3: the attempt must actually have happened in this execution.
+    if row.get("attempted") is not True:
         return False
-    # A2: declared bounded start/end window.
+    # A1: process identity bound to the receipt row *and* to the admitted capture.
+    process_identity = row.get("process_identity")
+    if not _is_positive_int(process_identity):
+        return False
+    if process_identity != selection.get("child_pid"):
+        return False
+    # A2: declared bounded start/end window, consistent with the capture window.
     window = row.get("attribution_window")
     if not isinstance(window, Mapping):
         return False
     started = window.get("started_monotonic_ns")
     finished = window.get("finished_monotonic_ns")
-    if (isinstance(started, bool) or isinstance(finished, bool)
-            or not isinstance(started, int) or not isinstance(finished, int)
-            or started <= 0 or finished <= started):
+    if (not _is_positive_int(started) or not _is_positive_int(finished)
+            or finished <= started):
+        return False
+    if not _window_binding_holds(window, selection.get("window")):
         return False
     # A3/A6: exactly one candidate operation, and the selection did not fail closed.
     if selection.get("candidate_count") != 1:
@@ -482,6 +619,13 @@ def derive_c12_eligibility(
     }
     row = _hostname_row(receipt)
     if row is None:
+        return result
+
+    # A0/A3: only an attempt that actually ran inside its own execution can be
+    # admitted.  ``attempted`` is an OBSERVATION primitive, so it is read here
+    # rather than inferred from the presence of a capture.
+    if row.get("attempted") is not True:
+        result["failure_code"] = PROBE_NOT_EXECUTED
         return result
 
     denied_stage = row.get("denied_stage")
@@ -770,7 +914,7 @@ def _refine_c12_failure(receipt: Any, captures: Mapping[str, Any],
     row = _hostname_row(receipt)
     if row is None:
         return PROBE_NOT_EXECUTED
-    if row.get("attempted") is False:
+    if row.get("attempted") is not True:
         return PROBE_NOT_EXECUTED
     if _provider_identity_claim_present(row):
         return PROVIDER_IDENTITY_CLAIM_PRESENT
@@ -801,18 +945,20 @@ def _refine_c12_failure(receipt: Any, captures: Mapping[str, Any],
             return selection_code
         return ATTRIBUTION_MULTIPLE_CANDIDATES
     process_identity = row.get("process_identity")
-    if (isinstance(process_identity, bool) or not isinstance(process_identity, int)
-            or process_identity <= 0):
+    if not _is_positive_int(process_identity):
+        return ATTRIBUTION_PROCESS_MISMATCH
+    if process_identity != selection.get("child_pid"):
         return ATTRIBUTION_PROCESS_MISMATCH
     window = row.get("attribution_window")
     if not isinstance(window, Mapping):
         return ATTRIBUTION_WINDOW_MISSING
     started = window.get("started_monotonic_ns")
     finished = window.get("finished_monotonic_ns")
-    if (isinstance(started, bool) or isinstance(finished, bool)
-            or not isinstance(started, int) or not isinstance(finished, int)
-            or started <= 0 or finished <= started):
+    if (not _is_positive_int(started) or not _is_positive_int(finished)
+            or finished <= started):
         return ATTRIBUTION_WINDOW_MISSING
+    if not _window_binding_holds(window, selection.get("window")):
+        return ATTRIBUTION_RECORD_OUTSIDE_WINDOW
     evidence_ref = row.get("os_evidence_ref")
     if not isinstance(evidence_ref, str) or not evidence_ref:
         return ATTRIBUTION_RAW_EVIDENCE_MISSING
@@ -841,9 +987,22 @@ def _predicate_c12(receipt: Any, captures: Mapping[str, Any],
     return NOT_OBSERVED, code, code
 
 
+# Spec §16 identity fields.  The v1 verifier already required these three; an
+# empty object is not repeatability evidence, so every field must be present and
+# non-empty before the predicate can be SATISFIED.
+REQUIRED_REPEATABILITY_FIELDS: tuple[str, ...] = (
+    "app_digest", "signature_identity", "entitlements_digest",
+)
+
+
 def _predicate_repeatability(receipt: Any) -> tuple[str, str | None, str | None]:
-    if isinstance(receipt, Mapping) and isinstance(receipt.get("repeatability"), Mapping):
-        return SATISFIED, None, None
+    if isinstance(receipt, Mapping):
+        repeatability = receipt.get("repeatability")
+        if isinstance(repeatability, Mapping) and all(
+                isinstance(repeatability.get(field), str)
+                and bool(repeatability[field].strip())
+                for field in REQUIRED_REPEATABILITY_FIELDS):
+            return SATISFIED, None, None
     return NOT_OBSERVED, "REPEATABILITY_EVIDENCE_NOT_OBSERVED", REPEATABILITY_FAILURE
 
 

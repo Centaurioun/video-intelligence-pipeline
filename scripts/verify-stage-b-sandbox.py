@@ -31,13 +31,17 @@ from gate0.feasibility.macos_stage_b_contract import (
     compare_stage_b_receipts,
     compare_stage_b_v2_receipts,
     validate_stage_b_receipt,
+    validate_stage_b_v2_receipt,
 )
 from gate0.feasibility.macos_stage_b_os_evidence import (
     CaptureWindow,
     OsEvidenceCapture,
     RawOsRecord,
 )
-from gate0.feasibility.macos_stage_b_verdict import derive_stage_b_v2_verdict
+from gate0.feasibility.macos_stage_b_verdict import (
+    TERMINAL_SECURITY_FAILURE_CODES,
+    derive_stage_b_v2_verdict,
+)
 
 PROBES = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped")
 PROHIBITED = ("protected_media", "provider_cloud", "mps_cuda", "issue17", "gate_promotion", "model_mutation", "network_extension", "system_filtering")
@@ -249,6 +253,29 @@ def _load_v2_evidence(receipt: Mapping[str, Any], *, receipt_path: Path,
     return captures, artifact
 
 
+def _terminal_security_verdict(receipt: Mapping[str, Any], *,
+                               captures: Mapping[str, Any],
+                               artifact: Mapping[str, Any] | None,
+                               now: str | None) -> dict[str, Any] | None:
+    """The engine's verdict when, and only when, it names a terminal failure.
+
+    A structurally invalid receipt is never certified.  The one thing that must
+    still be surfaced rather than swallowed is a terminal security failure
+    (``CONNECTED_TRUE_SECURITY_FAILURE`` / ``TRANSMITTED_BYTES_SECURITY_FAILURE``),
+    which the engine can identify from the receipt's own primitives even when the
+    envelope is incomplete.
+    """
+    try:
+        verdict = derive_stage_b_v2_verdict(
+            receipt, os_evidence_captures=captures,
+            target_safety_artifact=artifact, now=now)
+    except (KeyError, TypeError, AttributeError, ValueError):
+        return None
+    if verdict.get("failure_code") in TERMINAL_SECURITY_FAILURE_CODES:
+        return verdict
+    return None
+
+
 def verify_v2_receipt(receipt: Mapping[str, Any], *, receipt_path: Path,
                       capture_path: Path | None = None,
                       artifact_path: Path | None = None,
@@ -256,7 +283,19 @@ def verify_v2_receipt(receipt: Mapping[str, Any], *, receipt_path: Path,
     captures, artifact = _load_v2_evidence(
         receipt, receipt_path=receipt_path, capture_path=capture_path,
         artifact_path=artifact_path)
-    return derive_stage_b_v2_verdict(receipt, os_evidence_captures=captures,
+    # The complete structural validator runs before any certification.  A
+    # receipt it rejects is never PASS: a terminal security failure is reported
+    # as itself, and anything else is reported as ``INVALID_RECEIPT:<code>``.
+    # The caller exits 20 in both cases.
+    try:
+        validated = validate_stage_b_v2_receipt(receipt)
+    except ValueError as exc:
+        terminal = _terminal_security_verdict(
+            receipt, captures=captures, artifact=artifact, now=now)
+        if terminal is not None:
+            return terminal
+        raise ValueError(f"INVALID_RECEIPT:{exc}") from exc
+    return derive_stage_b_v2_verdict(validated, os_evidence_captures=captures,
                                      target_safety_artifact=artifact, now=now)
 
 
