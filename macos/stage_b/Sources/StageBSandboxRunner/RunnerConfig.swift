@@ -67,7 +67,10 @@ public struct RunnerConfig: Codable, Equatable {
     }
 
     public var sanitizedEnvironment: [String: String] {
-        ["PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1", "PYTHONPATH": repoRoot.appendingPathComponent("src").path,
+        let venvRoot = pythonExecutable.deletingLastPathComponent().deletingLastPathComponent()
+        let sitePackages = venvRoot.appendingPathComponent("lib/python3.14/site-packages")
+        return ["PATH": "/usr/bin:/bin", "VIRTUAL_ENV": venvRoot.path, "PYTHONNOUSERSITE": "1",
+         "PYTHONPATH": repoRoot.appendingPathComponent("src").path + ":" + sitePackages.path,
          "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1", "TOKENIZERS_PARALLELISM": "false",
          "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1",
          "XDG_CACHE_HOME": outputRoot.appendingPathComponent("cache").path,
