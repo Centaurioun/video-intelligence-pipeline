@@ -12,7 +12,12 @@
 
 ## External run-scoped roots
 
-Pending creation before Wave 1.
+
+- `STAGE_A_RUNTIME_ROOT`=/tmp/gate0-stage-a.FogrF4/runtime
+- `STAGE_A_EVIDENCE_ROOT`=/tmp/gate0-stage-a.FogrF4/evidence
+- `STAGE_A_SYNTHETIC_ROOT`=/tmp/gate0-stage-a.FogrF4/synthetic
+- `STAGE_A_CACHE_ROOT`=/tmp/gate0-stage-a.FogrF4/cache
+- Classification: unique run-scoped external roots; retained for this run; not Git artifacts.
 
 ## Lane table
 
