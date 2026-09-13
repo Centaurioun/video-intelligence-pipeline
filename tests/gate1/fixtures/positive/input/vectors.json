@@ -1,0 +1,14 @@
+{
+  "schema_version": "gate1.vectors.v1",
+  "generation_method": "hand-authored deterministic synthetic vectors",
+  "vectors": [
+    {"arm_id": "arm-a", "key": "c1", "kind": "candidate", "vector": [1.0, 0.0]},
+    {"arm_id": "arm-a", "key": "c2", "kind": "candidate", "vector": [0.0, 1.0]},
+    {"arm_id": "arm-a", "key": "q1", "kind": "query", "vector": [1.0, 0.0]},
+    {"arm_id": "arm-a", "key": "q2", "kind": "query", "vector": [1.0, 0.0]},
+    {"arm_id": "arm-b", "key": "c1", "kind": "candidate", "vector": [1.0, 0.0]},
+    {"arm_id": "arm-b", "key": "c2", "kind": "candidate", "vector": [0.0, 1.0]},
+    {"arm_id": "arm-b", "key": "q1", "kind": "query", "vector": [1.0, 0.0]},
+    {"arm_id": "arm-b", "key": "q2", "kind": "query", "vector": [0.0, 1.0]}
+  ]
+}

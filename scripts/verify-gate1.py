@@ -5,8 +5,9 @@ Flags:
     --schemas            verify the schemas/gate1 namespace closure
     --synthetic-only     static scan for provider/network/model/vector surfaces
     --candidate-root P   verify one written ten-artifact candidate root
-    --m2                 run the M2 aggregate check (schemas + synthetic-only
-                         + exact ten-artifact closure)
+    --m2                 run the aggregate check: schemas + synthetic-only +
+                         exact ten-artifact closure + verification of the
+                         committed positive produced artifact root
 
 Exit codes: 0 success, 30 fail-closed verification failure.
 No network operation is performed.
@@ -33,6 +34,9 @@ from gate1.verify import (  # noqa: E402
 EXIT_OK = 0
 EXIT_VERIFICATION = 30
 EXPECTED_ARTIFACT_COUNT = 10
+PINNED_SYNTHETIC_ROOT = (
+    REPO_ROOT / "tests" / "gate1" / "fixtures" / "positive" / "produced"
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -61,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.m2:
             if len(ARTIFACT_FILENAMES) != EXPECTED_ARTIFACT_COUNT:
                 raise VerificationError("M2 requires the exact ten-artifact closure")
+            verify_path(PINNED_SYNTHETIC_ROOT, mode="SYNTHETIC")
         if args.candidate_root:
             verify_path(Path(args.candidate_root))
     except VerificationError as exc:

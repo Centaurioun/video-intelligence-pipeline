@@ -1,0 +1,35 @@
+{
+  "comparison_id": "cmp-synthetic-001",
+  "execution_mode": "SYNTHETIC",
+  "question": "Does synthetic embedding arm-b improve query-macro Hit@1 over synthetic embedding arm-a?",
+  "estimand": "query_macro_hit_at_k_delta",
+  "changed_axis": "space_id",
+  "pinned_controls": {
+    "operation": "embedding",
+    "input_mode": "sampled_frames",
+    "window_profile_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "metric": "cosine",
+    "normalization": "l2",
+    "provider_family": "synthetic"
+  },
+  "arm_ids": ["arm-a", "arm-b"],
+  "operation": "embedding",
+  "primary_metric": {
+    "metric_id": "query_macro_hit_at_1",
+    "k": 1,
+    "min_delta": 0.5,
+    "require_complete_coverage": true
+  },
+  "decision_rule": {"comparison": "delta_gte_min_delta", "min_delta": 0.5},
+  "validity_rules": {"require_complete_coverage": true},
+  "dependency_refs": {
+    "gate0_terminal_sha": null,
+    "gate0_dependency_state": "EXACT_GATE0_TERMINAL_EVIDENCE_SHA_NOT_YET_AVAILABLE",
+    "spec_sha": "d39fad8412b904d7d79cad8e15688bd4b348991f"
+  },
+  "policy_eligibility": {"arm-a": "pol-syn-allow", "arm-b": "pol-syn-allow"},
+  "tie_rule": "(-score, candidate_id_utf8)",
+  "retry_policy": "NO_RETRY_SYNTHETIC",
+  "resource_budget": {"max_attempts": 1},
+  "owner_approval_ref": "OWNER_EXECUTION_APPROVAL_GATE1_SYNTHETIC_M2M3"
+}

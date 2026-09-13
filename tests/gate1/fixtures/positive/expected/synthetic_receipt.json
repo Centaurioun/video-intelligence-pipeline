@@ -1,0 +1,15 @@
+{
+  "spec_sha": "d39fad8412b904d7d79cad8e15688bd4b348991f",
+  "execution_authority_sha": "b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4",
+  "canonical_contract_blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+  "execution_mode": "SYNTHETIC",
+  "real_benchmark_executed": false,
+  "provider_calls": 0,
+  "network_egress_bytes": 0,
+  "protected_media_used": false,
+  "model_download_or_change": false,
+  "winner_observed": false,
+  "real_model_provider_claims": "NOT_OBSERVED",
+  "gate0_terminal_sha": null,
+  "gate_promotion": false
+}

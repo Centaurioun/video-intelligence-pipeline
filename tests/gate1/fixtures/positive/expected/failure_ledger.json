@@ -1,0 +1,10 @@
+{
+  "record_id": "failure-1",
+  "run_id": null,
+  "comparison_id": "cmp-synthetic-001",
+  "event_type": "NONE",
+  "attempt_id": "attempt-1",
+  "affected_refs": [],
+  "reason": "NO_FAILURE_RECORDED",
+  "occurred_at": "SYNTHETIC_FIXED"
+}

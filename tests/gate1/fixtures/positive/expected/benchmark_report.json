@@ -1,0 +1,11 @@
+{
+  "comparison_id": "cmp-synthetic-001",
+  "validity": "VALID",
+  "benchmark_status": "PASS",
+  "primary_metric_id": "query_macro_hit_at_1",
+  "primary_value": 0.5,
+  "arm_values": {"arm-a": 0.5, "arm-b": 1.0},
+  "coverage": {"arm-a": 4, "arm-b": 4},
+  "failure_class": null,
+  "conclusion": "CHANGED_ARM_MERITS_BROADER_STUDY"
+}

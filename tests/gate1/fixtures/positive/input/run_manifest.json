@@ -1,0 +1,24 @@
+{
+  "schema_version": "gate1.run.v1",
+  "run_id": "syn-0000000000000000",
+  "comparison_id": "cmp-synthetic-001",
+  "execution_mode": "SYNTHETIC",
+  "spec_sha": "d39fad8412b904d7d79cad8e15688bd4b348991f",
+  "execution_authority_sha": "b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4",
+  "canonical_contract_blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+  "source_partitions": {
+    "development": ["syn-src-dev"],
+    "evaluation": ["syn-src-eval"]
+  },
+  "ranking_input_artifacts": [
+    "capability_descriptors.jsonl",
+    "comparison_contract.json",
+    "embedding_results.jsonl"
+  ],
+  "contract_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "descriptor_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "policy_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "frozen_protocol_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "synthetic_fault": "NONE",
+  "status": "PLANNED"
+}
