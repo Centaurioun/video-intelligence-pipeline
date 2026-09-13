@@ -1,0 +1,23 @@
+TASK 5 — BASE a3978de49cf73170717c08fb57579bd4e80b7048
+--- write failing test ---
+task 5 (tests): wrote 1 file(s)
+   + tests/gate2/unit/test_workload.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 5 (code): wrote 1 file(s)
+   + src/gate2/workload.py
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 9 tests in 0.001s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 47 tests in 0.003s
+
+OK

@@ -1,0 +1,23 @@
+TASK 14 — BASE 721a00d3a4f2ce5d9e240b2307bc92c97e2d94fa
+--- write failing test ---
+task 14 (tests): wrote 1 file(s)
+   + tests/gate2/integration/test_runner.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 14 (code): wrote 1 file(s)
+   + src/gate2/runner.py
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 14 tests in 0.016s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 156 tests in 0.022s
+
+OK

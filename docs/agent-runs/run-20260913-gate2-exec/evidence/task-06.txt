@@ -1,0 +1,23 @@
+TASK 6 — BASE 350b02ea356224c420731a4f8e8286a45ad64ea8
+--- write failing test ---
+task 6 (tests): wrote 1 file(s)
+   + tests/gate2/unit/test_model.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 6 (code): wrote 1 file(s)
+   + src/gate2/model.py
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 20 tests in 0.001s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 67 tests in 0.006s
+
+OK

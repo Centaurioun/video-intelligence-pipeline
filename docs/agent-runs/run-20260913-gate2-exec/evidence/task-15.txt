@@ -1,0 +1,23 @@
+TASK 15 — BASE 1615d2a3a2babc2ced49b96be917111febdfed53
+--- write failing test ---
+task 15 (tests): wrote 1 file(s)
+   + tests/gate2/unit/test_maturity.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 15 (code): wrote 1 file(s)
+   + src/gate2/maturity.py
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 10 tests in 0.000s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 166 tests in 0.023s
+
+OK

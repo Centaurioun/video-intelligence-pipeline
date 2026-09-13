@@ -1,0 +1,24 @@
+TASK 9 — BASE d4d34defe0087dbf4017d30c3386f79aa9a2988a
+--- write failing test ---
+task 9 (tests): wrote 1 file(s)
+   + tests/gate2/unit/test_measure.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 9 (code): wrote 2 file(s)
+   + src/gate2/measure.py
+   + schemas/gate2/measurement.json
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 12 tests in 0.000s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 104 tests in 0.004s
+
+OK

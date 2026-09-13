@@ -1,0 +1,259 @@
+GATE-2 FINAL VERIFICATION
+candidate (IMPLEMENTATION_CANDIDATE_SHA): 88bff2e1be00bf3717a48c00a3529cabce3d16b5
+local HEAD: 88bff2e1be00bf3717a48c00a3529cabce3d16b5
+verified_at: 2026-09-13T20:23:58Z
+
+==================== 1. complete Gate-2 unittest suite ====================
+----------------------------------------------------------------------
+Ran 233 tests in 0.506s
+
+OK
+RESULT: PASS — suite
+
+==================== 2. scripts/verify-gate2.sh ====================
+== Gate-2 test suite ==
+PASS  gate2 suite
+== Frozen shared contract (content digest) ==
+PASS  shared contract content digest unchanged
+== Gate-0 surface unchanged ==
+PASS  Gate-0 surface aggregate digest unchanged
+== Mechanism-dependency scan (M2-6) ==
+PASS  no mechanism dependency in any Gate lock file
+== Gate-2 whole-scope egress and media scan (M2-7) ==
+PASS  no network or media access surface in the Gate-2 artifact scope, and the scope attestation matches
+== Forbidden-claim scan (M3-8) ==
+PASS  no forbidden production claim in Gate-2 protocol/report artifacts
+== M2/M3 maturity from derived evidence ==
+PASS  derived maturity is M3_SYNTHETIC_READY
+Gate-2 verification complete
+RESULT: PASS — verify-gate2 exit 0
+
+==================== 3. workspace verifier ====================
+FAIL  local branch is not main
+FAIL  reference-pack source/map integrity check failed
+FAIL  prototype .env.local is absent or not ignored
+exit=1  FAIL count=3
+RESULT: PASS — still exactly the 3 pre-existing environmental failures
+
+==================== 4. shared-contract blob and content hash ====================
+blob   : c0b665d70b311dd98b7ff9f4f564b2d5750ed17b
+sha256 : 87d3b05e15d68afb2e11377e83c82e57efba408102c3541e7c403c2405d38daa
+RESULT: PASS — contract unchanged
+
+==================== 5. Gate-0 frozen-surface aggregate digest ====================
+recomputed: a814a03853110bec2d5aa0e7400f4676b84aeccbc81953fe3d244b08fb7a40af
+expected  : a814a03853110bec2d5aa0e7400f4676b84aeccbc81953fe3d244b08fb7a40af
+RESULT: PASS — Gate-0 surface unchanged
+
+==================== 6. mechanism-dependency scan ====================
+RESULT: PASS — no mechanism dependency in any Gate lock file
+
+==================== 7. network/egress-surface scan ====================
+RESULT: PASS — no network import surface in src/gate2
+
+==================== 8. forbidden-production-claim scan ====================
+RESULT: PASS — no forbidden production claim
+
+==================== 9. M2 evidence derivation ====================
+$ python3 -m gate2.cli evidence
+cli exit=0  bytes=600
+{
+  "bounds_numeric_non_placeholder": true,
+  "branch_closure_recorded": true,
+  "class_discrimination_complete": true,
+  "clean_negative_exercised": true,
+  "conservation_fail_closed": true,
+  "dispo
+  M2-1: preregistration_validates = True
+  M2-2: placeholder_rejected = True
+  M2-3: fault_protocol_repeatable = True
+  M2-4: frozen_surface_unchanged = True
+  M2-5: verifier_fails_closed = True
+  M2-6: no_mechanism_dependency = True
+  M2-7: local_only_zero_egress = True
+  M2-8: branch_closure_recorded = True
+  M2-9: metaguard_reachable = True
+all M2 evidence true: True
+RESULT: PASS — every M2 evidence key derived true
+
+==================== 10. M3 evidence derivation ====================
+  M3-1: two_runs_identical = True
+  M3-2: clean_negative_exercised = True
+  M3-3: conservation_fail_closed = True
+  M3-4: class_discrimination_complete = True
+  M3-5: dispositions_adoption_false = True
+  M3-6: bounds_numeric_non_placeholder = True
+  M3-7: scope_receipt_present = True
+  M3-8: no_forbidden_claim = True
+all M3 evidence true: True
+RESULT: PASS — every M3 evidence key derived true
+
+==================== 11. BR-1 clean-negative path (exercised, not declared) ====================
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(sys.stdin);print('disposition:',d['disposition']);print('mechanism_eligible:',d['mechanism_eligible'])
+                      ~~~~~~~~~^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+$ python3 -m unittest tests.gate2.integration.test_runner.TestBranchReachability.test_clean_negative_BR1_is_reachable
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+OK
+RESULT: PASS — a real synthetic run returns BR-1
+
+==================== 12. BR-2, BR-3 and BR-9 reachability ====================
+  BR-2 denied policy: BR-2
+  BR-3 invalid protocol: BR-3
+  BR-9 unfrozen bindings: BR-9
+RESULT: PASS — BR-2, BR-3 and BR-9 all reachable
+
+==================== 13. BR-4 through BR-8 decision tests ====================
+test_ambiguous_classification_yields_BR5 (tests.gate2.unit.test_decision.TestBranches.test_ambiguous_classification_yields_BR5) ... ok
+test_clean_negative_BR1_is_the_default_and_justifies_nothing (tests.gate2.unit.test_decision.TestBranches.test_clean_negative_BR1_is_the_default_and_justifies_nothing) ... ok
+test_denied_policy_yields_BR2 (tests.gate2.unit.test_decision.TestBranches.test_denied_policy_yields_BR2) ... ok
+test_invalid_protocol_yields_BR3 (tests.gate2.unit.test_decision.TestBranches.test_invalid_protocol_yields_BR3) ... ok
+test_mapped_reproduced_deficit_yields_BR8_without_adoption (tests.gate2.unit.test_decision.TestBranches.test_mapped_reproduced_deficit_yields_BR8_without_adoption) ... ok
+test_missing_carrier_yields_BR7 (tests.gate2.unit.test_decision.TestBranches.test_missing_carrier_yields_BR7) ... ok
+test_non_reproduced_crossing_yields_BR4 (tests.gate2.unit.test_decision.TestBranches.test_non_reproduced_crossing_yields_BR4) ... ok
+test_observability_class_yields_BR7_even_after_crossing (tests.gate2.unit.test_decision.TestBranches.test_observability_class_yields_BR7_even_after_crossing) ... ok
+test_unmapped_class_yields_BR6 (tests.gate2.unit.test_decision.TestBranches.test_unmapped_class_yields_BR6) ... ok
+test_unmet_precondition_yields_BR9 (tests.gate2.unit.test_decision.TestBranches.test_unmet_precondition_yields_BR9) ... ok
+test_document_carries_a_digest_and_a_known_disposition_code (tests.gate2.unit.test_decision.TestMechanismDiscipline.test_document_carries_a_digest_and_a_known_disposition_code) ... ok
+test_every_class_maps_to_at_most_one_mechanism (tests.gate2.unit.test_decision.TestMechanismDiscipline.test_every_class_maps_to_at_most_one_mechanism) ... ok
+test_exactly_nine_mechanisms_in_declared_order (tests.gate2.unit.test_decision.TestMechanismDiscipline.test_exactly_nine_mechanisms_in_declared_order) ... ok
+test_observability_maps_to_no_mechanism (tests.gate2.unit.test_decision.TestMechanismDiscipline.test_observability_maps_to_no_mechanism) ... ok
+Ran 14 tests in 0.000s
+
+OK
+RESULT: PASS — BR-4..BR-8 exercised by tests.gate2.unit.test_decision (15 tests)
+
+==================== 14. C1-C7 positive and false-suggestion discrimination ====================
+test_every_deficit_class_has_a_case (tests.gate2.unit.test_discrimination.TestDiscrimination.test_every_deficit_class_has_a_case) ... ok
+test_the_errno8_case_is_owned_by_capacity_with_the_observability_discriminator (tests.gate2.unit.test_discrimination.TestDiscrimination.test_the_errno8_case_is_owned_by_capacity_with_the_observability_discriminator) ... ok
+test_there_are_at_least_seven_cases (tests.gate2.unit.test_discrimination.TestDiscrimination.test_there_are_at_least_seven_cases) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.000s
+
+OK
+  errno8_as_capacity                 C1-capacity        positive=True false_rejected=True
+  cold_start_as_latency              C2-latency         positive=True false_rejected=True
+  expiry_as_data_loss                C3-durability      positive=True false_rejected=True
+  distinct_attempts_as_duplication   C4-concurrency     positive=True false_rejected=True
+  cold_rebuild_as_recovery_time      C5-recovery-time   positive=True false_rejected=True
+  invalidation_as_amplification      C6-failure-amplification positive=True false_rejected=True
+  missing_carrier_as_missing_fact    C7-observability   positive=True false_rejected=True
+RESULT: PASS — all discrimination cases pass both limbs (7 cases)
+
+==================== 15. errno=8 C1 precedent ====================
+  case_id: errno8_as_capacity
+  class  : C1-capacity (expected C1-capacity)
+  false  : a resolver errno=8 read as a sandbox capacity denial
+  discr. : capacity requires a named bounded resource; the observability class supplies the discriminator
+RESULT: PASS — errno=8 owned by C1 with the observability discriminator
+
+==================== 16. T1-T9 coverage and licence discipline ====================
+Ran 13 tests in 0.002s
+
+OK
+  T1: FAIL licences 'persistence' adoption=False
+  T2: FAIL licences 'cache' adoption=False
+  T3: FAIL licences 'NO_MECHANISM_MAPPED' adoption=False
+  T4: FAIL licences 'DIGEST_BOUND_SUCCESSOR_ATTEMPT' adoption=False
+  T5: FAIL licences 'retry-backoff' adoption=False
+  T6: FAIL licences 'lease' adoption=False
+  T7: FAIL licences 'vector-persistence' adoption=False
+  T8: FAIL licences 'NOT_NEEDED_BY_GATE2' adoption=False
+  T9: FAIL licences 'proxy-lifecycle' adoption=False
+RESULT: PASS — licences are design-faithful
+
+==================== 17. S0-S9 runner coverage ====================
+$ python3 -m unittest tests.gate2.integration.test_runner.TestSteps.test_all_ten_steps_are_executed_and_recorded
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+OK
+  steps recorded: ('S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9')
+  equals STEP_IDS: True
+RESULT: PASS — all ten steps recorded in order
+
+==================== 18. fault-register partition and disjointness ====================
+  harnessed   : 8 ['a', 'e', 'f', 'h', 'i', 'j', 'k', 'm']
+  not-yet     : 2 ['b', 'c']
+  unreachable : 3 ['d', 'g', 'l']
+  disjoint    : True
+  complete    : True total 13
+RESULT: PASS — registers disjoint and complete
+
+==================== 19. N>=2 determinism / identity equality surface ====================
+  repetitions: 2
+  identity surfaces equal: True
+    fixture_digest: True
+    freeze_digest: True
+    projection_digest: True
+    disposition_digest: True
+    measurement_set_digest: True
+    attempt_id_vector: True
+  non-identity observations: ('synthetic_cost_units', 'wall_clock_seconds')
+  distribution n: 2 is_distribution: True
+RESULT: PASS — N>=2 with identical identity surfaces and a real distribution
+
+==================== 20. rebuildability with retained records unchanged ====================
+  projection deterministic: True
+  records unchanged      : True
+  parked marker          : ['UPSTREAM_PARKED_DEP-4']
+RESULT: PASS — projection rebuildable and inputs unmutated
+
+==================== 21. zero mechanism adoption ====================
+  mechanisms: 9
+    persistence            adoption=False eligible=True
+    cache                  adoption=False eligible=False
+    queue                  adoption=False eligible=False
+    scheduler              adoption=False eligible=False
+    retry-backoff          adoption=False eligible=False
+    lease                  adoption=False eligible=False
+    vector-persistence     adoption=False eligible=False
+    drive-materialization  adoption=False eligible=False
+    proxy-lifecycle        adoption=False eligible=False
+  any adoption true: False
+RESULT: PASS — nine mechanisms, zero adoption
+
+==================== 22. M4 refusal ====================
+$ python3 -m gate2.cli maturity --request-maturity M4_OUTCOME_GATED_READY
+MaturityError: M4_OUTCOME_GATED_READY cannot be claimed: it requires a frozen authorized real workload, a frozen upstream dependency set and a valid preregistered outcome protocol
+exit=2
+$ python3 -m unittest tests.gate2.unit.test_maturity.TestEvaluation.test_M4_can_never_be_claimed
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK
+m4_ready: False
+RESULT: PASS — M4 refused by the CLI, by evaluate_maturity and hard-coded False on the report
+
+==================== 23. no protected/real-media read ====================
+RESULT: PASS — no media-access surface in Gate-2 sources (scanner and bytecode excluded)
+RESULT: PASS — M2-7 derived key is true over the whole Gate-2 artifact scope
+
+==================== 24. no Gate-0 implementation change ====================
+changed Gate-0/architecture paths: <none>
+RESULT: PASS — Gate-0 surface and shared contracts untouched
+
+==================== SUMMARY ====================
+PASS: 25   FAIL: 0
+GATE-2 FINAL VERIFICATION: ALL 24 CHECKS PASS

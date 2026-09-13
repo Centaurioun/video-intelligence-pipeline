@@ -1,0 +1,23 @@
+TASK 13 — BASE 4139eeb7feea130175ef2c6c7fa9942c000f4981
+--- write failing test ---
+task 13 (tests): wrote 1 file(s)
+   + tests/gate2/unit/test_experiments.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 13 (code): wrote 1 file(s)
+   + src/gate2/experiments.py
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 13 tests in 0.001s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 142 tests in 0.007s
+
+OK

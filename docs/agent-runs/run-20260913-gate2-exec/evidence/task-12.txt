@@ -1,0 +1,23 @@
+TASK 12 — BASE d2cf58d08773743ea1f04a39a6629fb6292a6ede
+--- write failing test ---
+task 12 (tests): wrote 1 file(s)
+   + tests/gate2/unit/test_metaguard.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 12 (code): wrote 1 file(s)
+   + src/gate2/metaguard.py
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 6 tests in 0.000s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 129 tests in 0.005s
+
+OK

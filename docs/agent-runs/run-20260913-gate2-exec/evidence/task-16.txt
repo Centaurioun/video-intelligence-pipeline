@@ -1,0 +1,32 @@
+TASK 16 — BASE ce422fb5c967bd26e71ec13bf23f996e5108c33d
+--- write failing test ---
+task 16 (tests): wrote 1 file(s)
+   + tests/gate2/integration/test_evidence_and_cli.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 16 (code): wrote 7 file(s)
+   + src/gate2/verify.py
+   + src/gate2/evidence.py
+   + src/gate2/cli.py
+   + scripts/verify-gate2.sh
+   + docs/gates/gate2/receipts/scope-receipt.md
+   + docs/gates/gate2/receipts/m2-scaffolded-receipt.md
+   + docs/gates/gate2/receipts/m3-synthetic-ready-receipt.md
+--- controller rulings applied (see ledger section 9) ---
+   R1 applied: M2-8 evidence now covers the fault register and the 9 closure conditions
+   R2 applied: removed unused FIXTURES constant from the Task 16 test
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 16 tests in 0.540s
+
+OK
+--- broader regression (full suite) ---
+----------------------------------------------------------------------
+Ran 182 tests in 0.510s
+
+OK

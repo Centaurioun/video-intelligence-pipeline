@@ -1,0 +1,23 @@
+TASK 8 — BASE 88cc5670d8fa44dfdaab34b00795c254f6c3b83c
+--- write failing test ---
+task 8 (tests): wrote 1 file(s)
+   + tests/gate2/integration/test_fault_coverage.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 8 (code): wrote 1 file(s)
+   + src/gate2/branch_closure.py
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 6 tests in 0.000s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 92 tests in 0.004s
+
+OK

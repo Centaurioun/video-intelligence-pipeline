@@ -1,0 +1,32 @@
+TASK 4 — protocol fixtures — BASE 4663a3b0b988272283f884283698f2dc05cd432c
+--- STEP 1: write failing test ---
+task 4 (tests): wrote 1 file(s)
+   + tests/gate2/integration/test_protocol_fixtures.py
+--- STEP 2: RED ---
+AssertionError: False is not true : valid.json
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.002s
+
+FAILED (failures=1, errors=6)
+RED exit: 1
+--- STEP 3: minimal implementation ---
+task 4 (code): wrote 6 file(s)
+   + tests/gate2/fixtures/protocol/valid.json
+   + tests/gate2/fixtures/protocol/missing_digest.json
+   + tests/gate2/fixtures/protocol/placeholder.json
+   + tests/gate2/fixtures/protocol/stale_contract.json
+   + tests/gate2/fixtures/protocol/mechanism_preselect.json
+   + tests/gate2/fixtures/protocol/child_network.json
+--- STEP 4: GREEN ---
+----------------------------------------------------------------------
+Ran 8 tests in 0.001s
+
+OK
+GREEN exit: 0
+--- STEP 5: broader regression ---
+----------------------------------------------------------------------
+Ran 38 tests in 0.002s
+
+OK
+REGRESSION exit: 0

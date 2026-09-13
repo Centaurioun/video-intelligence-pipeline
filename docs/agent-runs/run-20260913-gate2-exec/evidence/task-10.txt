@@ -1,0 +1,24 @@
+TASK 10 — BASE 07ff21ea2fa4a16d00fc6a0baf9be855b8b8e5a0
+--- write failing test ---
+task 10 (tests): wrote 1 file(s)
+   + tests/gate2/unit/test_decision.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 10 (code): wrote 2 file(s)
+   + src/gate2/decision.py
+   + schemas/gate2/disposition.json
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 14 tests in 0.000s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 118 tests in 0.005s
+
+OK

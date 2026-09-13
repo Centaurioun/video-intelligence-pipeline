@@ -1,0 +1,23 @@
+TASK 7 — BASE 1bf5e5eb811899cf370872d830c79707cab28f41
+--- write failing test ---
+task 7 (tests): wrote 1 file(s)
+   + tests/gate2/unit/test_faults.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 7 (code): wrote 1 file(s)
+   + src/gate2/faults.py
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 19 tests in 0.000s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 86 tests in 0.004s
+
+OK

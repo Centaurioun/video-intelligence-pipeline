@@ -1,0 +1,23 @@
+TASK 11 — BASE 4414466d34c5256cf084308e5ba41ca0f745b9ee
+--- write failing test ---
+task 11 (tests): wrote 1 file(s)
+   + tests/gate2/unit/test_discrimination.py
+--- RED ---
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+--- minimal implementation ---
+task 11 (code): wrote 1 file(s)
+   + src/gate2/discrimination.py
+--- GREEN ---
+----------------------------------------------------------------------
+Ran 5 tests in 0.000s
+
+OK
+--- broader regression ---
+----------------------------------------------------------------------
+Ran 123 tests in 0.005s
+
+OK
