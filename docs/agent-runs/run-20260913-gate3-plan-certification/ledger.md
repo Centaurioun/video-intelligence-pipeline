@@ -53,6 +53,13 @@ controller re-derivation of every load-bearing finding, so no single lane's judg
 
 **No lane stalled.** Unlike the earlier session pattern, all three returned substantive terminal results.
 
+**Verbatim lane memos** (repository protocol, `AGENTS.md` item 24) — each lane's report is persisted
+unabridged, so every residual finding in §3 can be traced to its primary source:
+
+- `lanes/lane-a-findings-closure.md` — lane A, `58a23966-cb40-4126-86f8-48e43313c98a`
+- `lanes/lane-b-executability-ordering.md` — lane B, `040c1f9a-5d93-4e00-bd27-8a5e3181eeba`
+- `lanes/lane-c-contract-fidelity.md` — lane C, `cf324847-5b45-4453-832d-6163ad35a6bb`
+
 ---
 
 ## 3. Controller adjudication of the union
