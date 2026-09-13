@@ -17,16 +17,26 @@ Three separation rules are asserted here:
   never trusted for ``observed_stage``/``candidate_count``/``failure_code``: it
   must retain raw ``records`` and the stage is recomputed from them (spec S1,
   Task 6 review Finding 2).
+
+N-row coverage in this file:
+
+* **N2** -> ``test_closure_with_a_capture_that_admits_no_stage_is_not_observed``
+* **N3**/**N4**/**N5** -> ``test_c12_incomplete_attribution_envelope_is_not_eligible``
+  (``A3_A6_multiple_candidates`` uses two same-PID, different-operation records)
+* **N20** -> ``test_incomplete_entitlement_inventory_is_not_observed``
+* **N21** -> ``test_closure_without_captures_is_not_observed``
+* **N24** -> ``test_n24_c13_is_never_private_profile_introspection``
+
+The full N1-N24 coverage map lives in
+``test_macos_stage_b_v2_repeatability.py``.
+
+The shared row / raw-record / capture / OS-capture factories live in
+``tests/gate0/conftest.py`` (Task 8); the local helpers below delegate to them.
 """
 from __future__ import annotations
 
 import pytest
 
-from gate0.feasibility.macos_stage_b_os_evidence import (
-    CaptureWindow,
-    OsEvidenceCapture,
-    RawOsRecord,
-)
 from gate0.feasibility.macos_stage_b_verdict import (
     derive_c12_eligibility,
     derive_network_authorization_closure,
@@ -45,35 +55,31 @@ TRANSPORT_TARGET = "remote:203.0.113.9:443"
 
 
 # ---------------------------------------------------------------------------
-# Local helpers (Task 8 introduces the shared conftest fixtures).
+# Shared fixture factories (Task 8 migration).
+#
+# The local row / raw-record / capture / OS-capture builders now delegate to
+# tests/gate0/conftest.py instead of duplicating the record shape.  The
+# receipt-level helpers below remain local because they are minimal C13 inputs,
+# not full v2 envelopes.
 # ---------------------------------------------------------------------------
 
-def generic_row(key: str) -> dict:
-    """Producer-authored generic row: PRIMITIVES ONLY. No boundary/outcome."""
-    return {"probe_execution_id": f"run-1:{key}", "attempted": True,
-            "os_permission_denied": True, "errno_observed": 1,
-            "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0}
+import conftest as _shared
 
-
-def hostname_row() -> dict:
-    return {
-        "probe_execution_id": EXECUTION_ID, "attempted": True,
-        "os_permission_denied": False, "errno_observed": 8,
-        "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
-        "denied_stage": "RESOLVER_SUPPORT",
-        "process_identity": CHILD_PID,
-        "attribution_window": {"started_monotonic_ns": 1, "finished_monotonic_ns": 2,
-                               "started_at": WINDOW_START, "finished_at": WINDOW_END,
-                               "boot_id": "BOOT-1"},
-        "os_evidence_ref": "evidence/hostname.ndjson",
-    }
+generic_row = _shared.make_generic_row
+hostname_row = _shared.make_hostname_row
+raw_record = _shared.make_raw_record
+complete_capture = _shared.make_capture
+declared_stage_capture = _shared.make_declared_stage_capture
+os_capture = _shared.make_os_capture
 
 
 def entitlement_receipt(*, network_client=False, exceptions=(), inventory_complete=True):
     """A minimal C13 input receipt.
 
     ``inventory_complete`` is an explicit DECLARED input: an absent or ``False``
-    value must never read as a complete inventory.
+    value must never read as a complete inventory.  The ``signing`` attestation
+    is present because §7.1 item 1 makes a valid signed App Sandbox identity a
+    required closure input; absence is ``NOT_OBSERVED``, not a passing closure.
     """
     ents = {"app_sandbox": True, "network_client": network_client,
             "network_server": False, "inherit": False,
@@ -83,74 +89,14 @@ def entitlement_receipt(*, network_client=False, exceptions=(), inventory_comple
     probes[HOSTNAME] = hostname_row()
     return {"entitlements": ents,
             "bundle": {"app_sandbox": True},
+            "signing": dict(_shared.SIGNING),
             "network": {"probes": probes},
             "environment_sanitation_state": "SATISFIED"}
-
-
-def raw_record(*, record_id: str = "r1", target: str = RESOLVER_TARGET,
-               child_pid: int = CHILD_PID,
-               timestamp: str = "2026-09-13T12:00:00.500000+00:00") -> dict:
-    """A retained raw macOS unified-log record in serialized form."""
-    return {
-        "record_id": record_id, "timestamp": timestamp, "sender": "kernel",
-        "subsystem": "com.apple.sandbox.reporting", "category": "violation",
-        "event_message": (f"Sandbox: Python({child_pid}) deny(1) "
-                          f"network-outbound {target}"),
-        "verbatim_line": "verbatim",
-    }
-
-
-def complete_capture(*, query_status: str = "COMPLETE", loss_reported: bool = False,
-                     probe_execution_id: str = EXECUTION_ID,
-                     records: list | None = None,
-                     child_pid: int = CHILD_PID) -> dict:
-    """A serialized capture that carries RAW records.
-
-    ``observed_stage``/``candidate_count``/``failure_code`` are deliberately
-    absent: the verifier recomputes the stage from ``records`` (spec S1).  A
-    mapping that declares a stage instead of retaining records is not a
-    capture at all (review Finding 2).
-    """
-    return {
-        "query_status": query_status, "loss_reported": loss_reported,
-        "probe_execution_id": probe_execution_id, "child_pid": child_pid,
-        "window": {"started_at": WINDOW_START, "finished_at": WINDOW_END,
-                   "started_monotonic_ns": 1, "finished_monotonic_ns": 2_000_000_000,
-                   "boot_id": "BOOT-1"},
-        "records": ([raw_record(child_pid=child_pid)] if records is None
-                    else list(records)),
-    }
-
-
-def declared_stage_capture(*, observed_stage: str = "RESOLVER_SUPPORT",
-                           candidate_count: int = 1, failure_code=None) -> dict:
-    """A mapping that declares its own derived values and retains no records."""
-    return {"query_status": "COMPLETE", "loss_reported": False,
-            "observed_stage": observed_stage, "candidate_count": candidate_count,
-            "failure_code": failure_code, "probe_execution_id": EXECUTION_ID}
 
 
 def admissible_captures() -> dict:
     """A fresh capture mapping whose records select one resolver candidate."""
     return {HOSTNAME: complete_capture()}
-
-
-def os_capture(*, query_status="COMPLETE", loss_reported=False,
-               target=RESOLVER_TARGET, child_pid=CHILD_PID) -> OsEvidenceCapture:
-    """A real ``OsEvidenceCapture`` whose records select one resolver candidate."""
-    window = CaptureWindow(WINDOW_START, WINDOW_END, 1, 2_000_000_000, "BOOT-1")
-    record = RawOsRecord(
-        "r1", "2026-09-13T12:00:00.500000+00:00", "kernel",
-        "com.apple.sandbox.reporting", "violation",
-        f"Sandbox: Python({child_pid}) deny(1) network-outbound {target}", "verbatim",
-    )
-    return OsEvidenceCapture(
-        schema_version="stage-b-os-evidence.v1", probe_execution_id=EXECUTION_ID,
-        child_pid=child_pid, window=window, predicate="predicate",
-        command=("/usr/bin/log",), records=(record,), loss_reported=loss_reported,
-        query_status=query_status, capture_digest="a" * 64, normalized_digest="b" * 64,
-        evidence_path="evidence/hostname.ndjson",
-    )
 
 
 def eligible_c12(**receipt_overrides) -> dict:
@@ -545,9 +491,15 @@ def test_c12_eligible_from_a_records_bearing_mapping_capture():
 
 
 def test_a_records_only_mapping_is_anchored_by_the_bound_hostname_row():
-    """The mapping need only retain records; A1/A2 come from the bound row."""
+    """The mapping need only retain records; A1/A2 come from the bound row.
+
+    The mapping is still a *serialized capture*, so it carries the two integrity
+    digests the verifier recomputes; without them the record set is unverifiable
+    rather than anchored by the row.
+    """
     capture = {"query_status": "COMPLETE", "loss_reported": False,
                "probe_execution_id": EXECUTION_ID, "records": [raw_record()]}
+    _shared.seal_capture(capture)
     result = derive_c12_eligibility(entitlement_receipt(), captures={HOSTNAME: capture},
                                     target_safety_state="VALIDATED")
     assert result["c12_pass_eligible"] is True
@@ -645,7 +597,42 @@ def test_c12_incomplete_attribution_envelope_is_not_eligible(mutate, expected_co
     receipt = entitlement_receipt()
     capture = complete_capture()
     mutate(receipt, capture)
+    # A mutated record set must be resealed: the verifier recomputes both
+    # integrity digests, so a stale digest makes the capture inadmissible rather
+    # than letting the mutation prove the attribution property under test.
+    _shared.seal_capture(capture)
     result = derive_c12_eligibility(receipt, captures={HOSTNAME: capture},
                                     target_safety_state="VALIDATED")
     assert result["c12_pass_eligible"] is False
     assert result["failure_code"] == expected_code
+
+
+# ---------------------------------------------------------------------------
+# N24: C13 is a derived composite, never a private/effective sandbox-profile
+# measurement (spec §7.1 / U15 / Rule D5).
+# ---------------------------------------------------------------------------
+
+def test_n24_c13_is_never_private_profile_introspection():
+    import inspect
+
+    import gate0.feasibility.macos_stage_b_verdict as verdict
+
+    # The interface documents the refusal explicitly: no private SBPL profile
+    # introspection backs the composite.
+    doc = " ".join(inspect.getdoc(verdict.derive_network_authorization_closure).split())
+    assert "never reads, infers, or claims private SBPL profile introspection" in doc
+
+    # The entitlement-model premise is a cited DECLARED external platform
+    # authority constant, not a runtime measurement.
+    premise = verdict.APPLE_ENTITLEMENT_MODEL_PREMISE
+    assert premise.authority
+    assert premise.citation
+    assert premise.documented_boolean_toggle_fields == ("network_client", "network_server")
+
+    # The derived closure is a closed composite over those declared and
+    # observed inputs only.
+    assert derive_network_authorization_closure(
+        entitlement_receipt(), captures=admissible_captures()) == "SATISFIED"
+    assert derive_network_authorization_closure(entitlement_receipt()) == "NOT_OBSERVED"
+    assert derive_network_authorization_closure(
+        entitlement_receipt(network_client=True), captures=admissible_captures()) == "FAILED"

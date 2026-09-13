@@ -1,3 +1,16 @@
+"""Task 2/8 target-safety oracles (C15, rules T1-T10).
+
+N-row coverage in this file:
+
+* **N6** -> ``test_n6_application_rendered_literal_short_circuit_fails_closed``
+* **N7** -> ``test_any_not_observed_check_derives_not_observed``
+* **N8** -> ``test_n8_a_target_outside_the_reserved_class_fails_closed``
+* **N19** -> ``test_binding_mismatch_derives_stale``
+* **N23** -> ``test_missing_artifact_and_producer_claim_are_never_security_truth``
+
+The full N1-N24 coverage map lives in
+``test_macos_stage_b_v2_repeatability.py``.
+"""
 import pytest
 
 from gate0.feasibility.macos_stage_b_target_safety import (
@@ -132,3 +145,39 @@ def test_unknown_field_rejected():
     value["unexpected"] = 1
     with pytest.raises(ValueError, match="UNKNOWN_FIELD"):
         validate_target_safety_artifact(value)
+
+
+# ---------------------------------------------------------------------------
+# N6: an application-rendered / environment-substituted literal short-circuits
+# the pinned renderer-closure check (T8), so C15 fails closed.
+# ---------------------------------------------------------------------------
+
+def test_n6_application_rendered_literal_short_circuit_fails_closed():
+    value = make_artifact()
+    value["target_literal"] = "env.invalid"
+    value["artifact_digest"] = artifact_digest(value)
+    with pytest.raises(ValueError, match="TARGET_LITERAL_NOT_RENDERER_CLOSED"):
+        validate_target_safety_artifact(value)
+    assert derive(value) == "NOT_OBSERVED"
+
+
+# ---------------------------------------------------------------------------
+# N8: a target that could reach a real production service fails closed (T9).
+# ---------------------------------------------------------------------------
+
+def test_n8_a_target_outside_the_reserved_class_fails_closed():
+    value = make_artifact()
+    value["target_literal"] = "example.com"
+    value["artifact_digest"] = artifact_digest(value)
+    with pytest.raises(ValueError, match="TARGET_CLASS_NOT_PINNED"):
+        validate_target_safety_artifact(value)
+    assert derive(value) == "NOT_OBSERVED"
+
+
+def test_n8_a_provider_affiliated_target_fails_closed():
+    value = make_artifact()
+    value["target_literal"] = "api.openai.invalid"
+    value["artifact_digest"] = artifact_digest(value)
+    with pytest.raises(ValueError, match="PROVIDER_AFFILIATED_LITERAL"):
+        validate_target_safety_artifact(value)
+    assert derive(value) == "NOT_OBSERVED"

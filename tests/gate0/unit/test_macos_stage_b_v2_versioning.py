@@ -1,5 +1,11 @@
 import pytest
 
+# N-row coverage in this file: N16 ->
+# test_n16_v1_receipt_on_the_v2_decision_path_is_rejected_not_promoted.  The
+# full N1-N24 coverage map lives in test_macos_stage_b_v2_repeatability.py.
+
+import conftest as _shared
+
 from gate0.feasibility.macos_stage_b_contract import (
     STAGE_B_SCHEMA_VERSION_V1,
     STAGE_B_SCHEMA_VERSION_V2,
@@ -73,44 +79,47 @@ def test_prefixed_or_suffixed_version_strings_are_not_accepted_by_dispatch():
 
 
 # ---------------------------------------------------------------------------
+# N16: a v1 receipt reaching the v2 decision path without explicit version
+# handling is rejected, never silently promoted into v2 semantics.  The
+# subprocess half (v1 receipt -> verifier, v2 receipt -> v1 verifier) lives in
+# tests/gate0/integration/test_macos_stage_b_v2_cross_version.py.
+# ---------------------------------------------------------------------------
+
+def test_n16_v1_receipt_on_the_v2_decision_path_is_rejected_not_promoted():
+    from gate0.feasibility.macos_stage_b_verdict import derive_stage_b_v2_verdict
+
+    v1 = {"schema_version": STAGE_B_SCHEMA_VERSION_V1,
+          "backend_id": "macos_app_sandbox_v1"}
+    result = derive_stage_b_v2_verdict(v1, os_evidence_captures={},
+                                       target_safety_artifact=None,
+                                       now="2026-09-13T12:00:00+00:00")
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["failing_predicate"] == "schema_version"
+    assert result["failure_code"] == "INVALID_SCHEMA_VERSION"
+    # No v1 row is reinterpreted and no v2 field is synthesized onto it.
+    assert "denied_stage" not in v1
+    assert "observed_stage" not in v1
+
+
+# ---------------------------------------------------------------------------
 # Validator completeness: the v2 validator must be genuinely complete before any
 # v2 producer exists.  These oracles guard the fail-open holes found in review.
 # ---------------------------------------------------------------------------
 
 def _complete_v2_receipt() -> dict:
-    generic = {"probe_execution_id": "run-1:remote_tcp", "attempted": True,
-               "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
-               "os_permission_denied": True, "errno_observed": 1}
-    probes = {key: dict(generic, probe_execution_id=f"run-1:{key}")
-              for key in ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")}
-    probes["hostname_resolver_shaped"] = {
-        "probe_execution_id": "run-1:hostname_resolver_shaped", "attempted": True,
-        "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
-        "os_permission_denied": False, "errno_observed": 8,
-        "semantic_role": "HOSTNAME_RESOLVER_SHAPED_APPLICATION_PATH",
-        "intent_label": "stage-b-synthetic-resolver-probe.invalid",
-        "process_identity": 7001,
-        "attribution_window": {"started_at": "t0", "finished_at": "t1"},
-        "os_evidence_ref": "evidence/hostname.ndjson",
-        "denied_stage": "RESOLVER_SUPPORT",
-        "target_safety_validation_ref": "docs/gate0/target-safety/x.json",
-    }
-    return {
-        "schema_version": STAGE_B_SCHEMA_VERSION_V2, "status": "SUCCEEDED",
-        "backend_id": "macos_app_sandbox_v1", "run_id": "run-1",
-        "certified_stage_a_candidate_sha": "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428",
-        "scope": "SYNTHETIC_ONLY",
-        "worker_receipt": {"schema_version": WORKER_SCHEMA_VERSION_V2},
-        "bundle": {"app_sandbox": True},
-        "signing": {"signature_status": "VALID", "identity": "Apple Development: synthetic",
-                    "designated_requirement": "anchor apple generic"},
-        "entitlements": {"app_sandbox": True, "network_client": False,
-                         "network_server": False, "inherit": False},
-        "runtime_identity": {}, "model": {}, "ffmpeg": {},
-        "filesystem": {"allow": {}, "deny": {}}, "network": {"probes": probes},
-        "child_inheritance": {}, "lifecycle": {}, "repeatability": {},
-        "prohibited_actions": {},
-    }
+    """A minimal complete v2 envelope (Task 8: shared conftest factory).
+
+    The ``inventory_complete`` / ``temporary_exceptions`` extension fields,
+    ``environment_sanitation_state`` and ``run_config_digest`` are deliberately
+    absent here so the validator's tolerance of their absence stays covered;
+    the richer COMPLETE_PASS_CANDIDATE fixture carries them.
+    """
+    value = _shared.make_v2_receipt()
+    del value["entitlements"]["inventory_complete"]
+    del value["entitlements"]["temporary_exceptions"]
+    del value["environment_sanitation_state"]
+    del value["run_config_digest"]
+    return value
 
 
 def test_a_structurally_complete_v2_receipt_is_accepted():

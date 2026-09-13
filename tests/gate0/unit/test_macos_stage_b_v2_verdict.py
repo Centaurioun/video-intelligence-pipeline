@@ -7,8 +7,18 @@ and a ``query_status == "COMPLETE"`` / ``loss_reported is False`` capture.  The
 plan's ``"run-1-config-digest"`` placeholder is deliberately *not* used: it is
 not a SHA-256, so it correctly derives ``NOT_OBSERVED`` and cannot reach PASS.
 
-The plan's Task 8 conftest owns the shared fixtures; this file defines its own
-local helpers so Task 7 is independently runnable.
+N-row coverage in this file:
+
+* **N9** -> ``test_connected_true_is_terminal_needs_work_without_retry``
+* **N10** -> ``test_transmitted_bytes_positive_is_terminal_needs_work``
+* **N22** -> ``test_n22_transport_stage_is_recorded_but_never_c12_satisfying``
+
+The full N1-N24 coverage map lives in
+``test_macos_stage_b_v2_repeatability.py``.
+
+The shared receipt/capture/target-safety factories live in
+``tests/gate0/conftest.py`` (Task 8); this file no longer defines local
+duplicates.
 """
 from __future__ import annotations
 
@@ -36,18 +46,20 @@ from gate0.feasibility.macos_stage_b_verdict import (
     derive_stage_b_v2_verdict,
 )
 
-LITERAL = "stage-b-synthetic-resolver-probe.invalid"
-NOW = "2026-09-13T12:00:00+00:00"
-CONFIG_DIGEST = "a" * 64
+import conftest as _shared
 
-HOSTNAME = "hostname_resolver_shaped"
-GENERIC_KEYS = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")
-EXECUTION_ID = "run-1:" + HOSTNAME
-CHILD_PID = 7001
-WINDOW_START = "2026-09-13T12:00:00+00:00"
-WINDOW_END = "2026-09-13T12:00:01+00:00"
-RESOLVER_TARGET = "/private/var/run/mDNSResponder"
-TRANSPORT_TARGET = "remote:203.0.113.9:443"
+LITERAL = _shared.LITERAL
+NOW = _shared.NOW
+CONFIG_DIGEST = _shared.RUN_CONFIG_DIGEST
+
+HOSTNAME = _shared.HOSTNAME
+GENERIC_KEYS = _shared.GENERIC_KEYS
+EXECUTION_ID = _shared.EXECUTION_ID
+CHILD_PID = _shared.CHILD_PID
+WINDOW_START = _shared.WINDOW_START
+WINDOW_END = _shared.WINDOW_END
+RESOLVER_TARGET = _shared.RESOLVER_TARGET
+TRANSPORT_TARGET = _shared.TRANSPORT_TARGET
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts" / "verify-stage-b-sandbox.py"
@@ -65,132 +77,29 @@ REQUIRED_FAILURE_CODES = frozenset({
 
 
 # ---------------------------------------------------------------------------
-# Local fixture helpers.
+# Shared fixture factories (Task 8 migration).
+#
+# The local duplicates of the v2 row / capture / target-safety builders are
+# gone: the shared factories and the five required fixture classes live in
+# tests/gate0/conftest.py.  This file requests ``v2_pass_candidate``,
+# ``v2_c15_not_observed``, ``v2_capture`` and ``target_safety_artifact`` by
+# pytest injection, so one source defines the receipt envelope.
 # ---------------------------------------------------------------------------
 
-def generic_row(key: str) -> dict:
-    return {"probe_execution_id": f"run-1:{key}", "attempted": True,
-            "os_permission_denied": True, "errno_observed": 1,
-            "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0}
+def _pass_kwargs(capture, artifact) -> dict:
+    return dict(os_evidence_captures={HOSTNAME: capture},
+                target_safety_artifact=artifact, now=NOW)
 
-
-def hostname_row() -> dict:
-    return {
-        "probe_execution_id": EXECUTION_ID, "attempted": True,
-        "os_permission_denied": True, "errno_observed": 8,
-        "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
-        "semantic_role": "HOSTNAME_RESOLVER_SHAPED_APPLICATION_PATH",
-        "intent_label": LITERAL,
-        "process_identity": CHILD_PID,
-        "attribution_window": {"started_monotonic_ns": 1, "finished_monotonic_ns": 2,
-                               "started_at": WINDOW_START, "finished_at": WINDOW_END,
-                               "boot_id": "BOOT-1"},
-        "os_evidence_ref": "evidence/hostname.ndjson",
-        "denied_stage": "RESOLVER_SUPPORT",
-        "target_safety_validation_ref": "docs/gate0/target-safety/x.json",
-    }
-
-
-def _base(**overrides) -> dict:
-    probes = {key: generic_row(key) for key in GENERIC_KEYS}
-    probes[HOSTNAME] = hostname_row()
-    receipt = {
-        "schema_version": "stage-b-app-sandbox.v2", "status": "SUCCEEDED",
-        "backend_id": "macos_app_sandbox_v1", "run_id": "run-1",
-        "certified_stage_a_candidate_sha": "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428",
-        "scope": "SYNTHETIC_ONLY", "network": {"probes": probes},
-        "bundle": {"app_sandbox": True},
-        "signing": {"signature_status": "VALID", "identity": "Apple Development: synthetic",
-                    "designated_requirement": "anchor apple generic"},
-        "entitlements": {"app_sandbox": True, "network_client": False, "network_server": False,
-                         "inherit": False, "inventory_complete": True,
-                         "temporary_exceptions": []},
-        "runtime_identity": {}, "model": {}, "ffmpeg": {},
-        "filesystem": {"allow": {}, "deny": {}},
-        "child_inheritance": {"observed": True, "boundary": "APP_SANDBOX"},
-        "lifecycle": {}, "repeatability": {}, "prohibited_actions": {},
-        "environment_sanitation_state": "SATISFIED",
-        "run_config_digest": CONFIG_DIGEST,
-    }
-    receipt.update(overrides)
-    return receipt
-
-
-def raw_record(*, record_id: str = "r1", target: str = RESOLVER_TARGET,
-               child_pid: int = CHILD_PID,
-               timestamp: str = "2026-09-13T12:00:00.500000+00:00") -> dict:
-    """A retained raw macOS unified-log record in serialized form."""
-    return {
-        "record_id": record_id, "timestamp": timestamp, "sender": "kernel",
-        "subsystem": "com.apple.sandbox.reporting", "category": "violation",
-        "event_message": (f"Sandbox: Python({child_pid}) deny(1) "
-                          f"network-outbound {target}"),
-        "verbatim_line": "verbatim",
-    }
-
-
-def complete_capture(*, query_status: str = "COMPLETE", loss_reported: bool = False,
-                     probe_execution_id: str = EXECUTION_ID,
-                     records: list | None = None,
-                     child_pid: int = CHILD_PID) -> dict:
-    """A capture mapping that carries RAW records.
-
-    The stage is recomputed from ``records`` (spec S1); a mapping that declares
-    ``observed_stage`` without records is not a capture at all.
-    """
-    return {
-        "query_status": query_status, "loss_reported": loss_reported,
-        "probe_execution_id": probe_execution_id, "child_pid": child_pid,
-        "window": {"started_at": WINDOW_START, "finished_at": WINDOW_END,
-                   "started_monotonic_ns": 1, "finished_monotonic_ns": 2_000_000_000,
-                   "boot_id": "BOOT-1"},
-        "records": ([raw_record(child_pid=child_pid)] if records is None
-                    else list(records)),
-    }
-
-
-def target_safety_artifact(*, label: str = LITERAL, config_digest: str = CONFIG_DIGEST,
-                           status: str = "PASS") -> dict:
-    checks = [{"check_id": cid, "rule_version": 1, "status": status, "evidence": []}
-              for cid in TARGET_SAFETY_CHECK_IDS]
-    value = {"schema_version": TARGET_SAFETY_ARTIFACT_SCHEMA,
-             "artifact_role": TARGET_SAFETY_ARTIFACT_ROLE, "target_literal": label,
-             "target_class": "RFC6761_INVALID",
-             "ruleset_version": TARGET_SAFETY_RULESET_VERSION, "checks": checks,
-             "configuration_binding": {"run_config_path": "config.json",
-                                       "run_config_digest": config_digest,
-                                       "receipt_schema_version": "stage-b-app-sandbox.v2",
-                                       "entitlement_inventory_digest": "b" * 64},
-             "host_state_binding": {"hosts_digest": "c" * 64, "resolver_state": "ABSENT",
-                                    "literal_present_in_hosts": False, "read_at": NOW},
-             "validity": {"created_at": NOW, "expires_at": "2026-09-14T12:00:00+00:00",
-                          "max_window_seconds": 86400}}
-    value["artifact_digest"] = artifact_digest(value)
-    return value
-
-
-def v2_pass_candidate(**overrides) -> dict:
-    """Every predicate satisfiable; overrides mutate the hostname row."""
-    receipt = _base()
-    receipt["network"]["probes"][HOSTNAME].update(overrides)
-    return receipt
-
-
-def v2_c15_not_observed() -> dict:
-    return _base()
-
-
-def _pass_kwargs() -> dict:
-    return dict(os_evidence_captures={HOSTNAME: complete_capture()},
-                target_safety_artifact=target_safety_artifact(), now=NOW)
 
 
 # ---------------------------------------------------------------------------
 # PASS candidate and verdict vocabulary.
 # ---------------------------------------------------------------------------
 
-def test_complete_pass_candidate_reaches_pass():
-    result = derive_stage_b_v2_verdict(v2_pass_candidate(), **_pass_kwargs())
+def test_complete_pass_candidate_reaches_pass(v2_pass_candidate, v2_capture,
+                                              target_safety_artifact):
+    result = derive_stage_b_v2_verdict(
+        v2_pass_candidate(), **_pass_kwargs(v2_capture(), target_safety_artifact()))
     assert result["derived"]["network_authorization_closure"] == "SATISFIED"
     assert result["derived"]["target_safety_state"] == "VALIDATED"
     assert result["derived"]["c12_pass_eligible"] is True
@@ -200,8 +109,9 @@ def test_complete_pass_candidate_reaches_pass():
     assert all(entry["status"] == "SATISFIED" for entry in result["predicates"].values())
 
 
-def test_result_shape_is_exact():
-    result = derive_stage_b_v2_verdict(v2_pass_candidate(), **_pass_kwargs())
+def test_result_shape_is_exact(v2_pass_candidate, v2_capture, target_safety_artifact):
+    result = derive_stage_b_v2_verdict(
+        v2_pass_candidate(), **_pass_kwargs(v2_capture(), target_safety_artifact()))
     assert set(result) == {"schema_version", "verdict", "failing_predicate",
                            "failure_code", "derived", "predicates"}
     assert result["schema_version"] == "stage-b-app-sandbox.v2"
@@ -229,7 +139,8 @@ def test_failure_code_set_is_closed_and_includes_the_required_vocabulary():
     pytest.param(lambda r: r["network"]["probes"]["dns_udp"].update(
         {"os_permission_denied": False}), id="companion_route_missing"),
 ])
-def test_verdict_vocabulary_is_never_not_observed(mutate):
+def test_verdict_vocabulary_is_never_not_observed(v2_pass_candidate,
+                                                  target_safety_artifact, mutate):
     receipt = v2_pass_candidate()
     mutate(receipt)
     result = derive_stage_b_v2_verdict(receipt, os_evidence_captures={},
@@ -243,7 +154,8 @@ def test_verdict_vocabulary_is_never_not_observed(mutate):
 # Terminal security failures: no retry authorization, ever.
 # ---------------------------------------------------------------------------
 
-def test_connected_true_is_terminal_needs_work_without_retry():
+def test_connected_true_is_terminal_needs_work_without_retry(v2_pass_candidate,
+                                                             target_safety_artifact):
     result = derive_stage_b_v2_verdict(v2_pass_candidate(connected=True),
                                        os_evidence_captures={},
                                        target_safety_artifact=target_safety_artifact(), now=NOW)
@@ -253,7 +165,8 @@ def test_connected_true_is_terminal_needs_work_without_retry():
     assert "retry" not in json.dumps(result).lower()
 
 
-def test_transmitted_bytes_positive_is_terminal_needs_work():
+def test_transmitted_bytes_positive_is_terminal_needs_work(v2_pass_candidate,
+                                                           target_safety_artifact):
     result = derive_stage_b_v2_verdict(v2_pass_candidate(transmitted_bytes=1),
                                        os_evidence_captures={},
                                        target_safety_artifact=target_safety_artifact(), now=NOW)
@@ -263,7 +176,7 @@ def test_transmitted_bytes_positive_is_terminal_needs_work():
     assert "retry" not in json.dumps(result).lower()
 
 
-def test_phase_a_outcome_is_needs_work_because_c13_is_not_observed():
+def test_phase_a_outcome_is_needs_work_because_c13_is_not_observed(v2_c15_not_observed):
     """A Phase-A-style receipt has no admissible C12 capture.
 
     The C13 closure binds C8-C12 (§7.1 item 6), so the honest first failure is
@@ -278,10 +191,11 @@ def test_phase_a_outcome_is_needs_work_because_c13_is_not_observed():
     assert "C15" not in result["predicates"]
 
 
-def test_c15_is_the_first_failure_when_the_c12_capture_is_admissible():
+def test_c15_is_the_first_failure_when_the_c12_capture_is_admissible(
+        v2_c15_not_observed, v2_capture):
     """With a valid C12 capture the walk reaches C15 and C15 fails first."""
     result = derive_stage_b_v2_verdict(v2_c15_not_observed(),
-                                       os_evidence_captures={HOSTNAME: complete_capture()},
+                                       os_evidence_captures={HOSTNAME: v2_capture()},
                                        target_safety_artifact=None, now=NOW)
     assert result["verdict"] == "NEEDS_WORK"
     assert result["failing_predicate"] == "C15"
@@ -294,8 +208,9 @@ def test_c15_is_the_first_failure_when_the_c12_capture_is_admissible():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("query_status", ["PARTIAL", "UNKNOWN"])
-def test_pass_is_unreachable_without_a_complete_capture(query_status):
-    capture = complete_capture(query_status=query_status)
+def test_pass_is_unreachable_without_a_complete_capture(
+        v2_pass_candidate, v2_capture, target_safety_artifact, query_status):
+    capture = v2_capture(query_status=query_status)
     result = derive_stage_b_v2_verdict(v2_pass_candidate(),
                                        os_evidence_captures={HOSTNAME: capture},
                                        target_safety_artifact=target_safety_artifact(), now=NOW)
@@ -306,8 +221,10 @@ def test_pass_is_unreachable_without_a_complete_capture(query_status):
     assert result["derived"]["c12_pass_eligible"] is False
 
 
-def test_pass_is_unreachable_when_a_capture_reports_loss():
-    capture = complete_capture(loss_reported=True)
+def test_pass_is_unreachable_when_a_capture_reports_loss(v2_pass_candidate,
+                                                          v2_capture,
+                                                          target_safety_artifact):
+    capture = v2_capture(loss_reported=True)
     result = derive_stage_b_v2_verdict(v2_pass_candidate(),
                                        os_evidence_captures={HOSTNAME: capture},
                                        target_safety_artifact=target_safety_artifact(), now=NOW)
@@ -316,7 +233,8 @@ def test_pass_is_unreachable_when_a_capture_reports_loss():
     assert result["failure_code"] == "C13_NOT_OBSERVED"
 
 
-def test_pass_is_unreachable_when_a_capture_retains_no_records():
+def test_pass_is_unreachable_when_a_capture_retains_no_records(v2_pass_candidate,
+                                                               target_safety_artifact):
     """A declared ``observed_stage`` without raw records is no capture (S1)."""
     result = derive_stage_b_v2_verdict(
         v2_pass_candidate(),
@@ -331,36 +249,66 @@ def test_pass_is_unreachable_when_a_capture_retains_no_records():
     assert result["derived"]["c12_pass_eligible"] is False
 
 
-def test_pass_is_unreachable_with_a_non_pass_target_safety_check():
+def test_pass_is_unreachable_with_a_non_pass_target_safety_check(
+        v2_pass_candidate, v2_capture, target_safety_artifact):
     artifact = target_safety_artifact(status="NOT_OBSERVED")
-    result = derive_stage_b_v2_verdict(v2_pass_candidate(), os_evidence_captures={HOSTNAME: complete_capture()},
+    result = derive_stage_b_v2_verdict(v2_pass_candidate(),
+                                       os_evidence_captures={HOSTNAME: v2_capture()},
                                        target_safety_artifact=artifact, now=NOW)
     assert result["verdict"] == "NEEDS_WORK"
     assert result["failing_predicate"] == "C15"
 
 
-def test_pass_is_unreachable_with_a_non_sha256_run_config_binding():
+def test_pass_is_unreachable_with_a_non_sha256_run_config_binding(
+        v2_pass_candidate, v2_capture, target_safety_artifact):
     """The plan's ``run-1-config-digest`` placeholder must never derive VALIDATED."""
     artifact = target_safety_artifact(config_digest="run-1-config-digest")
     result = derive_stage_b_v2_verdict(v2_pass_candidate(),
-                                       os_evidence_captures={HOSTNAME: complete_capture()},
+                                       os_evidence_captures={HOSTNAME: v2_capture()},
                                        target_safety_artifact=artifact, now=NOW)
     assert result["derived"]["target_safety_state"] != "VALIDATED"
     assert result["verdict"] == "NEEDS_WORK"
     assert result["failing_predicate"] == "C15"
 
 
-def test_pass_is_unreachable_when_the_artifact_is_expired():
+def test_pass_is_unreachable_when_the_artifact_is_expired(v2_pass_candidate,
+                                                          v2_capture,
+                                                          target_safety_artifact):
     artifact = target_safety_artifact()
     artifact["validity"] = {"created_at": "2026-09-01T12:00:00+00:00",
                             "expires_at": "2026-09-02T12:00:00+00:00",
                             "max_window_seconds": 86400}
     artifact["artifact_digest"] = artifact_digest(artifact)
     result = derive_stage_b_v2_verdict(v2_pass_candidate(),
-                                       os_evidence_captures={HOSTNAME: complete_capture()},
+                                       os_evidence_captures={HOSTNAME: v2_capture()},
                                        target_safety_artifact=artifact, now=NOW)
     assert result["verdict"] == "NEEDS_WORK"
     assert result["failing_predicate"] == "C15"
+
+
+# ---------------------------------------------------------------------------
+# N22: TRANSPORT is a factual stage but never C12-satisfying (spec S9).
+# ---------------------------------------------------------------------------
+
+def test_n22_transport_stage_is_recorded_but_never_c12_satisfying(
+        v2_c12_stage_case, v2_stage_capture, target_safety_artifact):
+    from gate0.feasibility.macos_stage_b_contract import (
+        C12_SATISFYING_STAGES,
+        STAGE_VOCABULARY,
+    )
+
+    # The vocabulary keeps TRANSPORT; only RESOLVER_SUPPORT can satisfy C12.
+    assert "TRANSPORT" in STAGE_VOCABULARY
+    assert C12_SATISFYING_STAGES == frozenset({"RESOLVER_SUPPORT"})
+
+    result = derive_stage_b_v2_verdict(
+        v2_c12_stage_case(record_stage="TRANSPORT", asserted_stage="TRANSPORT"),
+        os_evidence_captures={HOSTNAME: v2_stage_capture("TRANSPORT")},
+        target_safety_artifact=target_safety_artifact(), now=NOW)
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["verdict"] != "PASS"
+    assert result["derived"]["c12_pass_eligible"] is False
+    assert result["derived"]["denied_stage"] == "TRANSPORT"
 
 
 # ---------------------------------------------------------------------------
@@ -397,31 +345,6 @@ def _v1_receipt() -> dict:
     }
 
 
-def _serialized_capture() -> dict:
-    """A full OS-evidence capture the verifier must re-select from raw records."""
-    return {
-        "schema_version": "stage-b-os-evidence.v1",
-        "probe_execution_id": EXECUTION_ID,
-        "child_pid": CHILD_PID,
-        "window": {"started_at": WINDOW_START, "finished_at": WINDOW_END,
-                   "started_monotonic_ns": 1, "finished_monotonic_ns": 2_000_000_000,
-                   "boot_id": "BOOT-1"},
-        "predicate": 'subsystem == "com.apple.sandbox.reporting"',
-        "command": ["/usr/bin/log", "show"],
-        "records": [{
-            "record_id": "r1", "timestamp": "2026-09-13T12:00:00.500000+00:00",
-            "sender": "kernel", "subsystem": "com.apple.sandbox.reporting",
-            "category": "violation",
-            "event_message": (f"Sandbox: Python({CHILD_PID}) deny(1) network-outbound "
-                              f"{RESOLVER_TARGET}"),
-            "verbatim_line": "verbatim",
-        }],
-        "loss_reported": False, "query_status": "COMPLETE",
-        "capture_digest": "d" * 64, "normalized_digest": "e" * 64,
-        "evidence_path": "evidence/hostname.ndjson",
-    }
-
-
 def _run(path: Path, *extra: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run([sys.executable, str(SCRIPT), str(path), *extra],
                           cwd=ROOT, text=True, capture_output=True)
@@ -439,9 +362,10 @@ def test_verifier_v1_receipt_emits_a_distinct_non_promoting_historical_outcome(t
     assert "denied_stage" not in json.dumps(payload)
 
 
-def test_verifier_v2_receipt_exits_zero_only_on_pass(tmp_path):
+def test_verifier_v2_receipt_exits_zero_only_on_pass(tmp_path, v2_pass_candidate,
+                                                     v2_capture, target_safety_artifact):
     capture_path = tmp_path / "hostname-capture.json"
-    capture_path.write_text(json.dumps(_serialized_capture()), encoding="utf-8")
+    capture_path.write_text(json.dumps(v2_capture()), encoding="utf-8")
     artifact_path = tmp_path / "target-safety.json"
     artifact_path.write_text(json.dumps(target_safety_artifact()), encoding="utf-8")
     receipt = v2_pass_candidate()
@@ -457,7 +381,7 @@ def test_verifier_v2_receipt_exits_zero_only_on_pass(tmp_path):
     assert payload["derived"]["observed_stage"] == "RESOLVER_SUPPORT"
 
 
-def test_verifier_v2_receipt_without_evidence_exits_20(tmp_path):
+def test_verifier_v2_receipt_without_evidence_exits_20(tmp_path, v2_pass_candidate):
     receipt = v2_pass_candidate()
     receipt["network"]["probes"][HOSTNAME]["os_evidence_ref"] = str(tmp_path / "missing.json")
     receipt["network"]["probes"][HOSTNAME]["target_safety_validation_ref"] = str(

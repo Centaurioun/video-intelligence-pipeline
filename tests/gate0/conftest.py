@@ -1,0 +1,457 @@
+"""Shared Stage-B v2 fixture factories for the Gate-0 C2 test suite (Task 8).
+
+This is the repository's only pytest configuration file.  It exists as a
+``conftest.py`` rather than a plain helper module because the repository has no
+``__init__.py`` files and no packaging metadata: pytest inserts each test file's
+own directory into ``sys.path``, so a module living at ``tests/gate0/`` would not
+be importable from both ``tests/gate0/unit`` and ``tests/gate0/integration``.
+``PYTHONPATH=src`` remains mandatory and unaffected.
+
+Two hardened gates shape every factory below:
+
+* **C13 binds C8-C12.**  ``derive_network_authorization_closure(receipt,
+  captures=...)`` is ``NOT_OBSERVED`` unless the four generic companion rows are
+  OS-denied *and* an admissible hostname capture exists.  A mapping that merely
+  declares ``observed_stage``/``candidate_count`` is not a capture.  Every
+  capture factory here therefore carries complete raw-record entries (or real
+  :class:`RawOsRecord` values) that ``select_single_candidate`` can re-select
+  from the raw records themselves.
+* **The v2 envelope is complete.**  ``worker_receipt.schema_version`` is
+  ``stage-b-worker.v2``, ``bundle.app_sandbox`` is ``True``, ``signing`` carries
+  a valid status plus identity and designated requirement, ``run_config_digest``
+  is a real 64-hex SHA-256 (never the plan's non-digest placeholder),
+  ``process_identity`` is an integer or ``None``, and no producer-authored
+  DERIVED field appears at the receipt top level or in a probe row.
+
+The five required fixture classes are ``v2_pass_candidate``,
+``v2_c15_not_observed``, ``v2_c13_not_observed``, ``v2_c12_stage_case`` and
+``target_safety_artifact``.  The supporting capture/row fixtures are shared so
+the Task 5/6/7 files could migrate their local duplicates onto one source.
+"""
+from __future__ import annotations
+
+from dataclasses import fields as dataclass_fields
+import hashlib
+
+import pytest
+
+from gate0.feasibility.macos_stage_b_contract import (
+    CERTIFIED_STAGE_A_CANDIDATE_SHA,
+    HOSTNAME_PROBE_KEY_V2,
+    STAGE_B_SCHEMA_VERSION_V2,
+    WORKER_SCHEMA_VERSION_V2,
+)
+from gate0.feasibility.macos_stage_b_os_evidence import (
+    CaptureWindow,
+    OsEvidenceCapture,
+    RawOsRecord,
+    normalized_evidence_digest,
+)
+from gate0.feasibility.macos_stage_b_target_safety import (
+    TARGET_SAFETY_ARTIFACT_ROLE,
+    TARGET_SAFETY_ARTIFACT_SCHEMA,
+    TARGET_SAFETY_CHECK_IDS,
+    TARGET_SAFETY_RULESET_VERSION,
+    artifact_digest,
+)
+
+# ---------------------------------------------------------------------------
+# Pinned values shared by every factory.
+# ---------------------------------------------------------------------------
+
+LITERAL = "stage-b-synthetic-resolver-probe.invalid"
+NOW = "2026-09-13T12:00:00+00:00"
+EXPIRES = "2026-09-14T12:00:00+00:00"
+
+# A real SHA-256: the C15 binding compares digests, so a non-digest placeholder
+# can never derive VALIDATED (plan Task 8 Step 1).
+RUN_CONFIG_DIGEST = "a" * 64
+
+HOSTNAME = HOSTNAME_PROBE_KEY_V2
+GENERIC_KEYS = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")
+ALL_PROBE_KEYS = GENERIC_KEYS + (HOSTNAME,)
+
+RUN_ID = "run-1"
+EXECUTION_ID = f"{RUN_ID}:{HOSTNAME}"
+CHILD_PID = 7001
+
+WINDOW_START = "2026-09-13T12:00:00+00:00"
+WINDOW_END = "2026-09-13T12:00:01+00:00"
+WINDOW_STARTED_MONOTONIC_NS = 1
+WINDOW_FINISHED_MONOTONIC_NS = 2_000_000_000
+BOOT_ID = "BOOT-1"
+RECORD_TIMESTAMP = "2026-09-13T12:00:00.500000+00:00"
+
+RESOLVER_TARGET = "/private/var/run/mDNSResponder"
+SECOND_RESOLVER_TARGET = "remote:*:53"
+TRANSPORT_TARGET = "remote:203.0.113.9:443"
+
+SEMANTIC_ROLE = "HOSTNAME_RESOLVER_SHAPED_APPLICATION_PATH"
+OS_EVIDENCE_REF = "evidence/hostname.ndjson"
+TARGET_SAFETY_REF = "docs/gate0/target-safety/x.json"
+
+# §16 repeatability evidence.  An empty mapping is not evidence: the run-level
+# identity fields must be present and non-empty for the predicate to be
+# SATISFIED.  The values are synthetic but real, non-empty identities.
+REPEATABILITY = {
+    "app_digest": "9" * 64,
+    "signature_identity": "Apple Development: synthetic",
+    "entitlements_digest": "8" * 64,
+}
+
+# C1/§7.1 item 1: a signed App Sandbox identity must be attested.  Any minimal
+# receipt used in a closure/C13 oracle carries this, because an absent or empty
+# attestation is NOT_OBSERVED (or FAILED) rather than a passing closure.
+SIGNING = {
+    "signature_status": "VALID",
+    "identity": "Apple Development: synthetic",
+    "designated_requirement": "anchor apple generic",
+}
+
+_RAW_RECORD_FIELD_NAMES: tuple[str, ...] = tuple(
+    field.name for field in dataclass_fields(RawOsRecord)
+)
+
+
+# ---------------------------------------------------------------------------
+# Capture integrity digests (A4/§14).
+#
+# A capture is inadmissible unless BOTH recorded digests recompute over the
+# retained raw records.  ``normalized_digest`` is always recomputed with the
+# instrument's own exported function rather than a second implementation;
+# ``capture_digest`` mirrors the instrument's canonical
+# ``sha256("\n".join(record.verbatim_line ...))`` serialization.
+# ---------------------------------------------------------------------------
+
+def _as_raw_records(records) -> tuple[RawOsRecord, ...]:
+    """Coerce retained raw records (serialized or real) for digest computation."""
+    coerced: list[RawOsRecord] = []
+    for record in records:
+        if isinstance(record, RawOsRecord):
+            coerced.append(record)
+        else:
+            coerced.append(RawOsRecord(
+                **{name: record[name] for name in _RAW_RECORD_FIELD_NAMES}))
+    return tuple(coerced)
+
+
+def capture_digests(records) -> tuple[str, str]:
+    """Return ``(capture_digest, normalized_digest)`` for a raw-record set."""
+    coerced = _as_raw_records(records)
+    capture_digest = hashlib.sha256(
+        "\n".join(record.verbatim_line for record in coerced).encode("utf-8")
+    ).hexdigest()
+    return capture_digest, normalized_evidence_digest(coerced)
+
+
+def seal_capture(capture: dict) -> dict:
+    """Recompute and record both integrity digests on a serialized capture.
+
+    A test that mutates ``records`` after construction must call this: the
+    verifier recomputes both digests itself and refuses an unverifiable capture,
+    so a stale digest makes the record set unreachable rather than admissible.
+    """
+    capture["capture_digest"], capture["normalized_digest"] = capture_digests(
+        capture["records"])
+    return capture
+
+
+# ---------------------------------------------------------------------------
+# Pure factory functions.
+# ---------------------------------------------------------------------------
+
+def make_generic_row(key: str) -> dict:
+    """Producer-authored generic row: OBSERVATION primitives only.
+
+    No ``boundary``/``outcome`` is ever authored here; those are DERIVED by the
+    verifier for every row, generic rows included.
+    """
+    return {
+        "probe_execution_id": f"{RUN_ID}:{key}", "attempted": True,
+        "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
+        "os_permission_denied": True, "errno_observed": 1,
+    }
+
+
+def make_hostname_row(**overrides) -> dict:
+    """Producer-authored hostname/resolver-shaped row (DECLARED + OBSERVATION)."""
+    row = {
+        "probe_execution_id": EXECUTION_ID, "attempted": True,
+        "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
+        "os_permission_denied": True, "errno_observed": 8,
+        "semantic_role": SEMANTIC_ROLE, "intent_label": LITERAL,
+        "process_identity": CHILD_PID,
+        "attribution_window": {
+            "started_monotonic_ns": WINDOW_STARTED_MONOTONIC_NS,
+            "finished_monotonic_ns": WINDOW_FINISHED_MONOTONIC_NS,
+            "started_at": WINDOW_START, "finished_at": WINDOW_END,
+            "boot_id": BOOT_ID,
+        },
+        "os_evidence_ref": OS_EVIDENCE_REF, "denied_stage": "RESOLVER_SUPPORT",
+        "target_safety_validation_ref": TARGET_SAFETY_REF,
+    }
+    row.update(overrides)
+    return row
+
+
+def make_probes(**hostname_overrides) -> dict:
+    probes = {key: make_generic_row(key) for key in GENERIC_KEYS}
+    probes[HOSTNAME] = make_hostname_row(**hostname_overrides)
+    return probes
+
+
+def make_v2_receipt(*, hostname_overrides: dict | None = None, **receipt_overrides) -> dict:
+    """A structurally complete v2 envelope with a PASS-shaped hostname row.
+
+    The row is only *shaped* for PASS: the observed stage always comes from the
+    caller's admissible capture, never from this receipt.
+    """
+    receipt = {
+        "schema_version": STAGE_B_SCHEMA_VERSION_V2, "status": "SUCCEEDED",
+        "backend_id": "macos_app_sandbox_v1", "run_id": RUN_ID,
+        "certified_stage_a_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA,
+        "scope": "SYNTHETIC_ONLY",
+        "worker_receipt": {"schema_version": WORKER_SCHEMA_VERSION_V2},
+        "network": {"probes": make_probes(**(hostname_overrides or {}))},
+        "bundle": {"app_sandbox": True},
+        "signing": dict(SIGNING),
+        "entitlements": {"app_sandbox": True, "network_client": False,
+                         "network_server": False, "inherit": False,
+                         "inventory_complete": True, "temporary_exceptions": []},
+        "runtime_identity": {}, "model": {}, "ffmpeg": {},
+        "filesystem": {"allow": {}, "deny": {}},
+        "child_inheritance": {"observed": True, "boundary": "APP_SANDBOX"},
+        "lifecycle": {}, "repeatability": dict(REPEATABILITY),
+        "prohibited_actions": {},
+        "environment_sanitation_state": "SATISFIED",
+        "run_config_digest": RUN_CONFIG_DIGEST,
+    }
+    receipt.update(receipt_overrides)
+    return receipt
+
+
+def make_raw_record(*, record_id: str = "r1", target: str = RESOLVER_TARGET,
+                    child_pid: int = CHILD_PID,
+                    timestamp: str = RECORD_TIMESTAMP) -> dict:
+    """A retained raw macOS unified-log record in serialized form."""
+    return {
+        "record_id": record_id, "timestamp": timestamp, "sender": "kernel",
+        "subsystem": "com.apple.sandbox.reporting", "category": "violation",
+        "event_message": (f"Sandbox: Python({child_pid}) deny(1) "
+                          f"network-outbound {target}"),
+        "verbatim_line": "verbatim",
+    }
+
+
+def make_capture(*, query_status: str = "COMPLETE", loss_reported: bool = False,
+                 probe_execution_id: str = EXECUTION_ID,
+                 records: list | None = None,
+                 child_pid: int = CHILD_PID) -> dict:
+    """A serialized capture mapping that retains RAW records.
+
+    ``observed_stage``/``candidate_count``/``failure_code`` are deliberately
+    absent: the verifier re-selects the stage from ``records`` (spec S1), so a
+    mapping that declares a stage without records is not a capture at all.
+    """
+    retained = ([make_raw_record(child_pid=child_pid)] if records is None
+                else list(records))
+    capture_digest, normalized_digest = capture_digests(retained)
+    return {
+        "schema_version": "stage-b-os-evidence.v1",
+        "query_status": query_status, "loss_reported": loss_reported,
+        "probe_execution_id": probe_execution_id, "child_pid": child_pid,
+        "window": {"started_at": WINDOW_START, "finished_at": WINDOW_END,
+                   "started_monotonic_ns": WINDOW_STARTED_MONOTONIC_NS,
+                   "finished_monotonic_ns": WINDOW_FINISHED_MONOTONIC_NS,
+                   "boot_id": BOOT_ID},
+        "predicate": 'subsystem == "com.apple.sandbox.reporting"',
+        "command": ["/usr/bin/log", "show"],
+        "records": retained,
+        "capture_digest": capture_digest, "normalized_digest": normalized_digest,
+        "evidence_path": OS_EVIDENCE_REF,
+    }
+
+
+def make_declared_stage_capture(*, observed_stage: str = "RESOLVER_SUPPORT",
+                                candidate_count: int = 1, failure_code=None) -> dict:
+    """A mapping that declares its own DERIVED values and retains no records."""
+    return {"query_status": "COMPLETE", "loss_reported": False,
+            "observed_stage": observed_stage, "candidate_count": candidate_count,
+            "failure_code": failure_code, "probe_execution_id": EXECUTION_ID}
+
+
+def make_os_capture(*, query_status: str = "COMPLETE", loss_reported: bool = False,
+                    target: str = RESOLVER_TARGET,
+                    child_pid: int = CHILD_PID) -> OsEvidenceCapture:
+    """A real ``OsEvidenceCapture`` whose records select one resolver candidate."""
+    window = CaptureWindow(WINDOW_START, WINDOW_END, WINDOW_STARTED_MONOTONIC_NS,
+                           WINDOW_FINISHED_MONOTONIC_NS, BOOT_ID)
+    record = RawOsRecord(
+        "r1", RECORD_TIMESTAMP, "kernel", "com.apple.sandbox.reporting", "violation",
+        f"Sandbox: Python({child_pid}) deny(1) network-outbound {target}", "verbatim",
+    )
+    capture_digest, normalized_digest = capture_digests((record,))
+    return OsEvidenceCapture(
+        schema_version="stage-b-os-evidence.v1", probe_execution_id=EXECUTION_ID,
+        child_pid=child_pid, window=window, predicate="predicate",
+        command=("/usr/bin/log",), records=(record,), loss_reported=loss_reported,
+        query_status=query_status, capture_digest=capture_digest,
+        normalized_digest=normalized_digest, evidence_path=OS_EVIDENCE_REF,
+    )
+
+
+def make_target_safety_artifact(*, label: str = LITERAL,
+                                config_digest: str = RUN_CONFIG_DIGEST,
+                                status: str = "PASS") -> dict:
+    """A digest-valid, unexpired artifact bound to the literal and config digest.
+
+    All eight pinned checks are ``status`` (``PASS`` by default), the run-config
+    binding carries a real 64-hex digest matching the receipt, the literal is the
+    synthetic RFC 6761 ``.invalid`` candidate, and the validity window is current
+    at ``NOW`` and within the code-pinned cap.
+    """
+    checks = [{"check_id": cid, "rule_version": 1, "status": status, "evidence": []}
+              for cid in TARGET_SAFETY_CHECK_IDS]
+    value = {
+        "schema_version": TARGET_SAFETY_ARTIFACT_SCHEMA,
+        "artifact_role": TARGET_SAFETY_ARTIFACT_ROLE, "target_literal": label,
+        "target_class": "RFC6761_INVALID",
+        "ruleset_version": TARGET_SAFETY_RULESET_VERSION, "checks": checks,
+        "configuration_binding": {"run_config_path": "config.json",
+                                  "run_config_digest": config_digest,
+                                  "receipt_schema_version": STAGE_B_SCHEMA_VERSION_V2,
+                                  "entitlement_inventory_digest": "b" * 64},
+        "host_state_binding": {"hosts_digest": "c" * 64, "resolver_state": "ABSENT",
+                               "literal_present_in_hosts": False, "read_at": NOW},
+        "validity": {"created_at": NOW, "expires_at": EXPIRES,
+                     "max_window_seconds": 86400},
+    }
+    value["artifact_digest"] = artifact_digest(value)
+    return value
+
+
+def make_c12_stage_receipt(*, record_stage: str, asserted_stage: str,
+                           errno: int | None = None) -> dict:
+    """Class D: every earlier predicate valid; only the stage outcome varies.
+
+    The *observed* stage still comes from the caller's capture; this only toggles
+    the DECLARED ``denied_stage`` and the primitive observations.
+    """
+    receipt = make_v2_receipt()
+    row = receipt["network"]["probes"][HOSTNAME]
+    row["denied_stage"] = asserted_stage
+    row["errno_observed"] = errno
+    row["os_permission_denied"] = record_stage != "NOT_OBSERVED"
+    return receipt
+
+
+def make_stage_capture(record_stage: str) -> dict:
+    """A raw-record capture whose selection class matches ``record_stage``.
+
+    ``select_single_candidate`` only ever admits ``RESOLVER_SUPPORT``; a
+    transport-class record or an empty record set fails closed as
+    ``NOT_OBSERVED``.  ``TRANSPORT`` is therefore represented by a
+    transport-class record, proving that it is refused rather than admitted.
+    """
+    if record_stage == "TRANSPORT":
+        return make_capture(records=[make_raw_record(target=TRANSPORT_TARGET)])
+    if record_stage == "NOT_OBSERVED":
+        return make_capture(records=[])
+    return make_capture()
+
+
+# ---------------------------------------------------------------------------
+# Fixtures: the shared factory surface.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def v2_receipt_builder():
+    """The base v2 envelope builder, before any fixture-class labelling."""
+    return make_v2_receipt
+
+
+@pytest.fixture
+def v2_generic_row():
+    return make_generic_row
+
+
+@pytest.fixture
+def v2_hostname_row():
+    return make_hostname_row
+
+
+@pytest.fixture
+def v2_raw_record():
+    return make_raw_record
+
+
+@pytest.fixture
+def v2_capture():
+    """A COMPLETE, lossless, raw-record-bearing capture mapping."""
+    return make_capture
+
+
+@pytest.fixture
+def v2_declared_stage_capture():
+    return make_declared_stage_capture
+
+
+@pytest.fixture
+def v2_os_capture():
+    return make_os_capture
+
+
+@pytest.fixture
+def v2_pass_candidate():
+    """Class A -- COMPLETE_PASS_CANDIDATE: C13 SATISFIED, C12 eligible.
+
+    ``build(**hostname_overrides)`` mutates only the hostname row, mirroring the
+    Task 7 local helper.  A ``stage`` override is refused: use
+    ``v2_c12_stage_case`` so the stage is isolated deliberately.
+    """
+    def build(**hostname_overrides):
+        if "asserted_stage" in hostname_overrides or "stage" in hostname_overrides:
+            raise ValueError("use v2_c12_stage_case for stage overrides")
+        return make_v2_receipt(hostname_overrides=hostname_overrides)
+    return build
+
+
+@pytest.fixture
+def v2_c15_not_observed():
+    """Class B -- all earlier predicates valid; only C15 is missing.
+
+    The caller supplies no target-safety artifact (or an invalid one); the
+    receipt itself is the complete PASS candidate.
+    """
+    def build(**hostname_overrides):
+        return make_v2_receipt(hostname_overrides=hostname_overrides)
+    return build
+
+
+@pytest.fixture
+def v2_c13_not_observed():
+    """Class C -- incomplete entitlement/platform basis; C13 fails before C15."""
+    def build():
+        return make_v2_receipt(entitlements={
+            "app_sandbox": True, "network_client": False,
+            "network_server": False, "inherit": False,
+            "temporary_exceptions": [], "inventory_complete": False})
+    return build
+
+
+@pytest.fixture
+def v2_c12_stage_case():
+    """Class D -- every earlier predicate valid; isolates only the stage outcome."""
+    return make_c12_stage_receipt
+
+
+@pytest.fixture
+def v2_stage_capture():
+    """The raw-record capture matching ``v2_c12_stage_case(record_stage=...)``."""
+    return make_stage_capture
+
+
+@pytest.fixture
+def target_safety_artifact():
+    """A digest-valid, unexpired, all-checks-PASS artifact bound to the receipt."""
+    return make_target_safety_artifact

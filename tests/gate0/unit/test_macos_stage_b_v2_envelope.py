@@ -5,6 +5,14 @@ point of this file: a producer may emit OBSERVATION and DECLARED primitives
 only, and the validator refuses any producer-authored DERIVED security
 conclusion rather than trusting it.  The value/type oracles below complete the
 declarative-schema vs code parity that Task 1 left structurally enforced only.
+
+N-row coverage in this file:
+
+* **N15** -> ``test_n15_provider_identity_cannot_be_producer_claimed``
+* **N17** -> ``test_absent_transmitted_bytes_is_never_zero``
+
+The full N1-N24 coverage map lives in
+``test_macos_stage_b_v2_repeatability.py``.
 """
 import hashlib
 import json
@@ -25,6 +33,8 @@ LITERAL = "stage-b-synthetic-resolver-probe.invalid"
 HOSTNAME = "hostname_resolver_shaped"
 GENERIC_KEYS = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")
 
+import conftest as _shared
+
 _V1_RECEIPT_PATH = (
     Path(__file__).resolve().parents[1] / "fixtures" / "stage-b-v2" / "v1_receipt.json"
 )
@@ -35,6 +45,12 @@ V1_RECEIPT_SHA256 = "2fcd375d08c2a823ef0f4c8e4667d23e33ed5757f755e713566169658e9
 
 # ---------------------------------------------------------------------------
 # Fixtures: producer-authored rows carry primitives only.
+#
+# Task 8 migration: the hostname row now comes from the shared conftest factory.
+# ``generic_row`` and ``v2_receipt`` remain local on purpose -- this file needs a
+# *minimal* envelope with the optional ``inventory_complete`` /
+# ``temporary_exceptions`` extensions absent, which is a different fixture from
+# the shared COMPLETE_PASS_CANDIDATE, not a duplicate of it.
 # ---------------------------------------------------------------------------
 
 def generic_row(execution_id: str) -> dict:
@@ -45,19 +61,7 @@ def generic_row(execution_id: str) -> dict:
 
 
 def hostname_row() -> dict:
-    return {
-        "probe_execution_id": "run-1:" + HOSTNAME,
-        "attempted": True, "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
-        "os_permission_denied": False, "errno_observed": 8,
-        "semantic_role": "HOSTNAME_RESOLVER_SHAPED_APPLICATION_PATH",
-        "intent_label": LITERAL,
-        "process_identity": 7001,
-        "attribution_window": {"started_monotonic_ns": 1, "finished_monotonic_ns": 2,
-                               "started_at": "t0", "finished_at": "t1", "boot_id": "B"},
-        "os_evidence_ref": "evidence/hostname.ndjson",
-        "denied_stage": "RESOLVER_SUPPORT",
-        "target_safety_validation_ref": "docs/gate0/target-safety/x.json",
-    }
+    return _shared.make_hostname_row()
 
 
 def v2_probes() -> dict:
@@ -111,9 +115,27 @@ def test_producer_authored_derived_field_is_rejected_on_every_v2_row(field, row)
 
 
 def test_absent_transmitted_bytes_is_never_zero():
+    # N17: an absent byte count is never coerced to a measured zero (D3/S6).
     value = v2_receipt()
     del _row(value, HOSTNAME)["transmitted_bytes"]
     with pytest.raises(ValueError, match="TRANSMITTED_BYTES_NOT_OBSERVED"):
+        validate_stage_b_v2_receipt(value)
+
+
+# ---------------------------------------------------------------------------
+# N15: provider identity is DERIVED, never producer-claimed (§8.3).
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("field,payload", [
+    ("provider_identity_claim", "MEASURED"),
+    ("provider_identity_specific_transport_observed", True),
+])
+def test_n15_provider_identity_cannot_be_producer_claimed(field, payload):
+    """A producer cannot author a provider-identity claim or measurement."""
+    assert field in V2_FORBIDDEN_DERIVED_FIELDS
+    value = v2_receipt()
+    _row(value, HOSTNAME)[field] = payload
+    with pytest.raises(ValueError, match=f"FORBIDDEN_DERIVED_FIELD:.*:{field}"):
         validate_stage_b_v2_receipt(value)
 
 

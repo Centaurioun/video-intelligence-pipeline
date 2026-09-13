@@ -13,6 +13,21 @@ from gate0.feasibility.macos_stage_b_contract import CERTIFIED_STAGE_A_CANDIDATE
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts" / "verify-stage-b-sandbox.py"
 
+# R5: the prohibited-action scan must keep rejecting every prohibited action.
+# The exact eight-key tuple and the exit-20 source pin live in
+# tests/gate0/unit/test_stage_b_protected_symbols.py; this file proves the
+# runtime rejection per key.
+PROHIBITED_KEYS = (
+    "protected_media",
+    "provider_cloud",
+    "mps_cuda",
+    "issue17",
+    "gate_promotion",
+    "model_mutation",
+    "network_extension",
+    "system_filtering",
+)
+
 
 def receipt() -> dict:
     probes = {name: {"boundary": "APP_SANDBOX", "outcome": "DENIED", "transmitted_bytes": 0} for name in ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped")}
@@ -60,3 +75,32 @@ def test_missing_filesystem_denial_evidence_fails_closed(tmp_path: Path, field: 
     path = tmp_path / "receipt.json"; path.write_text(json.dumps(value))
     result = run(path)
     assert result.returncode == 20
+
+
+# ---------------------------------------------------------------------------
+# R5: the prohibited-action scan continues to reject prohibited actions.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("key", PROHIBITED_KEYS)
+def test_r5_prohibited_action_true_is_rejected_with_exit_20(tmp_path: Path, key: str):
+    value = receipt()
+    value["prohibited_actions"][key] = True
+    path = tmp_path / "receipt.json"; path.write_text(json.dumps(value))
+    result = run(path)
+    assert result.returncode == 20, result.stdout
+    assert f"PROHIBITED_ACTION_NOT_CLOSED:{key}" in result.stderr
+
+
+def test_r5_prohibited_tuple_is_unchanged(tmp_path: Path):
+    """Every prohibited key is closed on the accepted receipt and independently required."""
+    value = receipt()
+    assert set(value["prohibited_actions"]) == set(PROHIBITED_KEYS)
+    assert all(value["prohibited_actions"][key] is False for key in PROHIBITED_KEYS)
+    # A silent removal of one key from the receipt must not read as closed.
+    for key in PROHIBITED_KEYS:
+        mutated = receipt()
+        del mutated["prohibited_actions"][key]
+        path = tmp_path / "receipt.json"; path.write_text(json.dumps(mutated))
+        result = run(path)
+        assert result.returncode == 20, key
+
