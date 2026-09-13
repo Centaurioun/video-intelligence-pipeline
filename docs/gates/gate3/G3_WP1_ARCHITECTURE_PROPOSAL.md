@@ -107,10 +107,27 @@ EDITORIAL_INFERENCE}`; producer kind + invocation ref + resolved model/tool/conf
 
 **Hard reject** (recorded as an output, never an absent row): identity replaced by a path / provider video
 ID / display title; missing or degenerate interval (`start ≥ end`, negative, absent endpoint semantics); a
-time domain outside the canonical set; missing producer/invocation ref; `MEASURED` (or
-`source_pts`/`source_frame`) from a non-deterministic producer — a §4 class violation; `NOT_OBSERVED`
-offered as a class; coverage omitted while the invocation was `PARTIAL`; **any field asserting policy
-authorization — a candidate never authorizes reading source media.**
+time domain outside the canonical set; missing producer/invocation ref; **any `MEASURED` assertion at
+ingress, regardless of producer** (see the consistency note below); **any `source_pts`/`source_frame`
+interval at ingress regardless of producer**; `NOT_OBSERVED` offered as a class; coverage omitted while the
+invocation was `PARTIAL`; **any field asserting policy authorization — a candidate never authorizes reading
+source media.**
+
+> **Consistency correction (controller-found).** An earlier revision was **self-contradictory** about
+> `MEASURED` at ingress: the minimum-field list admitted only
+> `{VISUALLY_OBSERVED, AUDIO_OBSERVED, MATCHED, EDITORIAL_INFERENCE}` (excluding `MEASURED`), while the
+> hard-reject rule rejected only "`MEASURED` … from a **non-deterministic** producer" — implying that
+> `MEASURED` from a deterministic producer was **admitted**. Two competent implementers would have diverged.
+> **Resolved as a proposal (owner confirms — §14.2 item 36):** ingress admits **no** `MEASURED` and **no**
+> `source_pts`/`source_frame` interval at all. Rationale: `MEASURED` source-native refinement is Gate 3's
+> **own** `C2` output, produced only by a Gate-3 refinement attempt; a candidate is by definition
+> candidate-domain evidence. An upstream deterministic measurement, if one exists, enters as a **referenced
+> input artifact** (`input_artifact_refs`), never as an ingress candidate assertion — otherwise an upstream
+> measurement could occupy a slot a consumer reads as a refined range.
+
+> **Dependency note.** Ingress validation requires a `precision` value, but the `precision` **vocabulary is
+> an open decision** (§14.1 item U6). Ingress validation therefore cannot be fully specified until U6 is
+> frozen; this is the same dependency shape as the fixture matrix's reliance on U7.
 
 **Downgrade** (admit + record, never silent): model-declared `source_pts`/`source_frame` →
 `semantic_seconds` with `precision = semantic-window`, original claim retained verbatim as provenance;
@@ -758,6 +775,10 @@ Full option sets with consequence-if-wrong for every item: lane A memo §Unresol
 35. **Design-doc location.** Written to `docs/gates/gate3/` rather than the brainstorming-conventional
     `docs/superpowers/specs/`, because the latter holds *approved* specs and this document is explicitly
     unapproved. Confirm the location or direct relocation.
+36. **Confirm that ingress admits no `MEASURED` and no `source_pts`/`source_frame` interval at all**, with an
+    upstream deterministic measurement entering as a referenced input artifact rather than as an ingress
+    candidate assertion. (Resolves a self-contradiction the controller found in §3; §14.2 item 23's matrix
+    and §5.1's binding-domain rule both depend on this being settled in the same direction.)
 
 ### 14.3 Fixture-matrix decisions
 
