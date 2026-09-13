@@ -167,16 +167,24 @@ def reject_predicate(raw: dict) -> list[str]     # evaluates BEFORE downgrade
 def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str,
            tool_identity: dict, time_domain: str, precision: str,
            retain_enumeration: bool = True, source_revision_id: str,
-           source_content_digest: str, stream_index: int) -> dict   # C2 record or {"blocked": ...}
+           source_content_digest: str, stream_index: int,
+           declared_rate=None, tail: dict | None = None) -> dict   # C2 record or {"blocked": ...}
+    # O-8: source_pts/source_frame ONLY; other domains -> {"blocked": "UNSUPPORTED_BINDING_DOMAIN"}
+    # O-5: a non-PTS-member end is admitted only via validated `tail` facts
+    # O-4: T7 classification/basis/deviation persisted in `validation_results`
 def is_binding_eligible(record: dict) -> bool
 
 # evidence.py
 METHOD_KINDS = ("deterministic", "model_scored", "human_judged")
 VERIFIER_PROVENANCE_FIELDS = (...)              # fields ONLY the verifier entry point computes
 def method_kind_of(record) -> str
-def is_verifier_produced(attestation) -> bool   # full-shape check; a bare AGREE flag is NOT evidence
+A10_REQUIRED_FIELDS = ("subject_assertion_refs","observed_result","NOT_OBSERVED","agreement")
+A10_REQUIRED_PRESENT = ("independent_of_producer",)
+def is_verifier_produced(attestation) -> bool   # full A.10-shaped check; a bare AGREE flag is NOT evidence
+def subject_identity(record) -> str | None
+def attestation_covers(attestation, record, source_content_digest) -> bool   # O-6 subject binding
 def may_consume_for_binding(record) -> bool
-def may_consume_for_pass(record, attestation) -> bool
+def may_consume_for_pass(record, attestation, *, source_content_digest=None) -> bool
 
 # attestation.py -- FIXTURE attestations ONLY. There is deliberately NO caller-facing
 # verifier-attestation constructor: a caller-supplied `agreement` is not evidence.
@@ -284,7 +292,7 @@ M3
 
 ### Task 1: Package skeleton and unittest harness
 
-**Files:** Create `src/gate3/__init__.py`, `tests/gate3/__init__.py`, `tests/gate3/schema_subset.py`,
+**Files:** Create `src/gate3/__init__.py`, `src/gate3/schema_subset.py`, `tests/gate3/__init__.py`,
 `tests/gate3/test_smoke.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -320,14 +328,16 @@ GATE3_PACKAGE_VERSION = "0.1.0"
 ```
 
 ```python
-# tests/gate3/schema_subset.py
+# src/gate3/schema_subset.py
 """Narrow stdlib JSON-Schema subset validator. NO third-party dependency.
 
 Supports exactly the keywords the Gate-3 schemas in Appendix A use: ``type`` (including a
 type list), ``required``, ``properties``, ``additionalProperties`` (bool), ``enum``,
 ``const``, ``items``, ``minLength``, ``minimum``, and ``allOf`` with ``if``/``then``.
-It exists so Tasks 15 and 26 can prove that REPRESENTATIVE RUNTIME RECORDS conform to the
-normative schemas, instead of only proving the schema files parse.
+It lives in `src/` because it is used by PRODUCTION code (Task 37's receipt validates the
+persisted verifier attestation against A.10) as well as by tests. It exists so Tasks 15, 26
+and 37 can prove that REPRESENTATIVE RUNTIME RECORDS conform to the normative schemas,
+instead of only proving that the schema files parse.
 """
 from __future__ import annotations
 
@@ -1210,7 +1220,7 @@ class TestDiscontinuity(unittest.TestCase):
 
     def test_the_gap_rule_is_an_explicit_multiple_of_the_measured_period(self):
         # The rule is stated as an implementation mechanic, not "any non-conforming delta".
-        self.assertEqual(DISCONTINUITY_GAP_MULTIPLE, 4)
+        self.assertEqual(DISCONTINUITY_GAP_MULTIPLE, 3)
         # A long run of uniform deltas plus ONE material jump: the jump is detected. The
         # interval is half-open, so the sequence continues past the jump.
         jumpy = PtsTable(TimeBase(1, 1000),
@@ -1241,10 +1251,15 @@ Expected: FAIL — `ImportError: cannot import name 'detect_discontinuity'`
 #: O-3 implementation mechanic. T7 and T9 are DISTINCT: T7 classifies measured timestamp
 #: non-uniformity, while T9 protects against an actual continuity break. A delta is therefore
 #: a T9 gap only when it is MATERIALLY LARGER than the local measured period -- an explicit
-#: multiple, not merely "non-conforming". Ordinary VFR jitter (including the approved
-#: discriminating fixture, whose deltas vary 40/40/80/120 around a 70-tick period) is NOT a
-#: continuity break, and this detector deliberately does NOT gate on the T7 verdict.
-DISCONTINUITY_GAP_MULTIPLE = 4
+#: multiple, not merely "non-conforming". Ordinary VFR jitter is NOT a continuity break, and
+#: this detector deliberately does NOT gate on the T7 verdict.
+#:
+#: The multiple is calibrated from the APPROVED fixtures, not chosen for convenience:
+#:   * discriminating VFR fixture (0,40,80,160,280): p = 70, largest delta 120 -> 1.71x  (no gap)
+#:   * approved gap fixture, 6 ticks (0,40,80,120,620,660): p = 132,  gap 500 -> 3.79x  (gap)
+#:   * approved gap fixture, 7 ticks (0,40,80,120,620,660,700): p = 700/6, gap 500 -> 4.29x (gap)
+#: 3 lies strictly between 1.71 and 3.79, so every approved fixture is classified as intended.
+DISCONTINUITY_GAP_MULTIPLE = 3
 
 
 def detect_discontinuity(table: PtsTable, start_ticks: int, end_ticks: int) -> list[tuple[int, int]]:
@@ -2263,54 +2278,127 @@ git commit -m "feat(gate3): match-relation overlap/duplication determination"
 ```python
 # tests/gate3/test_refinement.py
 import unittest
-from gate3.rational import TimeBase
+from dataclasses import asdict
+
+from gate3.rational import Rational, TimeBase
 from gate3.pts import PtsTable
-from gate3.refinement import refine, is_binding_eligible
+from gate3.temporal import tail_end
+from gate3.refinement import refine, is_binding_eligible, TAIL_DERIVATION
 
 TOOL = {"name": "gate3-deterministic", "version": "0.1.0"}
+
 
 class TestRefinement(unittest.TestCase):
     def setUp(self):
         self.t = PtsTable(TimeBase(1, 25), (0, 13, 25, 38, 50))
 
+    def _refine(self, requested, **kw):
+        base = dict(attempt_id="att", tool_identity=TOOL, time_domain="source_pts",
+                    precision="source-pts", source_revision_id="rev1",
+                    source_content_digest="d1", stream_index=0)
+        base.update(kw)
+        return refine(self.t, requested, **base)
+
     def test_refinement_records_derivation_and_is_binding_eligible_for_source_pts(self):
-        r = refine(self.t, (13, 50), attempt_id="att1", tool_identity=TOOL,
-                   time_domain="source_pts", precision="source-pts",
-                   source_revision_id="rev1", source_content_digest="d1", stream_index=0)
+        r = self._refine((13, 50), attempt_id="att1")
         self.assertEqual(r["evidence_class"], "MEASURED")
         self.assertEqual(r["method"]["derivation"], "pts_start_tick->pts_end_tick")
+        self.assertFalse(r["end_is_stream_tail"])
         self.assertTrue(is_binding_eligible(r))
 
     def test_source_frame_requires_retained_enumeration(self):
-        r = refine(self.t, (0, 50), attempt_id="att2", tool_identity=TOOL,
-                   time_domain="source_frame", precision="source-frame",
-                   source_revision_id="rev1", source_content_digest="d1", stream_index=0)
+        r = self._refine((0, 50), attempt_id="att2", time_domain="source_frame",
+                         precision="source-frame")
         self.assertTrue(is_binding_eligible(r))
-        r2 = refine(self.t, (0, 50), attempt_id="att3", tool_identity=TOOL,
-                    time_domain="source_frame", precision="source-frame", retain_enumeration=False,
-                    source_revision_id="rev1", source_content_digest="d1", stream_index=0)
+        r2 = self._refine((0, 50), attempt_id="att3", time_domain="source_frame",
+                          precision="source-frame", retain_enumeration=False)
         self.assertFalse(is_binding_eligible(r2))
 
-    def test_proxy_or_rendered_domain_can_never_bind(self):
-        r = refine(self.t, (0, 50), attempt_id="att4", tool_identity=TOOL,
-                   time_domain="proxy_time", precision="rendered-output",
-                   source_revision_id="rev1", source_content_digest="d1", stream_index=0)
-        self.assertFalse(is_binding_eligible(r))
+    def test_non_source_domain_is_BLOCKED_and_never_emitted_as_C2(self):
+        # O-8: C2 is SOURCE-NATIVE ONLY. A.3 admits source_pts/source_frame and nothing
+        # else, so an unsupported binding domain is blocked with an explicit reason rather
+        # than emitted as a schema-invalid record.
+        for domain, precision in (("proxy_time", "semantic-window"),
+                                  ("timeline_time", "timeline-rational"),
+                                  ("rendered_output", "rendered-output"),
+                                  ("semantic_seconds", "semantic-window")):
+            r = self._refine((0, 50), time_domain=domain, precision=precision)
+            self.assertIn("blocked", r, domain)
+            self.assertEqual(r["blocked"], "UNSUPPORTED_BINDING_DOMAIN")
+            self.assertNotIn("refinement_id", r)
+
+    def test_unrecognised_precision_is_blocked(self):
+        # MAT-6: the runtime enforces the canonical precision vocabulary, not just the schema.
+        r = self._refine((0, 50), precision="bogus-precision")
+        self.assertEqual(r.get("blocked"), "UNRECOGNISED_PRECISION")
 
     def test_refinement_spanning_a_discontinuity_is_blocked(self):
         disc = PtsTable(TimeBase(1, 1000), (0, 40, 80, 120, 620, 660))
         r = refine(disc, (0, 660), attempt_id="att5", tool_identity=TOOL,
                    time_domain="source_pts", precision="source-pts",
                    source_revision_id="rev1", source_content_digest="d1", stream_index=0)
-        self.assertIn("blocked", r)
-        self.assertEqual(r["blocked"], "DISCONTINUITY_SPANNED")
+        self.assertEqual(r.get("blocked"), "DISCONTINUITY_SPANNED")
 
     def test_endpoints_must_be_members_of_the_pts_sequence(self):
-        r = refine(self.t, (1, 50), attempt_id="att6", tool_identity=TOOL,
-                   time_domain="source_pts", precision="source-pts",
-                   source_revision_id="rev1", source_content_digest="d1", stream_index=0)
-        self.assertIn("blocked", r)
-        self.assertEqual(r["blocked"], "ENDPOINT_NOT_A_PTS_MEMBER")
+        r = self._refine((1, 50), attempt_id="att6")
+        self.assertEqual(r.get("blocked"), "ENDPOINT_NOT_A_PTS_MEMBER")
+
+    def test_T7_classification_is_persisted_on_the_C2_record(self):
+        # O-4: persist classification/basis/period through the existing A.3
+        # validation_results surface -- no new canonical field, and no discarded deviation.
+        r = self._refine((0, 50), attempt_id="att7")
+        results = r["validation_results"]
+        self.assertEqual(len(results), 1)
+        entry = results[0]
+        self.assertEqual(entry["check"], "T7_vfr_classification")
+        self.assertEqual(entry["vfr"], "false")
+        self.assertEqual(entry["measured_reference_period"], "25/2")
+        self.assertEqual(entry["governing_basis"], "measured_span")
+        self.assertIsNone(entry["declared_rate_deviation"])
+
+    def test_declared_rate_inconsistency_is_persisted_not_discarded(self):
+        r = self._refine((0, 50), attempt_id="att8", declared_rate=Rational(30, 1))
+        deviation = r["validation_results"][0]["declared_rate_deviation"]
+        self.assertIsNotNone(deviation)
+        self.assertEqual(deviation["kind"], "DECLARED_RATE_INCONSISTENT_WITH_ENUMERATED_SEQUENCE")
+        self.assertEqual(deviation["governing_basis"], "measured_span")
+
+    def test_validated_tail_end_is_admitted_as_a_stream_tail_boundary(self):
+        # O-5: a source tail may be a validated boundary even though 51 is not a PTS member.
+        tail = asdict(tail_end(self.t, container_facts={"nb_frames": 5, "duration_ts": 63,
+                                                        "duration_consistency": "MATCH"}))
+        r = self._refine((0, 63), attempt_id="att9", tail=tail)
+        self.assertNotIn("blocked", r)
+        self.assertEqual(r["end_ticks"], 63)
+        self.assertTrue(r["end_is_stream_tail"])
+        self.assertEqual(r["method"]["derivation"], TAIL_DERIVATION)
+        self.assertTrue(is_binding_eligible(r))
+
+    def test_tail_exception_cannot_admit_an_unvalidated_non_member_end(self):
+        # Without validated tail facts the non-member end is still blocked, and no fake
+        # frame is invented at the stream tail.
+        self.assertEqual(self._refine((0, 63), attempt_id="attA").get("blocked"),
+                         "ENDPOINT_NOT_A_PTS_MEMBER")
+        # ...nor with facts whose declared duration contradicts the sequence.
+        inconsistent = asdict(tail_end(self.t, container_facts={
+            "nb_frames": 5, "duration_ts": 63, "duration_consistency": "MISMATCH"}))
+        self.assertEqual(self._refine((0, 63), attempt_id="attB",
+                                      tail=inconsistent).get("blocked"),
+                         "ENDPOINT_NOT_A_PTS_MEMBER")
+        # ...nor when the tail facts describe a DIFFERENT end.
+        other = asdict(tail_end(self.t, container_facts={"nb_frames": 5, "duration_ts": 70,
+                                                         "duration_consistency": "MATCH"}))
+        self.assertEqual(self._refine((0, 63), attempt_id="attC",
+                                      tail=other).get("blocked"),
+                         "ENDPOINT_NOT_A_PTS_MEMBER")
+
+    def test_stream_tail_record_without_the_tail_derivation_is_not_binding_eligible(self):
+        tail = asdict(tail_end(self.t, container_facts={"nb_frames": 5, "duration_ts": 63,
+                                                        "duration_consistency": "MATCH"}))
+        r = self._refine((0, 63), attempt_id="attD", tail=tail)
+        tampered = dict(r, method=dict(r["method"], derivation="pts_start_tick->pts_end_tick"))
+        self.assertFalse(is_binding_eligible(tampered))
+        self.assertTrue(is_binding_eligible(r))
 
 if __name__ == "__main__":
     unittest.main()
@@ -2325,28 +2413,65 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'gate3.refinement'`
 
 ```python
 # src/gate3/refinement.py
-"""Deterministic source-native refinement (C2). The ONLY binding-eligible producer."""
+"""Deterministic source-native refinement (C2). The ONLY binding-eligible producer.
+
+O-8: C2 is SOURCE-NATIVE ONLY. A.3 admits `source_pts`/`source_frame` and nothing else, so a
+non-source binding domain is BLOCKED with an explicit reason rather than emitted as a
+schema-invalid record.
+
+O-5 / T1: a stream-tail end (the container's declared duration) is NOT a presentation PTS
+member, yet it can be a validated end boundary. It is admitted ONLY through the tail facts
+produced by `tail_end`, which already refuses to bind when the container's declared duration
+contradicts the enumerated sequence (MAT-1). A fake frame is never invented at the tail.
+
+O-4 / MAT-3: the T7 classification, measured reference period, governing basis and any
+declared-rate deviation are PERSISTED on the record through A.3's existing
+`validation_results` surface -- no new canonical field, and the deviation is never discarded.
+"""
 from __future__ import annotations
 import hashlib
+
 from gate3.pts import PtsTable
-from gate3.temporal import detect_discontinuity
+from gate3.temporal import PRECISION_TOKENS, classify_vfr, detect_discontinuity
 
 BINDING_DOMAINS = ("source_pts", "source_frame")
+TAIL_DERIVATION = "pts_start_tick->duration_ts_tail_end"
+PTS_DERIVATION = "pts_start_tick->pts_end_tick"
+
+
+def _tail_is_validated(tail, end: int) -> bool:
+    """O-5: the ONLY way a non-member end may bind."""
+    return bool(isinstance(tail, dict)
+                and tail.get("end_is_stream_tail") is True
+                and tail.get("binding_eligible") is True
+                and tail.get("extent_state") == "DERIVED_NOT_OBSERVED"
+                and tail.get("end_ticks") == end)
 
 
 def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str, tool_identity: dict,
            time_domain: str, precision: str, retain_enumeration: bool = True,
-           source_revision_id: str, source_content_digest: str, stream_index: int) -> dict:
-    # Canonical §4 requires the attempt to record source stream, PTS/frame mapping and
-    # derivation; without revision id + stream index the record cannot identify what it
-    # measured.
+           source_revision_id: str, source_content_digest: str, stream_index: int,
+           declared_rate=None, tail: dict | None = None) -> dict:
+    """Return a C2 record, or {"blocked": <reason>} when the request cannot be emitted."""
     start, end = requested
-    if not table.is_boundary_member(start) or not table.is_boundary_member(end):
-        return {"blocked": "ENDPOINT_NOT_A_PTS_MEMBER"}
+    # O-8: the runtime enforces the source-native binding domains A.3 admits.
+    if time_domain not in BINDING_DOMAINS:
+        return {"blocked": "UNSUPPORTED_BINDING_DOMAIN", "time_domain": time_domain}
+    # MAT-6: enforce the canonical precision vocabulary at runtime, not only in the schema.
+    if precision not in PRECISION_TOKENS:
+        return {"blocked": "UNRECOGNISED_PRECISION", "precision": precision}
     if end <= start:
         return {"blocked": "DEGENERATE_INTERVAL"}
+    if not table.is_boundary_member(start):
+        return {"blocked": "ENDPOINT_NOT_A_PTS_MEMBER"}
+    end_is_stream_tail = False
+    if not table.is_boundary_member(end):
+        if not _tail_is_validated(tail, end):
+            return {"blocked": "ENDPOINT_NOT_A_PTS_MEMBER"}
+        end_is_stream_tail = True
     if detect_discontinuity(table, start, end):
         return {"blocked": "DISCONTINUITY_SPANNED"}
+    vfr, period, basis, deviation = classify_vfr(table, declared_rate)
     digest = hashlib.sha256(
         f"{attempt_id}:{source_revision_id}:{stream_index}:{start}:{end}:{time_domain}".encode()
     ).hexdigest()
@@ -2362,12 +2487,22 @@ def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str, tool
         "start_ticks": start,
         "end_ticks": end,
         "endpoint_semantics": "half_open",
+        "end_is_stream_tail": end_is_stream_tail,
         "time_base": {"num": table.time_base.num, "den": table.time_base.den},
         "method": {
             "tool": tool_identity,
-            "derivation": "pts_start_tick->pts_end_tick",
+            "derivation": TAIL_DERIVATION if end_is_stream_tail else PTS_DERIVATION,
             "retained_enumeration": bool(retain_enumeration),
         },
+        # O-4 / MAT-3: T7 is persisted through the existing A.3 surface.
+        "validation_results": [{
+            "check": "T7_vfr_classification",
+            "vfr": vfr,
+            "measured_reference_period": (
+                f"{period.numerator}/{period.denominator}" if period is not None else None),
+            "governing_basis": basis,
+            "declared_rate_deviation": deviation,
+        }],
         # A.3 REQUIRES these on the emitted C2. They describe the PRODUCING attempt;
         # they are self-declared and are NOT certification evidence -- an independent
         # verifier attestation is still mandatory before any technical PASS.
@@ -2387,6 +2522,10 @@ def is_binding_eligible(record: dict) -> bool:
         return False
     if record.get("time_domain") not in BINDING_DOMAINS:
         return False
+    # O-5: a stream-tail end binds only through the recorded tail derivation.
+    if record.get("end_is_stream_tail"):
+        if record.get("method", {}).get("derivation") != TAIL_DERIVATION:
+            return False
     if record["time_domain"] == "source_frame" and not record["method"].get("retained_enumeration"):
         return False
     return True
@@ -2395,7 +2534,7 @@ def is_binding_eligible(record: dict) -> bool:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_refinement -v`
-Expected: PASS — `OK` (5 tests)
+Expected: PASS — `OK` (11 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -2415,8 +2554,9 @@ git commit -m "feat(gate3): deterministic refinement and binding eligibility"
 ```python
 # tests/gate3/test_evidence.py
 import unittest
-from gate3.evidence import (VERIFIER_PROVENANCE_FIELDS, is_verifier_produced,
-                            may_consume_for_binding, may_consume_for_pass, method_kind_of)
+from gate3.evidence import (A10_REQUIRED_FIELDS, A10_REQUIRED_PRESENT, VERIFIER_PROVENANCE_FIELDS,
+                            attestation_covers, is_verifier_produced, may_consume_for_binding,
+                            may_consume_for_pass, method_kind_of, subject_identity)
 
 REFINED = {"evidence_class": "MEASURED", "time_domain": "source_pts", "produced_by_gate3_refinement_attempt": True}
 
@@ -2434,12 +2574,15 @@ VERIFIER_ATT = {
     "method": "re-derive-pts-membership-from-container",
     "configuration_digest": "cfg-fixture",
     "observations": [{"refinement_id": "r1", "endpoints_are_pts_members": True}],
+    "observed_result": [{"refinement_id": "r1", "endpoints_are_pts_members": True}],
+    "subject_assertion_refs": ["r1"],
+    "NOT_OBSERVED": ["real-media execution"],
     "agreement": "AGREE",
     "independent_of_producer": True,
 }
 
-MATCHED_DETERMINISTIC = {"evidence_class": "MATCHED", "method_kind": "deterministic",
-                         "replay_availability": "replayable"}
+MATCHED_DETERMINISTIC = {"refinement_id": "r1", "evidence_class": "MATCHED",
+                         "method_kind": "deterministic", "replay_availability": "replayable"}
 
 class TestEvidence(unittest.TestCase):
     def test_non_canonical_claim_is_not_voided_but_is_unusable(self):
@@ -2471,7 +2614,37 @@ class TestEvidence(unittest.TestCase):
     def test_deterministic_matched_still_requires_an_attestation_for_pass(self):
         m = dict(MATCHED_DETERMINISTIC)
         self.assertFalse(may_consume_for_pass(m, attestation=None))
-        self.assertTrue(may_consume_for_pass(m, attestation=VERIFIER_ATT))
+        self.assertTrue(may_consume_for_pass(m, attestation=VERIFIER_ATT,
+                                            source_content_digest="0" * 64))
+
+    def test_attestation_must_cover_the_exact_subject(self):
+        # O-6: an attestation about r1 must NEVER authorize a different refinement.
+        other = dict(MATCHED_DETERMINISTIC, refinement_id="r999")
+        self.assertFalse(attestation_covers(VERIFIER_ATT, other, "0" * 64))
+        self.assertFalse(may_consume_for_pass(other, attestation=VERIFIER_ATT,
+                                              source_content_digest="0" * 64))
+
+    def test_attestation_must_cover_the_actual_measured_source_bytes(self):
+        # O-6: the named input the verifier re-derived from must be the REAL source bytes.
+        self.assertFalse(attestation_covers(VERIFIER_ATT, dict(MATCHED_DETERMINISTIC), "f" * 64))
+        self.assertFalse(may_consume_for_pass(dict(MATCHED_DETERMINISTIC),
+                                              attestation=VERIFIER_ATT,
+                                              source_content_digest="f" * 64))
+
+    def test_omitting_the_source_digest_is_fail_closed(self):
+        self.assertFalse(may_consume_for_pass(dict(MATCHED_DETERMINISTIC),
+                                              attestation=VERIFIER_ATT))
+
+    def test_a_record_failing_its_own_A10_schema_cannot_confer_a_pass(self):
+        # MAT-5: is_verifier_produced enforces A.10's required set, so a record that would
+        # fail the normative schema can never establish a technical PASS.
+        for missing in ("subject_assertion_refs", "observed_result", "NOT_OBSERVED",
+                        "agreement", "independent_of_producer"):
+            att = dict(VERIFIER_ATT)
+            att.pop(missing, None)
+            self.assertFalse(is_verifier_produced(att), missing)
+            self.assertFalse(may_consume_for_pass(dict(MATCHED_DETERMINISTIC), attestation=att,
+                                                  source_content_digest="0" * 64), missing)
 
     def test_self_declared_determinism_alone_is_insufficient(self):
         m = {"evidence_class": "MEASURED", "method_kind": "deterministic", "replay_availability": "replayable"}
@@ -2516,18 +2689,32 @@ def method_kind_of(record: dict) -> str:
     return record.get("method_kind", "model_scored")
 
 
+#: A.10 requires these IN ADDITION to VERIFIER_PROVENANCE_FIELDS. Enforcing them here means a
+#: record cannot confer a technical PASS while failing its own normative schema (MAT-5).
+A10_REQUIRED_FIELDS = ("subject_assertion_refs", "observed_result", "NOT_OBSERVED", "agreement")
+#: A.10 also requires these, but they may legitimately be falsy, so presence is the test.
+A10_REQUIRED_PRESENT = ("independent_of_producer",)
+
+
 def is_verifier_produced(attestation: dict | None) -> bool:
-    """True only for a full verifier-COMPUTED attestation record.
+    """True only for a full verifier-COMPUTED attestation record that also satisfies A.10.
 
     A caller-authored ``{"agreement": "AGREE", "independent_of_producer": True}`` is NOT
-    evidence: every provenance field must be present and non-empty, and the verifier entry
-    point must be distinct from every producing entry point (no self-certification).
+    evidence: every provenance field must be present and non-empty, the verifier entry point
+    must be distinct from every producing entry point (no self-certification), and the
+    A.10-required ``subject_assertion_refs`` and ``NOT_OBSERVED`` must be present.
     """
     if not isinstance(attestation, dict):
         return False
-    for field in VERIFIER_PROVENANCE_FIELDS:
+    for field in (*VERIFIER_PROVENANCE_FIELDS, *A10_REQUIRED_FIELDS):
         if not attestation.get(field):
             return False
+    for field in A10_REQUIRED_PRESENT:
+        if field not in attestation:
+            return False
+    subjects = attestation["subject_assertion_refs"]
+    if not isinstance(subjects, list) or not all(isinstance(s, str) and s for s in subjects):
+        return False
     producers = attestation["producing_entry_point_ids"]
     if not isinstance(producers, list) or not all(isinstance(p, str) and p for p in producers):
         return False
@@ -2535,6 +2722,29 @@ def is_verifier_produced(attestation: dict | None) -> bool:
         return False
     observations = attestation["observations"]
     return isinstance(observations, list) and bool(observations)
+
+
+def subject_identity(record: dict) -> str | None:
+    """The exact assertion identity an attestation must cover."""
+    return record.get("refinement_id") or record.get("assertion_id")
+
+
+def attestation_covers(attestation: dict | None, record: dict,
+                       source_content_digest: str | None) -> bool:
+    """O-6: verifier evidence must be SUBJECT-BOUND.
+
+    An attestation about one refinement can never authorize another, and the named input the
+    verifier actually re-derived from must be the ACTUAL measured source bytes. Without this,
+    a technical PASS could rest on evidence the verifier never examined.
+    """
+    if not is_verifier_produced(attestation):
+        return False
+    subject = subject_identity(record)
+    if not subject or subject not in attestation["subject_assertion_refs"]:
+        return False
+    if not source_content_digest:
+        return False
+    return attestation["named_input_digest"] == source_content_digest
 
 
 def may_consume_for_binding(record: dict) -> bool:
@@ -2546,15 +2756,19 @@ def may_consume_for_binding(record: dict) -> bool:
     )
 
 
-def may_consume_for_pass(record: dict, attestation: dict | None) -> bool:
-    """A technical PASS additionally requires the independent verifier attestation."""
+def may_consume_for_pass(record: dict, attestation: dict | None, *,
+                         source_content_digest: str | None = None) -> bool:
+    """A technical PASS requires an independent attestation that COVERS this exact record.
+
+    Fail-closed: omitting ``source_content_digest`` cannot establish a pass.
+    """
     if record.get("evidence_class") not in ("MEASURED", "MATCHED"):
         return False
     if method_kind_of(record) != "deterministic":
         return False
     if record.get("replay_availability") != "replayable":
         return False
-    if not is_verifier_produced(attestation):
+    if not attestation_covers(attestation, record, source_content_digest):
         return False
     return attestation["agreement"] == "AGREE" and attestation["independent_of_producer"] is True
 ```
@@ -2562,7 +2776,7 @@ def may_consume_for_pass(record: dict, attestation: dict | None) -> bool:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_evidence -v`
-Expected: PASS — `OK` (7 tests)
+Expected: PASS — `OK` (11 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -3304,16 +3518,33 @@ VERIFIER_ATT = {
     "method": "re-derive-pts-membership-from-container",
     "configuration_digest": "cfg-fixture",
     "observations": [{"refinement_id": "r1", "endpoints_are_pts_members": True}],
+    "observed_result": [{"refinement_id": "r1", "endpoints_are_pts_members": True}],
+    "subject_assertion_refs": ["r1"],
+    "NOT_OBSERVED": ["real-media execution"],
     "agreement": "AGREE",
     "independent_of_producer": True,
 }
 
 class TestQC(unittest.TestCase):
     def test_technical_scope_records_only_technical_checks(self):
+        # O-6: the report must DECLARE the evidence the attestation covers.
         r = QCReport("q1", artifact_id="art1", qc_scope="technical",
-                     checks=list(TECHNICAL_CHECKS), verifier_attestation=VERIFIER_ATT)
+                     checks=list(TECHNICAL_CHECKS), supporting_evidence_refs=["r1"],
+                     verifier_attestation=VERIFIER_ATT)
         self.assertEqual(r.status, "PASS")
         self.assertEqual(r.qc_scope, "technical")
+
+    def test_an_attestation_about_other_evidence_cannot_confer_a_pass(self):
+        # O-6: a real verifier-produced attestation that does NOT cover this report's
+        # declared evidence is still BLOCKED.
+        r = QCReport("q1x", artifact_id="art1", qc_scope="technical",
+                     checks=list(TECHNICAL_CHECKS), supporting_evidence_refs=["r_unrelated"],
+                     verifier_attestation=VERIFIER_ATT)
+        self.assertEqual(r.status, "BLOCKED")
+        # ...and declaring NO supporting evidence is fail-closed.
+        bare = QCReport("q1y", artifact_id="art1", qc_scope="technical",
+                        checks=list(TECHNICAL_CHECKS), verifier_attestation=VERIFIER_ATT)
+        self.assertEqual(bare.status, "BLOCKED")
 
     def test_technical_pass_is_blocked_without_a_verifier_attestation(self):
         # F6: neither an absent attestation nor a hand-written flag pair establishes a PASS.
@@ -3341,7 +3572,7 @@ class TestQC(unittest.TestCase):
 
     def test_attestation_ref_is_derived_and_must_match(self):
         r = QCReport("q1d", artifact_id="art1", qc_scope="technical", checks=list(TECHNICAL_CHECKS),
-                     verifier_attestation=VERIFIER_ATT)
+                     supporting_evidence_refs=["r1"], verifier_attestation=VERIFIER_ATT)
         self.assertEqual(r.verifier_attestation_ref, "att_fixture")     # derived, not asserted
         with self.assertRaises(ValueError):
             QCReport("q1e", artifact_id="art1", qc_scope="technical", checks=list(TECHNICAL_CHECKS),
@@ -3349,7 +3580,7 @@ class TestQC(unittest.TestCase):
 
     def test_persisted_record_matches_the_appendix_a9_shape(self):
         r = QCReport("q1f", artifact_id="art1", qc_scope="technical", checks=list(TECHNICAL_CHECKS),
-                     verifier_attestation=VERIFIER_ATT)
+                     supporting_evidence_refs=["r1"], verifier_attestation=VERIFIER_ATT)
         rec = r.to_record()
         self.assertEqual(set(rec), {"report_id","artifact_id","qc_scope","edit_qc_status",
                                     "checks","supporting_evidence_refs","verifier_attestation_ref"})
@@ -3428,11 +3659,18 @@ class QCReport:
         if not all(c.get("result") == "PASS" for c in self.checks):
             return "REVISE"
         # section 13: a technical PASS is invalid without a verifier-COMPUTED attestation.
-        # is_verifier_produced rejects a caller-authored {"agreement": ..., "independent...": ...}.
+        # is_verifier_produced rejects a caller-authored {"agreement": ..., "independent...": ...}
+        # AND a record that would fail A.10's required set (MAT-5).
         if not is_verifier_produced(self.verifier_attestation):
             return "BLOCKED"
-        if self.verifier_attestation["agreement"] != "AGREE" or \
-           self.verifier_attestation["independent_of_producer"] is not True:
+        # O-6: the attestation must be SUBJECT-BOUND to THIS report's declared evidence; an
+        # attestation about some other refinement cannot authorize a PASS here.
+        subjects = set(self.verifier_attestation["subject_assertion_refs"])
+        if not subjects & set(self.supporting_evidence_refs):
+            return "BLOCKED"
+        if self.verifier_attestation["agreement"] != "AGREE":
+            return "BLOCKED"
+        if self.verifier_attestation["independent_of_producer"] is not True:
             return "BLOCKED"
         return "PASS"
 
@@ -3462,7 +3700,7 @@ def bare_pass_is_insufficient(record: dict) -> bool:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_qc -v`
-Expected: PASS — `OK` (8 tests)
+Expected: PASS — `OK` (9 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -5068,7 +5306,7 @@ from gate3.fixturegen import generate_fixture, scratch_dir
 from gate3.container import parse_iso_bmff_timing
 from gate3.verify import run_verification
 from gate3.attestation import build_fixture_attestation
-from gate3.evidence import is_verifier_produced, may_consume_for_pass
+from gate3.evidence import attestation_covers, is_verifier_produced, may_consume_for_pass
 
 TOOL = {"name": "gate3-deterministic", "version": "0.1.0"}
 
@@ -5118,9 +5356,21 @@ class TestEndToEnd(unittest.TestCase):
             self.assertFalse(plan.export_eligible)
             # 7. technical consumption requires the COMPUTED attestation
             record = dict(ref, method_kind="deterministic", replay_availability="replayable")
-            self.assertTrue(may_consume_for_pass(record, attestation=att))
+            # O-6: the attestation must COVER this refinement AND the actual measured bytes.
+            self.assertTrue(is_verifier_produced(att))
+            self.assertIn(ref["refinement_id"], att["subject_assertion_refs"])
+            self.assertEqual(att["named_input_digest"], out_bytes["sha256"])
+            self.assertTrue(attestation_covers(att, record, out_bytes["sha256"]))
+            self.assertTrue(may_consume_for_pass(record, attestation=att,
+                                                 source_content_digest=out_bytes["sha256"]))
+            # a fabricated two-key dict can never establish a pass
             self.assertFalse(may_consume_for_pass(record, attestation={"agreement": "AGREE",
-                                                                      "independent_of_producer": True}))
+                                                                      "independent_of_producer": True},
+                                                  source_content_digest=out_bytes["sha256"]))
+            # ...nor can the real attestation authorize a DIFFERENT refinement
+            other = dict(record, refinement_id="ref_someone_else")
+            self.assertFalse(may_consume_for_pass(other, attestation=att,
+                                                  source_content_digest=out_bytes["sha256"]))
             self.assertEqual(art["artifact"]["artifact_type"], "rendered_output")
             self.assertTrue(art["artifact"]["digest"])
 
