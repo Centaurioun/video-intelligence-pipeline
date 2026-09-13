@@ -36,6 +36,23 @@ SYNTHETIC_FAULTS = frozenset({"NONE", "RESOURCE_OPERABILITY"})
 ELIGIBLE_POLICY_DECISION = "ALLOW"
 LABEL_ARTIFACT = "judgments.jsonl"
 
+#: Material descriptor axes that a one-axis comparison must pin (RUL-06).
+REQUIRED_PINNED_CONTROLS = frozenset(
+    {
+        "operation",
+        "input_mode",
+        "window_profile_digest",
+        "metric",
+        "normalization",
+        "provider_family",
+    }
+)
+
+#: Axes that always differ between arms and therefore cannot be a real treatment.
+IDENTITY_ONLY_AXES = frozenset({"record_id", "arm_id"})
+
+REQUIRED_METRIC_KEYS = ("metric_id", "k", "min_delta", "require_complete_coverage")
+
 
 class ContractError(ValueError):
     """Raised when a Gate-1 comparison contract is not eligible."""
@@ -80,6 +97,31 @@ def _validate_shape(
                   "resource_budget"):
         _require(isinstance(getattr(contract, field), Mapping),
                  f"contract.{field} must be a mapping")
+
+    # RUL-06: an undeclared or empty control set is a missing-control failure,
+    # not a silently uncontrolled comparison (M2-02 / M2-05).
+    _require(len(contract.pinned_controls) > 0,
+             "contract.pinned_controls must declare at least one control")
+    for field in ("decision_rule", "validity_rules", "resource_budget"):
+        _require(len(getattr(contract, field)) > 0, f"contract.{field} must not be empty")
+    _require("comparison" in contract.decision_rule,
+             "contract.decision_rule must declare a comparison rule")
+    for required_ref in ("gate0_terminal_sha", "gate0_dependency_state"):
+        _require(required_ref in contract.dependency_refs,
+                 f"contract.dependency_refs must declare {required_ref}")
+
+    metric = contract.primary_metric
+    for required_key in REQUIRED_METRIC_KEYS:
+        _require(required_key in metric, f"contract.primary_metric must declare {required_key}")
+    _require_non_empty_str(metric["metric_id"], "contract.primary_metric.metric_id")
+    k = metric["k"]
+    _require(isinstance(k, int) and not isinstance(k, bool) and k >= 1,
+             "contract.primary_metric.k must be a positive integer")
+    min_delta = metric["min_delta"]
+    _require(isinstance(min_delta, (int, float)) and not isinstance(min_delta, bool),
+             "contract.primary_metric.min_delta must be numeric")
+    _require(isinstance(metric["require_complete_coverage"], bool),
+             "contract.primary_metric.require_complete_coverage must be boolean")
 
     for index, descriptor in enumerate(descriptors):
         _require(isinstance(descriptor, CapabilityDescriptor),
@@ -176,6 +218,8 @@ def _validate_operation_and_changed_axis(
                  f"descriptor {descriptor.arm_id} operation differs from the contract")
 
     changed_axis = contract.changed_axis
+    _require(changed_axis not in IDENTITY_ONLY_AXES,
+             f"changed axis {changed_axis!r} is arm identity, not a treatment axis")
     _require(all(hasattr(descriptor, changed_axis) for descriptor in descriptors),
              f"changed axis {changed_axis!r} is not a descriptor field")
     values = {getattr(descriptor, changed_axis) for descriptor in descriptors}
@@ -187,6 +231,11 @@ def _validate_pinned_controls(
     contract: ComparisonContract, descriptors: Sequence[CapabilityDescriptor]
 ) -> None:
     changed_axis = contract.changed_axis
+    # RUL-06: every material axis must be explicitly pinned unless it is the
+    # single declared treatment.
+    missing_controls = REQUIRED_PINNED_CONTROLS - set(contract.pinned_controls) - {changed_axis}
+    _require(not missing_controls,
+             f"pinned_controls must declare the material controls {sorted(missing_controls)}")
     for control, pinned in contract.pinned_controls.items():
         if control == changed_axis:
             continue

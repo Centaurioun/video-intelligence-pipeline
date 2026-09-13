@@ -300,3 +300,94 @@ def test_missing_required_contract_field_raises_not_silently_passes():
     broken = dataclasses.replace(_contract(), question="")
     with pytest.raises(ContractError):
         _validate(contract=broken)
+
+
+# --- Fail-closed gaps found during M2 certification (RUL-06) --------------- #
+
+def test_empty_pinned_controls_is_invalid():
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(pinned_controls={}))
+
+
+@pytest.mark.parametrize(
+    "control",
+    ["operation", "input_mode", "window_profile_digest", "metric", "normalization"],
+)
+def test_missing_required_pinned_control_is_invalid(control):
+    controls = {
+        "operation": "embedding",
+        "input_mode": "sampled_frames",
+        "window_profile_digest": WINDOW_DIGEST,
+        "metric": "cosine",
+        "normalization": "l2",
+        "provider_family": "synthetic",
+    }
+    controls.pop(control)
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(pinned_controls=controls))
+
+
+def test_empty_primary_metric_is_invalid():
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(primary_metric={}))
+
+
+@pytest.mark.parametrize("key", ["metric_id", "k", "min_delta", "require_complete_coverage"])
+def test_primary_metric_requires_each_frozen_key(key):
+    metric = {
+        "metric_id": "query_macro_hit_at_1",
+        "k": 1,
+        "min_delta": 0.5,
+        "require_complete_coverage": True,
+    }
+    metric.pop(key)
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(primary_metric=metric))
+
+
+@pytest.mark.parametrize("value", [0, -1, "1", None])
+def test_primary_metric_k_must_be_a_positive_integer(value):
+    metric = {
+        "metric_id": "query_macro_hit_at_1",
+        "k": value,
+        "min_delta": 0.5,
+        "require_complete_coverage": True,
+    }
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(primary_metric=metric))
+
+
+def test_empty_decision_rule_is_invalid():
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(decision_rule={}))
+
+
+def test_decision_rule_requires_a_comparison_key():
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(decision_rule={"min_delta": 0.5}))
+
+
+def test_empty_validity_rules_is_invalid():
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(validity_rules={}))
+
+
+def test_empty_resource_budget_is_invalid():
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(resource_budget={}))
+
+
+@pytest.mark.parametrize("axis", ["record_id", "arm_id"])
+def test_identity_only_changed_axis_is_invalid(axis):
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(changed_axis=axis))
+
+
+def test_non_descriptor_changed_axis_is_invalid():
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(changed_axis="not_a_descriptor_field"))
+
+
+def test_dependency_refs_must_declare_the_gate0_dependency_state():
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(dependency_refs={"spec_sha": SPEC_SHA}))
