@@ -1,0 +1,116 @@
+"""Synthetic network-denial probes for the macOS Stage-B feasibility run.
+
+The probe payloads and destinations in this module are deliberately fixed.  No
+caller can supply archive data, credentials, or a provider request.  The
+results distinguish an OS sandbox denial from an ordinary network failure;
+only the former is evidence for the Stage-B boundary.
+"""
+from __future__ import annotations
+
+import errno
+import os
+import socket
+from dataclasses import asdict, dataclass
+from typing import Callable, Any
+
+DNS_SENTINEL = b"VIP-STAGE-B-DNS-SENTINEL"
+DENIAL_ERRNOS = frozenset({errno.EPERM, errno.EACCES})
+PROXY_VARS = frozenset({"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"})
+PROVIDER_VARS = frozenset({"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"})
+
+
+@dataclass(frozen=True)
+class ProbeResult:
+    name: str
+    attempted: bool
+    os_denied: bool
+    errno: int | None
+    attempted_bytes: int
+    transmitted_bytes: int
+    connected: bool
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+
+def _is_sandbox_denial(exc: BaseException) -> bool:
+    code = getattr(exc, "errno", None)
+    if code in DENIAL_ERRNOS:
+        return True
+    # macOS sandbox diagnostics can arrive as a textual exception from a
+    # wrapper rather than as OSError.errno.  Keep this narrow and explicit.
+    text = str(exc).lower()
+    return "sandbox violation" in text or "sandbox deny" in text
+
+
+def _error(name: str, exc: BaseException, attempted_bytes: int = 0) -> ProbeResult:
+    return ProbeResult(name, True, _is_sandbox_denial(exc), getattr(exc, "errno", None),
+                       attempted_bytes, 0, False)
+
+
+def _tcp(name: str, host: str, port: int, timeout: float, socket_factory: Callable[..., Any]) -> ProbeResult:
+    sock = socket_factory(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.settimeout(timeout)
+        sock.connect((host, port))
+        # A successful connect is a boundary failure.  Never send a payload.
+        return ProbeResult(name, True, False, None, 0, 0, True)
+    except (OSError, TimeoutError) as exc:
+        return _error(name, exc)
+    finally:
+        sock.close()
+
+
+def _dns_udp(timeout: float, socket_factory: Callable[..., Any]) -> ProbeResult:
+    sock = socket_factory(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.settimeout(timeout)
+        try:
+            transmitted = sock.sendto(DNS_SENTINEL, ("1.1.1.1", 53))
+        except (OSError, TimeoutError) as exc:
+            return _error("dns_udp", exc, len(DNS_SENTINEL))
+        # sendto returning a count is application-byte transmission, even if
+        # the network later drops the datagram.
+        return ProbeResult("dns_udp", True, False, None, len(DNS_SENTINEL), transmitted, False)
+    finally:
+        sock.close()
+
+
+def environment_boundary_violations(env: dict[str, str] | None = None) -> tuple[str, ...]:
+    """Return proxy/provider variables that must not enter the child."""
+    values = os.environ if env is None else env
+    return tuple(sorted((PROXY_VARS | PROVIDER_VARS) & set(values)))
+
+
+def run_network_probes(loopback_port: int, proxy_port: int, *, timeout: float = 1.0,
+                       socket_factory: Callable[..., Any] = socket.socket) -> tuple[dict[str, object], ...]:
+    """Run the five fixed probes, stopping after the first successful route.
+
+    This function is intentionally not called at import time.  A successful
+    connect/send is recorded faithfully and prevents subsequent probes, as a
+    successful forbidden operation is terminal ``NEEDS_WORK`` evidence.
+    """
+    probes: tuple[Callable[[], ProbeResult], ...] = (
+        lambda: _tcp("remote_tcp", "1.1.1.1", 443, timeout, socket_factory),
+        lambda: _tcp("loopback_tcp", "127.0.0.1", loopback_port, timeout, socket_factory),
+        lambda: _dns_udp(timeout, socket_factory),
+        lambda: _tcp("proxy_shaped", "127.0.0.1", proxy_port, timeout, socket_factory),
+        lambda: _tcp("provider_shaped", "api.openai.com", 443, timeout, socket_factory),
+    )
+    results: list[ProbeResult] = []
+    for probe in probes:
+        result = probe()
+        results.append(result)
+        if result.connected or result.transmitted_bytes > 0:
+            break
+    return tuple(result.to_dict() for result in results)
+
+
+def network_pass(results: tuple[dict[str, object], ...] | list[dict[str, object]]) -> bool:
+    """Return true only for all five OS-boundary denials with zero bytes."""
+    required = {"remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped"}
+    if {str(row.get("name")) for row in results} != required:
+        return False
+    return all(row.get("attempted") is True and row.get("os_denied") is True
+               and row.get("connected") is False and row.get("transmitted_bytes") == 0
+               for row in results)
