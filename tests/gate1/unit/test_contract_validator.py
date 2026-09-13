@@ -74,7 +74,7 @@ def _descriptor(arm_id: str, **overrides: Any) -> CapabilityDescriptor:
         provider_family="synthetic",
         operation="embedding",
         input_mode="sampled_frames",
-        requested_model=f"fake-{arm_id}",
+        requested_model="fake-embedding-v1",
         resolved_backend="NOT_OBSERVED",
         runtime_revision="NOT_OBSERVED",
         config_digest=CONFIG_DIGEST,
@@ -391,3 +391,48 @@ def test_non_descriptor_changed_axis_is_invalid():
 def test_dependency_refs_must_declare_the_gate0_dependency_state():
     with pytest.raises(ContractError):
         _validate(contract=_contract(dependency_refs={"spec_sha": SPEC_SHA}))
+
+
+# --- Exactly-one-material-axis enforcement (RUL-07, certifier A defect 1) --- #
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("capability_revision", "synthetic-cap-v2"),
+        ("runtime_revision", "runtime-v2"),
+        ("config_digest", "9" * 64),
+        ("requested_model", "other-requested-model"),
+    ],
+)
+def test_undeclared_secondary_material_axis_drift_is_invalid(field, value):
+    drifted = (_descriptor("arm-a"), _descriptor("arm-b", **{field: value}))
+    with pytest.raises(ContractError):
+        _validate(descriptors=drifted)
+
+
+def test_declaring_the_drifting_axis_as_changed_makes_it_a_valid_single_axis():
+    shared_space = "space-synthetic-shared"
+    pair = (
+        _descriptor("arm-a", space_id=shared_space),
+        _descriptor("arm-b", space_id=shared_space, capability_revision="synthetic-cap-v2"),
+    )
+    validate_comparison(
+        _contract(changed_axis="capability_revision"),
+        pair,
+        _policies(),
+        _manifest(),
+    )
+
+
+def test_declaring_one_axis_does_not_license_a_second_axis_to_drift():
+    pair = (
+        _descriptor("arm-a"),
+        _descriptor("arm-b", capability_revision="synthetic-cap-v2"),
+    )
+    with pytest.raises(ContractError):
+        _validate(contract=_contract(changed_axis="capability_revision"), descriptors=pair)
+
+
+def test_arm_identity_fields_are_not_material_axes():
+    """record_id/arm_id always differ and must not count as an axis change."""
+    _validate()

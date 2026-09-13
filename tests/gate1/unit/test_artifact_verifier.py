@@ -86,7 +86,7 @@ def _descriptor_payload(arm_id: str) -> dict[str, Any]:
         "provider_family": "synthetic",
         "operation": "embedding",
         "input_mode": "sampled_frames",
-        "requested_model": f"fake-{arm_id}",
+        "requested_model": "fake-embedding-v1",
         "resolved_backend": "NOT_OBSERVED",
         "runtime_revision": "NOT_OBSERVED",
         "config_digest": CONFIG_DIGEST,
@@ -119,7 +119,7 @@ def _envelope_payload(arm_id: str, key: str, run_id: str) -> dict[str, Any]:
         "consumed_coverage": {"requested": 1, "produced": 1},
         "raw_response_artifact_ref": None,
         "absence_reason": "SYNTHETIC_INLINE_VECTOR",
-        "requested_model": f"fake-{arm_id}",
+        "requested_model": "fake-embedding-v1",
         "resolved_backend": "NOT_OBSERVED",
         "config_digest": CONFIG_DIGEST,
         "policy_decision_id": "pol-syn-allow",
@@ -270,9 +270,11 @@ def _manifest_payload() -> dict[str, Any]:
     return manifest
 
 
-def _failure_ledger_payload() -> dict[str, Any]:
+def _failure_ledger_payload(run_id: str) -> dict[str, Any]:
     return {
         "record_id": "f-1",
+        "run_id": run_id,
+        "comparison_id": "cmp-synthetic-001",
         "event_type": "NONE",
         "attempt_id": "attempt-1",
         "affected_refs": [],
@@ -294,7 +296,7 @@ def _candidate() -> dict[str, Any]:
         "embedding_results.jsonl": _embedding_rows(manifest["run_id"]),
         "ranked_candidates.jsonl": _ranked_rows(),
         "judgments.jsonl": _judgment_rows(),
-        "failure_ledger.json": _failure_ledger_payload(),
+        "failure_ledger.json": _failure_ledger_payload(manifest["run_id"]),
         "benchmark_report.json": _report_payload(),
         "synthetic_receipt.json": _receipt_payload(),
     }
@@ -314,6 +316,7 @@ def _recompute_manifest(candidate: dict[str, Any]) -> None:
     manifest["run_id"] = f"syn-{manifest['frozen_protocol_digest'][:16]}"
     for row in candidate["embedding_results.jsonl"]:
         row["envelope"]["run_id"] = manifest["run_id"]
+    candidate["failure_ledger.json"]["run_id"] = manifest["run_id"]
 
 
 def test_valid_candidate_root_passes_verification():
@@ -556,3 +559,96 @@ def test_synthetic_only_scan_rejects_a_credentials_file(tmp_path: Path):
     (tmp_path / ".env").write_text("PROVIDER_API_KEY=secret\n", encoding="utf-8")
     with pytest.raises(VerificationError):
         verify_synthetic_only(tmp_path)
+
+
+# --- M2 remediation round 2 (RUL-07) --------------------------------------- #
+
+def test_real_ranked_candidate_serializes_to_canonical_json():
+    """D5: real ranker output must be persistable."""
+    from gate1.adapters.embedding import FakeEmbeddingAdapter
+    from gate1.artifacts import ranked_candidate_payload
+    from gate1.canonical_json import canonical_bytes
+    from gate1.contracts.types import BenchmarkEnvelope
+    from gate1.ranking import rank_arm
+
+    def envelope(arm_id: str, key: str) -> BenchmarkEnvelope:
+        return BenchmarkEnvelope(
+            record_id=f"env-{arm_id}-{key}", comparison_id="cmp-synthetic-001",
+            run_id="syn-0000000000000000", attempt_id="attempt-1", arm_id=arm_id,
+            input_refs=(f"rep-{arm_id}-{key}",), consumed_coverage={"requested": 1, "produced": 1},
+            raw_response_artifact_ref=None, absence_reason="SYNTHETIC_INLINE_VECTOR",
+            requested_model=f"fake-{arm_id}", resolved_backend="NOT_OBSERVED",
+            config_digest=CONFIG_DIGEST, policy_decision_id="pol-syn-allow",
+            provider_status="SUCCESS", per_item_errors=(), wall_time_ms=None,
+        )
+
+    adapter = FakeEmbeddingAdapter({("arm-a", "q1"): (1.0, 0.0), ("arm-a", "c1"): (1.0, 0.0)})
+    query = adapter.embed("arm-a", "space-synthetic-arm-a", "query", "q1",
+                          envelope=envelope("arm-a", "q1"))
+    candidate = adapter.embed("arm-a", "space-synthetic-arm-a", "candidate", "c1",
+                             envelope=envelope("arm-a", "c1"))
+    row = rank_arm(query, (candidate,))[0]
+    payload = ranked_candidate_payload(row)
+    assert canonical_bytes(payload)
+    assert payload["tie_key"] == [-1.0, "c1"]
+
+
+def test_synthetic_only_scan_rejects_a_from_import(tmp_path: Path):
+    planted = tmp_path / "src" / "gate1"
+    planted.mkdir(parents=True)
+    (planted / "leak.py").write_text("from requests import get\n", encoding="utf-8")
+    with pytest.raises(VerificationError):
+        verify_synthetic_only(tmp_path)
+
+
+def test_synthetic_only_scan_rejects_a_dynamic_import(tmp_path: Path):
+    planted = tmp_path / "src" / "gate1"
+    planted.mkdir(parents=True)
+    (planted / "leak.py").write_text(
+        "import importlib\nmod = importlib.import_module('requests')\n", encoding="utf-8"
+    )
+    with pytest.raises(VerificationError):
+        verify_synthetic_only(tmp_path)
+
+
+def test_failure_ledger_must_be_run_bound():
+    candidate = _candidate()
+    candidate["failure_ledger.json"]["run_id"] = "syn-ffffffffffffffff"
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_failure_ledger_requires_run_and_comparison_identity():
+    candidate = _candidate()
+    candidate["failure_ledger.json"].pop("run_id")
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_failure_ledger_failure_state_must_agree_with_the_report():
+    candidate = _candidate()
+    candidate["failure_ledger.json"]["event_type"] = "RESOURCE_OPERABILITY"
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_instance_violating_its_schema_is_rejected_on_a_missing_required_field():
+    candidate = _candidate()
+    candidate["benchmark_report.json"].pop("conclusion")
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_instance_violating_its_schema_is_rejected_on_an_undeclared_field():
+    candidate = _candidate()
+    candidate["policy_decisions.jsonl"][0]["unexpected_field"] = "x"
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_ranking_input_manifest_must_name_the_consumed_inputs():
+    candidate = _candidate()
+    candidate["run_manifest.json"]["ranking_input_artifacts"] = ["comparison_contract.json"]
+    _recompute_manifest(candidate)
+    with pytest.raises(VerificationError):
+        verify_artifact_set(candidate, mode="SYNTHETIC")

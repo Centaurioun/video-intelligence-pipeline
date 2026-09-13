@@ -5,6 +5,7 @@ network operation.
 """
 from __future__ import annotations
 
+import ast
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -55,27 +56,41 @@ ENVELOPE_REQUIRED_FIELDS = frozenset(
     }
 )
 
-#: Modules that would create a provider, network, model, or vector-service path.
-FORBIDDEN_IMPORTS = (
-    "requests",
-    "httpx",
-    "aiohttp",
-    "urllib",
-    "socket",
-    "http.client",
-    "openai",
-    "anthropic",
-    "google.cloud",
-    "boto3",
-    "botocore",
-    "torch",
-    "transformers",
-    "sentence_transformers",
-    "qdrant_client",
-    "lancedb",
-    "numpy",
-    "scipy",
+#: Module roots that would create a provider, network, model, or vector-service path.
+FORBIDDEN_IMPORT_ROOTS = frozenset(
+    {
+        "requests",
+        "httpx",
+        "aiohttp",
+        "urllib",
+        "socket",
+        "http",
+        "openai",
+        "anthropic",
+        "google",
+        "boto3",
+        "botocore",
+        "torch",
+        "transformers",
+        "sentence_transformers",
+        "qdrant_client",
+        "lancedb",
+        "numpy",
+        "scipy",
+    }
 )
+
+#: The frozen rebuild input set: the artifacts a ranking can be rebuilt from.
+RANKING_INPUT_ARTIFACTS = frozenset(
+    {
+        "comparison_contract.json",
+        "capability_descriptors.jsonl",
+        "embedding_results.jsonl",
+    }
+)
+
+#: Gate-1 schema namespace, resolved relative to the package.
+DEFAULT_SCHEMA_ROOT = Path(__file__).resolve().parents[2] / "schemas" / "gate1"
 
 CREDENTIAL_FILENAMES = (".env", ".env.local", ".env.production", "credentials.json")
 
@@ -291,7 +306,9 @@ def _verify_receipt(candidate: Mapping[str, Any], mode: str) -> None:
              "receipt Gate-0 terminal SHA must match the frozen dependency reference")
 
 
-def verify_artifact_set(candidate: Mapping[str, Any], *, mode: str) -> None:
+def verify_artifact_set(
+    candidate: Mapping[str, Any], *, mode: str, schema_root: Path | None = None
+) -> None:
     """Verify one loaded artifact root, failing closed at the first defect."""
     _require(mode in EXECUTION_MODES, f"unknown verification mode {mode!r}")
     _verify_closure(candidate)
@@ -301,11 +318,13 @@ def verify_artifact_set(candidate: Mapping[str, Any], *, mode: str) -> None:
     _require(manifest["execution_mode"] == mode, "run-manifest execution_mode mismatch")
     _require(contract["execution_mode"] == mode, "contract execution_mode mismatch")
 
+    _verify_instances(candidate, schema_root)
     _verify_digests(candidate)
     _verify_references(candidate)
     _verify_envelope_firewall(candidate)
     _verify_synthetic_boundary(candidate, mode)
     _verify_report_status(candidate)
+    _verify_failure_ledger(candidate)
     _verify_receipt(candidate, mode)
 
 
@@ -370,17 +389,170 @@ def verify_schemas(schema_root: Path) -> None:
 
 
 def verify_synthetic_only(repo_root: Path) -> None:
-    """Static scan proving the synthetic surface has no provider/model path."""
+    """Static scan proving the synthetic surface has no provider/model path.
+
+    Imports are parsed with `ast`, so `from x import y`, `import x.y`, and
+    literal-argument dynamic imports are all detected rather than only the
+    literal `import x` spelling.
+    """
     root = Path(repo_root)
     source_root = root / "src" / "gate1"
     if source_root.is_dir():
         for source in sorted(source_root.rglob("*.py")):
             text = source.read_text(encoding="utf-8")
-            for token in FORBIDDEN_IMPORTS:
-                _require(f"import {token}" not in text,
-                         f"{source} imports forbidden module {token}")
+            try:
+                tree = ast.parse(text, filename=str(source))
+            except SyntaxError as exc:
+                raise VerificationError(f"{source} is not valid Python: {exc}") from exc
+            hits = sorted(_import_roots(tree) & FORBIDDEN_IMPORT_ROOTS)
+            _require(not hits, f"{source} imports forbidden modules {hits}")
     for name in CREDENTIAL_FILENAMES:
         _require(not (root / name).exists(), f"credential file {name} must not be present")
     for name in PROHIBITED_RUNTIME_DIRS:
         _require(not (root / name).exists(),
                  f"prohibited runtime directory {name} must not be present")
+
+
+def _import_roots(tree: ast.AST) -> set[str]:
+    """Collect every imported module root, including literal dynamic imports."""
+    roots: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                roots.add(alias.name.split(".")[0])
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                roots.add(node.module.split(".")[0])
+        elif isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Attribute):
+                name = func.attr
+            elif isinstance(func, ast.Name):
+                name = func.id
+            else:
+                continue
+            if name in {"import_module", "__import__"} and node.args:
+                argument = node.args[0]
+                if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+                    roots.add(argument.value.split(".")[0])
+    return roots
+
+
+# --------------------------------------------------------------------------- #
+# Dependency-free schema instance validation
+# --------------------------------------------------------------------------- #
+
+_TYPE_CHECKS = {
+    "object": lambda value: isinstance(value, Mapping),
+    "array": lambda value: isinstance(value, list),
+    "string": lambda value: isinstance(value, str),
+    "integer": lambda value: isinstance(value, int) and not isinstance(value, bool),
+    "number": lambda value: isinstance(value, (int, float)) and not isinstance(value, bool),
+    "boolean": lambda value: isinstance(value, bool),
+    "null": lambda value: value is None,
+}
+
+
+def _matches_type(value: Any, types: Sequence[str]) -> bool:
+    return any(_TYPE_CHECKS.get(name, lambda _value: True)(value) for name in types)
+
+
+def _validate_instance(schema: Any, instance: Any, path: str) -> None:
+    """Validate one instance against the subset of JSON Schema these schemas use."""
+    if not isinstance(schema, Mapping):
+        return
+    if "const" in schema:
+        _require(instance == schema["const"], f"{path} must equal {schema['const']!r}")
+    if "enum" in schema:
+        _require(instance in schema["enum"], f"{path} must be one of {schema['enum']}")
+
+    declared = schema.get("type")
+    if declared is not None:
+        types = declared if isinstance(declared, list) else [declared]
+        _require(_matches_type(instance, types), f"{path} must be of type {types}")
+        if instance is None:
+            return
+
+    if isinstance(instance, Mapping):
+        for required in schema.get("required", ()):
+            _require(required in instance, f"{path} is missing required field {required!r}")
+        properties = schema.get("properties", {})
+        if schema.get("additionalProperties") is False and properties:
+            extra = sorted(set(instance) - set(properties))
+            _require(not extra, f"{path} declares undeclared fields {extra}")
+        for key, subschema in properties.items():
+            if key in instance:
+                _validate_instance(subschema, instance[key], f"{path}.{key}")
+        extra_schema = schema.get("additionalProperties")
+        if isinstance(extra_schema, Mapping):
+            for key, value in instance.items():
+                if key not in properties:
+                    _validate_instance(extra_schema, value, f"{path}.{key}")
+
+    if isinstance(instance, list):
+        items = schema.get("items")
+        if isinstance(items, Mapping):
+            for index, item in enumerate(instance):
+                _validate_instance(items, item, f"{path}[{index}]")
+        if "minItems" in schema:
+            _require(len(instance) >= schema["minItems"], f"{path} has too few items")
+        if "maxItems" in schema:
+            _require(len(instance) <= schema["maxItems"], f"{path} has too many items")
+        if schema.get("uniqueItems"):
+            fingerprints = {json.dumps(item, sort_keys=True, default=str) for item in instance}
+            _require(len(fingerprints) == len(instance), f"{path} items must be unique")
+
+    if isinstance(instance, str):
+        if "minLength" in schema:
+            _require(len(instance) >= schema["minLength"], f"{path} is shorter than minLength")
+        if "pattern" in schema:
+            _require(re.match(schema["pattern"], instance) is not None,
+                     f"{path} does not match pattern {schema['pattern']}")
+
+    if isinstance(instance, (int, float)) and not isinstance(instance, bool):
+        if "minimum" in schema:
+            _require(instance >= schema["minimum"], f"{path} is below the declared minimum")
+
+
+def _verify_instances(candidate: Mapping[str, Any], schema_root: Path | None = None) -> None:
+    """Apply the Gate-1 schemas to the artifact instances (no external dependency)."""
+    root = DEFAULT_SCHEMA_ROOT if schema_root is None else Path(schema_root)
+    registry_path = root / "registry.json"
+    _require(registry_path.is_file(), f"missing schema registry at {registry_path}")
+    registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    _require(set(registry.get("artifacts", ())) == set(ARTIFACT_FILENAMES),
+             "registry artifacts must be exactly the ten artifact owners")
+    for artifact in ARTIFACT_FILENAMES:
+        schema = json.loads(
+            (root / registry["schemas"][artifact]).read_text(encoding="utf-8")
+        )
+        instance = candidate[artifact]
+        if artifact in JSONL_ARTIFACTS:
+            for index, row in enumerate(instance):
+                _validate_instance(schema, row, f"{artifact}[{index}]")
+        else:
+            _validate_instance(schema, instance, artifact)
+
+
+def _verify_failure_ledger(candidate: Mapping[str, Any]) -> None:
+    """The failure/omission ledger must be run-bound and agree with the report."""
+    manifest = candidate["run_manifest.json"]
+    contract = candidate["comparison_contract.json"]
+    report = candidate["benchmark_report.json"]
+    ledger = candidate["failure_ledger.json"]
+
+    _require(ledger["run_id"] == manifest["run_id"],
+             "failure ledger run_id does not resolve to the frozen run")
+    _require(ledger["comparison_id"] == contract["comparison_id"],
+             "failure ledger comparison_id does not resolve")
+    _require(set(manifest["ranking_input_artifacts"]) == RANKING_INPUT_ARTIFACTS,
+             "ranking_input_artifacts must name exactly the frozen rebuild inputs")
+
+    if report["validity"] == INVALID_VALIDITY:
+        return
+    if report.get("failure_class") == "RESOURCE_OPERABILITY":
+        _require(ledger["event_type"] == "RESOURCE_OPERABILITY",
+                 "a resource failure must be recorded in the failure ledger")
+    else:
+        _require(ledger["event_type"] != "RESOURCE_OPERABILITY",
+                 "the ledger records a resource failure the report does not")

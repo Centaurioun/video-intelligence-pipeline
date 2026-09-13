@@ -3,9 +3,20 @@
   "$id": "gate1.failure_ledger.v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["record_id", "event_type", "attempt_id", "affected_refs", "reason", "occurred_at"],
+  "required": [
+    "record_id",
+    "run_id",
+    "comparison_id",
+    "event_type",
+    "attempt_id",
+    "affected_refs",
+    "reason",
+    "occurred_at"
+  ],
   "properties": {
     "record_id": {"type": "string", "minLength": 1},
+    "run_id": {"type": "string", "minLength": 1},
+    "comparison_id": {"type": "string", "minLength": 1},
     "event_type": {"type": "string", "minLength": 1},
     "attempt_id": {"type": "string", "minLength": 1},
     "affected_refs": {"type": "array", "items": {"type": "string", "minLength": 1}},

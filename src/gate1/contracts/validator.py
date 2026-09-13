@@ -36,7 +36,7 @@ SYNTHETIC_FAULTS = frozenset({"NONE", "RESOURCE_OPERABILITY"})
 ELIGIBLE_POLICY_DECISION = "ALLOW"
 LABEL_ARTIFACT = "judgments.jsonl"
 
-#: Material descriptor axes that a one-axis comparison must pin (RUL-06).
+#: Material descriptor axes that a one-axis comparison must pin.
 REQUIRED_PINNED_CONTROLS = frozenset(
     {
         "operation",
@@ -50,6 +50,9 @@ REQUIRED_PINNED_CONTROLS = frozenset(
 
 #: Axes that always differ between arms and therefore cannot be a real treatment.
 IDENTITY_ONLY_AXES = frozenset({"record_id", "arm_id"})
+
+#: Descriptor fields that are arm identity rather than material comparison axes.
+NON_MATERIAL_AXES = frozenset({"record_id", "arm_id"})
 
 REQUIRED_METRIC_KEYS = ("metric_id", "k", "min_delta", "require_complete_coverage")
 
@@ -98,8 +101,8 @@ def _validate_shape(
         _require(isinstance(getattr(contract, field), Mapping),
                  f"contract.{field} must be a mapping")
 
-    # RUL-06: an undeclared or empty control set is a missing-control failure,
-    # not a silently uncontrolled comparison (M2-02 / M2-05).
+    # An undeclared or empty control set is a missing-control failure, not a
+    # silently uncontrolled comparison.
     _require(len(contract.pinned_controls) > 0,
              "contract.pinned_controls must declare at least one control")
     for field in ("decision_rule", "validity_rules", "resource_budget"):
@@ -231,8 +234,8 @@ def _validate_pinned_controls(
     contract: ComparisonContract, descriptors: Sequence[CapabilityDescriptor]
 ) -> None:
     changed_axis = contract.changed_axis
-    # RUL-06: every material axis must be explicitly pinned unless it is the
-    # single declared treatment.
+    # Every material axis must be explicitly pinned unless it is the single
+    # declared treatment.
     missing_controls = REQUIRED_PINNED_CONTROLS - set(contract.pinned_controls) - {changed_axis}
     _require(not missing_controls,
              f"pinned_controls must declare the material controls {sorted(missing_controls)}")
@@ -244,6 +247,22 @@ def _validate_pinned_controls(
                      f"pinned control {control!r} is not a descriptor field")
             _require(getattr(descriptor, control) == pinned,
                      f"pinned control {control!r} drifted for arm {descriptor.arm_id}")
+
+    # Exactly-one-material-axis enforcement: no material descriptor field outside
+    # the declared treatment may differ between arms, whether or not it was
+    # declared in pinned_controls. Arm identity (record_id/arm_id) is exempt.
+    material_axes = sorted(
+        field
+        for field in descriptors[0].__dataclass_fields__
+        if field not in NON_MATERIAL_AXES
+    )
+    for axis in material_axes:
+        if axis == changed_axis:
+            continue
+        observed = {getattr(descriptor, axis) for descriptor in descriptors}
+        _require(len(observed) == 1,
+                 f"undeclared material axis {axis!r} differs across arms; "
+                 "a one-axis comparison may not drift on a second axis")
 
 
 def _validate_source_disjointness(run_manifest: Mapping[str, Any]) -> None:

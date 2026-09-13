@@ -132,10 +132,11 @@ def test_every_schema_declares_required_fields():
 def test_every_object_schema_is_closed_or_an_explicit_open_map():
     """Property-bearing objects must be closed; map fields must state their policy.
 
-    RUL-05: the plan's `additionalProperties:false` closure rule is applied to
-    every object schema that declares `properties` (the standard meaning of a
-    closed object schema). Free-form mapping fields declare their
-    `additionalProperties` policy explicitly rather than being silently open.
+    The plan's `additionalProperties:false` closure rule is applied to every
+    object schema that declares `properties` (the standard meaning of a closed
+    object schema). Free-form mapping fields declare their `additionalProperties`
+    policy explicitly rather than being silently open. See the Gate-1 execution
+    ledger `.gate1-bootstrap/progress.md` for the controller ruling.
     """
     registry = _load("registry.json")
     for artifact in registry["artifacts"]:

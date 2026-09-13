@@ -115,6 +115,15 @@ def embedding_record_payload(record: EmbeddingRecord) -> dict[str, Any]:
     }
 
 
+def _jsonable(value: Any) -> Any:
+    """Decode bytes to UTF-8 text so canonical JSON can serialize the value."""
+    if isinstance(value, bytes):
+        return value.decode("utf-8")
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(item) for item in value]
+    return value
+
+
 def ranked_candidate_payload(candidate: RankedCandidate) -> dict[str, Any]:
     return {
         "record_id": candidate.record_id,
@@ -125,8 +134,35 @@ def ranked_candidate_payload(candidate: RankedCandidate) -> dict[str, Any]:
         "space_id": candidate.space_id,
         "score": candidate.score,
         "rank": candidate.rank,
-        "tie_key": list(candidate.tie_key) if candidate.tie_key is not None else None,
+        "tie_key": _jsonable(candidate.tie_key) if candidate.tie_key is not None else None,
         "coverage_status": candidate.coverage_status,
+    }
+
+
+def failure_ledger_payload(
+    *,
+    run_id: str,
+    comparison_id: str,
+    attempt_id: str,
+    event_type: str,
+    reason: str,
+    affected_refs: Sequence[str] = (),
+    record_id: str = "failure-1",
+) -> dict[str, Any]:
+    """Build the run-bound failure/omission ledger record.
+
+    The ledger is an output even when nothing failed: `event_type="NONE"` plus
+    an explicit reason makes the absence a record rather than an empty row set.
+    """
+    return {
+        "record_id": record_id,
+        "run_id": run_id,
+        "comparison_id": comparison_id,
+        "event_type": event_type,
+        "attempt_id": attempt_id,
+        "affected_refs": list(affected_refs),
+        "reason": reason,
+        "occurred_at": "SYNTHETIC_FIXED",
     }
 
 
