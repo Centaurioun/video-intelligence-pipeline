@@ -22,6 +22,7 @@ that the controller performs at module scope.
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 import importlib.util
 import json
 import os
@@ -50,6 +51,10 @@ from gate0.feasibility.macos_stage_b_contract import (  # noqa: E402
     _DENIAL_KEYS_V2,
     _GENERIC_DENIAL_KEYS_V2,
     validate_stage_b_v2_receipt,
+)
+from gate0.feasibility.macos_stage_b_os_evidence import (  # noqa: E402
+    DEFAULT_MAX_WINDOW_SECONDS,
+    OsEvidenceError,
 )
 from gate0.feasibility.macos_stage_b_verdict import (  # noqa: E402
     C2_C3_ENTITLEMENT_VIOLATION,
@@ -330,6 +335,303 @@ def test_i2_controller_missing_child_window_yields_explicit_not_observed(tmp_pat
     assert result["verdict"] == "NEEDS_WORK"
     assert result["derived"]["observed_stage"] == "NOT_OBSERVED"
     assert result["derived"]["c12_pass_eligible"] is False
+
+
+# ---------------------------------------------------------------------------
+# D1: an inadmissible wall-clock window is an explicit NOT_OBSERVED document,
+# never a traceback.  ``_capture_window`` validates the pair up front and the
+# instrument call is additionally wrapped, so no ``OsEvidenceError`` can escape
+# the controller.
+# ---------------------------------------------------------------------------
+
+def _hostname_window(worker: dict) -> dict:
+    return worker["network"]["probes"][HOSTNAME_PROBE_KEY_V2]["attribution_window"]
+
+
+def _worker_with_window(**overrides: object) -> dict:
+    """The synthetic worker with overrides applied to its hostname window."""
+    worker = synthetic_worker()
+    _hostname_window(worker).update(overrides)
+    return worker
+
+
+def _forbidden_runner(_argv: tuple[str, ...]) -> tuple[int, str, str]:
+    """Fail loudly if the OS-evidence instrument is reached for a bad window."""
+    raise AssertionError("OS evidence runner must not be invoked for an inadmissible window")
+
+
+def _assert_explicit_not_observed(document: dict, repeat_root: Path) -> None:
+    """The exact explicit NOT_OBSERVED capture document the contract requires."""
+    assert document["query_status"] == "UNKNOWN"
+    assert document["child_pid"] is None
+    assert document["records"] == []
+    assert document["predicate"] is None
+    assert document["command"] == []
+    assert document["loss_reported"] is False
+    assert document["window"] == {
+        "started_at": None, "finished_at": None, "started_monotonic_ns": None,
+        "finished_monotonic_ns": None, "boot_id": None,
+    }
+    assert (repeat_root / "evidence" / "hostname.ndjson").is_file()
+    digests = json.loads(
+        (repeat_root / "evidence" / "hostname.digests.json").read_text(encoding="utf-8"))
+    assert digests["query_status"] == "UNKNOWN"
+    assert digests["record_count"] == 0
+
+
+def test_d1_over_cap_wall_clock_window_yields_explicit_not_observed(tmp_path):
+    """A >2.0s wall-clock span is refused before the instrument is called."""
+    controller = load_controller()
+    worker = _worker_with_window(finished_at="2026-09-13T12:00:03+00:00")
+    assert controller._capture_window(
+        worker["network"]["probes"][HOSTNAME_PROBE_KEY_V2]) is None
+    document = controller.capture_attempt_evidence(
+        repeat_root=tmp_path, worker_receipt=worker, command_runner=_forbidden_runner)
+    _assert_explicit_not_observed(document, tmp_path)
+
+
+def test_d1_unparseable_started_at_yields_explicit_not_observed(tmp_path):
+    """An unparseable wall-clock timestamp is refused before the instrument."""
+    controller = load_controller()
+    worker = _worker_with_window(started_at="not-a-date")
+    assert controller._capture_window(
+        worker["network"]["probes"][HOSTNAME_PROBE_KEY_V2]) is None
+    document = controller.capture_attempt_evidence(
+        repeat_root=tmp_path, worker_receipt=worker, command_runner=_forbidden_runner)
+    _assert_explicit_not_observed(document, tmp_path)
+
+
+def test_d1_inverted_wall_clock_window_yields_explicit_not_observed(tmp_path):
+    """An inverted pair is refused even when the monotonic interval is forward."""
+    controller = load_controller()
+    worker = _worker_with_window(started_at="2026-09-13T12:00:01+00:00",
+                                 finished_at="2026-09-13T12:00:00+00:00")
+    assert controller._capture_window(
+        worker["network"]["probes"][HOSTNAME_PROBE_KEY_V2]) is None
+    document = controller.capture_attempt_evidence(
+        repeat_root=tmp_path, worker_receipt=worker, command_runner=_forbidden_runner)
+    _assert_explicit_not_observed(document, tmp_path)
+
+
+def test_d1_wall_clock_cap_is_the_instrument_export():
+    """The controller's cap is the instrument's own exported cap, not a copy."""
+    controller = load_controller()
+    row = synthetic_worker()["network"]["probes"][HOSTNAME_PROBE_KEY_V2]
+    window = row["attribution_window"]
+    started = datetime.fromisoformat(window["started_at"])
+    window["finished_at"] = (
+        started + timedelta(seconds=DEFAULT_MAX_WINDOW_SECONDS)).isoformat()
+    assert controller._capture_window(row) is not None
+    window["finished_at"] = (
+        started + timedelta(seconds=DEFAULT_MAX_WINDOW_SECONDS + 0.001)).isoformat()
+    assert controller._capture_window(row) is None
+
+
+def test_d1_monotonic_over_cap_window_yields_explicit_not_observed(tmp_path):
+    """The window passes the pair check but the instrument still fails closed."""
+    controller = load_controller()
+    worker = _worker_with_window(started_monotonic_ns=1,
+                                 finished_monotonic_ns=3_000_000_000)
+    row = worker["network"]["probes"][HOSTNAME_PROBE_KEY_V2]
+    assert controller._capture_window(row) is not None
+    document = controller.capture_attempt_evidence(
+        repeat_root=tmp_path, worker_receipt=worker, command_runner=_forbidden_runner)
+    _assert_explicit_not_observed(document, tmp_path)
+
+
+def test_d1_instrument_os_evidence_error_yields_explicit_not_observed(tmp_path, monkeypatch):
+    """An ``OsEvidenceError`` escaping the instrument becomes NOT_OBSERVED."""
+    controller = load_controller()
+
+    def boom(**_kwargs):
+        raise OsEvidenceError("OS_EVIDENCE_WINDOW_INVALID: forced instrument failure")
+
+    monkeypatch.setattr(controller, "capture_os_denials", boom)
+    document = controller.capture_attempt_evidence(
+        repeat_root=tmp_path, worker_receipt=synthetic_worker())
+    _assert_explicit_not_observed(document, tmp_path)
+
+
+def test_d1_instrument_runtime_error_yields_explicit_not_observed(tmp_path, monkeypatch):
+    """A plain ``RuntimeError`` escaping the instrument is caught as well."""
+    controller = load_controller()
+
+    def boom(**_kwargs):
+        raise RuntimeError("INSTRUMENT_RUNTIME_FAILURE")
+
+    monkeypatch.setattr(controller, "capture_os_denials", boom)
+    document = controller.capture_attempt_evidence(
+        repeat_root=tmp_path, worker_receipt=synthetic_worker())
+    _assert_explicit_not_observed(document, tmp_path)
+
+
+def test_d1_admissible_window_still_produces_a_complete_capture(tmp_path):
+    """Control: a valid admissible window still yields the COMPLETE capture."""
+    controller = load_controller()
+    worker = synthetic_worker()
+    row = worker["network"]["probes"][HOSTNAME_PROBE_KEY_V2]
+    assert controller._capture_window(row) is not None
+    document = controller.capture_attempt_evidence(
+        repeat_root=tmp_path, worker_receipt=worker,
+        command_runner=_fake_runner(_resolver_record()))
+    assert document["query_status"] == "COMPLETE"
+    assert document["child_pid"] == 4242
+    assert document["records"] == [_resolver_record()]
+    assert document["capture_digest"] and document["normalized_digest"]
+
+
+# ---------------------------------------------------------------------------
+# D2: the producer refuses to assemble a v2 receipt from a worker subreceipt
+# that did not cleanly succeed.  A non-SUCCEEDED worker status or a changed
+# immutable identity is a controlled ``BLOCKED:`` / exit 20, never a receipt
+# and never a traceback.
+# ---------------------------------------------------------------------------
+
+class _StubSentinelProcess:
+    """A sentinel stand-in; the D2 oracles never start a real process."""
+
+    def terminate(self) -> None:
+        return None
+
+    def kill(self) -> None:
+        return None
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
+
+
+def _write_stub_executable(path: Path) -> Path:
+    path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def _stub_controller_lifecycle(tmp_path: Path, monkeypatch, worker: dict):
+    """Stub every live surface of ``main`` while keeping the real producer path.
+
+    The app launch, codesign observation and sentinel are replaced; the worker
+    subreceipt is written exactly where a real attempt writes it, so
+    ``run_attempt`` -- including its admissibility guard -- runs unmodified.
+    """
+    controller = load_controller()
+    app = _write_stub_executable(tmp_path / "StageBSandboxRunner")
+    template = tmp_path / "config-template.json"
+    template.write_text(json.dumps({
+        "repo_root": str(tmp_path), "python_executable": sys.executable,
+        "model_root": str(tmp_path), "synthetic_root": str(tmp_path),
+        "synthetic_media": str(tmp_path / "media"), "ffmpeg": str(tmp_path / "ffmpeg"),
+        "ffprobe": str(tmp_path / "ffprobe"), "deny_root": str(tmp_path / "deny"),
+    }), encoding="utf-8")
+    wrapper = _write_stub_executable(tmp_path / "verifier-wrapper.sh")
+    output = tmp_path / "output"
+
+    monkeypatch.setattr(controller, "inspect_signature", lambda app, codesign=None: (
+        {"signature_status": "VALID", "identity": "Apple Development: synthetic",
+         "designated_requirement": "anchor apple generic"},
+        {"app_sandbox": True},
+        controller.entitlement_inventory(OBSERVED_ENTITLEMENT_PLIST, complete=True)))
+
+    def stub_launch_sentinel(script, duration=120.0):
+        return _StubSentinelProcess(), {"loopback": 41001, "proxy": 41002}
+
+    monkeypatch.setattr(controller, "launch_sentinel", stub_launch_sentinel)
+
+    real_capture_os_denials = controller.capture_os_denials
+
+    def capture_with_deterministic_runner(**kwargs):
+        kwargs["command_runner"] = _fake_runner(_resolver_record())
+        return real_capture_os_denials(**kwargs)
+
+    monkeypatch.setattr(controller, "capture_os_denials", capture_with_deterministic_runner)
+
+    def stub_run(argv, *, check=True):
+        argv = [str(item) for item in argv]
+        if len(argv) == 2:
+            repeat_root = Path(argv[1]).parent
+            (repeat_root / "worker.json").write_text(json.dumps(worker), encoding="utf-8")
+            (repeat_root / "runner.json").write_text(json.dumps({"lifecycle": {
+                "exitStatus": 0, "terminationReason": "completed",
+                "postCleanupAlive": False, "cleanupDurationMilliseconds": 1,
+                "childPID": 123}}), encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(controller, "_run", stub_run)
+    return controller, app, template, wrapper, output
+
+
+def _drive_controller_main(controller, app, template, wrapper, output) -> int:
+    return controller.main(["--app", str(app), "--output-root", str(output),
+                            "--config-template", str(template),
+                            "--verifier-wrapper", str(wrapper)])
+
+
+def test_d2_worker_admissibility_guard_refuses_bad_worker_subreceipts():
+    """The producer guard admits only a clean SUCCEEDED, identity-stable worker."""
+    controller = load_controller()
+    assert controller.require_admissible_worker_receipt(synthetic_worker()) is None
+    needs_work = synthetic_worker()
+    needs_work["status"] = "NEEDS_WORK"
+    with pytest.raises(ValueError, match="WORKER_RECEIPT_STATUS_NOT_SUCCEEDED"):
+        controller.require_admissible_worker_receipt(needs_work)
+    missing_status = synthetic_worker()
+    del missing_status["status"]
+    with pytest.raises(ValueError, match="WORKER_RECEIPT_STATUS_NOT_SUCCEEDED"):
+        controller.require_admissible_worker_receipt(missing_status)
+    drifted = synthetic_worker()
+    drifted["immutable_identity_before"] = {"frozen": "sha256-a"}
+    drifted["immutable_identity_after"] = {"frozen": "sha256-b"}
+    with pytest.raises(ValueError, match="WORKER_IMMUTABLE_IDENTITY_CHANGED"):
+        controller.require_admissible_worker_receipt(drifted)
+
+
+def test_d2_non_succeeded_worker_exits_20_without_a_receipt(tmp_path, monkeypatch, capsys):
+    """A ``NEEDS_WORK`` worker subreceipt is refused: no receipt, controlled exit 20."""
+    worker = synthetic_worker()
+    worker["status"] = "NEEDS_WORK"
+    controller, app, template, wrapper, output = _stub_controller_lifecycle(
+        tmp_path, monkeypatch, worker)
+    rc = _drive_controller_main(controller, app, template, wrapper, output)
+    stderr = capsys.readouterr().err
+    assert rc == 20
+    assert stderr.startswith("BLOCKED:")
+    assert "WORKER_RECEIPT_STATUS_NOT_SUCCEEDED" in stderr
+    assert "NEEDS_WORK" in stderr
+    assert not (output / "repeat-1" / "receipt.json").exists()
+    assert not (output / "repeat-2" / "receipt.json").exists()
+    assert not (output / "controller-summary.json").exists()
+
+
+def test_d2_changed_immutable_identity_exits_20_without_a_receipt(tmp_path, monkeypatch, capsys):
+    """A changed worker immutable identity is an integrity alarm the producer refuses."""
+    worker = synthetic_worker()
+    worker["immutable_identity_before"] = {"frozen": "sha256-a"}
+    worker["immutable_identity_after"] = {"frozen": "sha256-b"}
+    controller, app, template, wrapper, output = _stub_controller_lifecycle(
+        tmp_path, monkeypatch, worker)
+    rc = _drive_controller_main(controller, app, template, wrapper, output)
+    stderr = capsys.readouterr().err
+    assert rc == 20
+    assert stderr.startswith("BLOCKED:")
+    assert "WORKER_IMMUTABLE_IDENTITY_CHANGED" in stderr
+    assert not (output / "repeat-1" / "receipt.json").exists()
+    assert not (output / "controller-summary.json").exists()
+
+
+def test_d2_clean_succeeded_worker_still_produces_a_receipt(tmp_path, monkeypatch, capsys):
+    """Control: a clean SUCCEEDED worker is still admitted end to end."""
+    controller, app, template, wrapper, output = _stub_controller_lifecycle(
+        tmp_path, monkeypatch, synthetic_worker())
+    rc = _drive_controller_main(controller, app, template, wrapper, output)
+    captured = capsys.readouterr()
+    assert rc == 0, captured.err
+    for repeat in ("repeat-1", "repeat-2"):
+        receipt = json.loads(
+            (output / repeat / "receipt.json").read_text(encoding="utf-8"))
+        validate_stage_b_v2_receipt(receipt)
+        assert receipt["worker_receipt"]["status"] == "SUCCEEDED"
+    summary = json.loads(
+        (output / "controller-summary.json").read_text(encoding="utf-8"))
+    assert summary["status"] == "PASS"
 
 
 # ---------------------------------------------------------------------------

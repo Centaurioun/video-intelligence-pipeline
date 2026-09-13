@@ -25,6 +25,7 @@ other DERIVED field is written here.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -50,8 +51,10 @@ from gate0.feasibility.macos_stage_b_contract import (  # noqa: E402
     validate_stage_b_v2_receipt,
 )
 from gate0.feasibility.macos_stage_b_os_evidence import (  # noqa: E402
+    DEFAULT_MAX_WINDOW_SECONDS,
     OS_EVIDENCE_SCHEMA,
     CaptureWindow,
+    OsEvidenceError,
     capture_os_denials,
     normalized_evidence_digest,
     run_command,
@@ -72,6 +75,8 @@ HOSTNAME_EVIDENCE_REF = "evidence/hostname.ndjson"
 HOSTNAME_DIGEST_REF = "evidence/hostname.digests.json"
 CAPTURE_WINDOW_OBSERVED = "OBSERVED"
 ENVIRONMENT_SANITATION_SATISFIED = "SATISFIED"
+# The only worker subreceipt terminal status this producer may certify.
+WORKER_RECEIPT_STATUS_SUCCEEDED = "SUCCEEDED"
 
 # §16: dynamically assigned listener ports are legitimate run variance and are
 # normalized rather than compared.
@@ -244,12 +249,34 @@ def _hostname_row(worker_receipt: Mapping[str, Any]) -> Mapping[str, Any]:
     return row if isinstance(row, Mapping) else {}
 
 
+def _parse_wall_clock(value: str) -> datetime:
+    """Mirror of the host-side instrument's ``_parse_wall_clock``.
+
+    ``gate0.feasibility.macos_stage_b_os_evidence._parse_wall_clock`` is
+    module-private, so the identical ISO-8601 acceptance rule and timezone
+    normalization are mirrored here (naive timestamps read as UTC, aware ones
+    converted to UTC) instead of inventing a divergent second parser.  The
+    window cap itself is imported, never copied.
+    """
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
 def _capture_window(row: Mapping[str, Any]) -> CaptureWindow | None:
     """The dedicated child's own marker-derived window, or ``None`` when unusable.
 
     Only a window the child itself emitted (``window_state == OBSERVED``) with a
     usable wall-clock pair plus a forward monotonic interval is admissible; a
     parent-timed substitute is never manufactured.
+
+    The wall-clock pair is validated here as well as inside the instrument: both
+    timestamps must parse as ISO-8601, must be ordered, and must span no more
+    than the instrument's own exported ``DEFAULT_MAX_WINDOW_SECONDS``.  An
+    inadmissible pair is refused as ``None`` -- an explicit ``NOT_OBSERVED``
+    capture document -- rather than being handed to ``capture_os_denials``,
+    whose ``OsEvidenceError`` would otherwise crash the controller.
     """
     window = row.get("attribution_window")
     if not isinstance(window, Mapping) or window.get("window_state") != CAPTURE_WINDOW_OBSERVED:
@@ -266,6 +293,15 @@ def _capture_window(row: Mapping[str, Any]) -> CaptureWindow | None:
     if isinstance(finished_ns, bool) or not isinstance(finished_ns, int) or finished_ns <= started_ns:
         return None
     if not isinstance(boot_id, str) or not boot_id:
+        return None
+    try:
+        started_clock = _parse_wall_clock(started_at)
+        finished_clock = _parse_wall_clock(finished_at)
+    except (TypeError, ValueError):
+        return None
+    if finished_clock < started_clock:
+        return None
+    if (finished_clock - started_clock).total_seconds() > DEFAULT_MAX_WINDOW_SECONDS:
         return None
     return CaptureWindow(started_at=started_at, finished_at=finished_at,
                          started_monotonic_ns=started_ns,
@@ -349,13 +385,21 @@ def capture_attempt_evidence(*, repeat_root: Path, worker_receipt: Mapping[str, 
     if window is None or isinstance(child_pid, bool) or not isinstance(child_pid, int) or child_pid <= 0:
         document = _not_observed_capture_document(probe_execution_id=probe_execution_id)
     else:
-        capture = capture_os_denials(
-            probe_execution_id=probe_execution_id,
-            child_pid=child_pid,
-            window=window,
-            command_runner=command_runner,
-        )
-        document = _serialize_capture(capture, evidence_ref=HOSTNAME_EVIDENCE_REF)
+        # Defence in depth behind ``_capture_window``: any residual instrument
+        # refusal (``OsEvidenceError`` or a plain ``RuntimeError``) is an
+        # explicit NOT_OBSERVED capture document, never a controller crash with
+        # no receipt and no capture record.
+        try:
+            capture = capture_os_denials(
+                probe_execution_id=probe_execution_id,
+                child_pid=child_pid,
+                window=window,
+                command_runner=command_runner,
+            )
+        except (OsEvidenceError, RuntimeError):
+            document = _not_observed_capture_document(probe_execution_id=probe_execution_id)
+        else:
+            document = _serialize_capture(capture, evidence_ref=HOSTNAME_EVIDENCE_REF)
     evidence_dir = repeat_root / "evidence"
     evidence_dir.mkdir(parents=True, exist_ok=True)
     (evidence_dir / "hostname.ndjson").write_text(canonical_text(document), encoding="utf-8")
@@ -367,6 +411,29 @@ def capture_attempt_evidence(*, repeat_root: Path, worker_receipt: Mapping[str, 
             "query_status": document["query_status"],
         }), encoding="utf-8")
     return document
+
+
+def require_admissible_worker_receipt(worker: Mapping[str, Any]) -> None:
+    """Fail closed unless the worker subreceipt is a clean, identity-stable success.
+
+    The v2 assembler embeds the worker subreceipt verbatim and the v2 verifier
+    does not re-derive either the worker's own terminal ``status`` or its
+    before/after immutable identity, so a receipt assembled from a
+    ``NEEDS_WORK``/absent-status worker, or from one whose
+    ``immutable_identity_before`` differs from its ``immutable_identity_after``,
+    would be certified as a clean attempt while carrying an integrity alarm.
+
+    Both conditions are integrity failures, so the producer refuses before
+    assembly.  ``ValueError`` keeps the caller on ``main``'s controlled
+    ``BLOCKED:`` / exit-20 path; it never crashes with a traceback.
+    """
+    if not isinstance(worker, Mapping):
+        raise ValueError("WORKER_RECEIPT_MUST_BE_OBJECT")
+    status = worker.get("status")
+    if status != WORKER_RECEIPT_STATUS_SUCCEEDED:
+        raise ValueError(f"WORKER_RECEIPT_STATUS_NOT_SUCCEEDED:{status!r}")
+    if worker.get("immutable_identity_before") != worker.get("immutable_identity_after"):
+        raise ValueError("WORKER_IMMUTABLE_IDENTITY_CHANGED")
 
 
 def build_v2_receipt(*, run_id: str, worker: Mapping[str, Any], attestation: Mapping[str, Any],
@@ -386,7 +453,13 @@ def build_v2_receipt(*, run_id: str, worker: Mapping[str, Any], attestation: Map
     ``environment_boundary_violations()`` is non-empty
     (``macos_stage_b_worker.run_worker``), so a persisted v2 worker subreceipt is
     the observation that the checked child environment was sanitized.
+
+    A worker subreceipt that is not a clean ``SUCCEEDED`` run, or whose immutable
+    identity changed across the attempt, is refused before assembly: the v2
+    verifier re-derives neither, so embedding it would certify an integrity
+    alarm.
     """
+    require_admissible_worker_receipt(worker)
     row = _hostname_row(worker)
     if not row:
         raise ValueError("HOSTNAME_PROBE_ROW_MISSING")
@@ -444,6 +517,10 @@ def run_attempt(*, app: Path, repeat_root: Path, config: Mapping[str, Any], sent
         attestation = _read_json(repeat_root / "runner.json")
         if worker.get("schema_version") != WORKER_SCHEMA_VERSION_V2:
             raise ValueError("WORKER_SUBRECEIPT_NOT_V2")
+        # Fail closed before any capture or assembly: a non-SUCCEEDED worker or a
+        # changed immutable identity is an integrity alarm the v2 verifier does
+        # not re-derive.
+        require_admissible_worker_receipt(worker)
         capture_attempt_evidence(repeat_root=repeat_root, worker_receipt=worker,
                                  command_runner=command_runner)
         receipt = build_v2_receipt(
