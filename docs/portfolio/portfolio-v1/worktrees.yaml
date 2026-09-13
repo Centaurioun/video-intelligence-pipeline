@@ -5,19 +5,27 @@ worktrees:
     path: /Users/yusuf/Repos/video-intelligence-pipeline-gate0
     branch: controller/gate0/portfolio-v1
     execution_base_sha: 865c55c30147eb5320a80b70344f6201f98332f8
-    state: PLANNED
+    final_controller_head_sha: 86b317096ee57c394919d5db4023a689f0d3a7fe
+    remote_ref_sha: 86b317096ee57c394919d5db4023a689f0d3a7fe
+    state: VERIFIED
   gate1:
     path: /Users/yusuf/Repos/video-intelligence-pipeline-gate1
     branch: controller/gate1/portfolio-v1
     execution_base_sha: 2d9981c1de62b77df6b095aadbc72439a86356a3
-    state: PLANNED
+    final_controller_head_sha: 7ceb68e792e549f8aa46889350a64d927278e3f4
+    remote_ref_sha: 7ceb68e792e549f8aa46889350a64d927278e3f4
+    state: VERIFIED
   gate2:
     path: /Users/yusuf/Repos/video-intelligence-pipeline-gate2
     branch: controller/gate2/portfolio-v1
     execution_base_sha: 2d9981c1de62b77df6b095aadbc72439a86356a3
-    state: PLANNED
+    final_controller_head_sha: bb4a6112a67008fa9ba9a0b042d876246db2efd6
+    remote_ref_sha: bb4a6112a67008fa9ba9a0b042d876246db2efd6
+    state: VERIFIED
   gate3:
     path: /Users/yusuf/Repos/video-intelligence-pipeline-gate3
     branch: controller/gate3/portfolio-v1
     execution_base_sha: 2d9981c1de62b77df6b095aadbc72439a86356a3
-    state: PLANNED
+    final_controller_head_sha: 7c56208dd633ea012242cb78f0a6918fe51126b7
+    remote_ref_sha: 7c56208dd633ea012242cb78f0a6918fe51126b7
+    state: VERIFIED

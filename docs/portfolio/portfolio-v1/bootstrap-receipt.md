@@ -31,11 +31,20 @@ See `resource-policy.yaml`: four logical controllers, two initial candidate-writ
 
 ## Worktree creation and isolation
 
-Pending measured verification after controller worktrees and coordinator states are created.
+Four linked worktrees were created with `git worktree add` and locked with reason `four-gate portfolio-v1 controller`:
+
+| Gate | Path | Branch | Base | Final HEAD |
+|---|---|---|---|---|
+| 0 | `/Users/yusuf/Repos/video-intelligence-pipeline-gate0` | `controller/gate0/portfolio-v1` | `865c55c30147eb5320a80b70344f6201f98332f8` | `86b317096ee57c394919d5db4023a689f0d3a7fe` |
+| 1 | `/Users/yusuf/Repos/video-intelligence-pipeline-gate1` | `controller/gate1/portfolio-v1` | `2d9981c1de62b77df6b095aadbc72439a86356a3` | `7ceb68e792e549f8aa46889350a64d927278e3f4` |
+| 2 | `/Users/yusuf/Repos/video-intelligence-pipeline-gate2` | `controller/gate2/portfolio-v1` | `2d9981c1de62b77df6b095aadbc72439a86356a3` | `bb4a6112a67008fa9ba9a0b042d876246db2efd6` |
+| 3 | `/Users/yusuf/Repos/video-intelligence-pipeline-gate3` | `controller/gate3/portfolio-v1` | `2d9981c1de62b77df6b095aadbc72439a86356a3` | `7c56208dd633ea012242cb78f0a6918fe51126b7` |
+
+Measured isolation: distinct linked-worktree Git directories and per-worktree indexes, one common Git object store/remote, no duplicate controller checkout, and per-Gate uncommitted sentinels were visible only in their owning worktree and removed afterward.
 
 ## Remote durability
 
-Pending fresh-fetch verification of bootstrap and all controller refs.
+Bootstrap branch `portfolio/bootstrap-v1` is durable at `4bf2c438a04678f006b050041c0dac87fb16bbe7`. All four controller refs were freshly fetched and equal their local heads (see table above). `REMOTE_DURABILITY=PASS`.
 
 ## Non-actions
 
@@ -43,4 +52,4 @@ No protected/archive media, scored or held-out execution, provider/cloud inferen
 
 ## Terminal disposition
 
-Pending independent bootstrap certification.
+Pending independent bootstrap certification; no Gate implementation was begun.
