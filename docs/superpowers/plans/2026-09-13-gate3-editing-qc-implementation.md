@@ -520,7 +520,7 @@ class PtsTable:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_pts -v`
-Expected: PASS — `OK` (6 tests)
+Expected: PASS — `OK` (7 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -818,7 +818,7 @@ The Task 6 test gains the deviation case, and every existing unpack is updated t
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_temporal_vfr -v`
-Expected: PASS — `OK` (5 tests)
+Expected: PASS — `OK` (7 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -918,7 +918,7 @@ def tail_end(table: PtsTable, *, container_facts: dict | None = None,
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_temporal_tail -v`
-Expected: PASS — `OK` (3 tests)
+Expected: PASS — `OK` (4 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -1099,7 +1099,7 @@ def subdivide_on_discontinuity(table: PtsTable, start_ticks: int, end_ticks: int
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_temporal_discontinuity -v`
-Expected: PASS — `OK` (3 tests)
+Expected: PASS — `OK` (4 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -1633,6 +1633,7 @@ from gate3.ingress import reject_predicate, validate_candidate, observation_grou
 # fields Task 15 DERIVES: observation_group_key and binding_eligible).
 BASE = {
     "assertion_id": "a1", "source_revision_id": "rev1", "interval_id": "iv1",
+    "stream_index": 0,
     "time_domain": "semantic_seconds", "start": 1, "end": 5,
     "endpoint_semantics": "half_open", "evidence_class": "VISUALLY_OBSERVED",
     "producer_kind": "model", "invocation_ref": "inv1",
@@ -1661,8 +1662,8 @@ class TestIngress(unittest.TestCase):
         raw = dict(BASE, evidence_class="MEASURED", time_domain="source_pts",
                    precision="source-pts", method={"tool": "t", "derivation": "d"})
         rec = validate_candidate(raw)["record"]
-        for key in ("assertion_id","source_revision_id","interval_id","time_domain","start","end",
-                    "endpoint_semantics","evidence_class","producer_kind","invocation_ref",
+        for key in ("assertion_id","source_revision_id","interval_id","stream_index","time_domain",
+                    "start","end","endpoint_semantics","evidence_class","producer_kind","invocation_ref",
                     "precision","uncertainty","assertion_status","refinement_eligibility",
                     "observation_group_key","binding_eligible"):
             self.assertIn(key, rec, f"admitted record missing A.1 required field {key}")
@@ -1817,7 +1818,7 @@ def validate_candidate(raw: dict) -> dict:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_ingress -v`
-Expected: PASS — `OK` (6 tests)
+Expected: PASS — `OK` (7 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -2723,7 +2724,7 @@ def new_revision(previous: EditPlanRevision, *, placements, pinned_refinements, 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_plan -v`
-Expected: PASS — `OK` (4 tests)
+Expected: PASS — `OK` (7 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -2923,6 +2924,28 @@ class TestQC(unittest.TestCase):
         self.assertEqual(r.status, "BLOCKED")
         self.assertNotEqual(r.status, "NOT_OBSERVED")
 
+    def test_attestation_ref_is_derived_and_must_match(self):
+        r = QCReport("q1d", artifact_id="art1", qc_scope="technical", checks=list(TECHNICAL_CHECKS),
+                     verifier_attestation=VERIFIER_ATT)
+        self.assertEqual(r.verifier_attestation_ref, "att_fixture")     # derived, not asserted
+        with self.assertRaises(ValueError):
+            QCReport("q1e", artifact_id="art1", qc_scope="technical", checks=list(TECHNICAL_CHECKS),
+                     verifier_attestation=VERIFIER_ATT, verifier_attestation_ref="att_something_else")
+
+    def test_persisted_record_matches_the_appendix_a9_shape(self):
+        r = QCReport("q1f", artifact_id="art1", qc_scope="technical", checks=list(TECHNICAL_CHECKS),
+                     verifier_attestation=VERIFIER_ATT)
+        rec = r.to_record()
+        self.assertEqual(set(rec), {"report_id","artifact_id","qc_scope","edit_qc_status",
+                                    "checks","supporting_evidence_refs","verifier_attestation_ref"})
+        self.assertEqual(rec["edit_qc_status"], "PASS")
+        self.assertEqual(rec["verifier_attestation_ref"], "att_fixture")
+        # A BLOCKED report carries no attestation reference at all.
+        blocked = QCReport("q1g", artifact_id="art1", qc_scope="technical",
+                           checks=list(TECHNICAL_CHECKS))
+        self.assertNotIn("verifier_attestation_ref", blocked.to_record())
+        self.assertEqual(blocked.to_record()["edit_qc_status"], "BLOCKED")
+
     def test_bare_edit_qc_status_pass_is_insufficient(self):
         self.assertTrue(bare_pass_is_insufficient({"edit_qc_status": "PASS"}))
         self.assertFalse(bare_pass_is_insufficient({"edit_qc_status": "PASS", "qc_scope": "technical",
@@ -2963,6 +2986,9 @@ class QCReport:
     checks: list = field(default_factory=list)
     supporting_evidence_refs: list = field(default_factory=list)
     verifier_attestation: dict | None = None
+    # A.9 persists a REFERENCE, not an embedded object. The reference is DERIVED from the
+    # verifier attestation when one is supplied -- never asserted independently (F10).
+    verifier_attestation_ref: str | None = None
 
     def __post_init__(self) -> None:
         if self.qc_scope not in SCOPES:
@@ -2970,6 +2996,11 @@ class QCReport:
         for c in self.checks:
             if self.qc_scope == "technical" and c.get("evidence_class") != "MEASURED":
                 raise ValueError("technical QC may only emit MEASURED checks")
+        if is_verifier_produced(self.verifier_attestation):
+            expected_ref = self.verifier_attestation["attestation_id"]
+            if self.verifier_attestation_ref not in (None, expected_ref):
+                raise ValueError("verifier_attestation_ref does not match the attestation")
+            object.__setattr__(self, "verifier_attestation_ref", expected_ref)
 
     @property
     def status(self) -> str:
@@ -2991,6 +3022,21 @@ class QCReport:
         return "PASS"
 
 
+    def to_record(self) -> dict:
+        """The persisted Appendix A.9 shape (exactly its required + optional keys)."""
+        record = {
+            "report_id": self.report_id,
+            "artifact_id": self.artifact_id,
+            "qc_scope": self.qc_scope,
+            "edit_qc_status": self.status,
+            "checks": [dict(c) for c in self.checks],
+            "supporting_evidence_refs": list(self.supporting_evidence_refs),
+        }
+        if self.verifier_attestation_ref:
+            record["verifier_attestation_ref"] = self.verifier_attestation_ref
+        return record
+
+
 def bare_pass_is_insufficient(record: dict) -> bool:
     """A bare edit_qc_status=PASS must never be consumed without scope + supporting evidence."""
     if record.get("edit_qc_status") != "PASS":
@@ -3001,7 +3047,7 @@ def bare_pass_is_insufficient(record: dict) -> bool:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_qc -v`
-Expected: PASS — `OK` (6 tests)
+Expected: PASS — `OK` (8 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -3222,90 +3268,31 @@ git commit -m "feat(gate3): heavy-execution lease and ceiling checks"
 
 - [ ] **Step 1: Write the failing test**
 
-```python
-# tests/gate3/test_schemas.py
-import unittest, json, pathlib
-
-SCHEMAS = pathlib.Path("schemas/gate3")
-REQUIRED = ("ingress_candidate", "prerevision", "refinement", "editorial_decision",
-            "presentation_manifest", "edit_plan_revision", "timeline_placement",
-            "mapping_artifact", "qc_report", "verifier_attestation", "fixture_attestation",
-            "run_manifest")
-
-class TestSchemas(unittest.TestCase):
-    def test_all_required_schemas_exist_and_parse(self):
-        for name in REQUIRED:
-            p = SCHEMAS / f"{name}.json"
-            self.assertTrue(p.exists(), f"missing schema {name}")
-            json.loads(p.read_text())
-
-    def test_schemas_declare_additional_properties_false(self):
-        for name in REQUIRED:
-            doc = json.loads((SCHEMAS / f"{name}.json").read_text())
-            self.assertFalse(doc.get("additionalProperties", True),
-                             f"{name} must reject unknown fields")
-
-    def test_no_schema_uses_a_placeholder(self):
-        for name in REQUIRED:
-            text = (SCHEMAS / f"{name}.json").read_text()
-            for bad in ("TBD", "TODO", "FIXME"):
-                self.assertNotIn(bad, text)
-
-if __name__ == "__main__":
-    unittest.main()
-```
+Write `tests/gate3/test_schemas.py` **exactly as given in Appendix A.13** — that module is NORMATIVE and
+replaces the shorthand below. An earlier draft of this step carried only three parse-only cases
+(`exists`, `additionalProperties`, no-placeholder); those pass on *eleven missing schemas* and on any
+invented token, so they cannot detect the failures this task exists to prevent. Appendix A.13 pins all
+twelve required-key sets, the canonical vocabularies, the A.1/A.9 conditionals, and a closed-world token
+registry.
 
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_schemas -v`
-Expected: FAIL — `AssertionError: missing schema ingress_candidate`
+Expected: FAIL — `FileNotFoundError: schemas/gate3/ingress_candidate.json` (no schema file exists yet)
 
 - [ ] **Step 3: Write minimal implementation**
 
-Create each of the 12 files. Example for the first; the other 11 follow the same shape with their own
-required fields taken from the frozen representations in Tasks 13–24.
-
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "gate3.ingress_candidate",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["assertion_id", "source_revision_id", "interval_id", "time_domain",
-               "time_base_or_rate", "start", "end", "endpoint_semantics", "evidence_class",
-               "producer_kind", "invocation_ref", "precision", "uncertainty",
-               "assertion_status", "refinement_eligibility", "observation_group_key"],
-  "properties": {
-    "assertion_id": {"type": "string"},
-    "source_revision_id": {"type": "string"},
-    "interval_id": {"type": "string"},
-    "time_base_or_rate": {"type": "object"},
-    "uncertainty": {},
-    "refinement_eligibility": {"enum": ["ELIGIBLE", "NOT_ELIGIBLE", "BLOCKED"]},
-    "time_domain": {"enum": ["semantic_seconds", "technical_window", "matched_offset", "source_pts",
-                             "source_frame", "proxy_time", "timeline_time", "rendered_output"]},
-    "start": {"type": "integer"},
-    "end": {"type": "integer"},
-    "endpoint_semantics": {"const": "half_open"},
-    "evidence_class": {"enum": ["MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED",
-                                "EDITORIAL_INFERENCE"]},
-    "producer_kind": {"enum": ["human", "deterministic_tool", "model", "comparison_method"]},
-    "invocation_ref": {"type": "string"},
-    "precision": {"enum": ["semantic-window", "source-pts", "source-frame", "timeline-rational",
-                           "rendered-output"]},
-    "observation_group_key": {"type": "string"},
-    "binding_eligible": {"const": false},
-    "input_coverage": {"type": "array"},
-    "provider_status": {"enum": ["SUCCESS", "PARTIAL", "FAILED", "UNSUPPORTED", "ESCALATED"]},
-    "assertion_status": {"enum": ["ACTIVE", "UNCERTAIN", "NOT_OBSERVED", "SUPERSEDED"]}
-  }
-}
-```
+Write each of the twelve files **exactly as stated in Appendix A.1–A.12**. Appendix A is **NORMATIVE and
+supersedes any shorthand in this task**: do not paraphrase, do not "follow the same shape", and do not infer
+a required-key set from a frozen Python representation. In particular, A.1's required set includes
+`stream_index`, and `time_base_or_rate` / `mapping_artifact_ref` are required **conditionally** by
+`time_domain` through A.1's `allOf` clauses — copying an earlier draft of this task would silently drop
+both.
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_schemas -v`
-Expected: PASS — `OK` (3 tests)
+Expected: PASS — all **16** Appendix A.13 cases green.
 
 - [ ] **Step 5: Commit**
 
@@ -3360,6 +3347,17 @@ class TestFixtureGen(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(KeyError):
                 generate_fixture("nope", d, out_name="x.mp4")
+
+    def test_generator_hands_back_byte_identity_not_timing_oracles(self):
+        # F13/R-11: the return value must NOT include mdhd/stts VALUES. If it did, a later
+        # "measurement" could silently read the recipe's answer instead of the container.
+        with scratch_dir("t27_no_oracle") as d:
+            out = generate_fixture("origin_nonzero", d, out_name="o.mp4")
+        for forbidden in ("media_timescale", "sample_count", "media_time_offset",
+                          "pts_ticks", "tail_duration_ticks", "sample_deltas"):
+            self.assertNotIn(forbidden, out)
+        self.assertEqual(set(out), {"fixture", "path", "sha256",
+                                    "container_sha256_of_stts", "byte_count"})
 
     def test_scratch_dir_honours_the_declared_artifact_root(self):
         # F18: under the Task-38 lease every child must generate INSIDE the single
@@ -3523,14 +3521,18 @@ def sample_deltas_from_pts(pts_ticks: tuple[int, ...], tail_duration_ticks: int)
 
 
 def build_mp4(*, media_timescale: int, sample_deltas: tuple[int, ...],
-              media_time_offset: int = 0, variant_tag: bytes = b"") -> bytes:
+              media_time_offset: int = 0, variant_tag: bytes = b"",
+              declared_duration: int | None = None) -> bytes:
     duration = sum(sample_deltas)
+    # `declared_duration` lets a test build a container whose mdhd/mvhd duration DISAGREES
+    # with the stts-derived span, so the T1/R-10 consistency check can be exercised.
+    declared = duration if declared_duration is None else declared_duration
     stbl = _box(b"stbl", _stsd() + _stts(sample_deltas) + _stsc_stsz_stco(len(sample_deltas)))
     minf = _box(b"minf", stbl)
-    mdia = _box(b"mdia", _mdhd(media_timescale, duration) + _hdlr() + minf)
+    mdia = _box(b"mdia", _mdhd(media_timescale, declared) + _hdlr() + minf)
     edts = _box(b"edts", _elst(media_time_offset)) if media_time_offset else b""
-    trak = _box(b"trak", _tkhd(1, duration) + edts + mdia)
-    moov = _box(b"moov", _mvhd(media_timescale, duration) + trak)
+    trak = _box(b"trak", _tkhd(1, declared) + edts + mdia)
+    moov = _box(b"moov", _mvhd(media_timescale, declared) + trak)
     free = _box(b"free", variant_tag) if variant_tag else b""
     return _ftyp() + moov + free + _box(b"mdat", b"\x00" * 8)
 
@@ -3583,9 +3585,6 @@ def generate_fixture(recipe_name: str, out_dir: str, *, out_name: str) -> dict:
         # intended timing while differing in bytes.
         "container_sha256_of_stts": hashlib.sha256(
             _stts(deltas) + _mdhd(r["media_timescale"], sum(deltas))).hexdigest(),
-        "media_timescale": r["media_timescale"],
-        "sample_count": len(deltas),
-        "media_time_offset": r.get("media_time_offset", 0),
         "byte_count": len(blob),
     }
 ```
@@ -3593,7 +3592,7 @@ def generate_fixture(recipe_name: str, out_dir: str, *, out_name: str) -> dict:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_fixturegen -v`
-Expected: PASS — `OK` (5 tests)
+Expected: PASS — `OK` (7 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -3614,6 +3613,9 @@ git commit -m "feat(gate3): in-repo ISO-BMFF synthetic container generator (timi
 # tests/gate3/test_catalog.py
 import unittest, json, pathlib
 
+from gate3.container import parse_iso_bmff_timing
+from gate3.fixturegen import generate_fixture, scratch_dir
+
 CATALOG = pathlib.Path("tests/gate3/fixtures/catalog.json")
 
 class TestCatalog(unittest.TestCase):
@@ -3631,6 +3633,21 @@ class TestCatalog(unittest.TestCase):
             self.assertIn("expected_properties", f)
             self.assertTrue(f["expected_properties"])
 
+    def test_oracles_are_measured_from_the_generated_bytes(self):
+        # A catalog value is an ORACLE only if it equals the MEASURED container value.
+        doc = json.loads(CATALOG.read_text())
+        by_id = {f["id"]: f for f in doc["fixtures"]}
+        probes = (("fx_cfr_control", "media_timescale"),
+                  ("fx_vfr_discriminating", "media_timescale"),
+                  ("fx_origin_nonzero", "media_time_offset"),
+                  ("fx_rational_rate", "media_timescale"))
+        with scratch_dir("t28_oracle") as d:
+            for fixture_id, key in probes:
+                entry = by_id[fixture_id]
+                out = generate_fixture(entry["recipe"], d, out_name=f"{fixture_id}.mp4")
+                measured = parse_iso_bmff_timing(out["path"])
+                self.assertEqual(measured[key], entry["expected_properties"][key], fixture_id)
+
     def test_catalog_commits_no_binary_media(self):
         siblings = list(CATALOG.parent.glob("*"))
         for p in siblings:
@@ -3647,25 +3664,30 @@ Expected: FAIL — `FileNotFoundError: tests/gate3/fixtures/catalog.json`
 
 - [ ] **Step 3: Write minimal implementation**
 
+Write `tests/gate3/fixtures/catalog.json` (pure JSON — no leading comment line):
+
 ```json
-// tests/gate3/fixtures/catalog.json
 {
   "catalog_version": "gate3.v1",
   "check_in_method": "recipe + oracle metadata only",
+  "oracle_basis": "Every expected value below is MEASURED from the generated container bytes via gate3.container.parse_iso_bmff_timing; no value is copied from a recipe side-field.",
   "fixtures": [
     {"id": "fx_cfr_control", "recipe": "cfr_4s_shape",
-     "expected_properties": {"vfr": "false", "p": "88/7",
+     "expected_properties": {"vfr": "false", "p": "88/7", "basis": "measured_span",
+                             "media_timescale": 25, "sample_count": 8,
                              "note": "alternating 13/12 deltas from exact 12.5 ticks"}},
     {"id": "fx_vfr_discriminating", "recipe": "vfr_nonuniform",
-     "expected_properties": {"vfr": "true",
+     "expected_properties": {"vfr": "true", "media_timescale": 1000,
                              "naive_seconds_times_nominal_fps_wrong": true,
                              "correct_lookup_right": true}},
     {"id": "fx_revision_reencode", "recipe": "revision_reencode",
-     "expected_properties": {"content_digest_differs_from_control": true}},
+     "expected_properties": {"content_digest_differs_from_control": true,
+                             "timing_digest_matches_control": true}},
     {"id": "fx_origin_nonzero", "recipe": "origin_nonzero",
-     "expected_properties": {"presentation_origin_ticks": 125, "origin_state": "MEASURED"}},
+     "expected_properties": {"media_time_offset": 125, "origin_state": "MEASURED"}},
     {"id": "fx_rational_rate", "recipe": "cfr_30000_1001",
-     "expected_properties": {"time_base": {"num": 1, "den": 30000}}}
+     "expected_properties": {"media_timescale": 30000, "first_sample_delta_ticks": 1001,
+                             "period_is_not_1_over_30": true}}
   ]
 }
 ```
@@ -3677,7 +3699,7 @@ Expected: FAIL — `FileNotFoundError: tests/gate3/fixtures/catalog.json`
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_catalog -v`
-Expected: PASS — `OK` (3 tests)
+Expected: PASS — `OK` (4 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -3782,8 +3804,15 @@ and must never discover itself. See Task 38.)
 ```python
 # tests/gate3/test_verify.py
 import unittest, tempfile, json, pathlib
+# NOTE: `gate3.container` is created by Task 31, which executes BEFORE this task (ruling R-15).
+# The verifier imports it lazily inside `_re_derive`; this module only needs the producers below.
+from gate3.fixturegen import generate_fixture, scratch_dir
+from gate3.pts import PtsTable
+from gate3.rational import TimeBase
+from gate3.refinement import refine
 from gate3.verify import run_verification
-from gate3.fixturegen import scratch_dir
+
+TOOL = {"name": "gate3-deterministic", "version": "0.1.0"}
 
 class TestVerifier(unittest.TestCase):
     def test_verifier_entry_point_is_distinct_from_producer(self):
@@ -3975,7 +4004,8 @@ if __name__ == "__main__":
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_verify -v`
-Expected: PASS — `OK` (3 tests)
+Expected: PASS — `OK` (7 tests: the three entry-point/report cases plus the four re-derivation,
+disagreement, entry-point-distinctness and NOT_OBSERVED cases above)
 
 - [ ] **Step 5: Commit**
 
@@ -3994,9 +4024,12 @@ git commit -m "feat(gate3): independent verifier entry point"
 
 ```python
 # tests/gate3/test_container_timing.py
-import unittest, tempfile, pathlib
+import unittest, tempfile, pathlib, hashlib
 from gate3.fixturegen import generate_fixture, build_mp4, scratch_dir
 from gate3.container import parse_iso_bmff_timing
+from gate3.pts import PtsTable
+from gate3.rational import TimeBase
+from gate3.temporal import tail_end
 
 class TestContainerTiming(unittest.TestCase):
     def _write(self, d, name, blob):
@@ -4041,8 +4074,42 @@ class TestContainerTiming(unittest.TestCase):
         period = Fraction(m["sample_deltas"][0], m["media_timescale"])
         self.assertNotEqual(period, Fraction(1, 30))
 
-    def test_malformed_container_is_rejected_not_guessed(self):
+    def test_declared_duration_is_measured_and_consistent_with_stts(self):
         with scratch_dir("t31_5") as d:
+            out = generate_fixture("cfr_4s_shape", d, out_name="c.mp4")
+            m = parse_iso_bmff_timing(out["path"])
+        self.assertEqual(m["nb_frames"], 8)                  # from the stts sample count
+        self.assertEqual(m["duration_ts"], 100)              # DECLARED in mdhd
+        self.assertEqual(m["derived_duration_ticks"], 100)   # IMPLIED by the stts deltas
+        self.assertEqual(m["duration_consistency"], "MATCH")
+
+    def test_inconsistent_declared_duration_is_reported_not_silently_accepted(self):
+        # R-10: mdhd duration disagreeing with the stts span must be surfaced.
+        with scratch_dir("t31_6") as d:
+            p = self._write(d, "short.mp4", build_mp4(media_timescale=25,
+                                                      sample_deltas=(13, 12, 13, 12, 13, 12, 13),
+                                                      declared_duration=999))
+            m = parse_iso_bmff_timing(str(p))
+        self.assertEqual(m["declared_duration_ticks"], 999)
+        self.assertEqual(m["derived_duration_ticks"], 88)
+        self.assertEqual(m["duration_consistency"], "MISMATCH")
+        self.assertNotEqual(m["duration_ts"], m["derived_duration_ticks"])
+
+    def test_measured_container_facts_drive_the_t1_tail_derivation(self):
+        # R-10/T1: the facts `tail_end` demands must come from the CONTAINER, not a literal.
+        with scratch_dir("t31_7") as d:
+            out = generate_fixture("cfr_4s_shape", d, out_name="t.mp4")
+            m = parse_iso_bmff_timing(out["path"])
+        te = tail_end(PtsTable(TimeBase(m["media_timescale"], 1), m["pts_ticks"]),
+                      container_facts={"nb_frames": m["nb_frames"], "duration_ts": m["duration_ts"]})
+        self.assertTrue(te.end_is_stream_tail)
+        self.assertEqual(te.extent_state, "DERIVED_NOT_OBSERVED")
+        self.assertTrue(te.binding_eligible)
+        self.assertEqual(te.end_ticks, m["duration_ts"])     # half-open end = declared duration
+        self.assertEqual(te.derivation, "duration_ts - last_pts")
+
+    def test_malformed_container_is_rejected_not_guessed(self):
+        with scratch_dir("t31_8") as d:
             p = self._write(d, "bad.mp4", b"not-a-container")
             with self.assertRaises(ValueError):
                 parse_iso_bmff_timing(str(p))
@@ -4105,6 +4172,7 @@ def parse_iso_bmff_timing(path: str) -> dict:
         raise ValueError("missing mdhd or stts")
     s, e = mdhd
     media_timescale = struct.unpack_from(">I", raw, s + 12)[0]
+    declared_duration_ticks = struct.unpack_from(">I", raw, s + 16)[0]
     s, e = stts
     entry_count = struct.unpack_from(">I", raw, s + 4)[0]
     deltas: list[int] = []
@@ -4125,12 +4193,23 @@ def parse_iso_bmff_timing(path: str) -> dict:
     media_time_offset = 0
     if elst is not None:
         media_time_offset = struct.unpack_from(">i", raw, elst[0] + 8)[0]
+    derived_duration_ticks = sum(deltas)
+    # R-10 / T1: the container DECLARES a duration in mdhd; the stts table IMPLIES one. A
+    # disagreement means the enumerated sequence cannot be trusted as the full extent, so it
+    # is REPORTED (never silently accepted) and is not usable as T1 container facts.
+    consistency = "MATCH" if declared_duration_ticks == derived_duration_ticks else "MISMATCH"
     return {
         "media_timescale": media_timescale,
         "sample_deltas": tuple(deltas),
         "sample_count": len(deltas),
         "pts_ticks": tuple(pts),
-        "media_duration_ticks": sum(deltas),
+        # T1 container facts, measured from the bytes (never authored side-fields).
+        "nb_frames": len(deltas),
+        "duration_ts": declared_duration_ticks,
+        "declared_duration_ticks": declared_duration_ticks,
+        "derived_duration_ticks": derived_duration_ticks,
+        "duration_consistency": consistency,
+        "media_duration_ticks": derived_duration_ticks,
         "tail_duration_ticks": deltas[-1] if deltas else None,
         "media_time_offset": media_time_offset,
         "origin_state": "MEASURED" if media_time_offset else "ZERO",
@@ -4142,7 +4221,7 @@ def parse_iso_bmff_timing(path: str) -> dict:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_container_timing -v`
-Expected: PASS — `OK` (5 tests)
+Expected: PASS — `OK` (8 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -4234,7 +4313,7 @@ A fixture on which the two methods agree does **not** satisfy M3.
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_m3_discriminating_vfr -v`
-Expected: PASS — `OK` (3 tests)
+Expected: PASS — `OK` (4 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -4503,7 +4582,7 @@ class SyntheticRenderAdapter:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_render_roundtrip -v`
-Expected: PASS — `OK` (3 tests)
+Expected: PASS — `OK` (4 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -4633,7 +4712,7 @@ decision → versioned plan → placement → synthetic render → attested tech
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_m3_end_to_end -v`
-Expected: PASS — `OK` (2 tests)
+Expected: PASS — `OK` (4 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -4646,7 +4725,8 @@ git commit -m "test(gate3): end-to-end synthetic chain with attested pass (M3)"
 
 ### Task 37: Implementation receipt and non-claims block
 
-**Files:** Create `src/gate3/receipt.py`, `tests/gate3/test_receipt.py`, `docs/gate3/implementation-receipt.md`
+**Files:** Create `src/gate3/receipt.py`, `scripts/make-gate3-receipt.py`,
+`tests/gate3/test_receipt.py`, `docs/gate3/implementation-receipt.md`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -4790,27 +4870,10 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
     return receipt
 ```
 
-The Task 37 test must exercise the **negative** cases, not only `passed=0`:
-
-```python
-    def test_m3_is_not_claimable_without_bytes_attestation_or_discriminating_vfr(self):
-        base = dict(candidate_sha="x", suite_command="c", passed=99,
-                    lease_evidence={"resource_failure": None})
-        self.assertFalse(build_receipt(**base)["m3_would_be_claimable"])
-        with_bytes = dict(base, container_measurement_ref="m1", container_source_sha256="d1")
-        self.assertFalse(build_receipt(**with_bytes)["m3_would_be_claimable"])
-        with_att = dict(with_bytes, verifier_report_ref="report.json",
-                        verifier_attestation_id="att_1",
-                        verifier_entry_point_id="gate3.verify.run_verification",
-                        named_input_digest="d1", verifier_agreement="AGREE",
-                        verifier_independent=True)
-        self.assertFalse(build_receipt(**with_att)["m3_would_be_claimable"])
-        full = dict(with_att, discriminating_vfr_passed=True)
-        self.assertTrue(build_receipt(**full)["m3_would_be_claimable"])
-        disagreeing = dict(with_att, discriminating_vfr_passed=True,
-                           verifier_agreement="DISAGREE")
-        self.assertFalse(build_receipt(**disagreeing)["m3_would_be_claimable"])
-```
+`test_m3_claimable_only_with_verifier_linked_evidence` and
+`test_fabricated_attestation_dict_cannot_make_m3_claimable` already cover the negative matrix in-module
+(each gate — bytes, verifier report, attestation id, entry-point distinctness, agreement, independence,
+discriminating VFR — is removed in turn and the claim must fall). Do not restate them.
 
 Also create `docs/gate3/implementation-receipt.md` mirroring the Gate-0 receipt's shape: a "Scope and
 boundary" section, an "Observed checks" table, a "Reproducibility" section with the exact commands, and a
@@ -4819,13 +4882,107 @@ boundary" section, an "Observed checks" table, a "Reproducibility" section with 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_receipt -v`
-Expected: PASS — `OK` (3 tests)
+Expected: PASS — `OK` (5 tests)
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Wire the REAL verifier run into the receipt (F16 residual)**
+
+Until this step existed, **nothing** connected `run_verification`'s report to `build_receipt`, so
+`m3_would_be_claimable` was only ever exercised with hand-written literals. Create
+`scripts/make-gate3-receipt.py`, which generates the bytes, MEASURES the timing, refines
+deterministically, asks the independent verifier to re-derive, and only then builds the receipt:
+
+```python
+# scripts/make-gate3-receipt.py
+#!/usr/bin/env python3
+"""Produce the Gate-3 implementation receipt from a REAL verifier run (F16 residual).
+
+Does NOT modify scripts/verify-gate0.py or any Gate-0/1/2 path.
+"""
+import argparse
+import json
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
+
+from gate3.container import parse_iso_bmff_timing
+from gate3.fixturegen import generate_fixture, scratch_dir
+from gate3.pts import PtsTable
+from gate3.rational import TimeBase
+from gate3.receipt import build_receipt
+from gate3.refinement import refine
+from gate3.temporal import classify_vfr
+from gate3.verify import run_verification
+
+TOOL = {"name": "gate3-deterministic", "version": "0.1.0"}
+SUITE = "PYTHONPATH=src python3 -m unittest discover -s tests/gate3 -v"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--candidate-sha", default="UNBOUND")
+    ap.add_argument("--passed", type=int, default=0)
+    ap.add_argument("--evidence-dir", default="docs/gate3/evidence")
+    args = ap.parse_args()
+
+    evidence = pathlib.Path(args.evidence_dir)
+    report_path = evidence / "verification-report.json"
+    with scratch_dir("receipt-media") as media:
+        out = generate_fixture("cfr_4s_shape", media, out_name="receipt.mp4")
+        measured = parse_iso_bmff_timing(out["path"])
+        table = PtsTable(TimeBase(measured["media_timescale"], 1), measured["pts_ticks"])
+        refinement = refine(table, (0, 50), attempt_id="receipt-attempt", tool_identity=TOOL,
+                            time_domain="source_pts", precision="source-pts",
+                            source_revision_id="receipt-revision",
+                            source_content_digest=out["sha256"], stream_index=0)
+        report = run_verification(evidence_dir=str(evidence), subjects=[refinement],
+                                  container_path=out["path"])
+        attestation = report["attestation"]
+        _vfr, _period, vfr_basis, _deviation = classify_vfr(table, None)
+        receipt = build_receipt(
+            candidate_sha=args.candidate_sha, suite_command=SUITE, passed=args.passed,
+            lease_evidence={"resource_failure": None},
+            container_measurement_ref=str(report_path),
+            container_source_sha256=out["sha256"],
+            verifier_report_ref=str(report_path),
+            verifier_attestation_id=attestation["attestation_id"],
+            verifier_entry_point_id=attestation["verifier_entry_point_id"],
+            named_input_digest=attestation["named_input_digest"],
+            verifier_agreement=attestation["agreement"],
+            verifier_independent=attestation["independent_of_producer"],
+            discriminating_vfr_passed=vfr_basis == "measured_span",   # T7: measured span decides
+            out_dir=str(evidence),
+        )
+    print(json.dumps({"m3_would_be_claimable": receipt["m3_would_be_claimable"],
+                      "verifier_entry_point_id": attestation["verifier_entry_point_id"],
+                      "agreement": attestation["agreement"],
+                      "independent_of_producer": attestation["independent_of_producer"],
+                      "vfr_basis": vfr_basis,
+                      "container_sha256": out["sha256"],
+                      "report": str(report_path)}, indent=2))
+    return 0 if receipt["m3_would_be_claimable"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+```
+
+Run it (exit code 0 and `"agreement": "AGREE"` are the acceptance evidence):
 
 ```bash
-git add src/gate3/receipt.py tests/gate3/test_receipt.py docs/gate3/implementation-receipt.md
-git commit -m "feat(gate3): implementation receipt with non-claims and NOT_OBSERVED block"
+PYTHONPATH=src python3 scripts/make-gate3-receipt.py --candidate-sha UNBOUND --passed 41
+```
+
+Then write `docs/gate3/implementation-receipt.md` from that observed output. The markdown must mirror the
+Gate-0 receipt's shape: a **Scope and boundary** section, an **Observed checks** table, a
+**Reproducibility** section with the exact commands, and an explicit **`NOT_OBSERVED`** list. It must
+state maturity `M1_CONTRACTED` and record that promotion was **not** performed.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/gate3/receipt.py scripts/make-gate3-receipt.py tests/gate3/test_receipt.py docs/gate3/implementation-receipt.md
+git commit -m "feat(gate3): implementation receipt wired to a real verifier run"
 ```
 
 ---
@@ -4839,7 +4996,7 @@ git commit -m "feat(gate3): implementation receipt with non-claims and NOT_OBSER
 ```python
 # tests/gate3/test_suite_budget.py
 import unittest, tempfile, pathlib, subprocess, time, os
-from gate3.lease import Lease, WALL_CLOCK_CEILING_SECONDS, directory_mib
+from gate3.lease import Lease, WALL_CLOCK_CEILING_SECONDS, DISK_CEILING_MIB
 
 CHILD_ENV_FLAG = "GATE3_SUITE_CHILD"
 # Two exclusions are required (F17): the budget task must not discover ITSELF, and the
@@ -4894,16 +5051,24 @@ class TestSuiteBudget(unittest.TestCase):
             ev = lease.evidence()
         if timed_out is not None:
             self.assertEqual(ev["resource_failure"], "WALL_CLOCK_EXCEEDED")
-        self.assertGreater(total, 0)
+        else:
+            # No breach: every non-excluded module must actually have run.
+            self.assertEqual(total, len(modules), "a module was silently skipped")
         self.assertEqual(ev["concurrency"], 1)
         self.assertLess(ev["observed_wall_clock_seconds"], WALL_CLOCK_CEILING_SECONDS)
-        self.assertLessEqual(ev["observed_peak_disk_mib"], 256)
+        self.assertLessEqual(ev["observed_peak_disk_mib"], DISK_CEILING_MIB)
+        # F18: the watched root must have actually observed the generated media.
+        self.assertGreater(ev["observed_peak_disk_mib"], 0.0)
+        self.assertTrue(any(artifact_root.iterdir()), "generated media did not land in the watched root")
 
     def test_only_the_self_and_lease_modules_are_excluded(self):
         # Nothing else may be silently dropped from the mandatory leased run.
         modules = {p.name for p in pathlib.Path("tests/gate3").glob("test_*.py")}
         self.assertTrue(modules - EXCLUDED, "the leased suite must not be empty")
-        self.assertEqual(EXCLUDED, {"test_suite_budget.py", "test_lease.py"})
+        # The exclusion must be REAL, not vacuous: both modules must exist on disk.
+        self.assertIn("test_suite_budget.py", modules)
+        self.assertIn("test_lease.py", modules)
+        self.assertTrue(EXCLUDED <= modules)
 
     def test_a_breach_is_recorded_as_negative_evidence_not_hidden(self):
         import gate3.lease as lease_mod
@@ -4932,14 +5097,15 @@ exists, the child-run must still fail until every other task's tests are green.
 
 No production change. This is the **budget observability** task. It runs every other Gate-3 test module in
 a child process under one lease, records observed wall clock and peak disk, and fails if either ceiling is
-exceeded. `timeout=WALL_CLOCK_CEILING_SECONDS` ensures a breach terminates and is recorded as a resource
-failure rather than hanging. A resource failure is valid negative evidence — never respond by increasing
+exceeded. Each child is bounded by the **remaining cumulative** time (`timeout=remaining`), so a breach
+terminates and is recorded as a resource failure rather than hanging or being masked by a fresh per-child
+budget. A resource failure is valid negative evidence — never respond by increasing
 concurrency.
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_suite_budget -v`
-Expected: PASS — `OK` (2 tests)
+Expected: PASS — `OK` (5 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -4994,8 +5160,10 @@ and `check_no_overlap` rejects overlap.
 T35; `refine` returns `refinement_id` used by T22/T23/T36; `EditPlanRevision.digest` used by
 `new_revision`; `QCReport.qc_scope` matches `schemas/gate3/qc_report.json`. **Correction applied during
 self-review:** an early draft of Task 9 contained a self-contradictory expected value for `parts`
-(`((0, 620), (620, 700)) if False else ((0, 620),)`); it is written as the single explicit expectation
-`((0, 620),)`. Also corrected: Task 18's `may_consume_for_binding` originally accepted any `MEASURED`
+(`((0, 620), (620, 700)) if False else ((0, 620),)`). The `if False` artifact is deleted and the expectation
+is the explicit, T9-faithful `((0, 120), (620, 700))` — i.e. the interval is SPLIT at the discontinuity and
+no part spans the gap (see Appendix C ruling R-4 and §6.1 finding B1, which supersedes an earlier
+self-review note that wrongly recorded `((0, 620),)`). Also corrected: Task 18's `may_consume_for_binding` originally accepted any `MEASURED`
 `source_pts` record, which would have re-opened the provenance hole; it now requires
 `produced_by_gate3_refinement_attempt`.
 
@@ -5114,21 +5282,28 @@ Gate-3-LOCAL `qc_scope`: `technical | editorial`
 Gate-3-LOCAL `fixture_scope`: `SYNTHETIC_FIXTURE`
 
 ### A.1 `schemas/gate3/ingress_candidate.json`
+Envelope keys follow the IMMUTABLE `CANONICAL_CONTRACTS.md` section 4 typed interval envelope:
+`interval_id + source_revision_id + stream_index`, plus `time_base_or_rate` and
+`mapping_artifact_ref`, which are conditionally required by `time_domain` exactly as section 4
+requires (source PTS/frame claims identify stream and time base; proxy/timeline/rendered
+coordinates require a retained mapping artifact).
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "gate3.ingress_candidate",
   "type": "object", "additionalProperties": false,
-  "required": ["assertion_id","source_revision_id","interval_id","time_domain","start","end",
+  "required": ["assertion_id","source_revision_id","interval_id","stream_index","time_domain","start","end",
                "endpoint_semantics","evidence_class","producer_kind","invocation_ref","precision",
                "uncertainty","assertion_status","refinement_eligibility","observation_group_key",
                "binding_eligible"],
   "properties": {
     "assertion_id": {"type":"string"}, "source_revision_id": {"type":"string"},
     "interval_id": {"type":"string"},
+    "stream_index": {"type":"integer"},
     "time_domain": {"enum":["semantic_seconds","technical_window","matched_offset","source_pts","source_frame","proxy_time","timeline_time","rendered_output"]},
     "time_base_or_rate": {"type":"object","additionalProperties":false,
                           "properties":{"num":{"type":"integer"},"den":{"type":"integer"}},"required":["num","den"]},
+    "mapping_artifact_ref": {"type":"string"},
     "start": {"type":"integer"}, "end": {"type":"integer"},
     "endpoint_semantics": {"const":"half_open"},
     "evidence_class": {"enum":["MEASURED","MATCHED","VISUALLY_OBSERVED","AUDIO_OBSERVED","EDITORIAL_INFERENCE"]},
@@ -5143,7 +5318,15 @@ Gate-3-LOCAL `fixture_scope`: `SYNTHETIC_FIXTURE`
     "binding_eligible": {"const":false},
     "original_claim": {"type":"object"}, "invocation_provenance": {"type":"object"},
     "asserts_policy_authorization": {"const":false}
-  }
+  },
+  "allOf": [
+    {"if": {"required":["time_domain"],
+            "properties":{"time_domain":{"enum":["source_pts","source_frame"]}}},
+     "then": {"required":["time_base_or_rate"]}},
+    {"if": {"required":["time_domain"],
+            "properties":{"time_domain":{"enum":["proxy_time","timeline_time","rendered_output"]}}},
+     "then": {"required":["mapping_artifact_ref"]}}
+  ]
 }
 ```
 
@@ -5346,9 +5529,14 @@ Immutable; pins refined intervals **and** live editorial decisions.
                              "evidence_class":{"enum":["MEASURED","MATCHED","VISUALLY_OBSERVED","AUDIO_OBSERVED","EDITORIAL_INFERENCE"]}}}},
     "supporting_evidence_refs": {"type":"array","items":{"type":"string"}},
     "verifier_attestation_ref": {"type":"string"},
-    "render_artifact_ref": {"type":"string"},
-    "g3_pass_requires": {"const":"verifier_attestation_ref when qc_scope=technical and edit_qc_status=PASS"}
-  }
+    "render_artifact_ref": {"type":"string"}
+  },
+  "allOf": [
+    {"if": {"required":["qc_scope","edit_qc_status"],
+            "properties":{"qc_scope":{"const":"technical"},
+                          "edit_qc_status":{"const":"PASS"}}},
+     "then": {"required":["verifier_attestation_ref"]}}
+  ]
 }
 ```
 
@@ -5439,9 +5627,9 @@ REQUIRED = ("ingress_candidate","prerevision","refinement","editorial_decision",
 
 # The exact required-key set that distinguishes each schema (load-bearing structure).
 EXPECTED_REQUIRED = {
- "ingress_candidate": {"assertion_id","source_revision_id","interval_id","time_domain","start","end",
-   "endpoint_semantics","evidence_class","producer_kind","invocation_ref","precision","uncertainty",
-   "assertion_status","refinement_eligibility","observation_group_key","binding_eligible"},
+ "ingress_candidate": {"assertion_id","source_revision_id","interval_id","stream_index","time_domain",
+   "start","end","endpoint_semantics","evidence_class","producer_kind","invocation_ref","precision",
+   "uncertainty","assertion_status","refinement_eligibility","observation_group_key","binding_eligible"},
  "prerevision": {"record_id","occurrence_ref","revision_resolution"},
  "refinement": {"refinement_id","attempt_id","source_revision_id","source_content_digest","stream_index",
    "evidence_class","time_domain","precision","start_ticks","end_ticks","endpoint_semantics","time_base",
@@ -5469,8 +5657,51 @@ EXPECTED_REQUIRED = {
 CANONICAL_DOMAINS = {"semantic_seconds","technical_window","matched_offset","source_pts","source_frame",
                      "proxy_time","timeline_time","rendered_output"}
 CANONICAL_STATUS = {"DRAFT","REFINED","REVIEWED","RENDERED","PASS","REVISE","BLOCKED"}
-G3_LOCAL_TOKENS = {"semantic-window","source-pts","source-frame","timeline-rational","rendered-output",
-                   "deterministic","model_scored","human_judged","technical","editorial","SYNTHETIC_FIXTURE"}
+# Canonical vocabularies from the IMMUTABLE contract. A schema may USE these; it may never
+# add to them. Enforced separately by test_canonical_vocabularies_are_not_extended.
+CANONICAL_VOCABULARIES = {
+ "time_domain": CANONICAL_DOMAINS,
+ "edit_qc_status": CANONICAL_STATUS,
+ "evidence_class": {"MEASURED","MATCHED","VISUALLY_OBSERVED","AUDIO_OBSERVED","EDITORIAL_INFERENCE"},
+ "producer_kind": {"human","deterministic_tool","model","comparison_method"},
+ "assertion_status": {"ACTIVE","UNCERTAIN","NOT_OBSERVED","SUPERSEDED"},
+ "provider_status": {"SUCCESS","PARTIAL","FAILED","UNSUPPORTED","ESCALATED"},
+ "refinement_eligibility": {"ELIGIBLE","NOT_ELIGIBLE","BLOCKED"},
+ "method_kind": {"deterministic","model_scored","human_judged"},
+ "precision": {"semantic-window","source-pts","source-frame","timeline-rational","rendered-output"},
+ "qc_scope": {"technical","editorial"},
+}
+
+# Gate-3-LOCAL closed vocabularies DECLARED by Appendix A. Adding a token here is a deliberate
+# decision; that is the point of the closed-world check.
+G3_LOCAL_TOKENS = {
+ "SYNTHETIC_FIXTURE","SYNTHETIC_HUMAN","DETERMINISTIC_TOOL","REAL","NONE",
+ "AGREE","DISAGREE","FAIL","NOT_RUN",                     # QC check / verifier agreement results
+ "1.0","HARD_CUT","half_open",                            # timeline placement pins
+ "RETENTION","presentation",                              # mapping retention / frame ordering
+ "mapping_artifact","exact","affine","piecewise","piecewise_segments","frame_list",
+ "quantized","identity","unverified",                     # A.8 mapping form / method
+ "source_pts_to_frame","frame_to_proxy","proxy_to_timeline","timeline_to_rendered",  # A.8 hops
+}
+
+# Cross-gate tokens accepted verbatim from Gate-0/1/2 decision vocabulary.
+CROSS_GATE_TOKENS = {"PENDING","ACCEPT","REJECT","MODIFY","ALLOW","DENY","EFFECTIVE","REVOKED","EXPIRED"}
+
+
+def _schema_tokens(doc):
+    """Every string value a schema pins via `const` or `enum`."""
+    out, stack = set(), [doc]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            if isinstance(node.get("const"), str):
+                out.add(node["const"])
+            if isinstance(node.get("enum"), list):
+                out.update(v for v in node["enum"] if isinstance(v, str))
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return out
 
 
 class TestSchemas(unittest.TestCase):
@@ -5532,33 +5763,51 @@ class TestSchemas(unittest.TestCase):
         doc = json.loads((SCHEMAS / "editorial_decision.json").read_text())
         self.assertEqual(doc["properties"]["options_considered"]["items"], {"type": "string"})
 
-    def test_qc_pass_requires_an_attestation_ref_condition(self):
+    def test_qc_technical_pass_conditionally_requires_an_attestation_ref(self):
         doc = json.loads((SCHEMAS / "qc_report.json").read_text())
-        self.assertIn("g3_pass_requires", doc["properties"])
         self.assertEqual(doc["required"], set(EXPECTED_REQUIRED["qc_report"]))
+        # A real JSON-Schema conditional -- NOT a prose string in a `const`.
+        then_required = set()
+        for clause in doc.get("allOf", []):
+            cond = clause.get("if", {}).get("properties", {}).get("edit_qc_status", {})
+            if cond.get("const") == "PASS":
+                then_required |= set(clause["then"]["required"])
+        self.assertEqual(then_required, {"verifier_attestation_ref"})
+        # ...and the runtime consumer agrees.
+        from gate3.qc import QCReport
+        unverified = QCReport("qa", artifact_id="a", qc_scope="technical",
+                              checks=[{"check": "T1", "result": "PASS", "evidence_class": "MEASURED"}])
+        self.assertNotEqual(unverified.status, "PASS")
 
-    def test_no_gate3_schema_invents_a_canonical_token(self):
-        allowed = CANONICAL_DOMAINS | CANONICAL_STATUS | G3_LOCAL_TOKENS | {
-            "MEASURED","MATCHED","VISUALLY_OBSERVED","AUDIO_OBSERVED","EDITORIAL_INFERENCE",
-            "human","deterministic_tool","model","comparison_method",
-            "ACTIVE","UNCERTAIN","NOT_OBSERVED","SUPERSEDED",
-            "SUCCESS","PARTIAL","FAILED","UNSUPPORTED","ESCALATED",
-            "ELIGIBLE","NOT_ELIGIBLE","BLOCKED","EFFECTIVE","REVOKED","EXPIRED","ALLOW","DENY",
-            "PENDING","ACCEPT","REJECT","MODIFY","RETENTION","presentation","half_open","HARD_CUT"}
+    def test_ingress_conditional_requirements_follow_canonical_contracts_section_4(self):
+        doc = json.loads((SCHEMAS / "ingress_candidate.json").read_text())
+        self.assertIn("stream_index", doc["required"])
+        by_domain = {}
+        for clause in doc.get("allOf", []):
+            domains = clause.get("if", {}).get("properties", {}).get("time_domain", {}).get("enum")
+            if domains:
+                by_domain[frozenset(domains)] = set(clause["then"]["required"])
+        self.assertEqual(by_domain.get(frozenset({"source_pts", "source_frame"})),
+                         {"time_base_or_rate"})
+        self.assertEqual(by_domain.get(frozenset({"proxy_time", "timeline_time", "rendered_output"})),
+                         {"mapping_artifact_ref"})
+
+    def test_no_gate3_schema_invents_a_token(self):
+        allowed = (set().union(*CANONICAL_VOCABULARIES.values())
+                   | G3_LOCAL_TOKENS | CROSS_GATE_TOKENS)
         for name in REQUIRED:
             doc = json.loads((SCHEMAS / f"{name}.json").read_text())
-            stack = [doc]
-            while stack:
-                node = stack.pop()
-                if isinstance(node, dict):
-                    if "enum" in node:
-                        for v in node["enum"]:
-                            self.assertIn(v, allowed, f"{name} invents token {v!r}")
-                    if "const" in node and isinstance(node["const"], str):
-                        self.assertIn(node["const"], allowed, f"{name} invents const {node['const']!r}")
-                    stack.extend(node.values())
-                elif isinstance(node, list):
-                    stack.extend(node)
+            for token in _schema_tokens(doc):
+                self.assertIn(token, allowed, f"{name} invents token {token!r}")
+
+    def test_canonical_vocabularies_are_not_extended_or_contradicted(self):
+        for name in REQUIRED:
+            doc = json.loads((SCHEMAS / f"{name}.json").read_text())
+            for field, canonical in CANONICAL_VOCABULARIES.items():
+                node = doc.get("properties", {}).get(field)
+                if isinstance(node, dict) and "enum" in node:
+                    extra = set(node["enum"]) - canonical
+                    self.assertFalse(extra, f"{name}.{field} extends canonical vocabulary: {sorted(extra)}")
 
     def test_schemas_are_pure_data_no_executable_content(self):
         for name in REQUIRED:
@@ -5570,7 +5819,7 @@ if __name__ == "__main__":
 ```
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_schemas -v`
-Expected: PASS — `OK` (12 tests)
+Expected: PASS — `OK` (16 tests)
 
 ---
 
@@ -5606,6 +5855,13 @@ non-claims/`NOT_OBSERVED`, and resource evidence — **not** a passed test count
 under one lease and enforces the 300 s / 256 MiB / concurrency-1 ceilings. Task 38's own module is excluded
 from its child run via the `GATE3_SUITE_CHILD` sentinel.
 
+**Execution-order override (binding; see ruling R-15).** Task headings are the dependency map with
+**exactly one** exception: `src/gate3/container.py` is created by **Task 31** but is consumed by
+**Task 30**'s verifier (which imports `parse_iso_bmff_timing` lazily inside `_re_derive`). The SDD run
+therefore executes **Task 31 before Task 30**. Every other task executes in ascending heading order. This
+override is recorded here because a fresh zero-context session would otherwise hit an import failure at
+Task 30.
+
 **M3 prerequisites vs the M3 milestone.** Tasks 27–28 (generator, catalog) **implement M3 prerequisites**
 and sit inside the M2 numbering because they need no real-byte certification to be complete. The **M3
 milestone** is reached only when Task 31 measures real container timing AND Task 38 certifies the whole
@@ -5621,12 +5877,12 @@ Run before Task 1; persist in the SDD progress ledger.
 
 | Scan | Scope | Result |
 | --- | --- | --- |
-| Internal consistency | all 38 tasks | Each has Steps 1–5; Step 1 code, Step 2 exact command + expected failure, Step 3 code, Step 4 command + expected pass, Step 5 bounded commit. **PASS** |
+| Internal consistency | all 38 tasks | Each has at least Steps 1–5: Step 1 code, Step 2 exact command + expected failure, Step 3 code, Step 4 command + expected pass, Step 5 bounded commit. **Task 37 has six steps** — its extra step runs `scripts/make-gate3-receipt.py` to wire a real verifier run into the receipt. **PASS** |
 | Shared files | tasks writing the same file | No two tasks create the same file. `src/gate3/temporal.py` is created by Task 4 and **appended** by Tasks 5–7 and 9; `pts.py` Task 3; `ingress.py` Task 15; `plan.py` Task 22. Task 9 modifies `pts.py` (monotonic validation) — same-file pair (3, 9) **RESOLVED: sequential, no overlap in responsibility**; Task 5 imports from Task 4. **PASS** |
-| Shared interfaces | producer → consumer | `Rational`/`TimeBase` (2) → 3–12, 17, 31, 35; `PtsTable` (3) → 4, 6–10, 17, 31–32; `SnapResult` (4) → 15/17; `Interval` (8) → 9; `classify_vfr` (6) → 9, 31–32; `MappingArtifact` (12) → 35; `refine` (17) → 22, 23, 30, 36; `EditPlanRevision` (22) → 36; `TimelinePlacement` (23) → 36; `Lease` (25) → 38; `build_receipt` (37) → 38; `parse_iso_bmff_timing` (31) → 30, 36. **PASS** |
-| Producer/consumer signature agreement | every cross-task call | `refine(...)` requires `source_revision_id`, `source_content_digest`, `stream_index` — **all 8 call sites updated**. `classify_vfr` returns a **4-tuple** `(vfr, p, basis, deviation)` — **all 11 unpack sites updated** (3-tuple unpacks would raise `ValueError`). `Lease(evidence_dir=, watched_dir=)` with `sample_disk()`; the removed `record_wall_clock`/`record_peak_disk_mib` are no longer referenced. `build_receipt` requires the evidence kwargs. **PASS** |
+| Shared interfaces | producer → consumer | `Rational`/`TimeBase` (2) → 3–12, 17, 31, 35; `PtsTable` (3) → 4, 6–10, 17, 31–32; `SnapResult` (4) → 15/17; `Interval` (8) → 9; `classify_vfr` (6) → 9, 31–32; `MappingArtifact` (12) → 35; `refine` (17) → 22, 23, 30, 36; `EditPlanRevision` (22) → 36; `TimelinePlacement` (23) → 36; `Lease` (25) → 38; `build_receipt` (37) → 37-script, 38; `scratch_dir` (27) → 28, 30–34, 36–38; `parse_iso_bmff_timing` (31) → 30 (lazy, R-15), 31, 36, 37-script; `is_verifier_produced` (18) → 19, 24, 36. **PASS** |
+| Producer/consumer signature agreement | every cross-task call | `refine(...)` requires `source_revision_id`, `source_content_digest`, `stream_index` — **all 9 call sites** pass them (6 in Task 17, 1 each in Tasks 30, 36 and the Task 37 script). `classify_vfr` returns a **4-tuple** `(vfr, p, basis, deviation)` — **all 10 unpack sites use 4 targets** (a 3-target unpack raises `ValueError`). `Lease(evidence_dir=, watched_dir=)` with `sample_disk()`, `elapsed_seconds` and `mark_resource_failure`; the removed `record_wall_clock`/`record_peak_disk_mib` are no longer referenced. `build_receipt` requires the verifier evidence kwargs and is exercised end-to-end by `scripts/make-gate3-receipt.py` (Task 37). **PASS** |
 | Tests vs. implementation in the same task | all 38 | Tests import only symbols created by that task or an earlier one. **PASS** |
-| Task files vs. later references | all 38 | No task references a symbol created later. Task 30's verifier is M3 but is imported only by Task 36 (later). Task 38 imports `Lease` (25) and `build_receipt` (37). **PASS** |
+| Task files vs. later references | all 38 | No task references a symbol created later **except the single recorded override below**. Task 30's verifier is M3 but is imported only by Task 36 (later). Task 38 imports `Lease` (25) and `build_receipt` (37). **PASS with one recorded execution-order override (R-15): Task 31 before Task 30.** |
 | Placeholder scan | whole plan | No `TBD`/`TODO`/`FIXME`; no "add validation"/"handle edge cases"/"similar to Task N". **PASS** |
 
 **Ruling R-1.** *Task 26 previously shipped only one of twelve schema bodies and deferred the rest by
@@ -5663,6 +5919,15 @@ Task 31 measures `mdhd`/`stts`/`elst`.** Cost if wrong: M3's central substrate c
 capability-absence check, executed as their verification contract**; no fake failing test is claimed. Cost
 if wrong: a reviewer could mistake a necessarily-green check for a genuine RED.
 
+**Ruling R-15.** *Task 30's verifier imports `gate3.container.parse_iso_bmff_timing`, which Task 31
+creates, so ascending heading order would fail at Task 30.* Basis: the verifier's `_re_derive` must
+re-derive from **container bytes** (that is what makes its `agreement` computed rather than asserted), and
+splitting `parse_iso_bmff_timing` into an earlier task would renumber the M2/M3 boundary that the owner
+authorization and Appendix B already fix. Ruling: **Task 31 executes before Task 30**; this is the only
+execution-order override in the plan. It must be recorded in the SDD run ledger before Task 1 starts. Cost
+if wrong: a fresh zero-context session would hit an import failure at Task 30 and might "fix" it by
+weakening the verifier instead of reordering.
+
 ---
 
 ## Appendix D — F1–F19 adjudication and bounded plan repair (NORMATIVE)
@@ -5679,19 +5944,19 @@ is the durable adjudication record.
 | F3 | `options_considered` type mismatch (object vs `["keep"]`) | **VERIFIED TRUE** | MATERIAL | A.4 said `items: object`; Task 20 used string list | Frozen to `array[string]` in A.4, Task 20, Task 26 check |
 | F4 | Task 22 blocks the required M3 synthetic chain | **VERIFIED TRUE** | BLOCKING | Task 22 raised unless `decision.real_authority_eligible`; Task 36 pins a `SYNTHETIC_FIXTURE` decision → unreachable | Two-track rule: REAL plans require a real eligible human decision; `plan_scope="SYNTHETIC_FIXTURE"` may pin only a fixture-scoped `SYNTHETIC_HUMAN`, and is structurally barred via `real_authority_eligible`/`export_eligible` = False; A.6 updated |
 | F5 | Task 36 pins `decision.decision_id` not the record | **VERIFIED TRUE** | BLOCKING | `pinned_decisions={...: decision.decision_id}` | Task 36 now pins the `EditorialDecision` object; Task 22 enforcement left intact |
-| F6 | Task 36 bypasses the independent verifier | **VERIFIED TRUE** | BLOCKING | `build_verifier_attestation(..., agreement="AGREE")` caller-supplied | Task 36 now generates container bytes, measures them, calls `run_verification(...)`, and consumes its COMPUTED attestation; a negative test proves a caller AGREE cannot establish a pass |
+| F6 | Task 36 bypasses the independent verifier | **VERIFIED TRUE** | BLOCKING | `build_verifier_attestation(..., agreement="AGREE")` caller-supplied | Task 36 generates container bytes, measures them, calls `run_verification(...)`, and consumes its COMPUTED attestation. **Generation 2 additionally closed the consumer side:** `gate3.evidence.is_verifier_produced` requires the full verifier-computed provenance shape (so a two-key `{"agreement": ..., "independent_of_producer": ...}` dict is rejected), and Task 19's caller-supplied `build_verifier_attestation` was **retired entirely** — the sole verifier-attestation constructor is `build_verifier_attestation_from_re_derivation` (Task 30) |
 | F7 | A.10 missing frozen `verifier_attempt_id` | **VERIFIED TRUE** | MATERIAL | A.10 required list lacked it | `verifier_attempt_id` and `named_input_digest` added to required + properties |
 | F8 | A.3 C2 machine-readable shape too weak | **VERIFIED TRUE** | MATERIAL | `method_kind`/`replay_availability` present but optional | Both added to `required`; `method_kind` const `deterministic` for the Gate-3-emitted C2; verification remains separately mandatory |
 | F9 | A.8 omits canonical Derived-Artifact provenance | **VERIFIED TRUE** | MATERIAL | required list had no digest/type/parents/producer/retention/availability | A.8 requires `artifact_type`,`digest`,`parents`,`producer_attempt_id`,`retention`,`availability`; Task 12 `MappingArtifact` carries them as required fields; `missing_provenance()` helper added |
-| F10 | QC schema does not structurally gate technical PASS | **VERIFIED TRUE** | MATERIAL | `verifier_attestation_ref` optional | Schema declares `g3_pass_requires` in-band and Task 26 asserts it; the mandatory conditional is enforced in the Gate-3 QC validator (Task 24) and proved by an M3 negative test |
+| F10 | QC schema does not structurally gate technical PASS | **VERIFIED TRUE** | MATERIAL | `verifier_attestation_ref` optional | **Generation 2 replaced the decorative `g3_pass_requires` prose-const with a real JSON-Schema `allOf`/`if`/`then` conditional** requiring `verifier_attestation_ref` when `qc_scope=technical ∧ edit_qc_status=PASS`, asserted by a test. Runtime and schema were aligned: `QCReport` now carries the A.9 `verifier_attestation_ref` (DERIVED from the attestation, never asserted) and emits the exact A.9 key set via `to_record()`; `status` is `BLOCKED` without a verifier-produced attestation |
 | F11 | ISO-BMFF sample-count/PTS model inconsistent | **VERIFIED TRUE** | BLOCKING | `cfr_4s_shape` had 7 `stts` deltas but Task 31 expected 8 PTS | Recipes now declare `pts_ticks` + an explicit `tail_duration_ticks`; `sample_deltas_from_pts` derives the table (n samples); the parser returns one PTS per sample (8 for the control) and reports the tail separately. Verified by direct computation: `pts == (0,13,25,38,50,63,75,88)`, measured span `88/7` |
 | F12 | Revision fixture wired to the wrong recipe | **VERIFIED TRUE** | MATERIAL | catalog + Task 33 used `cfr_30000_1001` | Both now use the dedicated `revision_reencode` recipe; the test asserts same intended timing and different bytes |
-| F13 | Task 34 reads fields the generator does not produce | **VERIFIED TRUE** | BLOCKING | read `out["presentation_origin_ticks"]`, `out["pts_ticks"]`, `out["time_base"]` | Task 34 now uses `generate_fixture` → `parse_iso_bmff_timing` and asserts from measured bytes; the generator returns byte identity only |
+| F13 | Task 34 reads fields the generator does not produce | **VERIFIED TRUE** | BLOCKING | read `out["presentation_origin_ticks"]`, `out["pts_ticks"]`, `out["time_base"]` | Task 34 uses `generate_fixture` → `parse_iso_bmff_timing` and asserts from measured bytes. **Generation 2 removed the remaining timing values from the generator's return** (`media_timescale`, `sample_count`, `media_time_offset` are gone; the key set is exactly `{fixture, path, sha256, container_sha256_of_stts, byte_count}`), locked by a test, so R-11 is now literally true rather than overstated. The Task 28 catalog oracles were retargeted from the non-existent `presentation_origin_ticks`/`time_base` keys to measured keys and are now checked against the bytes |
 | F14 | Discriminating VFR not bound to real bytes | **VERIFIED TRUE** | BLOCKING | hand-built in-memory `PtsTable` | Task 32 now generates the `vfr_nonuniform` container and measures it; the naive ordinal is shown to be out of range against the measured sequence |
 | F15 | Synthetic render round trip emits no artifact | **VERIFIED TRUE** | MATERIAL | returned only `rendered_frame_count`, `mapping`, `segments` | A narrow deterministic render artifact is now emitted with id/type/digest/byte_count/parents/producer attempt/mapping ref/`rendered_output` identity/synthetic scope, and asserted by a test |
-| F16 | Receipt accepts a fabricated attestation dict | **VERIFIED TRUE** | BLOCKING | test set `m3_would_be_claimable` True from a caller dict | Receipt now requires `verifier_report_ref`, `verifier_attestation_id`, `verifier_entry_point_id`, `named_input_digest`, `verifier_agreement`, `verifier_independent`, plus entry-point distinctness; negative tests added |
+| F16 | Receipt accepts a fabricated attestation dict | **VERIFIED TRUE** | BLOCKING | test set `m3_would_be_claimable` True from a caller dict | Receipt now requires `verifier_report_ref`, `verifier_attestation_id`, `verifier_entry_point_id`, `named_input_digest`, `verifier_agreement`, `verifier_independent`, plus entry-point distinctness; negative tests added. **Generation 2 closed the residual wiring gap**: `scripts/make-gate3-receipt.py` (Task 37 Step 5) now actually runs `generate_fixture` → `parse_iso_bmff_timing` → `refine` → `run_verification` → `build_receipt`, so `m3_would_be_claimable` is exercised from a REAL verifier report instead of hand-written literals |
 | F17 | Task 38 nested-lease collision | **VERIFIED TRUE** | BLOCKING | excluded only `test_suite_budget.py`; `test_lease` acquired its own lease inside the parent | Lease self-tests now run BEFORE the parent lease as verification step A; the leased suite (step B) excludes `test_suite_budget.py` **and** `test_lease.py` |
-| F18 | Task 38 disk ceiling does not observe generated media | **VERIFIED TRUE** | BLOCKING | `watched_dir=d` (the evidence temp dir), children used their own temp dirs | One explicit `GATE3_ARTIFACT_ROOT` is created and watched; the lease samples that root during the run |
+| F18 | Task 38 disk ceiling does not observe generated media | **VERIFIED TRUE** | BLOCKING | `watched_dir=d` (the evidence temp dir), children used their own temp dirs | One explicit `GATE3_ARTIFACT_ROOT` is created and watched; the lease samples that root during the run. **Generation 2 made the variable actually read**: `gate3.fixturegen.scratch_dir()` routes every synthetic-media and evidence scratch directory under the declared root (and deliberately does NOT clean up there, so the lease measures CUMULATIVE disk), and the M3 modules (Tasks 28, 30–34, 36, 37) now use it instead of private temp dirs |
 | F19 | Task 38 timeout is not a cumulative budget | **VERIFIED TRUE** | BLOCKING | fresh `timeout=300` per subprocess | Cumulative deadline: `remaining = 300 − elapsed_since_acquire` bounds each child; `TimeoutExpired` is caught, `WALL_CLOCK_EXCEEDED` recorded, and the suite stops without erasing negative evidence |
 
 **Controller Rulings added by this repair**
@@ -5708,23 +5973,74 @@ is the durable adjudication record.
 - **R-10.** *`stts` sample count equals the presentation PTS count, with the final duration as the tail.*
   Basis: approved T1/T5 tail semantics plus the T7 `cfr_4s` precedent (`88/7`). Ruling: derive `stts` from
   consecutive PTS differences plus one explicit tail duration; the parser emits one PTS per sample and
-  reports the tail separately. Cost if wrong: an off-by-one frame at every tail, or a phantom PTS.
+  reports the tail separately. **Generation 2 added the T1 container facts the tail derivation consumes**:
+  `parse_iso_bmff_timing` now reports `nb_frames`, `duration_ts` (the DECLARED `mdhd` duration), the
+  stts-derived duration, and a `duration_consistency` verdict that is `MISMATCH` — reported, never silently
+  accepted — when the two disagree. Cost if wrong: an off-by-one frame at every tail, a phantom PTS, or a
+  tail boundary derived from facts that contradict the enumerated sequence.
 - **R-11.** *The generator exposes byte identity only; all timing claims are measured.* Basis: spec §20
-  requires measurement against named bytes. Ruling: `generate_fixture` returns path/digest/count metadata;
-  `parse_iso_bmff_timing` is the sole source of timing claims. Cost if wrong: circular "measurement" of an
-  authored field, which is exactly what F13/F14 exposed.
+  requires measurement against named bytes. Ruling: `generate_fixture` returns exactly
+  `{fixture, path, sha256, container_sha256_of_stts, byte_count}` and NO timing value; the return key set is
+  asserted by a test, and `parse_iso_bmff_timing` is the sole source of timing claims. Cost if wrong:
+  circular "measurement" of an authored field, which is exactly what F13/F14 exposed.
 - **R-12.** *Verifier independence and receipt authority are computed, never supplied.* Basis: spec §11 and
   the "self-declared determinism is insufficient" invariant. Ruling: `run_verification` computes
-  `agreement` and `independent_of_producer`; the receipt consumes verifier-linked evidence only. Cost if
-  wrong: the gate's central independence property would be asserted rather than evidenced.
+  `agreement` and `independent_of_producer`; the receipt consumes verifier-linked evidence only; and
+  `gate3.evidence.is_verifier_produced` is the single consumer-side gate requiring the FULL provenance shape
+  (every field in `VERIFIER_PROVENANCE_FIELDS`, a non-empty `observations` list, and a verifier entry point
+  distinct from every producing entry point). There is deliberately **no** caller-facing verifier-attestation
+  constructor. Cost if wrong: the gate's central independence property would be asserted rather than
+  evidenced.
 - **R-13.** *Lease self-tests are separated from the leased mandatory suite.* Basis: the owner's
   concurrency-1 lease. Ruling: `test_lease` runs before the parent lease; the leased run excludes it and
   the budget module. Cost if wrong: either a nested-lease failure that hides the real suite, or a suite that
   silently excludes coverage. Both are guarded by an explicit exclusion assertion.
 - **R-14.** *One explicit synthetic-artifact root, one cumulative budget.* Basis: the owner's 300 s / 256 MiB
-  ceilings are for the COMPLETE serial suite. Ruling: children share `GATE3_ARTIFACT_ROOT`, watched by the
-  lease; each child is bounded by the remaining cumulative time. Cost if wrong: the ceiling would measure
-  the wrong footprint or a per-child timeout would mask a total overrun.
+  ceilings are for the COMPLETE serial suite. Ruling: children share `GATE3_ARTIFACT_ROOT` through
+  `gate3.fixturegen.scratch_dir()`, watched by the lease; each child is bounded by the remaining cumulative
+  time. Cost if wrong: the ceiling would measure the wrong footprint or a per-child timeout would mask a
+  total overrun.
+
+### Generation 2 — compact independent review of the repaired plan
+
+Per the handoff's §8 review strategy, the repaired plan was NOT re-dispatched in full. A COMPACT review
+package (the remediation diff plus the producer→consumer seams) was reviewed ONCE by a fresh, independent,
+**read-only** separate-context reviewer. The reviewer returned **`NEEDS_CORRECTION`** with 9 blocking and 7
+material findings. All were re-verified by the root controller against the plan text before any edit; none
+was accepted on the reviewer's word alone. Three were already fixed by the earlier remediation commits
+(Task 37's removed-kwarg call sites; the past-EOF assertion; the `plan_scope` propagation).
+
+**Generation-2 blocking findings and disposition**
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| 1, 4, 9 | Already repaired by `117fb18` / `0b81879` / `46dc081` | **CONFIRMED FIXED** before Generation 2 began |
+| 2 | Task 37 still passed the removed `verifier_attestation=` kwarg → `TypeError` | Migrated to `verifier_report_ref` / `verifier_attestation_id` / `verifier_entry_point_id` / `named_input_digest` / `verifier_agreement` / `verifier_independent` |
+| 3 | `may_consume_for_pass` returned `True` for a two-key self-declared agreement dict, while Task 36 asserted `False` for the same input; Task 19's builder accepted caller `agreement=` and hard-coded independence | **FIXED** — `is_verifier_produced` full-shape gate; Task 18 tests realigned; Task 24 consumes the gate; Task 19's caller-facing builder **retired**; regression guard asserts no public builder takes `agreement=` |
+| 5 | Task 32 asserted a past-EOF `first_at_or_after` result | **FIXED** — `PtsTable.covering_tick` added; the assertion now targets `covering_tick(500) == 280` |
+| 6 | `300 - lease.observed_wall_clock_seconds` was `300 - None`; early break left `resource_failure=None`; un-run modules were erased | **FIXED** — `Lease.elapsed_seconds` (valid while held), `mark_resource_failure()`, and break-path recording |
+| 7 | `GATE3_ARTIFACT_ROOT` was set but read nowhere; M3 tests used private temp dirs | **FIXED** — `scratch_dir()` reads the root; Tasks 28, 30–34, 36, 37 route scratch through it |
+| 8 | `refine()` emitted neither `method_kind` nor `replay_availability` although A.3 requires both | **FIXED** — `refine()` now emits both |
+
+**Generation-2 material findings and disposition** (all repaired in the same bounded generation)
+
+`verifier_attestation` dict vs the A.9 `verifier_attestation_ref` string → aligned, with the ref DERIVED;
+A.9's prose `g3_pass_requires` const → a real JSON-Schema conditional; the token allowlist in the Task 26
+test → a declared canonical/Gate-3-local/cross-gate registry plus a canonical-non-extension test (all 12
+bodies verified token-clean by simulation); the receipt→verifier wiring gap → `scripts/make-gate3-receipt.py`;
+the generator's residual timing side-fields → removed and locked by a test; the missing `duration_ts`
+consistency check and `end_is_stream_tail` wiring → measured `nb_frames`/`duration_ts` plus
+`duration_consistency`, and a T1 tail-derivation test; A.1's missing `stream_index` and unconditionally
+optional `time_base_or_rate` → `stream_index` required and both conditional requirements expressed per
+`CANONICAL_CONTRACTS.md` section 4; Appendix C's stale counts and its unconditional "no forward reference"
+claim → corrected, with the single real ordering violation recorded as **R-15**.
+
+**A reader must not conclude that the flow was "reviewer → patch → reviewer" repeated without bound.** It
+was: (1) origin plan → F1–F19 adjudication and in-place repair; (2) ONE compact independent review of the
+repaired plan; (3) ONE bounded remediation generation, recorded here; (4) ONE scoped re-review. If the
+scoped re-review had again failed to return or again returned blocking findings, the correct terminal state
+would have been `GOAL_BLOCKED_TECHNICAL` with the independent-review requirement recorded as unmet — never a
+silent waiver of independent review.
 
 **No finding required a new architecture or specification decision, so execution is not blocked on
 `GOAL_NEEDS_ARCHITECTURE_REVIEW`.**
