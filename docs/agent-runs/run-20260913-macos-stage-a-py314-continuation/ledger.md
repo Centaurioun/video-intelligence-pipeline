@@ -27,7 +27,7 @@ Historical blocked branch remains immutable. Stage-A scope is synthetic/local CP
 | siglip | local Transformers 5.17 adapter and unit tests | gpt-5.6-luna / medium | INTEGRATED (3baba87a) |
 | ffmpeg-remediation | FFmpeg architecture and PTS fixture remediation | gpt-5.6-luna / medium | INTEGRATED (cb1a806a) |
 
-Controller integration commits: `33ff0c3`, `4d57211`, `7e83296`, `8ab0a64`, `9078bb5`.
-Focused tests: 188 passed. Historical baseline tests: 202 passed. Fresh platform-neutral verifier commands both exited 0. Two clean-process authoritative receipts compared equal. Terminal disposition: `STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_PASS`.
+Controller integration commits: `33ff0c3`, `4d57211`, `7e83296`, `8ab0a64`, `9078bb5`, `ddc60fd`, `8bbb128`.
+Focused tests: 188 passed. Historical baseline tests: 202 passed. Fresh platform-neutral verifier commands both exited 0. Two clean-process authoritative receipts compared equal before and after bounded remediation. Certification: authority PASS; interfaces PASS_WITH_NON_BLOCKING_TEST_COVERAGE_COMMENTS; runtime/evidence PASS after remediation. Terminal disposition: `STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_PASS`.
 
 Controller will integrate candidate lanes only after path, memo, SHA, RED/GREEN, and authority checks.
