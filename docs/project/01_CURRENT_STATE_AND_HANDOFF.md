@@ -3,13 +3,11 @@
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/Codex sessions  
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-13  
-**Canonical anchor before this reconciliation refresh:** `main@e9914e06b9175e06e183b45b95ccb19ed4dff2c5`  
+**Canonical anchor before this reconciliation refresh:** `main@354d42033014e0dbebbf68b06630a53b811131e8`  
 **Approved native-macOS design:** `design/native-macos-gate0-execution-20260913@09df2c82e860dbe9f6137471fe98b523b43026c8`  
 **Stage-A certification branch:** `certification/macos-stage-a-py314-post-remediation-20260913@95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`  
-**Historical Stage-B blocked implementation:** `implementation/macos-stage-b-app-sandbox-feasibility-20260913@a8e012a67cbe8484d955bdf4bfd921233453f2df`  
-**Signed Stage-B continuation:** `implementation/macos-stage-b-signed-continuation-20260913@5920844bcb1a32c774c8d12ae9cc439821c1e80a`  
-**Current remediation plan:** `planning/macos-stage-b-evidence-closure-20260913@869e1e84931baf746b71d0ac791cea7c0341224c`  
-**Latest reconciliation:** `docs/audits/2026-09-13-post-stage-b-signed-needs-work-reconciliation.md`  
+**Latest Stage-B evidence closure:** `implementation/macos-stage-b-evidence-closure-20260913@95ab12cd3d969a4b192ff6787f870dfe4b260eb8`  
+**Latest reconciliation:** `docs/audits/2026-09-13-post-stage-b-evidence-closure-needs-work-reconciliation.md`  
 **Technical authority:** explicit current user authorization and verified governing repository evidence override this summary.
 
 ---
@@ -46,15 +44,11 @@ Stage-A certification closeout:
 
 Stage B current terminal state:
 
-`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK`
+`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`
 
-Latest Stage-B signed continuation closeout:
+Latest Stage-B closeout:
 
-`5920844bcb1a32c774c8d12ae9cc439821c1e80a`
-
-Substantive SHA reviewed by all three NEEDS_WORK certifiers:
-
-`b9d92f6c66f7c38b84bfb4f07c72582d0aa844d3`
+`implementation/macos-stage-b-evidence-closure-20260913@95ab12cd3d969a4b192ff6787f870dfe4b260eb8`
 
 Stage-B `CERTIFIED_CANDIDATE_SHA`:
 
@@ -64,7 +58,7 @@ Issue #17:
 
 `INACTIVE`
 
-No Gate promotion has occurred. Stage-B NEEDS_WORK is an execution-boundary evidence-completeness state, not Gate-0 retrieval-quality evidence.
+No Gate promotion has occurred. Stage-B NEEDS_WORK is an execution-boundary evidence/observability state, not Gate-0 retrieval-quality evidence.
 
 ---
 
@@ -85,6 +79,10 @@ Historical first Stage-A blocked attempt:
 Historical first Stage-B blocked attempt:
 
 `implementation/macos-stage-b-app-sandbox-feasibility-20260913@a8e012a67cbe8484d955bdf4bfd921233453f2df`
+
+Historical signed Stage-B continuation:
+
+`implementation/macos-stage-b-signed-continuation-20260913@5920844bcb1a32c774c8d12ae9cc439821c1e80a`
 
 Signing diagnostic:
 
@@ -108,116 +106,72 @@ Frozen Stage-A reference remains CPython `3.14.7` native arm64, CPU-only local S
 
 ---
 
-## 4. Signing Prerequisite
+## 4. Measured Stage-B Positive Evidence
 
-The earlier signing blocker is cleared.
+The latest signed evidence-closure run preserves and extends the measured native App Sandbox subclaims:
 
-Usable signing identity:
-
-`Apple Development: yiseri@gmail.com (67CW4SFWPM)`
-
-SHA-1:
-
-`B1B36C5E3C14AFBA93088BEDCA6600AB8C0C99C7`
-
-Certificate SHA-256:
-
-`94C1D4ED57421E3CA9F4BA861F0610A84E0E25EB9210D83631EA04FA86A8D1C2`
-
-Team identifier:
-
-`VF4LJB772J`
-
-The signed continuation freshly revalidated this identity and used it successfully for the Stage-B app. Do not treat signing as the current blocker.
-
----
-
-## 5. Measured Stage-B Positive Evidence
-
-The signed continuation produced real synthetic App Sandbox evidence:
-
-- signed arm64 `.app` with strict/deep codesign verification PASS;
+- Apple Development signing identity revalidated and strict signed-bundle verification PASS;
+- signed arm64 runner executable SHA-256 `b6d280671a9152f83ad98ffe585261f5ea474bbfe97b736a51abe64ef43a414d`;
 - `com.apple.security.app-sandbox=true`;
-- no `com.apple.security.network.client` entitlement;
-- no `com.apple.security.network.server` entitlement;
-- no `com.apple.security.inherit` entitlement;
-- signed runner exit `0`;
-- inherited Python child execution inside the App Sandbox boundary;
-- CPython `3.14.7` arm64 identity and certified dependency lock preserved;
-- frozen SigLIP revision/weights preserved;
-- CPU-only finite non-zero image/text representations of dimension `768`;
-- FFmpeg/ffprobe `9.0.1` arm64 preserved;
-- source-native PTS `[0, 200, 400, 600]`, time base `1/1000`;
-- immutable input/tool/model identities unchanged before/after;
-- filesystem ALLOW: source/model/synthetic reads, runtime/tool execution, output read/write;
-- filesystem DENY with OS permission failure (`errno=1`): source write, model-root write, synthetic-root write, deliberately non-entitled Desktop read.
+- no network client/server/inherit entitlements;
+- inherited Python child execution observed inside the App Sandbox boundary;
+- CPython `3.14.7` arm64 runtime and certified dependency identity preserved;
+- frozen SigLIP revision/weights preserved and CPU-only finite representations retained;
+- FFmpeg/ffprobe `9.0.1` and source-native PTS `[0, 200, 400, 600]`, time base `1/1000` preserved;
+- filesystem ALLOW and OS-denial evidence recorded;
+- lifecycle normal completion observed: exit `0`, termination `completed`, graceful, not forced, `postCleanupAlive=false`;
+- remote TCP: `APP_SANDBOX / DENIED / 0 bytes`;
+- loopback TCP: `APP_SANDBOX / DENIED / 0 bytes`;
+- DNS/UDP: `APP_SANDBOX / DENIED / 0 bytes`;
+- proxy-shaped: `APP_SANDBOX / DENIED / 0 bytes`;
+- provider-shaped: zero transmitted bytes, but boundary/outcome remain `NOT_OBSERVED` because the attempt terminated with ordinary DNS/name-resolution error `errno=8` rather than direct App Sandbox denial evidence.
 
-These are valid measured subclaims and should be reused, not reimplemented.
-
----
-
-## 6. Exact Stage-B NEEDS_WORK Gaps
-
-All three independent certifiers reviewed exactly:
-
-`b9d92f6c66f7c38b84bfb4f07c72582d0aa844d3`
-
-and returned `NEEDS_WORK`.
-
-Mandatory evidence still missing at the required receipt/certification level:
-
-- remote TCP denial probe;
-- loopback TCP denial probe;
-- DNS/UDP denial probe;
-- proxy-shaped denial probe;
-- provider-shaped denial probe;
-- successful application-payload-byte accounting for all five probes;
-- explicit lifecycle/no-orphan receipt;
-- same-signed-app second execution and invariant comparison;
-- schema-complete `stage-b-app-sandbox.v1` receipt;
-- final Stage-B verifier PASS;
-- final three-certifier PASS.
-
-Verified code-level cause:
-
-- the network probe module exists but is not called by the worker;
-- the lifecycle controller exists but the real main launch path bypasses it;
-- only a `stage-b-worker.v1` subreceipt is retained, while the final verifier expects the complete Stage-B contract;
-- only one signed app run was retained.
-
-These are bounded evidence-wiring/closure defects. They do not justify entitlement widening or architecture replacement.
+These measured positive subclaims remain valid and should be reused rather than reimplemented.
 
 ---
 
-## 7. Immediate Next Action
+## 5. Exact Current Stage-B Blocker
 
-Use the remediation plan:
+The evidence-closure branch correctly returns:
 
-`planning/macos-stage-b-evidence-closure-20260913@869e1e84931baf746b71d0ac791cea7c0341224c`
+`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK`
 
-Plan path/blob:
+The current blocker is now narrow:
 
-`docs/superpowers/plans/2026-09-13-macos-stage-b-evidence-closure.md` / `1acd19ea7596f2ea78f46fbbf4dd279bd376133f`
+`PROVIDER_SHAPED_PROBE_EVIDENCE_PATH_MASKED_BY_NAME_RESOLUTION`
 
-Start a new implementation branch from signed-continuation closeout `5920844...`.
+The provider-shaped probe calls TCP connect on hostname `api.openai.com:443`. Unlike the fixed numeric remote-TCP probe, the hostname path requires name resolution before transport connect evidence can be observed. The signed run terminated at ordinary DNS/name-resolution error `errno=8`, so the implementation correctly refused to relabel that result as `APP_SANDBOX / DENIED`.
 
-Required sequence:
+This is an evidence-observability defect. It is not evidence that provider/cloud egress succeeded and not evidence that App Sandbox failed. No provider-shaped application payload was transmitted.
 
-1. wire existing fixed network probes into the sandboxed worker;
-2. route the real child launch through the existing lifecycle controller;
-3. assemble the complete Stage-B receipt without synthesizing missing evidence;
-4. build/sign once and run the identical signed app twice with fresh output roots and host sentinels;
-5. verify both receipts and repeatability;
-6. run full regression/review;
-7. freeze one substantive candidate;
-8. run three independent certifiers on exactly that SHA;
-9. return exactly one Stage-B terminal disposition and stop.
+Because the fail-closed receipt requires all five network probes to carry acceptable denial evidence, receipt 1 cannot become complete PASS evidence and the second-run receipt/repeatability comparison cannot validly complete. No Stage-B certification candidate exists.
 
-If any forbidden network route succeeds, lifecycle leaves a child alive, repeatability differs, or verifier fails, preserve the evidence and return NEEDS_WORK; do not weaken the security contract.
+Detailed reconciliation:
+
+`docs/audits/2026-09-13-post-stage-b-evidence-closure-needs-work-reconciliation.md`
 
 ---
 
-## 8. Current Authorization Boundary
+## 6. Immediate Next Action
+
+Do **not** weaken the receipt/verifier contract and do not start another broad Stage-B remediation blindly.
+
+Run one narrow provider-shaped network-evidence diagnostic using the existing signed App Sandbox runner and synthetic sentinel-only traffic.
+
+The diagnostic must:
+
+1. reproduce the current hostname-based provider attempt under the signed sandbox and a controlled unsandboxed comparison;
+2. separate name-resolution observation from transport-connect observation;
+3. investigate attributable macOS OS/sandbox diagnostics for the provider-shaped attempt;
+4. evaluate a deterministic provider-intent transport probe that does not depend on live DNS and sends no provider credentials, archive/model/user content, or application payload;
+5. preserve direct evidence versus architectural inference explicitly;
+6. recommend one minimal evidence method, or return to architecture review if the current per-probe OS-denial requirement is not meaningfully satisfiable.
+
+Only after that diagnostic identifies a defensible evidence method should a bounded Stage-B continuation rerun two identical signed executions, schema-complete receipts, repeatability, verifier and fresh certification.
+
+---
+
+## 7. Current Authorization Boundary
 
 Still prohibited without separate explicit authority:
 
@@ -236,6 +190,24 @@ Still prohibited without separate explicit authority:
 - force push, hard reset, `git clean`, reflog destruction;
 - private-key export or Apple-account/certificate mutation.
 
+Synthetic network denial diagnostics may use only fixed harmless sentinel behavior and must not carry archive/model/user data or provider credentials.
+
+---
+
+## 8. Important `NOT_OBSERVED` Facts
+
+Still not established:
+
+- provider-shaped direct OS/App-Sandbox denial evidence;
+- schema-complete Stage-B PASS receipt pair;
+- same-signed-app Stage-B repeatability PASS;
+- final Stage-B verifier PASS;
+- Stage-B certified candidate;
+- protected/archive-media behavior;
+- scored Gate-0 retrieval outcome;
+- Issue #17 execution;
+- archive-scale/production behavior.
+
 ---
 
 ## 9. Fresh-Session Rule
@@ -249,11 +221,8 @@ Read, in order:
 5. `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`;
 6. `docs/project/STATE_MAINTENANCE_PROTOCOL.md`;
 7. approved native-macOS design;
-8. `docs/audits/2026-09-13-post-stage-a-certification-pass-reconciliation.md`;
-9. `docs/audits/2026-09-13-post-stage-b-signing-blocker-reconciliation.md`;
-10. `docs/audits/2026-09-13-stage-b-signing-prerequisite-cleared-reconciliation.md`;
-11. `docs/audits/2026-09-13-post-stage-b-signed-needs-work-reconciliation.md`;
-12. Stage-B evidence-closure plan `planning/macos-stage-b-evidence-closure-20260913@869e1e84931baf746b71d0ac791cea7c0341224c`;
-13. signed continuation closeout `implementation/macos-stage-b-signed-continuation-20260913@5920844bcb1a32c774c8d12ae9cc439821c1e80a`.
+8. Stage-A certification evidence;
+9. `docs/audits/2026-09-13-post-stage-b-evidence-closure-needs-work-reconciliation.md`;
+10. latest Stage-B closeout `implementation/macos-stage-b-evidence-closure-20260913@95ab12cd3d969a4b192ff6787f870dfe4b260eb8`.
 
 Verify mutable/current claims against GitHub before acting.
