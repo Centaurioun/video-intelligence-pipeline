@@ -572,3 +572,159 @@ Owner-authorized, documentation-only §7.1 item-6 clarification:
 - Diff is documentation-only (one file, +49/−2); Phase-A source is byte-identical to the
   certified candidate `b3a177b`; no architecture review or Phase-A source recertification is
   required by the owner's terms.
+
+## Task-9 live-run feasibility — decisive technical prerequisite (main-agent verified)
+
+Before any live activity the main agent established, from source and from the
+host, whether the authorized live attempt can physically execute. It cannot,
+within the authorized boundaries.
+
+**The worker cannot persist a receipt without the Stage-A arm.** The dedicated
+child's host process unconditionally calls `run_stage_a(...)` at
+`src/gate0/feasibility/macos_stage_b_worker.py:595-600`, *after* the hostname
+attempt, and only then writes `worker.json` (`:610-611`). Any failure raises, the
+worker process exits non-zero, and the signed app converts that into
+`SIGNED_APP_FAILED` (`ChildLauncher.swift:44`,
+`scripts/stage-b-signed-controller.py:157-158`). There is no path that reaches a
+persisted receipt while Stage-A fails.
+
+**The Stage-A prerequisites are absent, and obtaining them is outside the
+authorization.** Verified directly on the host:
+
+| Prerequisite | Observed state |
+|---|---|
+| ML stack (`torch`, `transformers`, `PIL`, `safetensors`, `numpy`) | **MISSING from both** `.venv-gate0` (3.11.9) and `.venv` (3.14.7) |
+| Model weights (`model.safetensors` + processor files) | **absent**; `config/gate0/default.json` records `model_identity: "NOT_OBSERVED"`, `weights_digest: null` |
+| Synthetic media inside `synthetic_root` | **absent** from the worktree |
+| `ffmpeg` / `ffprobe` readable *inside* the sandbox | present on the host, but `/opt/homebrew/bin` and the ffmpeg Cellar dylib closure lie **outside** the signed bundle's read-only entitlements, and the bundle grants read-only only to the repo root, `src/`, and the mpg123/zstd lib dirs |
+| `expected_weights_sha256` | defaults to `""`, which cannot match a real digest |
+
+Acquiring the model would require a **model download** and the ML stack would
+require a **dependency install**; making ffmpeg usable would require
+re-rendering and re-signing the bundle, i.e. **entitlement/signing widening**.
+All three are expressly excluded by the Task-9 authorization. The main agent did
+**not** perform any of them.
+
+**Positive result recorded.** The signed bundle itself was built and signed
+successfully with the existing authorized runner and the host's valid Apple
+Development identity, and its entitlement inventory now satisfies the previously
+`NOT_OBSERVED` C07 check (`com.apple.security.app-sandbox` true, no network
+client/server entitlement). That is a genuine new Gate-0 observation and is
+recorded with the generated target-safety artifact. It does not, by itself,
+enable the live attempt.
+
+**Consequence.** Per the owner's instruction, because a required technical
+prerequisite prevents the live attempt, the hostname attempt was **NOT run** and
+the correct disposition is `GOAL_BLOCKED_TECHNICAL`. Target safety was not
+weakened and no PASS was manufactured. The authorized Task-9 *implementation*
+work (plan Steps 1–3) remains genuine READY work and is completed separately.
+
+## Task-9 implementation — completed and reviewed
+
+| Item | Value |
+|---|---|
+| Task-9 implementation candidate SHA (pre-review) | `237face40b977cd92e455c2de25d779f3999a3b7` |
+| Task-9 implementation candidate SHA (post-review fixes) | `2b9be1cffb33a23b2b4987f0af4195f04bd9700e` |
+| Independent review disposition | **APPROVED_WITH_CONCERNS** (scope, v2 assembly, gating, target-safety artifact and no-overclaim all PASS) |
+| Review findings closed | D1 (inadmissible wall-clock window now yields the explicit NOT_OBSERVED document instead of crashing) and the producer half of D2 (the controller refuses a non-`SUCCEEDED` worker status or drifted immutable identity) |
+| Tests | `tests/gate0`: **794 passed, 2 deselected**; the two `requires_signed_app` live nodes are deselected and selectable only by `--run-signed-app` |
+| Files touched | `scripts/stage-b-signed-controller.py`, `tests/gate0/integration/test_macos_stage_b_v2_sandbox.py`, `tests/gate0/conftest.py` (additive selection hooks only), `tests/gate0/fixtures/stage-b-v2/v2_pass_candidate.json`, the target-safety artifact, `docs/gate0/macos-stage-b-c2-v2-receipt.md` |
+
+`tests/gate0/conftest.py` received only additive `pytest_addoption` / marker /
+deselect hooks. This deviates from the lane's declared write scope and is
+dispositioned **INTEGRATED**: the repository has no `__init__.py`, so a second
+`conftest.py` resolves to the same module name and displaced the shared fixture
+module (three unit tests failed collection with `AttributeError: module
+'conftest' has no attribute 'LITERAL'`); the hooks were therefore correctly
+placed in the single existing conftest, the diff is additive only, and the main
+agent independently verified the full suite green and the two live nodes still
+deselected.
+
+## Target safety — a genuine advance
+
+The signed App-Sandbox bundle was built and signed with the existing authorized
+runner (`scripts/stage-b-build-app.sh`) and the host's valid Apple Development
+identity, after first building the Swift product explicitly — the frozen build
+script's `swift build --show-bin-path` prints the path without building, so a
+prior explicit `swift build -c release --package-path macos/stage_b` is
+required. The bundle is `valid on disk` and `satisfies its Designated
+Requirement`.
+
+Two checks that were `NOT_OBSERVED` in the Phase-A artifact are now `PASS`:
+
+- **C07_entitlement_inventory** — the signed bundle's entitlement inventory is
+  now inspectable (`codesign -d --entitlements :-`): `com.apple.security.app-sandbox`
+  true, and **no** `network.client` / `network.server` entitlement. This is the
+  observation Phase A recorded as `SIGNED_BUNDLE_NOT_PRESENT`.
+- **C04_probe_call_site** — the dedicated call site
+  (`src/gate0/feasibility/macos_stage_b_network.py`) contains the synthetic
+  literal exactly once.
+
+All eight pinned checks are therefore `PASS` and `derive_target_safety_state(...)`
+returns **VALIDATED** for the declared literal, ruleset version, run
+configuration digest, receipt schema version, current bindings and the signed
+entitlement inventory. The artifact remains `artifact_role = VALIDATION_ATTEMPT`
+and its digest recomputes; the independent reviewer confirmed the entitlement
+inventory is byte-identical to the live `codesign` output and that the state
+degrades correctly to `STALE`/`NOT_OBSERVED` when any input is wrong. **This is
+target safety only — it is not a Stage-B PASS and does not enable one.**
+
+## Task 9 live probe — NOT EXECUTED
+
+The live synthetic signed App-Sandbox hostname/resolver probe was **not run**.
+The reason is a required technical prerequisite, established before any live
+activity and recorded above under "Task-9 live-run feasibility": the worker's
+unconditional `run_stage_a` call cannot succeed because the model weights, the
+ML stack (`torch`, `transformers`, `PIL`, `safetensors`, `numpy` — absent from
+both venvs) and the synthetic media are all missing, and `ffmpeg`/`ffprobe` lie
+outside the signed bundle's read entitlements. Acquiring the model would require
+a **model download**, the ML stack a **dependency install**, and ffmpeg
+availability an **entitlement/signing widening** — each expressly excluded by
+the Task-9 authorization. None was performed.
+
+No hostname attempt, no probe entrypoint execution, no provider transport, no
+entitlement or signing widening, and no model or dependency acquisition
+occurred. No `PASS` is claimed anywhere.
+
+## Disclosed forward blockers requiring separate owner authorization
+
+Both live in `src/gate0/**`, which the Task-9 authorization does not open. They
+are recorded, not worked around.
+
+- **B1 — verifier-side D2 (false-PASS route).** The v2 verdict engine never reads
+  the embedded `worker_receipt.status` or its immutable identity, so a
+  schema-valid hand-built receipt with `worker_receipt.status = "NEEDS_WORK"` and
+  `immutable_identity_before != immutable_identity_after` can still derive
+  `PASS`. The producer-side half is closed in `2b9be1c`; the authoritative half
+  needs a predicate in `derive_stage_b_v2_verdict` immediately after
+  `required_fields`, reading the **embedded** subreceipt, with the two new codes
+  added to `FAILURE_CODES`. Currently unreachable end to end only because of B2.
+- **B2 — the worker cannot declare a satisfying stage.** The production worker
+  hardcodes `denied_stage = "NOT_OBSERVED"` on the hostname row
+  (`src/gate0/feasibility/macos_stage_b_worker.py:466,514`), while spec §14/S2
+  requires the declared stage to equal the verifier-derived observed stage. A
+  live run would therefore derive `STAGE_FIDELITY_VIOLATION` and C12 could never
+  be eligible even with perfect OS evidence. Fixing it needs an owner ruling on
+  which component may declare `denied_stage`, plus a change in `src/gate0/**`.
+- **B3 — Stage-A prerequisites** (for any future live attempt): model weights,
+  ML dependencies and synthetic media must exist and be authorized, and
+  `ffmpeg`/`ffprobe` must be reachable inside the sandbox, which today would
+  require an entitlement re-render and re-sign.
+
+## Task 10B — Stage-B run closeout
+
+No Stage-B run occurred, so Task 10B records the absence of a run rather than a
+run outcome.
+
+- **Stage-B disposition: `NEEDS_WORK`** — unchanged from the Phase-A close.
+- **`C12 = NOT_OBSERVED`** — no live observation exists.
+- **`C15 = VALIDATED`** for the declared configuration (new, offline).
+- **No Stage-B `CERTIFIED_CANDIDATE_SHA`.** The substantive freezer for this
+  phase is the Task-9 implementation candidate `2b9be1c`; it is an
+  *implementation* candidate, not a Stage-B evidence candidate, and must not be
+  read as a Stage-B certification.
+- **No Gate promotion**, maturity remains `M3_SYNTHETIC_READY`, canonical main
+  was not written or merged, and no historical receipt was modified.
+- **Terminal disposition: `GOAL_BLOCKED_TECHNICAL`** — a required technical
+  prerequisite (B3, with B1/B2 recorded) prevents the live attempt, and the
+  owner's instruction is to stop rather than widen anything to obtain a run.
