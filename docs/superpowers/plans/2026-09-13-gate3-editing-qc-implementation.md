@@ -2455,9 +2455,23 @@ git commit -m "feat(gate3): presentation manifest"
 # tests/gate3/test_plan.py
 import unittest
 from gate3.plan import EditPlanRevision, new_revision
+from gate3.editorial import EditorialDecision
 
 REF = {"refinement_id": "ref_1", "produced_by_gate3_refinement_attempt": True,
        "evidence_class": "MEASURED", "time_domain": "source_pts", "method": {"retained_enumeration": True}}
+
+
+def real_decision(decision_id="d1"):
+    """A REAL eligible human editorial decision (not a bare id string)."""
+    return EditorialDecision(decision_id, "human", "editor:ayse", "ref_1", 1,
+                             "ACCEPT", "real editorial approval", ["keep"], "pm1")
+
+
+def fixture_decision(decision_id="d1"):
+    return EditorialDecision(decision_id, "SYNTHETIC_HUMAN", "fixture:editor", "ref_1", 1,
+                             "ACCEPT", "structural fixture test", ["keep"], "pm1",
+                             fixture_scope="SYNTHETIC_FIXTURE")
+
 
 class TestPlanRevision(unittest.TestCase):
     def test_revision_binds_only_editorially_decided_refinements(self):
@@ -2465,26 +2479,49 @@ class TestPlanRevision(unittest.TestCase):
             EditPlanRevision("PLAN_1", 1, placements=["p1"], pinned_refinements={"ref_1": REF},
                              pinned_decisions={})   # no live decision -> invalid
 
+    def test_a_bare_decision_id_string_is_NOT_accepted(self):
+        # F5: the plan must pin the decision RECORD, never an untyped id string.
+        with self.assertRaises(ValueError):
+            EditPlanRevision("PLAN_1", 1, placements=["p1"], pinned_refinements={"ref_1": REF},
+                             pinned_decisions={"ref_1": "d1"})
+
     def test_revision_pins_source_revisions_and_live_decisions(self):
         r = EditPlanRevision("PLAN_1", 1, placements=["p1"], pinned_refinements={"ref_1": REF},
-                             pinned_decisions={"ref_1": "d1"}, source_revision_ids=["rev1"])
+                             pinned_decisions={"ref_1": real_decision()},
+                             source_revision_ids=["rev1"])
         self.assertEqual(r.plan_revision, 1)
         self.assertTrue(r.digest)
+        self.assertTrue(r.real_authority_eligible)
 
     def test_new_revision_supersedes_and_never_mutates(self):
         r1 = EditPlanRevision("PLAN_1", 1, placements=["p1"], pinned_refinements={"ref_1": REF},
-                              pinned_decisions={"ref_1": "d1"}, source_revision_ids=["rev1"])
+                              pinned_decisions={"ref_1": real_decision()},
+                              source_revision_ids=["rev1"])
         r2 = new_revision(r1, placements=["p1", "p2"], pinned_refinements={"ref_1": REF},
-                          pinned_decisions={"ref_1": "d1"}, source_revision_ids=["rev1"])
+                          pinned_decisions={"ref_1": real_decision()},
+                          source_revision_ids=["rev1"])
         self.assertEqual(r2.plan_revision, 2)
         self.assertEqual(r2.supersedes, r1.digest)
         self.assertEqual(r1.plan_revision, 1)          # r1 unchanged
+        self.assertEqual(r2.plan_scope, "REAL")        # scope propagates
 
     def test_revision_is_immutable(self):
         r = EditPlanRevision("PLAN_1", 1, placements=["p1"], pinned_refinements={"ref_1": REF},
-                             pinned_decisions={"ref_1": "d1"})
+                             pinned_decisions={"ref_1": real_decision()})
         with self.assertRaises(Exception):
             r.plan_revision = 9
+
+    def test_fixture_scoped_plan_may_pin_a_synthetic_decision_and_has_no_real_authority(self):
+        r = EditPlanRevision("PLAN_F", 1, placements=["p1"], pinned_refinements={"ref_1": REF},
+                             pinned_decisions={"ref_1": fixture_decision()},
+                             plan_scope="SYNTHETIC_FIXTURE")
+        self.assertFalse(r.real_authority_eligible)
+        self.assertFalse(r.export_eligible)
+
+    def test_real_plan_rejects_a_synthetic_principal(self):
+        with self.assertRaises(ValueError):
+            EditPlanRevision("PLAN_R", 1, placements=["p1"], pinned_refinements={"ref_1": REF},
+                             pinned_decisions={"ref_1": fixture_decision()}, plan_scope="REAL")
 
 if __name__ == "__main__":
     unittest.main()
@@ -2581,6 +2618,8 @@ def new_revision(previous: EditPlanRevision, *, placements, pinned_refinements, 
         previous.plan_id, previous.plan_revision + 1, placements, pinned_refinements,
         pinned_decisions, source_revision_ids if source_revision_ids is not None else previous.source_revision_ids,
         supersedes=previous.digest, derived_from_refs=[previous.digest],
+        # plan_scope MUST propagate: a fixture plan must not become REAL by revision.
+        plan_scope=previous.plan_scope,
     )
 ```
 
