@@ -36,8 +36,8 @@ Wave-1 terminal blocker: exact native Python 3.11.9 could not be made executable
 ## Closeout state
 
 - CERTIFIED_CANDIDATE_SHA: NOT_CREATED (certification wave not authorized after hard runtime blocker)
-- CLOSEOUT_HEAD_SHA: pending final documentation commit
-- REMOTE_DURABILITY: pending fresh fetch/push verification
+- CLOSEOUT_HEAD_SHA: `b5e7bb4a139c4545c944328949f0dbc9d9c25b88`
+- REMOTE_DURABILITY: `origin/implementation/macos-stage-a-20260913` equals `b5e7bb4a139c4545c944328949f0dbc9d9c25b88` after fresh fetch/push.
 - Final review finding disposition: PARKED, not silently fixed; receiving-code-review gate recorded as not applied because fixing would require a new bounded implementation generation after runtime acquisition.
 - Fresh verification: historical `tests/gate0` regression `187 passed`; both required platform-neutral verifier commands exited 0; `git diff --check` exited 0; tracked-secret scan/workspace secret checks passed.
 - `scripts/verify-workspace.sh` had three failures: expected implementation-branch `local branch is not main`; pre-existing `reference-pack source/map integrity check failed`; pre-existing `prototype .env.local is absent or not ignored`. These were not changed because they are outside Stage-A authority and the verifier explicitly documents the branch check as non-applicable on implementation branches.
