@@ -82,6 +82,37 @@ Every task records, in this ledger and in its commit: the exact RED command and 
 - **Deviation recorded (non-architectural, tightening):** the plan assigns the v2 declarative schema's probe key set, primitive row shape, and `additionalProperties: false` to Task 5, and its §4.3 closure row omits `tests/gate0/unit/test_macos_stage_b_receipt.py` and `tests/gate0/integration/test_macos_stage_b_sandbox.py`. Both were included in Task 1 so that every committed state is self-consistent and the suite stays green: a v2-labelled schema still describing the v1 five-row shape would be self-contradictory, and the integration test imports the version constant. Task 5 re-verifies the schema rather than introducing it.
 - **Files staged:** `src/gate0/feasibility/macos_stage_b_contract.py`, `src/gate0/feasibility/macos_stage_b_receipt.py`, `schemas/gate0/stage-b-app-sandbox-receipt.schema.json`, `tests/gate0/unit/test_macos_stage_b_contract.py`, `tests/gate0/unit/test_macos_stage_b_receipt.py`, `tests/gate0/unit/test_macos_stage_b_v2_versioning.py`, `tests/gate0/unit/test_stage_b_protected_symbols.py`, `tests/gate0/integration/test_macos_stage_b_sandbox.py`.
 
+### Task 2 — target-candidate validation and derived target-safety state
+
+- **RED:** `ModuleNotFoundError: No module named 'gate0.feasibility.macos_stage_b_target_safety'`. **GREEN:** 12 passed.
+- **Commit:** `ffaeb58`. **Files:** `macos_stage_b_target_safety.py`, `scripts/target-safety-validate.py`, `docs/gate0/target-safety/stage-b-synthetic-resolver-probe-invalid.target-safety-validation-attempt.json`, `tests/gate0/unit/test_macos_stage_b_v2_target_safety.py`.
+- **Artifact:** `artifact_role = VALIDATION_ATTEMPT`; `C04_probe_call_site` and `C07_entitlement_inventory` are `NOT_OBSERVED` (no probe call site until Task 4; no signed bundle inventory offline); derived state `NOT_OBSERVED`, so C15 fails closed. The literal is recorded as a **candidate**, never validated.
+- **Review disposition:** `CHANGES_REQUIRED` → one blocking finding I1 (unbound `run_config_digest` compared None==None and derived `VALIDATED`). Fixed in `a9bd493` with four new oracles demonstrated RED against the pre-fix module (4 failed) and GREEN after (16 passed). Re-verification is by the controller's fresh evidence plus the reviewer's own reproduction; the finding is closed by construction (both sides must be real SHA-256 digests before a binding is established).
+
+### Task 3 — host-side OS sandbox-evidence instrument
+
+- **RED:** `ModuleNotFoundError: No module named 'gate0.feasibility.macos_stage_b_os_evidence'`. **GREEN:** 16 passed.
+- **Commit:** `8d2e290`. **Files:** `macos_stage_b_os_evidence.py`, nine `tests/gate0/fixtures/os-evidence/*.ndjson`, `tests/gate0/unit/test_macos_stage_b_v2_os_evidence.py`.
+- **Review disposition:** **APPROVED**, with two advisories recorded below as binding downstream obligations, plus minor test-coverage notes.
+- Reviewer independently proved: `deny(N)` is never errno; `errno=8` is never denial evidence; the set condition is correct; kernel-sender/PID-anchored attribution holds; loss/`<private>`/unparseable/schema-drift all fail closed; no test reaches a real runner; the module is imported by nothing in `src/` or `scripts/`.
+
+## Binding downstream obligations raised by reviews
+
+These are not optional polish. Each is a required part of the named later task.
+
+| Obligation | Owner task | Source |
+|---|---|---|
+| `derive_c12_eligibility` must require `query_status == "COMPLETE"` **and** `loss_reported is False` before selecting a candidate, so a transport-class record observed inside the window cannot vanish and still be certified complete | Task 6 | Task 3 review (F1/F2) |
+| `select_single_candidate` must not be fed records from a non-`COMPLETE` capture; if the capture is not complete the row is `NOT_OBSERVED` | Task 6 | Task 3 review (F2) |
+| Complete declarative-schema ↔ code value/type parity for v2 (non-empty string constraints, numeric types, `additionalProperties: false` on `network`/`probes`/`entitlements`) | Task 5 | Task 1 re-review residual |
+| The v2 conftest fixture must use real 64-hex `run_config_digest` values (the plan text uses `run-1-config-digest`, which Task 2's validator correctly rejects) | Task 8 | Task 2 review (I3) |
+| Add a negative oracle for `artifact_role` (currently correct but untested) | Task 8 | Task 2 review (M1) |
+| The run-scoped C07 evidence must come from `codesign -d --entitlements` on the signed bundle, not a hand-written file | Task 9 | Task 2 review (I2) |
+
+**Disclosed limitation (recorded, not smoothed).** `C07_entitlement_inventory` PASS currently rests on a producer-declared inventory file; the validator does not verify bundle signature provenance. Phase A cannot produce a `VALIDATED` state at all (C04/C07 are `NOT_OBSERVED`), so the limitation is not reachable in Phase A. Task 9 is required to bind it to the signed bundle, and any artifact whose C07 PASS is not traceable to a signed inventory must not be treated as independent security truth.
+
+**Disclosed plan-text imprecision (non-blocking).** The requirement that every declarative-schema rule be enforced in code is stated in the plan's global constraints; Task 1's validator covers structural rules and Task 5 completes value/type parity. The Task 1 docstring was corrected to say exactly this rather than overclaiming.
+
 ## Log
 
 | # | Event | Evidence |

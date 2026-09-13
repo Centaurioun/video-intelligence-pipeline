@@ -5,6 +5,13 @@ from pathlib import Path
 import pytest
 
 from gate0.feasibility import macos_stage_b_worker as worker
+from gate0.feasibility.macos_stage_b_contract import (
+    V2_FORBIDDEN_DERIVED_FIELDS, V2_HOSTNAME_ROW_FIELDS, V2_REQUIRED_GENERIC_ROW_FIELDS,
+    V2_REQUIRED_HOSTNAME_ROW_FIELDS, WORKER_SCHEMA_VERSION_V2,
+)
+from gate0.feasibility.macos_stage_b_network import SYNTHETIC_HOSTNAME_LITERAL
+
+GENERIC_KEYS = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")
 
 
 def config(tmp_path):
@@ -46,21 +53,102 @@ def test_filesystem_probe_has_required_operations(tmp_path):
                             "synthetic_media_read", "synthetic_root_write", "output_write_read", "deny_root_read"}
 
 
-def test_run_worker_reuses_stage_a_and_persists_receipt(tmp_path, monkeypatch):
+def _fake_generic_results():
+    """Denied, zero-byte observations for the four in-process companion probes."""
+    return tuple({"name": name, "attempted": True, "os_denied": True, "errno": errno.EPERM,
+                  "attempted_bytes": 0, "transmitted_bytes": 0, "connected": False}
+                 for name in GENERIC_KEYS)
+
+
+class AttestedHandle:
+    """A fake process handle; no child process and no socket is ever started."""
+
+    def __init__(self, pid, *, boundary="APP_SANDBOX"):
+        self.pid = pid
+        self.returncode = 0
+        if boundary is not None:
+            self.boundary_attestation = boundary
+            self.boundary_evidence_ref = f"WORKER_CHILD_INHERITANCE:{pid}"
+
+
+def _fake_spawner(*, boundary="APP_SANDBOX", errno_observed=8):
+    def spawn(argv):
+        config_path = Path(argv[argv.index("--config") + 1])
+        child_config = json.loads(config_path.read_text(encoding="utf-8"))
+        Path(child_config["result_path"]).write_text(json.dumps({
+            "schema_version": "stage-b-probe-execution.v1",
+            "probe_execution_id": child_config["probe_execution_id"],
+            "attempted": True, "connected": False, "attempted_bytes": 0,
+            "transmitted_bytes": 0, "os_permission_denied": False,
+            "errno_observed": errno_observed}) + "\n", encoding="utf-8")
+        return AttestedHandle(4321, boundary=boundary)
+    return spawn
+
+
+def test_run_worker_reuses_stage_a_and_persists_v2_receipt(tmp_path, monkeypatch):
     c = config(tmp_path)
     monkeypatch.setattr(worker, "immutable_identity", lambda _: {"frozen": "digest"})
     monkeypatch.setattr(worker, "probe_filesystem", lambda _: {"output_write_read": {"outcome": "ALLOWED"}})
     monkeypatch.setattr(worker, "probe_ffprobe", lambda _: {"allow": {"succeeded": True}})
-    monkeypatch.setattr(worker, "run_network_probes", lambda *_args, **_kwargs: tuple(
-        {"name": name, "attempted": True, "os_denied": True, "errno": 1,
-         "attempted_bytes": 0, "transmitted_bytes": 0, "connected": False,
-         "boundary": "APP_SANDBOX", "outcome": "DENIED"}
-        for name in ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped")))
+    monkeypatch.setattr(worker, "run_generic_network_probes", lambda *_a, **_k: _fake_generic_results())
     monkeypatch.setattr(worker, "run_stage_a", lambda **kwargs: {"image": {"dimension": 768}, "text": {"dimension": 768}})
+    monkeypatch.setattr(worker, "PROBE_SPAWNER", _fake_spawner())
     receipt = worker.run_worker(c)
+    assert receipt["schema_version"] == WORKER_SCHEMA_VERSION_V2
     assert receipt["status"] == "SUCCEEDED"
     assert json.loads(Path(c["worker_receipt"]).read_text())["stage_a"]["image"]["dimension"] == 768
-    assert len(receipt["network"]["probes"]) == 5
+    assert set(receipt["network"]["probes"]) == set(GENERIC_KEYS) | {"hostname_resolver_shaped"}
+
+
+def test_v2_rows_carry_observation_and_declared_fields_only(tmp_path, monkeypatch):
+    c = config(tmp_path)
+    monkeypatch.setattr(worker, "immutable_identity", lambda _: {"frozen": "digest"})
+    monkeypatch.setattr(worker, "probe_filesystem", lambda _: {})
+    monkeypatch.setattr(worker, "probe_ffprobe", lambda _: {})
+    monkeypatch.setattr(worker, "run_generic_network_probes", lambda *_a, **_k: _fake_generic_results())
+    monkeypatch.setattr(worker, "run_stage_a", lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}})
+    monkeypatch.setattr(worker, "PROBE_SPAWNER", _fake_spawner())
+    probes = worker.run_worker(c)["network"]["probes"]
+    for key, row in probes.items():
+        assert not (V2_FORBIDDEN_DERIVED_FIELDS & set(row)), f"{key} authored a verifier-derived field"
+    for key in GENERIC_KEYS:
+        assert V2_REQUIRED_GENERIC_ROW_FIELDS <= set(probes[key])
+    hostname = probes["hostname_resolver_shaped"]
+    assert V2_REQUIRED_HOSTNAME_ROW_FIELDS <= set(hostname)
+    assert set(hostname) <= V2_HOSTNAME_ROW_FIELDS
+    assert hostname["process_identity"] == 4321
+    assert hostname["intent_label"] == SYNTHETIC_HOSTNAME_LITERAL
+    assert hostname["attribution_window"]["started_monotonic_ns"] < \
+        hostname["attribution_window"]["finished_monotonic_ns"]
+
+
+def test_hostname_linkage_chain_reaches_the_receipt_row(tmp_path, monkeypatch):
+    c = config(tmp_path)
+    monkeypatch.setattr(worker, "immutable_identity", lambda _: {"frozen": "digest"})
+    monkeypatch.setattr(worker, "probe_filesystem", lambda _: {})
+    monkeypatch.setattr(worker, "probe_ffprobe", lambda _: {})
+    monkeypatch.setattr(worker, "run_generic_network_probes", lambda *_a, **_k: _fake_generic_results())
+    monkeypatch.setattr(worker, "run_stage_a", lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}})
+    monkeypatch.setattr(worker, "PROBE_SPAWNER", _fake_spawner())
+    row = worker.run_worker(c)["network"]["probes"]["hostname_resolver_shaped"]
+    assert row["probe_execution_id"] == "stage-b-probe-hostname_resolver_shaped"
+    assert row["process_identity"] == 4321
+    assert row["attribution_window"]["boot_id"]
+    assert row["os_evidence_ref"] == "evidence/stage-b-probe-hostname_resolver_shaped.ndjson"
+    assert row["denied_stage"] == "NOT_OBSERVED"
+
+
+def test_unattested_child_yields_not_observed_boundary_and_needs_work(tmp_path, monkeypatch):
+    c = config(tmp_path)
+    monkeypatch.setattr(worker, "immutable_identity", lambda _: {"frozen": "digest"})
+    monkeypatch.setattr(worker, "probe_filesystem", lambda _: {})
+    monkeypatch.setattr(worker, "probe_ffprobe", lambda _: {})
+    monkeypatch.setattr(worker, "run_generic_network_probes", lambda *_a, **_k: _fake_generic_results())
+    monkeypatch.setattr(worker, "run_stage_a", lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}})
+    monkeypatch.setattr(worker, "PROBE_SPAWNER", _fake_spawner(boundary=None))
+    receipt = worker.run_worker(c)
+    assert receipt["network"]["probes"]["hostname_resolver_shaped"]["process_identity"] == 4321
+    assert receipt["status"] == "NEEDS_WORK"
 
 
 def test_worker_rejects_prohibited_environment_before_network(monkeypatch, tmp_path):

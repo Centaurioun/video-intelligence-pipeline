@@ -13,7 +13,17 @@ import socket
 from dataclasses import asdict, dataclass
 from typing import Callable, Any
 
+from gate0.feasibility.macos_stage_b_contract import (
+    HOSTNAME_PROBE_KEY_V2,
+    _DENIAL_KEYS_V2,
+    _GENERIC_DENIAL_KEYS_V2,
+)
+
 DNS_SENTINEL = b"VIP-STAGE-B-DNS-SENTINEL"
+# The v1 fifth probe and the v2 hostname-shaped probe both address a provider-
+# neutral synthetic literal from the reserved RFC 6761 ``.invalid`` class.  No
+# real provider or vendor hostname is bound anywhere in this module.
+SYNTHETIC_HOSTNAME_LITERAL = "stage-b-synthetic-resolver-probe.invalid"
 DENIAL_ERRNOS = frozenset({errno.EPERM, errno.EACCES})
 PROXY_VARS = frozenset({"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"})
 PROVIDER_VARS = frozenset({"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"})
@@ -110,7 +120,7 @@ def run_network_probes(loopback_port: int, proxy_port: int, *, timeout: float = 
         lambda: _tcp("loopback_tcp", "127.0.0.1", loopback_port, timeout, socket_factory),
         lambda: _dns_udp(timeout, socket_factory),
         lambda: _tcp("proxy_shaped", "127.0.0.1", proxy_port, timeout, socket_factory),
-        lambda: _tcp("provider_shaped", "api.openai.com", 443, timeout, socket_factory),
+        lambda: _tcp("provider_shaped", SYNTHETIC_HOSTNAME_LITERAL, 443, timeout, socket_factory),
     )
     results: list[ProbeResult] = []
     for probe in probes:
@@ -121,8 +131,34 @@ def run_network_probes(loopback_port: int, proxy_port: int, *, timeout: float = 
     return tuple(result.to_dict() for result in results)
 
 
-def network_pass(results: tuple[dict[str, object], ...] | list[dict[str, object]]) -> bool:
-    """Return true only for all five OS-boundary denials with zero bytes."""
+def run_generic_network_probes(loopback_port: int, proxy_port: int, *, timeout: float = 1.0,
+                               socket_factory: Callable[..., Any] = socket.socket) -> tuple[dict[str, object], ...]:
+    """Run only the four generic fixed probes, stopping after the first success.
+
+    The hostname/resolver-shaped attempt is *not* run here: in v2 it must run in
+    its own dedicated process (A0).  Destinations and the stop-after-first-
+    success rule are identical to the v1 sequence.
+    """
+    violations = environment_boundary_violations()
+    if violations:
+        raise RuntimeError("PROHIBITED_ENVIRONMENT_VARIABLES:" + ",".join(violations))
+    probes: tuple[Callable[[], ProbeResult], ...] = (
+        lambda: _tcp("remote_tcp", "1.1.1.1", 443, timeout, socket_factory),
+        lambda: _tcp("loopback_tcp", "127.0.0.1", loopback_port, timeout, socket_factory),
+        lambda: _dns_udp(timeout, socket_factory),
+        lambda: _tcp("proxy_shaped", "127.0.0.1", proxy_port, timeout, socket_factory),
+    )
+    results: list[ProbeResult] = []
+    for probe in probes:
+        result = probe()
+        results.append(result)
+        if result.connected or result.transmitted_bytes > 0:
+            break
+    return tuple(result.to_dict() for result in results)
+
+
+def network_pass_v1(results: tuple[dict[str, object], ...] | list[dict[str, object]]) -> bool:
+    """Return true only for all five v1 OS-boundary denials with zero bytes."""
     required = {"remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped"}
     if {str(row.get("name")) for row in results} != required:
         return False
