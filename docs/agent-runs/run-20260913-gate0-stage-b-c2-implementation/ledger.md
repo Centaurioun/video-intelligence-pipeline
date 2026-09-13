@@ -113,6 +113,25 @@ These are not optional polish. Each is a required part of the named later task.
 
 **Disclosed plan-text imprecision (non-blocking).** The requirement that every declarative-schema rule be enforced in code is stated in the plan's global constraints; Task 1's validator covers structural rules and Task 5 completes value/type parity. The Task 1 docstring was corrected to say exactly this rather than overclaiming.
 
+### Task 4 — dedicated-process hostname probe and A0 attribution envelope
+
+- **RED:** `ImportError: HOSTNAME_PROBE_KEY_V2`. **GREEN:** focused 24 passed. **Commit:** `bd1e457` (6 files).
+- **Review disposition:** `CHANGES_REQUIRED` (0 Critical, 3 Important). The reviewer independently confirmed **no same-process fallback exists**, that no test can launch a real child or open a socket (hard `sitecustomize` guard: 60 `subprocess.Popen` hits all in pre-existing CLI/ffmpeg tests, **zero socket hits**), that the protected AST digest is unchanged, and that row discipline is exact.
+- **Fixes (`8d35c3f`, all oracles RED before):** I1 child result must be bound to its own `probe_execution_id` (a foreign/stale result was accepted); I2 the attribution window must come from the child's own markers (absent/inverted markers previously fell back to parent times and looked normal); I3 `connected=True`/positive bytes now force worker `NEEDS_WORK` and are not retried; M1 spawn failure now persists a `NEEDS_WORK` subreceipt with a `NOT_OBSERVED` row instead of crashing. `process_identity` became integer-or-null so that fail-closed row is representable without fabricating a pid.
+
+### Task 5 — v2 receipt assembler (only v2 producer)
+
+- **RED:** 108 failed / 25 passed. **GREEN:** envelope 133 passed. **Commit:** `9f61554` (six files).
+- **Review disposition:** `CHANGES_REQUIRED` (no Critical; 2 Important claim/parity defects, plus minors). The reviewer confirmed the assembler is the sole v2 producer, that the worker-subreceipt fence works, that all value/type rules are enforced, that a 40-case v1 battery is byte-identical to the base, and that the frozen v1 fixture digest matches.
+- **Fixes (`47f970c`):** the schema↔code parity claim is now true — the seven object-typed sections must be objects, `inventory_complete` must be boolean, `temporary_exceptions` must be a string array, and unhashable enum values raise controlled `ValueError`s. The DERIVED-field claim is narrowed to the receipt top level and probe rows, and `compare_stage_b_v2_receipts` no longer strips copied worker observation names (`child_inheritance.boundary`, `filesystem.*.outcome`) at every depth.
+- **Additional fix made while finalising:** a C1 gap the reviewer's parity analysis exposed — the v2 envelope previously accepted empty `bundle`/`signing` sections. Signed App Sandbox identity is now attested (bundle `app_sandbox` true; signing `signature_status` `VALID` with non-empty identity and designated requirement), with RED oracles first.
+
+### Task 6 — row derivation, C13 closure, C12 eligibility
+
+- **RED:** `ModuleNotFoundError`. **GREEN:** 56 passed. **Commit:** `1ca97d0` (2 files).
+- **Content:** `derive_row_boundary_outcome` moves the v1 mapping into the verifier for all rows; `derive_network_authorization_closure` requires `inventory_complete is True` (absence is not completeness) and fails on prohibited entitlements/exceptions/connections/bytes; `derive_c12_eligibility` is true only at an attributed `RESOLVER_SUPPORT` with A0–A6, measured zero bytes, no connection and a VALIDATED target-safety state.
+- **Binding gate implemented:** a capture must exist, report `query_status == "COMPLETE"`, and report `loss_reported is False` before any candidate selection, so a transport-class record seen inside the window cannot vanish and still be certified complete.
+
 ## Log
 
 | # | Event | Evidence |

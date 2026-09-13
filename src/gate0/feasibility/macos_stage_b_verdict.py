@@ -10,7 +10,10 @@ Evidence discipline enforced here:
 
 * ``network_authorization_closure`` binds the nine §7.1 inputs and fails closed.
   ``entitlements.inventory_complete`` must be exactly ``True``: an absent or
-  ``False`` inventory is ``NOT_OBSERVED``, never a complete inventory.
+  ``False`` inventory is ``NOT_OBSERVED``, never a complete inventory.  §7.1
+  item 6 binds the C12 hostname/resolver-shaped OS denial alongside C8-C11, so
+  the closure needs an admissible ``captures`` entry as well as the hostname
+  receipt row; without one it is ``NOT_OBSERVED``, never ``SATISFIED``.
 * C13 is a composite over declared and observed inputs.  It is **never**
   described or computed as private/effective SBPL sandbox-profile
   introspection, and the Apple entitlement-model premise it uses is a cited,
@@ -18,7 +21,9 @@ Evidence discipline enforced here:
 * ``derive_c12_eligibility`` refuses to select a candidate from a capture that
   is missing, not ``COMPLETE``, or reports log loss (Task 3 review F1/F2), so a
   transport-class record observed inside the window cannot vanish and still be
-  certified complete.
+  certified complete.  A Mapping capture is never trusted for
+  ``observed_stage``/``candidate_count``/``failure_code``: it must retain raw
+  ``records``, and the stage is always recomputed (spec S1, Task 6 review F2).
 * :func:`derive_stage_b_v2_verdict` applies the fixed §15.1 precedence and stops
   at the first failing predicate, so a later predicate is never reported as if
   it had passed.  Its only verdicts are ``PASS`` and ``NEEDS_WORK``;
@@ -28,8 +33,8 @@ Evidence discipline enforced here:
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, fields as dataclass_fields
 from datetime import datetime, timezone
 from typing import Any
 
@@ -48,7 +53,9 @@ from gate0.feasibility.macos_stage_b_contract import (
 from gate0.feasibility.macos_stage_b_os_evidence import (
     NOT_OBSERVED,
     TRANSPORT,
+    CaptureWindow,
     OsEvidenceCapture,
+    RawOsRecord,
     select_single_candidate,
 )
 from gate0.feasibility.macos_stage_b_target_safety import derive_target_safety_state
@@ -149,14 +156,16 @@ def derive_row_boundary_outcome(row: Any) -> dict[str, str]:
 # C13: network_authorization_closure.
 # ---------------------------------------------------------------------------
 
-def derive_network_authorization_closure(receipt: Any) -> str:
+def derive_network_authorization_closure(receipt: Any, *, captures: Any = None) -> str:
     """Derive C13 from the nine §7.1 inputs; ``SATISFIED``/``NOT_OBSERVED``/``FAILED``.
 
     Fail-closed construction:
 
     * ``NOT_OBSERVED`` when a required input is unavailable, including the
       completeness of the entitlement inventory -- an absent
-      ``inventory_complete`` is never a complete inventory;
+      ``inventory_complete`` is never a complete inventory -- and including the
+      hostname/resolver-shaped C12 OS denial (§7.1 item 6), which is
+      established only by an admissible entry in ``captures``;
     * ``FAILED`` when a prohibited outgoing/incoming entitlement is present,
       when a documented applicable network exception from the closed key set is
       present, when any row reports ``connected is True``, or when any row
@@ -233,11 +242,20 @@ def derive_network_authorization_closure(receipt: Any) -> str:
         if row.get("connected") is not False:
             return NOT_OBSERVED
 
-    # §7.1 item 6: the four independent runtime companion OS denials (C8-C11).
+    # §7.1 item 6: the four independent runtime companion OS denials (C8-C11)
+    # **and** the hostname/resolver-shaped C12 denial.  The C12 row is a
+    # required v2 receipt row and its denial is established only by an
+    # admissible OS-evidence capture; with no row, no capture, an incomplete or
+    # lossy capture, or records that admit no stage, the closure is
+    # NOT_OBSERVED -- never SATISFIED.
     for key in _GENERIC_DENIAL_KEYS_V2:
         row = probes.get(key)
         if not isinstance(row, Mapping) or row.get("os_permission_denied") is not True:
             return NOT_OBSERVED
+    if _hostname_row(receipt) is None:
+        return NOT_OBSERVED
+    if not _c12_closure_component_admissible(captures, _hostname_row(receipt)):
+        return NOT_OBSERVED
 
     return SATISFIED
 
@@ -265,12 +283,101 @@ def _capture_field(capture: Any, name: str) -> Any:
     return getattr(capture, name, None)
 
 
-def _select_candidate(capture: Any) -> dict[str, Any] | None:
+_RAW_OS_RECORD_FIELDS: tuple[str, ...] = tuple(
+    field.name for field in dataclass_fields(RawOsRecord)
+)
+
+
+def _coerce_raw_records(value: Any) -> tuple[RawOsRecord, ...] | None:
+    """Convert a serialized raw record set, or ``None`` when unconvertible.
+
+    Only retained raw records are accepted: an iterable of
+    :class:`RawOsRecord` or of complete raw-record mappings.  Anything else --
+    absent, a string, a mapping, a malformed or non-string record -- is
+    unconvertible and fails closed.
+    """
+    if isinstance(value, (str, bytes, bytearray, Mapping)) or not isinstance(value, Iterable):
+        return None
+    records: list[RawOsRecord] = []
+    for raw in value:
+        if isinstance(raw, RawOsRecord):
+            records.append(raw)
+            continue
+        if not isinstance(raw, Mapping):
+            return None
+        if any(not isinstance(raw.get(name), str) for name in _RAW_OS_RECORD_FIELDS):
+            return None
+        records.append(RawOsRecord(**{name: raw[name] for name in _RAW_OS_RECORD_FIELDS}))
+    return tuple(records)
+
+
+def _capture_from_mapping(capture: Mapping[str, Any],
+                          *, row: Any = None) -> OsEvidenceCapture | None:
+    """Reconstruct a real capture from a serialized mapping, or ``None``.
+
+    Only the retained raw envelope is trusted.  ``observed_stage``,
+    ``candidate_count`` and ``failure_code`` are never read from the caller:
+    the stage is always recomputed from ``records`` by
+    :func:`select_single_candidate` (spec S1).  A mapping without a usable
+    record set is unconvertible, so its row is ``NOT_OBSERVED``.
+
+    :func:`select_single_candidate` needs an attribution anchor.  The mapping's
+    own ``child_pid``/``window`` are used when present (the serialized
+    ``OsEvidenceCapture`` form); otherwise the bound hostname receipt row's A1
+    ``process_identity`` / A2 ``attribution_window`` are used, since those are
+    the declared attribution anchor for the same attempt.  Neither path can
+    confer a stage without raw records.
+    """
+    records = _coerce_raw_records(capture.get("records"))
+    if records is None:
+        return None
+    row_mapping = row if isinstance(row, Mapping) else {}
+    window_raw = capture.get("window")
+    if not isinstance(window_raw, Mapping):
+        window_raw = row_mapping.get("attribution_window")
+    if not isinstance(window_raw, Mapping):
+        return None
+    child_pid = capture.get("child_pid")
+    if isinstance(child_pid, bool) or not isinstance(child_pid, int) or child_pid <= 0:
+        child_pid = row_mapping.get("process_identity")
+    if isinstance(child_pid, bool) or not isinstance(child_pid, int) or child_pid <= 0:
+        return None
+    command_raw = capture.get("command")
+    return OsEvidenceCapture(
+        schema_version=capture.get("schema_version"),
+        probe_execution_id=capture.get("probe_execution_id"),
+        child_pid=child_pid,
+        window=CaptureWindow(
+            started_at=window_raw.get("started_at"),
+            finished_at=window_raw.get("finished_at"),
+            started_monotonic_ns=window_raw.get("started_monotonic_ns"),
+            finished_monotonic_ns=window_raw.get("finished_monotonic_ns"),
+            boot_id=window_raw.get("boot_id"),
+        ),
+        predicate=capture.get("predicate"),
+        command=tuple(command_raw) if isinstance(command_raw, (list, tuple)) else (),
+        records=records,
+        loss_reported=capture.get("loss_reported"),
+        query_status=capture.get("query_status"),
+        capture_digest=capture.get("capture_digest"),
+        normalized_digest=capture.get("normalized_digest"),
+        evidence_path=capture.get("evidence_path"),
+    )
+
+
+def _select_candidate(capture: Any, *, row: Any = None) -> dict[str, Any] | None:
     """Return a selection, or ``None`` when the capture may not be used.
 
-    Binding obligation (Task 3 review F1/F2): a capture that is missing, not
-    ``COMPLETE``, or reports log loss never yields a selection, and its records
-    are never fed to :func:`select_single_candidate`.
+    Binding obligations:
+
+    * Task 3 review F1/F2: a capture that is missing, not ``COMPLETE``, or
+      reports log loss never yields a selection, and its records are never fed
+      to :func:`select_single_candidate`.
+    * Task 6 review Finding 2 / spec S1: a Mapping is never trusted for
+      ``observed_stage``, ``candidate_count`` or ``failure_code``.  It must
+      carry raw ``records``, which are converted and re-selected; otherwise the
+      row is ``NOT_OBSERVED``.  The capture envelope's ``probe_execution_id``
+      is a linkage identity, not a derived value, and is still read.
     """
     if capture is None:
         return None
@@ -278,23 +385,37 @@ def _select_candidate(capture: Any) -> dict[str, Any] | None:
         return None
     if _capture_field(capture, "loss_reported") is not False:
         return None
-    if isinstance(capture, OsEvidenceCapture):
-        selection = select_single_candidate(
-            capture.records, child_pid=capture.child_pid, window=capture.window)
-        return {
-            "observed_stage": selection.observed_stage,
-            "candidate_count": selection.candidate_count,
-            "failure_code": selection.failure_code,
-            "probe_execution_id": capture.probe_execution_id,
-        }
     if isinstance(capture, Mapping):
-        return {
-            "observed_stage": capture.get("observed_stage"),
-            "candidate_count": capture.get("candidate_count"),
-            "failure_code": capture.get("failure_code"),
-            "probe_execution_id": capture.get("probe_execution_id"),
-        }
-    return None
+        capture = _capture_from_mapping(capture, row=row)
+        if capture is None:
+            return None
+    if not isinstance(capture, OsEvidenceCapture):
+        return None
+    selection = select_single_candidate(
+        capture.records, child_pid=capture.child_pid, window=capture.window)
+    return {
+        "observed_stage": selection.observed_stage,
+        "candidate_count": selection.candidate_count,
+        "failure_code": selection.failure_code,
+        "probe_execution_id": capture.probe_execution_id,
+    }
+
+
+def _c12_closure_component_admissible(captures: Any, row: Any) -> bool:
+    """§7.1 item 6: C13 binds the C12 hostname/resolver-shaped OS denial.
+
+    The component is established only by an admissible capture: present,
+    ``query_status == "COMPLETE"``, ``loss_reported is False``, and its
+    retained raw records select exactly one resolver-support candidate through
+    :func:`select_single_candidate`.  A declared stage never contributes, so no
+    receipt field or caller-authored mapping value can satisfy it.
+    """
+    if not isinstance(captures, Mapping):
+        return False
+    selection = _select_candidate(captures.get(HOSTNAME_PROBE_KEY_V2), row=row)
+    if selection is None:
+        return False
+    return selection.get("observed_stage") not in (None, NOT_OBSERVED)
 
 
 def _attribution_envelope_holds(row: Mapping[str, Any], selection: Mapping[str, Any]) -> bool:
@@ -368,7 +489,7 @@ def derive_c12_eligibility(
         result["denied_stage"] = denied_stage
 
     capture = captures.get(HOSTNAME_PROBE_KEY_V2) if isinstance(captures, Mapping) else None
-    selection = _select_candidate(capture)
+    selection = _select_candidate(capture, row=row)
     if selection is None:
         # Missing / non-COMPLETE / lossy capture: the row is NOT_OBSERVED.
         return result
@@ -659,7 +780,8 @@ def _refine_c12_failure(receipt: Any, captures: Mapping[str, Any],
         if not _execution_identity_is_distinct(receipt):
             return EXECUTION_IDENTITY_NOT_DISTINCT
         selection = _select_candidate(captures.get(HOSTNAME_PROBE_KEY_V2)
-                                      if isinstance(captures, Mapping) else None)
+                                      if isinstance(captures, Mapping) else None,
+                                      row=row)
         if selection is not None:
             selection_code = selection.get("failure_code")
             if isinstance(selection_code, str) and selection_code in FAILURE_CODES:
@@ -669,7 +791,8 @@ def _refine_c12_failure(receipt: Any, captures: Mapping[str, Any],
     if not _execution_identity_is_distinct(receipt):
         return EXECUTION_IDENTITY_NOT_DISTINCT
     selection = _select_candidate(captures.get(HOSTNAME_PROBE_KEY_V2)
-                                  if isinstance(captures, Mapping) else None)
+                                  if isinstance(captures, Mapping) else None,
+                                  row=row)
     if selection is None:
         return ATTRIBUTION_LINKAGE_BROKEN
     if selection.get("candidate_count") != 1 or selection.get("failure_code") is not None:
@@ -765,7 +888,7 @@ def derive_stage_b_v2_verdict(
                                 if isinstance(receipt_schema_version, str) else ""),
         now=effective_now,
     )
-    closure = (derive_network_authorization_closure(receipt)
+    closure = (derive_network_authorization_closure(receipt, captures=captures)
                if isinstance(receipt, Mapping) else NOT_OBSERVED)
     if isinstance(receipt, Mapping):
         c12_result = derive_c12_eligibility(receipt, captures=captures,

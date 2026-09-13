@@ -47,6 +47,7 @@ CHILD_PID = 7001
 WINDOW_START = "2026-09-13T12:00:00+00:00"
 WINDOW_END = "2026-09-13T12:00:01+00:00"
 RESOLVER_TARGET = "/private/var/run/mDNSResponder"
+TRANSPORT_TARGET = "remote:203.0.113.9:443"
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts" / "verify-stage-b-sandbox.py"
@@ -115,13 +116,37 @@ def _base(**overrides) -> dict:
     return receipt
 
 
-def complete_capture(*, observed_stage: str = "RESOLVER_SUPPORT", candidate_count: int = 1,
-                     failure_code=None, probe_execution_id: str = EXECUTION_ID,
-                     query_status: str = "COMPLETE",
-                     loss_reported: bool = False) -> dict:
-    return {"query_status": query_status, "loss_reported": loss_reported,
-            "observed_stage": observed_stage, "candidate_count": candidate_count,
-            "failure_code": failure_code, "probe_execution_id": probe_execution_id}
+def raw_record(*, record_id: str = "r1", target: str = RESOLVER_TARGET,
+               child_pid: int = CHILD_PID,
+               timestamp: str = "2026-09-13T12:00:00.500000+00:00") -> dict:
+    """A retained raw macOS unified-log record in serialized form."""
+    return {
+        "record_id": record_id, "timestamp": timestamp, "sender": "kernel",
+        "subsystem": "com.apple.sandbox.reporting", "category": "violation",
+        "event_message": (f"Sandbox: Python({child_pid}) deny(1) "
+                          f"network-outbound {target}"),
+        "verbatim_line": "verbatim",
+    }
+
+
+def complete_capture(*, query_status: str = "COMPLETE", loss_reported: bool = False,
+                     probe_execution_id: str = EXECUTION_ID,
+                     records: list | None = None,
+                     child_pid: int = CHILD_PID) -> dict:
+    """A capture mapping that carries RAW records.
+
+    The stage is recomputed from ``records`` (spec S1); a mapping that declares
+    ``observed_stage`` without records is not a capture at all.
+    """
+    return {
+        "query_status": query_status, "loss_reported": loss_reported,
+        "probe_execution_id": probe_execution_id, "child_pid": child_pid,
+        "window": {"started_at": WINDOW_START, "finished_at": WINDOW_END,
+                   "started_monotonic_ns": 1, "finished_monotonic_ns": 2_000_000_000,
+                   "boot_id": "BOOT-1"},
+        "records": ([raw_record(child_pid=child_pid)] if records is None
+                    else list(records)),
+    }
 
 
 def target_safety_artifact(*, label: str = LITERAL, config_digest: str = CONFIG_DIGEST,
@@ -238,12 +263,30 @@ def test_transmitted_bytes_positive_is_terminal_needs_work():
     assert "retry" not in json.dumps(result).lower()
 
 
-def test_phase_a_outcome_is_needs_work_because_c15_is_not_observed():
+def test_phase_a_outcome_is_needs_work_because_c13_is_not_observed():
+    """A Phase-A-style receipt has no admissible C12 capture.
+
+    The C13 closure binds C8-C12 (§7.1 item 6), so the honest first failure is
+    C13, not C15: ``derive_network_authorization_closure`` is ``NOT_OBSERVED``
+    without a live hostname capture.
+    """
     result = derive_stage_b_v2_verdict(v2_c15_not_observed(), os_evidence_captures={},
+                                       target_safety_artifact=None, now=NOW)
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["failing_predicate"] == "C13"
+    assert result["failure_code"] == "C13_NOT_OBSERVED"
+    assert "C15" not in result["predicates"]
+
+
+def test_c15_is_the_first_failure_when_the_c12_capture_is_admissible():
+    """With a valid C12 capture the walk reaches C15 and C15 fails first."""
+    result = derive_stage_b_v2_verdict(v2_c15_not_observed(),
+                                       os_evidence_captures={HOSTNAME: complete_capture()},
                                        target_safety_artifact=None, now=NOW)
     assert result["verdict"] == "NEEDS_WORK"
     assert result["failing_predicate"] == "C15"
     assert result["failure_code"] == "C15_NOT_VALIDATED"
+    assert "C12" not in result["predicates"]
 
 
 # ---------------------------------------------------------------------------
@@ -257,7 +300,9 @@ def test_pass_is_unreachable_without_a_complete_capture(query_status):
                                        os_evidence_captures={HOSTNAME: capture},
                                        target_safety_artifact=target_safety_artifact(), now=NOW)
     assert result["verdict"] == "NEEDS_WORK"
-    assert result["failing_predicate"] == "C12"
+    assert result["failing_predicate"] == "C13"
+    assert result["failure_code"] == "C13_NOT_OBSERVED"
+    assert result["derived"]["network_authorization_closure"] == "NOT_OBSERVED"
     assert result["derived"]["c12_pass_eligible"] is False
 
 
@@ -267,7 +312,23 @@ def test_pass_is_unreachable_when_a_capture_reports_loss():
                                        os_evidence_captures={HOSTNAME: capture},
                                        target_safety_artifact=target_safety_artifact(), now=NOW)
     assert result["verdict"] == "NEEDS_WORK"
-    assert result["failing_predicate"] == "C12"
+    assert result["failing_predicate"] == "C13"
+    assert result["failure_code"] == "C13_NOT_OBSERVED"
+
+
+def test_pass_is_unreachable_when_a_capture_retains_no_records():
+    """A declared ``observed_stage`` without raw records is no capture (S1)."""
+    result = derive_stage_b_v2_verdict(
+        v2_pass_candidate(),
+        os_evidence_captures={HOSTNAME: {"query_status": "COMPLETE", "loss_reported": False,
+                                         "observed_stage": "RESOLVER_SUPPORT",
+                                         "candidate_count": 1,
+                                         "probe_execution_id": EXECUTION_ID}},
+        target_safety_artifact=target_safety_artifact(), now=NOW)
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["failing_predicate"] == "C13"
+    assert result["failure_code"] == "C13_NOT_OBSERVED"
+    assert result["derived"]["c12_pass_eligible"] is False
 
 
 def test_pass_is_unreachable_with_a_non_pass_target_safety_check():

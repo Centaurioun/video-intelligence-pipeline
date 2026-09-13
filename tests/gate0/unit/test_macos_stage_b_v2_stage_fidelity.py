@@ -6,10 +6,13 @@ artifact so the reported ``failing_predicate`` can only be the one under test
 (plan section 4.1).
 
 The observed stage is always supplied through ``os_evidence_captures`` as a
-``query_status == "COMPLETE"`` and ``loss_reported is False`` capture.  A bare
-``{"observed_stage": ...}`` mapping is not a capture: the binding Task 3/6 gate
-refuses to select a candidate from a missing, non-``COMPLETE``, or lossy
-capture, so such a fixture could never reach the stage predicate at all.
+``query_status == "COMPLETE"`` and ``loss_reported is False`` capture whose raw
+``records`` select the candidate.  A bare ``{"observed_stage": ...}`` mapping is
+not a capture: the binding Task 3/6 gate never reads a declared stage, and the
+C13 closure (which binds C8-C12) refuses to select a candidate from a missing,
+non-``COMPLETE``, lossy, or record-less capture.  Consequently a
+transport-class or unobserved record fails at **C13**, and the reachable C12
+stage failure is the declared-vs-observed fidelity violation.
 
 The plan's Task 8 conftest owns the shared fixtures; this file defines its own
 local helpers so Task 7 is independently runnable.
@@ -37,6 +40,9 @@ EXECUTION_ID = "run-1:" + HOSTNAME
 CHILD_PID = 7001
 WINDOW_START = "2026-09-13T12:00:00+00:00"
 WINDOW_END = "2026-09-13T12:00:01+00:00"
+RESOLVER_TARGET = "/private/var/run/mDNSResponder"
+SECOND_RESOLVER_TARGET = "remote:*:53"
+TRANSPORT_TARGET = "remote:203.0.113.9:443"
 
 
 # ---------------------------------------------------------------------------
@@ -93,19 +99,39 @@ def _base(**overrides) -> dict:
     return receipt
 
 
-def complete_capture(*, observed_stage: str = "RESOLVER_SUPPORT", candidate_count: int = 1,
-                     failure_code=None, probe_execution_id: str = EXECUTION_ID,
-                     query_status: str = "COMPLETE",
-                     loss_reported: bool = False) -> dict:
-    """A pre-selected candidate from a COMPLETE, lossless capture.
+def raw_record(*, record_id: str = "r1", target: str = RESOLVER_TARGET,
+               child_pid: int = CHILD_PID,
+               timestamp: str = "2026-09-13T12:00:00.500000+00:00") -> dict:
+    """A retained raw macOS unified-log record in serialized form."""
+    return {
+        "record_id": record_id, "timestamp": timestamp, "sender": "kernel",
+        "subsystem": "com.apple.sandbox.reporting", "category": "violation",
+        "event_message": (f"Sandbox: Python({child_pid}) deny(1) "
+                          f"network-outbound {target}"),
+        "verbatim_line": "verbatim",
+    }
 
-    The ``query_status``/``loss_reported`` pair is mandatory: without it the
-    binding capture gate yields no selection and every stage oracle would fail
-    for the wrong reason.
+
+def complete_capture(*, query_status: str = "COMPLETE", loss_reported: bool = False,
+                     probe_execution_id: str = EXECUTION_ID,
+                     records: list | None = None,
+                     child_pid: int = CHILD_PID) -> dict:
+    """A capture mapping that carries RAW records.
+
+    ``observed_stage``/``candidate_count``/``failure_code`` are deliberately
+    absent: the verifier recomputes the stage from ``records`` (spec S1).  The
+    ``query_status``/``loss_reported`` pair is mandatory: without it the binding
+    capture gate yields no selection.
     """
-    return {"query_status": query_status, "loss_reported": loss_reported,
-            "observed_stage": observed_stage, "candidate_count": candidate_count,
-            "failure_code": failure_code, "probe_execution_id": probe_execution_id}
+    return {
+        "query_status": query_status, "loss_reported": loss_reported,
+        "probe_execution_id": probe_execution_id, "child_pid": child_pid,
+        "window": {"started_at": WINDOW_START, "finished_at": WINDOW_END,
+                   "started_monotonic_ns": 1, "finished_monotonic_ns": 2_000_000_000,
+                   "boot_id": "BOOT-1"},
+        "records": ([raw_record(child_pid=child_pid)] if records is None
+                    else list(records)),
+    }
 
 
 def target_safety_artifact(*, label: str = LITERAL, config_digest: str = CONFIG_DIGEST,
@@ -149,26 +175,43 @@ def v2_c13_not_observed() -> dict:
 
 
 def _stage_capture(record_stage: str) -> dict:
-    return complete_capture(observed_stage=record_stage,
-                            candidate_count=0 if record_stage == "NOT_OBSERVED" else 1)
+    """A raw-record capture whose selection class is ``record_stage``.
+
+    ``select_single_candidate`` only ever admits ``RESOLVER_SUPPORT``; a
+    transport-class record or an empty record set fails closed as
+    ``NOT_OBSERVED``.  ``TRANSPORT`` therefore cannot be *admitted* here -- it
+    is represented by a transport-class record to prove it is refused.
+    """
+    if record_stage == "TRANSPORT":
+        return complete_capture(records=[raw_record(target=TRANSPORT_TARGET)])
+    if record_stage == "NOT_OBSERVED":
+        return complete_capture(records=[])
+    return complete_capture()
 
 
 # ---------------------------------------------------------------------------
 # Stage predicate isolation.
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("record_stage,asserted,expected_verdict,expected_code", [
-    ("RESOLVER_SUPPORT", "RESOLVER_SUPPORT", "PASS", None),
-    ("RESOLVER_SUPPORT", "TRANSPORT", "NEEDS_WORK", "STAGE_FIDELITY_VIOLATION"),
-    ("TRANSPORT", "TRANSPORT", "NEEDS_WORK", "C12_STAGE_NOT_SATISFYING"),
-    ("NOT_OBSERVED", "NOT_OBSERVED", "NEEDS_WORK", "STAGE_NOT_OBSERVED"),
+@pytest.mark.parametrize("asserted,expected_verdict,expected_code", [
+    ("RESOLVER_SUPPORT", "PASS", None),
+    ("TRANSPORT", "NEEDS_WORK", "STAGE_FIDELITY_VIOLATION"),
+    ("NOT_OBSERVED", "NEEDS_WORK", "STAGE_FIDELITY_VIOLATION"),
 ])
 def test_stage_rule_is_isolated_by_supplying_every_earlier_predicate(
-        record_stage, asserted, expected_verdict, expected_code):
-    receipt = v2_c12_stage_case(record_stage=record_stage, asserted_stage=asserted)
+        asserted, expected_verdict, expected_code):
+    """Only ``RESOLVER_SUPPORT`` is admissible, so fidelity is the reachable rule.
+
+    A capture that admits a stage always admits exactly ``RESOLVER_SUPPORT``
+    (``select_single_candidate`` never returns ``TRANSPORT``).  The stage
+    predicate therefore fails at C12 only as a declared-vs-observed fidelity
+    violation; an unobserved or transport-class record fails the C13 closure
+    first (see the oracles below).
+    """
+    receipt = v2_c12_stage_case(record_stage="RESOLVER_SUPPORT", asserted_stage=asserted)
     result = derive_stage_b_v2_verdict(
         receipt,
-        os_evidence_captures={HOSTNAME: _stage_capture(record_stage)},
+        os_evidence_captures={HOSTNAME: _stage_capture("RESOLVER_SUPPORT")},
         target_safety_artifact=target_safety_artifact(), now=NOW)
     assert result["verdict"] == expected_verdict
     assert result["failure_code"] == expected_code
@@ -184,18 +227,38 @@ def test_stage_rule_is_isolated_by_supplying_every_earlier_predicate(
         assert result["failing_predicate"] == "C12"
 
 
-def test_transport_is_factually_recorded_but_never_pass_eligible():
-    """S9/S10: a fully valid run at TRANSPORT is NEEDS_WORK, not PASS."""
+def test_a_transport_class_record_is_never_admitted_and_fails_at_c13():
+    """S9/S10 are enforced upstream: a transport-class record is not a candidate.
+
+    ``select_single_candidate`` refuses a transport-class record, so the C13
+    closure (which binds C12) is ``NOT_OBSERVED`` and the walk stops there.
+    ``TRANSPORT`` is never recorded as an observed stage and never PASS-eligible.
+    """
     result = derive_stage_b_v2_verdict(
         v2_c12_stage_case(record_stage="TRANSPORT", asserted_stage="TRANSPORT"),
         os_evidence_captures={HOSTNAME: _stage_capture("TRANSPORT")},
         target_safety_artifact=target_safety_artifact(), now=NOW)
-    assert result["derived"]["observed_stage"] == "TRANSPORT"
+    assert result["derived"]["observed_stage"] == "NOT_OBSERVED"
     assert result["derived"]["denied_stage"] == "TRANSPORT"
-    assert result["derived"]["stage_fidelity"] == "OK"
+    assert result["derived"]["stage_fidelity"] == "VIOLATION"
+    assert result["derived"]["c12_pass_eligible"] is False
+    assert result["derived"]["network_authorization_closure"] == "NOT_OBSERVED"
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["failing_predicate"] == "C13"
+    assert result["failure_code"] == "C13_NOT_OBSERVED"
+
+
+def test_an_unobserved_capture_fails_at_c13_not_at_c12():
+    """A complete but empty record set admits no stage; C13 binds that too."""
+    result = derive_stage_b_v2_verdict(
+        v2_c12_stage_case(record_stage="NOT_OBSERVED", asserted_stage="NOT_OBSERVED"),
+        os_evidence_captures={HOSTNAME: _stage_capture("NOT_OBSERVED")},
+        target_safety_artifact=target_safety_artifact(), now=NOW)
+    assert result["derived"]["observed_stage"] == "NOT_OBSERVED"
     assert result["derived"]["c12_pass_eligible"] is False
     assert result["verdict"] == "NEEDS_WORK"
-    assert result["failure_code"] == "C12_STAGE_NOT_SATISFYING"
+    assert result["failing_predicate"] == "C13"
+    assert result["failure_code"] == "C13_NOT_OBSERVED"
 
 
 def test_stage_fidelity_is_derived_as_ok_or_violation():
@@ -213,31 +276,42 @@ def test_stage_fidelity_is_derived_as_ok_or_violation():
 
 
 def test_errno_8_is_never_a_denial():
+    """An ordinary resolver error is not an OS denial (S4/S11).
+
+    With no admissible capture the C13 closure — which binds the C12 OS denial
+    — is the honest first failure for a Phase-A-style row.
+    """
     receipt = v2_c12_stage_case(record_stage="NOT_OBSERVED", asserted_stage="NOT_OBSERVED",
                                 errno=8)
     result = derive_stage_b_v2_verdict(receipt, os_evidence_captures={},
                                        target_safety_artifact=target_safety_artifact(), now=NOW)
     assert result["derived"]["observed_stage"] == "NOT_OBSERVED"
+    assert result["derived"]["network_authorization_closure"] == "NOT_OBSERVED"
     assert result["verdict"] == "NEEDS_WORK"
-    assert result["failing_predicate"] == "C12"
-    assert result["failure_code"] == "STAGE_NOT_OBSERVED"
+    assert result["failing_predicate"] == "C13"
+    assert result["failure_code"] == "C13_NOT_OBSERVED"
 
 
 def test_a_bare_observed_stage_mapping_is_not_a_complete_capture():
-    """The plan's ``{"observed_stage": ...}`` sketch must never select a candidate.
+    """A mapping that declares ``observed_stage`` retains no raw OS record.
 
-    A capture without ``query_status == "COMPLETE"`` and ``loss_reported is
-    False`` yields no selection, so a declarable ``TRANSPORT`` stage cannot be
-    laundered into the ``C12_STAGE_NOT_SATISFYING`` predicate by fixture
-    shortcut — the observed stage stays ``NOT_OBSERVED``.
+    Under spec S1 the stage is never read from a declared field, so a mapping
+    without ``records`` yields no selection: the C13 closure is ``NOT_OBSERVED``
+    and the declared ``TRANSPORT`` stage cannot be laundered into the walk.
     """
     receipt = v2_c12_stage_case(record_stage="TRANSPORT", asserted_stage="TRANSPORT")
     result = derive_stage_b_v2_verdict(
-        receipt, os_evidence_captures={HOSTNAME: {"observed_stage": "TRANSPORT"}},
+        receipt, os_evidence_captures={HOSTNAME: {"query_status": "COMPLETE",
+                                                  "loss_reported": False,
+                                                  "observed_stage": "TRANSPORT",
+                                                  "candidate_count": 1}},
         target_safety_artifact=target_safety_artifact(), now=NOW)
     assert result["derived"]["observed_stage"] == "NOT_OBSERVED"
     assert result["derived"]["c12_pass_eligible"] is False
+    assert result["derived"]["network_authorization_closure"] == "NOT_OBSERVED"
     assert result["verdict"] == "NEEDS_WORK"
+    assert result["failing_predicate"] == "C13"
+    assert result["failure_code"] == "C13_NOT_OBSERVED"
 
 
 # ---------------------------------------------------------------------------
@@ -247,8 +321,9 @@ def test_a_bare_observed_stage_mapping_is_not_a_complete_capture():
 def test_precedence_reports_c15_before_c12():
     """With target safety missing, the failure is C15 — never masked by the C12 rule."""
     result = derive_stage_b_v2_verdict(
-        v2_c12_stage_case(record_stage="TRANSPORT", asserted_stage="TRANSPORT"),
-        os_evidence_captures={}, target_safety_artifact=None, now=NOW)
+        v2_c12_stage_case(record_stage="RESOLVER_SUPPORT", asserted_stage="RESOLVER_SUPPORT"),
+        os_evidence_captures={HOSTNAME: _stage_capture("RESOLVER_SUPPORT")},
+        target_safety_artifact=None, now=NOW)
     assert result["failing_predicate"] == "C15"
     assert result["failure_code"] == "C15_NOT_VALIDATED"
     assert "C12" not in result["predicates"]
@@ -338,15 +413,22 @@ def test_execution_identity_not_distinct_fails_at_c12():
     assert result["verdict"] == "NEEDS_WORK"
 
 
-def test_ambiguous_attribution_fails_at_c12():
-    """A3/A6: more than one candidate operation is never admitted."""
+def test_ambiguous_attribution_fails_closed_at_c13():
+    """A3/A6: more than one candidate operation is never admissible C12 evidence.
+
+    The C13 closure binds C12 (§7.1 item 6), so an ambiguous capture makes the
+    closure ``NOT_OBSERVED`` and the walk stops before the C12 predicate.
+    """
     result = derive_stage_b_v2_verdict(
         _base(),
-        os_evidence_captures={HOSTNAME: complete_capture(
-            candidate_count=2, failure_code="ATTRIBUTION_MULTIPLE_CANDIDATES")},
+        os_evidence_captures={HOSTNAME: complete_capture(records=[
+            raw_record(record_id="r1"),
+            raw_record(record_id="r2", target=SECOND_RESOLVER_TARGET)])},
         target_safety_artifact=target_safety_artifact(), now=NOW)
-    assert result["failing_predicate"] == "C12"
-    assert result["failure_code"] == "ATTRIBUTION_MULTIPLE_CANDIDATES"
+    assert result["derived"]["observed_stage"] == "NOT_OBSERVED"
+    assert result["derived"]["c12_pass_eligible"] is False
+    assert result["failing_predicate"] == "C13"
+    assert result["failure_code"] == "C13_NOT_OBSERVED"
     assert result["verdict"] == "NEEDS_WORK"
 
 
