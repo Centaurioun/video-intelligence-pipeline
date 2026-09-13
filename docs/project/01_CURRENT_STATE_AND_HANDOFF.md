@@ -6,6 +6,7 @@
 **Canonical anchor before this reconciliation refresh:** `main@098df7c5def6bece3f7a2dca9fb2af1176d99d2a`  
 **Approved native-macOS design:** `design/native-macos-gate0-execution-20260913@09df2c82e860dbe9f6137471fe98b523b43026c8`  
 **Stage-A certification branch:** `certification/macos-stage-a-py314-post-remediation-20260913@95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`  
+**Stage-B implementation plan:** `planning/macos-stage-b-app-sandbox-feasibility-20260913@549314cae82f4559e37ba64d8a7299b7907444e6`  
 **Latest reconciliation:** `docs/audits/2026-09-13-post-stage-a-certification-pass-reconciliation.md`  
 **Technical authority:** explicit current user authorization and verified governing repository evidence override this summary.
 
@@ -133,7 +134,7 @@ No protected/archive media, held-out/scored Gate-0, provider/cloud inference, MP
 
 ---
 
-## 4. Stage-B Governing Boundary
+## 4. Stage-B Governing Boundary and Published Plan
 
 Governing design:
 
@@ -143,15 +144,29 @@ Design file:
 
 `docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md`
 
+Published implementation plan:
+
+`planning/macos-stage-b-app-sandbox-feasibility-20260913@549314cae82f4559e37ba64d8a7299b7907444e6`
+
+Plan path:
+
+`docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-b-app-sandbox-feasibility.md`
+
+Plan blob:
+
+`97189b7322edd4de03ea5a61adad50e330460691`
+
 Stage-B profile:
 
 `macos_app_sandbox_v1`
 
 Stage B is feasibility only. Its objective is a minimal signed App-Sandboxed macOS runner/helper that launches the existing frozen Stage-A Python/PyTorch/Transformers/SigLIP/FFmpeg child stack under inherited sandbox constraints, with synthetic/non-protected inputs only.
 
-The Stage-B implementation must not silently reinterpret Linux/bwrap attestations as macOS evidence or populate fake Linux fields. It must produce versioned macOS-specific execution-boundary evidence.
+The chosen plan uses a Foundation-only SwiftPM executable staged in a deterministic minimal `.app` bundle, real App Sandbox entitlements and local signing, `Foundation.Process` for inherited children, a versioned macOS-specific receipt, narrow feasibility-only external-path entitlements, active filesystem/network denial sentinels, explicit child lifecycle control, repeatability, review, and three-lane certification.
 
-Stage-B implementation lineage must not assume canonical `main` contains Stage-A native production code. The implementation base is the remotely durable certification lineage:
+Stage-B implementation must not silently reinterpret Linux/bwrap attestations as macOS evidence or populate fake Linux fields.
+
+Stage-B implementation lineage must not assume canonical `main` contains Stage-A native production code. The implementation base is:
 
 `certification/macos-stage-a-py314-post-remediation-20260913@95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`
 
@@ -163,7 +178,7 @@ with scientific/runtime dependency anchored at certified candidate:
 
 ## 5. Immediate Next Action
 
-Prepare and execute the bounded Stage-B minimal App Sandbox feasibility implementation plan under the explicit current user authorization.
+Execute the published Stage-B plan on a new implementation branch created from the certification closeout lineage, using the explicit current user authorization and the plan's rolling-frontier/TDD/review/certification protocol.
 
 The packet must remain synthetic/non-protected and prove or disprove, without silently weakening the contract:
 
@@ -185,7 +200,7 @@ If native App Sandbox cannot preserve these properties without disproportionate 
 
 ## 6. Current Authorization Boundary
 
-The user has explicitly authorized bounded Stage-B **synthetic feasibility implementation/execution** after this reconciliation and plan, including local build/signing, App Sandbox entitlements, frozen Stage-A runtime/model/tool invocation, harmless active network-denial sentinels, filesystem allow/deny probes, receipts/audits, and normal non-force pushes.
+The user has explicitly authorized bounded Stage-B **synthetic feasibility implementation/execution** under the published plan, including local build/signing, App Sandbox entitlements, frozen Stage-A runtime/model/tool invocation, harmless active network-denial sentinels, filesystem allow/deny probes, receipts/audits, and normal non-force pushes.
 
 Still prohibited:
 
@@ -233,7 +248,7 @@ Read, in order:
 7. approved native-macOS design;
 8. `docs/audits/2026-09-13-post-stage-a-certification-pass-reconciliation.md`;
 9. Stage-A certification closure at `certification/macos-stage-a-py314-post-remediation-20260913@95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`;
-10. Stage-B implementation plan once published on its planning branch;
+10. Stage-B implementation plan at `planning/macos-stage-b-app-sandbox-feasibility-20260913@549314cae82f4559e37ba64d8a7299b7907444e6`;
 11. preservation/acquisition evidence when relevant.
 
 Verify mutable/current claims against GitHub before acting.
