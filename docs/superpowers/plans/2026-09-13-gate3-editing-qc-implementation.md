@@ -118,6 +118,7 @@ boundary. The full set is `test_smoke`, `test_rational`, `test_pts`, `test_tempo
 - `scripts/make-gate3-receipt.py` — builds the receipt from a **real** verifier run (Task 37).
 - `scripts/run-gate3-suite.sh` — the **authoritative** explicit per-module Gate-3 suite runner (Task 38; R-3).
 - `docs/gate3/implementation-receipt.md` — receipt (mirrors `docs/gate0/implementation-receipt.md`).
+- `docs/gate3/evidence/verification-report.json` — the PERSISTED verifier report the receipt consumes.
 - `docs/gate3/evidence/` — persisted verifier reports, receipt and run manifest for the M3 run.
 - `docs/gate3/run-manifest.json` — the Gate-3 run manifest instance produced by Task 38 (schema A.12).
 
@@ -5544,31 +5545,50 @@ git commit -m "test(gate3): end-to-end synthetic chain with attested pass (M3)"
 
 ```python
 # tests/gate3/test_receipt.py
-import unittest, json, pathlib
-from gate3.receipt import build_receipt
-from gate3.fixturegen import scratch_dir
+import json
+import pathlib
+import unittest
 
-# A verifier-COMPUTED attestation record (the shape only Task 30 can genuinely produce).
-# See Task 18 for the full-provenance contract `is_verifier_produced` enforces.
-VERIFIER_ATT = {
+from gate3.fixturegen import scratch_dir
+from gate3.receipt import build_receipt, verify_verifier_report
+
+SUBJECT = "ref_1"
+SOURCE_DIGEST = "0" * 64
+
+# A verifier-COMPUTED attestation, valid against Appendix A.10 (the receipt validates it
+# against the real schema file, so a partial literal cannot pass).
+ATTESTATION = {
     "attestation_id": "att_fixture",
-    "verifier_attempt_id": "vatt_fixture",
+    "subject_assertion_refs": [SUBJECT],
     "verifier_entry_point_id": "gate3.verify.run_verification",
+    "verifier_attempt_id": "vatt_fixture",
     "producing_entry_point_ids": ["gate3.refinement.refine"],
     "named_inputs": ["fixture.mp4"],
-    "named_input_digest": "0" * 64,
+    "named_input_digest": SOURCE_DIGEST,
     "method": "re-derive-pts-membership-from-container",
     "configuration_digest": "cfg-fixture",
-    "observations": [{"refinement_id": "r1", "endpoints_are_pts_members": True}],
-    "observed_result": [{"refinement_id": "r1", "endpoints_are_pts_members": True}],
+    "observations": [{"refinement_id": SUBJECT, "endpoints_are_pts_members": True}],
+    "observed_result": [{"refinement_id": SUBJECT, "endpoints_are_pts_members": True}],
     "agreement": "AGREE",
     "independent_of_producer": True,
+    "NOT_OBSERVED": ["real-media execution"],
+}
+
+REPORT = {
+    "verifier_entry_point_id": "gate3.verify.run_verification",
+    "producing_entry_point_ids": ["gate3.refinement.refine"],
+    "checks": [{"check": "independent_re_derivation", "result": "AGREE"}],
+    "attestation": ATTESTATION,
+    "NOT_OBSERVED": ["real-media execution"],
 }
 
 BASE = dict(candidate_sha="x", suite_command="c", passed=99,
             lease_evidence={"resource_failure": None},
-            container_measurement_ref="m1", container_source_sha256="d1",
-            verifier_report_ref="report.json", discriminating_vfr_passed=True)
+            container_measurement_ref="docs/gate3/evidence/verification-report.json",
+            container_source_sha256=SOURCE_DIGEST,
+            verifier_report_ref="docs/gate3/evidence/verification-report.json",
+            verifier_report=REPORT, subject_ref=SUBJECT, source_content_digest=SOURCE_DIGEST,
+            discriminating_vfr_passed=True)
 
 
 class TestReceipt(unittest.TestCase):
@@ -5579,71 +5599,97 @@ class TestReceipt(unittest.TestCase):
         self.assertIn("no real-media execution", r["non_claims"])
         self.assertIn("protected-media processing", r["NOT_OBSERVED"])
         self.assertIn("explicit owner promotion record", r["promotion_requires"])
+        self.assertFalse(r["m3_would_be_claimable"])
+        # gates are evaluated in order; with nothing supplied, the container gate is first
+        self.assertEqual(r["m3_blocked_by"], "NO_CONTAINER_MEASUREMENT")
 
     def test_receipt_does_not_claim_m3_without_a_clean_suite(self):
-        r = build_receipt(candidate_sha="deadbeef", suite_command="x", passed=0,
-                          lease_evidence={"resource_failure": "WALL_CLOCK_EXCEEDED"})
+        r = build_receipt(**dict(BASE, lease_evidence={"resource_failure": "WALL_CLOCK_EXCEEDED"}))
         self.assertNotEqual(r["maturity_claimed"], "M3_SYNTHETIC_READY")
         self.assertFalse(r["m3_would_be_claimable"])
         self.assertEqual(r["m3_blocked_by"], "RESOURCE_FAILURE")
 
     def test_receipt_writes_json(self):
         with scratch_dir("t37_1") as d:
-            build_receipt(candidate_sha="deadbeef", suite_command="x", passed=41,
-                          lease_evidence={"resource_failure": None}, out_dir=d)
+            r = build_receipt(**BASE, out_dir=d)
             written = json.loads((pathlib.Path(d) / "receipt.json").read_text())
         self.assertEqual(written["maturity_claimed"], "M1_CONTRACTED")
-        self.assertFalse(written["m3_would_be_claimable"])
+        self.assertTrue(written["m3_would_be_claimable"])
+        self.assertEqual(written["verifier_attestation_id"], "att_fixture")
 
-    def test_a_caller_supplied_scalar_summary_cannot_make_m3_claimable(self):
-        # F16 residual / M-1: the receipt no longer ACCEPTS verifier summary scalars at
-        # all. Passing the old scalars is a TypeError, and absent an attestation object
-        # the claim is False.
+    def test_a_caller_supplied_scalar_summary_is_not_accepted(self):
+        # O-7/M-1: the receipt takes the PERSISTED report, never verifier summary scalars.
         with self.assertRaises(TypeError):
             build_receipt(**BASE, verifier_agreement="AGREE", verifier_independent=True)
-        self.assertFalse(build_receipt(**BASE)["m3_would_be_claimable"])
-        self.assertEqual(build_receipt(**BASE)["m3_blocked_by"], "NO_VERIFIER_ATTESTATION")
 
-    def test_a_fabricated_or_partial_attestation_cannot_make_m3_claimable(self):
+    def test_a_fabricated_or_absent_report_cannot_make_m3_claimable(self):
         fabricated = {"agreement": "AGREE", "independent_of_producer": True}
-        partial = dict(VERIFIER_ATT)
-        partial.pop("named_input_digest")
-        self_referential = dict(VERIFIER_ATT, verifier_entry_point_id="gate3.refinement.refine")
-        for bad in (fabricated, partial, self_referential, None):
-            r = build_receipt(**BASE, verifier_attestation=bad)
-            self.assertFalse(r["m3_would_be_claimable"], bad)
-            self.assertEqual(r["m3_blocked_by"], "NO_VERIFIER_ATTESTATION")
-
-    def test_m3_claimable_only_from_a_verifier_produced_attestation(self):
-        r = build_receipt(**BASE, verifier_attestation=VERIFIER_ATT)
-        self.assertTrue(r["m3_would_be_claimable"])
-        # every persisted verifier field is DERIVED from the attestation, never asserted
-        self.assertEqual(r["verifier_attestation_id"], "att_fixture")
-        self.assertEqual(r["verifier_entry_point_id"], "gate3.verify.run_verification")
-        self.assertEqual(r["named_input_digest"], "0" * 64)
-        self.assertEqual(r["verifier_agreement"], "AGREE")
-        self.assertIs(r["verifier_independent"], True)
-
-    def test_every_evidence_gate_independently_blocks_the_claim(self):
-        cases = {"RESOURCE_FAILURE": dict(BASE, lease_evidence={"resource_failure": "WALL_CLOCK_EXCEEDED"}),
-                 "NO_TESTS_PASSED": dict(BASE, passed=0),
-                 "NO_CONTAINER_MEASUREMENT": dict(BASE, container_measurement_ref=None),
-                 "NO_CONTAINER_BYTES": dict(BASE, container_source_sha256=None),
-                 "NO_VERIFIER_REPORT": dict(BASE, verifier_report_ref=None),
-                 "NO_DISCRIMINATING_VFR": dict(BASE, discriminating_vfr_passed=None)}
-        for expected, kwargs in cases.items():
-            r = build_receipt(**kwargs, verifier_attestation=VERIFIER_ATT)
+        no_attestation = {"verifier_entry_point_id": "gate3.verify.run_verification",
+                          "attestation": None}
+        for bad, expected in ((None, "NO_VERIFIER_REPORT"),
+                              (fabricated, "VERIFIER_REPORT_INVALID"),
+                              (no_attestation, "VERIFIER_REPORT_INVALID")):
+            r = build_receipt(**dict(BASE, verifier_report=bad))
             self.assertFalse(r["m3_would_be_claimable"], expected)
             self.assertEqual(r["m3_blocked_by"], expected)
-        disagreeing = dict(VERIFIER_ATT, agreement="DISAGREE")
-        r = build_receipt(**BASE, verifier_attestation=disagreeing)
+
+    def test_the_report_must_be_subject_bound_to_the_claimed_refinement(self):
+        att, errors = verify_verifier_report(REPORT, subject_ref="ref_someone_else",
+                                             source_content_digest=SOURCE_DIGEST)
+        self.assertIn("SUBJECT_NOT_COVERED", errors)
+        r = build_receipt(**dict(BASE, subject_ref="ref_someone_else"))
         self.assertFalse(r["m3_would_be_claimable"])
-        self.assertEqual(r["m3_blocked_by"], "VERIFIER_DISAGREEMENT")
+        self.assertEqual(r["m3_blocked_by"], "VERIFIER_REPORT_INVALID")
+
+    def test_the_report_must_name_the_actual_measured_source_bytes(self):
+        att, errors = verify_verifier_report(REPORT, subject_ref=SUBJECT,
+                                             source_content_digest="f" * 64)
+        self.assertIn("NAMED_INPUT_DIGEST_MISMATCH", errors)
+
+    def test_a_report_whose_attestation_fails_A10_is_rejected(self):
+        for missing in ("subject_assertion_refs", "observed_result", "NOT_OBSERVED",
+                        "agreement", "independent_of_producer"):
+            att = {k: v for k, v in ATTESTATION.items() if k != missing}
+            report = dict(REPORT, attestation=att)
+            _a, errors = verify_verifier_report(report, subject_ref=SUBJECT,
+                                                source_content_digest=SOURCE_DIGEST)
+            self.assertTrue(errors, missing)
+            r = build_receipt(**dict(BASE, verifier_report=report))
+            self.assertFalse(r["m3_would_be_claimable"], missing)
+
+    def test_m3_claimable_only_from_a_valid_subject_bound_persisted_report(self):
+        r = build_receipt(**BASE)
+        self.assertTrue(r["m3_would_be_claimable"])
+        self.assertIsNone(r["m3_blocked_by"])
+        # every persisted verifier field is DERIVED from the verified report
+        self.assertEqual(r["verifier_attestation_id"], "att_fixture")
+        self.assertEqual(r["verifier_entry_point_id"], "gate3.verify.run_verification")
+        self.assertEqual(r["named_input_digest"], SOURCE_DIGEST)
+        self.assertEqual(r["verifier_agreement"], "AGREE")
+        self.assertIs(r["verifier_independent"], True)
+        self.assertTrue(r["verifier_report_digest"])
+
+    def test_every_evidence_gate_independently_blocks_the_claim(self):
+        cases = {
+            "RESOURCE_FAILURE": dict(BASE, lease_evidence={"resource_failure": "WALL_CLOCK_EXCEEDED"}),
+            "NO_TESTS_PASSED": dict(BASE, passed=0),
+            "NO_CONTAINER_MEASUREMENT": dict(BASE, container_measurement_ref=None),
+            "NO_CONTAINER_BYTES": dict(BASE, container_source_sha256=None),
+            "NO_VERIFIER_REPORT": dict(BASE, verifier_report_ref=None),
+            "NO_DISCRIMINATING_VFR": dict(BASE, discriminating_vfr_passed=None),
+        }
+        for expected, kwargs in cases.items():
+            r = build_receipt(**kwargs)
+            self.assertFalse(r["m3_would_be_claimable"], expected)
+            self.assertEqual(r["m3_blocked_by"], expected, expected)
+        disagreeing = dict(REPORT, attestation=dict(ATTESTATION, agreement="DISAGREE"))
+        r = build_receipt(**dict(BASE, verifier_report=disagreeing))
+        self.assertFalse(r["m3_would_be_claimable"])
+        self.assertEqual(r["m3_blocked_by"], "VERIFIER_REPORT_INVALID")
 
 if __name__ == "__main__":
     unittest.main()
 ```
-
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_receipt -v`
@@ -5655,21 +5701,22 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'gate3.receipt'`
 # src/gate3/receipt.py
 """Implementation receipt. Maturity is NOT advanced by this run.
 
-`m3_would_be_claimable` is computed from EVIDENCE, not from a bare test count: it
-requires (a) a recorded container/measurement reference proving real generated bytes,
-(b) a verifier-PRODUCED attestation whose agreement is AGREE and whose independence is
-computed, (c) a passing discriminating-VFR result, and (d) no resource failure.
+O-7: `m3_would_be_claimable` in the real receipt path is linked to the PERSISTED verifier
+report created by the Gate-3 verifier. The receipt does not accept an arbitrary
+caller-provided attestation dict, and it does not accept caller-supplied verifier summary
+scalars at all. It validates the persisted report, extracts its attestation, checks it
+against the normative Appendix A.10 schema, and only then derives its fields.
 
-M-1: the receipt does NOT accept caller-supplied verifier summary scalars. It accepts the
-attestation RECORD and derives `attestation_id`, `entry_point_id`, `named_input_digest`,
-`agreement` and `independent_of_producer` from it via `is_verifier_produced`, so a
-hand-written summary cannot manufacture a claim. `m3_blocked_by` names the FIRST failing
-gate so a blocked receipt is diagnosable rather than merely false.
+M-1: the attestation-derived fields are DERIVED, never asserted.
+`m3_blocked_by` names the FIRST failing gate so a blocked receipt is diagnosable.
 """
 from __future__ import annotations
-import hashlib, json, pathlib
+import hashlib
+import json
+import pathlib
 
 from gate3.evidence import is_verifier_produced
+from gate3.schema_subset import validate as validate_schema
 
 NON_CLAIMS = ["no real-media execution", "no editorial PASS", "no production renderer selection",
               "no AI/model QC claim", "no archive-scale readiness"]
@@ -5678,32 +5725,76 @@ NOT_OBSERVED = ["protected-media processing", "provider/cloud inference", "model
                 "OTIO/Premiere round-trip precision"]
 
 
+def _schema(name: str) -> dict:
+    return json.loads((pathlib.Path("schemas/gate3") / f"{name}.json").read_text())
+
+
+def verify_verifier_report(report, *, subject_ref: str, source_content_digest: str | None):
+    """O-7: validate the PERSISTED verifier report and return (attestation, errors).
+
+    Checks the report's identity, its attestation against A.10, the verifier entry point,
+    attempt id, named-input digest, SUBJECT refs, observed result, agreement, independence and
+    NOT_OBSERVED coverage.
+    """
+    if not isinstance(report, dict):
+        return None, ["REPORT_NOT_A_DICT"]
+    attestation = report.get("attestation")
+    if not isinstance(attestation, dict):
+        return None, ["REPORT_HAS_NO_ATTESTATION"]
+    errors: list[str] = []
+    if report.get("verifier_entry_point_id") != attestation.get("verifier_entry_point_id"):
+        errors.append("REPORT_AND_ATTESTATION_ENTRY_POINT_DISAGREE")
+    for message in validate_schema(attestation, _schema("verifier_attestation")):
+        errors.append(f"A10_VIOLATION: {message}")
+    if not is_verifier_produced(attestation):
+        errors.append("NOT_VERIFIER_PRODUCED")
+    if not attestation.get("verifier_attempt_id"):
+        errors.append("NO_VERIFIER_ATTEMPT_ID")
+    if attestation.get("agreement") != "AGREE":
+        errors.append("VERIFIER_DISAGREEMENT")
+    if attestation.get("independent_of_producer") is not True:
+        errors.append("VERIFIER_NOT_INDEPENDENT")
+    if not attestation.get("observed_result"):
+        errors.append("NO_OBSERVED_RESULT")
+    if not attestation.get("NOT_OBSERVED"):
+        errors.append("NO_NOT_OBSERVED_COVERAGE")
+    if subject_ref not in (attestation.get("subject_assertion_refs") or []):
+        errors.append("SUBJECT_NOT_COVERED")
+    if not source_content_digest or attestation.get("named_input_digest") != source_content_digest:
+        errors.append("NAMED_INPUT_DIGEST_MISMATCH")
+    return attestation, errors
+
+
 def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
                   lease_evidence: dict,
                   container_measurement_ref: str | None = None,
                   container_source_sha256: str | None = None,
                   verifier_report_ref: str | None = None,
-                  verifier_attestation: dict | None = None,
+                  verifier_report: dict | None = None,
+                  subject_ref: str | None = None,
+                  source_content_digest: str | None = None,
                   discriminating_vfr_passed: bool | None = None,
                   out_dir: str | None = None,
                   gate0_suite_executed: bool = False) -> dict:
     resource_failure = (lease_evidence or {}).get("resource_failure")
+    attestation, report_errors = verify_verifier_report(
+        verifier_report, subject_ref=subject_ref or "",
+        source_content_digest=source_content_digest)
     # Gates are evaluated in order so the FIRST failure is nameable (m3_blocked_by).
     gates = [
         ("RESOURCE_FAILURE", resource_failure is None),
         ("NO_TESTS_PASSED", passed > 0),
         ("NO_CONTAINER_MEASUREMENT", bool(container_measurement_ref)),
         ("NO_CONTAINER_BYTES", bool(container_source_sha256)),
-        ("NO_VERIFIER_REPORT", bool(verifier_report_ref)),
-        # M-1: the ONLY admissible verifier evidence is a full verifier-computed record.
-        ("NO_VERIFIER_ATTESTATION", is_verifier_produced(verifier_attestation)),
-        ("VERIFIER_DISAGREEMENT",
-         bool(verifier_attestation) and verifier_attestation.get("agreement") == "AGREE"),
+        ("NO_VERIFIER_REPORT", bool(verifier_report_ref) and isinstance(verifier_report, dict)),
+        ("VERIFIER_REPORT_INVALID", not report_errors),
         ("NO_DISCRIMINATING_VFR", discriminating_vfr_passed is True),
     ]
     blocked_by = next((name for name, ok in gates if not ok), None)
     m3_ok = blocked_by is None
-    att = verifier_attestation if is_verifier_produced(verifier_attestation) else None
+    att = attestation if isinstance(attestation, dict) else None
+    report_digest = (hashlib.sha256(json.dumps(verifier_report, sort_keys=True).encode()).hexdigest()
+                     if isinstance(verifier_report, dict) else None)
     receipt = {
         "candidate_sha": candidate_sha,
         "suite_command": suite_command,
@@ -5712,20 +5803,23 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
         "container_measurement_ref": container_measurement_ref,
         "container_source_sha256": container_source_sha256,
         "verifier_report_ref": verifier_report_ref,
-        # DERIVED from the verifier-produced attestation -- never caller-asserted (M-1).
-        "verifier_attestation_id": att["attestation_id"] if att else None,
-        "verifier_entry_point_id": att["verifier_entry_point_id"] if att else None,
-        "named_input_digest": att["named_input_digest"] if att else None,
-        "verifier_agreement": att["agreement"] if att else None,
-        "verifier_independent": att["independent_of_producer"] if att else None,
+        "verifier_report_digest": report_digest,
+        # DERIVED from the verified persisted report -- never caller-asserted (M-1 / O-7).
+        # `.get` throughout: a report whose attestation is INCOMPLETE must still produce a
+        # diagnosable receipt instead of raising (the gate already blocked it).
+        "verifier_attestation_id": att.get("attestation_id") if att else None,
+        "verifier_entry_point_id": att.get("verifier_entry_point_id") if att else None,
+        "named_input_digest": att.get("named_input_digest") if att else None,
+        "verifier_agreement": att.get("agreement") if att else None,
+        "verifier_independent": att.get("independent_of_producer") if att else None,
+        "verifier_subject_refs": list(att.get("subject_assertion_refs") or []) if att else [],
         "discriminating_vfr_passed": discriminating_vfr_passed,
         "gate0_suite_executed": gate0_suite_executed,
         "gate0_non_regression_basis": "structural: no Gate-0 path created/modified/deleted",
         "maturity_claimed": "M1_CONTRACTED",
         "m3_would_be_claimable": m3_ok,
         "m3_blocked_by": blocked_by,
-        "verifier_attestation_digest": (
-            hashlib.sha256(json.dumps(att, sort_keys=True).encode()).hexdigest() if att else None),
+        "verifier_report_errors": report_errors,
         "promotion_requires": "explicit owner promotion record referencing this run",
         "non_claims": NON_CLAIMS,
         "NOT_OBSERVED": NOT_OBSERVED,
@@ -5734,24 +5828,13 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
         d = pathlib.Path(out_dir)
         d.mkdir(parents=True, exist_ok=True)
         (d / "receipt.json").write_text(json.dumps(receipt, indent=2, sort_keys=True))
+        (d / "verifier-report.digest").write_text(report_digest or "")
     return receipt
 ```
-
-`test_a_caller_supplied_scalar_summary_cannot_make_m3_claimable`,
-`test_a_fabricated_or_partial_attestation_cannot_make_m3_claimable` and
-`test_every_evidence_gate_independently_blocks_the_claim` already cover the negative matrix in-module
-(each gate — bytes, verifier report, subject-bound attestation, entry-point distinctness, agreement,
-independence, discriminating VFR — is removed in turn and the claim must fall, with `m3_blocked_by`
-naming it). Do not restate them.
-
-Also create `docs/gate3/implementation-receipt.md` mirroring the Gate-0 receipt's shape: a "Scope and
-boundary" section, an "Observed checks" table, a "Reproducibility" section with the exact commands, and a
-`NOT_OBSERVED` list. **Do not state a maturity promotion.**
-
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_receipt -v`
-Expected: PASS — `OK` (7 tests)
+Expected: PASS — `OK` (10 tests)
 
 - [ ] **Step 5: Wire the REAL verifier run into the receipt (F16 residual)**
 
