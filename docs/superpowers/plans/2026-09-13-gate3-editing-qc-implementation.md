@@ -4504,3 +4504,552 @@ schemas, tests and documentation. It does **not** authorize protected/archive me
 edit/render/export, provider/cloud inference, model download/change, production renderer selection, Gate
 promotion, shared-contract modification, or canonical-`main` writes. Gate-3 maturity remains
 **`M1_CONTRACTED`** throughout planning and implementation until an explicit owner promotion record exists.
+
+---
+
+## Appendix A — Task 26 schema bodies (NORMATIVE; supersedes Task 26's shorthand)
+
+This appendix is the exact content Task 26 must produce. Where Task 26's Step 3 shows only
+`ingress_candidate.json` and says the others "follow the same shape", **this appendix governs.** Every
+schema sets `additionalProperties: false`. Canonical token values are reproduced from
+`CANONICAL_CONTRACTS.md` §2/§3/§4 and MUST NOT be extended. Gate-3-local profile tokens are marked
+`# G3-LOCAL` in the accompanying comments and are the only non-canonical vocabulary permitted.
+
+Canonical vocabulary (verbatim, do not extend):
+`time_domain`: `semantic_seconds | technical_window | matched_offset | source_pts | source_frame | proxy_time | timeline_time | rendered_output`
+`evidence_class`: `MEASURED | MATCHED | VISUALLY_OBSERVED | AUDIO_OBSERVED | EDITORIAL_INFERENCE`
+`producer`: `human | deterministic_tool | model | comparison_method`
+`assertion_status`: `ACTIVE | UNCERTAIN | NOT_OBSERVED | SUPERSEDED`
+`provider_status`: `SUCCESS | PARTIAL | FAILED | UNSUPPORTED | ESCALATED`
+`edit_qc_status`: `DRAFT | REFINED | REVIEWED | RENDERED | PASS | REVISE | BLOCKED`  (NOT_OBSERVED is **not** a value)
+Gate-3-LOCAL `precision`: `semantic-window | source-pts | source-frame | timeline-rational | rendered-output`
+Gate-3-LOCAL `method_kind`: `deterministic | model_scored | human_judged`
+Gate-3-LOCAL `qc_scope`: `technical | editorial`
+Gate-3-LOCAL `fixture_scope`: `SYNTHETIC_FIXTURE`
+
+### A.1 `schemas/gate3/ingress_candidate.json`
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.ingress_candidate",
+  "type": "object", "additionalProperties": false,
+  "required": ["assertion_id","source_revision_id","interval_id","time_domain","start","end",
+               "endpoint_semantics","evidence_class","producer_kind","invocation_ref","precision",
+               "uncertainty","assertion_status","refinement_eligibility","observation_group_key",
+               "binding_eligible"],
+  "properties": {
+    "assertion_id": {"type":"string"}, "source_revision_id": {"type":"string"},
+    "interval_id": {"type":"string"},
+    "time_domain": {"enum":["semantic_seconds","technical_window","matched_offset","source_pts","source_frame","proxy_time","timeline_time","rendered_output"]},
+    "time_base_or_rate": {"type":"object","additionalProperties":false,
+                          "properties":{"num":{"type":"integer"},"den":{"type":"integer"}},"required":["num","den"]},
+    "start": {"type":"integer"}, "end": {"type":"integer"},
+    "endpoint_semantics": {"const":"half_open"},
+    "evidence_class": {"enum":["MEASURED","MATCHED","VISUALLY_OBSERVED","AUDIO_OBSERVED","EDITORIAL_INFERENCE"]},
+    "producer_kind": {"enum":["human","deterministic_tool","model","comparison_method"]},
+    "invocation_ref": {"type":"string"}, "config_digest": {"type":"string"},
+    "precision": {"enum":["semantic-window","source-pts","source-frame","timeline-rational","rendered-output"]},
+    "uncertainty": {}, "input_coverage": {"type":"array","items":{"type":"string"}},
+    "provider_status": {"enum":["SUCCESS","PARTIAL","FAILED","UNSUPPORTED","ESCALATED"]},
+    "assertion_status": {"enum":["ACTIVE","UNCERTAIN","NOT_OBSERVED","SUPERSEDED"]},
+    "refinement_eligibility": {"enum":["ELIGIBLE","NOT_ELIGIBLE","BLOCKED"]},
+    "observation_group_key": {"type":"string"},
+    "binding_eligible": {"const":false},
+    "original_claim": {"type":"object"}, "invocation_provenance": {"type":"object"},
+    "asserts_policy_authorization": {"const":false}
+  }
+}
+```
+
+### A.2 `schemas/gate3/prerevision.json`
+Pre-revision input carries **no interval** and must never hold a `source_revision_id`.
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.prerevision", "type": "object", "additionalProperties": false,
+  "required": ["record_id","occurrence_ref","revision_resolution"],
+  "properties": {
+    "record_id": {"type":"string"}, "occurrence_ref": {"type":"string","minLength":1},
+    "revision_resolution": {"const":"PENDING"},
+    "interval": {"type":"null"}, "source_revision_id": {"type":"null"},
+    "supersedes": {"type":"null"}, "superseded_by": {"type":"string"}
+  }
+}
+```
+
+### A.3 `schemas/gate3/refinement.json`
+The C2 record: the **only** binding-eligible producer. Requires Gate-3 refinement provenance.
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.refinement", "type": "object", "additionalProperties": false,
+  "required": ["refinement_id","attempt_id","source_revision_id","source_content_digest","stream_index",
+               "evidence_class","time_domain","precision","start_ticks","end_ticks",
+               "endpoint_semantics","time_base","method","produced_by_gate3_refinement_attempt"],
+  "properties": {
+    "refinement_id": {"type":"string"}, "attempt_id": {"type":"string"},
+    "source_revision_id": {"type":"string"}, "source_content_digest": {"type":"string"},
+    "stream_index": {"type":"integer","minimum":0},
+    "evidence_class": {"const":"MEASURED"},
+    "time_domain": {"enum":["source_pts","source_frame"]},
+    "precision": {"enum":["source-pts","source-frame"]},
+    "start_ticks": {"type":"integer"}, "end_ticks": {"type":"integer"},
+    "endpoint_semantics": {"const":"half_open"},
+    "end_is_stream_tail": {"type":"boolean"},
+    "time_base": {"type":"object","additionalProperties":false,
+                  "properties":{"num":{"type":"integer"},"den":{"type":"integer"}},"required":["num","den"]},
+    "method": {"type":"object","additionalProperties":false,
+               "required":["tool","derivation","retained_enumeration"],
+               "properties":{"tool":{"type":"object"},"derivation":{"type":"string"},
+                             "retained_enumeration":{"type":"boolean"}}},
+    "frame_ordinal_basis": {"type":"object",
+      "properties":{"ordering":{"const":"presentation"},"dedupe_policy":{"const":"RETENTION"}}},
+    "produced_by_gate3_refinement_attempt": {"const":true},
+    "method_kind": {"enum":["deterministic","model_scored","human_judged"]},
+    "replay_availability": {"type":"string"},
+    "uncertainty": {"type":"array"}, "validation_results": {"type":"array"},
+    "supersedes": {"type":"string"}, "superseded_by": {"type":"string"}
+  }
+}
+```
+
+### A.4 `schemas/gate3/editorial_decision.json`
+A model/tool principal is type-invalid here; a synthetic human is fixture-scoped only.
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.editorial_decision", "type": "object", "additionalProperties": false,
+  "required": ["decision_id","principal_kind","principal_ref","decided_on_refinement",
+               "decided_on_revision","decision_class","rationale","options_considered"],
+  "properties": {
+    "decision_id": {"type":"string"},
+    "principal_kind": {"enum":["human","SYNTHETIC_HUMAN"]},
+    "principal_ref": {"type":"string"},
+    "decided_on_refinement": {"type":"string"}, "decided_on_revision": {"type":"integer"},
+    "decision_class": {"enum":["ACCEPT","REJECT","MODIFY"]},
+    "rationale": {"type":"string","minLength":1},
+    "options_considered": {"type":"array","items":{"type":"object"}},
+    "presentation_manifest_ref": {"type":"string"},
+    "accepted_sub_interval_ref": {"type":"string"},
+    "requested_modification": {"type":"string"},
+    "fixture_scope": {"enum":["SYNTHETIC_FIXTURE"]},
+    "decision_wall_clock_utc": {"type":"string"},
+    "supersedes": {"type":"string"}, "superseded_by": {"type":"string"}
+  }
+}
+```
+
+### A.5 `schemas/gate3/presentation_manifest.json`
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.presentation_manifest", "type": "object", "additionalProperties": false,
+  "required": ["shown","order","visible_scores","ordering_policy","tie_break_policy","scores_authority"],
+  "properties": {
+    "manifest_id": {"type":"string"},
+    "shown": {"type":"array","items":{"type":"string"}},
+    "order": {"type":"array","items":{"type":"string"}},
+    "visible_scores": {"type":"object"},
+    "ordering_policy": {"type":"string","minLength":1},
+    "tie_break_policy": {"type":"string","minLength":1},
+    "scores_authority": {"const":"NONE"},
+    "derived_evidence_class": {"const":"EDITORIAL_INFERENCE"}
+  }
+}
+```
+
+### A.6 `schemas/gate3/edit_plan_revision.json`
+Immutable; pins refined intervals **and** live editorial decisions.
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.edit_plan_revision", "type": "object", "additionalProperties": false,
+  "required": ["plan_id","plan_revision","digest","placements","pinned_refinements",
+               "pinned_decisions","source_revision_ids"],
+  "properties": {
+    "plan_id": {"type":"string"}, "plan_revision": {"type":"integer","minimum":1},
+    "digest": {"type":"string"},
+    "placements": {"type":"array","items":{"type":"string"}},
+    "pinned_refinements": {"type":"object"},
+    "pinned_decisions": {"type":"object"},
+    "source_revision_ids": {"type":"array","items":{"type":"string"}},
+    "supersedes": {"type":"string"}, "derived_from_refs": {"type":"array","items":{"type":"string"}},
+    "producer_attempt_ref": {"type":"string"}, "policy_decision_ref": {"type":"string"}
+  }
+}
+```
+
+### A.7 `schemas/gate3/timeline_placement.json`
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.timeline_placement", "type": "object", "additionalProperties": false,
+  "required": ["placement_id","plan_id","plan_revision","source_interval_ref","editorial_decision_ref",
+               "track","order_index","timeline_start_ticks","timeline_end_ticks",
+               "mapping_artifact_ref","timeline_domain","playback_speed","transition"],
+  "properties": {
+    "placement_id": {"type":"string"}, "plan_id": {"type":"string"},
+    "plan_revision": {"type":"integer"},
+    "source_interval_ref": {"type":"string","minLength":1},
+    "editorial_decision_ref": {"type":"string","minLength":1},
+    "track": {"type":"string"}, "order_index": {"type":"integer"},
+    "timeline_start_ticks": {"type":"integer"}, "timeline_end_ticks": {"type":"integer"},
+    "mapping_artifact_ref": {"type":"string","minLength":1},
+    "timeline_domain": {"type":"object","additionalProperties":false,
+      "required":["domain_id","time_base"],
+      "properties":{"domain_id":{"type":"string"},
+                    "time_base":{"type":"object","additionalProperties":false,
+                                 "required":["num","den"],
+                                 "properties":{"num":{"type":"integer"},"den":{"type":"integer"}}}}},
+    "playback_speed": {"const":"1.0"}, "transition": {"const":"HARD_CUT"},
+    "endpoint_semantics": {"const":"half_open"}
+  }
+}
+```
+
+### A.8 `schemas/gate3/mapping_artifact.json`
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.mapping_artifact", "type": "object", "additionalProperties": false,
+  "required": ["mapping_id","hop","method","mapping_form","validated_sample","residual","reconstruction"],
+  "properties": {
+    "mapping_id": {"type":"string"},
+    "hop": {"enum":["source_pts_to_frame","frame_to_proxy","proxy_to_timeline","timeline_to_rendered"]},
+    "method": {"enum":["identity","affine","frame_list","piecewise"]},
+    "mapping_form": {"enum":["affine","piecewise_segments"]},
+    "params": {"type":"object"},
+    "validated_sample": {"type":"array","items":{"type":"integer"}},
+    "residual": {"type":["integer","null"]},
+    "exactness": {"enum":["exact","quantized","unverified"]},
+    "reconstruction": {"type":"boolean"},
+    "producer_attempt_id": {"type":"string"},
+    "parent_artifact_digest": {"type":"string"},
+    "from_domain": {"enum":["semantic_seconds","technical_window","matched_offset","source_pts","source_frame","proxy_time","timeline_time","rendered_output"]},
+    "to_domain": {"enum":["semantic_seconds","technical_window","matched_offset","source_pts","source_frame","proxy_time","timeline_time","rendered_output"]},
+    "retention": {"type":"string"}, "availability": {"type":"string"}
+  }
+}
+```
+
+### A.9 `schemas/gate3/qc_report.json`
+`edit_qc_status` uses the canonical vocabulary only. A technical `PASS` requires the attestation ref.
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.qc_report", "type": "object", "additionalProperties": false,
+  "required": ["report_id","artifact_id","qc_scope","edit_qc_status","checks","supporting_evidence_refs"],
+  "properties": {
+    "report_id": {"type":"string"}, "artifact_id": {"type":"string"},
+    "qc_scope": {"enum":["technical","editorial"]},
+    "edit_qc_status": {"enum":["DRAFT","REFINED","REVIEWED","RENDERED","PASS","REVISE","BLOCKED"]},
+    "checks": {"type":"array","items":{"type":"object","additionalProperties":false,
+               "required":["check","result","evidence_class"],
+               "properties":{"check":{"type":"string"},
+                             "result":{"enum":["PASS","FAIL","NOT_RUN"]},
+                             "evidence_class":{"enum":["MEASURED","MATCHED","VISUALLY_OBSERVED","AUDIO_OBSERVED","EDITORIAL_INFERENCE"]}}}},
+    "supporting_evidence_refs": {"type":"array","items":{"type":"string"}},
+    "verifier_attestation_ref": {"type":"string"},
+    "render_artifact_ref": {"type":"string"}
+  }
+}
+```
+
+### A.10 `schemas/gate3/verifier_attestation.json`
+Independence is **computed** by the verifier, never caller-supplied.
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.verifier_attestation", "type": "object", "additionalProperties": false,
+  "required": ["attestation_id","subject_assertion_refs","verifier_entry_point_id",
+               "producing_entry_point_ids","named_inputs","method","configuration_digest",
+               "observed_result","agreement","independent_of_producer","NOT_OBSERVED"],
+  "properties": {
+    "attestation_id": {"type":"string"},
+    "subject_assertion_refs": {"type":"array","items":{"type":"string"}},
+    "verifier_entry_point_id": {"type":"string"},
+    "producing_entry_point_ids": {"type":"array","items":{"type":"string"}},
+    "named_inputs": {"type":"array","items":{"type":"string"}},
+    "named_input_digest": {"type":"string"},
+    "method": {"type":"string"}, "configuration_digest": {"type":"string"},
+    "observations": {"type":"array","items":{"type":"object"}},
+    "observed_result": {},
+    "agreement": {"enum":["AGREE","DISAGREE","PARTIAL"]},
+    "independent_of_producer": {"type":"boolean"},
+    "residual": {"type":["integer","null"]},
+    "tool_and_runtime_identity": {"type":"object"},
+    "expected_total_tests": {"type":["integer","null"]},
+    "NOT_OBSERVED": {"type":"array","items":{"type":"string"}}
+  }
+}
+```
+
+### A.11 `schemas/gate3/fixture_attestation.json`
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.fixture_attestation", "type": "object", "additionalProperties": false,
+  "required": ["fixture_id","fixture_scope","principal_kind","production_eligible",
+               "real_authority_eligible","generated_from_recipe_ref","recipe_digest","oracle_refs","NOT_OBSERVED"],
+  "properties": {
+    "fixture_id": {"type":"string"},
+    "fixture_scope": {"const":"SYNTHETIC_FIXTURE"},
+    "principal_kind": {"enum":["SYNTHETIC_HUMAN","DETERMINISTIC_TOOL"]},
+    "production_eligible": {"const":false},
+    "real_authority_eligible": {"const":false},
+    "generated_from_recipe_ref": {"type":"string"}, "recipe_digest": {"type":"string"},
+    "oracle_refs": {"type":"array","items":{"type":"string"}},
+    "NOT_OBSERVED": {"type":"array","items":{"type":"string"}}
+  }
+}
+```
+
+### A.12 `schemas/gate3/run_manifest.json`
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.run_manifest", "type": "object", "additionalProperties": false,
+  "required": ["run_id","attempt_id","idempotency_key","input_revision_refs","policy_decision_refs",
+               "profile_config_digests","tool_runtime_observations","output_artifact_digests","failures"],
+  "properties": {
+    "run_id": {"type":"string"}, "attempt_id": {"type":"string"},
+    "idempotency_key": {"type":"string"},
+    "input_revision_refs": {"type":"array","items":{"type":"string"}},
+    "policy_decision_refs": {"type":"array","items":{"type":"string"}},
+    "profile_config_digests": {"type":"array","items":{"type":"string"}},
+    "tool_runtime_observations": {"type":"object"},
+    "output_artifact_digests": {"type":"array","items":{"type":"string"}},
+    "failures": {"type":"array","items":{"type":"object"}},
+    "resource_evidence_ref": {"type":"string"},
+    "declared_determinism_scope": {"type":"string"},
+    "NOT_OBSERVED": {"type":"array","items":{"type":"string"}}
+  }
+}
+```
+
+### A.13 Task 26 strengthened test (replaces the parse-only test)
+
+```python
+# tests/gate3/test_schemas.py
+import unittest, json, pathlib, subprocess
+
+SCHEMAS = pathlib.Path("schemas/gate3")
+REQUIRED = ("ingress_candidate","prerevision","refinement","editorial_decision",
+            "presentation_manifest","edit_plan_revision","timeline_placement",
+            "mapping_artifact","qc_report","verifier_attestation","fixture_attestation","run_manifest")
+
+# The exact required-key set that distinguishes each schema (load-bearing structure).
+EXPECTED_REQUIRED = {
+ "ingress_candidate": {"assertion_id","source_revision_id","interval_id","time_domain","start","end",
+   "endpoint_semantics","evidence_class","producer_kind","invocation_ref","precision","uncertainty",
+   "assertion_status","refinement_eligibility","observation_group_key","binding_eligible"},
+ "prerevision": {"record_id","occurrence_ref","revision_resolution"},
+ "refinement": {"refinement_id","attempt_id","source_revision_id","source_content_digest","stream_index",
+   "evidence_class","time_domain","precision","start_ticks","end_ticks","endpoint_semantics","time_base",
+   "method","produced_by_gate3_refinement_attempt"},
+ "editorial_decision": {"decision_id","principal_kind","principal_ref","decided_on_refinement",
+   "decided_on_revision","decision_class","rationale","options_considered"},
+ "presentation_manifest": {"shown","order","visible_scores","ordering_policy","tie_break_policy","scores_authority"},
+ "edit_plan_revision": {"plan_id","plan_revision","digest","placements","pinned_refinements",
+   "pinned_decisions","source_revision_ids"},
+ "timeline_placement": {"placement_id","plan_id","plan_revision","source_interval_ref",
+   "editorial_decision_ref","track","order_index","timeline_start_ticks","timeline_end_ticks",
+   "mapping_artifact_ref","timeline_domain","playback_speed","transition"},
+ "mapping_artifact": {"mapping_id","hop","method","mapping_form","validated_sample","residual","reconstruction"},
+ "qc_report": {"report_id","artifact_id","qc_scope","edit_qc_status","checks","supporting_evidence_refs"},
+ "verifier_attestation": {"attestation_id","subject_assertion_refs","verifier_entry_point_id",
+   "producing_entry_point_ids","named_inputs","method","configuration_digest","observed_result",
+   "agreement","independent_of_producer","NOT_OBSERVED"},
+ "fixture_attestation": {"fixture_id","fixture_scope","principal_kind","production_eligible",
+   "real_authority_eligible","generated_from_recipe_ref","recipe_digest","oracle_refs","NOT_OBSERVED"},
+ "run_manifest": {"run_id","attempt_id","idempotency_key","input_revision_refs","policy_decision_refs",
+   "profile_config_digests","tool_runtime_observations","output_artifact_digests","failures"},
+}
+
+CANONICAL_DOMAINS = {"semantic_seconds","technical_window","matched_offset","source_pts","source_frame",
+                     "proxy_time","timeline_time","rendered_output"}
+CANONICAL_STATUS = {"DRAFT","REFINED","REVIEWED","RENDERED","PASS","REVISE","BLOCKED"}
+G3_LOCAL_TOKENS = {"semantic-window","source-pts","source-frame","timeline-rational","rendered-output",
+                   "deterministic","model_scored","human_judged","technical","editorial","SYNTHETIC_FIXTURE"}
+
+
+class TestSchemas(unittest.TestCase):
+    def test_all_twelve_exist_parse_and_close_unknown_fields(self):
+        for name in REQUIRED:
+            doc = json.loads((SCHEMAS / f"{name}.json").read_text())
+            self.assertIs(doc.get("additionalProperties"), False, f"{name} must set additionalProperties=false")
+            self.assertTrue(doc.get("title","").startswith("gate3."), f"{name} needs a gate3.* title")
+
+    def test_required_key_sets_are_exact(self):
+        for name, keys in EXPECTED_REQUIRED.items():
+            doc = json.loads((SCHEMAS / f"{name}.json").read_text())
+            self.assertEqual(set(doc["required"]), keys, f"{name} required-key set drifted")
+
+    def test_canonical_domain_enum_is_exact_and_not_extended(self):
+        doc = json.loads((SCHEMAS / "ingress_candidate.json").read_text())
+        self.assertEqual(set(doc["properties"]["time_domain"]["enum"]), CANONICAL_DOMAINS)
+
+    def test_edit_qc_status_uses_canonical_values_only(self):
+        doc = json.loads((SCHEMAS / "qc_report.json").read_text())
+        enum = set(doc["properties"]["edit_qc_status"]["enum"])
+        self.assertEqual(enum, CANONICAL_STATUS)
+        self.assertNotIn("NOT_OBSERVED", enum)   # availability marker, not a status value
+
+    def test_verifier_attestation_requires_computed_independence_fields(self):
+        doc = json.loads((SCHEMAS / "verifier_attestation.json").read_text())
+        self.assertIn("agreement", doc["required"])
+        self.assertIn("independent_of_producer", doc["required"])
+        self.assertIn("producing_entry_point_ids", doc["required"])
+
+    def test_fixture_attestation_bars_real_authority(self):
+        doc = json.loads((SCHEMAS / "fixture_attestation.json").read_text())
+        self.assertEqual(doc["properties"]["fixture_scope"]["const"], "SYNTHETIC_FIXTURE")
+        self.assertIs(doc["properties"]["production_eligible"]["const"], False)
+        self.assertIs(doc["properties"]["real_authority_eligible"]["const"], False)
+
+    def test_ingress_cannot_be_binding_eligible(self):
+        doc = json.loads((SCHEMAS / "ingress_candidate.json").read_text())
+        self.assertIs(doc["properties"]["binding_eligible"]["const"], False)
+
+    def test_refinement_is_the_only_binding_eligible_producer_shape(self):
+        doc = json.loads((SCHEMAS / "refinement.json").read_text())
+        self.assertEqual(doc["properties"]["evidence_class"]["const"], "MEASURED")
+        self.assertEqual(set(doc["properties"]["time_domain"]["enum"]), {"source_pts","source_frame"})
+        self.assertIs(doc["properties"]["produced_by_gate3_refinement_attempt"]["const"], True)
+
+    def test_timeline_placement_pins_initial_scope(self):
+        doc = json.loads((SCHEMAS / "timeline_placement.json").read_text())
+        self.assertEqual(doc["properties"]["playback_speed"]["const"], "1.0")
+        self.assertEqual(doc["properties"]["transition"]["const"], "HARD_CUT")
+
+    def test_no_placeholder_text_in_any_schema(self):
+        for name in REQUIRED:
+            text = (SCHEMAS / f"{name}.json").read_text()
+            for bad in ("TBD","TODO","FIXME"):
+                self.assertNotIn(bad, text)
+
+    def test_no_gate3_schema_invents_a_canonical_token(self):
+        allowed = CANONICAL_DOMAINS | CANONICAL_STATUS | G3_LOCAL_TOKENS | {
+            "MEASURED","MATCHED","VISUALLY_OBSERVED","AUDIO_OBSERVED","EDITORIAL_INFERENCE",
+            "human","deterministic_tool","model","comparison_method",
+            "ACTIVE","UNCERTAIN","NOT_OBSERVED","SUPERSEDED",
+            "SUCCESS","PARTIAL","FAILED","UNSUPPORTED","ESCALATED",
+            "ELIGIBLE","NOT_ELIGIBLE","BLOCKED","EFFECTIVE","REVOKED","EXPIRED","ALLOW","DENY",
+            "PENDING","ACCEPT","REJECT","MODIFY","RETENTION","presentation","half_open","HARD_CUT"}
+        for name in REQUIRED:
+            doc = json.loads((SCHEMAS / f"{name}.json").read_text())
+            stack = [doc]
+            while stack:
+                node = stack.pop()
+                if isinstance(node, dict):
+                    if "enum" in node:
+                        for v in node["enum"]:
+                            self.assertIn(v, allowed, f"{name} invents token {v!r}")
+                    if "const" in node and isinstance(node["const"], str):
+                        self.assertIn(node["const"], allowed, f"{name} invents const {node['const']!r}")
+                    stack.extend(node.values())
+                elif isinstance(node, list):
+                    stack.extend(node)
+
+    def test_schemas_are_pure_data_no_executable_content(self):
+        for name in REQUIRED:
+            subprocess.run(["python3","-c","import json,sys;json.load(open(sys.argv[1]))",
+                            str(SCHEMAS / f"{name}.json")], check=True)
+
+if __name__ == "__main__":
+    unittest.main()
+```
+
+Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_schemas -v`
+Expected: PASS — `OK` (12 tests)
+
+---
+
+## Appendix B — §5.2 Task numbering and M2/M3 milestone mapping (NORMATIVE)
+
+**Task count: exactly 38.** Task headings are `### Task 1` … `### Task 38`. There is **no Task 39**, no
+missing number and no duplicate. The dependency diagram in §3 and this appendix are the single
+authoritative map; where §3's inline text disagreed with the headings it was corrected to the headings.
+
+**M2/M3 classification is by satisfied evidence, NOT by task number.**
+
+| Class | Task set | Meaning |
+| --- | --- | --- |
+| **M2 prerequisites** | **Tasks 1–29** | Declarative/machine-readable contracts, seams, the standard-library harness, schemas, in-repo container generator and catalog, and the contract guard. |
+| **M3 additional set** | **Tasks 30–38** | Container timing measurement, discriminating VFR, revision/re-encode, origin/rate, synthetic round trip, independent verifier, end-to-end chain, receipt, and the serial budget run. |
+
+**M2 certification candidate requires:** all of Tasks 1–29 green, the twelve schemas present and
+structure-tested, the contract guard green, and `git`-verifiable absence of Gate-0/1/2 modification and of
+canonical-contract drift.
+
+*Final M2 check:* **Task 29** (`tests/gate3/test_contract_compat.py`), run with the explicit per-module
+command in §3. Task 29 is the last M2 task and is the gate that certifies M2 evidence, not Task 26.
+
+**M3 certification candidate additionally requires:** Tasks 30–38 green **and** the M3 evidence listed in
+§11 of the owner authorization — real generated container bytes with timing in `stts`/`mdhd`/`elst`,
+deterministic measurement against those named bytes, a discriminating VFR result showing
+`seconds × nominal FPS` yields the wrong frame while enumerated source-native PTS yields the right one,
+revision identity behaviour, non-zero origin, exact rational rate, mapping round trip, verifier
+re-verification with **computed** agreement and independence, technical QC scope, receipt with
+non-claims/`NOT_OBSERVED`, and resource evidence — **not** a passed test count alone.
+
+*Final M3 check:* **Task 38** (`tests/gate3/test_suite_budget.py`), which runs every other module serially
+under one lease and enforces the 300 s / 256 MiB / concurrency-1 ceilings. Task 38's own module is excluded
+from its child run via the `GATE3_SUITE_CHILD` sentinel.
+
+**M3 prerequisites vs the M3 milestone.** Tasks 27–28 (generator, catalog) **implement M3 prerequisites**
+and sit inside the M2 numbering because they need no real-byte certification to be complete. The **M3
+milestone** is reached only when Task 31 measures real container timing AND Task 38 certifies the whole
+serial suite inside budget. Chronology alone never confers maturity.
+
+**Distinct SHAs to keep separate (never conflated):** `EXECUTION_BASE_SHA` (commit execution started from),
+`G3_PLAN_EXECUTION_SHA` (the remediated plan), `M2_CERTIFIED_CANDIDATE_SHA`, `M3_CERTIFIED_CANDIDATE_SHA`,
+and `CLOSEOUT_HEAD_SHA`.
+
+## Appendix C — §5.3 SDD pre-execution scan (NORMATIVE)
+
+Run before Task 1; persist in the SDD progress ledger.
+
+| Scan | Scope | Result |
+| --- | --- | --- |
+| Internal consistency | all 38 tasks | Each has Steps 1–5; Step 1 code, Step 2 exact command + expected failure, Step 3 code, Step 4 command + expected pass, Step 5 bounded commit. **PASS** |
+| Shared files | tasks writing the same file | No two tasks create the same file. `src/gate3/temporal.py` is created by Task 4 and **appended** by Tasks 5–7 and 9; `pts.py` Task 3; `ingress.py` Task 15; `plan.py` Task 22. Task 9 modifies `pts.py` (monotonic validation) — same-file pair (3, 9) **RESOLVED: sequential, no overlap in responsibility**; Task 5 imports from Task 4. **PASS** |
+| Shared interfaces | producer → consumer | `Rational`/`TimeBase` (2) → 3–12, 17, 31, 35; `PtsTable` (3) → 4, 6–10, 17, 31–32; `SnapResult` (4) → 15/17; `Interval` (8) → 9; `classify_vfr` (6) → 9, 31–32; `MappingArtifact` (12) → 35; `refine` (17) → 22, 23, 30, 36; `EditPlanRevision` (22) → 36; `TimelinePlacement` (23) → 36; `Lease` (25) → 38; `build_receipt` (37) → 38; `parse_iso_bmff_timing` (31) → 30, 36. **PASS** |
+| Producer/consumer signature agreement | every cross-task call | `refine(...)` requires `source_revision_id`, `source_content_digest`, `stream_index` — **all 8 call sites updated**. `classify_vfr` returns a **4-tuple** `(vfr, p, basis, deviation)` — **all 11 unpack sites updated** (3-tuple unpacks would raise `ValueError`). `Lease(evidence_dir=, watched_dir=)` with `sample_disk()`; the removed `record_wall_clock`/`record_peak_disk_mib` are no longer referenced. `build_receipt` requires the evidence kwargs. **PASS** |
+| Tests vs. implementation in the same task | all 38 | Tests import only symbols created by that task or an earlier one. **PASS** |
+| Task files vs. later references | all 38 | No task references a symbol created later. Task 30's verifier is M3 but is imported only by Task 36 (later). Task 38 imports `Lease` (25) and `build_receipt` (37). **PASS** |
+| Placeholder scan | whole plan | No `TBD`/`TODO`/`FIXME`; no "add validation"/"handle edge cases"/"similar to Task N". **PASS** |
+
+**Ruling R-1.** *Task 26 previously shipped only one of twelve schema bodies and deferred the rest by
+analogy.* Basis: the approved spec §5 fixes the record set and §6–§18 fix the field semantics; the
+`writing-plans` standard forbids "similar to Task N". Ruling: **Appendix A is normative and supersedes
+Task 26's shorthand**; all twelve bodies are stated exactly. Cost if wrong: an implementer could define a
+field with the wrong name or cardinality, which review would catch but at rework cost.
+
+**Ruling R-2.** *The plan's §3 text once said "Tasks 1–30 are M2, 31–39 are M3" while the headings ran to
+Task 38.* Basis: the actual headings. Ruling: **Tasks 1–29 are M2 prerequisites; 30–38 are the M3
+additional set**; Appendix B governs. Cost if wrong: mislabelled maturity evidence, caught at M2/M3
+certification.
+
+**Ruling R-3.** *The M2 exit criterion used a bare `unittest discover -s tests/gate3`.* Basis: Task 38's
+budget test would discover itself while holding its own lease and fail. Ruling: **use the explicit
+per-module command in §3**, which excludes `test_suite_budget`. Cost if wrong: M2 could never certify.
+
+**Ruling R-4.** *Task 9's expected `parts` was `((0, 620),)` via an `if False` expression.* Basis: the
+approved spec T9 forbids an interval spanning a detected discontinuity. Ruling: **expect
+`((0, 120), (620, 700))`** and assert no part spans a gap. Cost if wrong: a T9 violation would ship as
+"passing".
+
+**Ruling R-5.** *Task 6's declared-rate conversion omitted the stream time base and its confirmation
+fixture was 1 fps, not 25 fps.* Basis: T7 (normative, measured-span primary) and the `cfr_4s` precedent.
+Ruling: **`_declared_period_in_ticks` converts seconds→ticks via the time base; the confirmation fixture is
+`(0,1,2,3)` at tb 1/25.** Cost if wrong: the very CFR control T7 cites would be misclassified.
+
+**Ruling R-6.** *Task 27 wrote a bespoke `.bin` and Task 31 read the authored field back.* Basis: spec §20
+requires real synthetic media bytes whose container timing is live. Ruling: **Task 27 emits ISO-BMFF and
+Task 31 measures `mdhd`/`stts`/`elst`.** Cost if wrong: M3's central substrate claim would be circular.
+
+**Ruling R-7.** *Tasks 32/33/34 require no production change.* Basis: they are verification tasks, and the
+`writing-plans` standard forbids fabricating a RED. Ruling: **label them verification tasks with a
+capability-absence check, executed as their verification contract**; no fake failing test is claimed. Cost
+if wrong: a reviewer could mistake a necessarily-green check for a genuine RED.
