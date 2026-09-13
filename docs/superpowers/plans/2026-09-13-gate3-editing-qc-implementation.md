@@ -2,7 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Implement the owner-approved Gate-3 design specification (`G3-DESIGN-v1`) as bounded, Gate-3-local synthetic machinery that reaches `M2_SCAFFOLDED` and then `M3_SYNTHETIC_READY`, without ever touching protected media, providers, models, other gates, or canonical contracts.
+**Goal:** Implement the owner-approved Gate-3 design specification (`G3-DESIGN-v1`) as bounded, Gate-3-local synthetic machinery that **implements the machinery and gathers evidence sufficient to form `M2_SCAFFOLDED` and `M3_SYNTHETIC_READY` certified candidates** — without ever touching protected media, providers, models, other gates, or canonical contracts.
+
+**C-2 — maturity is never advanced by this plan.** "Reaching `M2_SCAFFOLDED` / `M3_SYNTHETIC_READY`" means forming a **certified candidate** and nothing more. It does **not** change the authoritative Gate-3 maturity token, which remains **`M1_CONTRACTED`** until an explicit human owner promotion record exists. Candidate evidence is not promotion.
 
 **Architecture:** A pure-Python, standard-library-only Gate-3 package (`src/gate3/`) with its own exact-rational temporal primitives, an evidence-preserving candidate-ingress boundary, deterministic source-native refinement that is the *only* binding-eligible producer, versioned edit-plan records, renderer-neutral mapping artifacts, a narrow synthetic test-harness render adapter, and a separate independent verifier. All media is generated locally from committed recipes; no binary media is committed.
 
@@ -42,6 +44,11 @@ These were measured at planning time on this machine:
 ```
 PYTHONPATH=src python3 -m unittest tests.gate3.<module> -v
 ```
+
+**C-1 — working-directory precondition.** Every command in this plan executes **from the repository
+root** unless an individual task explicitly says otherwise. All paths are repo-root-relative, and
+Task 38's child subprocesses inherit the current working directory, so a run started elsewhere
+invalidates the artifact-root and receipt paths.
 
 ## 0.2 Scope boundaries (do not widen)
 
@@ -1584,6 +1591,10 @@ class MappingArtifact:
             raise ValueError("a mapping artifact requires at least one parent ref")
         if not self.retention or not self.availability:
             raise ValueError("retention and availability are required")
+        # MAT-10: A.8 requires a minLength-1 `producer_attempt_id`, so the runtime enforces it
+        # instead of leaving every instance non-admissible.
+        if not self.producer_attempt_id:
+            raise ValueError("a mapping artifact requires a producer_attempt_id")
 
     @property
     def mapping_form(self) -> str:
@@ -1636,7 +1647,7 @@ git commit -m "feat(gate3): mapping artifacts and hop validation (T10)"
 ```python
 # tests/gate3/test_prerevision.py
 import unittest
-from gate3.prerevision import PreRevisionRecord, resolve_prerevision
+from gate3.prerevision import PreRevisionRecord, ResolvedInterval, resolve_prerevision
 
 class TestPreRevision(unittest.TestCase):
     def test_prerevision_carries_no_interval(self):
@@ -1649,12 +1660,32 @@ class TestPreRevision(unittest.TestCase):
             PreRevisionRecord("pr1", occurrence_ref="", revision_resolution="PENDING",
                               source_revision_id="path/to/file.mov")
 
-    def test_resolution_supersedes_with_a_new_interval_bearing_record(self):
+    def test_resolution_supersedes_with_a_TYPED_interval_bearing_record(self):
+        # O-9: the successor is a typed record carrying an explicit supersession link, not an
+        # untyped orphan dict and not a thirteenth schema.
         r = PreRevisionRecord("pr1", occurrence_ref="drive://x", revision_resolution="PENDING")
-        new = resolve_prerevision(r, source_revision_id="rev_abc", supersedes=r.record_id)
-        self.assertEqual(new["source_revision_id"], "rev_abc")
-        self.assertEqual(new["supersedes"], "pr1")
-        self.assertNotEqual(new["record_id"], "pr1")
+        new = resolve_prerevision(r, source_revision_id="rev_abc", supersedes=r.record_id,
+                                  interval_ref="iv_successor")
+        self.assertIsInstance(new, ResolvedInterval)
+        self.assertEqual(new.source_revision_id, "rev_abc")
+        self.assertEqual(new.supersedes, "pr1")
+        self.assertNotEqual(new.record_id, "pr1")
+        self.assertTrue(new.refinement_eligible)
+
+    def test_a_resolution_must_name_a_different_source_revision(self):
+        r = PreRevisionRecord("pr1", occurrence_ref="drive://x", revision_resolution="PENDING")
+        with self.assertRaises(ValueError):
+            resolve_prerevision(r, source_revision_id="", supersedes=r.record_id,
+                                interval_ref="iv_successor")
+
+    def test_the_successor_projects_into_the_existing_A1_envelope(self):
+        r = PreRevisionRecord("pr1", occurrence_ref="drive://x", revision_resolution="PENDING")
+        fields = resolve_prerevision(r, source_revision_id="rev_abc",
+                                     supersedes=r.record_id,
+                                     interval_ref="iv_successor").to_candidate_fields()
+        # the interval-bearing subset belongs to A.1; the supersession link is explicit
+        self.assertEqual(set(fields), {"source_revision_id", "interval_id",
+                                       "endpoint_semantics", "supersedes", "occurrence_ref"})
 
 if __name__ == "__main__":
     unittest.main()
@@ -1682,34 +1713,94 @@ class PreRevisionRecord:
     revision_resolution: str = "PENDING"
     source_revision_id: str | None = None
     interval: None = None
+    #: Set only once the occurrence resolves, pointing at the interval-bearing successor.
+    interval_ref: str | None = None
 
     def __post_init__(self) -> None:
         if not self.occurrence_ref:
             raise ValueError("occurrence reference is required")
         if self.source_revision_id is not None:
             raise ValueError("an occurrence id must never occupy a source_revision_id slot")
+        if self.interval is not None:
+            raise ValueError("a pre-revision record carries NO typed interval")
 
     @property
     def refinement_eligible(self) -> bool:
         return self.revision_resolution == "RESOLVED"
 
 
-def resolve_prerevision(record: PreRevisionRecord, *, source_revision_id: str, supersedes: str) -> dict:
-    """Resolution creates a NEW interval-bearing record that supersedes the pre-revision one."""
+@dataclass(frozen=True)
+class ResolvedInterval:
+    """O-9: the TYPED, interval-bearing successor of a resolved pre-revision occurrence.
+
+    This is deliberately NOT a thirteenth Gate-3 schema. The interval itself belongs to the
+    EXISTING applicable representation -- the ingress-candidate envelope (Appendix A.1,
+    produced by Task 15) -- and `to_candidate_fields()` emits exactly that subset, carrying an
+    explicit supersession link back to the pre-revision record.
+    """
+    record_id: str
+    source_revision_id: str
+    supersedes: str
+    occurrence_ref: str
+    interval_ref: str
+    revision_resolution: str = "RESOLVED"
+    endpoint_semantics: str = "half_open"
+
+    def __post_init__(self) -> None:
+        if self.revision_resolution != "RESOLVED":
+            raise ValueError("a resolved successor must record revision_resolution=RESOLVED")
+        if not self.interval_ref:
+            raise ValueError("a resolved successor must reference an interval-bearing claim")
+        if self.endpoint_semantics != "half_open":
+            raise ValueError("intervals are half-open")
+
+    @property
+    def refinement_eligible(self) -> bool:
+        return True
+
+    def to_candidate_fields(self) -> dict:
+        """The A.1 interval-bearing subset, with the supersession link made explicit.
+
+        The precise time_domain/start/end/precision/evidence_class of the successor come from
+        the referenced interval claim, which Task 15 admits through `validate_candidate`.
+        """
+        return {
+            "source_revision_id": self.source_revision_id,
+            "interval_id": self.interval_ref,
+            "endpoint_semantics": self.endpoint_semantics,
+            "supersedes": self.supersedes,
+            "occurrence_ref": self.occurrence_ref,
+        }
+
+
+def resolve_prerevision(record: PreRevisionRecord, *, source_revision_id: str,
+                        supersedes: str, interval_ref: str) -> ResolvedInterval:
+    """O-9: resolution produces a TYPED, interval-bearing successor.
+
+    It is deliberately NOT a thirteenth schema and NOT an untyped orphan dict: the resolved
+    occurrence moves into the existing applicable Gate-3 interval representation (the ingress
+    candidate envelope produced by Task 15), carrying an explicit supersession link back to
+    the pre-revision record.
+    """
+    if not source_revision_id:
+        raise ValueError("a resolution must name a source revision")
+    if source_revision_id == record.source_revision_id:
+        raise ValueError("a resolution must name a DIFFERENT source revision")
     digest = hashlib.sha256(f"{source_revision_id}:{supersedes}".encode()).hexdigest()[:16]
-    return {
-        "record_id": f"rev_{digest}",
-        "source_revision_id": source_revision_id,
-        "supersedes": supersedes,
-        "occurrence_ref": record.occurrence_ref,
-        "revision_resolution": "RESOLVED",
-    }
+    return ResolvedInterval(
+        record_id=f"rev_{digest}",
+        source_revision_id=source_revision_id,
+        supersedes=supersedes,
+        occurrence_ref=record.occurrence_ref,
+        interval_ref=interval_ref,
+        revision_resolution="RESOLVED",
+    )
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_prerevision -v`
-Expected: PASS — `OK` (3 tests)
+Expected: PASS — `OK` (5 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -3214,6 +3305,15 @@ class EditPlanRevision:
         object.__setattr__(self, "source_revision_ids", tuple(self.source_revision_ids))
         object.__setattr__(self, "pinned_refinements", dict(self.pinned_refinements))
         object.__setattr__(self, "pinned_decisions", dict(self.pinned_decisions))
+        # MAT-12: plan_scope is validated UNCONDITIONALLY, outside the pinned-refinement
+        # loop, so an empty collection cannot bypass it. A plan with nothing pinned is not a
+        # plan, so it is rejected outright rather than silently passing validation.
+        if self.plan_scope not in ("REAL", "SYNTHETIC_FIXTURE"):
+            raise ValueError("plan_scope must be REAL or SYNTHETIC_FIXTURE")
+        if not self.pinned_refinements:
+            raise ValueError("a plan revision must pin at least one refinement")
+        if set(self.pinned_decisions) - set(self.pinned_refinements):
+            raise ValueError("a plan may not pin a decision with no matching refinement")
         for ref_id, interval in self.pinned_refinements.items():
             if not interval.get("produced_by_gate3_refinement_attempt"):
                 raise ValueError(f"{ref_id} is not a Gate-3 refinement output")
@@ -3227,8 +3327,6 @@ class EditPlanRevision:
             if not isinstance(decision, EditorialDecision):
                 raise ValueError("a plan must pin an EditorialDecision record, not "
                                  f"{type(decision).__name__}")
-            if self.plan_scope not in ("REAL", "SYNTHETIC_FIXTURE"):
-                raise ValueError("plan_scope must be REAL or SYNTHETIC_FIXTURE")
             if self.plan_scope == "SYNTHETIC_FIXTURE":
                 # Structural synthetic chain testing is permitted, but ONLY with a
                 # fixture-scoped synthetic principal, and the plan is then
@@ -4407,7 +4505,10 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_contract_compat -v`
-Expected: FAIL — one or more assertions fail until all earlier tasks are complete
+Expected: FAIL — `FileNotFoundError: tests/gate3/test_contract_compat.py` (the module does not
+exist yet). This is an M2 **guard** task that adds no production code: once every earlier task is
+complete, a GREEN first execution is the CORRECT and EXPECTED outcome. Record it as green and do
+not manufacture a failing assertion (ruling R-7).
 
 - [ ] **Step 3: Write minimal implementation**
 
@@ -4635,9 +4736,13 @@ The Task 30 test must therefore assert **computed** independence and a real re-d
         self.assertNotIn("gate3.verify.run_verification",
                          ("gate3.refinement.refine", "gate3.fixturegen.generate_fixture"))
 
-    def test_verifier_reports_not_observed_rather_than_guessing(self):
+    def test_verifier_with_subjects_still_reports_not_observed(self):
+        # Distinct from the Step-1 case above: the SAME availability reporting must hold for a
+        # verifier run that actually re-derived something. (A duplicate method name would
+        # silently overwrite the Step-1 case, so the name is deliberately distinct.)
         with scratch_dir("t30_6") as d:
-            rep = run_verification(evidence_dir=d)
+            out = generate_fixture("cfr_4s_shape", d, out_name="nb.mp4")
+            rep = run_verification(evidence_dir=d, container_path=out["path"])
         self.assertIn("NOT_OBSERVED", rep)
 ```
 
@@ -5406,7 +5511,10 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_m3_end_to_end -v`
-Expected: FAIL until all M2 joins are consistent
+Expected: FAIL — `FileNotFoundError: tests/gate3/test_m3_end_to_end.py` (the module does not
+exist yet). This is a CHAIN/guard task: Step 3 adds no production code, so once Tasks 1–35 are
+green a GREEN first execution is the CORRECT and EXPECTED outcome. Record it as green and do not
+manufacture a failing assertion (ruling R-7).
 
 - [ ] **Step 3: Write minimal implementation**
 
@@ -5862,8 +5970,11 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_suite_budget -v`
-Expected: FAIL — `ModuleNotFoundError: No module named 'gate3.lease'` (before Task 25) and, once Task 25
-exists, the child-run must still fail until every other task's tests are green.
+Expected: FAIL — `FileNotFoundError: tests/gate3/test_suite_budget.py` (the module does not exist
+yet). This is the M3 **budget/observability** task: once Tasks 1–37 are green, a GREEN first
+execution is the CORRECT and EXPECTED outcome. Its Step 3 creates the authoritative suite runner
+AND the budget test module, so it is not a "no production change" task. Record the first run
+honestly; do not manufacture a failing assertion.
 
 - [ ] **Step 3: Write the explicit serial suite runner**
 
