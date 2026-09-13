@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "stage-b-app-sandbox-receipt.v1",
+  "type": "object",
+  "required": ["schema_version", "status", "backend_id", "run_id", "certified_stage_a_candidate_sha", "bundle", "signing", "entitlements", "runtime_identity", "model", "ffmpeg", "filesystem", "network", "child_inheritance", "lifecycle", "repeatability", "prohibited_actions"],
+  "properties": {
+    "schema_version": {"const": "stage-b-app-sandbox.v1"},
+    "status": {"type": "string"},
+    "backend_id": {"const": "macos_app_sandbox_v1"},
+    "run_id": {"type": "string", "minLength": 1},
+    "certified_stage_a_candidate_sha": {"const": "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428"},
+    "bundle": {"type": "object"},
+    "signing": {"type": "object"},
+    "entitlements": {"type": "object"},
+    "runtime_identity": {"type": "object"},
+    "model": {"type": "object"},
+    "ffmpeg": {"type": "object"},
+    "filesystem": {"type": "object"},
+    "network": {"type": "object"},
+    "child_inheritance": {"type": "object"},
+    "lifecycle": {"type": "object"},
+    "repeatability": {"type": "object"},
+    "prohibited_actions": {"type": "object"}
+  },
+  "additionalProperties": true
+}
