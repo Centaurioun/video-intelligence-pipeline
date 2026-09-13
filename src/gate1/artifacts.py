@@ -294,3 +294,94 @@ def load_artifact_root(path: Path) -> dict[str, object]:
         else:
             loaded[name] = json.loads(raw)
     return loaded
+
+
+# --------------------------------------------------------------------------- #
+# Deterministic identity and rebuildability
+# --------------------------------------------------------------------------- #
+
+#: Fields recording volatile runtime/resource observations. They are excluded
+#: from identity digests: a wall-clock or resource measurement is an observation,
+#: never a scientific identity input.
+VOLATILE_FIELDS = frozenset({"wall_time_ms"})
+
+EXACT_REBUILD_AVAILABLE = "EXACT_REBUILD_AVAILABLE"
+EXACT_REBUILD_UNAVAILABLE = "EXACT_REBUILD_UNAVAILABLE"
+NOT_A_RUN = "NOT_A_RUN"
+
+TOMBSTONE_FIELDS = (
+    "artifact_id",
+    "artifact_type",
+    "payload_digest",
+    "producer_ref",
+    "availability",
+    "rebuildability",
+)
+
+TOMBSTONE_AVAILABILITY = "REMOVED_BY_RETENTION"
+
+
+def _without_volatile(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _without_volatile(item) for key, item in value.items()
+                if key not in VOLATILE_FIELDS}
+    if isinstance(value, (list, tuple)):
+        return [_without_volatile(item) for item in value]
+    return value
+
+
+def identity_digest_map(root: Path) -> dict[str, str]:
+    """Content digest of every present artifact after volatile stripping."""
+    source = Path(root)
+    digests: dict[str, str] = {}
+    for name in ARTIFACT_FILENAMES:
+        path = source / name
+        if not path.is_file():
+            continue
+        raw = path.read_text(encoding="utf-8")
+        if name in JSONL_ARTIFACTS:
+            payload: Any = [json.loads(line) for line in raw.splitlines() if line.strip()]
+        else:
+            payload = json.loads(raw)
+        digests[name] = sha256_digest(_without_volatile(payload))
+    return digests
+
+
+def _tombstones(source: Path) -> list[Mapping[str, Any]]:
+    ledger_path = source / "failure_ledger.json"
+    if not ledger_path.is_file():
+        return []
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    records = ledger.get("tombstones") or []
+    if not isinstance(records, list):
+        return []
+    return [record for record in records if isinstance(record, Mapping)]
+
+
+def rebuildability_status(root: Path) -> str:
+    """Report whether exact rebuildability is claimable for this root.
+
+    A complete ten-artifact root is exactly rebuildable. A root missing only
+    tombstoned artifacts is refused: the retention record preserves provenance
+    but the exact rebuild claim is unavailable.
+    """
+    source = Path(root)
+    if not source.is_dir():
+        return NOT_A_RUN
+    present = {
+        entry.name
+        for entry in source.iterdir()
+        if entry.is_file() and not entry.name.startswith(".")
+    }
+    missing = set(ARTIFACT_FILENAMES) - present
+    if not missing:
+        return EXACT_REBUILD_AVAILABLE
+
+    records = _tombstones(source)
+    tombstoned = {record.get("artifact_id") for record in records}
+    refusal = any(
+        record.get("rebuildability") == EXACT_REBUILD_UNAVAILABLE for record in records
+    )
+    if missing <= tombstoned and refusal:
+        return EXACT_REBUILD_UNAVAILABLE
+    return NOT_A_RUN

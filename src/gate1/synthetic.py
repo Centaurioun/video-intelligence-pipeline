@@ -26,6 +26,8 @@ from typing import Any
 from gate1.adapters.embedding import FakeEmbeddingAdapter
 from gate1.artifacts import (
     ARTIFACT_FILENAMES,
+    EXACT_REBUILD_UNAVAILABLE,
+    TOMBSTONE_AVAILABILITY,
     contract_digest,
     derived_run_id,
     descriptor_digest,
@@ -36,6 +38,7 @@ from gate1.artifacts import (
     ranked_candidate_payload,
     write_artifact_root,
 )
+from gate1.canonical_json import sha256_digest_bytes
 from gate1.contracts.types import (
     SYNTHETIC_BACKEND,
     BenchmarkEnvelope,
@@ -342,3 +345,42 @@ def run_synthetic_fixture(
     write_artifact_root(destination, candidate)
     verify_path(destination, mode="SYNTHETIC")
     return destination
+
+
+def apply_retention_tombstone(root: Path, artifact_id: str) -> dict[str, Any]:
+    """Simulate authorized retention of one derived artifact.
+
+    The artifact bytes are removed and a permitted tombstone is recorded in the
+    retained failure/provenance ledger. The tombstone keeps only the artifact id,
+    type, payload digest, producer reference, and availability state: no source
+    locator, filesystem path, credential, request body, or environment value.
+    Exact rebuildability becomes unavailable and is stated rather than implied.
+    """
+    destination = Path(root)
+    target = destination / artifact_id
+    if not target.is_file():
+        raise SyntheticRunError(f"artifact {artifact_id!r} is not present to retain")
+
+    ledger_path = destination / "failure_ledger.json"
+    if not ledger_path.is_file():
+        raise SyntheticRunError("retention requires retained failure/provenance evidence")
+
+    payload_digest = sha256_digest_bytes(target.read_bytes())
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    tombstones = ledger.setdefault("tombstones", [])
+    tombstones.append(
+        {
+            "artifact_id": artifact_id,
+            "artifact_type": "DERIVED_REPLAYABLE",
+            "payload_digest": payload_digest,
+            "producer_ref": f"attempt:{ledger.get('attempt_id', ATTEMPT_ID)}",
+            "availability": TOMBSTONE_AVAILABILITY,
+            "rebuildability": EXACT_REBUILD_UNAVAILABLE,
+        }
+    )
+    ledger_path.write_text(
+        json.dumps(ledger, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+    target.unlink()
+    return ledger
