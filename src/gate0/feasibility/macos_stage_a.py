@@ -27,6 +27,12 @@ def _sha(path: Path) -> str:
 def _vector_digest(v: tuple[float, ...]) -> str:
     return hashlib.sha256(json.dumps(v, separators=(",", ":")).encode()).hexdigest()
 
+def _command_text(argv: list[str]) -> str:
+    try:
+        return subprocess.run(argv, check=False, capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return "NOT_OBSERVED"
+
 
 def _assert_contained(path: Path, root: Path, label: str) -> None:
     try:
@@ -40,6 +46,9 @@ def run_stage_a(*, model_root: Path, synthetic_root: Path, synthetic_media: Path
                 runtime_identity: Mapping[str, Any], expected_weights_sha256: str,
                 model_revision: str = "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed") -> dict[str, Any]:
     start = time.perf_counter()
+    vm_before = _command_text(["/usr/bin/vm_stat"])
+    swap_before = _command_text(["/usr/sbin/sysctl", "vm.swapusage"])
+    memsize = _command_text(["/usr/sbin/sysctl", "-n", "hw.memsize"])
     root = Path(synthetic_root).resolve(); media = Path(synthetic_media).resolve()
     _assert_contained(media, root, "SYNTHETIC_MEDIA")
     if not root.is_dir() or not media.is_file():
@@ -63,14 +72,14 @@ def run_stage_a(*, model_root: Path, synthetic_root: Path, synthetic_media: Path
         "schema_version": "stage-a-py314.v1", "status": "SUCCEEDED",
         "runtime_identity": dict(runtime_identity),
         "model": {"root": str(Path(model_root).resolve()), "revision": model_revision, "weights_sha256": _sha(Path(model_root) / "model.safetensors")},
-        "processor_digest": model.asset_identity.processor_digest if model.asset_identity else "NOT_OBSERVED",
-        "preprocessing_digest": model.asset_identity.preprocessing_digest if model.asset_identity else "NOT_OBSERVED",
+        "processor_digest": _sha(Path(model_root) / "tokenizer_config.json"),
+        "preprocessing_digest": _sha(Path(model_root) / "preprocessor_config.json"),
         "image": {"dimension": len(iv.vector), "finite": True, "non_zero": True, "vector_sha256": _vector_digest(iv.vector)},
         "text": {"dimension": len(tv.vector), "finite": True, "non_zero": True, "vector_sha256": _vector_digest(tv.vector)},
         "synthetic_input": {"root": str(root), "media": str(media), "sha256": _sha(media)},
         "ffmpeg": tools.__dict__,
         "pts_oracle": {"stream_index": 0, "time_base": [frames[0].time_base_num, frames[0].time_base_den], "pts": [f.raw_pts_ticks for f in frames]},
-        "resources": {"wall_seconds": time.perf_counter() - start, "python_ru_maxrss": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss, "child_ru_maxrss": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss, "combined_peak": "NOT_OBSERVED", "measurement_units": "macOS ru_maxrss bytes; wall seconds"},
+        "resources": {"wall_seconds": time.perf_counter() - start, "python_ru_maxrss": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss, "child_ru_maxrss": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss, "combined_peak": "NOT_OBSERVED", "measurement_units": "macOS ru_maxrss bytes; wall seconds", "sysctl_hw_memsize": memsize, "vm_stat_before": vm_before, "vm_stat_after": _command_text(["/usr/bin/vm_stat"]), "vm_swapusage_before": swap_before, "vm_swapusage_after": _command_text(["/usr/sbin/sysctl", "vm.swapusage"])},
         "host": {"system": platform.system(), "machine": platform.machine()},
     }
     output_receipt = Path(output_receipt); output_receipt.parent.mkdir(parents=True, exist_ok=True)
