@@ -27,7 +27,11 @@ def _require_mapping(value: Any, name: str) -> Mapping[str, Any]:
 
 def _require_denial_probe(probe: Any, name: str) -> None:
     p = _require_mapping(probe, name)
-    if p.get("transmitted_bytes", 0) != 0:
+    # Absence is not a zero-byte observation.  Never manufacture security
+    # evidence from a missing field.
+    if "transmitted_bytes" not in p:
+        raise ValueError(f"{name}_TRANSMITTED_BYTES_NOT_OBSERVED")
+    if p["transmitted_bytes"] != 0:
         raise ValueError(f"{name}_TRANSMITTED_BYTES")
     if p.get("boundary") not in {"APP_SANDBOX", "MACOS_SANDBOX"}:
         raise ValueError(f"{name}_NOT_OS_BOUNDARY_DENIAL")
@@ -61,6 +65,8 @@ def validate_stage_b_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
     for key in ("allow", "deny"):
         if key not in fs:
             raise ValueError(f"MISSING_FILESYSTEM_RESULT:{key}")
+    if r.get("status") not in {"SUCCEEDED", "PASS"}:
+        raise ValueError("RECEIPT_NOT_SUCCESSFUL")
     return copy.deepcopy(dict(r))
 
 

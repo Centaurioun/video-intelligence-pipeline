@@ -69,6 +69,15 @@ def _verify_security_evidence(receipt: Mapping[str, Any], *, synthetic_only: boo
     if deny.get("outcome") not in {"DENIED", "BLOCKED"}:
         raise ValueError("FILESYSTEM_DENIAL_EVIDENCE_MISSING")
 
+    # Lifecycle closure is an evidence claim, not an inferred property of a
+    # successful process exit.  Require explicit controller observations.
+    lifecycle = _mapping(receipt.get("lifecycle"), "lifecycle")
+    if lifecycle.get("no_orphaned_children") is not True:
+        raise ValueError("ORPHAN_CHILD_EVIDENCE_MISSING")
+    child = _mapping(receipt.get("child_inheritance"), "child_inheritance")
+    if child.get("observed") is not True:
+        raise ValueError("CHILD_INHERITANCE_EVIDENCE_MISSING")
+
 
 def verify_receipt(receipt: Mapping[str, Any], *, synthetic_only: bool = True) -> dict[str, Any]:
     validated = validate_stage_b_receipt(receipt)
