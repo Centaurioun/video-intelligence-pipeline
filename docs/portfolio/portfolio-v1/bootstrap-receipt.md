@@ -52,4 +52,9 @@ No protected/archive media, scored or held-out execution, provider/cloud inferen
 
 ## Terminal disposition
 
-Pending independent bootstrap certification; no Gate implementation was begun.
+`FOUR_GATE_PORTFOLIO_BOOTSTRAP_PASS`
+
+Independent certification: `docs/portfolio/portfolio-v1/bootstrap-certification.md`.
+`BOOTSTRAP_CERTIFIED_CANDIDATE_SHA=6ee94b394a7975ea75aad50d2763318ede43eb40`.
+`BOOTSTRAP_CLOSEOUT_HEAD_SHA=21c131b7459bb0ad28a483abd9a39cf4a706712f`.
+No Gate implementation was begun.
