@@ -210,3 +210,40 @@ refs; empty frozen-surface diff versus the approved base; no vendor hostname;
 the plan unedited since approval; all seven named false-PASS routes denied;
 no real socket or probe-entrypoint execution; `C12 = NOT_OBSERVED`; Stage B
 `NEEDS_WORK`; no promotion.
+
+### Remediation generation 1 — disposition INTEGRATED (`f6231de`)
+
+One bounded remediation lane (TDD, failing oracle first) closed F1/F2/F3 in
+`f6231de337ff8dd99fff53efdacd1899f958d649`, touching exactly three files:
+`src/gate0/feasibility/macos_stage_b_verdict.py`,
+`scripts/verify-stage-b-sandbox.py`,
+`tests/gate0/unit/test_macos_stage_b_v2_attribution_binding.py` (+19 oracles).
+
+Main-agent verification (independent of the lane's own report), through the real
+CLI with the repo's own fixtures:
+
+| Case | Observed |
+|---|---|
+| F1 certifier case (row window `12:00:00.000000–12:00:00.100000`, record `12:00:00.900000`) | exit **20**, `NEEDS_WORK`, `failure_code=ATTRIBUTION_RECORD_OUTSIDE_WINDOW`, `failing_predicate=C12`, `c12_pass_eligible=false`, no traceback |
+| F1 control (record inside **both** windows) | exit **0**, `PASS`, `c12_pass_eligible=true` |
+| F2 (non-string `verbatim_line`) | exit **20**, no traceback (was exit 1 + `TypeError`) |
+| F3(a) missing declared capture ref + good `--os-evidence-capture` | exit **20**, `BLOCKED:EVIDENCE_REFERENCE_BINDING_VIOLATION:OS_EVIDENCE_REFERENCE_MISMATCH:declared=…|supplied=…` |
+| F3(b) flag pointing at other evidence | exit **20**, no PASS |
+| F3(c) PASS control | exit **0**; evidence block echoes resolved `path`, `capture_digest`/`artifact_digest`, `status=USED` and `reference_binding=MATCHED` |
+
+Also re-verified by the main agent: changed paths are exactly the three owned
+files; the approved plan blob is unmodified; the shared-contract / registry /
+entitlement-renderer / signing-Swift surfaces diff empty against
+`0ed4ae84`; the protected-symbol AST pin passes; `tests/gate0` = **755 passed**;
+no pre-existing oracle was deleted (the only deletions are in-place rewrites of
+`_write_case`, `_run_cli` and `_load_v2_evidence`).
+
+Carried to the certifier as an explicit question: the F1 case keeps C13 closure
+`SATISFIED` (its §7.1 item 6 component is the capture-admissible OS denial) so
+the §10.2 row-window falsifier is named at C12 — required by the frozen
+C13→C12 precedence in order to surface `ATTRIBUTION_RECORD_OUTSIDE_WINDOW` as
+the top-level code rather than collapsing it into `STAGE_FIDELITY_VIOLATION`.
+Raw OS records carry only a wall-clock `timestamp`, so the admitted record is
+bounded on that axis; the declared window's monotonic bounds remain required to
+be contained by the capture window. F5 (this ledger's status table) was fixed
+separately in `9f860b4`.
