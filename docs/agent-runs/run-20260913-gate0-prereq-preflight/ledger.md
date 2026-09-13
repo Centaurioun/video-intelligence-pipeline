@@ -3,7 +3,7 @@
 run_id=run-20260913-gate0-prereq-preflight
 base_sha=5ff21c8b68ce8af3e181656d3df77c24795e6e3d
 model_policy=gpt-5.6-luna medium
-status=INTEGRATED_PENDING_PUSH
+status=COMPLETE_SYNCED
 
 Pre-existing untracked state preserved: .agents/, video-intelligence-pipeline-prompt.md
 
