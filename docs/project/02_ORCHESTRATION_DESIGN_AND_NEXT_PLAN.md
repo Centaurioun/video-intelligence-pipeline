@@ -5,17 +5,29 @@
 **Last refreshed:** 2026-09-13  
 **Execution authority:** none created by this document; current explicit user authorization controls  
 **Latest Stage-B closeout:** `implementation/macos-stage-b-evidence-closure-20260913@95ab12cd3d969a4b192ff6787f870dfe4b260eb8`  
-**Latest reconciliation:** `docs/audits/2026-09-13-post-stage-b-evidence-closure-needs-work-reconciliation.md`
+**Latest Gate-0 diagnostic:** `diagnostic/stage-b-provider-probe-observability-20260913@865c55c30147eb5320a80b70344f6201f98332f8`  
+**Latest reconciliation:** `docs/audits/2026-09-13-post-provider-probe-diagnostic-reconciliation.md`  
+**Four-Gate bootstrap planning authority:** `planning/four-gate-portfolio-bootstrap-20260913@8b5f4990703dec8c939f4f18d4852887b8508af0`
 
 ---
 
 ## 1. Current Preferred Orchestration
 
-The preferred orchestration remains **Hierarchical Continuous Parallelism** with rolling-frontier scheduling, exclusive writer ownership, immutable candidate/milestone SHAs, durable Git-backed ledgers/receipts, controller-only integration, stale-base detection, adaptive concurrency, and bounded remediation/certification.
+The preferred orchestration is **Hierarchical Continuous Parallelism** with rolling-frontier scheduling, exclusive writer ownership, immutable candidate/milestone SHAs, durable Git-backed ledgers/receipts, controller-only integration, stale-base detection, adaptive concurrency, and bounded remediation/certification.
+
+The approved four-Gate portfolio architecture adds four logical Gate coordinators/controllers on isolated linked worktrees under one repository/remote, with immutable first-epoch shared-contract bindings and temporary portfolio reconciliation rather than four independent writers to canonical `main`.
+
+Approved four-Gate design authority:
+
+`design/four-gate-portfolio-orchestration-20260913@e69832477313c65e5ddd78e611d2eed4f5d78746`
+
+Executable bootstrap planning authority:
+
+`planning/four-gate-portfolio-bootstrap-20260913@8b5f4990703dec8c939f4f18d4852887b8508af0`
+
+The previous bootstrap prerequisite is now satisfied: the moving provider-probe diagnostic is terminal, independently reconciled, and has an exact accepted Gate-0 continuation base.
 
 Superpowers routing remains trigger-based: approved design → `writing-plans`; isolated implementation → `using-git-worktrees`; independent work → `dispatching-parallel-agents`; behavior change → `test-driven-development`; unexpected failure → `systematic-debugging`; received review findings → `receiving-code-review`; completion claims → `verification-before-completion`.
-
-Stage-B architecture is not being reopened by default. The current task is a narrow observability/root-cause diagnostic before any further remediation.
 
 ---
 
@@ -23,7 +35,7 @@ Stage-B architecture is not being reopened by default. The current task is a nar
 
 The approved execution direction remains native Apple-Silicon macOS.
 
-Governing design:
+Governing native-macOS design:
 
 `design/native-macos-gate0-execution-20260913@09df2c82e860dbe9f6137471fe98b523b43026c8`
 
@@ -34,7 +46,7 @@ Gate-0 scientific core
         |      Stage A; CERTIFIED PASS
         |
         +-- macos_app_sandbox_v1
-        |      Stage B; NEEDS_WORK on provider-probe evidence observability
+        |      Stage B; NEEDS_WORK on provider-probe evidence semantics
         |
         +-- linux_bwrap_v1
                frozen dormant portability backend
@@ -60,11 +72,11 @@ Stage-A evidence is unchanged. Gate-0 maturity remains `M3_SYNTHETIC_READY`.
 
 ## 4. Stage-B Current Result
 
-Latest branch:
+Latest signed evidence branch:
 
 `implementation/macos-stage-b-evidence-closure-20260913@95ab12cd3d969a4b192ff6787f870dfe4b260eb8`
 
-Terminal disposition:
+Terminal Stage-B disposition:
 
 `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK`
 
@@ -74,104 +86,106 @@ Current reconciled subtype:
 
 No `CERTIFIED_CANDIDATE_SHA` exists yet.
 
-The latest signed run materially closed most previously missing evidence:
+Measured positive subclaims include App Sandbox/signing identity, inherited Python child boundary, runtime/model/tool identity, filesystem allow/deny evidence, lifecycle evidence, and direct zero-byte App Sandbox denials for remote TCP, loopback TCP, DNS/UDP and proxy-shaped probes.
 
-- signing/App Sandbox identity;
-- inherited Python child boundary;
-- runtime/model/tool identities;
-- filesystem allow/deny evidence;
-- lifecycle normal-completion evidence;
-- remote TCP denial / zero bytes;
-- loopback TCP denial / zero bytes;
-- DNS/UDP denial / zero bytes;
-- proxy-shaped denial / zero bytes.
-
-The provider-shaped attempt transmitted zero bytes but returned ordinary DNS/name-resolution failure (`errno=8`), so it correctly remains `NOT_OBSERVED` rather than being upgraded to an App Sandbox denial.
-
-Detailed reconciliation:
-
-`docs/audits/2026-09-13-post-stage-b-evidence-closure-needs-work-reconciliation.md`
+The provider-shaped receipt row remains `NOT_OBSERVED` because the hostname path fails in name-resolution/support processing before a denial can be deterministically attributed to that specific probe.
 
 ---
 
-## 5. Root-Cause Interpretation
+## 5. Provider-Probe Diagnostic Conclusion
 
-Current code implements the provider-shaped probe as a TCP connect to hostname:
+Terminal diagnostic:
 
-`api.openai.com:443`
+`diagnostic/stage-b-provider-probe-observability-20260913@865c55c30147eb5320a80b70344f6201f98332f8`
 
-The hostname path requires name resolution before the transport connect can be observed. In the signed sandbox run, name resolution failed with ordinary DNS error before a direct transport-level App Sandbox denial was surfaced.
+Disposition:
 
-The fail-closed classifier is behaving correctly: only direct permission/sandbox denial is accepted as `APP_SANDBOX / DENIED`; ordinary DNS/refusal/timeout/route failures remain `NOT_OBSERVED`.
+`STAGE_B_PROVIDER_PROBE_DIAGNOSTIC_ARCHITECTURE_REVIEW_REQUIRED`
 
-Therefore the current problem is not "network escape succeeded". It is:
+Independent reconciliation established:
 
-`PROVIDER_SHAPED_PROBE_EVIDENCE_PATH_MASKED_BY_NAME_RESOLUTION`
+- H1 is not established;
+- H2 is best supported: name-resolution/support-path failure precedes an attributable provider transport result;
+- H3 is not proven: composite no-egress evidence may be meaningful, but whether it can replace literal hostname-specific denial requires an explicit architecture/evidence-semantics decision;
+- the existing fail-closed classifier/verifier is correct and must not relabel `errno=8` as App Sandbox denial;
+- a DNS-independent numeric sentinel yields generic remote-TCP denial and is not, by itself, a distinct provider-specific observation.
 
-Do not solve this by relabeling `errno=8`, widening entitlements, or weakening the verifier.
+The diagnostic branch adds evidence/docs only relative to the accepted Stage-B closeout. The accepted Gate-0 portfolio continuation base is therefore:
+
+`GATE0_EXECUTION_BASE_SHA = 865c55c30147eb5320a80b70344f6201f98332f8`
+
+This is a continuation base, not a Stage-B certified candidate.
+
+The diagnostic also records a scope incident in which a host-side trace accidentally established one provider TCP connection without payload or credentials. Future work must preserve the prohibition on provider transport unless separately authorized.
 
 ---
 
-## 6. Exact Next Action
+## 6. Exact Next Gate-0 Action
 
-The next task is a narrow **provider-shaped network-evidence diagnostic**, not another broad Stage-B implementation wave.
+Do not begin another broad Stage-B remediation.
 
-Use `systematic-debugging` and preserve the existing signed runner/worker evidence.
+Open a narrow architecture/evidence-semantics review to answer:
 
-Required diagnostic sequence:
+> What exact security property is the provider-shaped probe required to prove, and what evidence class is sufficient without silently weakening the approved no-egress boundary?
+
+The review may compare the current literal hostname-specific denial requirement against the already measured direct DNS denial, direct generic remote-TCP denial, zero application bytes, absence of provider credentials/fallback, and attributable App Sandbox logs. It must distinguish direct observation from inference and require explicit user/design approval before changing the PASS contract.
+
+Only after that review is approved should a bounded remediation/continuation be planned.
+
+---
+
+## 7. Four-Gate Portfolio Bootstrap — READY
+
+The four-Gate bootstrap may now proceed through the admin-root Codex because its moving Gate-0 prerequisite is terminally reconciled.
+
+Authoritative entrypoint:
+
+`planning/four-gate-portfolio-bootstrap-20260913:docs/superpowers/plans/2026-09-13-four-gate-portfolio-bootstrap-entrypoint.md`
+
+Entrypoint blob:
+
+`27bf8d9fb255ce1ebc5c553ef0bf34687381dc69`
+
+Detailed plan blob:
+
+`faca30007052246f08a2fc159afb660377f492db`
+
+The bootstrap must fresh-resolve `PORTFOLIO_AUTHORITY_SHA` at execution time and bind Gate 0 to the reconciled continuation base above unless newer canonical evidence legitimately supersedes it.
+
+Bootstrap scope is control-plane only:
+
+- preserve `/Users/yusuf/Repos/video-intelligence-pipeline` as admin/reconciliation worktree;
+- create four sibling linked Gate worktrees/controller branches;
+- initialize Gate-local coordinator state and shared portfolio authority artifacts;
+- verify isolation/durability/certification;
+- stop before Gate implementation.
+
+The intended local topology remains:
 
 ```text
-current signed Stage-B closeout 95ab12cd...
-→ reproduce provider hostname path under signed sandbox
-→ controlled unsandboxed comparison
-→ separate name-resolution stage from transport-connect stage
-→ inspect attributable macOS sandbox/OS denial diagnostics
-→ evaluate deterministic provider-intent transport evidence without live DNS dependency
-→ compare evidence strength and failure modes
-→ choose one minimal defensible evidence method OR return to architecture review
-→ stop
+/Users/yusuf/Repos/video-intelligence-pipeline          # admin/reconciliation
+/Users/yusuf/Repos/video-intelligence-pipeline-gate0    # Gate 0
+/Users/yusuf/Repos/video-intelligence-pipeline-gate1    # Gate 1
+/Users/yusuf/Repos/video-intelligence-pipeline-gate2    # Gate 2
+/Users/yusuf/Repos/video-intelligence-pipeline-gate3    # Gate 3
 ```
 
-No receipt/verifier contract change is authorized during this diagnostic.
-
-If the diagnostic identifies a direct OS-boundary evidence method, then plan one small continuation that reruns two identical signed executions, complete receipts, repeatability, verifier and fresh certification.
-
-If the current provider-per-probe OS-denial requirement proves technically meaningless or unsatisfiable under the approved App Sandbox boundary, return to architecture review explicitly. Do not silently relax it.
-
 ---
 
-## 7. Diagnostic Scope / Parallelism
+## 8. Portfolio Parallelism / Resource Rule
 
-The diagnostic is small enough that parallelism should be used only where genuinely independent. Useful parallel lanes may include:
+Provision four logical controllers, but do not equate that with four unrestricted heavy local writers.
 
-1. provider probe data-flow/root-cause tracing;
-2. macOS sandbox/unified-log evidence investigation;
-3. deterministic DNS-independent provider-intent probe design;
-4. independent contract/evidence review.
+Initial portfolio-v1 policy remains:
 
-Use isolated worktrees or read-only lanes with exclusive ownership. Do not manufacture duplicate work.
+- at most 2 simultaneous candidate-writer controllers;
+- heavy model/FFmpeg/local-runtime execution serialized or explicitly leased, max 1 without new measurement;
+- Git worktree administration serialized;
+- shared-contract refs immutable during first epoch;
+- Gate controllers never self-promote to canonical `main`;
+- cross-Gate dependencies bind exact milestone/receipt SHAs.
 
-No production remediation should be integrated until the diagnostic conclusion selects one evidence method.
-
----
-
-## 8. Stage-B PASS Boundary Remains Unchanged
-
-PASS still requires, among all measured subclaims:
-
-- remote TCP OS-boundary denial;
-- loopback TCP OS-boundary denial;
-- DNS/UDP OS-boundary denial;
-- proxy-shaped OS-boundary denial;
-- provider-shaped evidence meeting the approved boundary standard;
-- zero successful application payload bytes for denied probes;
-- explicit lifecycle/no-orphan evidence;
-- same-signed-app two-run repeatability;
-- schema-complete receipt validation;
-- final verifier PASS;
-- fresh independent certification on one exact substantive SHA.
-
-Do not infer missing evidence.
+Expand writer concurrency 2 → 3 → 4 only if measured accepted-milestone throughput improves without unacceptable contention or rework.
 
 ---
 
@@ -182,8 +196,6 @@ Preservation refs remain unchanged:
 - `archive/linux-bwrap-pre-macos-pivot-20260913@e29af835563bee9a1ca759a2fbeb7d4f1d62f508`;
 - `archive/macos-native-pivot-base-20260913@755f5b2776921d02332fce55b2c1562dce982969`.
 
-Still prohibited without separate explicit authority: protected/archive media; held-out/scored Gate-0; Issue #17; Gate promotion; MPS/CUDA; provider/cloud inference; model download/change; Linux preservation mutation; Network Extension/system filtering; entitlement widening merely to force PASS; destructive cleanup; force push; hard reset; `git clean`; reflog destruction; private-key export or Apple-account/certificate mutation.
-
-Synthetic denial diagnostics may use fixed harmless sentinels only and must not carry archive/model/user data or provider credentials.
+Still prohibited without separate explicit authority: protected/archive media; held-out/scored Gate-0; Issue #17; Gate promotion; MPS/CUDA; provider/cloud inference or provider transport; model download/change; Linux preservation mutation; Network Extension/system filtering; entitlement widening merely to force PASS; destructive cleanup; force push; hard reset; `git clean`; reflog destruction; private-key export or Apple-account/certificate mutation.
 
 For exact current SHAs and state, read `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` first.
