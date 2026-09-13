@@ -232,6 +232,8 @@ MAX_CONCURRENCY = 1
 class Lease:  # context manager; own monotonic wall clock + measured peak disk
     def __init__(self, *, evidence_dir: str, watched_dir: str | None = None)
     def sample_disk(self) -> None
+    def heavy_child_enter(self) -> "Lease"        # MAT-7 observed-peak accounting
+    def heavy_child_exit(self) -> None
     def mark_resource_failure(self, reason: str) -> None
     @property elapsed_seconds                      # valid WHILE held
     @property observed_wall_clock_seconds          # None until RELEASED
@@ -1600,6 +1602,25 @@ class MappingArtifact:
     @property
     def mapping_form(self) -> str:
         return "affine" if self.method in ("identity", "affine") else "piecewise_segments"
+
+    def to_record(self) -> dict:
+        """The persisted Appendix A.8 shape, including the COMPUTED `mapping_form` (MAT: the
+        schema requires it, so a projection that omitted it would be non-admissible)."""
+        return {
+            "mapping_id": self.mapping_id,
+            "artifact_type": self.artifact_type,
+            "digest": self.digest,
+            "parents": list(self.parents),
+            "producer_attempt_id": self.producer_attempt_id,
+            "retention": self.retention,
+            "availability": self.availability,
+            "hop": self.hop,
+            "method": self.method,
+            "mapping_form": self.mapping_form,
+            "validated_sample": self.validated_sample,
+            "residual": self.residual,
+            "reconstruction": self.reconstruction,
+        }
 
     def may_support_binding(self) -> bool:
         return (not self.reconstruction) and self.residual is not None and bool(self.validated_sample)
@@ -3934,6 +3955,11 @@ class Lease:
         self._released_at: float | None = None
         self._peak_disk_mib = 0.0
         self._resource_failure: str | None = None
+        # MAT-7: measured, not asserted. `max_heavy_children` is the OBSERVED peak number of
+        # concurrently live heavy children, so the concurrency ceiling is evidenced rather
+        # than echoed from a constant.
+        self._live_heavy_children = 0
+        self._max_heavy_children = 0
 
     def __enter__(self) -> "Lease":
         lock = _lock_path()
@@ -3956,6 +3982,16 @@ class Lease:
     def sample_disk(self) -> None:
         """Call during the run so the PEAK is observed, not a final reading."""
         self._peak_disk_mib = max(self._peak_disk_mib, directory_mib(self.watched_dir))
+
+    def heavy_child_enter(self) -> "Lease":
+        """Mark the start of a heavy child and RECORD the observed peak concurrency (MAT-7)."""
+        self._live_heavy_children += 1
+        self._max_heavy_children = max(self._max_heavy_children, self._live_heavy_children)
+        return self
+
+    def heavy_child_exit(self) -> None:
+        if self._live_heavy_children > 0:
+            self._live_heavy_children -= 1
 
     @property
     def observed_wall_clock_seconds(self) -> float | None:
@@ -3990,7 +4026,12 @@ class Lease:
             "acquired_monotonic": self._acquired_at, "released_monotonic": self._released_at,
             "observed_wall_clock_seconds": wall,
             "observed_peak_disk_mib": self._peak_disk_mib,
-            "concurrency": MAX_CONCURRENCY,
+            # MAT-7: OBSERVED peak heavy-child concurrency (None if no heavy child ran),
+            # alongside the configured ceiling. The ceiling is never inferred from the
+            # constant alone.
+            "observed_max_heavy_children": (self._max_heavy_children
+                                            if self._max_heavy_children else None),
+            "configured_concurrency": MAX_CONCURRENCY,
             "ceilings": {"wall_clock_seconds": WALL_CLOCK_CEILING_SECONDS,
                          "disk_mib": DISK_CEILING_MIB, "concurrency": MAX_CONCURRENCY},
             "resource_failure": failure,
@@ -4044,7 +4085,7 @@ both.
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_schemas -v`
-Expected: PASS — all **16** Appendix A.13 cases green.
+Expected: PASS — all **17** Appendix A.13 cases green.
 
 - [ ] **Step 5: Commit**
 
@@ -4733,6 +4774,26 @@ The Task 30 test must therefore assert **computed** independence and a real re-d
             rep = run_verification(evidence_dir=d, subjects=[bad], container_path=out["path"])
         self.assertEqual(rep["attestation"]["agreement"], "DISAGREE")
 
+    def test_real_verifier_output_conforms_to_appendix_A10(self):
+        # MAT-5 / section 12F: the attestation the verifier ACTUALLY produces must satisfy its
+        # own normative schema -- not merely a hand-written literal.
+        from gate3.schema_subset import validate as v
+        a10 = json.loads(pathlib.Path("schemas/gate3/verifier_attestation.json").read_text())
+        with scratch_dir("t30_a10") as d:
+            out = generate_fixture("cfr_4s_shape", d, out_name="a10.mp4")
+            ref = refine(PtsTable(TimeBase(1, 25), (0, 13, 25, 38, 50)), (0, 50),
+                         attempt_id="att1", tool_identity=TOOL, time_domain="source_pts",
+                         precision="source-pts", source_revision_id="rev1",
+                         source_content_digest="d1", stream_index=0)
+            rep = run_verification(evidence_dir=d, subjects=[ref],
+                                  container_path=out["path"])
+        att = rep["attestation"]
+        self.assertEqual(v(att, a10), [])
+        for key in a10["required"]:
+            self.assertIn(key, att)
+        self.assertEqual(att["named_input_digest"], out["sha256"])
+        self.assertIn(ref["refinement_id"], att["subject_assertion_refs"])
+
     def test_verifier_entry_point_is_distinct_from_producers(self):
         self.assertNotIn("gate3.verify.run_verification",
                          ("gate3.refinement.refine", "gate3.fixturegen.generate_fixture"))
@@ -4770,8 +4831,8 @@ if __name__ == "__main__":
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_verify -v`
-Expected: PASS — `OK` (7 tests: the three entry-point/report cases plus the four re-derivation,
-disagreement, entry-point-distinctness and NOT_OBSERVED cases above)
+Expected: PASS — `OK` (8 tests: the three entry-point/report cases, the four re-derivation,
+disagreement, entry-point-distinctness and NOT_OBSERVED cases, and the A.10 conformance case)
 
 - [ ] **Step 5: Commit**
 
@@ -5949,36 +6010,48 @@ git commit -m "feat(gate3): implementation receipt wired to a real verifier run"
 
 ### Task 38: Full-suite run under the single lease
 
-**Files:** Create `tests/gate3/test_suite_budget.py`, `scripts/run-gate3-suite.sh`
+**Files:** Create `src/gate3/runmanifest.py`, `tests/gate3/test_suite_budget.py`,
+`scripts/run-gate3-suite.sh`; write `docs/gate3/run-manifest.json` and `docs/gate3/evidence/`
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
 # tests/gate3/test_suite_budget.py
-import unittest, tempfile, pathlib, subprocess, time, os
-from gate3.lease import Lease, WALL_CLOCK_CEILING_SECONDS, DISK_CEILING_MIB
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+from gate3.lease import DISK_CEILING_MIB, MAX_CONCURRENCY, WALL_CLOCK_CEILING_SECONDS, Lease
+from gate3.runmanifest import build_run_manifest
+from gate3.schema_subset import validate as validate_schema
 
 CHILD_ENV_FLAG = "GATE3_SUITE_CHILD"
-# Two exclusions are required (F17): the budget task must not discover ITSELF, and the
-# lease's own self-tests must not run inside the parent lease (nested-lease collision).
+# Two exclusions are required (F17): the budget task must not discover ITSELF, and the lease's
+# own self-tests must not run inside the parent lease (nested-lease collision). Phase A runs
+# test_lease OUTSIDE the lease.
 EXCLUDED = {"test_suite_budget.py", "test_lease.py"}
 
 
 @unittest.skipIf(os.environ.get(CHILD_ENV_FLAG) == "1",
                  "running as the budget task's own child suite")
 class TestSuiteBudget(unittest.TestCase):
-    def test_lease_self_tests_run_before_the_parent_lease(self):
-        # Verification step A (F17): lease self-tests acquire their own lease, so they
-        # must be executed OUTSIDE the parent leased suite.
-        env = {**os.environ, "PYTHONPATH": "src"}
-        proc = subprocess.run(["python3", "-m", "unittest", "tests.gate3.test_lease", "-q"],
-                              capture_output=True, text=True, env=env, timeout=60)
-        self.assertEqual(proc.returncode, 0, proc.stderr[-2000:])
+    def test_only_the_self_and_lease_modules_are_excluded(self):
+        # Nothing else may be silently dropped from the mandatory run (MAT-8).
+        modules = {p.name for p in pathlib.Path("tests/gate3").glob("test_*.py")}
+        self.assertIn("test_suite_budget.py", modules)
+        self.assertIn("test_lease.py", modules)
+        self.assertTrue(modules - EXCLUDED, "the leased suite must not be empty")
+        self.assertTrue(EXCLUDED <= modules)
 
     def test_suite_runs_inside_the_owner_ceiling_under_one_cumulative_budget(self):
-        # Verification step B (F17/F18/F19): every OTHER module runs serially under ONE
-        # lease, against ONE explicit synthetic-artifact root, within ONE CUMULATIVE
-        # 300 s deadline.
+        # Section 11: PHASE A runs the lease self-tests OUTSIDE any lease; PHASE B runs every
+        # other mandatory module serially under ONE lease. The COMPLETE wall clock spans BOTH
+        # phases, and the ceilings apply to the complete serial suite.
         with tempfile.TemporaryDirectory() as d:
             artifact_root = pathlib.Path(d) / "gate3-synthetic-artifacts"
             artifact_root.mkdir()
@@ -5986,17 +6059,25 @@ class TestSuiteBudget(unittest.TestCase):
                    "GATE3_ARTIFACT_ROOT": str(artifact_root)}
             modules = [p.name for p in pathlib.Path("tests/gate3").glob("test_*.py")
                        if p.name not in EXCLUDED]
+            complete_start = time.monotonic()
             total = 0
             timed_out = None
+            # ---- PHASE A: lease self-tests, NO lease held ----
+            phase_a = subprocess.run(
+                ["python3", "-m", "unittest", "tests.gate3.test_lease", "-q"],
+                capture_output=True, text=True,
+                env={**os.environ, "PYTHONPATH": "src"}, timeout=60)
+            self.assertEqual(phase_a.returncode, 0, phase_a.stderr[-2000:])
+            # ---- PHASE B: leased, strictly serial, ONE cumulative deadline ----
             with Lease(evidence_dir=d, watched_dir=str(artifact_root)) as lease:
                 for name in sorted(modules):
-                    # elapsed_seconds is valid WHILE HELD; observed_wall_clock_seconds
-                    # is None until release.
-                    remaining = WALL_CLOCK_CEILING_SECONDS - lease.elapsed_seconds
+                    # elapsed across BOTH phases bounds every child
+                    remaining = WALL_CLOCK_CEILING_SECONDS - (time.monotonic() - complete_start)
                     if remaining <= 0:
                         timed_out = name
                         lease.mark_resource_failure("WALL_CLOCK_EXCEEDED")
                         break
+                    lease.heavy_child_enter()
                     try:
                         proc = subprocess.run(
                             ["python3", "-m", "unittest", f"tests.gate3.{name[:-3]}", "-q"],
@@ -6005,33 +6086,49 @@ class TestSuiteBudget(unittest.TestCase):
                         timed_out = name
                         lease.mark_resource_failure("WALL_CLOCK_EXCEEDED")
                         break
+                    finally:
+                        lease.heavy_child_exit()
                     self.assertEqual(proc.returncode, 0, f"{name}: {proc.stderr[-2000:]}")
                     total += 1
                     lease.sample_disk()
-            ev = lease.evidence()
-        self.assertEqual(ev["concurrency"], 1)
+                ev = lease.evidence()
+            complete_wall = time.monotonic() - complete_start
+            # ---- O-10: A.12 has a REAL producer on the final execution path ----
+            manifest = build_run_manifest(
+                run_id="gate3-synthetic-implementation", attempt_id="attempt-1",
+                idempotency_key="gate3-synthetic-suite",
+                input_revision_refs=["rev1"],
+                policy_decision_refs=[],
+                profile_config_digests=["cfg-fixture"],
+                tool_runtime_observations={"python": sys.version.split()[0]},
+                output_artifact_digests=[f"module:{m}" for m in sorted(modules)],
+                failures=([{"module": timed_out, "kind": "WALL_CLOCK_EXCEEDED"}]
+                          if timed_out else []),
+                resource_evidence_ref=str(pathlib.Path(d) / "lease-evidence.json"),
+                out_dir=str(artifact_root))
+            a12 = json.loads((pathlib.Path("schemas/gate3") / "run_manifest.json").read_text())
         if timed_out is not None:
-            # A breach is RECORDED negative evidence, and it FAILS this run: the relative
-            # comparison below cannot be reached, so there is no contradiction between the
-            # breach branch and the ceiling assertion (S-8).
+            # A breach is RECORDED negative evidence and it FAILS the run; the ceiling
+            # assertions below are unreachable, so there is no self-contradiction (S-8).
             self.assertEqual(ev["resource_failure"], "WALL_CLOCK_EXCEEDED")
-            self.fail(f"the serial suite exceeded the owner ceiling at {timed_out}")
-        # No breach: every non-excluded module must actually have run, inside the ceiling.
+            self.assertTrue(manifest["failures"], "a breach must be recorded, not hidden")
+            self.fail(f"the complete serial suite exceeded the owner ceiling at {timed_out}")
         self.assertEqual(total, len(modules), "a module was silently skipped")
-        self.assertLess(ev["observed_wall_clock_seconds"], WALL_CLOCK_CEILING_SECONDS)
-        self.assertLessEqual(ev["observed_peak_disk_mib"], DISK_CEILING_MIB)
-        # F18: the watched root must have actually observed the generated media.
+        # MAT-7: concurrency is OBSERVED, not echoed from the constant.
+        self.assertEqual(ev["observed_max_heavy_children"], 1)
+        self.assertLessEqual(ev["observed_max_heavy_children"], MAX_CONCURRENCY)
+        self.assertEqual(ev["configured_concurrency"], MAX_CONCURRENCY)
         self.assertGreater(ev["observed_peak_disk_mib"], 0.0)
-        self.assertTrue(any(artifact_root.iterdir()), "generated media did not land in the watched root")
-
-    def test_only_the_self_and_lease_modules_are_excluded(self):
-        # Nothing else may be silently dropped from the mandatory leased run.
-        modules = {p.name for p in pathlib.Path("tests/gate3").glob("test_*.py")}
-        self.assertTrue(modules - EXCLUDED, "the leased suite must not be empty")
-        # The exclusion must be REAL, not vacuous: both modules must exist on disk.
-        self.assertIn("test_suite_budget.py", modules)
-        self.assertIn("test_lease.py", modules)
-        self.assertTrue(EXCLUDED <= modules)
+        self.assertLessEqual(ev["observed_peak_disk_mib"], DISK_CEILING_MIB)
+        # the COMPLETE suite across BOTH phases is inside the ceiling
+        self.assertLess(complete_wall, WALL_CLOCK_CEILING_SECONDS)
+        self.assertLess(ev["observed_wall_clock_seconds"], WALL_CLOCK_CEILING_SECONDS)
+        self.assertTrue(any(artifact_root.iterdir()),
+                        "generated media did not land in the watched root")
+        # A.12 conformance of the REAL manifest produced on this path
+        self.assertEqual(validate_schema(manifest, a12), [])
+        for key in a12["required"]:
+            self.assertIn(key, manifest)
 
     def test_a_breach_is_recorded_as_negative_evidence_not_hidden(self):
         import gate3.lease as lease_mod
@@ -6046,10 +6143,19 @@ class TestSuiteBudget(unittest.TestCase):
             lease_mod.WALL_CLOCK_CEILING_SECONDS = original
         self.assertEqual(ev["resource_failure"], "WALL_CLOCK_EXCEEDED")
 
+    def test_the_suite_runner_is_explicit_and_never_self_discovering(self):
+        # R-3 / MAT-8: the authoritative runner runs the lease tests ONCE in phase A, every
+        # other module ONCE in phase B, and never self-discovers.
+        script = pathlib.Path("scripts/run-gate3-suite.sh").read_text()
+        self.assertIn("phase A", script)
+        self.assertIn("test_lease", script)
+        self.assertIn("test_suite_budget", script)
+        self.assertNotIn("unittest discover", script)
+
+
 if __name__ == "__main__":
     unittest.main()
 ```
-
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_suite_budget -v`
@@ -6059,39 +6165,87 @@ execution is the CORRECT and EXPECTED outcome. Its Step 3 creates the authoritat
 AND the budget test module, so it is not a "no production change" task. Record the first run
 honestly; do not manufacture a failing assertion.
 
-- [ ] **Step 3: Write the explicit serial suite runner**
+- [ ] **Step 3: Write the A.12 run-manifest producer and the explicit serial suite runner**
 
-`scripts/run-gate3-suite.sh` is the **authoritative** Gate-3 suite command (ruling R-3). It runs every
-Gate-3 test module **explicitly, one at a time**, excluding the budget module (which would discover itself)
-and the lease module (whose self-tests must run outside the parent lease — step A). It is what the M2/M3
-exit criteria and the implementation receipt must cite; `unittest discover -s tests/gate3` must never be
-used.
+`scripts/run-gate3-suite.sh` is the **authoritative** Gate-3 suite command (ruling R-3). It never uses
+`unittest discover` (which would discover `test_suite_budget` while it holds its own lease). It runs the
+lease self-tests **once, in phase A, outside any lease**, then every other mandatory module **once,
+serially, in phase B**, and it reports the **COMPLETE** wall clock across both phases:
 
 ```bash
 #!/usr/bin/env bash
-# scripts/run-gate3-suite.sh -- explicit per-module Gate-3 suite (R-3, F17).
-# Never `unittest discover`: that would discover test_suite_budget while it holds the lease.
+# scripts/run-gate3-suite.sh -- authoritative Gate-3 suite (R-3, F17, section 11).
+# PHASE A: lease self-tests, OUTSIDE any lease (no nested-lease collision).
+# PHASE B: every other mandatory module, once, serially.
+# The reported wall clock spans BOTH phases: the owner ceiling applies to the COMPLETE suite.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+start_locustime=$(python3 -c 'import time; print(time.monotonic())')
 fail=0
-for m in $(ls tests/gate3/test_*.py           | sed 's|tests/gate3/||; s|\.py$||'           | grep -v -e '^test_suite_budget$' -e '^test_lease$' | sort); do
-  echo "=== tests.gate3.$m"
+echo "=== phase A: tests.gate3.test_lease (outside the lease)"
+PYTHONPATH=src python3 -m unittest tests.gate3.test_lease -q || fail=1
+echo "=== phase B: leased serial suite"
+for m in $(ls tests/gate3/test_*.py \
+          | sed 's|tests/gate3/||; s|\.py$||' \
+          | grep -v -e '^test_suite_budget$' -e '^test_lease$' | sort); do
+  echo "--- tests.gate3.$m"
   PYTHONPATH=src python3 -m unittest "tests.gate3.$m" -q || fail=1
 done
+python3 - "$start_locustime" <<'PY'
+import sys, time
+print(f"complete-suite wall clock (BOTH phases): {time.monotonic() - float(sys.argv[1]):.2f}s")
+PY
 exit $fail
 ```
 
-Then the budget test module implements the **budget observability** contract: it runs every other Gate-3
-module in a child process under one lease, records observed wall clock and peak disk, and fails if either
-ceiling is exceeded. Each child is bounded by the **remaining cumulative** time (`timeout=remaining`), so a breach
-terminates and is recorded as a resource failure rather than hanging or being masked by a fresh per-child
-budget. A resource failure is valid negative evidence — never respond by increasing
-concurrency.
+```python
+# src/gate3/runmanifest.py
+"""Gate-3 run manifest (Appendix A.12) producer.
+
+O-10: A.12 is NOT schema-only dead documentation. The final execution/certification path
+produces a real manifest naming the actual run/attempt identity, input revision refs, policy
+refs, profile/config digests, tool/runtime observations, output artifact digests, failures and
+resource evidence.
+"""
+from __future__ import annotations
+import json
+import pathlib
+
+
+def build_run_manifest(*, run_id: str, attempt_id: str, idempotency_key: str,
+                       input_revision_refs, policy_decision_refs, profile_config_digests,
+                       tool_runtime_observations, output_artifact_digests, failures,
+                       resource_evidence_ref: str, out_dir: str | None = None,
+                       declared_determinism_scope: str = "deterministic-source-native",
+                       not_observed=("real-media execution", "provider inference",
+                                     "model execution", "protected-media processing",
+                                     "real editorial decisions")) -> dict:
+    manifest = {
+        "run_id": run_id,
+        "attempt_id": attempt_id,
+        "idempotency_key": idempotency_key,
+        "input_revision_refs": list(input_revision_refs),
+        "policy_decision_refs": list(policy_decision_refs),
+        "profile_config_digests": list(profile_config_digests),
+        "tool_runtime_observations": dict(tool_runtime_observations),
+        "output_artifact_digests": list(output_artifact_digests),
+        "failures": list(failures),
+        "resource_evidence_ref": resource_evidence_ref,
+        "declared_determinism_scope": declared_determinism_scope,
+        "NOT_OBSERVED": list(not_observed),
+    }
+    if out_dir:
+        d = pathlib.Path(out_dir)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "run-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True))
+    return manifest
+```
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_suite_budget -v`
-Expected: PASS — `OK` (4 tests)
+Expected: PASS — `OK` (4 tests: exclusion set, the two-phase cumulative-budget run, the breach
+record, and the authoritative-runner contract)
 
 - [ ] **Step 5: Regenerate the M3 receipt with the real suite command, then commit**
 
@@ -6804,6 +6958,54 @@ class TestSchemas(unittest.TestCase):
                 if isinstance(node, dict) and "enum" in node:
                     extra = set(node["enum"]) - canonical
                     self.assertFalse(extra, f"{name}.{field} extends canonical vocabulary: {sorted(extra)}")
+
+    def test_representative_RUNTIME_records_conform_to_their_schemas(self):
+        # Section 12F: schema/task agreement is proved with REPRESENTATIVE RUNTIME OUTPUTS,
+        # not merely by parsing the schema files. Each producer below is an earlier task.
+        from gate3.schema_subset import validate as v
+        from gate3.ingress import validate_candidate
+        from gate3.refinement import refine
+        from gate3.mapping import HOP_TIMELINE_TO_RENDERED, MappingArtifact
+        from gate3.placement import TimelinePlacement
+        from gate3.qc import QCReport
+        from gate3.rational import TimeBase
+        from gate3.pts import PtsTable
+        from gate3.timeline import TimelineDomain
+
+        def schema(name):
+            return json.loads((SCHEMAS / f"{name}.json").read_text())
+
+        admitted = validate_candidate({
+            "assertion_id": "a1", "source_revision_id": "rev1", "interval_id": "iv1",
+            "stream_index": 0, "time_domain": "source_pts", "start": 0, "end": 50,
+            "origin_description": "fixture", "endpoint_semantics": "half_open",
+            "evidence_class": "MEASURED", "evidence_assertion_refs": [],
+            "producer_attempt_id": "att_up", "producer_kind": "deterministic_tool",
+            "invocation_ref": "inv1", "precision": "source-pts", "uncertainty": "unknown",
+            "assertion_status": "ACTIVE", "refinement_eligibility": "ELIGIBLE",
+            "time_base_or_rate": {"num": 1, "den": 25}})["record"]
+        table = PtsTable(TimeBase(1, 25), (0, 13, 25, 38, 50))
+        refinement = refine(table, (0, 50), attempt_id="att", tool_identity={"name": "t"},
+                            time_domain="source_pts", precision="source-pts",
+                            source_revision_id="rev1", source_content_digest="d1",
+                            stream_index=0)
+        mapping = MappingArtifact(
+            mapping_id="m1", hop=HOP_TIMELINE_TO_RENDERED, method="identity", digest="d",
+            parents=["p1"], retention="RETENTION", availability="presentation",
+            producer_attempt_id="att").to_record()
+        placement = TimelinePlacement(
+            "p1", "PLAN_1", 1, source_interval_ref="ref_1", editorial_decision_ref="d1",
+            track="V1", order_index=1, timeline_start_ticks=0, timeline_end_ticks=100,
+            mapping_artifact_ref="map1",
+            timeline_domain=TimelineDomain("tlA", TimeBase(1, 1000))).to_record()
+        qc = QCReport("q1", artifact_id="a1", qc_scope="technical",
+                      checks=[{"check": "T1", "result": "PASS",
+                               "evidence_class": "MEASURED"}]).to_record()
+        for name, record in (("ingress_candidate", admitted), ("refinement", refinement),
+                             ("mapping_artifact", mapping), ("timeline_placement", placement),
+                             ("qc_report", qc)):
+            with self.subTest(schema=name, record=record):
+                self.assertEqual(v(record, schema(name)), [])
 
     def test_schemas_are_pure_data_no_executable_content(self):
         for name in REQUIRED:
