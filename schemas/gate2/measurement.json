@@ -1,0 +1,11 @@
+{
+  "$id": "gate2.measurement",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["measured", "not_observed", "measurement_set_digest"],
+  "properties": {
+    "measurement_set_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "placeholder": false},
+    "measured": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+    "not_observed": {"type": "array", "items": {"type": "object", "additionalProperties": true}}
+  }
+}
