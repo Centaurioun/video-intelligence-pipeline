@@ -424,6 +424,38 @@ step. Two things partly mitigate but do **not** remove it:
 independent review of §3 before design approval. **This ledger does not claim the ingress review was
 completed**, and no returned result was fabricated for a review that did not happen.
 
+### 9.6 G3-WP1R — controller pre-adjudication analysis of A–I
+
+Under the G3-WP1R continuation (review target `efb441935875a6c426c958461c6870abcc1a4aca`) exactly one fresh
+independent review was dispatched. While it ran, the controller performed its **own** evidence-based analysis
+of the same nine questions directly against `CANONICAL_CONTRACTS.md`, so that returned findings could be
+adjudicated rather than merely accepted. Recorded **before** the review returned. This is controller
+analysis, **not** the independent review, and does not substitute for it.
+
+Authority grounds: `CANONICAL_CONTRACTS.md` §1/§2/§4 (read verbatim), `COORDINATOR_STATE.md` ("I MAY NOT
+WIDEN GATE 3, **ALTER SHARED CONTRACTS UNILATERALLY**"), executor amendment §10 ("shared-contract ownership"
+unaltered).
+
+| Q | Controller's preliminary conclusion | Evidence |
+| --- | --- | --- |
+| **A** | The blanket prohibition on `MEASURED`/`source_pts`/`source_frame` at ingress is **stricter than the contract requires and loses evidence shape**. §4 permits a deterministic source-native attempt to emit `source_pts`/`source_frame`; it does not forbid such an assertion existing | §4 refinement eligibility |
+| **B** | Achievable, and the **better design**: admit upstream evidence with class and domain **preserved**, and bar it from binding by **provenance** (binding requires a Gate-3 deterministic refinement attempt), not by ingress rejection | §4; §1 preserve-prior-evidence |
+| **C** | "Original claim retained verbatim as **provenance**" is **ambiguous** — possibly a provenance *string* rather than a first-class record. Should require the upstream claim be a first-class, independently classed record that is never overwritten | §1 supersession-not-overwrite |
+| **D** | The no-corroboration rule is **not fully enforceable**: it keys on an invocation reference that §3 itself declares an unvalidated self-assertion, so fabricated distinct refs defeat it. Enforceable as "multiplicity is not corroboration", never as "independence is established" | §3 I-M8 self-consistency |
+| **E** | Residual indirect paths remain: **tie-breaking** among equal candidates is unspecified, and decider-facing ordering is governed only by an open decision (25) | §3; §14.2 item 25 |
+| **F** | The "explicit relation" requirement is right, but **detection basis and a "none detected" determination are unspecified**, so absence of a relation is indistinguishable from failure to check | §3 |
+| **G** | **Over-tight for `source_pts`.** §4 requires "PTS/**frame** mapping" for the respective emissions; a full presentation-order *enumeration* is inherent to `source_frame` but not to `source_pts`. Requiring enumeration for both is stricter than the contract | §4; §5.1 bullet 2 |
+| **H** | The **global** producer→class matrix is **outside Gate-3 authority**: §2 permits `human`/`model` producers with any class and states "conflicting assertions coexist". A repo-wide matrix alters shared evidence semantics unilaterally. Gate-3-local **emission/consumption** rules are the correct scope | §2; `COORDINATOR_STATE.md`; amendment §10 |
+| **I** | Requiring determinism **at `MATCHED` emission** narrows §2 (whose `MATCHED` is a "comparison/**similarity** relation" with no determinism clause). The bar belongs at the **consumption / `PASS` projection** rule | §2 `MATCHED` row; §7.1 item 1 |
+
+**Consequence if the independent review concurs:** §3, §5.1, §7.1 and decisions 23/24/36 would need minimal,
+surgical correction — chiefly (i) admit upstream evidence with class/domain preserved and bar it from binding
+by **provenance**; (ii) scope the admissibility rules to Gate-3 **emission/consumption** rather than a global
+matrix; (iii) move the determinism bar from `MATCHED` emission to `PASS` consumption; (iv) relax the binding
+rule so `source_pts` needs a sufficient PTS mapping while `source_frame` additionally needs the ordinal
+basis. **No correction will be applied to the proposal until the review returns**, so its findings are not
+made stale against a moved SHA.
+
 ---
 
 ## 10. Terminal state
