@@ -461,3 +461,114 @@ independent lanes with no blocking findings. **Task 9 remains NOT executed and
 NOT authorized**; 10B not performed; no live signed probe, no `CERTIFIED_CANDIDATE_SHA`,
 no Gate promotion, `C12 = NOT_OBSERVED`, Stage B `NEEDS_WORK`, maturity
 `M3_SYNTHETIC_READY`.
+
+---
+
+# TASK 9 — OWNER-AUTHORIZED LIVE-SYNTHETIC EXECUTION
+
+## Owner authorization received
+
+Direct owner authorization for Gate-0 C² **Task 9** (live-synthetic signed App-Sandbox
+hostname/resolver probe) and Task 10B was received, addressed to the existing active Gate-0
+writer. It explicitly authorizes both the remaining Task-9 implementation work and the
+bounded live-synthetic run, within stated safety boundaries that exclude any real
+provider/vendor hostname, provider credentials or transport, cloud inference, protected or
+scored media, model download/change, MPS/CUDA, entitlement or signing widening, Network
+Extension/system filtering, Issue #17, shared-contract changes, canonical-main writes, Gate
+promotion, and archive/editing work. A successful forbidden connection and any
+`transmitted_bytes > 0` are stated security failures, not retryable conditions.
+
+Gate-0 state on receipt: `controller/gate0/portfolio-v1` @
+`3ce77b41a4ebb935975b4a6bbbdc4e90fde012d7` (local == remote). Certified Phase-A substantive
+candidate `b3a177be68bfc328f2fa2ce77e95d860715f2775`, confirmed an ancestor of HEAD.
+
+## Owner Ruling A — Phase-A acceptance
+
+The owner accepted the Phase-A certification of frozen substantive candidate `b3a177b` for
+the limited meaning actually certified: Tasks 1–8 implementation, Phase-A decision logic and
+fail-closed behaviour, **no** Stage-B PASS, **no** live C12 observation, **no** Gate
+promotion, maturity `M3_SYNTHETIC_READY`. The documentation closeout SHA `3ce77b41` is
+recorded as **not** a new substantive certification candidate.
+
+## Owner Ruling B — D4 ratified as a spec-correct execution deviation
+
+The owner ratified **D4** (recorded earlier in this ledger) as a **spec-correct execution
+deviation** and ruled the implementation behaviour authoritative, because the governing C²
+specification precedence controls, plan §4.1 itself orders C13 before C15, and the
+implementation preserves a separate oracle proving C15 is first once the C13 prerequisites
+are actually satisfied.
+
+Consequences recorded durably:
+
+- The frozen historical implementation plan is **not** rewritten. D4 stands as a disclosed
+  and now owner-ratified supersession of the plan's Task-7/10A oracle *text*, not of the
+  plan's normative precedence, which the implementation follows.
+- No Phase-A source recertification is required by this ruling.
+
+## Owner Ruling C — AGENTS.md rule 21 interpretation
+
+The owner ruled that **no waiver is required** for the completed DeepSeek Harness
+certification lanes solely because their reported child model was `deepseek-v4-flash`:
+
+- AGENTS.md rule 21 applies literally to "every **Codex** subagent" and does not impose the
+  Luna-Medium requirement on separate-context children spawned by DeepSeek Harness.
+- The approved DeepSeek Harness Four-Gate Executor Amendment makes DeepSeek Harness the
+  preferred active Gate executor and defines its own child-delegation policy
+  (amendment §6) without imposing Codex's Luna-Medium model rule; amendment §10 also keeps
+  evidence and authorization invariants unchanged.
+- Therefore genuine DeepSeek Harness children are not rejected under rule 21, and no
+  Luna-Medium re-certification is required solely for that reason.
+- **Condition retained:** if evidence later shows that any purported Harness lane was in fact
+  spawned through the Codex subagent facility, that individual lane must be treated as
+  non-compliant and cannot be counted without separate resolution.
+
+The earlier "disclosed orchestration deviation — subagent model policy" section of this
+ledger is superseded in its *conclusion* by this ruling; its factual observation (that the
+Harness delegation tools exposed no model override and the controller session model was
+`deepseek-v4-flash`) remains accurate and is retained.
+
+## Canonical-main reconciliation (pre-Task-9)
+
+`git fetch --prune origin` performed. Result:
+
+- `origin/main` = `d7ad5a66dec14524de330384fba981b90d62e069` — identical to the SHA the owner
+  stated. The known `b7ded2ee → d7ad5a66` delta is **documentation-only**: 3 files
+  (`docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`,
+  `docs/project/01_CURRENT_STATE_AND_HANDOFF.md`,
+  `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`).
+- Authority documents read directly from `origin/main`: `docs/project/01_CURRENT_STATE_AND_HANDOFF.md`
+  (blob `204386547bf15f2ee17c45f3419f76f0daf9bab1`),
+  `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` (blob `30e9a1f62fbe28238e60852c48634cd799be26a0`),
+  `docs/project/STATE_MAINTENANCE_PROTOCOL.md` (blob `9272730e89109fb2588b610b4b229b972de35b6c`),
+  `docs/superpowers/specs/2026-09-13-deepseek-harness-four-gate-executor-amendment.md`
+  (blob `24b7e1cf3f75bae8428b420e01bd620a3c353686`),
+  `docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md`
+  (blob `b5228f3a324c30c18e3d47f4e0296a1fb194ec54`),
+  `docs/portfolio/portfolio-v1/resource-policy-v2.yaml`
+  (blob `7ab1a2937bb4bad62e2f8dd1fab2df249e46ca1c`).
+- **Canonical-contract blob verified identical on both sides:**
+  `docs/architecture/CANONICAL_CONTRACTS.md` = `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` on
+  `origin/main` and on the Gate-0 branch. `git diff --name-only HEAD origin/main -- docs/architecture
+  schemas/gate0/registry.json` is empty: **no divergent shared-contract or Gate-0 security
+  change**.
+- The portfolio handoff is a **dated snapshot** and is stale for Gate 0: it still records Gate 0
+  at `0ed4ae84` with `STAGE_B_C2_IMPLEMENTATION_PLAN_REVISION_AWAITING_OWNER_APPROVAL` and
+  describes Phase A and Task 9 as unauthorized. The Gate-0 branch has since completed and
+  certified Phase A. Per the owner's instruction, explicit current owner authorization plus
+  freshly verified Gate-0 branch evidence controls where the mutable handoff is stale.
+- **Reconciliation disposition: PROCEED.** No shared contract, Gate-0 security architecture,
+  resource authority, or execution authority changed incompatibly. Canonical main was read
+  only; it was not merged, rebased, or written.
+
+## Spec clarification applied before Task 9
+
+Owner-authorized, documentation-only §7.1 item-6 clarification:
+
+- **Clarification commit SHA:** `f82e8b5a849aa1f20e6183bb5f5115419bc422f1`
+- **Resulting spec revision:** 4
+- **Resulting spec blob SHA:** `0cafa7428378589f332334af06a74ff076d6a7b2`
+- Previous revision-3 blob `b2d282dd12b032d39f3da1cba9b569e57cfa9738` @ `71fd8dc0…` preserved
+  in the revision history.
+- Diff is documentation-only (one file, +49/−2); Phase-A source is byte-identical to the
+  certified candidate `b3a177b`; no architecture review or Phase-A source recertification is
+  required by the owner's terms.
