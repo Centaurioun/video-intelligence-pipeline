@@ -46,9 +46,10 @@ Every child must use verified effective `gpt-5.6-luna` with reasoning `medium`, 
 
 | lane | state | branch | base | head | disposition |
 |---|---|---|---|---|---|
-| network | PLANNED | pending | `5920844bcb1a32c774c8d12ae9cc439821c1e80a` | pending | pending |
-| lifecycle | PLANNED | pending | `5920844bcb1a32c774c8d12ae9cc439821c1e80a` | pending | pending |
-| receipt | PLANNED | pending | `5920844bcb1a32c774c8d12ae9cc439821c1e80a` | pending | pending |
+| network | INTEGRATED | `agent/run-20260913-macos-stage-b-evidence-closure/network` | `d29c98d9715dcd0682a8fbbfcdbe10f487c70946` | `c6db6d38530d61b3323ec9b40509032a07524f9c` | accepted; bounded remediation included in `a0f2d0c49e5a6f42cb93206184b5fee695de6622` |
+| lifecycle | INTEGRATED | `agent/run-20260913-macos-stage-b-evidence-closure/lifecycle` | `d29c98d9715dcd0682a8fbbfcdbe10f487c70946` | `8abf030af39e1007f0c75b6c214f789675cb64fc` | accepted |
+| receipt | INTEGRATED | `agent/run-20260913-macos-stage-b-evidence-closure/receipt` | `d29c98d9715dcd0682a8fbbfcdbe10f487c70946` | `08f3ac9967f74f5fa727dc9671ef4a172d421d5f` | accepted; assembler signature and keyed network contract reconciled in `a0f2d0c49e5a6f42cb93206184b5fee695de6622` |
+| orchestration | ACTIVE | `agent/run-20260913-macos-stage-b-evidence-closure/orchestration` | `a0f2d0c49e5a6f42cb93206184b5fee695de6622` | pending | pending |
 
 ## Terminal disposition
 
