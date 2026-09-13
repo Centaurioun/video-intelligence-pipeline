@@ -48,6 +48,14 @@ def absolute(path: str, label: str) -> Path:
     return value.resolve()
 
 
+def absolute_preserve_symlink(path: str, label: str) -> Path:
+    """Validate an absolute executable path without collapsing venv links."""
+    value = Path(path)
+    if not value.is_absolute():
+        raise ValueError(f"{label.upper()}_MUST_BE_ABSOLUTE")
+    return value.absolute()
+
+
 def app_executable(app: Path) -> Path:
     executable = app / "Contents" / "MacOS" / "StageBSandboxRunner" if app.is_dir() else app
     if not executable.is_file() or not os.access(executable, os.X_OK):
@@ -84,10 +92,17 @@ def inspect_signature(app: Path, codesign: Path = Path(DEFAULT_CERT)) -> tuple[d
             entitlements = dict(plistlib.loads(raw[start:end + len(b"</plist>")]))
     except (ValueError, plistlib.InvalidFileException):
         entitlements = {}
+    normalized = {
+        "app_sandbox": entitlements.get("com.apple.security.app-sandbox") is True,
+        "network_client": entitlements.get("com.apple.security.network.client", False) is True,
+        "network_server": entitlements.get("com.apple.security.network.server", False) is True,
+        "inherit": entitlements.get("com.apple.security.inherit", False) is True,
+        "raw": entitlements,
+    }
     return (
         {"signature_status": "VALID", "identity": identity, "designated_requirement": designated},
-        {"app_sandbox": entitlements.get("com.apple.security.app-sandbox") is True},
-        entitlements,
+        {"app_sandbox": normalized["app_sandbox"]},
+        normalized,
     )
 
 
@@ -172,13 +187,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--app", required=True)
     parser.add_argument("--output-root", required=True)
     parser.add_argument("--repo-root", default=str(ROOT))
-    parser.add_argument("--python-executable", required=True)
-    parser.add_argument("--model-root", required=True)
-    parser.add_argument("--synthetic-root", required=True)
-    parser.add_argument("--synthetic-media", required=True)
-    parser.add_argument("--ffmpeg", required=True)
-    parser.add_argument("--ffprobe", required=True)
-    parser.add_argument("--deny-root", required=True)
+    parser.add_argument("--config-template")
+    parser.add_argument("--signing-metadata")
+    parser.add_argument("--bundle-metadata")
+    parser.add_argument("--entitlements-metadata")
+    parser.add_argument("--python-executable")
+    parser.add_argument("--model-root")
+    parser.add_argument("--synthetic-root")
+    parser.add_argument("--synthetic-media")
+    parser.add_argument("--ffmpeg")
+    parser.add_argument("--ffprobe")
+    parser.add_argument("--deny-root")
     parser.add_argument("--expected-weights-sha256", default="")
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--sentinel", default=str(ROOT / "scripts" / "stage-b-loopback-sentinel.py"))
@@ -193,9 +212,24 @@ def main(argv: list[str] | None = None) -> int:
         executable = app_executable(app)
         before = sha256_path(app)
         signing, bundle, entitlements = inspect_signature(app, absolute(args.codesign, "codesign"))
+        if metadata:
+            for key, observed in (("signing", signing), ("bundle", bundle), ("entitlements", entitlements)):
+                supplied = metadata.get(key)
+                if supplied is not None and supplied != observed:
+                    raise ValueError(f"{key.upper()}_METADATA_MISMATCH")
         run_id = args.run_id or f"stage-b-{int(time.time())}"
-        config = {key: str(absolute(getattr(args, key), key)) for key in
+        template = _read_json(absolute(args.config_template, "config_template")) if args.config_template else {}
+        metadata = {}
+        for option, key in ((args.signing_metadata, "signing"), (args.bundle_metadata, "bundle"), (args.entitlements_metadata, "entitlements")):
+            if option:
+                metadata[key] = _read_json(absolute(option, key + "_metadata"))
+        values = {key: getattr(args, key) or template.get(key) for key in
                   ("repo_root", "python_executable", "model_root", "synthetic_root", "synthetic_media", "ffmpeg", "ffprobe", "deny_root")}
+        if any(not value for value in values.values()):
+            raise ValueError("CONFIG_TEMPLATE_FIELDS_MISSING")
+        config = {key: str(absolute(values[key], key)) for key in
+                  ("repo_root", "model_root", "synthetic_root", "synthetic_media", "ffmpeg", "ffprobe", "deny_root")}
+        config["python_executable"] = str(absolute_preserve_symlink(values["python_executable"], "python_executable"))
         config["ffmpeg_path"], config["ffprobe_path"] = config.pop("ffmpeg"), config.pop("ffprobe")
         config["expected_weights_sha256"] = args.expected_weights_sha256
         output.mkdir(parents=True, exist_ok=False)
