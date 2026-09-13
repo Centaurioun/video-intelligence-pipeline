@@ -1,0 +1,9 @@
+pytest==8.3.3
+torch
+transformers
+tokenizers
+sentencepiece
+safetensors
+Pillow
+numpy
+psutil
