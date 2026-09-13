@@ -1,7 +1,6 @@
 # Video Intelligence Pipeline — Orchestration Design & Next Plan
 
 **Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
-**Update frequency:** only after material orchestration/design changes  
 **Last refreshed:** 2026-09-13  
 **Execution authority:** none created by this document
 
@@ -9,48 +8,34 @@
 
 ## 1. Current Preferred Orchestration
 
-The preferred orchestration model remains:
+The preferred model remains:
 
 # Hierarchical Continuous Parallelism
 
-The objective is minimum wall-clock time to accepted/certified milestones while preserving correctness, evidence discipline, Git recoverability, exclusive ownership, and authorization boundaries.
+Optimize wall-clock time to accepted/certified milestones through dependency-safe parallelism, not agent count.
 
-Core concepts:
+Core rules:
 
-- explicit task/Gate decomposition;
 - continuous rolling-frontier scheduling;
 - exclusive writer ownership;
 - immutable candidate/milestone SHAs;
-- durable Git-backed ledgers, receipts, and lane memos;
-- multiple top-level controllers only for genuinely disjoint scopes;
-- controlled integration;
+- durable Git-backed ledgers/receipts/lane memos;
+- isolated worktrees/branches;
+- one controlled integration path;
 - stale-base detection;
-- adaptive rather than quota-driven concurrency;
-- bounded remediation/certification.
+- adaptive concurrency;
+- bounded remediation and certification;
+- no duplicate work merely to occupy agents.
 
-Optimize accepted milestone throughput, not visible agent count.
+Validated controller topology remains:
 
----
+`KEEP_2_CONTROLLERS`
 
-## 2. Rolling-Frontier Scheduling
-
-Preferred behavior:
-
-`completed handoff`
-→ `verify/disposition`
-→ `integrate when dependency-safe`
-→ `recompute READY frontier`
-→ `immediately dispatch newly unblocked useful work`
-
-Do not wait for unrelated slow work merely to preserve coarse waves.
-
-A barrier exists only for a real dependency, shared-contract freeze, canonical-state requirement, resource conflict, or certification boundary.
-
-READY is dependency-materialized, not merely path-nonconflicting. For behavior-changing work, required RED evidence is a hard prerequisite.
+Expand controller count only when measured accepted-milestone throughput justifies it.
 
 ---
 
-## 3. Superpowers Routing
+## 2. Superpowers Routing
 
 Use Superpowers by trigger:
 
@@ -58,85 +43,22 @@ Use Superpowers by trigger:
 - approved design → `writing-plans`;
 - isolated implementation → `using-git-worktrees`;
 - genuinely independent work → `dispatching-parallel-agents`;
-- focused/coupled plan execution → `subagent-driven-development` where appropriate;
+- focused/coupled execution → `subagent-driven-development` where appropriate;
 - behavior change → `test-driven-development`;
 - unexpected failure → `systematic-debugging`;
 - candidate completion → `requesting-code-review`;
 - incoming review feedback → `receiving-code-review`;
-- completion claim → `verification-before-completion`;
-- skill creation/editing → `writing-skills`.
+- completion claim → `verification-before-completion`.
 
 Do not invoke skills merely because they exist.
 
 ---
 
-## 4. Validated Controller Topology
+## 3. Integration and Closeout
 
-Pilot 1 is complete.
+The controller is sole integrator for its run.
 
-Current orchestration topology:
-
-`KEEP_2_CONTROLLERS`
-
-The two-controller pilot demonstrated useful controlled parallelism; no three-/four-controller expansion is currently required.
-
-Future expansion remains evidence-dependent. Add controllers only when measured accepted-milestone throughput justifies the additional integration/stale-base complexity.
-
-Repository subagent work remains governed by `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`, including Luna Medium child-model policy, isolated worktrees, exclusive candidate-write paths, durable lane memos, compact handoffs, explicit disposition, and bounded certification.
-
----
-
-## 5. Concurrency Strategy
-
-Do not equate reasoning-agent concurrency with heavy local execution concurrency.
-
-Characterize separately:
-
-- child-agent capacity;
-- candidate-writer capacity;
-- pytest/heavy local-process contention;
-- FFmpeg/model contention;
-- Git/worktree contention;
-- integration throughput;
-- stale/rework rate;
-- host memory/thermal constraints.
-
-Use the highest safe useful concurrency supported by the dependency graph. Do not manufacture duplicate work to occupy slots.
-
-For real model/runtime execution, concurrency must additionally be justified by measured resource evidence rather than reasoning-agent capacity.
-
----
-
-## 6. Task Packets and Authority
-
-Substantial execution work should be defined in durable task packets/plans binding at least:
-
-- objective and non-objectives;
-- design/plan/authorization state;
-- hard/soft dependencies;
-- exact immutable dependency receipts/SHAs;
-- exclusive write paths;
-- resource leases;
-- Superpowers routing;
-- RED/GREEN expectations;
-- review scope;
-- forbidden side effects;
-- evidence paths;
-- terminal dispositions.
-
-Authority order remains:
-
-`explicit user authorization > governing specification/design > implementation plan > task packet > controller ruling > child implementation choice`
-
-Lower layers never widen higher-layer authorization.
-
----
-
-## 7. Integration and Closeout
-
-The main/controller agent is the sole integrator for its run.
-
-Candidate-write lane completion is not acceptance. Every lane must be verified and dispositioned as `INTEGRATED`, `REJECTED`, or `PARKED` before cleanup.
+Lane completion is not acceptance. Every lane must be dispositioned `INTEGRATED`, `REJECTED`, or `PARKED`.
 
 Closeout must distinguish:
 
@@ -144,15 +66,17 @@ Closeout must distinguish:
 - `CLOSEOUT_HEAD_SHA`;
 - `REMOTE_DURABILITY`.
 
-A bookkeeping/documentation commit must not be described as if substantive certification ran on that later SHA.
+Bookkeeping/documentation commits must never be described as if substantive certification ran on the later SHA.
 
-Use parallel certification from one frozen integrated SHA where certification is actually reachable. If a hard prerequisite blocks the candidate before certification, do not dispatch ceremonial certifiers solely to produce PASS/FAIL labels.
+When canonical main and a certified feature branch diverge from a common ancestor, do not force-move either line. Create a controlled integration branch from current canonical main, import the accepted feature lineage, rerun relevant verification, and only then advance main normally.
 
 ---
 
-## 8. Current Platform Execution Architecture
+## 4. Current Platform Architecture
 
-The approved execution direction is now native Apple-Silicon macOS.
+Approved execution direction:
+
+`NATIVE_APPLE_SILICON_MACOS`
 
 Governing design:
 
@@ -164,7 +88,7 @@ Current execution profiles:
 Gate-0 scientific core
         |
         +-- macos_native_dev_cpu_v1
-        |      Stage A only; synthetic/non-protected; unsandboxed feasibility
+        |      Stage A synthetic/non-protected feasibility
         |
         +-- macos_app_sandbox_v1
         |      Stage B candidate; not yet implemented/executed
@@ -173,76 +97,133 @@ Gate-0 scientific core
                frozen dormant portability backend
 ```
 
-The Linux/bwrap line remains preserved historical/portability evidence. It is no longer the active product execution target.
+Linux/bwrap remains preserved dormant evidence; it is not the active product execution target.
 
-Scientific invariants remain unchanged: source-native PTS/timebase, no VFR `seconds × nominal FPS` frame identity, frozen model/runtime/config identity before scoring, deterministic ranking, provenance, evidence classes, no provider/cloud fallback, and hard separation between semantic candidates and exact edit boundaries.
+Scientific invariants remain unchanged: source-native PTS/timebase, no VFR `seconds × nominal FPS` frame identity, frozen model/runtime/config identity before scoring, deterministic ranking, provenance, evidence-class discipline, no provider/cloud fallback, and separation of semantic candidates from exact edit boundaries.
 
 ---
 
-## 9. Latest Stage-A Result
+## 5. Stage-A Result
 
-Stage-A implementation evidence:
+Successful continuation branch:
 
-`implementation/macos-stage-a-20260913@5cf695b47ba03f96984ac955950d57c012b9cef6`
+`implementation/macos-stage-a-py314-continuation-20260913@62ef071584dc65d08b6b54fe12a249689acae77d`
 
 Terminal disposition:
 
-`STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_BLOCKED`
+`STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_PASS`
 
-Primary blocker:
+Certified substantive candidate:
 
-`BLOCKED_NATIVE_PYTHON_3119`
+`ddc60fd146a6a7230f408d5d79ba209dcd21076f`
 
-The blocker occurred before creation of an accepted Stage-A Python environment/dependency lock, real SigLIP load, harness, clean-process repeat, resource measurement, or certification candidate.
+Closeout head:
 
-This is a runtime/interpreter-resolution blocker, not a negative scientific Gate-0 result.
+`62ef071584dc65d08b6b54fe12a249689acae77d`
 
-Detailed independent reconciliation:
+Reference runtime:
 
-`docs/audits/2026-09-13-post-stage-a-blocked-reconciliation.md`
+- CPython `3.14.7`, native arm64;
+- exact interpreter digest frozen;
+- complete hash-pinned 41-distribution binary dependency closure;
+- `protobuf==7.36.1` included;
+- `pip check` recorded clean.
 
----
+Frozen local SigLIP was loaded CPU-only with Transformers 5.17.0; image/text embeddings were finite/non-zero, dimension 768, and clean-process receipts compared equal.
 
-## 10. Current Sequencing
+Native FFmpeg/ffprobe 9.0.1 arm64 evidence and an exact PTS/time-base synthetic oracle were recorded.
 
-The immediate dependency chain is now:
+Committed verification audit records continuation focused tests `188 passed`, historical baseline `202 passed`, both required platform-neutral verifiers exit 0, and three certification lanes PASS after bounded remediation.
 
-`Stage-A BLOCKED on interpreter constraint`
-→ `narrow interpreter-resolution design/research spike`
-→ `explicit user approval of interpreter decision`
-→ `bounded Stage-A continuation plan/execution`
-→ `independent Stage-A evidence reconciliation`
-→ `Stage-B App Sandbox planning only if Stage A becomes eligible`
-→ `separate Stage-B authorization/execution`
-→ `later scored/protected Gate-0 activation decision`
+Independent reconciliation verified remote artifacts and internal consistency but did not rerun those local commands.
 
-The next spike must first decide whether to:
-
-- preserve exact Python 3.11.9 through an attributable non-root user-space distribution; or
-- revise Stage A to a defensible native Python version such as the already-observed uv-managed CPython 3.11.15, with compatibility/provenance evidence.
-
-Do not silently substitute interpreters, use sudo to force the old path, begin Stage B, or access protected media.
-
-Issue #17 remains inactive.
+Stage-A PASS is runtime/platform feasibility evidence only; Gate-0 maturity remains `M3_SYNTHETIC_READY`.
 
 ---
 
-## 11. Planning / Decision History
+## 6. Canonical Integration State
 
-Detailed historical orchestration planning remains preserved primarily on:
+Current remote canonical main before post-PASS reconciliation:
 
-`planning/superpowers-orchestration-v2`
+`35992559047f019da63e31a4e85a13e5c7b0358d`
 
-Native-macOS design/planning lives on:
+The successful Stage-A line and canonical main diverge from common ancestor:
 
-- `design/native-macos-gate0-execution-20260913`;
-- `planning/native-macos-gate0-execution-20260913`.
+`805e1e555185c3bde97e7a2cfe2b8efd31718465`
 
-Preservation refs:
+Reason: canonical main independently received blocked-run reconciliation commits while Stage-A design/planning/continuation proceeded on the pre-pivot lineage.
 
-- `archive/linux-bwrap-pre-macos-pivot-20260913`;
-- `archive/macos-native-pivot-base-20260913`.
+Therefore Stage-A is **certified but not yet canonically integrated**.
 
-Do not rewrite or delete rejected alternatives or historical Linux evidence merely because the active direction changed.
+Immediate repository task:
 
-For exact current blockers, authorizations, SHAs, and `NOT_OBSERVED` state, always read `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` first.
+`STAGE_A_CANONICAL_INTEGRATION_AND_POST_INTEGRATION_VERIFICATION`
+
+The integration controller should:
+
+1. verify current local/remote main and preservation refs;
+2. create an isolated integration branch/worktree from current `origin/main`;
+3. identify the exact accepted Stage-A commits/files from the certified continuation lineage;
+4. integrate only accepted design/planning/runtime/code/tests/receipts while preserving current canonical reconciliation history;
+5. resolve conflicts explicitly rather than replacing current handoff state wholesale;
+6. rerun focused Stage-A tests, historical Gate-0 regression, platform-neutral verifiers, diff/secret checks;
+7. request independent review/certification on the integrated candidate;
+8. advance canonical main only through normal non-force integration after the candidate is accepted;
+9. update canonical handoff to the post-integration main SHA.
+
+No Stage-B implementation should begin before this integration closes.
+
+---
+
+## 7. Stage-B Sequencing After Integration
+
+After Stage-A canonical integration and independent post-integration reconciliation:
+
+1. use `writing-plans` to produce the detailed **Stage-B minimal App Sandbox feasibility plan** based on the actual integrated Python 3.14.7 / PyTorch / Transformers / FFmpeg runtime identities;
+2. obtain explicit current user authorization for Stage-B execution;
+3. execute Stage B on synthetic/non-protected assets only;
+4. prove inherited App Sandbox execution for Python/native libraries/FFmpeg;
+5. prove declared read-only source/model vs writable output scopes;
+6. prove measured denial behavior for remote TCP, loopback/same-machine TCP, DNS/UDP and provider/proxy-shaped attempts;
+7. persist signing/entitlement/runtime attestation and child-lifecycle evidence;
+8. stop and return to architecture review if App Sandbox cannot preserve the strong boundary without disproportionate complexity.
+
+Stage B must not silently relax the current security semantics.
+
+---
+
+## 8. Current Authorization Boundary
+
+Stage-A execution is complete in PASS state.
+
+Still not authorized by repository state alone:
+
+- Stage-B App Sandbox implementation/execution;
+- protected/archive media access;
+- scored/held-out Gate-0 execution;
+- Issue #17 activation;
+- Gate promotion;
+- MPS execution;
+- provider/cloud inference;
+- model/revision replacement;
+- Linux preservation mutation;
+- destructive cleanup or force operations.
+
+Stage-A canonical integration/reconciliation is repository maintenance required before Stage-B planning/execution handoff.
+
+---
+
+## 9. Preserved Historical Lines
+
+Frozen preservation refs remain:
+
+- `archive/linux-bwrap-pre-macos-pivot-20260913@e29af835563bee9a1ca759a2fbeb7d4f1d62f508`;
+- `archive/macos-native-pivot-base-20260913@755f5b2776921d02332fce55b2c1562dce982969`.
+
+Historical blocked Stage-A evidence remains:
+
+`implementation/macos-stage-a-20260913@5cf695b47ba03f96984ac955950d57c012b9cef6`
+
+Do not rewrite or delete rejected alternatives, blocked attempts, or Linux evidence merely because a later path passed.
+
+For exact current SHAs, blockers, `NOT_OBSERVED` state, and immediate next action, read `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` first.
