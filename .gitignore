@@ -45,3 +45,6 @@ prototypes/google-video-analyzer/dist/
 
 # Disposable exact bootstrap artifacts.
 .gate0-bootstrap/
+
+# Gate-1 plan-local SDD workspace and progress ledger (not repository content).
+.gate1-bootstrap/

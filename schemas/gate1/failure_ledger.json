@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1.failure_ledger.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["record_id", "event_type", "attempt_id", "affected_refs", "reason", "occurred_at"],
+  "properties": {
+    "record_id": {"type": "string", "minLength": 1},
+    "event_type": {"type": "string", "minLength": 1},
+    "attempt_id": {"type": "string", "minLength": 1},
+    "affected_refs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "reason": {"type": "string", "minLength": 1},
+    "occurred_at": {"type": "string", "minLength": 1}
+  }
+}

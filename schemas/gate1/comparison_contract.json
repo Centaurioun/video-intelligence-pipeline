@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1.comparison_contract.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "comparison_id",
+    "execution_mode",
+    "question",
+    "estimand",
+    "changed_axis",
+    "pinned_controls",
+    "arm_ids",
+    "operation",
+    "primary_metric",
+    "decision_rule",
+    "validity_rules",
+    "dependency_refs",
+    "policy_eligibility",
+    "tie_rule",
+    "retry_policy",
+    "resource_budget",
+    "owner_approval_ref"
+  ],
+  "properties": {
+    "comparison_id": {"type": "string", "minLength": 1},
+    "execution_mode": {"enum": ["SYNTHETIC", "REAL"]},
+    "question": {"type": "string", "minLength": 1},
+    "estimand": {"type": "string", "minLength": 1},
+    "changed_axis": {"type": "string", "minLength": 1},
+    "pinned_controls": {"type": "object", "additionalProperties": true},
+    "arm_ids": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true
+    },
+    "operation": {"enum": ["embedding"]},
+    "primary_metric": {"type": "object", "additionalProperties": true},
+    "decision_rule": {"type": "object", "additionalProperties": true},
+    "validity_rules": {"type": "object", "additionalProperties": true},
+    "dependency_refs": {"type": "object", "additionalProperties": true},
+    "policy_eligibility": {
+      "type": "object",
+      "additionalProperties": {"type": "string", "minLength": 1}
+    },
+    "tie_rule": {"type": "string", "minLength": 1},
+    "retry_policy": {"type": "string", "minLength": 1},
+    "resource_budget": {"type": "object", "additionalProperties": true},
+    "owner_approval_ref": {"type": "string", "minLength": 1}
+  }
+}

@@ -1,0 +1,3 @@
+# Gate-1 exact dependency lock; synthetic-only scaffolding.
+# No runtime, provider, model, vector-service, or network dependency is declared.
+pytest==8.3.3
