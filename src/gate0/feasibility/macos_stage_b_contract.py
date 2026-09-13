@@ -185,9 +185,19 @@ def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
     """Complete v2 structural validation.
 
     There is no partial-v2 mode: a v2 envelope that is missing required v2
-    fields hard-fails rather than being partially accepted.  Every rule stated
-    by the declarative v2 schema is enforced here, because no code reads that
-    schema.
+    fields hard-fails rather than being partially accepted.  This validator
+    enforces every rule the declarative v2 schema states *structurally*:
+    required sections and row fields, closed enumerations, the entitlement
+    security invariants, the embedded worker-subreceipt namespace, the
+    scope value, and the absence of producer-authored DERIVED fields at both
+    receipt and row level.
+
+    Row value/type parity with the declarative schema (for example non-empty
+    string constraints, numeric types, and `additionalProperties: false` on
+    the `network`, `probes` and `entitlements` objects) is completed in Task 5,
+    which owns the finalized v2 envelope.  Until then this validator is
+    strictly narrower than the schema in no respect and never accepts a
+    DERIVED field or a missing required field.
     """
     r = _require_mapping(receipt, "receipt")
     if r.get("schema_version") != STAGE_B_SCHEMA_VERSION_V2:
