@@ -3812,6 +3812,27 @@ fallback appears only as a reconsideration trigger (§7), never as work.
 **5. Environment check.** All commands use `PYTHONPATH=src python3 -m unittest ...` because pytest is not
 installed and installing it would require unauthorized network egress.
 
+**6. Controller verification pass (found two load-bearing defects in Task 6).** The task implementing the
+safety-critical normative T7 rule was re-derived independently rather than re-read, and **two real defects
+were found and fixed**:
+
+- **The declared-rate → ticks conversion ignored the stream time base.** A declared rate is frames per
+  *second*, so its period is `1/rate` seconds, and converting to ticks requires
+  `ticks = seconds × tb.den / tb.num`. The draft returned `Rational(rate.denominator, rate.numerator)`,
+  giving **1/25 tick instead of 1 tick** for 25 fps at time base `1/25`. The conversion is now a named
+  helper `_declared_period_in_ticks(rate, tb)` with the derivation in its docstring — this is precisely the
+  unit-error class T7 exists to prevent.
+- **The "declared rate confirmation" test used a fixture that is not 25 fps.** Ticks `(0, 25, 50, 75)` at
+  time base `1/25` are one **second** apart, i.e. a **1 fps** stream, so its measured span (25 ticks) can
+  never be within one tick of the declared 1-tick period. The test's Step 4 ("expect PASS") was therefore
+  unreachable. The fixture is now `(0, 1, 2, 3)` — genuinely 25 fps at `1/25` — with the trap recorded in a
+  comment.
+
+All five Task 6 cases were then re-derived independently and pass: `cfr_4s` with and without a declared rate
+gives `vfr=false` with `p=88/7` on the **measured-span** basis; the true-VFR fixture gives `vfr=true`; the
+corrected 25 fps fixture gives `p=1/1` with basis `declared_rate_confirmed`; a single-frame sequence gives
+`unknown`. This is a plan-level correction and does not change the approved specification.
+
 ## 6. Independent plan-review record
 
 A fresh separate-context read-only review is performed against the committed plan. Result and
