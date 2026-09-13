@@ -66,9 +66,17 @@ The `G2-WP1` run used **14** Harness child invocations: **13 substantive** disco
 | Item | Value |
 | --- | --- |
 | Plan path | `docs/superpowers/plans/2026-09-13-gate2-m2-m3-synthetic-reliability-scaffolding.md` |
-| Plan blob under review | `477463ebdd8418b5356412cb7dc4f0386712db1e` |
+| Plan blob **under review** (first revision, before corrections) | `477463ebdd8418b5356412cb7dc4f0386712db1e` |
 | Review base SHA | `907a730cb924f4992cc8624565e212f892be3594` |
-| Plan size | 3,617 lines |
+| `PLAN_COMMIT_SHA` | `c576cb688ed2ad97c8e29acfceaff1a52fc9b53a` |
+| `DELIVERED_PLAN_BLOB_SHA` | `a4a8e3300a20412397b378b79cbdc613a3cce76b` |
+| Plan size | 4,795 lines (first revision: 3,617) |
+
+**Read this before trusting the review verdicts.** The reviewers certified the **first** revision
+(`477463eb…`). The delivered revision (`a4a8e330…`) is that revision plus the corrections listed in
+§5.1 and §5.2, so the delivered blob has **not** been independently re-reviewed — the reviewers'
+verdicts apply to the pre-correction blob, and the controller's own execution verification
+(§5.2: 182 tests passing, verifier exit 0) is what covers the corrected code.
 
 Bounded plan review used **two** read-only lanes — `PLAN-COVERAGE` and `PLAN-YAGNI` — deliberately not a 13-lane certification exercise. Each started from the same review base SHA and wrote only its own memo.
 
