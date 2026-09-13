@@ -28,11 +28,7 @@
 - Review findings use `superpowers:receiving-code-review` before remediation.
 - No force push, hard reset, `git clean`, reflog destruction, destructive cleanup, private-key export, or Apple-account/keychain mutation.
 
----
-
 ## Verified Starting Defects
-
-The remediation is limited to these verified gaps:
 
 1. `src/gate0/feasibility/macos_stage_b_network.py` implements the five fixed probes, but `macos_stage_b_worker.py` never calls them and therefore emits no network evidence.
 2. `macos/stage_b/Sources/StageBSandboxRunner/Lifecycle.swift` implements bounded child ownership/termination, but `main.swift` calls `ChildLauncher.launch` directly and emits no lifecycle/no-orphan record.
@@ -42,58 +38,54 @@ The remediation is limited to these verified gaps:
 
 Measured signing, App Sandbox identity, Stage-A runtime/model/tool execution, PTS/time-base, filesystem ALLOW/DENY, and immutable-input evidence must be reused after fresh identity verification rather than reimplemented.
 
----
-
 ## File Map and Exclusive Ownership
 
 **Network evidence lane** owns only:
-- Modify `src/gate0/feasibility/macos_stage_b_network.py`
-- Modify `src/gate0/feasibility/macos_stage_b_worker.py`
-- Modify `tests/gate0/unit/test_macos_stage_b_network.py`
-- Modify `tests/gate0/unit/test_macos_stage_b_worker.py`
+- `src/gate0/feasibility/macos_stage_b_network.py`
+- `src/gate0/feasibility/macos_stage_b_worker.py`
+- `tests/gate0/unit/test_macos_stage_b_network.py`
+- `tests/gate0/unit/test_macos_stage_b_worker.py`
 
 **Lifecycle lane** owns only:
-- Modify `macos/stage_b/Sources/StageBSandboxRunner/Lifecycle.swift`
-- Modify `macos/stage_b/Sources/StageBSandboxRunner/ChildLauncher.swift`
-- Modify `macos/stage_b/Sources/StageBSandboxRunner/RunnerAttestation.swift`
-- Modify `macos/stage_b/Sources/StageBSandboxRunner/main.swift`
-- Modify `macos/stage_b/Tests/StageBSandboxRunnerTests/LifecycleTests.swift`
-- Modify `macos/stage_b/Tests/StageBSandboxRunnerTests/ChildLauncherTests.swift`
+- `macos/stage_b/Sources/StageBSandboxRunner/Lifecycle.swift`
+- `macos/stage_b/Sources/StageBSandboxRunner/ChildLauncher.swift`
+- `macos/stage_b/Sources/StageBSandboxRunner/RunnerAttestation.swift`
+- `macos/stage_b/Sources/StageBSandboxRunner/main.swift`
+- `macos/stage_b/Tests/StageBSandboxRunnerTests/LifecycleTests.swift`
+- `macos/stage_b/Tests/StageBSandboxRunnerTests/ChildLauncherTests.swift`
 
 **Receipt/verifier lane** owns only:
-- Modify `src/gate0/feasibility/macos_stage_b_contract.py`
-- Create `src/gate0/feasibility/macos_stage_b_receipt.py`
-- Modify `schemas/gate0/stage-b-app-sandbox-receipt.schema.json`
-- Modify `scripts/verify-stage-b-sandbox.py`
-- Modify `tests/gate0/unit/test_macos_stage_b_contract.py`
-- Create `tests/gate0/unit/test_macos_stage_b_receipt.py`
+- `src/gate0/feasibility/macos_stage_b_contract.py`
+- new `src/gate0/feasibility/macos_stage_b_receipt.py`
+- `schemas/gate0/stage-b-app-sandbox-receipt.schema.json`
+- `scripts/verify-stage-b-sandbox.py`
+- `tests/gate0/unit/test_macos_stage_b_contract.py`
+- new `tests/gate0/unit/test_macos_stage_b_receipt.py`
 
-**Orchestration/repeatability lane** owns only after the three interfaces above are integrated:
-- Create `scripts/stage-b-signed-controller.py`
-- Modify `scripts/run-stage-b-feasibility.sh`
-- Modify `scripts/stage-b-loopback-sentinel.py` only if deterministic machine-readable output is required by a failing orchestration test
-- Modify `tests/gate0/integration/test_macos_stage_b_sandbox.py`
-- Create `tests/gate0/integration/test_macos_stage_b_repeatability.py`
+**Orchestration/repeatability lane**, dispatched only after the three interfaces above integrate, owns only:
+- new `scripts/stage-b-signed-controller.py`
+- `scripts/run-stage-b-feasibility.sh`
+- `scripts/stage-b-loopback-sentinel.py` only if a failing orchestration test proves a machine-readable-output change is required
+- `tests/gate0/integration/test_macos_stage_b_sandbox.py`
+- new `tests/gate0/integration/test_macos_stage_b_repeatability.py`
 
-**Controller-only evidence after real execution:**
-- Create/update `docs/agent-runs/run-20260913-macos-stage-b-evidence-closure/ledger.md`
-- Create lane/reviewer/certifier memos under that run directory
-- Create `docs/gate0/macos-stage-b-evidence-closure-receipt.md`
-- Create `docs/audits/2026-09-13-macos-stage-b-evidence-closure-verification.md`
+**Controller-only durable evidence after real execution:**
+- `docs/agent-runs/run-20260913-macos-stage-b-evidence-closure/ledger.md`
+- unique lane/reviewer/certifier memos beneath that run directory
+- `docs/gate0/macos-stage-b-evidence-closure-receipt.md`
+- `docs/audits/2026-09-13-macos-stage-b-evidence-closure-verification.md`
 
 No two active writers may own the same file.
 
 ---
 
-### Task 1: Preflight the continuation without changing evidence
+### Task 1: Preflight the continuation and freeze the remediation base
 
-**Files:** read-only.
+**Files:** read-only until the ledger skeleton commit.
 
-**Interfaces:**
-- Consumes: continuation closeout `5920844...`, signing diagnostic `68c0683...`, Stage-A certification, preservation refs.
-- Produces: one frozen remediation base SHA and measured signing/runtime prerequisites.
+**Interfaces:** Consumes continuation closeout `5920844...`, signing diagnostic `68c0683...`, Stage-A certification, and preservation refs. Produces one frozen remediation base and measured prerequisites.
 
-- [ ] **Step 1: Fetch and create an isolated remediation worktree from the signed continuation closeout**
+- [ ] **Step 1: Create the isolated remediation worktree**
 
 ```bash
 git fetch --prune origin
@@ -106,13 +98,12 @@ git rev-parse HEAD
 git status --short
 ```
 
-Require exact base `5920844bcb1a32c774c8d12ae9cc439821c1e80a` and clean status.
+Require exact HEAD `5920844bcb1a32c774c8d12ae9cc439821c1e80a` and clean status.
 
 - [ ] **Step 2: Reverify signing identity and preservation refs**
 
 ```bash
 security find-identity -v -p codesigning
-security verify-cert -c /tmp/vip-stage-b-signing-cert.cer -p codeSign 2>/dev/null || true
 git rev-parse origin/archive/linux-bwrap-pre-macos-pivot-20260913
 git rev-parse origin/archive/macos-native-pivot-base-20260913
 git rev-parse origin/implementation/macos-stage-a-20260913
@@ -120,104 +111,118 @@ git rev-parse origin/implementation/macos-stage-b-app-sandbox-feasibility-202609
 git rev-parse origin/diagnostic/stage-b-signing-identity-root-cause-20260913
 ```
 
-The certificate-file command is informational only when a fresh exported public certificate file is already available; do not create/export private-key material. Require the exact repository SHAs from Global Constraints and exact identity SHA-1 from Global Constraints.
+Require the exact signing SHA-1 and frozen repository SHAs from Global Constraints. If signing identity is absent, return `BLOCKED` rather than changing keychain state.
 
-- [ ] **Step 3: Reverify certified Stage-A runtime/model/tool identities**
+- [ ] **Step 3: Reverify the certified Stage-A runtime/model/tool identities**
 
-Use the preserved Stage-A venv and receipts. Require Python `3.14.7` arm64, dependency-lock digest `d20752c0a55fa9552303bce6372fdb2172934bd95ec21e26463af997d77adfbc`, model revision `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`, weights SHA-256 `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`, FFmpeg/ffprobe `9.0.1` arm64, and `pip check` PASS.
+```bash
+STAGE_A_VENV=/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv
+STAGE_A_RECEIPT=/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/evidence/post-remediation-repeat-1.json
+"$STAGE_A_VENV/bin/python" - <<'PY'
+import hashlib, json, pathlib, platform, sys
+p = pathlib.Path('/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/evidence/post-remediation-repeat-1.json')
+r = json.loads(p.read_text())
+model = pathlib.Path(r['model']['root'])
+weights = model / 'model.safetensors'
+print(sys.version.split()[0])
+print(platform.machine())
+print(r['model']['revision'])
+print(hashlib.sha256(weights.read_bytes()).hexdigest())
+print(r['runtime_identity']['dependency_lock_digest'])
+PY
+"$STAGE_A_VENV/bin/python" -m pip check
+/opt/homebrew/bin/ffmpeg -version | head -1
+/opt/homebrew/bin/ffprobe -version | head -1
+```
 
-- [ ] **Step 4: Freeze the remediation base and create the durable run ledger**
+Require Python `3.14.7`, `arm64`, dependency-lock digest `d20752c0a55fa9552303bce6372fdb2172934bd95ec21e26463af997d77adfbc`, model revision `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`, weights SHA-256 `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`, FFmpeg/ffprobe `9.0.1`, and `pip check` success.
 
-Run ID:
+- [ ] **Step 4: Create the run ledger skeleton**
 
-`run-20260913-macos-stage-b-evidence-closure`
+Run ID: `run-20260913-macos-stage-b-evidence-closure`.
 
-Commit only the ledger skeleton before parallel candidate writers begin. Record predecessor `5920844...`, substantive predecessor `b9d92f6...`, Stage-A certification, signing diagnostic, preservation refs, exact child-model policy, and exclusive writer map.
+Commit only the ledger skeleton before parallel candidate writers start. Record predecessor `5920844...`, substantive predecessor `b9d92f6...`, Stage-A certification, signing diagnostic, preservation refs, child-model policy, and the exclusive writer map above.
 
 ---
 
-### Task 2: Materialize the five existing network probes inside the sandboxed worker
+### Task 2: Materialize the five fixed network probes in the sandboxed worker
 
-**Files:**
-- Modify `src/gate0/feasibility/macos_stage_b_network.py`
-- Modify `src/gate0/feasibility/macos_stage_b_worker.py`
-- Modify `tests/gate0/unit/test_macos_stage_b_network.py`
-- Modify `tests/gate0/unit/test_macos_stage_b_worker.py`
+**Files:** network evidence lane only.
 
-**Interfaces:**
-- Consumes: `run_network_probes(loopback_port, proxy_port, ...)` and runner config fields `loopback_port`, `proxy_port`.
-- Produces: worker subreceipt field `network.probes` keyed by `remote_tcp`, `loopback_tcp`, `dns_udp`, `proxy_shaped`, `provider_shaped`, each carrying contract-ready `outcome`, `boundary`, `errno`, `attempted_bytes`, `transmitted_bytes`, and `connected`.
+**Interfaces:** Consume `run_network_probes(loopback_port, proxy_port)` and config fields `loopback_port` and `proxy_port`. Produce `worker_receipt["network"]["probes"]` keyed by all five required probe names.
 
-- [ ] **Step 1: Write RED tests for contract-ready probe records**
+- [ ] **Step 1: RED — contract-ready result mapping**
 
-Add tests that require conversion semantics:
+Add tests requiring these mappings:
 
 ```python
+# OS permission denial
 assert record["boundary"] == "APP_SANDBOX"
 assert record["outcome"] == "DENIED"
 assert record["transmitted_bytes"] == 0
-```
 
-only when `os_denied is True`.
-
-For timeout/refused/unreachable results require:
-
-```python
+# ordinary refusal/timeout/unreachable
 assert record["boundary"] == "NOT_OBSERVED"
 assert record["outcome"] == "NOT_OBSERVED"
+
+# successful TCP connect
+assert record["boundary"] == "APP_SANDBOX"
+assert record["outcome"] == "ALLOWED"
+assert record["connected"] is True
+assert record["transmitted_bytes"] == 0
 ```
 
-For successful TCP connect require `connected is True`, `outcome == "ALLOWED"`, and zero application payload bytes.
+A successful UDP `sendto` must produce `outcome == "ALLOWED"` and the exact positive `transmitted_bytes` count.
 
-For successful UDP `sendto`, require `outcome == "ALLOWED"` and the measured `transmitted_bytes > 0`.
-
-Run:
+Run and require RED:
 
 ```bash
 PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python \
   -m pytest tests/gate0/unit/test_macos_stage_b_network.py -q
 ```
 
-Require RED before production edits.
+- [ ] **Step 2: GREEN — add the explicit mapping function**
 
-- [ ] **Step 2: Implement one explicit conversion function**
-
-Add:
+Add this interface:
 
 ```python
-def materialize_network_evidence(results: tuple[dict[str, object], ...] | list[dict[str, object]]) -> dict[str, dict[str, object]]:
-    ...
+def materialize_network_evidence(
+    results: tuple[dict[str, object], ...] | list[dict[str, object]],
+) -> dict[str, dict[str, object]]:
 ```
 
-Rules:
-
-- `os_denied=True` → `boundary="APP_SANDBOX"`, `outcome="DENIED"`.
-- `connected=True` or `transmitted_bytes>0` → `boundary="APP_SANDBOX"`, `outcome="ALLOWED"`.
-- ordinary timeout/refusal/unreachable/non-permission error → `boundary="NOT_OBSERVED"`, `outcome="NOT_OBSERVED"`.
-- never turn ordinary network failure into sandbox evidence.
-- preserve exact measured byte counts and errno.
-
-- [ ] **Step 3: Write RED worker test proving the worker invokes the probe seam exactly once**
-
-Patch `run_network_probes` with deterministic fake results and require the worker subreceipt to contain:
+Implementation rules:
 
 ```python
-receipt["network"]["probes"]["remote_tcp"]
-receipt["network"]["probes"]["loopback_tcp"]
-receipt["network"]["probes"]["dns_udp"]
-receipt["network"]["probes"]["proxy_shaped"]
-receipt["network"]["probes"]["provider_shaped"]
+if bool(row.get("os_denied")):
+    boundary, outcome = "APP_SANDBOX", "DENIED"
+elif bool(row.get("connected")) or int(row.get("transmitted_bytes", 0)) > 0:
+    boundary, outcome = "APP_SANDBOX", "ALLOWED"
+else:
+    boundary, outcome = "NOT_OBSERVED", "NOT_OBSERVED"
 ```
 
-and reject proxy/provider environment variables using `environment_boundary_violations` before probes run.
+Preserve `errno`, `attempted_bytes`, `transmitted_bytes`, and `connected` exactly. Never upgrade ordinary network failure to sandbox denial.
 
-- [ ] **Step 4: Wire probes into `run_worker`**
+- [ ] **Step 3: RED — worker must invoke the probe seam once**
 
-Before Stage-A model execution, fail closed if `environment_boundary_violations()` is non-empty. Run the fixed network probes with integer `loopback_port` and `proxy_port` from config. Materialize the contract-ready network mapping into the worker receipt.
+Patch `run_network_probes` in the unit test with all five deterministic denial records. Require all five named records under `receipt["network"]["probes"]`. Also inject a proxy/provider environment variable and require worker failure before any probe call.
 
-Do not accept caller-supplied remote/provider hosts or payloads.
+- [ ] **Step 4: GREEN — wire probes into `run_worker`**
 
-- [ ] **Step 5: GREEN and focused regression**
+Before Stage-A model execution:
+
+```python
+violations = environment_boundary_violations()
+if violations:
+    raise RuntimeError("STAGE_B_ENVIRONMENT_BOUNDARY_VIOLATION:" + ",".join(violations))
+raw_probes = run_network_probes(int(cfg["loopback_port"]), int(cfg["proxy_port"]))
+network = {"probes": materialize_network_evidence(raw_probes)}
+```
+
+Persist `network` in the worker subreceipt. Do not expose caller-supplied remote/provider host or payload parameters.
+
+- [ ] **Step 5: Focused GREEN**
 
 ```bash
 PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python \
@@ -225,74 +230,71 @@ PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/py
              tests/gate0/unit/test_macos_stage_b_worker.py -q
 ```
 
-Commit the lane candidate and durable memo.
+Commit the lane candidate and memo.
 
 ---
 
-### Task 3: Put the real child launch through the existing lifecycle controller
+### Task 3: Route the real child through the existing lifecycle controller
 
-**Files:**
-- Modify `macos/stage_b/Sources/StageBSandboxRunner/Lifecycle.swift`
-- Modify `macos/stage_b/Sources/StageBSandboxRunner/ChildLauncher.swift`
-- Modify `macos/stage_b/Sources/StageBSandboxRunner/RunnerAttestation.swift`
-- Modify `macos/stage_b/Sources/StageBSandboxRunner/main.swift`
-- Modify `macos/stage_b/Tests/StageBSandboxRunnerTests/LifecycleTests.swift`
-- Modify `macos/stage_b/Tests/StageBSandboxRunnerTests/ChildLauncherTests.swift`
+**Files:** lifecycle lane only.
 
-**Interfaces:**
-- Produces one real `ChildLifecycleRecord` for the Python worker launch.
-- `ChildResult` gains `lifecycle: ChildLifecycleRecord`.
-- `RunnerAttestation` serializes the same lifecycle record without recomputing or inferring it.
+**Interfaces:** `ChildResult` gains `lifecycle: ChildLifecycleRecord`; `RunnerAttestation` serializes the exact same record.
 
-- [ ] **Step 1: RED — prove `ChildLauncher` currently bypasses lifecycle ownership**
+- [ ] **Step 1: RED — ChildLauncher must expose measured lifecycle evidence**
 
-Add a test that launches a short-lived synthetic child through `ChildLauncher` and requires `ChildResult.lifecycle.postCleanupAlive == false`, `terminationReason == .completed`, and a non-nil PID. The current `ChildResult` has no lifecycle field, so the test must fail to compile before production changes.
+Add a `ChildLauncherTests` case launching a short-lived synthetic executable and requiring:
 
-Run:
+```swift
+XCTAssertNotNil(result.lifecycle.childPID)
+XCTAssertEqual(result.lifecycle.exitStatus, 0)
+XCTAssertEqual(result.lifecycle.terminationReason, .completed)
+XCTAssertTrue(result.lifecycle.graceful)
+XCTAssertFalse(result.lifecycle.forced)
+XCTAssertFalse(result.lifecycle.postCleanupAlive)
+```
+
+Run and require compile/test failure before production changes:
 
 ```bash
 cd macos/stage_b
 swift test --filter ChildLauncherTests
 ```
 
-Require RED.
+- [ ] **Step 2: Add a normal-completion method to `ChildLifecycleController`**
 
-- [ ] **Step 2: Add a normal-completion lifecycle path**
-
-Add to `ChildLifecycleController`:
+Add exactly:
 
 ```swift
 public func waitForCompletion() throws -> ChildLifecycleRecord
 ```
 
-It must:
+The method must require an owned child, wait for exit, record the owned PID and exit status, return `.completed`, `graceful=true`, `forced=false`, `postCleanupAlive=false`, and clear only the owned child. Normal completion must use `cleanupDurationMilliseconds = 0`; cleanup duration is reserved for active termination cleanup.
 
-- require one owned child;
-- wait for normal termination;
-- record the owned child PID and exit status;
-- return `terminationReason = .completed`;
-- return `graceful = true`, `forced = false`;
-- record `postCleanupAlive = false`;
-- clear only the owned child;
-- not claim Linux parent-death semantics.
+- [ ] **Step 3: Extend the lifecycle launch seam for existing log handles**
 
-- [ ] **Step 3: Route `ChildLauncher.launch` through `ChildLifecycleController`**
+Extend `ChildLifecycleController.launch` with optional `standardOutput: Any?` and `standardError: Any?` parameters. Assign them to the owned `Process` before `process.run()`. Do not create a second unmanaged `Process` path.
 
-Preserve the sanitized environment and stdout/stderr files. Extend the controller launch seam narrowly so the controller-owned `Process` receives the existing stdout/stderr handles. Install signal handlers before launch and remove them after completion. `ChildLauncher.launch` returns a `ChildResult` containing the resulting lifecycle record.
+- [ ] **Step 4: Make `ChildLauncher.launch` use the lifecycle controller**
 
-Do not maintain a parallel unmanaged `Process` path.
-
-- [ ] **Step 4: Persist lifecycle in `RunnerAttestation`**
-
-Add:
+Create output directories/files exactly as today, instantiate one `ChildLifecycleController`, install signal handlers, launch the Python worker through the controller with the sanitized environment and existing stdout/stderr handles, call `waitForCompletion`, remove signal handlers, and return:
 
 ```swift
-public let lifecycle: ChildLifecycleRecord
+ChildResult(
+    pid: lifecycle.childPID!,
+    exitStatus: lifecycle.exitStatus!,
+    stdoutPath: out,
+    stderrPath: err,
+    lifecycle: lifecycle
+)
 ```
 
-and populate it from `child.lifecycle`.
+Throw the existing non-zero-exit error when `exitStatus != 0`.
 
-- [ ] **Step 5: GREEN and lifecycle regression**
+- [ ] **Step 5: Persist lifecycle in `RunnerAttestation`**
+
+Add `public let lifecycle: ChildLifecycleRecord` and initialize it from `child.lifecycle`. `main.swift` continues to create exactly one attestation after the managed child completes.
+
+- [ ] **Step 6: GREEN**
 
 ```bash
 cd macos/stage_b
@@ -301,91 +303,79 @@ swift test --filter ChildLauncherTests
 swift test
 ```
 
-Require the existing graceful/forced cleanup tests plus the new real-launch integration seam to pass.
-
 Commit the lane candidate and memo.
 
 ---
 
-### Task 4: Assemble a schema-complete Stage-B receipt and strengthen validation
+### Task 4: Assemble and validate the schema-complete Stage-B receipt
 
-**Files:**
-- Modify `src/gate0/feasibility/macos_stage_b_contract.py`
-- Create `src/gate0/feasibility/macos_stage_b_receipt.py`
-- Modify `schemas/gate0/stage-b-app-sandbox-receipt.schema.json`
-- Modify `scripts/verify-stage-b-sandbox.py`
-- Modify `tests/gate0/unit/test_macos_stage_b_contract.py`
-- Create `tests/gate0/unit/test_macos_stage_b_receipt.py`
+**Files:** receipt/verifier lane only.
 
-**Interfaces:**
-- Produces:
+**Interfaces:** Add `assemble_stage_b_receipt` with the exact signature below.
 
 ```python
-def assemble_stage_b_receipt(*, run_id: str, worker_receipt: Mapping[str, object], runner_attestation: Mapping[str, object], signing: Mapping[str, object], bundle: Mapping[str, object], entitlements: Mapping[str, object], prohibited_actions: Mapping[str, object], repeatability: Mapping[str, object]) -> dict[str, object]:
-    ...
+def assemble_stage_b_receipt(
+    *,
+    run_id: str,
+    worker_receipt: Mapping[str, object],
+    runner_attestation: Mapping[str, object],
+    signing: Mapping[str, object],
+    bundle: Mapping[str, object],
+    entitlements: Mapping[str, object],
+    prohibited_actions: Mapping[str, object],
+    repeatability: Mapping[str, object],
+) -> dict[str, object]:
 ```
 
-- The assembler copies measured runtime/model/FFmpeg/filesystem/network/child evidence from the existing worker/Stage-A subreceipts and lifecycle from the runner attestation. It must not synthesize missing security evidence.
+- [ ] **Step 1: RED — complete happy-path fixture**
 
-- [ ] **Step 1: RED — schema-complete happy-path fixture**
+Create a fixture containing every `REQUIRED_FIELDS` member and require `validate_stage_b_receipt` plus `verify_receipt` to pass only when:
 
-Create one explicit complete fixture containing every field in `REQUIRED_FIELDS`. Require `validate_stage_b_receipt` and `verify_receipt` to PASS only when:
-
-- signing status is `VALID` and identity/designated requirement are non-empty;
+- signing status is `VALID` with non-empty identity and designated requirement;
 - bundle `app_sandbox` is true;
 - network client/server/inherit are false;
-- all five network probes are OS-boundary `DENIED`/`BLOCKED` with `transmitted_bytes == 0`;
-- filesystem ALLOW/DENY fields are structured evidence, not strings;
+- all five network records are OS-boundary `DENIED` with `transmitted_bytes == 0`;
+- filesystem allow/deny are structured evidence;
 - child inheritance boundary is `APP_SANDBOX`;
-- lifecycle has an owned child PID, exit status `0`, `termination_reason="completed"`, and `post_cleanup_alive=false`;
-- repeatability contains one stable same-signed-app profile object;
-- prohibited actions explicitly record false/no-use for protected media, provider/cloud, MPS/CUDA, Issue #17, Gate promotion, model mutation/download, Network Extension/system filtering.
+- lifecycle exit status is `0`, termination reason is `completed`, and `post_cleanup_alive` is false;
+- repeatability contains stable app/signature/entitlement identity;
+- prohibited actions explicitly record no protected media, provider/cloud, MPS/CUDA, Issue #17, Gate promotion, model mutation/download, Network Extension, or system filtering.
 
-- [ ] **Step 2: RED — reject each missing/invalid closure class**
+- [ ] **Step 2: RED — fail each security closure independently**
 
-Add parameterized tests for:
+Parameterize failures for missing lifecycle, surviving child, missing inheritance, ordinary-refusal network record, positive transmitted bytes, missing repeatability identity, invalid signature status, entitlement drift, and a prohibited-action violation.
 
-- missing lifecycle;
-- lifecycle `post_cleanup_alive=true`;
-- missing child inheritance;
-- network ordinary refusal represented as denial;
-- any transmitted network bytes;
-- repeatability profile missing app/signature identity;
-- signing/bundle/entitlement identity missing;
-- prohibited-action violation.
+- [ ] **Step 3: GREEN — evidence-only receipt assembler**
 
-- [ ] **Step 3: Implement the assembler as evidence mapping only**
-
-`assemble_stage_b_receipt` must fail on missing source evidence rather than inventing defaults. Required top-level values:
+The assembler must set these constants directly:
 
 ```python
-"schema_version": "stage-b-app-sandbox.v1"
-"backend_id": "macos_app_sandbox_v1"
-"certified_stage_a_candidate_sha": "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428"
-"scope": "SYNTHETIC_ONLY"
+receipt = {
+    "schema_version": "stage-b-app-sandbox.v1",
+    "status": "PASS_CANDIDATE",
+    "backend_id": "macos_app_sandbox_v1",
+    "run_id": run_id,
+    "scope": "SYNTHETIC_ONLY",
+    "certified_stage_a_candidate_sha": "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428",
+}
 ```
 
-The final receipt must contain stable identity values, not transient output-root paths.
+Then map signing/bundle/entitlement arguments directly; map runtime/model/FFmpeg/scientific identity from the nested Stage-A worker receipt; map filesystem/network/child inheritance from the worker subreceipt; map lifecycle from the runner attestation. Raise `ValueError` on missing source evidence. Do not synthesize a security PASS default.
 
-- [ ] **Step 4: Make repeatability comparison ignore only legitimate run-variant observations**
+- [ ] **Step 4: Restrict repeatability variance to legitimate observations**
 
-Extend `_VARIANT_KEYS` only for fields that are intentionally variable between identical runs, including:
+Extend `_VARIANT_KEYS` with exactly:
 
 ```python
-"pid"
-"process_id"
-"child_pid"
-"wall_seconds"
-"cleanup_duration_milliseconds"
-"started_at"
-"finished_at"
+"pid", "process_id", "child_pid", "wall_seconds",
+"cleanup_duration_milliseconds", "started_at", "finished_at"
 ```
 
-Do not exclude signing, entitlement, runtime, model, tool, filesystem, network outcome, vector digest, PTS/time-base, lifecycle termination reason, exit status, or immutable identity fields.
+Do not exclude signing, entitlements, app digest, runtime/model/tool identity, filesystem/network outcomes, transmitted bytes, vector digests, PTS/time-base, lifecycle reason, exit status, or immutable identity.
 
-- [ ] **Step 5: Strengthen the JSON schema and verifier to match the Python contract**
+- [ ] **Step 5: Strengthen schema and verifier**
 
-The JSON schema must require structured objects for all security-critical fields. `verify-stage-b-sandbox.py` must additionally check child inheritance, lifecycle/no-orphan, prohibited actions, and the stable repeatability profile before returning PASS.
+Require structured objects for all security-critical fields in the JSON schema. Extend `verify-stage-b-sandbox.py` to require `child_inheritance.boundary == "APP_SANDBOX"`, lifecycle `exit_status == 0` and `post_cleanup_alive == false`, complete prohibited-actions false/no-use evidence, and non-empty stable repeatability app/signature/entitlement identity.
 
 - [ ] **Step 6: GREEN**
 
@@ -399,81 +389,63 @@ Commit the lane candidate and memo.
 
 ---
 
-### Task 5: Integrate the three lanes before orchestration work
+### Task 5: Integrate network, lifecycle, and receipt/verifier lanes
 
-**Files:** controller/ledger only.
-
-- [ ] Verify every candidate changed only owned paths.
-- [ ] Run each focused RED/GREEN command independently.
-- [ ] Use `superpowers:requesting-code-review` for each candidate.
-- [ ] Use `superpowers:receiving-code-review` before applying any finding.
-- [ ] Integrate accepted network, lifecycle, and receipt/verifier candidates one at a time.
-- [ ] After each integration run the union of focused tests.
-- [ ] Freeze one integrated interface SHA before dispatching orchestration/repeatability work.
-
-No orchestration lane may start against unintegrated interface assumptions.
+- [ ] Verify each candidate changed only owned paths.
+- [ ] Re-run each lane's exact focused tests independently.
+- [ ] Request code review for each candidate.
+- [ ] Apply review feedback only after `superpowers:receiving-code-review` evaluation.
+- [ ] Integrate accepted lanes one at a time; after each integration run the union of focused tests.
+- [ ] Freeze one integrated interface SHA before starting orchestration/repeatability work.
 
 ---
 
-### Task 6: Add one controller for host sentinel + same-signed-app two-run execution
+### Task 6: Add one deterministic signed-run controller and same-app repeatability
 
-**Files:**
-- Create `scripts/stage-b-signed-controller.py`
-- Modify `scripts/run-stage-b-feasibility.sh`
-- Modify `scripts/stage-b-loopback-sentinel.py` only if required by the failing integration test
-- Modify `tests/gate0/integration/test_macos_stage_b_sandbox.py`
-- Create `tests/gate0/integration/test_macos_stage_b_repeatability.py`
+**Files:** orchestration/repeatability lane only.
 
-**Interfaces:**
-- The controller consumes one already-built/signed immutable `.app`, one config template, exact signing/bundle/entitlement identity metadata, and a run root.
-- It starts the existing loopback/proxy sentinel, resolves its two dynamic ports, executes the same signed app twice with identical semantic config but fresh output subdirectories, assembles two complete receipts, runs the fail-closed verifier on each, compares them, and persists host sentinel evidence.
+**Interfaces:** The controller consumes one already-built/signed immutable `.app`, a config template, signing/bundle/entitlement metadata JSON files, and an output root. It starts the host sentinel, resolves dynamic loopback/proxy ports, runs the same signed app twice into fresh output directories, assembles two complete receipts, verifies each, and compares them.
 
-- [ ] **Step 1: RED — host sentinel orchestration test**
+- [ ] **Step 1: RED — sentinel parsing**
 
-Use a subprocess fixture for `stage-b-loopback-sentinel.py`. Require the controller to parse the first JSON line:
+Start `scripts/stage-b-loopback-sentinel.py --duration 5`. Require the controller to parse a first line shaped like:
 
 ```json
-{"listeners":{"loopback":<int>,"proxy":<int>}}
+{"listeners":{"loopback":18080,"proxy":18081}}
 ```
 
-pass those ports into the Stage-B config, wait for the sentinel's final JSON result, and require zero accepted connections/zero received bytes on a passing denial run.
+The actual ports are dynamic integers. After the app run, parse the sentinel final line and require zero accepted connections and zero received bytes for a passing loopback/proxy-denial candidate.
 
-- [ ] **Step 2: RED — same-signed-app test**
+- [ ] **Step 2: RED — identical-app two-run sequence**
 
-Use a fake immutable app path and two synthetic complete receipts. Require the controller to:
+Use a fake executable file and fake complete receipts. Require the controller to hash the executable before run 1, run into `repeat-1`, re-hash the same file, run into `repeat-2`, and fail if the app digest differs. Require `compare_stage_b_receipts(first, second)` to decide invariant equality.
 
-- verify the app executable digest before run 1;
-- execute run 1 into `repeat-1/`;
-- verify the same app digest again without rebuild/resign;
-- execute run 2 into `repeat-2/`;
-- call `compare_stage_b_receipts(first, second)`;
-- fail closed on any invariant mismatch.
+- [ ] **Step 3: Implement the controller CLI**
 
-- [ ] **Step 3: Implement controller CLI**
-
-Required CLI:
+Create this exact CLI:
 
 ```text
-stage-b-signed-controller.py \
-  --app APP_PATH \
-  --config-template CONFIG.json \
-  --output-root OUTPUT_ROOT \
-  --signing-metadata SIGNING.json \
-  --bundle-metadata BUNDLE.json \
-  --entitlements-metadata ENTITLEMENTS.json
+python3 scripts/stage-b-signed-controller.py \
+  --app /absolute/path/to/StageBSandboxRunner.app \
+  --config-template /absolute/path/to/config-template.json \
+  --output-root /absolute/path/to/output-root \
+  --signing-metadata /absolute/path/to/signing.json \
+  --bundle-metadata /absolute/path/to/bundle.json \
+  --entitlements-metadata /absolute/path/to/entitlements.json
 ```
 
-The controller may resolve fresh dynamic sentinel ports and repeat output directories. It must not rebuild, re-sign, mutate, or replace the app between repeats.
+The script must reject non-absolute paths, must not build or sign the app, and must preserve the same app digest between both runs.
 
-- [ ] **Step 4: Make `run-stage-b-feasibility.sh` a verifier wrapper only**
+- [ ] **Step 4: Retain `run-stage-b-feasibility.sh` as a verifier wrapper**
 
-Retain backward-compatible verification behavior:
+Its supported forms remain:
 
 ```bash
-scripts/run-stage-b-feasibility.sh RECEIPT.json REPEAT_RECEIPT.json
+scripts/run-stage-b-feasibility.sh "$RECEIPT_ONE"
+scripts/run-stage-b-feasibility.sh "$RECEIPT_ONE" "$RECEIPT_TWO"
 ```
 
-Do not hide build/sign/run behavior behind the verifier wrapper.
+Do not hide build/sign/run behavior in the verifier wrapper.
 
 - [ ] **Step 5: GREEN**
 
@@ -487,101 +459,75 @@ Commit the lane candidate and memo.
 
 ---
 
-### Task 7: Execute the real signed evidence-closure run
-
-**Files:** external runtime evidence first; controller-owned docs only after results are known.
+### Task 7: Execute the real signed evidence-closure experiment
 
 - [ ] **Step 1: Fresh signing preflight**
 
-Require the exact identity SHA-1 `B1B36C5E3C14AFBA93088BEDCA6600AB8C0C99C7` and a fresh harmless entitlement-free sign/strict-verify probe. Do not mutate keychain state.
+Require exact identity SHA-1 `B1B36C5E3C14AFBA93088BEDCA6600AB8C0C99C7` plus a fresh harmless entitlement-free sign and strict verification. Do not mutate keychain state.
 
-- [ ] **Step 2: Build/sign once**
+- [ ] **Step 2: Build and sign the Stage-B app once**
 
-Use the existing Stage-B build/sign wrapper and exact Stage-B entitlements. Record app main executable digest, bundle identifier, signature chain, team identifier, designated requirement, effective entitlements, and a complete bundle manifest.
+Use the existing build/sign wrapper and existing entitlement policy. Record app executable digest, bundle identifier, signature chain, team identifier, designated requirement, effective entitlements, and bundle manifest. Require App Sandbox true and network client/server/inherit absent.
 
-Require:
+- [ ] **Step 3: Define the repeat paths once**
 
-- `com.apple.security.app-sandbox=true`;
-- no network client entitlement;
-- no network server entitlement;
-- no inherit entitlement.
+```bash
+RUN_ROOT=/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-b-evidence-closure
+RECEIPT_ONE="$RUN_ROOT/repeat-1/stage-b-receipt.json"
+RECEIPT_TWO="$RUN_ROOT/repeat-2/stage-b-receipt.json"
+mkdir -p "$RUN_ROOT/repeat-1" "$RUN_ROOT/repeat-2"
+```
 
-- [ ] **Step 3: Start the host sentinel and run the first signed execution**
+- [ ] **Step 4: Run the signed controller**
 
-Use only the fixed harmless network probes. If any forbidden TCP connect succeeds or any UDP payload is transmitted, preserve evidence, stop subsequent risky probes as implemented, and classify the run `NEEDS_WORK`; do not add entitlements.
+Invoke `stage-b-signed-controller.py` with the absolute signed app path and absolute metadata/config paths produced by the existing build/sign workflow. If any TCP route connects or the UDP probe transmits bytes, preserve evidence and return `NEEDS_WORK`; do not widen entitlements.
 
-- [ ] **Step 4: Require complete receipt 1 to verify**
+- [ ] **Step 5: Verify receipt 1**
 
 ```bash
 PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python \
-  scripts/verify-stage-b-sandbox.py <repeat-1-receipt.json>
+  scripts/verify-stage-b-sandbox.py "$RECEIPT_ONE"
 ```
 
-The command must exit `0` before repeat 2 can be considered a PASS candidate. A genuine measured security failure may return `NEEDS_WORK`; missing evidence is not silently tolerated.
+Require exit `0` for a PASS candidate.
 
-- [ ] **Step 5: Execute the same immutable signed app a second time**
-
-Do not rebuild or re-sign. Use a fresh output subdirectory and fresh host sentinel. Re-hash the app before run 2 and require equality with run 1.
-
-- [ ] **Step 6: Verify both receipts and repeatability**
+- [ ] **Step 6: Verify receipt 2 and repeatability**
 
 ```bash
 PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python \
-  scripts/verify-stage-b-sandbox.py <repeat-1-receipt.json> \
-  --repeat-receipt <repeat-2-receipt.json>
+  scripts/verify-stage-b-sandbox.py "$RECEIPT_ONE" --repeat-receipt "$RECEIPT_TWO"
 ```
 
-Require exit `0` and identity equality.
+Require exit `0` and invariant equality.
 
-- [ ] **Step 7: Reverify immutable inputs after run 2**
+- [ ] **Step 7: Reverify immutable inputs after repeat 2**
 
-Re-hash the signed app, Python interpreter, frozen model weights, FFmpeg/ffprobe, and synthetic input. Require equality with pre-run identities.
+Re-hash the signed app main executable, Python interpreter, model weights, FFmpeg/ffprobe, and synthetic input. Require equality with pre-run values.
 
 ---
 
-### Task 8: Full fresh regression and review wave
+### Task 8: Full fresh regression and bounded review
 
-- [ ] Run Swift tests:
-
-```bash
-cd macos/stage_b && swift test
-```
-
-- [ ] Run focused Stage-B Python tests:
-
-```bash
-PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python \
-  -m pytest tests/gate0/unit/test_macos_stage_b_contract.py \
-             tests/gate0/unit/test_macos_stage_b_network.py \
-             tests/gate0/unit/test_macos_stage_b_worker.py \
-             tests/gate0/unit/test_macos_stage_b_receipt.py \
-             tests/gate0/integration/test_macos_stage_b_sandbox.py \
-             tests/gate0/integration/test_macos_stage_b_repeatability.py -q
-```
-
+- [ ] Run `cd macos/stage_b && swift test`.
+- [ ] Run the focused Stage-B Python unit/integration suite covering contract, network, worker, receipt, signed sandbox, and repeatability.
 - [ ] Run the full preserved Gate-0 regression under the historical environment.
-- [ ] Run Python compileall, shell syntax checks, `git diff --check`, tracked-secret/prohibited-artifact/no-provider checks, strict codesign verification, entitlement/designated-requirement inspection, schema validation, final Stage-B verifier, repeatability comparison, and preservation-ref verification.
+- [ ] Run Python compileall, shell syntax checks, `git diff --check`, tracked-secret/prohibited-artifact/no-provider checks, strict codesign verification, entitlement/designated-requirement inspection, JSON schema validation, final Stage-B verifier, repeatability comparison, and preservation-ref verification.
 - [ ] Freeze one review candidate SHA.
-- [ ] Dispatch distinct review lanes for authority/scope, App Sandbox/security, runtime/science, and receipt/verifier closure.
+- [ ] Dispatch distinct reviewers for authority/scope, App Sandbox/security, runtime/science, and receipt/verifier closure.
 - [ ] Apply at most one bounded behavior-changing remediation generation, using TDD, if justified.
-- [ ] Rerun all fresh verification after remediation and freeze a new candidate if code changed.
+- [ ] If code changes, rerun all fresh verification and freeze a new candidate.
 
 ---
 
-### Task 9: Final exact-SHA certification and closeout
+### Task 9: Exact-SHA certification and closeout
 
 - [ ] Freeze one exact substantive `CERTIFIED_CANDIDATE_SHA` only after all fresh verification passes.
-- [ ] Dispatch three independent certifiers concurrently from exactly that SHA:
-  - authority/safety/preservation;
-  - App Sandbox/security/network/filesystem/lifecycle;
-  - runtime/science/repeatability/receipt/verifier.
-- [ ] Each certifier must record exact reviewed SHA and return exactly `PASS`, `NEEDS_WORK`, or `BLOCKED`.
+- [ ] Dispatch three independent certifiers concurrently from exactly that SHA: authority/safety/preservation; App Sandbox/security/network/filesystem/lifecycle; runtime/science/repeatability/receipt/verifier.
+- [ ] Each certifier records exact reviewed SHA and returns exactly `PASS`, `NEEDS_WORK`, or `BLOCKED`.
 - [ ] Stage B may PASS only if all three PASS and every mandatory network/lifecycle/repeatability/receipt field is measured.
-- [ ] If any forbidden network route succeeds, lifecycle leaves an owned child alive, repeatability differs, or final verifier fails, return `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK` rather than weakening the contract.
-- [ ] Create documentation-only closeout after certification, distinguish `CERTIFIED_CANDIDATE_SHA` from `CLOSEOUT_HEAD_SHA`, push normally, fresh-fetch, and verify remote durability.
-- [ ] STOP. Do not begin protected/scored Gate-0, Issue #17, MPS, Gate promotion, or Stage C.
-
----
+- [ ] Any forbidden network success, surviving owned child, repeatability mismatch, or final verifier failure returns `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK`; do not weaken the contract.
+- [ ] Create a documentation-only closeout after certification, distinguishing `CERTIFIED_CANDIDATE_SHA` from `CLOSEOUT_HEAD_SHA`.
+- [ ] Push normally, fresh-fetch, verify remote durability and preservation refs, then STOP.
 
 ## Parallel Dependency Graph
 
@@ -589,7 +535,7 @@ PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/py
 Task 1 preflight + ledger base
         |
         +--> Task 2 network lane --------+
-        +--> Task 3 lifecycle lane ------+--> Task 5 controller integration
+        +--> Task 3 lifecycle lane ------+--> Task 5 integration
         +--> Task 4 receipt/verifier ----+           |
                                                     v
                                             Task 6 orchestration/repeat
@@ -604,7 +550,7 @@ Task 1 preflight + ledger base
                                             Task 9 certification/closeout
 ```
 
-Tasks 2, 3, and 4 are the only initial parallel candidate-writing lanes. Task 6 begins immediately after their interfaces are integrated; do not wait on unrelated documentation work. Real network execution, signed repeats, final verifier, and certification are serialized shared-state phases.
+Tasks 2, 3, and 4 are the initial independent candidate-writing lanes. Task 6 starts immediately after their interfaces integrate. Real network execution, repeat runs, final verification, and certification are serialized shared-state phases.
 
 ## Terminal Dispositions
 
