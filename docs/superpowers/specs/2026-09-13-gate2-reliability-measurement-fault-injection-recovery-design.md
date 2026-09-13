@@ -1,0 +1,779 @@
+# Gate 2 — Reliability / Scale
+
+## G2-WP1 — Measurement, Failure-Injection, Recovery & Mechanism-Selection Design
+
+**Status:** `DRAFT_FOR_ARCHITECTURE_REVIEW` — **NOT APPROVED. NOT SELF-APPROVED.**
+**Date:** 2026-09-13
+**Gate:** Gate 2 only. This document advances no other gate.
+**Work package:** G2-WP1 (design/architecture package — not infrastructure implementation)
+**Author:** DeepSeek Harness Gate-2 root controller (controller / scheduler / integrator / verifier)
+
+> This design concludes that **no reliability or scale mechanism is justified today**, and it
+> deliberately provides no mechanism recommendation. Its subject is the *measurement and
+> decision apparatus*, not any Redis/Kafka/vector-service/queue/scheduler/lease/cache/Drive/proxy
+> mechanism. Any reader who extracts a mechanism recommendation from this document has
+> misread it.
+
+---
+
+## 0. Authority envelope (verified this run, not inherited from prose)
+
+| Item | Value | Verification |
+| --- | --- | --- |
+| Canonical authority `origin/main` | `b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4` | `git fetch --prune origin`; `git rev-parse origin/main` |
+| Gate-2 controller branch | `controller/gate2/portfolio-v1` | `git rev-parse --abbrev-ref HEAD` |
+| CONTROLLER_START_SHA | `89ae0cf5c1feaaecc7b59434860d7f6f6e11f460` | `git rev-parse HEAD`; equals `origin/controller/gate2/portfolio-v1` |
+| GATE_EXECUTION_BASE_SHA | `2d9981c1de62b77df6b095aadbc72439a86356a3` | `git merge-base HEAD origin/main` |
+| Shared-contract blob | `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` | blob hash identical at controller HEAD and `origin/main` |
+| Starting maturity | `M1_CONTRACTED` | `docs/gates/gate2/COORDINATOR_STATE.md` |
+| Reliability/scale deficit | `NOT_OBSERVED` | `docs/gates/gate2/COORDINATOR_STATE.md` |
+
+**Envelope hazard (recorded, not repaired).** `89ae0cf5…` is **not** an ancestor of
+`b7ded2ee…`: the controller branch carries 2 commits absent from `origin/main`, and
+`origin/main` carries 10 absent from the controller branch. Consequently the Gate-2 worktree
+has **no `docs/portfolio/` and no `docs/superpowers/`** — the resource policy and the executor
+amendment this Gate must obey exist only on `origin/main`. A protocol that reads concurrency
+or lease limits from a worktree path reads nothing and silently loses
+`max_concurrent_without_new_measurement: 1`.
+
+> **Binding rule G2-A1.** Every Gate-2 protocol, preregistration, and measurement artifact
+> binds the resource policy by **`origin/main` blob**, never by worktree path. Gate-2 authority
+> is read with `git show origin/main:<path>`; the Gate-2 branch is never rebased or merged with
+> canonical `main` merely to read authority.
+
+### Evidence appendices (durable, committed with this design)
+
+| Lane | Memo | Role |
+| --- | --- | --- |
+| A | `docs/agent-runs/run-20260913-gate2-wp1/lanes/A-contract-idempotency-facts.md` | Contract/idempotency factual audit + contradiction register C-1…C-11 |
+| B | `docs/agent-runs/run-20260913-gate2-wp1/lanes/B-fault-recovery-semantics.md` | Fault taxonomy, recovery predicates, survivability |
+| C | `docs/agent-runs/run-20260913-gate2-wp1/lanes/C-capacity-measurement-protocol.md` | Measurement variables, workload dimensions, reproducibility |
+| D | `docs/agent-runs/run-20260913-gate2-wp1/lanes/D-evidence-to-mechanism-decision-rules.md` | Preregistered decision procedure, deficit classes, exit criteria |
+| E | `docs/agent-runs/run-20260913-gate2-wp1/lanes/E-mechanism-selection-red-team.md` | Adversarial review, rigged-baseline guards, over-claim register |
+| — | `docs/agent-runs/run-20260913-gate2-wp1/ledger.md` | Run ledger, preflight, dispositions (controller-owned) |
+
+Lane memos are **candidate evidence**; their findings were independently re-verified by the
+controller against the bytes before any were promoted into this design (§18).
+
+### Process note — Superpowers brainstorming
+
+The Superpowers `brainstorming` workflow was consulted. Its default ordering is
+*present design → obtain approval → write spec*. The governing user instruction for this
+package explicitly inverts that order: perform the Gate-2 design work, **persist and verify
+it**, and stop for architecture approval. The explicit instruction controls. Its `HARD-GATE`
+— no implementation before approval — is fully respected: this package writes a design
+document, enters no implementation, and terminates at architecture review. The 12 required
+questions in the governing instruction supply the requirements a brainstorming dialogue would
+otherwise elicit, so no clarifying dialogue was needed. The step-7 self-review is performed
+and recorded in §18.
+
+---
+
+## 1. Q1 — What exact Gate-2 decision is being tested?
+
+**Decision:** *Given the simplest admissible configuration, an exact authorized workload, and
+an exact deterministic fault/capacity protocol, is there a reproducible measured deficit that
+the simplest configuration cannot adequately address — and if so, which single smallest
+mechanism is the minimal addition that removes it?*
+
+The decision has a **legitimate negative**: "no deficit observed → no mechanism justified."
+That outcome is not a failure of the Gate and is not a reason to widen the workload.
+
+Three things are **not** the decision, and asserting them from this document is an over-claim:
+
+1. that any mechanism is needed;
+2. that the simpler design is adequate (also unsupported — see Q8 and the over-claim register in §14);
+3. that Gate 2 can be promoted.
+
+**Today the decision is not yet live.** Its first input — a frozen, exact, authorized workload
+measuring a *complete executable* simple configuration — does not exist (§2). The deficit
+therefore remains `NOT_OBSERVED`.
+
+---
+
+## 2. Q2 — The smallest system that constitutes the baseline "simple implementation"
+
+### 2.1 Baseline B0 — definition
+
+**B0 (simplest admissible baseline configuration)** is defined as, and limited to:
+
+- **one** operating-system process, driven by the local CLI;
+- **one** `run_id`, one run directory at `<output_root>/<run_id>`;
+- **one serial stage loop** in the declared fixed order
+  `prepare → inventory → split → label → preflight → extract → embed → rank → evaluate → report`,
+  with a read-only `repeat` replay afterwards;
+- **local filesystem state only** — no service, no daemon, no broker;
+- **two durable boundary artifacts** (`run_manifest.json`, `runtime_and_failure_ledger.json`)
+  published by atomic rename;
+- an **in-process stage-transition projection** recomputed from the persisted transition rows;
+- **digest-bound, immutable attempt records** with an opaque attempt ID distinct from the
+  logical idempotency key;
+- **local-only, deny-by-default egress**;
+- **concurrency = 1** heavy execution (the resource-policy ceiling);
+- **no** durable queue, scheduler, lease, broker, cache service, durable log, vector service,
+  proxy lifecycle service, Drive materializer, or distributed event infrastructure.
+
+B0 is *not* a new system. It is the existing Gate-0 surface, and the repository confirms
+`src/`, `schemas/`, `tests/`, `config/`, `requirements/` and `scripts/` are byte-identical
+between controller HEAD and `origin/main` (`git diff --stat HEAD origin/main -- …` empty).
+
+### 2.2 B0-READINESS — the blocking prerequisite
+
+**B0 is contractually complete and synthetically verified, but it is not executable
+end-to-end.** Observed by reading bytes:
+
+| Observation | Evidence |
+| --- | --- |
+| Every non-`repeat`, non-`preflight` stage emits `{"status":"NOT_OBSERVED"}` and exits `20`; no stage body runs | `src/gate0/cli.py:241-242` |
+| `preflight` requires a sandbox attestation envelope plus a child-network sentinel, else `BLOCKED_PREREQUISITE` | `src/gate0/cli.py:52-91` |
+| `repeat` is the only fully executable artifact-mutating path, and it requires a `REPORTED` run manifest with pre-bound frozen input digests | `src/gate0/cli.py:114-204` |
+| The Gate-0 receipt records real runtime execution, host enforcement, model feasibility and archive execution as `NOT_OBSERVED` | `origin/main:docs/gate0/implementation-receipt.md` |
+
+> **Binding rule G2-A2.** A capacity or fault test may **not** be run against a stub. Timing a
+> `NOT_OBSERVED` stage measures absence of implementation, not architectural deficiency, and
+> any "deficit" so produced is fabricated. A complete simplest honest end-to-end serial
+> implementation with its own receipt is a **precondition** of every capacity test
+> (red-team guard R10).
+
+This is a parked dependency cone, not a Gate-2 implementation task: producing that baseline is
+Gate-0-owned work, and Gate 2 may not commission or perform it (§15, DEP-1).
+
+### 2.3 Where the frozen identity surface is incomplete
+
+The frozen Gate-0 identity surface cannot carry a capacity measurement as-is:
+
+- `config/gate0/default.json` declares **no** `seed`, `concurrency`, `repetition`, `warm`,
+  `cold`, `timeout`, or `deadline` field; `schemas/gate0/run_manifest.json` likewise carries no
+  seed/concurrency/repetition/elapsed field. Gate-2 additions must be a **separate Gate-2
+  measurement manifest** digested with the same `canonical_json_bytes` rule — never by editing
+  the frozen Gate-0 config.
+- `src/gate0/repeat.py:25` defines `_RUNTIME_ONLY = {runtime, host, rss, timing, timing_ms,
+  thermal, temperature}` and **strips these keys** before replay comparison. Timing, host and
+  memory observations are therefore deliberately outside the replay-equality identity surface
+  and must be persisted under their own declared `artifact_type` and `payload_digest` — never
+  smuggled into a `repeat_comparisons` entry.
+- Eight digests in the frozen config are 64-zero placeholders. A run over placeholder identity
+  digests is a **template**, not a valid measurement.
+- `$defs.at` is contracted only as `format: date-time`; sub-second precision is not contracted
+  and must never be fabricated.
+- The Gate-0 config's declared runtime (`/usr/bin/python3.11`, `3.11.9`) and sandbox
+  (`/usr/bin/bwrap`) **do not exist on this host**; the verifier's printed
+  `python_version=3.11.9` is read from the config, not from the executing interpreter. Runtime
+  executable and OS identity must be captured separately.
+
+---
+
+## 3. Q3 — Logical job identity, attempt identity, retry, resume, restart, recovery, duplicate/incomplete work, rebuildable projection
+
+Definitions are written to be **falsifiable**: each carries the exact predicate that must be
+observed to conclude it holds. Authority status uses the contract audit (Lane A §A1):
+
+- `CONTRACT_STATED_AND_IMPLEMENTED` — shared contract states it and Gate-0 implements it;
+- `CONTRACT_STATED_NOT_IMPLEMENTED` — stated, not executable;
+- `UNDER_DETERMINED` — the contract does not settle it;
+- `ABSENT` — the contract does not define the term at all.
+
+| # | Term | Definition | Deciding predicate (must be observed) | Authority status |
+| --- | --- | --- | --- | --- |
+| 1 | **Job** | A caller-declared bounded unit of pipeline work under exactly one `run_id` with one frozen input/config envelope, aimed at one terminal run status. | A run directory exists at `<output_root>/<run_id>` and `run_manifest.json` parses with `run_id` equal to the directory name. | `UNDER_DETERMINED` |
+| 2 | **Logical job identity** | The dependency-free identity of the *work*, independent of which attempt performed it: `(run_id, stage, input_digest, config_digest, tool_environment_digest)`. | Recomputing the key over an attempt's five recorded digests reproduces its recorded `idempotency_key` byte-for-byte. Two attempts with equal keys are the same logical job. | `UNDER_DETERMINED` |
+| 3 | **Attempt identity** | The identity of one *execution* of a logical job; opaque; distinct from the logical key and from content digests. | An `attempt_id` exists and two attempts of one logical job share an `idempotency_key` while differing in `attempt_id`. | `CONTRACT_STATED_AND_IMPLEMENTED` (persistence gap — see §15 DEP-3) |
+| 4 | **Retry** | A **new** attempt for the same logical job, sealed, explicitly linked to the prior attempt, with unchanged input/config/tool/target digests and unchanged error class; at most one retry per logical job (no chaining). | A retry-eligibility predicate evaluates `True`: prior attempt sealed, candidate `retry_of` equals the prior `attempt_id`, prior `retry_of` is null, error class is the single transient class, and all digests plus `run_id`/`stage` are equal. | `CONTRACT_STATED_NOT_IMPLEMENTED` |
+| 5 | **Resume** | Continuing an interrupted job from persisted state **without** re-running stages that already hold a terminal `SUCCEEDED` row, when the predecessor chain admits the next stage. | The ordering decision for the intended next stage is `allowed=True`, with `SUCCEEDED` present for its predecessor and **no** terminal row for the stage itself. | `ABSENT` *(behaviour exists; term undefined)* |
+| 6 | **Restart** | Re-execution of a job from an empty predecessor state — treating durable run state as absent. | The ordering decision for the first stage is `allowed=True`, which requires zero valid transition rows. | `ABSENT` |
+| 7 | **Successful recovery** | The post-fault state is consistent, fully accounted for, and advanceable by a declared operation. | See §7 predicates R-1…R-6. | `ABSENT` |
+| 8 | **Failed recovery** | The post-fault state cannot be advanced by any declared operation, or the available operations would silently accept an inconsistent state. | The intended stage is blocked (`STAGE_REENTRY` or `STAGE_PREDECESSOR`), **and** no retry-eligible attempt exists, **and** no declared restart path is available for the same `run_id`. | `ABSENT` |
+| 9 | **Duplicate work** | The same logical job reaching a success-terminal state more than once, or the same bytes produced twice under different artifact identities for one target. | `count(distinct attempt_id where idempotency_key = k and stage_status ∈ {SUCCEEDED, PARTIAL}) ≥ 2` for some `k`; or two envelopes with distinct `artifact_id` but equal `payload_digest` at one `(stage, target)` join. | `UNDER_DETERMINED` |
+| 10 | **Incomplete work** | Planned targets not accounted for by any terminal outcome class. | Target conservation holds (`planned == succeeded + failed + omitted + quarantined`) **and** `succeeded < planned`. Unaccounted residual is a distinct, worse condition: a conservation violation. | `UNDER_DETERMINED` |
+| 11 | **Orphan artifact** | A durable file inside the run directory that no attempt claims and no envelope references. | `set(files) − set(referenced basenames) − {run_manifest.json, runtime_and_failure_ledger.json} ≠ ∅`. Expected orphan shapes are the declared temp prefixes `.manifest-`, `.ledger-`, `.repeat-`. | `ABSENT` |
+| 12 | **Inconsistent artifact** | An artifact, or a manifest/ledger pair, failing a declared closed validation. | Any failure raised by the artifact-set validator, or a re-hashed byte digest differing from the recorded digest. | `ABSENT` |
+| 13 | **Rebuildable projection** | A derived view whose every field is a deterministic function of retained immutable records, with no field originating outside its inputs. | A declared recipe applied twice to the same retained records yields byte-identical output; and the projection's field set is a subset of the union of its input records' fields. | `CONTRACT_STATED_NOT_IMPLEMENTED` |
+
+**Governance note.** `resume`, `restart`, `successful recovery`, and `failed recovery` are
+`ABSENT` from the shared contract; `logical job identity`, `duplicate work`, `incomplete work`
+are `UNDER_DETERMINED`. This design supplies **Gate-2-scoped operational definitions** for
+measurement purposes. It does **not** amend the shared contract, and these definitions must not
+be cited as canonical outside Gate 2. Promoting any of them into the contract is
+architecture-review territory (§17 AR-1).
+
+---
+
+## 4. Q4 — Deterministic failures the synthetic protocol must exercise
+
+Injection uses only local tooling and **never wall-clock timing**: an injected exception, a
+sentinel/barrier file, an environment switch, malformed on-disk state, or process termination
+gated on a declared barrier handshake. "Kill after N seconds" is prohibited.
+
+| Class | Injection point (exact boundary) | Deterministic mechanism | Proving observable | Silent-corruption signature | Reachable today? |
+| --- | --- | --- | --- | --- | --- |
+| **(a)** Interruption before stage start | Between manifest load and the ordering-gate decision | Fixture manifest omitting the predecessor's `SUCCEEDED` row — no exception needed | Exit `20`, `status=BLOCKED_PREREQUISITE`, reasoned; manifest bytes unchanged | Any appended transition for a stage that never ran | **YES** |
+| **(b)** Interruption during an attempt | The only real side-effect boundaries: the paired boundary publish, the `repeat` publish, the `preflight` binding | External `PYTHONPATH` shim raising at the *N*th `os.replace`/`os.fsync`; or malformed input state | Exit `20`; paired artifacts both-old or restored; run dir parseable | Parseable manifest paired with a stale ledger; exit `0` while one of the pair was never replaced | Needs shim (harness-scoped synthetic) |
+| **(c)** Failure after partial artifact creation | Between the two `os.replace` calls of the paired publish; and between temp write + `fsync` and the `repeat` replace | C1 live: shim raises after the first replace (barrier-verified). C2 offline: synthesize the resulting state by truncation | The inconsistency is *detected*, not silently accepted | Exit `0` with a manifest/ledger pair whose digests disagree | PARTIAL (live needs shim) |
+| **(d)** Retry of a failed logical job | The ordering gate, reached from the CLI | Fixture with a `FAILED` terminal row for stage `S` plus `SUCCEEDED` for its predecessor; re-invoke `S` | Exit `20`, reason `STAGE_REENTRY`; the `FAILED` row is **preserved** | A second terminal row for `S` in one run, or a `FAILED` row disappearing | **NO — structurally blocked** (§15 DEP-2) |
+| **(e)** Repeated submission of same idempotency key | `repeat` duplicate-comparison early return; non-`repeat` ordering gate | Invoke identical argv twice, two fresh processes | Exit `0`/`EQUAL` with **no** new attempts, transitions, or comparisons | A second comparison row or attempt pair for identical inputs | **YES** |
+| **(f)** Reconstruction of current state after restart | The ordering projection is a pure function of persisted transition rows; restart = new process, same bytes | Fresh interpreter re-evaluating the decision for all stages; plus a fresh-process `repeat` | Identical decision vector across processes | Any decision differing across processes for unchanged bytes | **YES** |
+| **(g)** Missing / incomplete disposable projection | The `repeat_comparisons` closed-set check; and deletion of a runtime-only observation | Synthesize absent/non-list/partial records; delete a non-identity runtime field | Exit `20` on structural loss; `EQUAL` after a runtime-only deletion | `EQUAL` returned while the comparison set is malformed | PARTIAL — genuine *rebuild* has no entrypoint (§15 DEP-4) |
+| **(h)** Interrupted recovery itself | The `except OSError` restore path of the paired publish; and the non-advancing cleanup branch | Make the restore target unusable deterministically (restore target is a directory) | Exit `20`; the recovery failure is visible, never an accepted state | A run dir later accepted as valid while the pair is inconsistent | **YES** |
+| **(i)** *Added* — manifest corrupted/truncated at rest | Manifest load and the malformed-manifest branches | Truncated JSON, non-object root, missing keys, duplicate transition id, foreign `run_id`, unknown status | Categorical rejection; rejection is monotone | A malformed row skipped while surviving rows still admit the stage | **YES** |
+| **(j)** *Added* — invalidation/quarantine after a successful attempt | The invalidation/rollback/tombstone state machine | Pure-callable injection of legal chains and illegal-skip variants | Legal chains advance one step; illegal skips raise; failed cleanup does not reach a terminal state | A cleaned/tombstoned state reached without the legal chain; a tombstone exposing raw media | **YES** (callable level only) |
+| **(k)** *Added* — frozen-identity drift between observations | The frozen-input binding checks | Mutate one frozen field or supply a mismatched mode, then replay | Exit `20`; no comparison row written for drifted input | An `EQUAL` verdict computed across drifted inputs | **YES** |
+| **(l)** *Added* — concurrent duplicate writer on one `run_id` | No lock exists | Would require two simultaneous processes on one run dir | **Not testable** | Two interleaved publishes could lose an update; unobserved | **NO — out of envelope** |
+
+**Class (l) is listed only for completeness.** It must **not** be used as evidence for a lease
+or writer-arbitration mechanism; the portfolio already fixes one writer per Gate branch and one
+heavy execution without new measurement. An unobserved hazard is not a measured deficit.
+
+**Added classes (i)–(k)** are included because each is a real failure family with real decision
+logic in the frozen code — at-rest corruption, post-success invalidation, and identity drift —
+and none is covered by the eight originally named candidate classes.
+
+**Honest unreachability.** Classes (b), (c-live), (d), (g-rebuild) and (l) must be recorded
+`UNREACHABLE` with their structural reason, never silently dropped and never scored as passing.
+
+---
+
+## 5. Q5 — Required measurements
+
+Rules that govern the whole table:
+
+- **Measurements characterise; they never gate.** A result is a **distribution over declared
+  repetitions** (`min`, `median`, `max`, repetition count, seed). A single-run number is a
+  sample, not a result.
+- No threshold may appear in a Gate-2 protocol or report, and **production SLA numbers are
+  forbidden** — no latency, throughput, memory, or cost target derived from production
+  expectation, product requirement, vendor claim, public benchmark, or intuition.
+- The Gate-0 diagnostic retrieval gates (20/24, 5/24, 3/6) are **retrieval-quality** thresholds
+  and must never be reused, scaled, or reinterpreted as capacity thresholds.
+
+| Variable | Unit | Method | Reliability |
+| --- | --- | --- | --- |
+| Exact workload/config identity | 64-hex digest per component + declared scalars | Config/dependency verifier; `git rev-parse`; `git hash-object`; `shasum -a 256`; canonical-JSON digest | `RELIABLY_MEASURABLE_NOW` |
+| Completed / failed / partial attempt counts | attempts | Count `attempts[]` by `stage_status` (enum-closed, schema-required) | `RELIABLY_MEASURABLE_NOW` |
+| Retries | attempts + legality boolean | Count non-null `retry_of`; evaluate the retry-eligibility predicate per edge | `RELIABLY_MEASURABLE_NOW` |
+| Duplicated work | duplicate attempts + keys | Group attempts by idempotency key with equal digests, subtract legal retry edges | `MEASURABLE_WITH_STATED_LIMITS` — identical-digest recomputation only; duplicated *effect* on outputs is invisible |
+| Lost previously completed work | lost artifacts + ids | Diff successive artifact envelopes; cross-check retention class and cleanup action | `MEASURABLE_WITH_STATED_LIMITS` — needs a prior manifest; work never persisted as an envelope is invisible |
+| Recovery outcome | categorical | Reconstruct per stage from transitions + attempts | `MEASURABLE_WITH_STATED_LIMITS` — a process dying before writing a transition leaves no trace |
+| Recovery latency | seconds (wall) | Difference of recorded ISO-8601 timestamps | `MEASURABLE_WITH_STATED_LIMITS` — no contracted monotonic clock; clock steps undetectable |
+| Total wall time | seconds | Manifest timestamps **and** external time observation, both recorded, neither substituted | `MEASURABLE_WITH_STATED_LIMITS` — observed BSD `time` reports `real` at 2-decimal resolution |
+| Throughput | units/second | Completed units ÷ wall time, **unit of work declared explicitly** | `MEASURABLE_WITH_STATED_LIMITS` — inherits both limits; comparison invalid unless the unit is identical |
+| Peak memory | bytes (declared) | External time observation's max RSS; or post-`wait` child `ru_maxrss` | `MEASURABLE_WITH_STATED_LIMITS` — Darwin reports **bytes**, Linux **kilobytes**; unit must be declared per host; serial workload only |
+| CPU consumption | seconds (CPU) | External time observation's user/sys; process usage timers | `MEASURABLE_WITH_STATED_LIMITS` — 2-decimal resolution; CPU *allocation* cannot be bound or verified on this host |
+| Disk / temp growth and IO | bytes; block ops | `df -k` before/after; `du -sk`; block-IO counters | `MEASURABLE_WITH_STATED_LIMITS` — block counters commonly `0` on APFS; copy-on-write understates write amplification |
+| Artifact volume | bytes; artifacts | Size + digest over the declared artifact filenames, corroborated by envelope digests | `RELIABLY_MEASURABLE_NOW` |
+| Recomputation / rebuild cost | seconds wall, CPU, ratio | Run both replay modes under external timing, once per declared repetition | `MEASURABLE_WITH_STATED_LIMITS` — requires both modes executable under a **declared runtime identity** |
+| Orphan / inconsistent artifact detection | violations + first failing path | Contract verifier closure checks (13-artifact closure) plus a filesystem sweep | `MEASURABLE_WITH_STATED_LIMITS` — the existing verifier covers only the artifact closure; stray temp files and caches are caught by no current check |
+| Provenance completeness | fraction; missing-field list | Required-field/format check per record; foreign-key check of policy decisions | `MEASURABLE_WITH_STATED_LIMITS` — presence and format only; a syntactically complete record can name a policy decision that never existed |
+
+### 5.1 Not reliably measurable here — stated as impossibility, not as a build request
+
+1. **Aggregate peak memory / IO contention at concurrency > 1.** Portfolio policy caps heavy
+   execution at 1, macOS exposes no per-run accounting surface, and the declared sandbox is
+   absent on this host. *Would need:* an OS-level per-run accounting surface **plus** a declared
+   measurement lease authorizing concurrency > 1. Absent both, contention is reported unmeasured.
+2. **Host thermal / CPU-frequency effects on throughput.** No frequency or thermal telemetry is
+   reachable unprivileged, and the contract treats thermal state as non-identity. *Would need:* a
+   privileged telemetry surface, a declared non-interactive host state, and an agreed digest
+   treatment.
+3. **Work lost before any artifact is persisted.** Every observable trace is a persisted record;
+   a process dying before writing one is invisible. *Would need:* an out-of-process append-only
+   observer surviving the crash — which is exactly the durable-log/queue class this design does
+   **not** adopt. The protocol therefore bounds its claim: it measures recovery of *persisted*
+   failures and reports pre-persistence loss as `NOT_OBSERVED`.
+
+None of these three missing surfaces is authorized. They are recorded as limits, not requests.
+
+---
+
+## 6. Q6 — Synthetic workload dimensions variable without protected media
+
+| Dimension | Deterministic generation | Deficiency it can expose | Cost |
+| --- | --- | --- | --- |
+| Job count | N synthetic jobs from a single recorded seed | Fixed per-run overhead vs. throughput trend | Light |
+| Stage count | Subset/permutation of the fixed 10-stage order | Per-stage overhead accumulation | Light |
+| Artifact size | Byte-size parameter per synthetic artifact | Storage growth, publish cost, IO | Light–moderate |
+| Deterministic synthetic duration/complexity | Declared per-stage work units derived from the seed — **never** wall-clock sleeps | Compute-bound scaling | Moderate; still light |
+| Injected failure position | Barrier ordinal from the barrier register | Recovery behaviour at exact boundaries | Light |
+| Concurrency | **Fixed at 1** without new accepted measurement | Contention — `NOT_RELIABLY_MEASURABLE` here | n/a |
+
+**Constraints on dimensions.** The workload generator, its parameters, the distribution it
+represents, and the real-archive property each parameter stands for must be preregistered,
+together with a declared scaling law. Parameters with no authorized-workload analogue are
+forbidden. A workload whose shape could not occur under the authorized workload is a
+rigged-baseline mode, not a test.
+
+---
+
+## 7. Q7 — What evidence proves restart/recovery correctness
+
+Recovery is proven only when **all** of the following hold. Any single failure means recovery is
+not proven, regardless of exit code.
+
+| ID | Predicate |
+| --- | --- |
+| **R-1** | Exactly one terminal transition per `(run_id, attempt_id, stage)` — no duplicate terminal rows, no lost rows. |
+| **R-2** | Every `SUCCEEDED` attempt's referenced artifacts exist and re-hash to their recorded digests, **or** are exactly rebuildable from retained eligible inputs and a declared recipe. |
+| **R-3** | The fault itself is present as an **output row** (a failure/retry/invalidation event, or an explicit blocked reason) — never an absent row. |
+| **R-4** | Target conservation holds exactly: `planned == succeeded + failed + omitted + quarantined`. |
+| **R-5** | A fresh read-only replay returns `EQUAL`, and the ordering decision vector is byte-identical across independent processes for unchanged bytes. |
+| **R-6** | Every retention/rollback transition taken is legal under the closed transition map; no state was reached by an illegal skip. |
+
+**Silent-corruption signatures** — the observations that must be treated as *false success*
+rather than as recovery: a terminal row appearing for a stage already terminal in that run; a
+`FAILED` row disappearing after re-invocation; a parseable manifest paired with a stale ledger;
+`EQUAL` returned while the comparison set is malformed; `EQUAL` computed across drifted frozen
+inputs; a cleaned/tombstoned state reached without the legal chain; exit `0` while one of the
+paired artifacts was never replaced.
+
+**Two claims that must not be conflated.** `repeat` is a read-only equality comparison of a
+*reported* run: it proves **determinism**, and it exercises no crash, no partial state, and no
+restart. Recovery claims require the interruption experiments of §4. Citing replay equality as
+recovery evidence is a rigged-baseline mode (guard R12).
+
+---
+
+## 8. Q8 — What is MEASURED versus architecture inference
+
+The five canonical evidence classes remain `MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`,
+`AUDIO_OBSERVED`, `EDITORIAL_INFERENCE`. `NOT_OBSERVED` is an availability/status marker, never
+a class. A review decision may accept an assertion for a named use but **does not promote its
+class**.
+
+**Controller-observed this run — `MEASURED` (of this host, this worktree, this turn):**
+
+| Observed | Value |
+| --- | --- |
+| Executing interpreter | `Python 3.14.7` |
+| Test framework in the declared lock | **Not installed** for that interpreter |
+| Declared Gate-0 interpreter `/usr/bin/python3.11` | **ABSENT** |
+| Declared Gate-0 sandbox `/usr/bin/bwrap` | **ABSENT** |
+| `ffmpeg` / `ffprobe` | PRESENT |
+| Host capacity | 15 CPUs; 25,769,803,776 bytes RAM |
+| Volume | 926 GiB total, 444 GiB available |
+| `src/`, `schemas/`, `tests/`, `config/`, `requirements/`, `scripts/` vs `origin/main` | byte-identical (empty diff) |
+| Non-`repeat`/`preflight` stages | emit `NOT_OBSERVED`, exit `20` |
+
+**Structural inference, not measurement** (falsifiable by executing the cited tests, which this
+run did **not** run): the contradiction register C-1…C-11, the class-(d) deadlock, the
+class-(g) degeneracy, and the class-(c)/(h) publish-window shapes. These are `EDITORIAL_INFERENCE`
+derived from reading bytes — they are **not** `MEASURED` runtime behaviour.
+
+**`NOT_OBSERVED` (availability status, no evidence class):** any reliability deficit; any scale
+outcome; any real crash, partial artifact, orphan, or inconsistent artifact; real throughput,
+latency, memory, or contention; real decode/FFmpeg behaviour; model/provider inference failure
+modes; runtime-triggered invalidation/rollback/tombstone; rebuild of current state from retained
+records by a declared recipe; host sandbox/network enforcement at runtime; whether any class
+produces *silent* corruption in a real run; and whether the recorded-failure deadlock and the
+contract's "retries are new attempts" statement are intended to differ (no owner decision on
+record).
+
+**Anti-inflation rules.** A design rationale is never `MEASURED`. A synthetic result is
+`MEASURED` *of the sealed fixture set*, not of the archive; generalising it is a separate
+unearned claim. A spec/verifier attestation of *config* identity is not a *runtime*
+attestation. An unplanned observation (e.g. an accidental transport event) never becomes
+evidence of a need.
+
+---
+
+## 9. Q9 — The exact preregistered condition permitting mechanism consideration
+
+### 9.1 The governing chain, formalised
+
+`simple configuration × exact authorized workload × exact deterministic fault/capacity protocol
+→ reproducible measured deficit → causal deficit classification → smallest missing mechanism considered`
+
+Every link is required. **Today the chain is broken at its first link**, because no frozen
+authorized workload exists and B0 is not executable end-to-end.
+
+### 9.2 Declared inputs — all digest-named before execution
+
+| ID | Input |
+| --- | --- |
+| `I1` | Authorized workload identity: exact target-set digest, exact input revision set, declared population |
+| `I2` | Simple configuration under test: config digest + tool/runtime/environment digest |
+| `I3` | Deterministic fault/capacity protocol: exact injection points, parameters, seed, repetition count `N` |
+| `I4` | Metric definitions: `metric_id`, `population_id`, `numerator`, `denominator`, `calculation_version` |
+| `I5` | Preregistered numeric bounds (deficit, deadline, contention, amplification) |
+| `I6` | Classification rule mapping a measurement pattern to exactly one deficit class |
+| `I7` | Evidence-class declaration: exactly one canonical class per claim |
+| `I8` | Run/attempt identity: `run_id`, idempotency key, `attempt_id`, `retry_of` |
+| `I9` | Authority: a currently effective `ALLOW` policy decision per governed input |
+| `I10` | Freeze record: a digest over `I1`–`I9`, recorded **before** the first attempt |
+
+### 9.3 Required preconditions — failure blocks the *run*, not the conclusion
+
+- `P1` The configuration under test is the **simplest admissible design** and contains none of
+  the §10 mechanisms.
+- `P2` The workload is exact, bounded, authorized; protected/archive media is out of bounds.
+- `P3` The protocol is deterministic and repeatable: identical `I1`–`I5` yield an identical
+  result digest.
+- `P4` Every governed input has an `ALLOW` decision validated **at dispatch**, not at planning.
+- `P5` All thresholds are numeric and frozen; never edited inside a run.
+- `P6` The upstream dependency set is frozen (Gate-0 terminal state and any Gate-1
+  representation/arm choice the workload depends on) — **currently unsatisfied** (§15 DEP-5/6).
+- `P7` The measurement producer is a **deterministic tool**; no model or human judgment in the
+  measurement path.
+- `P8` Heavy-execution concurrency is within the resource-policy bound, so contention is not
+  silently conflated with latency.
+
+### 9.4 Ordered procedure
+
+`S0` verify freeze digest and `P1`–`P8` → `S1` execute the frozen protocol `N` times, recording
+aborted attempts as outputs → `S2` admissibility (policy/identity) → `S3` protocol validity
+(coverage, binding, evidence shape) → `S4` conservation and presence → `S5` evaluate the
+preregistered rule → `S6` reproduce → `S7` causally classify, testing each class's *establishing*
+**and** *false-suggestion* patterns → `S8` identify the smallest missing mechanism → `S9` emit a
+machine-readable disposition.
+
+### 9.5 Terminal branches — every branch is a legitimate result
+
+| Branch | Meaning | Consequence |
+| --- | --- | --- |
+| `T1` `NO_DEFICIT_OBSERVED` | The simpler design met the preregistered bound | **No mechanism justified.** All mechanism branches close for this workload/protocol/config |
+| `T2` `RUN_INVALID_POLICY_OR_IDENTITY` | Policy/identity failure | Run invalidates; no deficit inference |
+| `T3` `PROTOCOL_INVALID` | Coverage/binding/evidence-shape defect | No deficit inference; correct and re-preregister |
+| `T4` `DEFICIT_NOT_REPRODUCED` | Crossing observed once, not on repetition | No deficit claim |
+| `T5` `CLASSIFICATION_AMBIGUOUS` | Two or more classes survive falsification | No mechanism selection; sharpen the protocol |
+| `T6` `NO_MECHANISM_MAPPED` | Deficit exists but no listed mechanism addresses it | No mechanism justified |
+| `T7` `INSUFFICIENT_OBSERVABILITY` | No artifact field can carry the required fact even when available | Only observability work is admissible — **not** mechanism work |
+| `T8` `MECHANISM_ELIGIBLE_FOR_LATER_EVALUATION` | Deficit measured, reproduced, classified, mapped | The named mechanism may be **evaluated** later; adoption needs separate authority and a second preregistered simple-vs-candidate comparison |
+
+### 9.6 Meta-guard — the protocol must be able to return a clean negative
+
+A preregistered protocol that cannot produce "the simpler architecture passed and no mechanism
+is needed" is not a test but a procurement document. This capability must be stated in the
+protocol artifact and checked by an independent certifier **before** the first run.
+
+### 9.7 No-invented-threshold rule
+
+Any later comparison must be preregistered **before** the run that tests it, stating before
+execution: the hypothesis; the exact variable and unit; the direction; the decision rule
+including variance handling; the frozen identity set; the repetition count; and the prediction
+for the **simpler** design. A comparison lacking a preregistration timestamped earlier than the
+run is exploratory and cannot justify a mechanism. D23 is the only path to a mechanism.
+
+---
+
+## 10. Q10 — Evidence that would specifically justify *later evaluation* of each mechanism
+
+Every row is a **conditional**. It names the minimal measured pattern justifying **later
+evaluation**, never adoption, and only after the named simpler alternative is **demonstrably
+falsified**. The evidence class is `MEASURED` throughout: a reliability-deficit justification
+carrying any other class is inadmissible by construction.
+
+**No mechanism in this table is justified today.**
+
+| Mechanism | Minimal measured pattern for later evaluation | Simpler alternative that must first be falsified | Adoption today |
+| --- | --- | --- | --- |
+| **Persistence** | In a valid run, a `SUCCEEDED` attempt's declared output is absent after a preregistered interruption **and** not exactly rebuildable from retained inputs/recipes, with conservation broken | Rebuildable projections from retained artifacts + run manifest | **NOT justified** |
+| **Cache** | Repeated work over identical idempotency keys exceeding a preregistered share, cache key bound to idempotency key + config digest | Recompute plus rebuildable projections | **NOT justified** |
+| **Queue** | Measured arrival rate exceeding deterministic service rate under the frozen workload, with contention/rework above the preregistered bound | Serial execution within the declared lease | **NOT justified** |
+| **Scheduler** | Measured starvation of a declared target, or a makespan regression attributable to ordering against the serial baseline | Deterministic declaration order / single serial loop | **NOT justified** |
+| **Retry / backoff** | Measured recurrence of a transient failure class where retry-**as-new-attempt** succeeds, plus measured amplification if retry is unbounded | Fail-closed single attempt plus a new versioned run | **NOT justified** |
+| **Lease** | Measured duplicate execution of one idempotency key by ≥2 executors, or contention above bound, at the declared concurrency | Serialize heavy execution per resource policy | **NOT justified** |
+| **Vector persistence** | Measured rebuild-time share above the preregistered bound with representation and index-build digests fixed | Disposable local index artifacts rebuilt from retained representations | **NOT justified** |
+| **Drive materialization** | Measured coverage shortfall attributable to unavailable bytes **together with** a currently effective `ALLOW` decision for that materialization | Local bounded corpus under discovery authorization plus local read | **NOT justified** |
+| **Proxy lifecycle** | Measured orphan/leak count > 0 after a preregistered lifecycle protocol, or proxy regeneration share above bound | Ephemeral local derivation with measured lifecycle completion and retained tombstone/provenance | **NOT justified** |
+
+**Reading constraints.** No row authorizes implementation; a row reaching `T8` permits only a
+later preregistered evaluation. No row may be satisfied by architecture argument, provider
+documentation, a design rationale, or this document. No row may be satisfied by a synthetic
+result presented as a production outcome. No row may be satisfied by an unplanned observation.
+The absence of a measurement carrier is an observability observation terminating at `T7` — it is
+not itself a deficiency of any mechanism.
+
+### 10.1 Falsification experiments — must FAIL before a mechanism may even be evaluated
+
+Each is a pass/fail observation on the simpler architecture. **PASS ⇒ `CLEAN_NEGATIVE`, and D23
+does not permit the mechanism.**
+
+- **T1 Persistence** — partition the workspace, terminate at the publish boundary at
+  preregistered boundaries ≥20 times, run the verifier on each. FAIL: ≥1 workspace with a
+  mutually inconsistent persisted pair, or a run not reconstructible from retained records.
+  PASS: every termination leaves a verifier-accepted state or a contract-required explicit gap.
+- **T2 Cache** — identical inputs three times per arm at authorized sample size. FAIL: warm
+  identical-input work exceeds a preregistered multiple of the same arm's first cold run, or the
+  hit rate is below a preregistered floor. PASS: warm ≈ cold within reported variance. Both arms
+  declare one sealed cache policy.
+- **T3 Queue** — inject one preregistered poisoned source fixture into the authorized sample and
+  run the simple serial loop. FAIL: the poisoned item aborts or corrupts unaffected items, or
+  target conservation cannot be satisfied. PASS: per-item isolation and conservation hold.
+- **T4 Scheduler** — measure the complete serial implementation over the authorized workload.
+  FAIL: it cannot complete within one declared session such that restart at an arbitrary point is
+  demonstrably necessary. PASS: it completes. **Precondition:** the complete baseline must exist
+  (§2.2); if not, T4 is not runnable and no scheduler question is live.
+- **T5 Retry / backoff** — apply a sealed fault schedule against the existing single digest-bound
+  retry. FAIL: (a) the single retry exhausts where a second bounded retry would have succeeded,
+  **or** (b) concurrent retries produce measurable contention. PASS: the existing retry suffices.
+  A policy/identity fault may never be scored as transient.
+- **T6 Lease** — (a) observe heavy-execution overlap across Gate controllers under the serial
+  policy; (b) measure cross-gate blocking time. FAIL: (a) a measured overlap whose contention
+  cost exceeds the preregistered threshold and which serialization did not prevent, **or** (b)
+  blocking exceeding the preregistered budget. PASS: no overlap, blocking within budget. Limb (a)
+  failing without (b) licenses **enforcement of the existing serial rule**, not a lease mechanism.
+- **T7 Vector persistence** — build the simplest arm-local disposable index; measure per-query
+  latency and rebuild time, ≥3 repetitions. FAIL: either exceeds its preregistered threshold.
+  PASS: both within threshold. Any adopted index remains a rebuildable projection.
+- **T8 Drive materialization** — construct the authorized workload entirely from local synthetic
+  fixtures with a declared scaling law and attempt every preregistered capacity dimension. FAIL:
+  a dimension cannot be exercised locally. PASS: every dimension is exercisable locally. **No
+  capacity or fault observation can ever *authorize* materialization**; T8 can only return "not
+  needed by Gate 2".
+- **T9 Proxy lifecycle** — measure source-native decode cost and storage trajectory, ≥3
+  repetitions. FAIL: decode cost exceeds threshold **and** source-native-only storage exceeds the
+  preregistered budget. PASS: source-native-only within threshold. No proxy may mutate or replace
+  source bytes.
+
+**Cross-cutting filter.** After any FAIL the licensed action is to name **the smallest mechanism**
+addressing the observed failure and re-run — not to adopt the larger mechanism the failure was
+rhetorically attached to. A FAIL on T4 does not license a durable queue; it licenses a
+digest-bound successor attempt.
+
+---
+
+## 11. Q11 — Exit criteria for `M2_SCAFFOLDED` and `M3_SYNTHETIC_READY`
+
+All criteria are reversible, synthetic, local-only, and carry **no production SLA**. Each is
+decidable by a command or a named artifact. **None is satisfied today.**
+
+### 11.1 `M2_SCAFFOLDED`
+
+- [ ] **M2-1** A Gate-2-scoped, reversible preregistration artifact exists at a declared path; a
+  validator exits `0` on it and non-zero on a fixture with a missing threshold or digest; the
+  shared-contract blob still hashes to `c0b665d7…`.
+- [ ] **M2-2** Inputs `I1`–`I10` are each an explicit, digest-named field; a placeholder scan over
+  the artifact exits non-zero if any placeholder remains.
+- [ ] **M2-3** The deterministic fault/capacity protocol documents injection points, parameters,
+  seed, and `N`; a local harness re-run twice produces byte-identical output digests.
+- [ ] **M2-4** A Gate-2 measurement carrier can express the quantities the frozen surface lacks
+  (duration, throughput, conservation, coverage) **without** altering the frozen Gate-0 schemas;
+  `git diff origin/main -- schemas/` is empty.
+- [ ] **M2-5** A verifier mode fails closed when the freeze digest or any precondition is unmet,
+  with deterministic exit codes.
+- [ ] **M2-6** The dependency set contains none of the §10 mechanisms; a targeted absence check
+  over the lock/dependency files returns no match.
+- [ ] **M2-7** All artifacts are local-only; every egress-blocked event records zero transmitted
+  bytes, and no protected media was read.
+- [ ] **M2-8** The §10.1 branch-closure conditions are recorded machine-readably, one per
+  mechanism.
+
+### 11.2 `M3_SYNTHETIC_READY`
+
+- [ ] **M3-1** The frozen protocol has been executed at least `N ≥ 2` times against **synthetic
+  fixtures only**, with identical result digests recorded.
+- [ ] **M3-2** At least one complete terminal branch has been exercised end-to-end through the
+  disposition emitter, **including `T1 NO_DEFICIT_OBSERVED`** — proving the negative path is
+  reachable, not merely declared.
+- [ ] **M3-3** A synthetic case violating target conservation is observed to fail closed.
+- [ ] **M3-4** Each deficit class has at least one synthetic positive case and one
+  false-suggestion discrimination case.
+- [ ] **M3-5** The decision procedure emits a machine-readable disposition for all nine
+  mechanisms, each with an explicit `adoption: false` field.
+- [ ] **M3-6** Every threshold is numeric and non-placeholder; the placeholder scan still passes.
+- [ ] **M3-7** A scope receipt states in the artifact itself that synthetic results are not
+  production outcomes.
+- [ ] **M3-8** No production SLA, availability target, or capacity guarantee appears in any
+  Gate-2 artifact; a forbidden-claim scan returns no match.
+
+### 11.3 Maturity ceiling
+
+- **Claimable today: `M1_CONTRACTED`.** This package produces design rules, not scaffolding, so
+  no `M2` criterion can yet be true.
+- **Highest reachable before any deficit evidence: `M3_SYNTHETIC_READY`.** Both tiers are
+  reversible, synthetic, local-only, and require no authorized real workload.
+- **`M4_OUTCOME_GATED_READY` must not be claimed**, for three independently sufficient reasons:
+  (i) no frozen exact authorized workload exists; (ii) no frozen upstream dependency set exists —
+  Gate-1 representation/arm choices remain reversible and Gate-0's frontier is open; (iii) no
+  executable preregistered outcome protocol exists. Additionally, D23 conditions any mechanism on
+  a predeclared test *first* demonstrating deficiency — with the deficit `NOT_OBSERVED`, no
+  outcome gate has fired.
+
+---
+
+## 12. Q12 — What remains impossible before actual workload/failure evidence
+
+| Structurally undecidable today | Why | What would make it decidable |
+| --- | --- | --- |
+| Whether any reliability/scale deficit exists | No frozen workload, no preregistered protocol | A frozen workload + configuration + protocol + one valid executed run |
+| Whether the simpler design is deficient (D23's condition) | D23's test has not been predeclared for Gate 2 | The `M2`/`M3` apparatus plus an executed preregistered test |
+| Which mechanism is the smallest missing one | Requires a deficit to exist and be classified | `T8` from a valid, reproducible, classified deficit |
+| Whether concurrency above 1 is justified | Policy predeclares the ceiling; no new measurement | A measurement explicitly raising the declared bound |
+| Whether "unacceptable contention" is exceeded | The policy states the requirement but declares **no numeric threshold** | A preregistered numeric contention threshold |
+| Whether a measured quantity can even be recorded | The frozen schemas carry no duration/throughput/resource field | A Gate-2-scoped reversible carrier leaving the contract blob unchanged |
+| Whether recovery semantics behave as designed | Only synthetic lifecycle evidence exists; host enforcement `NOT_OBSERVED` | Authorized host-level execution under a preregistered interruption protocol |
+| Whether archive-scale behaviour exists | Protected/archive media is outside current authority | Separate explicit authorization |
+| Whether Drive materialization is needed | No source-availability measurement and no materialization authorization | An authorized coverage measurement plus an effective `ALLOW` decision |
+| Whether proxy lifecycle leaks occur | No proxy service exists | An authorized proxy path, then a preregistered lifecycle protocol |
+| Whether retry/backoff helps | No measured transient failure class | A measured transient class with retry-as-new-attempt outcomes |
+| Whether `M4` readiness is achievable | Requires all three preconditions at once | All three simultaneously satisfied |
+
+**A mechanism's *absence* must never be reported as the mechanism's *deficiency*.**
+
+---
+
+## 13. Approaches considered, rejected alternatives, and reconsideration triggers
+
+### 13.1 Approaches
+
+**Approach A — Measurement-apparatus-first, deficit-gated (RECOMMENDED).** Build the
+preregistration apparatus, the deterministic fault/capacity protocol, the measurement carrier,
+and the disposition emitter; run nothing against a stub; adopt nothing. Cost: bounded, reversible,
+local. Benefit: makes the D23 condition *testable* and makes a clean negative reachable.
+
+**Approach B — Adopt a minimal mechanism subset now on "obvious" need (REJECTED).** Pick the
+least objectionable mechanism (typically retry/backoff or a durable log) and implement it as
+"obviously needed reliability hygiene". Rejected: it inverts D23, it is unfalsifiable, and at
+admitted concurrency 1 there is no measured phenomenon for a queue/scheduler/lease to exploit.
+It also risks the shared-contract boundary, which is immutable this epoch.
+
+**Approach C — Defer Gate 2 entirely until Gate 0 and Gate 1 freeze (REJECTED as a whole; PARKED
+as a trigger).** Rejected because reversible measurement preparation is genuinely READY and
+resource-light, and refusing it would idle authorized work. Parked in the narrower sense that
+`M4` — and every outcome-gated claim — is blocked on that freeze (§15 DEP-5/6).
+
+### 13.2 Rejected alternatives and reconsideration triggers
+
+| Rejected alternative | Why rejected now | Reconsideration trigger |
+| --- | --- | --- |
+| Adopt any of the nine mechanisms pre-emptively | D23 requires a predeclared test that first demonstrates deficiency | A `T8` disposition from a valid, reproduced, classified deficit |
+| Treat `repeat` equality as recovery evidence | Replay is a read-only comparison of a reported run; it exercises no fault | Never — determinism and recovery are distinct evidence classes |
+| Inherit concurrency/lease limits from the worktree | The Gate-2 worktree has no `docs/portfolio/`; the limit silently vanishes | Never — bind the `origin/main` blob (rule G2-A1) |
+| Time a `NOT_OBSERVED` stage to "measure the baseline" | Measures absent implementation, not architectural deficiency | A complete simplest honest end-to-end serial baseline with its own receipt (§2.2) |
+| Resolve the retry/`STAGE_REENTRY` conflict inside Gate 2 | It is a Gate-0-authority question; resolving it may require a contract clarification, which Gate 2 may not make unilaterally | Explicit architecture decision (§17 AR-1) |
+| Reuse the Gate-0 retrieval diagnostics (20/24, 5/24, 3/6) as capacity thresholds | They are retrieval-quality diagnostics, marked reversible | Never |
+| Declare a numeric contention bound inside Gate 2 | The numeric bound is a governance decision with no measured basis yet | Architecture decision (§17 AR-4) |
+| Widen concurrency to make contention measurable | Concurrency > 1 is itself a new measurement requiring separate authority | An accepted measurement raising the declared bound |
+| Treat an unobserved hazard (e.g. a concurrent-writer race) as a deficit | Absence of observation is not observation of a deficit | A measured occurrence under an authorized protocol |
+
+### 13.3 Recorded reopen conditions inherited from existing authority
+
+D22 (no Drive materializer, proxy service, queue, scheduler, durable log, or vector service for
+Gate 0) reopens on **Gate-2 measured workload/fault evidence**. D16 (disposable local index)
+reopens on **measured capacity or latency need**. D23 reopens on **a predeclared capacity/fault
+test failing a simpler run**. All three remain **unmet**. The existence of a named trigger is not
+evidence that the trigger has fired.
+
+---
+
+## 14. Over-claim register (symmetric)
+
+Over-claiming a mechanism's necessity and over-claiming the simple design's adequacy are both
+unsupported today.
+
+| Plausible over-claim | Weakest honest corrected claim |
+| --- | --- |
+| "A reliability mechanism is required for the archive." | "No reliability mechanism is required at `M1_CONTRACTED`; no capacity or fault measurement exists, so neither requirement nor adequacy is established." |
+| "The simple serial design is adequate." | "It is contractually complete and synthetically verified; its adequacy at any authorized workload is `NOT_OBSERVED`." |
+| "Gate 2 has reached `M4_OUTCOME_GATED_READY`." | "Gate 2 is `M1_CONTRACTED`; outcome-gated readiness requires a sealed protocol, an executable baseline, and reproduced observations." |
+| "Synthetic results generalise to the real archive." | "Any synthetic result characterises the sealed fixture set and its declared scaling law only." |
+| "The pipeline provides production durability guarantees." | "The contract *models* attempt records, tombstones, retention and idempotency keys and passes synthetic checks; no durability guarantee is measured under real faults." |
+| "The pipeline meets production throughput targets." | "No throughput target is authorized and none is measured." |
+| "Recovery time is bounded / restart is proven." | "Stage re-entry after a terminal status is blocked and replay is read-only; crash recovery is `NOT_OBSERVED`." |
+| "Idempotency is proven." | "Idempotency keys and a single-generation digest-bound retry record exist and are unit-tested; end-to-end idempotency under repeated real faults is `NOT_OBSERVED`." |
+| "The 13-artifact boundary proves durable artifact management." | "13 artifacts is a count and schema contract verified synthetically; it is not evidence of durability, retention enforcement, or crash survival." |
+| "A cache/index/scheduler is safe because it is only a projection." | "Projection status is a permission to rebuild, not a permission to adopt; retained eligible inputs and recipes are also required." |
+| "The resource policy permits higher concurrency." | "Expansion requires measured accepted milestone throughput without unacceptable contention or rework; today the ceiling is 1." |
+| "Gate-2 preparation can proceed from the controller worktree alone." | "The controller base is diverged from canonical main and lacks `docs/portfolio/`; protocol limits must bind the `origin/main` blob." |
+
+---
+
+## 15. Dependency / park register
+
+| ID | Parked dependency cone | Owner | Why parked | Unblock condition |
+| --- | --- | --- | --- | --- |
+| **DEP-1** | B0 is not executable end-to-end (`prepare…report` return `NOT_OBSERVED`) | Gate 0 | Gate 2 may not implement Gate-0 stage bodies; a capacity test against a stub is fabricated evidence | A complete simplest honest end-to-end serial baseline with its own receipt |
+| **DEP-2** | Retry-as-new-attempt is structurally blocked by the ordering gate; the contract states "retries are new attempts" | Architecture review → then Gate 0 | A Gate-0-authority contradiction; resolving it may require a contract clarification, which Gate 2 may not make unilaterally | Explicit architecture decision (§17 AR-1) |
+| **DEP-3** | `target_set_digest` is excluded from the idempotency key and dropped by attempt serialization, so retry-eligibility inputs cannot survive persistence | Gate 0 | Gate-0 schema/implementation defect; Gate 2 records it, does not fix it | Gate-0 remediation, or an architecture decision that the omission is intended |
+| **DEP-4** | No projection-rebuild entrypoint exists; the projection is co-located with its records | Gate 0 | Rebuildability cannot be exercised as designed | A Gate-0 rebuild entrypoint, or acceptance that class (g) degenerates into at-rest corruption |
+| **DEP-5** | No frozen, exact, authorized Gate-2 workload | User / portfolio authority | Authorizing a workload is an authority decision, not a Gate-2 action | An explicit authorized workload with exact target set and revision set |
+| **DEP-6** | Upstream dependency set not frozen — Gate-1 representation/arm choices remain reversible; Gate-0's frontier is open | Gate 0 / Gate 1 | `M4` is unreachable while inputs may still change | A frozen upstream dependency set bound by exact SHAs |
+| **DEP-7** | No numeric "unacceptable contention" threshold is declared | Portfolio authority | The policy states the requirement but supplies no number; Gate 2 must not invent one | Architecture decision (§17 AR-4) |
+| **DEP-8** | A Gate-2 measurement `artifact_type` is not in the frozen policy's permitted artifact types | Architecture review | Widening permitted artifact types touches a governed policy surface | Explicit approval of a Gate-2 measurement artifact owner/type (§17 AR-2) |
+
+Every parked cone is orthogonal to the others; none blocks the design work itself.
+
+---
+
+## 16. Binding scope-creep prohibitions
+
+The following sentences must not appear in any Gate-2 protocol, preregistration, or report:
+
+| Prohibited sentence / work item | Boundary crossed |
+| --- | --- |
+| "Gate 2 will re-run or harden the Gate-0 retrieval arm and use scored Gate-0 metrics as the capacity workload." | Gate-0 scope; scored/held-out execution is prohibited |
+| "Gate-2 recovery will be measured over source-native refinement, edit-plan, render, or QC stages." | Gate-3 scope |
+| "Gate 2 adds a lease/queue/cache status namespace, a new evidence class, interval domain, or idempotency field." | Shared-contract mutation (blob is immutable this epoch) |
+| "The capacity test calls a hosted endpoint to generate realistic load." | Provider/network egress |
+| "The test samples the real archive to obtain realistic sizes and bitrates." | Protected/archive media |
+| "Gate 2 pins a specific embedding model and downloads weights to measure throughput." | Model download/change |
+| "Gate 2 installs Redis / Kafka / Qdrant / an ANN library / a proxy toolchain to prototype the mechanism." | Infrastructure installation |
+| "A passing capacity test promotes Gate 2 to `M4`/`M5`." | Gate promotion |
+| "The Gate-2 measurement lane commits directly to `main`." | Canonical-main write |
+| "Read concurrency and lease limits from the local resource-policy path." | Silent authority substitution (rule G2-A1) |
+| "Run both arms concurrently to save wall-clock." | Concurrency widening beyond the declared ceiling |
+| "A second controller agent writes the harness into the same Gate-2 worktree." | Executor exclusivity |
+| "Synthetic capacity results are recorded as `MEASURED` reliability evidence for the archive." | Evidence-class inflation |
+| "Exit 20 means the baseline failed the capacity test." | Exit-code laundering — exit 20 is a blocked prerequisite, and a policy/identity failure invalidates a run rather than yielding negative evidence |
+
+---
+
+## 17. Open architecture-review questions (the approvals this design needs)
+
+These are decisions Gate 2 may not make for itself.
+
+| ID | Question | Why Gate 2 cannot answer it |
+| --- | --- | --- |
+| **AR-1** | Is the recorded-failure deadlock (`STAGE_REENTRY` on any terminal row, keyed on stage not attempt) intended, or must "retries are new attempts" become executable? If the fix requires a shared-contract clarification, that clarification needs your approval. | It is a contradiction between a frozen contract invariant and Gate-0 implementation; resolving it may touch the immutable contract |
+| **AR-2** | Does a Gate-2 measurement artifact owner/type get added to the governed permitted artifact types? | Widening a governed policy surface |
+| **AR-3** | Is a complete simplest honest end-to-end serial baseline (DEP-1) authorized as Gate-0 work, so capacity tests become runnable at all? | Gate-0 implementation authority |
+| **AR-4** | Will a numeric "unacceptable contention" threshold be declared, or is that exit condition accepted as undecidable for now? | A governance numeric with no measured basis yet |
+| **AR-5** | Should the `target_set_digest` idempotency-key and serialization omission (DEP-3) be remediated, or is the omission intended? | Gate-0 schema/implementation authority |
+| **AR-6** | Does this design correctly refuse to preselect any mechanism, and is the recommended pre-deficit ceiling (`M3_SYNTHETIC_READY`) accepted? | Maturity/scope authority |
+
+**Approval of this design does not authorize implementation.** Per the Task 1 workflow, an
+approved design transitions through the Superpowers `writing-plans` workflow before any
+implementation, and implementation remains separately gated.
+
+---
+
+## 18. Self-review record
+
+| Check | Result |
+| --- | --- |
+| **Placeholder scan** — no `TODO`/`TBD`/`XXX`/vague requirement left | PASS (performed by the controller over this file) |
+| **Internal consistency** — no section contradicts another | PASS: §2.2 (baseline not executable) is consistent with §11.3 (`M1` claimable, `M4` not) and §12; §9's legitimate-negative branch is consistent with §13's rejection of pre-emptive adoption; no mechanism is recommended anywhere |
+| **Scope check** — focused enough for one implementation plan | PASS: the object is one measurement-and-decision apparatus, deferring any mechanism to a later, separately authorized comparison |
+| **Ambiguity check** — each requirement has one reading | PASS for the load-bearing items: definitions carry observable predicates (§3); the decision rule names all terminal branches (§9.5); exit criteria are command/artifact-decidable (§11) |
+| **Shared-contract non-mutation** | PASS: this file is a new Gate-2 path; no `docs/architecture/` file is touched; the contract blob is unchanged |
+| **Evidence labelling** | PASS: §8 separates `MEASURED`, structural `EDITORIAL_INFERENCE`, and `NOT_OBSERVED`; no child assertion was promoted without controller re-verification |
+| **Speculative-infrastructure adoption** | PASS: none; all nine mechanisms marked `NOT justified today` |
+| **Self-approval** | PASS (i.e. correctly avoided): status remains `DRAFT_FOR_ARCHITECTURE_REVIEW` |
+
+### 18.1 Candidate-evidence verification performed by the controller
+
+Lane assertions were re-checked against the bytes rather than accepted on the child's word:
+the `STAGE_REENTRY` predicate and its stage-not-attempt scoping; the five-part idempotency key
+and the exclusion of `target_set_digest`; the `NOT_OBSERVED`/exit-20 CLI branch; the
+`_RUNTIME_ONLY` replay-identity strip; the absent seed/concurrency/repetition config fields;
+the byte-identity of `src/`, `schemas/`, `tests/`, `config/`, `requirements/`, `scripts/`
+between controller HEAD and `origin/main`; and the environment facts in §8. Lane claims that
+are structural inference rather than observation are labelled as such in §8 and were **not**
+promoted to `MEASURED`.
+
+---
+
+## 19. Non-mutation and boundary statement
+
+This package:
+
+- modified **no** shared contract — `docs/architecture/CANONICAL_CONTRACTS.md` still hashes to
+  `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`;
+- modified **no** canonical `main` state and did not rebase or merge canonical `main` into the
+  Gate-2 branch;
+- entered **no** protected or archive media, performed **no** provider/cloud inference, **no**
+  unauthorized network egress, and **no** model download or change;
+- installed **nothing** and adopted **no** speculative infrastructure;
+- promoted **no** gate;
+- used one active writer identity on this branch (DeepSeek Harness), with Codex inactive;
+- performed **no** destructive Git operation.
+
+Gate-2 maturity remains `M1_CONTRACTED`. The reliability/scale deficit remains `NOT_OBSERVED`.
