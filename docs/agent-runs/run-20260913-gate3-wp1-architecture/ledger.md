@@ -378,7 +378,16 @@ at all. It was designed by one lane and adversarially reviewed by nobody. Escala
 
 `GOAL_NEEDS_ARCHITECTURE_REVIEW`
 
-Gate-3 maturity remains **`M1_CONTRACTED`** (with the M1-thinness caveat recorded in §7.1 item 3). The
-design has **not** been self-approved. No implementation authorization has been inferred. No Gate
+Gate-3 maturity remains **`M1_CONTRACTED`** (with the M1-thinness caveat recorded in §7.1 item 3 and
+§9.3). The design has **not** been self-approved. No implementation authorization has been inferred. No Gate
 promotion, protected-media operation, provider call, model change, destructive Git operation, or
 canonical-`main` write occurred.
+
+**Remediation status:** an independent adversarial critique returned `NOT SAFE AS-IS` against `f571e53`
+with 6 blocking defects. All were adjudicated and remediated in `da368ef`; §9.2 records each defect,
+the controller's adjudication, and the fix. **The proposal is therefore presented for owner review as a
+post-remediation artifact, and approval must bind a named SHA.**
+
+**Review binding:** the owner should review the artifact at the exact SHA named in the final controller
+report. Because this ledger and the proposal were both amended after the critique, any earlier SHA quoted
+in conversation is superseded.
