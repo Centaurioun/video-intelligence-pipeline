@@ -643,8 +643,10 @@ class TestVfr(unittest.TestCase):
         self.assertEqual(basis, "measured_span")
 
     def test_declared_rate_first_would_be_wrong_and_is_not_used(self):
-        # r_frame_rate=25 declared over tb 1/25 would give p=1 tick -> all deltas
-        # non-conforming -> vfr=true. Normative T7 must NOT do that.
+        # r_frame_rate=25 declared over tb 1/25 means one frame period == 1 tick,
+        # which is INCONSISTENT with the enumerated 13/12-tick spacing. Normative T7
+        # must let the MEASURED span govern, NOT force p=1 (which would mark every
+        # delta non-conforming and return vfr=true, misclassifying a CFR control).
         t = PtsTable(TimeBase(1, 25), (0, 13, 25, 38, 50, 63, 75, 88))
         vfr, p, basis = classify_vfr(t, declared_rate=Rational(25, 1))
         self.assertEqual(vfr, "false")
@@ -656,9 +658,13 @@ class TestVfr(unittest.TestCase):
         self.assertEqual(vfr, "true")
 
     def test_matching_declared_rate_is_accepted_as_confirmation(self):
-        t = PtsTable(TimeBase(1, 25), (0, 25, 50, 75))
+        # At tb 1/25 a 25 fps stream has ticks ONE apart (1 tick == 1/25 s == one
+        # frame period). NOTE: (0, 25, 50, 75) at tb 1/25 would be a 1 fps stream and
+        # is NOT a 25 fps fixture -- do not use it here.
+        t = PtsTable(TimeBase(1, 25), (0, 1, 2, 3))
         vfr, p, basis = classify_vfr(t, declared_rate=Rational(25, 1))
         self.assertEqual(vfr, "false")
+        self.assertEqual(p, Rational(1, 1))
         self.assertEqual(basis, "declared_rate_confirmed")
 
     def test_insufficient_sequence_is_unknown(self):
@@ -688,6 +694,17 @@ def _within_one_tick(a: Rational, b: Rational) -> bool:
     return abs(a.numerator * b.denominator - b.numerator * a.denominator) <= a.denominator * b.denominator
 
 
+def _declared_period_in_ticks(rate: Rational, tb: TimeBase) -> Rational:
+    """One frame period, expressed in ticks of `tb`.
+
+    A declared rate is FRAMES PER SECOND, so the period is 1/rate SECONDS; converting
+    to ticks requires the time base: ticks = seconds * tb.den / tb.num. Omitting the
+    time base here is a real bug -- e.g. 25 fps at tb 1/25 is ONE tick, not 1/25 tick.
+    """
+    period_seconds = Rational(rate.denominator, rate.numerator)      # 1/rate
+    return period_seconds * Rational(tb.den, tb.num)                 # seconds -> ticks
+
+
 def classify_vfr(table: PtsTable, declared_rate: Rational | None):
     """Normative T7: measured span is PRIMARY; a declared rate only CONFIRMS."""
     ticks = table.ticks
@@ -697,7 +714,7 @@ def classify_vfr(table: PtsTable, declared_rate: Rational | None):
     p_measured = Rational(ticks[-1] - ticks[0], n - 1)
     p, basis = p_measured, "measured_span"
     if declared_rate is not None:
-        p_declared = Rational(declared_rate.denominator, declared_rate.numerator)  # 1/R in ticks
+        p_declared = _declared_period_in_ticks(declared_rate, table.time_base)
         if _within_one_tick(p_declared, p_measured):
             p, basis = p_declared, "declared_rate_confirmed"
     deltas = [ticks[i + 1] - ticks[i] for i in range(n - 1)]
