@@ -5,7 +5,8 @@
 **Last refreshed:** 2026-09-13  
 **Execution authority:** none created by this document; current explicit user authorization controls  
 **Published Stage-B plan:** `planning/macos-stage-b-app-sandbox-feasibility-20260913@549314cae82f4559e37ba64d8a7299b7907444e6`  
-**Stage-B implementation closeout:** `implementation/macos-stage-b-app-sandbox-feasibility-20260913@a8e012a67cbe8484d955bdf4bfd921233453f2df`
+**Stage-B implementation closeout:** `implementation/macos-stage-b-app-sandbox-feasibility-20260913@a8e012a67cbe8484d955bdf4bfd921233453f2df`  
+**Signing diagnostic:** `diagnostic/stage-b-signing-identity-root-cause-20260913@68c0683ac127ec5bf87cf2c1e1bb73612f803855`
 
 ---
 
@@ -15,7 +16,7 @@ The preferred orchestration remains **Hierarchical Continuous Parallelism** with
 
 Superpowers routing remains trigger-based: approved design → `writing-plans`; isolated implementation → `using-git-worktrees`; independent work → `dispatching-parallel-agents`; behavior change → `test-driven-development`; unexpected failure → `systematic-debugging`; review feedback → review skills; completion claims → `verification-before-completion`.
 
-Do not spend parallel-agent capacity on a prerequisite that is external to the repository. Current Stage-B work is blocked before execution by signing identity availability, so the rolling frontier is paused at that dependency.
+The previous Stage-B rolling frontier stopped on an external signing prerequisite. That prerequisite is now independently reconciled as cleared, so the next useful dependency-safe action is a **new signed continuation** from the preserved Stage-B closeout. Do not regenerate the implementation.
 
 ---
 
@@ -34,7 +35,8 @@ Gate-0 scientific core
         |      Stage A; CERTIFIED PASS
         |
         +-- macos_app_sandbox_v1
-        |      Stage B; BLOCKED on stable signing identity
+        |      Stage B; first run BLOCKED; signing prerequisite now CLEARED;
+        |      signed continuation READY FOR EXPLICIT USER DISPATCH
         |
         +-- linux_bwrap_v1
                frozen dormant portability backend
@@ -58,11 +60,11 @@ Disposition:
 
 `STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_CERTIFIED_PASS`
 
-Stage-A evidence is unchanged by the Stage-B blocker. Gate-0 maturity remains `M3_SYNTHETIC_READY`.
+Stage-A evidence is unchanged by the Stage-B signing history. Gate-0 maturity remains `M3_SYNTHETIC_READY`.
 
 ---
 
-## 4. Stage-B First Execution Result
+## 4. Stage-B Preserved Implementation and Historical Result
 
 Implementation branch:
 
@@ -80,87 +82,106 @@ Latest substantive implementation candidate before documentation closeout:
 
 `f571a0c5b69ee99eab214b902d7c38fed3ff6311`
 
-Terminal disposition:
+Historical terminal disposition:
 
 `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_BLOCKED`
 
-Exact blocker:
+Historical blocker:
 
 `BLOCKED_STAGE_B_STABLE_SIGNING_IDENTITY`
 
-The host reported zero valid code-signing identities. The build/sign wrapper failed closed before a real signed `.app` or App-Sandboxed execution. No final Stage-B certification candidate was created and the three-certifier wave was correctly not dispatched.
+The implementation remains remotely durable and reusable. Static/local checks recorded by that run include SwiftPM `8 passed`, Gate-0 full suite `227 passed`, Python compilation, shell syntax, `pip check`, and `git diff --check` passing. None of these substitute for signed App Sandbox boundary evidence.
 
-The implementation itself is preserved and remotely durable. Static/local checks include SwiftPM `8 passed`, full Gate-0 suite `227 passed`, Python compilation, shell syntax, `pip check`, and `git diff --check` passing. These are not a substitute for actual sandbox-boundary evidence.
-
-Detailed independent reconciliation:
-
-`docs/audits/2026-09-13-post-stage-b-signing-blocker-reconciliation.md`
+No Stage-B `CERTIFIED_CANDIDATE_SHA` exists yet.
 
 ---
 
-## 5. Current Stage-B Evidence Boundary
+## 5. Signing Prerequisite Cleared
 
-The following remain `NOT_OBSERVED` because no stable signing identity existed:
+A later diagnostic is durable at:
 
-- signed app identity;
-- App Sandbox enforcement;
-- designated requirement;
+`diagnostic/stage-b-signing-identity-root-cause-20260913@68c0683ac127ec5bf87cf2c1e1bb73612f803855`
+
+Report:
+
+`docs/diagnostics/2026-09-13-stage-b-signing-identity-root-cause.md`
+
+blob:
+
+`bb894360fd4a944ae3c7502c634672c3d145aa63`
+
+The diagnostic establishes:
+
+`SIGNING_IDENTITY_USABLE`
+
+Exact observed identity evidence includes:
+
+- Apple Development identity SHA-1 `B1B36C5E3C14AFBA93088BEDCA6600AB8C0C99C7`;
+- certificate SHA-256 `94C1D4ED57421E3CA9F4BA861F0610A84E0E25EB9210D83631EA04FA86A8D1C2`;
+- team identifier `VF4LJB772J`;
+- matching signing-capable private-key evidence in the login keychain;
+- valid `codeSign` certificate verification;
+- entitlement-free signing probe exit `0`;
+- strict codesign verification exit `0` and valid designated requirement.
+
+The earlier `errSecInternalComponent` condition disappeared after a user-controlled Xcode trust-state correction. No certificate/private-key export, ACL mutation, partition-list mutation, password capture, or Stage-B production-code change occurred in the diagnostic.
+
+Current prerequisite state:
+
+`STAGE_B_STABLE_SIGNING_PREREQUISITE = CLEARED`
+
+This does not convert the historical Stage-B BLOCKED run into PASS and does not establish real App Sandbox behavior.
+
+Detailed reconciliation:
+
+`docs/audits/2026-09-13-stage-b-signing-prerequisite-cleared-reconciliation.md`
+
+---
+
+## 6. Current Stage-B Evidence Boundary
+
+The following still remain `NOT_OBSERVED` until the new signed continuation executes:
+
+- Stage-B `.app` signed with its actual App Sandbox entitlement set;
+- effective App Sandbox enforcement;
+- Stage-B designated requirement and entitlement attestation;
 - inherited sandbox behavior for Python / FFmpeg / ffprobe;
 - filesystem allow/deny behavior;
 - remote TCP denial;
 - loopback TCP denial;
 - DNS/UDP denial;
 - proxy/provider-shaped denial;
-- FFmpeg inside sandbox;
+- FFmpeg execution inside the boundary;
 - same-signed-app repeatability;
-- final Stage-B verifier;
-- three-certifier closure.
+- Stage-B verifier result;
+- final review and three-certifier closure.
 
-Do not weaken or reinterpret the Stage-B PASS criteria to bypass this prerequisite.
+Do not weaken PASS criteria or infer these properties from the successful entitlement-free signing diagnostic.
 
 ---
 
-## 6. Exact Next Dependency
+## 7. Exact Next Action
 
 Do not write another Stage-B implementation generation.
 
-The next dependency is external to repository code:
+The next task, after explicit user dispatch, is:
 
-`VALID_LOCAL_APPLE_DEVELOPMENT_SIGNING_IDENTITY`
-
-A user-authorized Apple/Xcode account action must establish a valid local `Apple Development` identity. Repository authority alone does not authorize Apple-account sign-in, certificate creation/revocation, team membership changes, credential handling, or acquisition of signing assets.
-
-Once the identity exists, verify:
-
-```text
-security find-identity -p codesigning -v
-```
-
-reports a valid `Apple Development` identity.
-
-Then resume the existing Stage-B implementation rather than regenerate it.
-
----
-
-## 7. Stage-B Continuation Sequence After Unblock
-
-After stable signing identity availability is independently observed:
-
-`signing prerequisite available`
-→ `create continuation from Stage-B closeout a8e012a...`
+`create new Stage-B signed continuation from a8e012a...`
+→ `fresh-verify signing identity`
 → `revalidate Stage-A/model/tool/preservation identities`
-→ `build and sign deterministic Stage-B .app`
-→ `inspect code signature, entitlements, designated requirement`
-→ `run real App Sandbox filesystem/network/child/lifecycle synthetic probes`
+→ `build/sign the preserved deterministic Stage-B .app`
+→ `inspect effective code signature, entitlements, designated requirement`
+→ `run real synthetic filesystem/network/child/lifecycle App Sandbox probes`
 → `run same-signed-app repeatability`
 → `run Stage-B verifier and regressions`
+→ `parallel review + bounded remediation if justified`
 → `freeze one substantive certification candidate`
-→ `three independent certifiers on that exact SHA`
+→ `three independent certifiers on exactly that SHA`
 → `Stage-B terminal closeout`
 → `independent reconciliation`
 → `later protected/scored Gate-0 decision only if separately authorized`
 
-No protected/scored work follows automatically from a future Stage-B PASS.
+A future Stage-B PASS still does not authorize protected/scored processing, Issue #17, MPS, or Gate promotion.
 
 ---
 
@@ -172,6 +193,8 @@ Preservation refs remain:
 - `archive/macos-native-pivot-base-20260913@755f5b2776921d02332fce55b2c1562dce982969`;
 - historical blocked Stage-A `implementation/macos-stage-a-20260913@5cf695b47ba03f96984ac955950d57c012b9cef6`.
 
-Still prohibited without separate explicit authority: protected/archive media; held-out/scored Gate-0; Issue #17; Gate promotion; MPS/CUDA; provider/cloud inference; model download/change; Linux preservation mutation; Network Extension/system filtering; destructive cleanup; force push; hard reset; `git clean`; reflog destruction; Apple-account credential or certificate mutation performed solely from repository authority.
+The historical Stage-B blocked implementation branch also remains preserved at `a8e012a67cbe8484d955bdf4bfd921233453f2df`; a continuation must use a new branch.
+
+Still prohibited without separate explicit authority: protected/archive media; held-out/scored Gate-0; Issue #17; Gate promotion; MPS/CUDA; provider/cloud inference; model download/change; Linux preservation mutation; Network Extension/system filtering; Stage-C work; destructive cleanup; force push; hard reset; `git clean`; reflog destruction; private-key export or Apple-account/certificate mutation merely from repository authority.
 
 For exact SHAs and current state, read `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` first.
