@@ -1,0 +1,260 @@
+"""Exact Gate-1 artifact closure, serialization, and frozen protocol digests.
+
+The closure is exactly ten files. Digests are content-bound and computed over
+canonical JSON, so any post-freeze edit to a covered field is detectable.
+"""
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from gate1.canonical_json import canonical_bytes, canonical_jsonl, sha256_digest
+from gate1.contracts.types import (
+    BenchmarkEnvelope,
+    EmbeddingPayload,
+    EmbeddingRecord,
+    Judgment,
+    RankedCandidate,
+)
+
+ARTIFACT_FILENAMES: tuple[str, ...] = (
+    "benchmark_report.json",
+    "capability_descriptors.jsonl",
+    "comparison_contract.json",
+    "embedding_results.jsonl",
+    "failure_ledger.json",
+    "judgments.jsonl",
+    "policy_decisions.jsonl",
+    "ranked_candidates.jsonl",
+    "run_manifest.json",
+    "synthetic_receipt.json",
+)
+
+JSONL_ARTIFACTS = frozenset(name for name in ARTIFACT_FILENAMES if name.endswith(".jsonl"))
+
+#: Envelope-owned fields that an operation payload may never carry.
+ENVELOPE_OWNED_FIELDS = frozenset(
+    {
+        "record_id",
+        "comparison_id",
+        "run_id",
+        "attempt_id",
+        "arm_id",
+        "input_refs",
+        "consumed_coverage",
+        "raw_response_artifact_ref",
+        "absence_reason",
+        "requested_model",
+        "resolved_backend",
+        "config_digest",
+        "policy_decision_id",
+        "provider_status",
+        "per_item_errors",
+        "wall_time_ms",
+    }
+)
+
+EMBEDDING_PAYLOAD_FIELDS = (
+    "space_id",
+    "representation_id",
+    "query_id",
+    "candidate_id",
+    "kind",
+    "vector",
+    "failure_reason",
+)
+
+
+class ArtifactError(ValueError):
+    """Raised when an artifact root is malformed or incomplete."""
+
+
+# --------------------------------------------------------------------------- #
+# Record -> canonical payload
+# --------------------------------------------------------------------------- #
+
+def envelope_payload(envelope: BenchmarkEnvelope) -> dict[str, Any]:
+    return {
+        "record_id": envelope.record_id,
+        "comparison_id": envelope.comparison_id,
+        "run_id": envelope.run_id,
+        "attempt_id": envelope.attempt_id,
+        "arm_id": envelope.arm_id,
+        "input_refs": list(envelope.input_refs),
+        "consumed_coverage": dict(envelope.consumed_coverage),
+        "raw_response_artifact_ref": envelope.raw_response_artifact_ref,
+        "absence_reason": envelope.absence_reason,
+        "requested_model": envelope.requested_model,
+        "resolved_backend": envelope.resolved_backend,
+        "config_digest": envelope.config_digest,
+        "policy_decision_id": envelope.policy_decision_id,
+        "provider_status": envelope.provider_status,
+        "per_item_errors": list(envelope.per_item_errors),
+        "wall_time_ms": envelope.wall_time_ms,
+    }
+
+
+def embedding_payload_payload(payload: EmbeddingPayload) -> dict[str, Any]:
+    return {
+        "space_id": payload.space_id,
+        "representation_id": payload.representation_id,
+        "query_id": payload.query_id,
+        "candidate_id": payload.candidate_id,
+        "kind": payload.kind,
+        "vector": list(payload.vector) if payload.vector is not None else None,
+        "failure_reason": payload.failure_reason,
+    }
+
+
+def embedding_record_payload(record: EmbeddingRecord) -> dict[str, Any]:
+    return {
+        "envelope": envelope_payload(record.envelope),
+        "payload": embedding_payload_payload(record.payload),
+    }
+
+
+def ranked_candidate_payload(candidate: RankedCandidate) -> dict[str, Any]:
+    return {
+        "record_id": candidate.record_id,
+        "arm_id": candidate.arm_id,
+        "query_id": candidate.query_id,
+        "candidate_id": candidate.candidate_id,
+        "representation_id": candidate.representation_id,
+        "space_id": candidate.space_id,
+        "score": candidate.score,
+        "rank": candidate.rank,
+        "tie_key": list(candidate.tie_key) if candidate.tie_key is not None else None,
+        "coverage_status": candidate.coverage_status,
+    }
+
+
+def judgment_payload(judgment: Judgment) -> dict[str, Any]:
+    return {
+        "record_id": judgment.record_id,
+        "query_id": judgment.query_id,
+        "candidate_id": judgment.candidate_id,
+        "relevant": judgment.relevant,
+        "reviewer_id": judgment.reviewer_id,
+        "synthetic": judgment.synthetic,
+        "evidence_class": judgment.evidence_class,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Frozen digests
+# --------------------------------------------------------------------------- #
+
+def contract_digest(contract: Mapping[str, Any]) -> str:
+    return sha256_digest(contract)
+
+
+def descriptor_digest(descriptors: Sequence[Mapping[str, Any]]) -> str:
+    return sha256_digest(list(descriptors))
+
+
+def policy_digest(policies: Sequence[Mapping[str, Any]]) -> str:
+    return sha256_digest(list(policies))
+
+
+def frozen_protocol_payload(
+    contract: Mapping[str, Any],
+    descriptors: Sequence[Mapping[str, Any]],
+    policies: Sequence[Mapping[str, Any]],
+    run_manifest: Mapping[str, Any],
+) -> dict[str, Any]:
+    """The exact scientific identity of a frozen comparison.
+
+    Covers the canonical contract, ordered descriptors and policies, source
+    partitions, the ranking-input list, the tie/retry/resource controls, and the
+    synthetic fault control. It excludes the execution-authority SHA, paths,
+    time, PID, and resource observations, so legitimate canonical-main
+    advancement cannot change a frozen synthetic scientific result.
+    """
+    return {
+        "comparison_contract": contract,
+        "capability_descriptors": list(descriptors),
+        "policy_decisions": list(policies),
+        "source_partitions": run_manifest["source_partitions"],
+        "ranking_input_artifacts": sorted(run_manifest["ranking_input_artifacts"]),
+        "tie_rule": contract["tie_rule"],
+        "retry_policy": contract["retry_policy"],
+        "resource_budget": contract["resource_budget"],
+        "synthetic_fault": run_manifest["synthetic_fault"],
+    }
+
+
+def frozen_protocol_digest(
+    contract: Mapping[str, Any],
+    descriptors: Sequence[Mapping[str, Any]],
+    policies: Sequence[Mapping[str, Any]],
+    run_manifest: Mapping[str, Any],
+) -> str:
+    return sha256_digest(frozen_protocol_payload(contract, descriptors, policies, run_manifest))
+
+
+def derived_run_id(frozen_digest: str) -> str:
+    """`syn-` plus the first 16 hex characters of the frozen protocol digest."""
+    return f"syn-{frozen_digest[:16]}"
+
+
+# --------------------------------------------------------------------------- #
+# Artifact root I/O
+# --------------------------------------------------------------------------- #
+
+def write_artifact_root(root: Path, candidate: Mapping[str, object]) -> None:
+    """Write exactly the ten artifacts, refusing a non-empty destination."""
+    destination = Path(root)
+    if set(candidate) != set(ARTIFACT_FILENAMES):
+        raise ArtifactError("candidate artifact set must be exactly the ten named files")
+    if destination.exists():
+        if not destination.is_dir():
+            raise ArtifactError(f"{destination} exists and is not a directory")
+        if any(destination.iterdir()):
+            raise ArtifactError(f"{destination} is not empty; refusing to write")
+    destination.mkdir(parents=True, exist_ok=True)
+    for name in ARTIFACT_FILENAMES:
+        content = candidate[name]
+        if name in JSONL_ARTIFACTS:
+            if not isinstance(content, list):
+                raise ArtifactError(f"{name} must be a list of records")
+            text = canonical_jsonl(content)
+        else:
+            if not isinstance(content, Mapping):
+                raise ArtifactError(f"{name} must be a JSON object")
+            text = json.dumps(content, ensure_ascii=False, sort_keys=True,
+                              separators=(",", ":"), allow_nan=False) + "\n"
+        (destination / name).write_text(text, encoding="utf-8")
+
+
+def load_artifact_root(path: Path) -> dict[str, object]:
+    """Load an artifact root, requiring the exact ten-file closure."""
+    root = Path(path)
+    if not root.is_dir():
+        raise ArtifactError(f"artifact root {root} does not exist")
+    present = {
+        entry.name
+        for entry in root.iterdir()
+        if entry.is_file() and not entry.name.startswith(".")
+    }
+    missing = set(ARTIFACT_FILENAMES) - present
+    extra = present - set(ARTIFACT_FILENAMES)
+    if missing or extra:
+        raise ArtifactError(
+            f"artifact closure mismatch; missing={sorted(missing)} extra={sorted(extra)}"
+        )
+
+    loaded: dict[str, object] = {}
+    for name in ARTIFACT_FILENAMES:
+        raw = (root / name).read_text(encoding="utf-8")
+        if name in JSONL_ARTIFACTS:
+            rows: list[Any] = []
+            for line in raw.splitlines():
+                if line.strip() == "":
+                    continue
+                rows.append(json.loads(line))
+            loaded[name] = rows
+        else:
+            loaded[name] = json.loads(raw)
+    return loaded
