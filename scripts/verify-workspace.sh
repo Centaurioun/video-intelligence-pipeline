@@ -241,17 +241,19 @@ else
   fail "high-confidence secret scan matched file(s): ${secret_matches//$'\n'/, }"
 fi
 
-# Gate-0 implementation is explicitly authorized under src/gate0/. Keep the
-# source boundary fail-closed: src/README.md is repository documentation, and
-# every other src path must be within the authorized Gate-0 subtree.
+# Gate-0 and Gate-2 implementation are separately authorised under src/gate0/ and
+# src/gate2/ (design decision AR-2). Keep the source boundary fail-closed:
+# src/README.md is repository documentation, and every other src path must be
+# within an authorised subtree.
 unexpected_source_path="$(find src -type f \
   ! -path 'src/README.md' \
   ! -path 'src/gate0/*' \
+  ! -path 'src/gate2/*' \
   -print -quit)"
 if [[ -z "$unexpected_source_path" ]]; then
-  pass 'source files are limited to src/README.md and authorized src/gate0/ paths'
+  pass 'source files are limited to src/README.md and the authorized src/gate0/ and src/gate2/ subtrees'
 else
-  fail "unexpected source file exists outside authorized paths: $unexpected_source_path"
+  fail "unexpected source file exists outside the authorized gate0/gate2 subtrees: $unexpected_source_path"
 fi
 
 if command -v gh >/dev/null 2>&1; then

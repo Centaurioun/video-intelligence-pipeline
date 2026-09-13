@@ -1,0 +1,41 @@
+{
+  "schema_version": "gate2.v1",
+  "synthetic_only": true,
+  "bindings": {
+    "shared_contract_blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "shared_contract_sha256": "87d3b05e15d68afb2e11377e83c82e57efba408102c3541e7c403c2405d38daa",
+    "gate0_surface_aggregate_sha256": "2069f2e009233218637961ed0ce26e76ec8dc67bb82e390a0a9e3526c0c7dfa7",
+    "approved_design_blob": "0fee9ae94c1640e665edd98ac11305838fd099ec",
+    "erratum_commit_sha": "a546e65b76a990e6e40d3f67619a8fa2e63bc855",
+    "gate_execution_base_sha": "2d9981c1de62b77df6b095aadbc72439a86356a3",
+    "resource_policy_blob": "7ab1a2937bb4bad62e2f8dd1fab2df249e46ca1c",
+    "executor_amendment_blob": "24b7e1cf3f75bae8428b420e01bd620a3c353686"
+  },
+  "runtime": {
+    "interpreter_path": "python3",
+    "observed_version": "3.14.7",
+    "third_party_dependencies": []
+  },
+  "resource_ceiling": {
+    "heavy_local_exec_max_concurrent_without_new_measurement": 1,
+    "same_gate_simultaneous_writer_controllers": 1
+  },
+  "experiment_bounds": {
+    "duplicate_work_count": 0,
+    "recovery_attempt_count": 2,
+    "conservation_residual": 0
+  },
+  "bound_scope": {
+    "duplicate_work_count": "SYNTHETIC_PROTOCOL_TEST",
+    "recovery_attempt_count": "SYNTHETIC_PROTOCOL_TEST",
+    "conservation_residual": "SYNTHETIC_PROTOCOL_TEST"
+  },
+  "policy": {
+    "permitted_artifact_types": [
+      "gate2_preregistration",
+      "gate2_measurement",
+      "gate2_disposition",
+      "gate2_receipt"
+    ]
+  }
+}

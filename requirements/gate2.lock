@@ -1,0 +1,6 @@
+# Gate-2 synthetic scaffolding intentionally has NO third-party dependencies.
+# The observed interpreter identity is recorded in config/gate2/default.json
+# runtime.observed_version = 3.14.7.
+# Real capacity/reliability measurement remains parked (DEP-9): the Gate-0
+# declared runtime (/usr/bin/python3.11) and sandbox (/usr/bin/bwrap) are absent
+# on this host, and no accepted real runtime identity exists.
