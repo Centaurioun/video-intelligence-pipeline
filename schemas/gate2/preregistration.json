@@ -1,0 +1,17 @@
+{
+  "$id": "gate2.preregistration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generation", "hypothesis_id", "supersedes", "change_reason", "freeze_digest", "shared_contract_blob", "approved_design_blob", "inputs"],
+  "properties": {
+    "schema_version": {"type": "string", "enum": ["gate2.v1"]},
+    "generation": {"type": "integer", "minimum": 1},
+    "hypothesis_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,127}$", "placeholder": false},
+    "supersedes": {"type": ["string", "null"]},
+    "change_reason": {"type": "string", "placeholder": false},
+    "freeze_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "placeholder": false},
+    "shared_contract_blob": {"type": "string", "enum": ["c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"]},
+    "approved_design_blob": {"type": "string", "enum": ["0fee9ae94c1640e665edd98ac11305838fd099ec"]},
+    "inputs": {"type": "object", "additionalProperties": true}
+  }
+}
