@@ -1,0 +1,11 @@
+{
+  "schema_version": "gate2.v1",
+  "generation": 1,
+  "hypothesis_id": "hyp_gate2_synthetic_1",
+  "supersedes": null,
+  "change_reason": "initial synthetic preregistration",
+  "freeze_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "shared_contract_blob": "1111111111111111111111111111111111111111111111111111111111111111",
+  "approved_design_blob": "0fee9ae94c1640e665edd98ac11305838fd099ec",
+  "inputs": {"jobs": 4, "stages": 3, "artifact_bytes": 128}
+}

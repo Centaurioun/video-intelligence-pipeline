@@ -1,0 +1,11 @@
+{
+  "schema_version": "gate2.v1",
+  "generation": 1,
+  "hypothesis_id": "TODO",
+  "supersedes": null,
+  "change_reason": "initial synthetic preregistration",
+  "freeze_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "shared_contract_blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+  "approved_design_blob": "0fee9ae94c1640e665edd98ac11305838fd099ec",
+  "inputs": {"jobs": 4, "stages": 3, "artifact_bytes": 128}
+}
