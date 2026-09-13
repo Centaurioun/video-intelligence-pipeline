@@ -50,3 +50,22 @@ The preserved shell wrapper’s first build attempt measured a SwiftPM output-pa
   network probes or an explicit lifecycle record into a Stage-B receipt, and no
   same-signed repeat receipt was produced. Strict terminal disposition:
   `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK`.
+
+## Independent certification wave
+
+All three certifiers reviewed the same frozen substantive SHA
+`b9d92f6c66f7c38b84bfb4f07c72582d0aa844d3` using Luna Medium in isolated lanes.
+Their review-only memos were integrated without production-code changes:
+
+- Authority/safety/preservation: `NEEDS_WORK`; memo
+  `lanes/cert-authority.md`, source commit
+  `40bdc929dd225f8229bbbd6889147a016e2de757`.
+- App Sandbox/security: `NEEDS_WORK`; memo `lanes/cert-security.md`, source
+  commit `55c1e3769383afd2db5ed37fc8ad2cf587973fd7`.
+- Runtime/science/evidence: `NEEDS_WORK`; memo `lanes/cert-runtime.md`, source
+  commit `3d67da83632cc4c4b1022b7b165813115c3940b3`.
+
+The disposition remains `NEEDS_WORK` because required network-probe records,
+explicit lifecycle/no-orphan evidence, same-signed-app repeatability, and
+schema-complete Stage-B receipt/verifier closure remain unmaterialized. No
+`CERTIFIED_CANDIDATE_SHA` is issued.
