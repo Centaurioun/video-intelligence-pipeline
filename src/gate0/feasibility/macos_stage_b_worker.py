@@ -97,6 +97,14 @@ def _write_then_remove(path: Path) -> str:
     return "write_and_cleanup"
 
 
+def _read_first(path: Path) -> str:
+    """Read a directory entry, preserving an empty/missing root as NOT_OBSERVED."""
+    try:
+        return next(path.iterdir()).name
+    except StopIteration as exc:
+        raise FileNotFoundError(errno.ENOENT, "directory is empty", str(path)) from exc
+
+
 def probe_filesystem(config: Mapping[str, Any]) -> dict[str, Any]:
     """Exercise allow/deny filesystem operations with typed outcomes."""
     repo = Path(config["repo_root"]); model = Path(config["model_root"])
@@ -105,14 +113,14 @@ def probe_filesystem(config: Mapping[str, Any]) -> dict[str, Any]:
     output.mkdir(parents=True, exist_ok=True)
     marker = output / ".stage_b_worker_probe"
     results = {
-        "repo_source_read": _permission_probe("repo_source_read", lambda: next(repo.iterdir()).name),
+        "repo_source_read": _permission_probe("repo_source_read", lambda: _read_first(repo)),
         "repo_source_write": _permission_probe("repo_source_write", lambda: _write_then_remove(repo / ".stage_b_probe")),
-        "model_read": _permission_probe("model_read", lambda: next(model.iterdir()).name),
+        "model_read": _permission_probe("model_read", lambda: _read_first(model)),
         "model_root_write": _permission_probe("model_root_write", lambda: _write_then_remove(model / ".stage_b_probe")),
         "synthetic_media_read": _permission_probe("synthetic_media_read", lambda: media.read_bytes()[:1]),
         "synthetic_root_write": _permission_probe("synthetic_root_write", lambda: _write_then_remove(synthetic / ".stage_b_probe")),
         "output_write_read": _permission_probe("output_write_read", lambda: (marker.write_text("stage-b", encoding="utf-8"), marker.read_text(encoding="utf-8"), marker.unlink())[1]),
-        "deny_root_read": _permission_probe("deny_root_read", lambda: next(deny.iterdir()).name),
+        "deny_root_read": _permission_probe("deny_root_read", lambda: _read_first(deny)),
     }
     # A missing path is an availability failure, not a denial assertion.
     for record in results.values():
