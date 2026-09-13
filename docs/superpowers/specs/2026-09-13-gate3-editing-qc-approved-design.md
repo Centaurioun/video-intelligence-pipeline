@@ -214,24 +214,38 @@ precision collapse into one unreviewable field.
 ### T7 — Non-uniformity classification criterion
 
 **FROZEN.** Classification is derived from the **measured consecutive presentation-timestamp deltas** —
-never from metadata rate fields — and is **tri-state** (`unknown | false | true`):
+never from metadata rate fields — and is **tri-state** (`unknown | false | true`).
 
-- Let the declared/derived nominal period be the exact rational `p` in ticks for the stream time base.
-  A consecutive delta `d` is **conforming** iff `d` equals the integer quantization of `p` (i.e. `d` is
-  within one tick of `p`, the unavoidable integer representation of an exact rational period).
-- `vfr = false` iff **every** consecutive delta is conforming.
-- `vfr = true` iff at least one delta is non-conforming.
-- `vfr = unknown` when no nominal period can be established or the sequence is insufficient.
+**Derivation of the reference period `p` (must be explicit, and is itself recorded).** `p` is the exact
+rational nominal period in ticks, established in this order, with the rule actually used recorded on the
+record:
+
+1. **Declared exact rate.** If the selected stream declares an exact rational rate `R`, then
+   `p = 1/R` expressed in that stream's time base in ticks.
+2. **Measured span otherwise.** If no exact rate is declared, `p = (last_pts − first_pts) / (n − 1)`
+   computed as an **exact rational** over the enumerated presentation sequence, with that derivation
+   recorded.
+3. **Otherwise `unknown`.** If neither can be established (fewer than two frames, or a mixed/absent time
+   base), classification is `unknown`.
+
+**Conformity predicate.** A consecutive delta `d` (an integer tick count) is **conforming** iff `d` is
+within **one tick** of `p` — i.e. `|d − p| ≤ 1`, the unavoidable integer quantization of an exact rational
+period.
+
+- `vfr = false` iff **every** consecutive delta is conforming;
+- `vfr = true` iff at least one delta is non-conforming;
+- `vfr = unknown` when `p` could not be established (case 3).
 
 **Classification is advisory and never gates arithmetic:** frame selection always uses lookup on the
 **enumerated presentation PTS sequence**.
 
 *Mandatory precedent — why the naive criterion fails:* Gate-0's own CFR baseline fixture `cfr_4s` has time
-base `1/25` with frames ≈0.5 s apart, so its consecutive tick deltas alternate **13, 12, 13, 12 …** and
-its presentation deltas are 0.52 s / 0.48 s — genuinely non-uniform, purely because an exact 0.5 s
-spacing is not representable in 1/25 ticks. A rule of "any non-uniform delta ⇒ VFR" would therefore
-**misclassify Gate-0's own CFR control as VFR**. The one-tick quantization tolerance is what makes the
-criterion usable; strict tick-delta equality is **rejected** for exactly this reason.
+base `1/25` with frames ≈0.5 s apart, so its consecutive tick deltas alternate **13, 12, 13, 12 …**
+(measured span 88 ticks over 7 deltas ⇒ `p = 88/7 ≈ 12.571`; each delta is within one tick) and its
+presentation deltas are 0.52 s / 0.48 s — genuinely non-uniform, purely because an exact 0.5 s spacing is
+not representable in 1/25 ticks. A rule of "any non-uniform delta ⇒ VFR" would therefore **misclassify
+Gate-0's own CFR control as VFR**. The one-tick quantization tolerance is what makes the criterion usable;
+strict tick-delta equality is **rejected** for exactly this reason.
 
 *Consequence if wrong:* a tolerance that is too wide hides real drift; one that is too strict flags benign
 timebase rounding as VFR.
@@ -680,6 +694,7 @@ Performed inline before commit, by the controller. **Three defects were found an
 | **S-1** | A non-existent file name (`COORDINATOR_SCHEMA`) was cited in §22's authority basis | Non-blocking (would mislead a reader) | Corrected to the real artifact, `COORDINATOR_STATE.md` |
 | **S-2** | Owner decisions 2 and 4 were each reflected only as a single thin clause, although each contains three substantive sub-clauses (local-only primitives / no `src/gate0` dependency / no shared module; and measurement-first / synthetic-render authorization / its explicit limits) | **Material** — a partial rendering of a governing decision | Added dedicated §3.1 and §3.2 with every sub-clause stated explicitly |
 | **S-3** | The fix for S-2 briefly **duplicated** the "measurement first" property (items 4 and 6 of §3's list) | Non-blocking | Duplicate removed; item 4 now cross-references §3.2 |
+| **S-4** | **T7 left its reference period `p` undefined.** The conformity predicate tested deltas against `p`, but where `p` came from was never specified — and a reading in which `p` came from metadata rate fields would have contradicted T7's own rule that classification is never derived from those fields. Two implementers would have diverged | **Material** — an ambiguity in a frozen decision, which is the one thing a freeze must not contain | T7 now specifies `p`'s derivation explicitly and non-circularly: declared exact rate first; otherwise the exact-rational measured span `(last_pts − first_pts)/(n − 1)`; otherwise `unknown`. The rule actually used must be recorded on the record. The `cfr_4s` worked example now shows `p = 88/7 ≈ 12.571` so the tolerance is demonstrably satisfied |
 
 **Checks passed clean:**
 
