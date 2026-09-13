@@ -9,6 +9,7 @@ public struct RunnerAttestation: Codable, Equatable {
     public let childExecutablePath: String
     public let childPID: Int32
     public let childExitStatus: Int32
+    public let lifecycle: ChildLifecycleRecord
     public let environmentKeys: [String]
     public let outputArtifactDigests: [String: String]
 
@@ -16,6 +17,7 @@ public struct RunnerAttestation: Codable, Equatable {
         self.bundleIdentifier = bundleIdentifier; self.executablePath = executableURL.path
         self.executableDigest = Self.digest(executableURL); self.configDigest = Self.hash(configData)
         self.childExecutablePath = executableURL.path; self.childPID = child.pid; self.childExitStatus = child.exitStatus
+        self.lifecycle = child.lifecycle
         self.environmentKeys = environment.keys.sorted(); self.outputArtifactDigests = outputs.reduce(into: [:]) { result, item in result[item.0.lastPathComponent] = item.1 }
     }
 

@@ -105,7 +105,8 @@ public final class ChildLifecycleController: @unchecked Sendable {
     }
 
     public func launch(executableURL: URL, arguments: [String] = [], environment: [String: String]? = nil,
-                       currentDirectoryURL: URL? = nil) throws -> Int32 {
+                       currentDirectoryURL: URL? = nil, standardOutput: Any? = nil,
+                       standardError: Any? = nil) throws -> Int32 {
         lock.lock(); defer { lock.unlock() }
         if let child, child.isRunning { throw ChildLifecycleError.alreadyRunning }
 
@@ -116,6 +117,8 @@ public final class ChildLifecycleController: @unchecked Sendable {
         // inherited values here, which keeps credentials/proxies out of child scope.
         process.environment = environment
         process.currentDirectoryURL = currentDirectoryURL
+        process.standardOutput = standardOutput
+        process.standardError = standardError
         do {
             try process.run()
         } catch {
@@ -123,6 +126,26 @@ public final class ChildLifecycleController: @unchecked Sendable {
         }
         child = process
         return process.processIdentifier
+    }
+
+    /// Wait for the owned child to complete normally and retain explicit
+    /// parent-directed lifecycle evidence. No active cleanup was performed.
+    public func waitForCompletion() throws -> ChildLifecycleRecord {
+        let process: Process
+        lock.lock()
+        guard let owned = child else { lock.unlock(); throw ChildLifecycleError.noOwnedChild }
+        process = owned
+        lock.unlock()
+        process.waitUntilExit()
+        let record = ChildLifecycleRecord(childPID: process.processIdentifier,
+                                          exitStatus: process.terminationStatus,
+                                          terminationReason: .completed,
+                                          graceful: true,
+                                          forced: false,
+                                          cleanupDurationMilliseconds: 0,
+                                          postCleanupAlive: process.isRunning)
+        clearIfOwned(process)
+        return record
     }
 
     /// Stop the owned child, using a graceful signal first and SIGKILL only
