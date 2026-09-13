@@ -49,7 +49,36 @@ Every child must use verified effective `gpt-5.6-luna` with reasoning `medium`, 
 | network | INTEGRATED | `agent/run-20260913-macos-stage-b-evidence-closure/network` | `d29c98d9715dcd0682a8fbbfcdbe10f487c70946` | `c6db6d38530d61b3323ec9b40509032a07524f9c` | accepted; bounded remediation included in `a0f2d0c49e5a6f42cb93206184b5fee695de6622` |
 | lifecycle | INTEGRATED | `agent/run-20260913-macos-stage-b-evidence-closure/lifecycle` | `d29c98d9715dcd0682a8fbbfcdbe10f487c70946` | `8abf030af39e1007f0c75b6c214f789675cb64fc` | accepted |
 | receipt | INTEGRATED | `agent/run-20260913-macos-stage-b-evidence-closure/receipt` | `d29c98d9715dcd0682a8fbbfcdbe10f487c70946` | `08f3ac9967f74f5fa727dc9671ef4a172d421d5f` | accepted; assembler signature and keyed network contract reconciled in `a0f2d0c49e5a6f42cb93206184b5fee695de6622` |
-| orchestration | ACTIVE | `agent/run-20260913-macos-stage-b-evidence-closure/orchestration` | `a0f2d0c49e5a6f42cb93206184b5fee695de6622` | pending | pending |
+| orchestration | INTEGRATED | `agent/run-20260913-macos-stage-b-evidence-closure/orchestration` | `a0f2d0c49e5a6f42cb93206184b5fee695de6622` | `802b8ca3de5893e4e1fc204dd96863fa5bcadb63` | accepted |
+
+## Bounded rulings and real execution
+
+- Ruling: preserve the explicit venv context in `RunnerConfig` and the
+  controller without broadening entitlements; the signed child otherwise
+  resolved the Homebrew interpreter and hid the measured dependency closure.
+- Fresh signed app executable digest:
+  `b6d280671a9152f83ad98ffe585261f5ea474bbfe97b736a51abe64ef43a414d`.
+- Real run root:
+  `/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-b-evidence-closure/output/repeats5`.
+- Four network probes were `APP_SANDBOX`/`DENIED`/0 bytes; provider-shaped was
+  `NOT_OBSERVED`/`NOT_OBSERVED`/0 bytes with `errno=8`.
+- The fail-closed verifier therefore returned `NEEDS_WORK`; repeatability PASS
+  and a certified candidate were not issued.
+
+## Review wave
+
+- authority memo commit `e0231212ed7c6d7249f1dc2ab78d2f5e78c21ab1`: NEEDS_WORK;
+- security memo commit `f987e2162ff33e7faf3f675fe1560542bf19ad25`: NEEDS_WORK;
+- runtime memo commit `409f15a4df411ec2f59181a2f7de8d504b755ebb`: NEEDS_WORK;
+- receipt memo commit `7dc77c65ca0611509de8e5fb324f233c95332059`: NEEDS_WORK.
+
+## Terminal disposition
+
+`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK`
+
+`CERTIFIED_CANDIDATE_SHA = NOT_ISSUED`
+`CLOSEOUT_HEAD_SHA = PENDING_LEDGER_COMMIT`
+`REMOTE_DURABILITY = PENDING`
 
 ## Terminal disposition
 
