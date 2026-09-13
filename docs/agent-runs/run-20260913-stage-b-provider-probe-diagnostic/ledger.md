@@ -28,12 +28,34 @@ The diagnostic worktree is `/private/tmp/vip-stage-b-provider-probe-diagnostic-2
 
 | lane | write scope | state |
 |---|---|---|
-| data-flow | unique diagnostic memo only | PLANNED |
-| os-diagnostics | unique diagnostic memo only | PLANNED |
-| dns-independent | unique diagnostic memo only | PLANNED |
-| contract-semantics | unique diagnostic memo only | PLANNED |
+| data-flow | unique diagnostic memo only | COMPLETE; integrated `e8fef72a8f52818c6c8f5a7fbb8939a61968c292` |
+| os-diagnostics | unique diagnostic memo only | COMPLETE; integrated `3a5f93731078bbd522617dab48e7ab323ba91d2f` |
+| dns-independent | unique diagnostic memo only | COMPLETE; integrated `9aa209b33be207e9164800117eab74319d4ac147` |
+| contract-semantics | unique diagnostic memo only | COMPLETE; integrated `38e5407468e8cd0c609a050cf78f7ee17a337cae` |
 
 ## Terminal disposition
 
-Pending parallel root-cause evidence. No production changes are permitted in
-this run.
+`STAGE_B_PROVIDER_PROBE_DIAGNOSTIC_ARCHITECTURE_REVIEW_REQUIRED`.
+
+The hostname path fails during name resolution (`socket.gaierror`, `errno=8`)
+before an attributable transport connect result. PID-correlated macOS logs
+show sandbox denials for the signed child and resolver support path, but do
+not identify `api.openai.com` or the `provider_shaped` probe. A fixed numeric
+synthetic target yields direct generic TCP denial only; attaching a provider
+label would be metadata/inference and would not be equivalent to hostname
+evidence. H3 is not proven redundant, but satisfying the literal
+provider-specific denial requirement would require an explicit architecture /
+evidence-semantics review. No production changes are permitted in this run.
+
+Child lanes are completed-inactive after memo integration; no lane owns
+production paths.
+
+## Scope incident
+
+An inline host-side trace accidentally invoked the existing provider hostname
+TCP helper once. It established a TCP connection to the resolved provider
+address but sent no application payload and used no credentials. This violated
+the task's explicit prohibition on provider transport. All further provider
+transport was stopped immediately; remaining evidence collection is restricted
+to DNS-only/static analysis and existing signed-run logs. The incident is
+reported explicitly in the terminal diagnostic artifact.
