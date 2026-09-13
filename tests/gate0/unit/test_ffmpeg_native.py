@@ -4,6 +4,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from types import SimpleNamespace
 
 from gate0.adapters.ffmpeg_native import (
     FFmpegNativeError,
@@ -31,6 +32,25 @@ def test_tool_identity_is_absolute_digest_and_version_bound(tmp_path):
     assert identity.ffmpeg_version_line == "ffmpeg version test"
     assert len(identity.ffmpeg_digest) == 64
     assert identity.ffprobe_version_line == "ffprobe version test"
+    assert identity.ffmpeg_architecture == "NOT_OBSERVED"
+    assert identity.ffprobe_architecture == "NOT_OBSERVED"
+
+
+def test_tool_architecture_is_measured_per_executable_not_host(monkeypatch, tmp_path):
+    ffmpeg = _exe(tmp_path / "ffmpeg")
+    ffprobe = _exe(tmp_path / "ffprobe")
+
+    def run(argv, **kwargs):
+        if Path(argv[0]).name == "file":
+            arch = "arm64" if argv[-1] == str(ffmpeg) else "x86_64"
+            return SimpleNamespace(returncode=0, stdout=f"{argv[-1]}: Mach-O 64-bit executable {arch}\n", stderr="")
+        version = "ffmpeg version test" if argv[0] == str(ffmpeg) else "ffprobe version test"
+        return SimpleNamespace(returncode=0, stdout=version + "\n", stderr="")
+
+    monkeypatch.setattr("gate0.adapters.ffmpeg_native.subprocess.run", run)
+    identity = observe_ffmpeg_tools(ffmpeg, ffprobe)
+    assert identity.ffmpeg_architecture == "arm64"
+    assert identity.ffprobe_architecture == "x86_64"
 
 
 @pytest.mark.parametrize("which", ["ffmpeg", "ffprobe"])
@@ -85,4 +105,3 @@ def test_probe_argv_uses_absolute_numeric_stream_index_not_v_selector():
     assert argv[argv.index("-select_streams") + 1] == "7"
     assert "v:7" not in argv
     assert argv[-1] == source.locator
-

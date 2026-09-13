@@ -10,7 +10,6 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
-import platform
 import subprocess
 from typing import Any, Iterator, Mapping, Sequence
 
@@ -62,13 +61,38 @@ def _version(path: Path) -> str:
     return line[0].strip()
 
 
+def _architecture(path: Path) -> str:
+    """Measure an executable's architecture, never infer it from the host."""
+    # ``file`` is part of the native macOS base system.  Keep the argv
+    # explicit so this observation cannot silently become a shell/platform
+    # guess; the fallback keeps unit tests runnable on non-macOS hosts.
+    file_tool = Path("/usr/bin/file") if Path("/usr/bin/file").is_file() else Path("file")
+    try:
+        result = subprocess.run(
+            [str(file_tool), str(path)], check=False, capture_output=True,
+            text=True, shell=False,
+        )
+    except OSError as exc:
+        raise FFmpegNativeError("ARCHITECTURE_MEASUREMENT_FAILED") from exc
+    if result.returncode != 0:
+        raise FFmpegNativeError("ARCHITECTURE_MEASUREMENT_FAILED")
+    description = f"{result.stdout}\n{result.stderr}".lower()
+    # Keep the token list deliberately narrow: an unrecognised format is an
+    # explicit absence of architecture evidence, not a host-architecture
+    # substitution.
+    for token in ("arm64e", "arm64", "aarch64", "x86_64", "amd64", "i386"):
+        if token in description:
+            return token
+    return "NOT_OBSERVED"
+
+
 def observe_ffmpeg_tools(ffmpeg_path: Path, ffprobe_path: Path) -> FFmpegToolIdentity:
     ffmpeg = _validate_tool(Path(ffmpeg_path))
     ffprobe = _validate_tool(Path(ffprobe_path))
     return FFmpegToolIdentity(
         str(ffmpeg), _version(ffmpeg), _digest(ffmpeg),
         str(ffprobe), _version(ffprobe), _digest(ffprobe),
-        platform.machine(), platform.machine(),
+        _architecture(ffmpeg), _architecture(ffprobe),
     )
 
 
@@ -170,4 +194,3 @@ def _int_or_none(value: object) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
-
