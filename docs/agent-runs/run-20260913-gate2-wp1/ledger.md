@@ -196,3 +196,62 @@ follows architecture approval.
 3. Await architecture answers to AR-1…AR-6 (design §17) before any `writing-plans` transition.
 4. No `<run_id>/ledger.md` claim here should be read as a Gate-2 promotion; maturity remains
    `M1_CONTRACTED` and the reliability/scale deficit remains `NOT_OBSERVED`.
+
+## 10. Owner architecture approval (2026-09-13)
+
+| Item | Value |
+| --- | --- |
+| Gate | Gate 2 — Reliability / Scale |
+| Approval | `USER_APPROVED_ARCHITECTURE` — explicit owner authorization of the G2-WP1 architecture-review disposition |
+| Approval date | 2026-09-13 |
+| Prior reviewed design blob | `3acc03faafa86b02ca4a977c3abf8e0a85d0bd0d` |
+| `ERRATUM_COMMIT_SHA` | `a546e65b76a990e6e40d3f67619a8fa2e63bc855` |
+| `APPROVED_DESIGN_BLOB_SHA` | `0fee9ae94c1640e665edd98ac11305838fd099ec` |
+| Constrained erratum scope | `REG-5`, `PRE-1`, `NIT-1`, `NIT-2` — the exact defects in §8.3 above |
+| Maturity after approval | `M1_CONTRACTED` (unchanged) |
+| Pre-deficit ceiling | `M3_SYNTHETIC_READY` |
+| Implementation authorization | **NOT GRANTED** |
+| Shared contract | `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` — unchanged; consumed, never modified |
+
+### 10.1 Nature of the erratum
+
+This is an **owner-authorized correction**, not a third remediation generation. The repository's
+bounded-convergence limit (at most two remediation generations after the discovery wave) was
+already reached at `4e9cdac` and remains respected. Historical lane memos were **not** rewritten;
+the erroneous placeholder count and the superseded `(c-live)` label remain exactly as the lanes
+wrote them. The corrections live in the design (`§21.1`) and in §8.3 above.
+
+The erratum also confirms, rather than re-opens, the independent certification history: the owner
+approval resolves the architecture-review gate and does **not** certify the new blob. The new blob
+has undergone **no** additional independent certification generation. Two bookkeeping pointers and
+one bracketed historical note were added for coherence; they change no scientific or architectural
+substance, and the design states this explicitly in `§21.1`.
+
+### 10.2 Owner-approved architecture dispositions
+
+`AR-1 = RESOLVED_ARCHITECTURALLY`; `AR-2 = APPROVED_GATE2_LOCAL_ARTIFACT_SURFACE`;
+`AR-3` = a real serial baseline is a required precondition for any real conclusion, but this
+approval authorizes **no** Gate-0 implementation; `AR-4 = RESOLVED_EXPERIMENT_LOCAL_ONLY`;
+`AR-5A = IDEMPOTENCY_KEY_FORMULA_NOT_CHANGED`, `AR-5B = GATE0_ATTEMPT_SERIALIZATION_REMEDIATION_REQUIRED`;
+`AR-6 = APPROVED` (no mechanism justified today). Full text: design `§21.2`, not paraphrased here.
+
+Dependency dispositions after approval (design `§21.3`): `DEP-2`, `DEP-3`, `DEP-10` →
+`PARKED_GATE0_REMEDIATION`; `DEP-1`, `DEP-4` → `PARKED_UPSTREAM_GATE0`; `DEP-5`, `DEP-6`, `DEP-9` →
+`PARKED_UPSTREAM_DEPENDENCY`; `DEP-7` → `PARKED_FOR_REAL_OUTCOME_PROTOCOL` (not an `M2`/`M3`
+blocker); `DEP-8` → `RESOLVED_FOR_SYNTHETIC_GATE2_PLANNING`. Parked dependencies may appear in the
+Gate-2 `M2`/`M3` plan only as synthetic fakes or interfaces, never as repairs.
+
+### 10.3 Run accounting clarification
+
+`G2-WP1` used **14** Harness child invocations: **13 substantive** discovery/certification lanes
+(5 discovery + 3 + 3 + 2 certification), plus **1 separate capability-probe child** that produced no
+design content and is not a lane.
+
+### 10.4 Next planning frontier
+
+`G2-WP2` — transition the approved design through `superpowers:writing-plans` and produce one
+executable implementation plan for reversible `M2_SCAFFOLDED` → `M3_SYNTHETIC_READY` synthetic
+Gate-2 preparation. The plan must bind this ledger's `APPROVED_DESIGN_BLOB_SHA` and the shared
+contract blob, and must not plan implementation execution, `M4`, real/protected media, provider or
+cloud work, Gate-0 remediation, or mechanism adoption. Executing the plan requires a separate
+explicit owner authorization at the plan's exact commit/blob identity.
