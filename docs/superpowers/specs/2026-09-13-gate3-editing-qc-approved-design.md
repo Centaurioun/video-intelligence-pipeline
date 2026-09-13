@@ -141,9 +141,15 @@ truth; uncertainty/discontinuity is represented rather than erased.
 **FROZEN.** A source interval is half-open `[start_pts, end_pts)` where `end_pts` is the PTS of the first
 **excluded** frame. For a range whose intended end is the stream end there is no next frame PTS, so:
 
-- the refinement records an explicit **`end_is_stream_tail = true`** marker with the extent marked
-  `UNCERTAIN`; and
-- such an interval is **not binding-eligible** until a **measured** extent is recorded.
+- the refinement records an explicit **`end_is_stream_tail = true`** marker with the **interval end
+  boundary** marked `UNCERTAIN`; and
+- such an interval is **not binding-eligible** until a **measured end boundary** is recorded.
+
+> **Terminology (clarification).** In T1, "extent"/"measured extent" means the interval's **end boundary**
+> (`end_pts`) — it is *not* the same quantity as T5's `last_frame_extent`, which is the last included
+> frame's own display duration and is a separate, non-binding informational field. Without this
+> distinction a reader could take T1 as requiring `last_frame_extent`, which T5 defines as `UNCERTAIN` at a
+> tail, and conclude that T1 deadlocks.
 
 A measured extent is admissible only when it is derived deterministically from container facts
 (`duration_ts` / `nb_frames` consistent with the enumerated PTS sequence), and it must be recorded with
@@ -200,9 +206,27 @@ montage totals are measured against the wrong quantity.
 
 ### T6 — Precision vocabulary
 
-**FROZEN.** `precision` is a **derivation/domain token**, one of:
+**FROZEN.** `precision` is a **Gate-3-local derivation token**, one of:
 `semantic-window | source-pts | source-frame | timeline-rational | rendered-output`.
-It is **never** overloaded with status. Uncertainty is carried on the separate axes
+
+**These are Gate-3-local `precision` tokens, NOT canonical `time_domain` values**, and the distinction is
+load-bearing: `time_domain` is the canonical field, and its values are a different set
+(`semantic_seconds | technical_window | matched_offset | source_pts | source_frame | proxy_time |
+timeline_time | rendered_output`). The mapping is:
+
+| Gate-3-local `precision` token | Canonical `time_domain` it describes |
+| --- | --- |
+| `semantic-window` | `semantic_seconds` (or `matched_offset` where applicable) |
+| `source-pts` | `source_pts` |
+| `source-frame` | `source_frame` |
+| `timeline-rational` | `timeline_time` |
+| `rendered-output` | `rendered_output` |
+
+A record carries **both**: the canonical `time_domain` and the Gate-3-local `precision` describing how the
+value was derived. §6's reject rule ("a time domain outside the canonical set") applies to `time_domain`
+**only**; `precision` is validated against the Gate-3-local set above and is a Gate-3 profile field (§5).
+
+`precision` is **never** overloaded with status. Uncertainty is carried on the separate axes
 `assertion_status` (`ACTIVE | UNCERTAIN | NOT_OBSERVED | SUPERSEDED`) and `uncertainty`
 (known value or explicit unknown). A `precision` token asserts **how a value was derived**, not that it
 is correct or reviewed.
@@ -217,20 +241,26 @@ precision collapse into one unreviewable field.
 never from metadata rate fields — and is **tri-state** (`unknown | false | true`).
 
 **Derivation of the reference period `p` (must be explicit, and is itself recorded).** `p` is the exact
-rational nominal period in ticks, established in this order, with the rule actually used recorded on the
-record:
+rational nominal period in ticks. **The measured sequence is always primary; a declared rate is
+subordinate and may only confirm it** — this is required by T7's own rule above that classification is
+never derived from metadata rate fields, and by the `cfr_4s` precedent below.
 
-1. **Declared exact rate.** If the selected stream declares an exact rational rate `R`, then
-   `p = 1/R` expressed in that stream's time base in ticks.
-2. **Measured span otherwise.** If no exact rate is declared, `p = (last_pts − first_pts) / (n − 1)`
-   computed as an **exact rational** over the enumerated presentation sequence, with that derivation
-   recorded.
-3. **Otherwise `unknown`.** If neither can be established (fewer than two frames, or a mixed/absent time
-   base), classification is `unknown`.
+1. **Measured span (primary).** With `n ≥ 2` enumerated presentation frames,
+   `p_measured = (last_pts − first_pts) / (n − 1)`, computed as an **exact rational**. This is the
+   reference period.
+2. **Declared rate (confirmatory only).** If the selected stream declares an exact rational rate `R`, let
+   `p_declared = 1/R` in that stream's time base in ticks. The declared rate is **accepted as a refinement
+   of `p` only when `|p_declared − p_measured| ≤ 1` tick**. Otherwise the declared rate is
+   **inconsistent with the enumerated sequence**: `p_measured` governs, and the inconsistency is recorded
+   on the record as a deviation. **A declared rate is never used on its own**, because a stream may declare
+   a nominal rate (e.g. `r_frame_rate = 25` over a `1/25` time base) that its own enumerated PTS sequence
+   does not satisfy — using it would classify the `cfr_4s` shape as VFR.
+3. **Otherwise `unknown`.** If `n < 2`, or the time base is absent or mixed, `p` cannot be established and
+   classification is `unknown`.
 
 **Conformity predicate.** A consecutive delta `d` (an integer tick count) is **conforming** iff `d` is
-within **one tick** of `p` — i.e. `|d − p| ≤ 1`, the unavoidable integer quantization of an exact rational
-period.
+within **one tick** of the governing `p` — i.e. `|d − p| ≤ 1`, the unavoidable integer quantization of an
+exact rational period.
 
 - `vfr = false` iff **every** consecutive delta is conforming;
 - `vfr = true` iff at least one delta is non-conforming;
@@ -245,10 +275,12 @@ base `1/25` with frames ≈0.5 s apart, so its consecutive tick deltas alternate
 presentation deltas are 0.52 s / 0.48 s — genuinely non-uniform, purely because an exact 0.5 s spacing is
 not representable in 1/25 ticks. A rule of "any non-uniform delta ⇒ VFR" would therefore **misclassify
 Gate-0's own CFR control as VFR**. The one-tick quantization tolerance is what makes the criterion usable;
-strict tick-delta equality is **rejected** for exactly this reason.
+strict tick-delta equality is **rejected** for exactly this reason — **and so is a declared-rate-first
+derivation**, which would reproduce the same misclassification through rule 1 if it were primary.
 
 *Consequence if wrong:* a tolerance that is too wide hides real drift; one that is too strict flags benign
-timebase rounding as VFR.
+timebase rounding as VFR; a declared-rate-first rule misclassifies a control whose metadata rate and
+enumerated sequence disagree.
 
 ### T8 — DTS requirement for `source_frame`
 
@@ -320,7 +352,8 @@ Gate 3 reuses canonical records under Gate-3-local profiles and adds four Gate-3
 
 **Gate-3 profile fields** (owner decision 10 — these are **Gate-3 profile fields only** unless a
 separately authorized contract-owner change later promotes them): `method_kind`, `replay_availability`,
-`observation_group_key`, `qc_scope`, verifier-attestation fields, fixture-attestation fields.
+`observation_group_key`, `qc_scope`, `precision` (the Gate-3-local vocabulary of T6),
+verifier-attestation fields, fixture-attestation fields.
 
 ---
 
@@ -345,7 +378,8 @@ while the invocation was `PARTIAL`; any field asserting policy authorization.
 **Withdrawn:** `degenerate_candidate` — it belonged to no canonical namespace. Zero-length is reject-only.
 
 **Downgrade (admit + record, never silent, never overwriting):** a **mis-typed** claim (exactness asserted
-without a recorded deterministic method) is re-typed to `semantic-window` with the original claim retained
+without a recorded deterministic method) is re-typed to the **canonical `time_domain`
+`semantic_seconds`** with the **Gate-3-local `precision` token `semantic-window`**, with the original claim retained
 as a **first-class record** carrying its original class, subject, uncertainty and provenance; provider
 rank/score used as order/precision/status → invocation-scoped provenance only; omitted uncertainty →
 explicit unknown (never default 0); an uncorroborable exactness claim is marked
@@ -495,6 +529,12 @@ Synthetic M3 self-certification covers **technical QC only**. `AUDIO_OBSERVED`, 
 editorial QC, and real human editorial QC remain `NOT_OBSERVED` for this frontier — a **definitional
 exclusion**, not a scheduling gap.
 
+> **How §13 and §11 compose.** "Synthetic self-certification covers technical QC only" does **not** mean a
+> technical `PASS` may rest on producer self-assertion. The §11 **verifier attestation** — independent
+> re-derivation through a path distinct from the producing assertion path — is what makes a synthetic
+> technical self-certification **admissible at all**. A technical `PASS` without a referenced
+> `verifier_attestation` (`agreement = AGREE`, `independent_of_producer = true`) is invalid.
+
 ---
 
 ## 14. Synthetic editorial gate testing and fixture attestation (approved — decision 14)
@@ -596,9 +636,55 @@ measurement/calculation **against named bytes/stream** with derivation". Metadat
 
 ## 21. Fixture, container, tool and resource mechanics (approved — decision 22)
 
-Container choice, exact fixture encoding, marker strategy, exact render profile, and timeout/resource
-ceilings are **specification/implementation mechanics**, resolved in the approved specification using the
-narrowest deterministic option that exercises the required failure modes. They are **not** new
+Owner decision 22 delegates these mechanics to **this specification**, to be resolved using the narrowest
+deterministic option that exercises the required failure modes. They are **not** new architecture
+authority. **They are resolved here rather than handed back**, except where a genuine measurement is
+required first (noted explicitly below).
+
+### 21.1 Generator mechanism
+
+**Resolved.** The **default and preferred mechanism is a pure in-repo deterministic generator** — no
+external tool dependency, no network, no provider, no model. It produces each fixture's declared PTS
+pattern exactly, which is precisely what the timing-failure modes require.
+
+**Bounded fallback.** If, and only if, a *measurement* shows the in-repo generator cannot produce a
+required failure mode (for example genuine presentation/decode-order divergence requiring a specific
+entropy-coded reorder structure), a **labelled reversible local tool path** may be used **within the same
+single lease**, recorded as an explicit capability deviation with its reasoning. Any such use is a
+documented exception, never a default, and does not select a production toolchain.
+
+### 21.2 Runtime and resource ceilings
+
+**Resolved (spec-level, revisable).** The owner authorized the synthetic test-harness render
+(decision 4); the portfolio's resource policy supplies the governing lease. Accordingly:
+
+- **Concurrency:** exactly **one** heavy-execution lease holder; at most one heavy generation/measurement
+  process at a time. Subagent count does not expand heavy-execution authority.
+- **Batching:** a **single serial pass** — generate, then measure, then the round-trip render — with no
+  parallel heavy execution and no tool invocation interleaved with an active encode.
+- **Declared budget:** the mandatory synthetic suite must complete within **one lease window**; the
+  spec-level working ceiling is a small single-digit-minute wall clock and a low-hundreds-of-MB
+  transient disk footprint for the whole mandatory set. Actual figures are **recorded per run** as
+  observations, not asserted as guarantees.
+- **Escalation:** exceeding the ceiling is a **resource failure** (valid negative evidence), reported as
+  such — never silently absorbed by adding concurrency.
+
+These numbers are deliberately conservative and may be revised only by a newer accepted measurement, not
+by convenience.
+
+### 21.3 Fixture retention
+
+**Resolved.** Generated synthetic media bytes are **ephemeral**. Durable evidence is the recipe, schemas,
+oracle metadata and expected properties (§18). Caching within a single run is permitted; cross-run caching
+requires the recipe to be re-verified before reuse, and a cached artifact that fails a digest or property
+check is regenerated rather than trusted. **Purging is restricted to generated synthetic media** — no
+destructive cleanup may touch protected or source media (§18).
+
+### 21.4 Remaining mechanics
+
+Container choice, exact fixture encoding, marker strategy, exact render profile, and **the T10 sampling
+rule/size and residual acceptance threshold** remain specification/implementation mechanics to be fixed
+when the fixture catalog is authored, using the narrowest deterministic option. They are **not** new
 architecture authority. All execution remains under the portfolio's **single heavy-execution lease**
 unless a newer accepted measurement changes that policy.
 
@@ -614,7 +700,8 @@ unless a newer accepted measurement changes that policy.
    deletes valid upstream evidence at the door. Replaced by evidence-preserving admission plus a
    provenance-based binding bar.
 3. **Renderer-first architecture (FFmpeg/MoviePy/Premiere-coupled).** Rejected: makes temporal truth
-   renderer-dependent; contradicted by ASTRA §16 (`WRAP`/`OPTIONAL`) and §21.
+   renderer-dependent; contradicted by ASTRA §16 (`WRAP`/`OPTIONAL`), §21, and decision register D25
+   (OTIO/Premiere/FFmpeg rendering deferred and reversible).
 4. **OTIO-first projection.** Rejected as first step: OTIO cannot measure; adds a dependency without
    measured necessity.
 5. **Metadata-only oracles as the Gate-3 M3 substrate.** Rejected by owner decision 3 (see §20).
@@ -658,16 +745,13 @@ unless a newer accepted measurement changes that policy.
 
 ## 24. Items still requiring owner input before implementation planning
 
-These are **not** architecture reopenings; they are specification/boundary items that this document cannot
-close on its own authority:
+Owner decision 22 delegated the fixture/tool/resource mechanics to this specification; they were
+**resolved in §21** and are **not** re-opened here. What remains is genuinely owner-level:
 
-1. **Runtime/lease ceilings** for the synthetic fixture generation and round-trip verification
-   (a numeric budget).
-2. **Synthetic-media generator mechanism** — confirm the narrowest deterministic option (pure in-repo
-   generator vs a labelled reversible local tool path), noting that the *synthetic test-harness render* is
-   already authorized (owner decision 4).
-3. **Duration of fixture retention** on the local machine (ephemeral vs cached) and who may purge it.
-4. Any item the human review of **this** specification raises.
+1. Any item the human review of **this** specification raises.
+2. Whether the §21.1 bounded fallback should be removed entirely once the in-repo generator's capability is
+   measured (a post-measurement decision, not a blocker).
+3. Confirmation that the §21.2 spec-level ceilings are acceptable as written or should be re-set.
 
 ---
 
@@ -712,6 +796,17 @@ Performed inline before commit, by the controller. **Three defects were found an
   approved baseline (`351a03d896d1b0171b6c66b3e6713d4791e62de3`).
 - **Maturity:** the document states `M1_CONTRACTED` and records the M4 ceiling; it claims no promotion.
 
-**Independent verification:** a separate-context read-only verification was dispatched against this
-artifact and its result is recorded in the run ledger `§9.8`, together with the controller's adjudication
-of each finding.
+**Independent verification:** a separate-context read-only verification was performed against this
+artifact, with its own 23-decision coverage mandate. **It returned** and its result is recorded in the run
+ledger `docs/agent-runs/run-20260913-gate3-wp1-architecture/ledger.md` **§9.9**, together with the
+controller's per-finding adjudication. Outcome: all 23 owner decisions **COVERED**; no false canonical
+claim; no canonical record/status/class modification; the historical proposal byte-identical; maturity
+correct; and the self-review judged genuine. It raised **2 blocking, 3 material and 4 non-blocking**
+findings — **all accepted**, none rejected — of which the substantive one was **B2**, that T7's original
+declared-rate-first ordering could have misclassified the `cfr_4s` control it cites. T7 was corrected
+accordingly (measured span primary; declared rate confirmatory only). The verifier's B1 (stale blob) was
+accurate when observed and was resolved by commit `2197302`; final blob equality is re-verified at
+closeout.
+
+**Review-ready SHA:** the human review target is the commit named in the controller's handoff report, not
+any earlier SHA quoted in conversation.

@@ -590,3 +590,41 @@ its own 23-decision coverage check; result and controller adjudication recorded 
 inference, model change, destructive Git, or canonical-main write. **No architecture reopening** — the
 next human review is a review of the persisted specification, not a reopening of G3-WP1 discovery.
 `writing-plans` was **not** invoked.
+
+### 9.9 G3-DESIGN-v1 independent verification — RESULT and controller adjudication
+
+A fresh, separate-context, read-only verification was performed against the specification with a
+23-decision coverage mandate. **It returned.** Verdict: `NEEDS CORRECTION FIRST`. All 23 owner decisions
+were found **COVERED**; no false canonical claim, no canonical record/status/class modification, the
+proposal byte-identical, maturity correct, and the self-review judged **genuine** (not boilerplate).
+Substantively it confirmed the artifact; the corrections below are bounded.
+
+**Review-target caveat (disclosed by the verifier and confirmed):** it read the working tree before commit
+`2197302` landed, so its B1 was accurate when observed and is **resolved** by that commit. Final blob
+equality is re-verified before closeout.
+
+| # | Finding | Class | Adjudication | Correction |
+| --- | --- | --- | --- | --- |
+| B1 | Durable blob stale vs the reviewed file (pre-fix T7 uncommitted) | BLOCKING | **ACCEPTED as observed, NOW RESOLVED** — the verifier read before `2197302`; working tree == `HEAD` verified afterwards | Commit landed; blob equality recorded |
+| B2 | **T7's declared-rate-first precedence contradicts T7's own "never from metadata rate fields" rule and the `cfr_4s` precedent** | BLOCKING | **ACCEPTED — the most valuable finding of this review.** Verified: with `r_frame_rate = 25` declared over a `1/25` time base and 12/13-tick deltas — exactly the `cfr_4s` shape — case 1 would give `p = 1`, mark every delta non-conforming, and yield `vfr = true`, misclassifying the very control T7 uses to justify the tolerance, while sourcing `p` from a metadata rate field T7 forbids | T7 now makes the **measured span primary**; a declared rate is **confirmatory only** and accepted solely when within one tick of the measured span, otherwise recorded as an inconsistency with the measured span governing |
+| M1 | T6/§6 use non-canonical domain tokens without declaring them Gate-3-local; §6's downgrade target ambiguous | MATERIAL | **ACCEPTED.** Verified: `semantic-window` etc. are not canonical `time_domain` values, and a reader could not tell whether it was a (rejectable) domain or a (permitted) `precision` token | T6 now declares the vocabulary **Gate-3-local**, states the 1:1 mapping to canonical `time_domain`, and notes that §6's reject rule applies to `time_domain` only; `precision` added to §5's Gate-3 profile field list; §6's target made explicit (`time_domain = semantic_seconds` + `precision = semantic-window`) |
+| M2 | Dangling independent-verification pointer (§9.9 referenced but absent) | MATERIAL | **ACCEPTED** — accurate at the time; the section had not yet been written | This section (§9.9) now exists; spec §26 pointer aligned |
+| M3 | Decision-22 mechanics handed back to the owner in §24 instead of resolved in the spec | MATERIAL | **ACCEPTED.** Decision 22 delegated these to the specification, so bouncing them back failed to exercise the delegation | §21 now **resolves** the generator mechanism, runtime/resource ceilings, and retention; §24 trimmed to genuinely owner-level items only |
+| N1 | T1's "extent" overloaded against T5's `last_frame_extent` (possible deadlock reading) | NON_BLOCKING | **ACCEPTED** | T1 now defines "extent" explicitly as the **interval end boundary**, with a terminology note distinguishing it from T5's field |
+| N2 | §13 vs §11 apparent tension on synthetic self-certification | NON_BLOCKING | **ACCEPTED** | §13 now states that the §11 verifier attestation is what makes a synthetic technical self-certification admissible |
+| N3 | §22.3 dropped the decision-register D25 citation present in the proposal | NON_BLOCKING | **ACCEPTED** | D25 restored |
+| N4 | T10 fixes the validation method but not the sampling rule/size or residual threshold | NON_BLOCKING | **ACCEPTED as mechanism-level** | Explicitly assigned to §21.4 as specification mechanics |
+
+**Independent convergence worth noting:** the verifier's B2 targets the *same* T7 area the controller had
+already self-corrected as **S-4** — but from the opposite direction. S-4 fixed a *missing* derivation;
+B2 found the *fix itself* could misclassify the `cfr_4s` control. The verifier's finding is the stronger
+one and supersedes the S-4 ordering. This is a concrete case where the independent step caught a defect
+the author's own review did not.
+
+**Nothing was rejected.** Every finding was independently verified against the specification and the
+canonical contract before acceptance.
+
+**Scope not covered by the verifier (disclosed by it):** T3's Gate-0 window-profile precedent claim; the
+provenance of the 23 decisions (treated as authoritative as supplied); proposal content outside §§12/14.1/25;
+ledger §§9.1–9.7 detail; whether `docs/superpowers/specs/` is a permissible location; and the §22.4/§22.11/§22.12
+lane-memo citations. **No conclusion here relies on those unverified points.**
