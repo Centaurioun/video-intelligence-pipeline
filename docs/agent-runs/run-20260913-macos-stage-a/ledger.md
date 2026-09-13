@@ -24,7 +24,7 @@
 | lane | branch/worktree | model/reasoning | write scope | status | disposition |
 |---|---|---|---|---|---|
 | runtime | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/runtime` | gpt-5.6-luna / medium (explicit) | requirements/*stage-a*, runtime receipt, lane memo, runtime/tool roots | ACTIVE | pending |
-| runtime-profile | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/runtime-profile` | gpt-5.6-luna / medium (explicit) | runtime_profile.py, unit test, lane memo | ACTIVE | pending |
+| runtime-profile | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/runtime-profile` | gpt-5.6-luna / medium (explicit) | runtime_profile.py, unit test, lane memo | BLOCKED | PARKED — historical `.venv-gate0` unavailable; no production implementation before Stage-A runtime handoff |
 | siglip | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/siglip` | gpt-5.6-luna / medium (explicit) | siglip_local.py, unit test, lane memo | ACTIVE | pending |
 | ffmpeg | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/ffmpeg` | gpt-5.6-luna / medium (explicit) | ffmpeg_native.py, unit/integration tests, lane memo | ACTIVE | pending |
 
