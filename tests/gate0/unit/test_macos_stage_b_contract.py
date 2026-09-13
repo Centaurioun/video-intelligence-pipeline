@@ -2,7 +2,7 @@ import pytest
 
 from gate0.feasibility.macos_stage_b_contract import (
     CERTIFIED_STAGE_A_CANDIDATE_SHA,
-    STAGE_B_SCHEMA_VERSION,
+    STAGE_B_SCHEMA_VERSION_V1 as STAGE_B_SCHEMA_VERSION,
     compare_stage_b_receipts,
     validate_stage_b_receipt,
 )

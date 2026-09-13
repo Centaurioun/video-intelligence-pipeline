@@ -1,11 +1,20 @@
-"""Fail-closed receipt contract for the native macOS Stage-B feasibility run."""
+"""Fail-closed receipt contract for the native macOS Stage-B feasibility run.
+
+Two receipt semantics exist and are selected *only* by exact top-level
+``schema_version`` string equality.  There is deliberately no
+``STAGE_B_SCHEMA_VERSION`` alias: no symbol may flip version, so no producer can
+emit a v2-labelled envelope before the complete v2 validator exists.
+"""
 from __future__ import annotations
 
 import copy
 from collections.abc import Mapping
 from typing import Any
 
-STAGE_B_SCHEMA_VERSION = "stage-b-app-sandbox.v1"
+STAGE_B_SCHEMA_VERSION_V1 = "stage-b-app-sandbox.v1"
+STAGE_B_SCHEMA_VERSION_V2 = "stage-b-app-sandbox.v2"
+WORKER_SCHEMA_VERSION_V1 = "stage-b-worker.v1"
+WORKER_SCHEMA_VERSION_V2 = "stage-b-worker.v2"
 STAGE_B_BACKEND_ID = "macos_app_sandbox_v1"
 CERTIFIED_STAGE_A_CANDIDATE_SHA = "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428"
 
@@ -15,7 +24,37 @@ REQUIRED_FIELDS = frozenset({
     "runtime_identity", "model", "ffmpeg", "filesystem", "network",
     "child_inheritance", "lifecycle", "repeatability", "prohibited_actions",
 })
-_DENIAL_KEYS = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped")
+REQUIRED_FIELDS_V2 = REQUIRED_FIELDS
+
+_DENIAL_KEYS_V1 = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped")
+
+HOSTNAME_PROBE_KEY_V2 = "hostname_resolver_shaped"
+_GENERIC_DENIAL_KEYS_V2 = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")
+_DENIAL_KEYS_V2 = _GENERIC_DENIAL_KEYS_V2 + (HOSTNAME_PROBE_KEY_V2,)
+
+STAGE_VOCABULARY = frozenset({"RESOLVER_SUPPORT", "TRANSPORT", "NOT_OBSERVED"})
+C12_SATISFYING_STAGES = frozenset({"RESOLVER_SUPPORT"})
+
+# Producer-authored primitive fields for a v2 row.  No DERIVED security field
+# may appear here: boundary/outcome are derived by the verifier for every row,
+# generic rows included.  Re-creating the v1 composite stamping on the generic
+# rows is forbidden.
+V2_GENERIC_ROW_FIELDS = frozenset({
+    "probe_execution_id", "attempted", "connected", "attempted_bytes",
+    "transmitted_bytes", "os_permission_denied", "errno_observed",
+})
+V2_HOSTNAME_ROW_FIELDS = V2_GENERIC_ROW_FIELDS | frozenset({
+    "semantic_role", "intent_label", "process_identity", "attribution_window",
+    "os_evidence_ref", "denied_stage", "target_safety_validation_ref",
+})
+V2_FORBIDDEN_DERIVED_FIELDS = frozenset({
+    "boundary", "outcome", "observed_stage", "os_denial_class", "stage_fidelity",
+    "attribution_candidate_count", "destination_identity", "name_attribution",
+    "network_authorization_closure", "target_safety_state", "c12_pass_eligible",
+    "provider_identity_specific_transport_observed", "provider_identity_claim",
+    "verdict",
+})
+
 _VARIANT_KEYS = frozenset({"wall_seconds", "pid", "process_id", "child_pid",
                            "cleanup_duration_milliseconds", "started_at", "finished_at"})
 
@@ -25,6 +64,10 @@ def _require_mapping(value: Any, name: str) -> Mapping[str, Any]:
         raise ValueError(f"{name}_MUST_BE_OBJECT")
     return value
 
+
+# --------------------------------------------------------------------------
+# v1 semantics (unchanged)
+# --------------------------------------------------------------------------
 
 def _require_denial_probe(probe: Any, name: str) -> None:
     p = _require_mapping(probe, name)
@@ -40,13 +83,13 @@ def _require_denial_probe(probe: Any, name: str) -> None:
         raise ValueError(f"{name}_NOT_DENIED")
 
 
-def validate_stage_b_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate and return a detached receipt; reject unknown security ambiguity."""
+def validate_stage_b_v1_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate and return a detached v1 receipt; reject unknown security ambiguity."""
     r = _require_mapping(receipt, "receipt")
     missing = REQUIRED_FIELDS - set(r)
     if missing:
         raise ValueError(f"MISSING_REQUIRED_FIELDS:{','.join(sorted(missing))}")
-    if r["schema_version"] != STAGE_B_SCHEMA_VERSION:
+    if r["schema_version"] != STAGE_B_SCHEMA_VERSION_V1:
         raise ValueError("INVALID_SCHEMA_VERSION")
     if r["backend_id"] != STAGE_B_BACKEND_ID:
         raise ValueError("INVALID_BACKEND_ID")
@@ -58,7 +101,7 @@ def validate_stage_b_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError(f"INVALID_ENTITLEMENT:{key}")
     network = _require_mapping(r["network"], "network")
     probes = _require_mapping(network.get("probes"), "network_probes")
-    for key in _DENIAL_KEYS:
+    for key in _DENIAL_KEYS_V1:
         if key not in probes:
             raise ValueError(f"MISSING_NETWORK_PROBE:{key}")
         _require_denial_probe(probes[key], key)
@@ -71,6 +114,100 @@ def validate_stage_b_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
     return copy.deepcopy(dict(r))
 
 
+# --------------------------------------------------------------------------
+# v2 semantics (complete; implemented before any v2 producer exists)
+# --------------------------------------------------------------------------
+
+def _reject_derived_fields(row: Mapping[str, Any], name: str) -> None:
+    for field in sorted(V2_FORBIDDEN_DERIVED_FIELDS & set(row)):
+        raise ValueError(f"FORBIDDEN_DERIVED_FIELD:{name}:{field}")
+
+
+def _require_v2_generic_row(row: Any, name: str) -> None:
+    p = _require_mapping(row, name)
+    _reject_derived_fields(p, name)
+    unknown = set(p) - V2_GENERIC_ROW_FIELDS
+    if unknown:
+        raise ValueError("UNKNOWN_FIELD:" + ",".join(sorted(unknown)))
+    if "transmitted_bytes" not in p:
+        raise ValueError(f"{name}_TRANSMITTED_BYTES_NOT_OBSERVED")
+    if p["transmitted_bytes"] != 0:
+        raise ValueError(f"{name}_TRANSMITTED_BYTES")
+    if p.get("connected") is not False:
+        raise ValueError(f"{name}_CONNECTED_MUST_BE_FALSE")
+
+
+def _require_v2_hostname_row(row: Any) -> None:
+    name = HOSTNAME_PROBE_KEY_V2
+    p = _require_mapping(row, name)
+    _reject_derived_fields(p, name)
+    unknown = set(p) - V2_HOSTNAME_ROW_FIELDS
+    if unknown:
+        raise ValueError("UNKNOWN_FIELD:" + ",".join(sorted(unknown)))
+    if p.get("denied_stage") not in STAGE_VOCABULARY:
+        raise ValueError("INVALID_DENIED_STAGE")
+    if "transmitted_bytes" not in p:
+        raise ValueError(f"{name}_TRANSMITTED_BYTES_NOT_OBSERVED")
+    if p["transmitted_bytes"] != 0:
+        raise ValueError(f"{name}_TRANSMITTED_BYTES")
+    if p.get("connected") is not False:
+        raise ValueError(f"{name}_CONNECTED_MUST_BE_FALSE")
+
+
+def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
+    """Complete v2 structural validation.
+
+    There is no partial-v2 mode: a v2 envelope that is missing required v2
+    fields hard-fails rather than being partially accepted.
+    """
+    r = _require_mapping(receipt, "receipt")
+    if r.get("schema_version") != STAGE_B_SCHEMA_VERSION_V2:
+        raise ValueError("INVALID_SCHEMA_VERSION")
+    if r.get("backend_id") != STAGE_B_BACKEND_ID:
+        raise ValueError("INVALID_BACKEND_ID")
+    missing = REQUIRED_FIELDS_V2 - set(r)
+    if missing:
+        raise ValueError(f"MISSING_REQUIRED_FIELDS:{','.join(sorted(missing))}")
+    if "scope" not in r:
+        raise ValueError("SCOPE_MISSING")
+    if r.get("certified_stage_a_candidate_sha") != CERTIFIED_STAGE_A_CANDIDATE_SHA:
+        raise ValueError("INVALID_STAGE_A_CANDIDATE")
+    network = _require_mapping(r["network"], "network")
+    probes = _require_mapping(network.get("probes"), "network_probes")
+    for key in _DENIAL_KEYS_V2:
+        if key not in probes:
+            raise ValueError(f"MISSING_NETWORK_PROBE:{key}")
+    for key in _GENERIC_DENIAL_KEYS_V2:
+        _require_v2_generic_row(probes[key], key)
+    _require_v2_hostname_row(probes[HOSTNAME_PROBE_KEY_V2])
+    fs = _require_mapping(r["filesystem"], "filesystem")
+    for key in ("allow", "deny"):
+        if key not in fs:
+            raise ValueError(f"MISSING_FILESYSTEM_RESULT:{key}")
+    if r.get("status") not in {"SUCCEEDED", "PASS"}:
+        raise ValueError("RECEIPT_NOT_SUCCESSFUL")
+    return copy.deepcopy(dict(r))
+
+
+def validate_stage_b_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
+    """Dispatch on the exact ``schema_version`` string.
+
+    No prefix matching, integer coercion, or field-presence inference: an
+    unrecognised version is a hard failure rather than a v1 fallback.
+    """
+    r = _require_mapping(receipt, "receipt")
+    version = r.get("schema_version")
+    if version == STAGE_B_SCHEMA_VERSION_V1:
+        return validate_stage_b_v1_receipt(r)
+    if version == STAGE_B_SCHEMA_VERSION_V2:
+        return validate_stage_b_v2_receipt(r)
+    raise ValueError("INVALID_SCHEMA_VERSION")
+
+
+# --------------------------------------------------------------------------
+# v1 comparison
+# --------------------------------------------------------------------------
+
 def _stable(value: Any) -> Any:
     if isinstance(value, Mapping):
         return {k: _stable(v) for k, v in sorted(value.items()) if k not in _VARIANT_KEYS}
@@ -81,8 +218,8 @@ def _stable(value: Any) -> Any:
 
 def compare_stage_b_receipts(first: Mapping[str, Any], second: Mapping[str, Any]) -> tuple[bool, str | None]:
     """Compare repeat runs while ignoring only explicitly run-variant measurements."""
-    validate_stage_b_receipt(first)
-    validate_stage_b_receipt(second)
+    validate_stage_b_v1_receipt(first)
+    validate_stage_b_v1_receipt(second)
     a, b = _stable(first), _stable(second)
     if a == b:
         return True, None

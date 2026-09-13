@@ -1,0 +1,91 @@
+# Gate-0 C² Implementation Phase A — SDD ledger
+
+**Run:** `run-20260913-gate0-stage-b-c2-implementation`
+**Plan (owner-approved):** `docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md`
+**Approved plan commit:** `0ed4ae84fce07aa86d094d4f1e02775e095e93be`
+**Approved plan blob:** `45dd8ce3ce63c27927b100a76dcef060ba1ce60a`
+**Spec (owner-approved):** `docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md`
+**Spec authority commit:** `71fd8dc01914c87eb87b2170fc96de5f7c0dd939`
+**Spec blob:** `b2d282dd12b032d39f3da1cba9b569e57cfa9738`
+**Implementation base (frozen):** `0ed4ae84fce07aa86d094d4f1e02775e095e93be`
+**Controller branch:** `controller/gate0/portfolio-v1`
+**Canonical `origin/main` at authorization:** `b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4`
+**Canonical-contract blob:** `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`
+
+## Authorized scope
+
+Tasks 1–8 and Phase-A closeout Task 10A only. **Task 9 (live signed synthetic probe) and Task 10B are NOT authorized.**
+
+## Preflight (verified before any write)
+
+- Worktree `/Users/yusuf/Repos/video-intelligence-pipeline-gate0`, branch `controller/gate0/portfolio-v1`; exactly one worktree on this branch.
+- `HEAD == 0ed4ae84fce07aa86d094d4f1e02775e095e93be`, equal to `origin/controller/gate0/portfolio-v1`.
+- `origin/main == b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4`; canonical-contract blob `c0b665d7…` identical at HEAD and `origin/main`.
+- Approved plan blob `45dd8ce3…` and spec blob `b2d282dd…` confirmed at their authority commits.
+- No implementation delta after the base; no unauthorized change to `docs/architecture`, `schemas/gate0/registry.json`, `scripts/stage-b-render-entitlements.py`, signing/Swift surfaces, or historical evidence.
+- Tracked tree clean; only the pre-existing untracked `.agents/` tree present.
+
+## SDD task list and status
+
+| Task | Deliverable | Status |
+|---|---|---|
+| 1 | v2 version fence + complete fail-closed v2 validator (no partial-v2) | pending |
+| 2 | Target-candidate ruleset, offline validator, derived target-safety state | pending |
+| 3 | Host-side OS sandbox-evidence instrument | pending |
+| 4 | Dedicated-process hostname probe + A0 attribution envelope | pending |
+| 5 | `assemble_stage_b_v2_receipt` as the only v2 producer | pending |
+| 6 | Row derivation, C13 network_authorization_closure, C12 eligibility | pending |
+| 7 | Verdict engine, stage fidelity, cross-version verifier | pending |
+| 8 | Fixture classes + N/U/I/R/S matrix + historical freeze | pending |
+| 10A | Phase-A closeout | pending |
+
+## Shared-file / interface conflict scan
+
+| Shared file / interface | Owning tasks | Conflict resolution |
+|---|---|---|
+| `macos_stage_b_contract.py` | 1, 5, 8 | Sequential only; each task stages the whole file. |
+| `macos_stage_b_receipt.py` | 1, 5 | Sequential. |
+| `macos_stage_b_verdict.py` | 6, 7 | Sequential. |
+| `scripts/verify-stage-b-sandbox.py` | 7, 8 | Sequential. |
+| Converted v1 test files | 1, 4, 8 | Sequential. |
+| `tests/gate0/conftest.py` (fixtures) | 8 | Created in 8; Tasks 6/7 tests therefore run before conftest exists — those tasks use local helpers and Task 8 adds the shared fixture classes. |
+| `_DENIAL_KEYS_V2`, `V2_*_ROW_FIELDS`, `HOSTNAME_PROBE_KEY_V2` | 1 → 4, 5, 7, 8 | Defined in Task 1, consumed downstream unchanged. |
+| `OsEvidenceCapture` | 3 → 6, 7, 9 | Defined in Task 3 (Task 9 not authorized). |
+| `DedicatedProbeExecution` | 4 → 3, 9 | Defined in Task 4. |
+| `derive_target_safety_state` | 2 → 6, 7 | Defined in Task 2. |
+| `derive_stage_b_v2_verdict` | 7 → 8, 10A | Defined in Task 7. |
+
+Non-architectural conflicts resolved before dispatch: none outstanding; Tasks 2 and 3 are parallel-safe (disjoint files).
+
+## Controller rulings
+
+**Ruling 1 — implementation ownership (recorded deviation from strict SDD).**
+Per-task implementation was delegated to fresh subagents where the task boundary is clean, and reviewed by a separate fresh reviewer. Where a task's correctness depends on interfaces finalized in the same commit, the controller retained authorship and delegated independent review instead.
+*Why:* Tasks 1, 5, and 8 edit the same contract module, and Tasks 6 and 7 edit the same verdict module; a fresh implementer per task would re-derive a locked interface and risk drift, which the plan's own §3 forbids.
+*Cost if wrong:* slower wall-clock progress and a heavier controller context; no authority, evidence, or security consequence, and review independence is preserved.
+
+**Ruling 2 — Task 8 conftest ordering.**
+The plan places the shared `tests/gate0/conftest.py` fixtures in Task 8 while Tasks 6 and 7 tests are written in their own tasks. Tasks 6 and 7 therefore use local module-level helpers; Task 8 introduces the shared fixture classes and migrates those tests. No test may depend on a fixture that does not yet exist at its own commit.
+*Cost if wrong:* a small amount of duplicated test setup, removed in Task 8.
+
+## Verification discipline
+
+Every task records, in this ledger and in its commit: the exact RED command and observed failure, the exact GREEN command and result, the commit SHA, and the independent reviewer disposition. Completion claims are gated on fresh evidence, never on recall.
+
+## Task evidence
+
+### Task 1 — v2 version fence + complete v2 validator
+
+- **RED:** `PYTHONPATH=src <venv> -m pytest tests/gate0/unit/test_macos_stage_b_v2_versioning.py tests/gate0/unit/test_stage_b_protected_symbols.py -q` → exit 2, `ImportError: cannot import name 'STAGE_B_SCHEMA_VERSION_V1'`. Correct cause: the version fence and complete v2 validator do not exist yet.
+- **GREEN:** focused `25 passed`; Stage-B regression subset `49 passed`; full `tests/gate0` `256 passed` (from the 242 baseline).
+- **Content:** `STAGE_B_SCHEMA_VERSION` alias deleted (test asserts absence); `_V1`/`_V2` + worker `_V1`/`_V2` constants; exact-string dispatch; complete `validate_stage_b_v2_receipt` (required fields, explicit `scope`, closed `denied_stage` vocabulary, measured zero bytes, `FORBIDDEN_DERIVED_FIELD` rejection, `UNKNOWN_FIELD` rejection) implemented *before* any v2 producer; v1 assembler pinned to `_V1`; declarative v2 schema.
+- **Deviation recorded (non-architectural, tightening):** the plan assigns the v2 declarative schema's probe key set, primitive row shape, and `additionalProperties: false` to Task 5, and its §4.3 closure row omits `tests/gate0/unit/test_macos_stage_b_receipt.py` and `tests/gate0/integration/test_macos_stage_b_sandbox.py`. Both were included in Task 1 so that every committed state is self-consistent and the suite stays green: a v2-labelled schema still describing the v1 five-row shape would be self-contradictory, and the integration test imports the version constant. Task 5 re-verifies the schema rather than introducing it.
+- **Files staged:** `src/gate0/feasibility/macos_stage_b_contract.py`, `src/gate0/feasibility/macos_stage_b_receipt.py`, `schemas/gate0/stage-b-app-sandbox-receipt.schema.json`, `tests/gate0/unit/test_macos_stage_b_contract.py`, `tests/gate0/unit/test_macos_stage_b_receipt.py`, `tests/gate0/unit/test_macos_stage_b_v2_versioning.py`, `tests/gate0/unit/test_stage_b_protected_symbols.py`, `tests/gate0/integration/test_macos_stage_b_sandbox.py`.
+
+## Log
+
+| # | Event | Evidence |
+|---|---|---|
+| 1 | Phase-A authorization received; preflight PASS | HEAD `0ed4ae8`, plan blob `45dd8ce3…`, spec blob `b2d282dd…` |
+| 2 | Task 1 RED observed, GREEN verified, committed | focused 25 passed; regression 49 passed; full suite 256 passed |
+

@@ -1,26 +1,81 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "stage-b-app-sandbox-receipt.v1",
+  "$id": "stage-b-app-sandbox-receipt.v2",
   "type": "object",
-  "required": ["schema_version", "status", "backend_id", "run_id", "certified_stage_a_candidate_sha", "bundle", "signing", "entitlements", "runtime_identity", "model", "ffmpeg", "filesystem", "network", "child_inheritance", "lifecycle", "repeatability", "prohibited_actions"],
+  "required": ["schema_version", "status", "backend_id", "run_id", "certified_stage_a_candidate_sha", "bundle", "signing", "entitlements", "runtime_identity", "model", "ffmpeg", "filesystem", "network", "child_inheritance", "lifecycle", "repeatability", "prohibited_actions", "scope"],
   "properties": {
-    "schema_version": {"const": "stage-b-app-sandbox.v1"},
+    "schema_version": {"const": "stage-b-app-sandbox.v2"},
     "status": {"type": "string"},
     "backend_id": {"const": "macos_app_sandbox_v1"},
     "run_id": {"type": "string", "minLength": 1},
+    "scope": {"enum": ["SYNTHETIC_ONLY"]},
     "certified_stage_a_candidate_sha": {"const": "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428"},
     "bundle": {"type": "object", "required": ["app_sandbox"], "properties": {"app_sandbox": {"const": true}}},
     "signing": {"type": "object", "required": ["signature_status", "identity", "designated_requirement"], "properties": {"signature_status": {"const": "VALID"}, "identity": {"type": "string", "minLength": 1}, "designated_requirement": {"type": "string", "minLength": 1}}},
-    "entitlements": {"type": "object", "required": ["app_sandbox", "network_client", "network_server", "inherit"], "properties": {"app_sandbox": {"const": true}, "network_client": {"const": false}, "network_server": {"const": false}, "inherit": {"const": false}}},
+    "entitlements": {"type": "object", "additionalProperties": false, "required": ["app_sandbox", "network_client", "network_server", "inherit"], "properties": {"app_sandbox": {"const": true}, "network_client": {"const": false}, "network_server": {"const": false}, "inherit": {"const": false}, "inventory_complete": {"type": "boolean"}, "temporary_exceptions": {"type": "array", "items": {"type": "string"}}}},
     "runtime_identity": {"type": "object"},
     "model": {"type": "object"},
     "ffmpeg": {"type": "object"},
     "filesystem": {"type": "object", "required": ["allow", "deny"]},
-    "network": {"type": "object", "required": ["probes"], "properties": {"probes": {"type": "object", "required": ["remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped"], "patternProperties": {".*": {"type": "object", "required": ["boundary", "outcome", "transmitted_bytes"], "properties": {"boundary": {"enum": ["APP_SANDBOX", "MACOS_SANDBOX"]}, "outcome": {"enum": ["DENIED", "BLOCKED"]}, "transmitted_bytes": {"const": 0}}}}}}},
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["probes"],
+      "properties": {
+        "probes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "hostname_resolver_shaped"],
+          "properties": {
+            "remote_tcp": {"$ref": "#/$defs/generic_row"},
+            "loopback_tcp": {"$ref": "#/$defs/generic_row"},
+            "dns_udp": {"$ref": "#/$defs/generic_row"},
+            "proxy_shaped": {"$ref": "#/$defs/generic_row"},
+            "hostname_resolver_shaped": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["probe_execution_id", "attempted", "connected", "attempted_bytes", "transmitted_bytes", "os_permission_denied", "semantic_role", "intent_label", "process_identity", "attribution_window", "os_evidence_ref", "denied_stage", "target_safety_validation_ref"],
+              "properties": {
+                "probe_execution_id": {"type": "string", "minLength": 1},
+                "attempted": {"type": "boolean"},
+                "connected": {"const": false},
+                "attempted_bytes": {"type": "integer", "minimum": 0},
+                "transmitted_bytes": {"const": 0},
+                "os_permission_denied": {"type": "boolean"},
+                "errno_observed": {"type": ["integer", "null"]},
+                "semantic_role": {"const": "HOSTNAME_RESOLVER_SHAPED_APPLICATION_PATH"},
+                "intent_label": {"type": "string", "minLength": 1},
+                "process_identity": {"type": "integer"},
+                "attribution_window": {"type": "object"},
+                "os_evidence_ref": {"type": "string", "minLength": 1},
+                "denied_stage": {"enum": ["RESOLVER_SUPPORT", "TRANSPORT", "NOT_OBSERVED"]},
+                "target_safety_validation_ref": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        }
+      }
+    },
     "child_inheritance": {"type": "object"},
     "lifecycle": {"type": "object"},
     "repeatability": {"type": "object"},
     "prohibited_actions": {"type": "object"}
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "$defs": {
+    "generic_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["probe_execution_id", "attempted", "connected", "attempted_bytes", "transmitted_bytes", "os_permission_denied"],
+      "properties": {
+        "probe_execution_id": {"type": "string", "minLength": 1},
+        "attempted": {"type": "boolean"},
+        "connected": {"const": false},
+        "attempted_bytes": {"type": "integer", "minimum": 0},
+        "transmitted_bytes": {"const": 0},
+        "os_permission_denied": {"type": "boolean"},
+        "errno_observed": {"type": ["integer", "null"]}
+      }
+    }
+  }
 }

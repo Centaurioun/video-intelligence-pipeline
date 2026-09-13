@@ -12,7 +12,7 @@ from typing import Any
 from .macos_stage_b_contract import (
     CERTIFIED_STAGE_A_CANDIDATE_SHA,
     STAGE_B_BACKEND_ID,
-    STAGE_B_SCHEMA_VERSION,
+    STAGE_B_SCHEMA_VERSION_V1,
     validate_stage_b_receipt,
 )
 
@@ -77,7 +77,7 @@ def assemble_stage_b_receipt(
     if lifecycle_value.get("post_cleanup_alive") is False:
         lifecycle_value.setdefault("no_orphaned_children", True)
     receipt = {
-        "schema_version": STAGE_B_SCHEMA_VERSION,
+        "schema_version": STAGE_B_SCHEMA_VERSION_V1,
         "status": "SUCCEEDED",
         "backend_id": STAGE_B_BACKEND_ID,
         "run_id": run_id,

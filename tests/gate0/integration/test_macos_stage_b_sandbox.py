@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from gate0.feasibility.macos_stage_b_contract import CERTIFIED_STAGE_A_CANDIDATE_SHA, STAGE_B_SCHEMA_VERSION
+from gate0.feasibility.macos_stage_b_contract import CERTIFIED_STAGE_A_CANDIDATE_SHA, STAGE_B_SCHEMA_VERSION_V1 as STAGE_B_SCHEMA_VERSION
 
 
 ROOT = Path(__file__).resolve().parents[3]
