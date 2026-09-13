@@ -1,41 +1,38 @@
 # Video Intelligence Pipeline — Orchestration Design & Next Plan
 
-**Document role:** condensed repository-level orientation to the current preferred orchestration design  
+**Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
 **Update frequency:** only after material orchestration/design changes  
+**Last refreshed:** 2026-09-13  
 **Execution authority:** none created by this document
 
 ---
 
-## 1. Current Preferred Architecture
+## 1. Current Preferred Orchestration
 
-The current preferred direction is:
+The preferred orchestration model remains:
 
 # Hierarchical Continuous Parallelism
 
-The objective is minimum wall-clock time to accepted/certified portfolio milestones while preserving correctness, evidence discipline, Git recoverability, and authorization boundaries.
+The objective is minimum wall-clock time to accepted/certified milestones while preserving correctness, evidence discipline, Git recoverability, exclusive ownership, and authorization boundaries.
 
 Core concepts:
 
 - explicit task/Gate decomposition;
 - continuous rolling-frontier scheduling;
-- multiple top-level controllers only for genuinely disjoint scopes;
 - exclusive writer ownership;
-- immutable dependency/candidate bindings;
-- immutable first-pilot shared-contract SHAs;
-- adaptive rather than blindly maximal concurrency;
-- durable Git-backed receipts/ledgers;
-- controlled deferred portfolio integration;
-- whole-state certification before canonical promotion.
+- immutable candidate/milestone SHAs;
+- durable Git-backed ledgers, receipts, and lane memos;
+- multiple top-level controllers only for genuinely disjoint scopes;
+- controlled integration;
+- stale-base detection;
+- adaptive rather than quota-driven concurrency;
+- bounded remediation/certification.
 
 Optimize accepted milestone throughput, not visible agent count.
 
 ---
 
 ## 2. Rolling-Frontier Scheduling
-
-Avoid unnecessary coarse waves of:
-
-`spawn whole wave → wait for slowest child → integrate → next wave`
 
 Preferred behavior:
 
@@ -45,9 +42,9 @@ Preferred behavior:
 → `recompute READY frontier`
 → `immediately dispatch newly unblocked useful work`
 
-Unrelated older work may continue.
+Do not wait for unrelated slow work merely to preserve coarse waves.
 
-A barrier exists only for a real dependency, shared-contract freeze, canonical-state requirement, or certification boundary.
+A barrier exists only for a real dependency, shared-contract freeze, canonical-state requirement, resource conflict, or certification boundary.
 
 READY is dependency-materialized, not merely path-nonconflicting. For behavior-changing work, required RED evidence is a hard prerequisite.
 
@@ -55,197 +52,197 @@ READY is dependency-materialized, not merely path-nonconflicting. For behavior-c
 
 ## 3. Superpowers Routing
 
-Use Superpowers skills by trigger:
+Use Superpowers by trigger:
 
-- architecture/interface design → `brainstorming`
-- approved design → `writing-plans`
-- isolated implementation → `using-git-worktrees`
-- genuinely independent packets → `dispatching-parallel-agents`
-- focused/coupled plan execution → `subagent-driven-development` when appropriate
-- behavior change → `test-driven-development`
-- unexpected failure → `systematic-debugging`
-- candidate completion → `requesting-code-review`
-- incoming review feedback → `receiving-code-review`
-- completion claim → `verification-before-completion`
-- skill creation/editing → `writing-skills`
+- architecture/interface design → `brainstorming`;
+- approved design → `writing-plans`;
+- isolated implementation → `using-git-worktrees`;
+- genuinely independent work → `dispatching-parallel-agents`;
+- focused/coupled plan execution → `subagent-driven-development` where appropriate;
+- behavior change → `test-driven-development`;
+- unexpected failure → `systematic-debugging`;
+- candidate completion → `requesting-code-review`;
+- incoming review feedback → `receiving-code-review`;
+- completion claim → `verification-before-completion`;
+- skill creation/editing → `writing-skills`.
 
-Do not stack every skill into every prompt.
-
-Do not create Gate-specific skills merely to store project rules.
-
-A reusable `rolling-frontier-orchestration` skill remains only a candidate and should be authored only if baseline pressure tests demonstrate repeated failure without it.
+Do not invoke skills merely because they exist.
 
 ---
 
-## 4. First Multi-Controller Pilot
+## 4. Validated Controller Topology
 
-Pilot 1 is a controlled experiment, not the final topology.
+Pilot 1 is complete.
 
-Preferred first-pilot shape:
+Current orchestration topology:
 
-```text
-immutable PILOT_BASE_SHA
-        │
-   ┌────┴────┐
-   │         │
-Controller A Controller B
-   │         │
-immutable   immutable
-candidate   candidate
-   └────┬────┘
-        │
-portfolio/integration/<run>
-        │
-whole-state verification
-        │
-user promotion gate
-        │
-       main
-```
+`KEEP_2_CONTROLLERS`
 
-Controllers do not write canonical `main` directly.
+The two-controller pilot demonstrated useful controlled parallelism; no three-/four-controller expansion is currently required.
 
-Pilot 1 uses exactly two top-level controllers unless a later approved plan says otherwise.
+Future expansion remains evidence-dependent. Add controllers only when measured accepted-milestone throughput justifies the additional integration/stale-base complexity.
 
-Long-term north star remains measured expansion toward 3–4 controllers and broader authorized cross-Gate reversible work if accepted-milestone throughput justifies the complexity.
+Repository subagent work remains governed by `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`, including Luna Medium child-model policy, isolated worktrees, exclusive candidate-write paths, durable lane memos, compact handoffs, explicit disposition, and bounded certification.
 
 ---
 
-## 5. Pilot-1 Shared Contracts
-
-Cross-controller shared contracts are frozen at exact SHAs for Pilot 1.
-
-If one must change:
-
-- persist a change request;
-- park only the affected dependency cone;
-- continue unrelated work;
-- do not silently advance the shared contract in-run;
-- explicitly rebaseline affected work after approval.
-
-Mutable contract epochs are a later-phase mechanism only if measured evidence justifies them.
-
----
-
-## 6. Concurrency Strategy
+## 5. Concurrency Strategy
 
 Do not equate reasoning-agent concurrency with heavy local execution concurrency.
 
 Characterize separately:
 
-- effective Codex child-thread capacity;
-- aggregate capacity of simultaneous top-level sessions;
+- child-agent capacity;
 - candidate-writer capacity;
 - pytest/heavy local-process contention;
-- FFmpeg contention;
+- FFmpeg/model contention;
 - Git/worktree contention;
 - integration throughput;
-- stale/rework rate.
+- stale/rework rate;
+- host memory/thermal constraints.
 
-Do not increase configured limits from 24 to a larger number merely because the value exists.
+Use the highest safe useful concurrency supported by the dependency graph. Do not manufacture duplicate work to occupy slots.
 
-Possible rollout:
-
-`single-controller canary`
-→ `two-controller pilot`
-→ `measure`
-→ `3-controller expansion if beneficial`
-→ `4-controller expansion if beneficial`
-
-Higher aggregate concurrency is a measured optimization target, not a quota.
+For real model/runtime execution, concurrency must additionally be justified by measured resource evidence rather than reasoning-agent capacity.
 
 ---
 
-## 7. Task Packets
+## 6. Task Packets and Authority
 
-Future execution work should be defined in durable task packets rather than giant conversational prompts.
+Substantial execution work should be defined in durable task packets/plans binding at least:
 
-Packets should bind at least:
-
-- packet ID / Gate / objective / non-objectives;
+- objective and non-objectives;
 - design/plan/authorization state;
-- maturity target;
 - hard/soft dependencies;
-- exact immutable dependency receipts/candidate SHAs at activation;
-- shared-contract bindings;
+- exact immutable dependency receipts/SHAs;
 - exclusive write paths;
-- dependency paths;
 - resource leases;
 - Superpowers routing;
-- RED expectation and command;
-- GREEN/regression commands;
-- review scopes;
-- forbidden side-effect checks;
+- RED/GREEN expectations;
+- review scope;
+- forbidden side effects;
 - evidence paths;
-- immutable handoff format;
-- stop verdicts.
+- terminal dispositions.
 
-Role labels do not determine READY priority. Dependency state, TDD legality, critical-path impact, and blocking status do.
+Authority order remains:
 
----
+`explicit user authorization > governing specification/design > implementation plan > task packet > controller ruling > child implementation choice`
 
-## 8. Portfolio Integration
-
-For Pilot 1, integration is deferred until bounded controller milestones are produced.
-
-Portfolio Integrator responsibilities include:
-
-- verify exact candidate SHAs and receipts;
-- reconcile against current canonical state if base advanced;
-- integrate only dependency-compatible candidates;
-- run whole-state tests/static/security checks;
-- run bounded certification;
-- produce a certified integration candidate;
-- never silently rebase/merge through semantic conflicts.
-
-Continuous live Portfolio Integration remains deferred unless Pilot 1 shows deferred integration itself is the dominant bottleneck.
+Lower layers never widen higher-layer authorization.
 
 ---
 
-## 9. Evidence / Closeout Semantics
+## 7. Integration and Closeout
 
-Future controller/run closeout should distinguish:
+The main/controller agent is the sole integrator for its run.
+
+Candidate-write lane completion is not acceptance. Every lane must be verified and dispositioned as `INTEGRATED`, `REJECTED`, or `PARKED` before cleanup.
+
+Closeout must distinguish:
 
 - `CERTIFIED_CANDIDATE_SHA`;
 - `CLOSEOUT_HEAD_SHA`;
-- `REMOTE_DURABILITY` observation.
+- `REMOTE_DURABILITY`.
 
-A bookkeeping commit cannot truthfully self-attest its own final SHA from inside itself.
+A bookkeeping/documentation commit must not be described as if substantive certification ran on that later SHA.
 
-READY records should likewise bind exact upstream candidate/receipt evidence rather than retroactively describing blocked work as READY.
-
----
-
-## 10. Current Sequencing Amendment
-
-Known Gate-0 residual synthetic-certification blockers will be closed **before** Pilot 1.
-
-Reason: Pilot 1 should measure multi-controller orchestration rather than confound that experiment with known Gate-0 conformance remediation.
-
-Immediate sequence:
-
-`narrow Gate-0 residual closure`
-→ `fresh COMPLETE synthetic certification`
-→ `Pilot-1 activation plan`
-→ `bootstrap/freeze/backup`
-→ `concurrency characterization`
-→ `exact packets + authorization matrix`
-→ `two-controller Pilot 1`
-→ `measured disposition`
-→ `possible 3–4 controller expansion`
-
-For the exact current residual blockers and next planning target, read `01_CURRENT_STATE_AND_HANDOFF.md`.
+Use parallel certification from one frozen integrated SHA where certification is actually reachable. If a hard prerequisite blocks the candidate before certification, do not dispatch ceremonial certifiers solely to produce PASS/FAIL labels.
 
 ---
 
-## 11. Planning History
+## 8. Current Platform Execution Architecture
 
-Detailed orchestration planning history is preserved primarily on:
+The approved execution direction is now native Apple-Silicon macOS.
+
+Governing design:
+
+`design/native-macos-gate0-execution-20260913@09df2c82e860dbe9f6137471fe98b523b43026c8`
+
+Current execution profiles:
+
+```text
+Gate-0 scientific core
+        |
+        +-- macos_native_dev_cpu_v1
+        |      Stage A only; synthetic/non-protected; unsandboxed feasibility
+        |
+        +-- macos_app_sandbox_v1
+        |      Stage B candidate; not yet implemented/executed
+        |
+        +-- linux_bwrap_v1
+               frozen dormant portability backend
+```
+
+The Linux/bwrap line remains preserved historical/portability evidence. It is no longer the active product execution target.
+
+Scientific invariants remain unchanged: source-native PTS/timebase, no VFR `seconds × nominal FPS` frame identity, frozen model/runtime/config identity before scoring, deterministic ranking, provenance, evidence classes, no provider/cloud fallback, and hard separation between semantic candidates and exact edit boundaries.
+
+---
+
+## 9. Latest Stage-A Result
+
+Stage-A implementation evidence:
+
+`implementation/macos-stage-a-20260913@5cf695b47ba03f96984ac955950d57c012b9cef6`
+
+Terminal disposition:
+
+`STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_BLOCKED`
+
+Primary blocker:
+
+`BLOCKED_NATIVE_PYTHON_3119`
+
+The blocker occurred before creation of an accepted Stage-A Python environment/dependency lock, real SigLIP load, harness, clean-process repeat, resource measurement, or certification candidate.
+
+This is a runtime/interpreter-resolution blocker, not a negative scientific Gate-0 result.
+
+Detailed independent reconciliation:
+
+`docs/audits/2026-09-13-post-stage-a-blocked-reconciliation.md`
+
+---
+
+## 10. Current Sequencing
+
+The immediate dependency chain is now:
+
+`Stage-A BLOCKED on interpreter constraint`
+→ `narrow interpreter-resolution design/research spike`
+→ `explicit user approval of interpreter decision`
+→ `bounded Stage-A continuation plan/execution`
+→ `independent Stage-A evidence reconciliation`
+→ `Stage-B App Sandbox planning only if Stage A becomes eligible`
+→ `separate Stage-B authorization/execution`
+→ `later scored/protected Gate-0 activation decision`
+
+The next spike must first decide whether to:
+
+- preserve exact Python 3.11.9 through an attributable non-root user-space distribution; or
+- revise Stage A to a defensible native Python version such as the already-observed uv-managed CPython 3.11.15, with compatibility/provenance evidence.
+
+Do not silently substitute interpreters, use sudo to force the old path, begin Stage B, or access protected media.
+
+Issue #17 remains inactive.
+
+---
+
+## 11. Planning / Decision History
+
+Detailed historical orchestration planning remains preserved primarily on:
 
 `planning/superpowers-orchestration-v2`
 
-Important planning/audit artifacts include the v2 design, independent v3 review, user clarification/consistency pass, and post-Issue-12 terminal reconciliation.
+Native-macOS design/planning lives on:
 
-Do not rewrite or delete rejected alternatives merely because a newer design exists.
+- `design/native-macos-gate0-execution-20260913`;
+- `planning/native-macos-gate0-execution-20260913`.
 
-Current repository-level handoff files summarize the preferred interpretation; detailed historical reasoning remains in planning history.
+Preservation refs:
+
+- `archive/linux-bwrap-pre-macos-pivot-20260913`;
+- `archive/macos-native-pivot-base-20260913`.
+
+Do not rewrite or delete rejected alternatives or historical Linux evidence merely because the active direction changed.
+
+For exact current blockers, authorizations, SHAs, and `NOT_OBSERVED` state, always read `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` first.
