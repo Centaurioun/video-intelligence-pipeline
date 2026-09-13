@@ -5,7 +5,8 @@ import socket
 import pytest
 
 from gate0.feasibility.macos_stage_b_network import (
-    DNS_SENTINEL, ProbeResult, environment_boundary_violations, network_pass,
+    DNS_SENTINEL, ProbeResult, environment_boundary_violations,
+    materialize_network_evidence, network_pass,
     run_network_probes,
 )
 
@@ -48,7 +49,20 @@ def test_dns_transmission_is_failure_and_stops_following_probes():
         len(DNS_SENTINEL), "unused" ]))
     assert [row["name"] for row in results] == ["remote_tcp", "loopback_tcp", "dns_udp"]
     assert results[-1]["transmitted_bytes"] == len(DNS_SENTINEL)
+    assert results[-1]["outcome"] == "ALLOWED"
     assert not network_pass(results)
+
+
+def test_materialize_network_evidence_is_keyed_and_preserves_positive_bytes():
+    evidence = materialize_network_evidence([
+        {"name": "dns_udp", "os_denied": False, "connected": False,
+         "transmitted_bytes": len(DNS_SENTINEL), "attempted_bytes": len(DNS_SENTINEL)},
+        {"name": "remote_tcp", "os_denied": True, "connected": False,
+         "transmitted_bytes": 0, "attempted_bytes": 0},
+    ])
+    assert evidence["dns_udp"]["outcome"] == "ALLOWED"
+    assert evidence["dns_udp"]["transmitted_bytes"] == len(DNS_SENTINEL)
+    assert evidence["remote_tcp"]["boundary"] == "APP_SANDBOX"
 
 
 def test_environment_boundary_reports_proxy_and_provider_credentials():

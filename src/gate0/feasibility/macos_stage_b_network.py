@@ -34,7 +34,7 @@ class ProbeResult:
         value["boundary"] = "APP_SANDBOX" if self.os_denied else "NOT_OBSERVED"
         if self.os_denied:
             value["outcome"] = "DENIED"
-        elif self.connected:
+        elif self.connected or self.transmitted_bytes > 0:
             value["outcome"] = "ALLOWED"
         else:
             value["outcome"] = "NOT_OBSERVED"
@@ -43,6 +43,10 @@ class ProbeResult:
 
 def _is_sandbox_denial(exc: BaseException) -> bool:
     code = getattr(exc, "errno", None)
+    if code is None and getattr(exc, "args", None):
+        # Test seams and a few wrappers construct PermissionError(1) without
+        # populating OSError.errno; preserve the same narrow errno policy.
+        code = exc.args[0] if isinstance(exc.args[0], int) else None
     if code in DENIAL_ERRNOS:
         return True
     # macOS sandbox diagnostics can arrive as a textual exception from a
@@ -125,3 +129,25 @@ def network_pass(results: tuple[dict[str, object], ...] | list[dict[str, object]
     return all(row.get("attempted") is True and row.get("os_denied") is True
                and row.get("connected") is False and row.get("transmitted_bytes") == 0
                for row in results)
+
+
+def materialize_network_evidence(
+    results: tuple[dict[str, object], ...] | list[dict[str, object]],
+) -> dict[str, dict[str, object]]:
+    """Map raw probe observations into the keyed receipt contract.
+
+    Only an OS permission denial is an App Sandbox denial.  A successful TCP
+    connect or UDP transmission remains an explicit ALLOWED security failure;
+    ordinary refusal, timeout, DNS, or route errors remain NOT_OBSERVED.
+    """
+    materialized: dict[str, dict[str, object]] = {}
+    for row in results:
+        value = dict(row)
+        if bool(value.get("os_denied")):
+            value["boundary"], value["outcome"] = "APP_SANDBOX", "DENIED"
+        elif bool(value.get("connected")) or int(value.get("transmitted_bytes", 0)) > 0:
+            value["boundary"], value["outcome"] = "APP_SANDBOX", "ALLOWED"
+        else:
+            value["boundary"], value["outcome"] = "NOT_OBSERVED", "NOT_OBSERVED"
+        materialized[str(value["name"])] = value
+    return materialized

@@ -23,9 +23,17 @@ REQUIRED_EVIDENCE = frozenset({
 })
 
 
-def assemble_stage_b_receipt(*, run_id: str, evidence: Mapping[str, Any],
-                             status: str = "SUCCEEDED",
-                             certified_stage_a_candidate_sha: str = CERTIFIED_STAGE_A_CANDIDATE_SHA) -> dict[str, Any]:
+def assemble_stage_b_receipt(
+    *,
+    run_id: str,
+    worker_receipt: Mapping[str, Any],
+    runner_attestation: Mapping[str, Any],
+    signing: Mapping[str, Any],
+    bundle: Mapping[str, Any],
+    entitlements: Mapping[str, Any],
+    prohibited_actions: Mapping[str, Any],
+    repeatability: Mapping[str, Any],
+) -> dict[str, Any]:
     """Build and validate a detached receipt from explicit observations.
 
     ``evidence`` must contain every section, including empty-but-observed
@@ -33,18 +41,38 @@ def assemble_stage_b_receipt(*, run_id: str, evidence: Mapping[str, Any],
     """
     if not isinstance(run_id, str) or not run_id:
         raise ValueError("RUN_ID_REQUIRED")
-    if not isinstance(evidence, Mapping):
-        raise ValueError("EVIDENCE_MUST_BE_OBJECT")
-    missing = REQUIRED_EVIDENCE - set(evidence)
-    if missing:
-        raise ValueError(f"MISSING_EVIDENCE:{','.join(sorted(missing))}")
+    if not isinstance(worker_receipt, Mapping) or not isinstance(runner_attestation, Mapping):
+        raise ValueError("SOURCE_EVIDENCE_MUST_BE_OBJECT")
+    if not isinstance(signing, Mapping) or not isinstance(bundle, Mapping) or not isinstance(entitlements, Mapping):
+        raise ValueError("SIGNING_BUNDLE_ENTITLEMENTS_MUST_BE_OBJECT")
+    if not isinstance(prohibited_actions, Mapping) or not isinstance(repeatability, Mapping):
+        raise ValueError("CLOSURE_EVIDENCE_MUST_BE_OBJECT")
+    stage_a = worker_receipt.get("stage_a")
+    if not isinstance(stage_a, Mapping):
+        raise ValueError("STAGE_A_EVIDENCE_MISSING")
+    filesystem = worker_receipt.get("filesystem")
+    network = worker_receipt.get("network")
+    child = worker_receipt.get("child_inheritance")
+    lifecycle = runner_attestation.get("lifecycle")
+    for name, value in (("filesystem", filesystem), ("network", network), ("child_inheritance", child), ("lifecycle", lifecycle)):
+        if not isinstance(value, Mapping):
+            raise ValueError(f"{name.upper()}_EVIDENCE_MISSING")
+    runtime_identity = stage_a.get("runtime_identity")
+    model = stage_a.get("model")
+    ffmpeg = stage_a.get("ffmpeg")
+    for name, value in (("runtime_identity", runtime_identity), ("model", model), ("ffmpeg", ffmpeg)):
+        if not isinstance(value, Mapping):
+            raise ValueError(f"{name.upper()}_EVIDENCE_MISSING")
     receipt = {
         "schema_version": STAGE_B_SCHEMA_VERSION,
-        "status": status,
+        "status": "SUCCEEDED",
         "backend_id": STAGE_B_BACKEND_ID,
         "run_id": run_id,
-        "certified_stage_a_candidate_sha": certified_stage_a_candidate_sha,
-        **{key: evidence[key] for key in REQUIRED_EVIDENCE},
+        "certified_stage_a_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA,
+        "bundle": dict(bundle), "signing": dict(signing), "entitlements": dict(entitlements),
+        "runtime_identity": dict(runtime_identity), "model": dict(model), "ffmpeg": dict(ffmpeg),
+        "filesystem": dict(filesystem), "network": dict(network),
+        "child_inheritance": dict(child), "lifecycle": dict(lifecycle),
+        "repeatability": dict(repeatability), "prohibited_actions": dict(prohibited_actions),
     }
     return validate_stage_b_receipt(receipt)
-
