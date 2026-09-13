@@ -13,6 +13,7 @@
 - SigLIP and runtime-profile GREEN commands were not run because no accepted Stage-A interpreter/test runtime existed. Their candidate code remains unintegrated/parked.
 - Platform-neutral `verify-gate0.py` commands were not run because the required historical environment was unavailable for the controller. No replacement environment was treated as baseline.
 - `git diff --check` passed in the completed FFmpeg lane; no model weights, wheelhouse, venv, cache, secrets, or synthetic binaries were tracked.
+- Fresh `scripts/verify-workspace.sh` completed with only the documented/non-applicable implementation-branch failure plus two pre-existing out-of-scope failures (`reference-pack source/map integrity`, `prototype .env.local absent or not ignored`). The verifier's high-confidence tracked-secret scan passed.
 
 ## Disposition
 
