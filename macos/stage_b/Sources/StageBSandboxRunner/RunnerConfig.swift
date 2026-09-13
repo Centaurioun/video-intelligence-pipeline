@@ -15,13 +15,14 @@ public struct RunnerConfig: Codable, Equatable {
     public let runnerAttestation: URL
     public let loopbackPort: Int
     public let proxyPort: Int
+    public let expectedWeightsSHA256: String?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case runID = "run_id", repoRoot = "repo_root", pythonExecutable = "python_executable"
         case modelRoot = "model_root", syntheticRoot = "synthetic_root", syntheticMedia = "synthetic_media"
         case ffmpegPath = "ffmpeg_path", ffprobePath = "ffprobe_path", outputRoot = "output_root"
         case denyRoot = "deny_root", workerReceipt = "worker_receipt", runnerAttestation = "runner_attestation"
-        case loopbackPort = "loopback_port", proxyPort = "proxy_port"
+        case loopbackPort = "loopback_port", proxyPort = "proxy_port", expectedWeightsSHA256 = "expected_weights_sha256"
     }
 
     public init(from decoder: Decoder) throws {
@@ -30,13 +31,17 @@ public struct RunnerConfig: Codable, Equatable {
         let expected = Set(CodingKeys.allCases.map(\.stringValue))
         guard supplied == expected else { throw RunnerConfigError.unknownField }
         runID = try container.decode(String.self, forKey: .runID)
-        repoRoot = try container.decode(URL.self, forKey: .repoRoot); pythonExecutable = try container.decode(URL.self, forKey: .pythonExecutable)
-        modelRoot = try container.decode(URL.self, forKey: .modelRoot); syntheticRoot = try container.decode(URL.self, forKey: .syntheticRoot)
-        syntheticMedia = try container.decode(URL.self, forKey: .syntheticMedia); ffmpegPath = try container.decode(URL.self, forKey: .ffmpegPath)
-        ffprobePath = try container.decode(URL.self, forKey: .ffprobePath); outputRoot = try container.decode(URL.self, forKey: .outputRoot)
-        denyRoot = try container.decode(URL.self, forKey: .denyRoot); workerReceipt = try container.decode(URL.self, forKey: .workerReceipt)
-        runnerAttestation = try container.decode(URL.self, forKey: .runnerAttestation); loopbackPort = try container.decode(Int.self, forKey: .loopbackPort)
+        func decodePath(_ key: CodingKeys) throws -> URL {
+            URL(fileURLWithPath: try container.decode(String.self, forKey: key))
+        }
+        repoRoot = try decodePath(.repoRoot); pythonExecutable = try decodePath(.pythonExecutable)
+        modelRoot = try decodePath(.modelRoot); syntheticRoot = try decodePath(.syntheticRoot)
+        syntheticMedia = try decodePath(.syntheticMedia); ffmpegPath = try decodePath(.ffmpegPath)
+        ffprobePath = try decodePath(.ffprobePath); outputRoot = try decodePath(.outputRoot)
+        denyRoot = try decodePath(.denyRoot); workerReceipt = try decodePath(.workerReceipt)
+        runnerAttestation = try decodePath(.runnerAttestation); loopbackPort = try container.decode(Int.self, forKey: .loopbackPort)
         proxyPort = try container.decode(Int.self, forKey: .proxyPort)
+        expectedWeightsSHA256 = try container.decodeIfPresent(String.self, forKey: .expectedWeightsSHA256)
     }
 
     public init(jsonData: Data, fileManager: FileManager = .default) throws {
@@ -63,7 +68,7 @@ public struct RunnerConfig: Codable, Equatable {
 
     public var sanitizedEnvironment: [String: String] {
         ["PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1", "PYTHONPATH": repoRoot.appendingPathComponent("src").path,
-         "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "TOKENIZERS_PARALLELISM": "false",
+         "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1", "TOKENIZERS_PARALLELISM": "false",
          "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1",
          "XDG_CACHE_HOME": outputRoot.appendingPathComponent("cache").path,
          "HF_HOME": outputRoot.appendingPathComponent("hf-home").path, "TMPDIR": outputRoot.appendingPathComponent("tmp").path,

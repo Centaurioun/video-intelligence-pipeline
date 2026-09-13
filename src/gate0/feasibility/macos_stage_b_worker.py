@@ -134,7 +134,10 @@ def probe_ffprobe(config: Mapping[str, Any]) -> dict[str, Any]:
     ffprobe = Path(config["ffprobe_path"]); media = Path(config["synthetic_media"])
     deny = Path(config["deny_root"])
     allow = subprocess.run([str(ffprobe), "-v", "error", str(media)], capture_output=True, text=True, check=False)
-    sentinel = next(deny.iterdir(), deny / "sentinel") if deny.is_dir() else deny
+    try:
+        sentinel = next(deny.iterdir(), deny / "sentinel") if deny.is_dir() else deny
+    except PermissionError:
+        sentinel = deny
     try:
         denied = subprocess.run([str(ffprobe), "-v", "error", str(sentinel)], capture_output=True, text=True, check=False)
         permission_text = "operation not permitted" in (denied.stderr or "").lower() or "permission denied" in (denied.stderr or "").lower()

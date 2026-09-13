@@ -12,7 +12,9 @@ def exact(path: str, *, writable=False) -> str:
 
 def render(discovery: dict, output_root: str) -> dict:
     roots=discovery.get("roots",{})
-    read=[roots.get(k) for k in ("worktree_src","python","model","synthetic","ffmpeg","ffprobe")]
+    read=[roots.get(k) for k in ("worktree","worktree_src","python","python_runtime","model","synthetic","ffmpeg","ffprobe")]
+    read.extend(discovery.get("tool_dependency_roots", []))
+    read.extend(discovery.get("python_dependency_roots", []))
     read=[exact(x) for x in read if x]
     write=exact(output_root, writable=True)
     return {"com.apple.security.app-sandbox":True,"com.apple.security.temporary-exception.files.absolute-path.read-only":sorted(set(x+"/" for x in read)),"com.apple.security.temporary-exception.files.absolute-path.read-write":[write+"/"]}
