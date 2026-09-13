@@ -5,16 +5,15 @@
 
 ## Result
 
-Primary category: `BLOCKED_SIGNING_PRIVATE_KEY_ACCESS_CONTROL`
+Primary category: `SIGNING_IDENTITY_USABLE`
 
 The exact Apple Development identity is visible and valid under the code-signing
 policy. A signing-capable private-key record is present in the login keychain and
-its application-label/public-key hash matches the target certificate. The keychain
-reports `no-timeout`. Entitlement-free signing failed both in the Codex process and
-in a normal interactive Terminal session with `errSecInternalComponent`, ruling out
-a Codex-only execution-context failure. The smallest next authorized action is a
-user-controlled Keychain Access authorization/access-control review for this key;
-no ACL, partition list, unlock, certificate, or account mutation was performed.
+its application-label/public-key hash matches the target certificate. After the
+user corrected certificate trust state through Xcode, the entitlement-free signing
+probe succeeded in the interactive Terminal session and strict verification passed.
+The identity is therefore usable for local signing. No ACL, partition list, unlock,
+certificate, or account mutation was performed by this diagnostic.
 
 ## Identity and certificate
 
@@ -46,27 +45,26 @@ SHA-256 was:
 
 `4719995cce7d24638b08c1d4fd3d23c11864247dc210dda2b37261a10dd38239`
 
-Both probes used the exact target SHA-1 and `--timestamp=none`:
+The initial probes used the exact target SHA-1 and `--timestamp=none`:
 
 1. Codex process: signing failed with exit code 1 and `errSecInternalComponent`.
-2. Interactive Terminal: signing failed with exit code 1 and the same
-   `errSecInternalComponent`.
+2. Interactive Terminal before the user’s Xcode trust correction: signing failed
+   with exit code 1 and the same `errSecInternalComponent`.
 
-The interactive verification command then reported the binary as valid on disk and
-satisfying its designated requirement, but signing itself did not complete. This
-does not establish a usable stable signing identity.
+The rerun after the trust correction succeeded:
+
+- `codesign_exit=0`
+- `codesign --verify --strict --verbose=4`: exit `0`
+- Authority: `Apple Development: yiseri@gmail.com (67CW4SFWPM)`
+- TeamIdentifier: `VF4LJB772J`
+- Signed Time: `13 Sep 2026 at 16:00:22`
 
 ## Interpretation and next action
 
-The evidence excludes a missing certificate, wrong keychain search list, locked
-keychain, certificate/key mismatch, and Codex-only execution context as the primary
-cause. The remaining primary diagnosis is private-key access control/authorization.
-
-Smallest next user-authorized action: inspect the target private key in Keychain
-Access and authorize `codesign`/the calling tool if macOS presents an access prompt,
-without changing partition lists or broad ACL policy unless a later authorized task
-specifically permits that mutation. Do not provide or record a password in the
-diagnostic.
+The successful rerun establishes `SIGNING_IDENTITY_USABLE`. The earlier
+`errSecInternalComponent` was transient and was resolved by the user’s Xcode trust
+state correction. No further keychain action is authorized or required by this
+diagnostic. Do not provide or record a password in the diagnostic.
 
 ## Repository safety
 
