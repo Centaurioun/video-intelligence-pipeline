@@ -728,3 +728,50 @@ run outcome.
 - **Terminal disposition: `GOAL_BLOCKED_TECHNICAL`** — a required technical
   prerequisite (B3, with B1/B2 recorded) prevents the live attempt, and the
   owner's instruction is to stop rather than widen anything to obtain a run.
+
+---
+
+# B1/B2/B3 ARCHITECTURE REVIEW (design-only)
+
+Direct owner authorization was received for an **architecture/design review only** of three
+newly observed Stage-B blockers. No implementation, live probe, model download, dependency
+install, or entitlement/signing widening was authorized or performed, and `src/`, `scripts/`,
+`schemas/`, `tests/`, `macos/` and runtime configuration were **not modified**.
+
+Frozen review SHA: `bf71a677486c80a4332c1a0d86d399e6efa6fc8b`.
+
+**Reproductions (controller-run, from the frozen source):**
+
+- **B1** — a schema-valid v2 receipt whose embedded `worker_receipt.status = "NEEDS_WORK"`, or
+  whose `immutable_identity_before != immutable_identity_after`, still derives **PASS**. The
+  engine reads `worker_receipt["status"]` zero times. The producer-side guard exists; the
+  authoritative verifier has no matching obligation.
+- **B2** — the worker hardcodes `denied_stage = "NOT_OBSERVED"`
+  (`macos_stage_b_worker.py:466,514`) while S2 requires the declared value to equal the
+  verifier-DERIVED `observed_stage`; a real `RESOLVER_SUPPORT` capture therefore yields
+  `STAGE_FIDELITY_VIOLATION` and **C12 is unreachable from any production worker receipt**.
+  Decisive new evidence: the OS-evidence instrument is host-side only and forbidden from the
+  worker, so the worker *cannot* honestly measure the stage; every v2 fixture already declares
+  `RESOLVER_SUPPORT`; and §16 already treats the field as a stored constant.
+- **B3** — the worker unconditionally calls `run_stage_a(...)` before persisting `worker.json`,
+  so the live Stage-B evidence experiment depends on absent ML/model/media/ffmpeg prerequisites
+  that the verdict engine never reads.
+
+**Classification:** B1 and B3 are **implementation/interface defects**; B2 is a **specification
+ambiguity** requiring a v2 semantic clarification, not a new schema version. **No C²
+reconsideration trigger fires and the C² architecture is not reopened.**
+
+**Deliverable:** `docs/audits/2026-09-13-stage-b-c2-b1-b2-b3-architecture-review.md` — three
+coherent packages, with **PACKAGE 1** recommended: verifier worker-integrity fold-in at the
+existing structural precedence positions; declared pre-attempt stage semantics with a bounded
+producer conformance fix; a Python-only Stage-B network-evidence mode that needs no Swift change
+and no re-sign; and a durable run-config snapshot. Shared-contract ruling:
+`SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` (neither canonical contract names any affected field).
+
+Also recorded in that document, as the same class of defect and newly observed during this
+review: the v2 path does not verify `child_inheritance` at all, and it dropped the v1 filesystem,
+lifecycle and `prohibited_actions` security closure.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` —
+`STAGE_B_C2_B1_B2_B3_ARCHITECTURE_DESIGN_AWAITING_OWNER_APPROVAL`. No implementation plan may be
+written until the owner approves the design.
