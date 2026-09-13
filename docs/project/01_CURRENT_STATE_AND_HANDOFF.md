@@ -3,9 +3,9 @@
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/Codex sessions  
 **Update ownership:** independent post-run reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-13  
-**Canonical anchor before this reconciliation refresh:** `main@4736b2e7ef3fa4646acc4ccfe3f767a0cc823359`  
-**Current planning evidence:** `planning/superpowers-orchestration-v2@283b003daf6c2e27931d4f957791f104026fa105`  
-**Latest reconciliation:** `docs/audits/2026-09-13-gate0-host-model-decision-reconciliation.md`  
+**Canonical anchor before this reconciliation refresh:** `main@106926a602665fe2746b970360fe81ce285378cf`  
+**Current planning evidence:** `planning/superpowers-orchestration-v2@ede27e5134656dce19779520f05f13376e2d8149`  
+**Latest reconciliation:** `docs/audits/2026-09-13-gate0-model-research-reconciliation.md`  
 **Technical authority:** explicit current user authorization and verified canonical repository evidence override this summary.
 
 ---
@@ -34,30 +34,28 @@ The prepared real Gate-0 execution Goal remains:
 
 `INACTIVE`
 
-No real/protected corpus processing, model acquisition/install, provider/cloud execution, or scored Gate-0 diagnostic run is authorized.
+No protected-corpus processing, runtime/package installation, host/VM/container provisioning, model inference/smoke, provider/cloud inference, or scored Gate-0 run is authorized by current state.
 
 ---
 
 ## 2. Pilot-1 Certified Evidence
 
-Certified Pilot-1 continuation evidence remains:
+Certified Pilot-1 evidence remains:
 
 - `PILOT_BASE_SHA = 57fc65311d2cdf96a1f4b78b9a97c52d31a0c752`;
 - `CONTINUATION_BASE_SHA = da0eaa57e453a953bfdc2353288b1f032f875ba6`;
 - `CERTIFIED_CANDIDATE_SHA = a833667d4a541849bd4fad6be027281d21632bd3`;
 - `CLOSEOUT_HEAD_SHA = f7dc1ad45a75f586aa940a8c7736c63664a4a4f6`;
-- remote evidence/bookkeeping head `origin/issue16/pilot1-concurrency-closure@c3e56e8741927798ca3cbf00d18a68f81ba71930`;
-- fresh recertifier A/B/C: PASS.
+- remote evidence head `origin/issue16/pilot1-concurrency-closure@c3e56e8741927798ca3cb2c255caaf854e3bad` is historical Issue #15 bookkeeping; Issue #16 remote durability is recorded separately in its reconciliation evidence;
+- fresh Issue #16 recertifier A/B/C: PASS.
 
-The certified fixture establishes bounded two-controller orchestration evidence only. It is not retrieval-quality, model-feasibility, or real-media evidence.
+The Pilot result is orchestration evidence only. It does not establish retrieval quality, model feasibility, real-media behavior, or archive-scale performance.
 
 ---
 
 ## 3. Real Gate-0 Planning Artifacts
 
-Prepared planning artifacts remain unchanged and inactive:
-
-Plan:
+Prepared execution/readiness plan:
 
 `docs/superpowers/plans/2026-09-13-gate0-real-diagnostic-activation-readiness.md`
 
@@ -77,82 +75,112 @@ Corrected prerequisite audit:
 
 `docs/audits/2026-09-13-gate0-real-diagnostic-prerequisite-preflight-corrected.md`
 
-Audit blob:
+Blob:
 
 `df2a1a4a1026695fea7ec95002025e8969f7e8bb`
 
-Current host/model decision record:
+Host/model decision record:
 
 `docs/decisions/2026-09-13-gate0-host-model-resolution.md`
 
-Decision blob:
+Blob:
 
 `148210abbf962c13383eec4a7928a54a1b9069ff`
 
-Current planning branch:
+Latest public-web model/host research:
 
-`planning/superpowers-orchestration-v2@283b003daf6c2e27931d4f957791f104026fa105`
+`docs/research/gate0/2026-09-13-model-host-research.md`
+
+Research blob:
+
+`5d4fc9847ff1f8ce26ac52551277ba5bc11927d2`
+
+Planning branch:
+
+`planning/superpowers-orchestration-v2@ede27e5134656dce19779520f05f13376e2d8149`
 
 ---
 
-## 4. Corrected Prerequisite State
+## 4. Current Prerequisite State
 
-The historical preflight's implementation-missing conclusion was an authority error and is not current state.
-
-Canonical `main` contains the Gate-0 executable synthetic runtime, including:
-
-- `scripts/gate0-run.sh`;
-- `src/gate0/cli.py`;
-- launcher attestation and Gate-0 stage modules;
-- temporal/extraction logic;
-- schemas, fixtures, tests, and verifier;
-- `docs/gate0/implementation-receipt.md`.
+The former implementation-missing blocker was an authority error and remains removed. Canonical `main` contains the Gate-0 executable synthetic runtime, CLI, launcher attestation, stages, temporal/extraction logic, schemas, fixtures/tests, verifier, and implementation receipt.
 
 Therefore:
 
 - canonical T00–T11 executable synthetic runtime: `READY`;
 - CLI/schema/13-artifact/verifier surface: `READY`;
 - synthetic temporal/extraction logic: `READY`;
-- real execution/model/media/resource evidence: not established by those synthetic results.
-
-Current valid technical blockers are:
+- real host/model/media/resource observations: not established by synthetic evidence.
 
 ### Host / sandbox
 
 `BLOCKED_PREREQUISITE`
 
-The observed planning host is macOS/arm64 and does not provide the frozen literal Gate-0 execution boundary, including `/usr/bin/bwrap`, `/usr/bin/python3.11`, and the required Linux child/network-namespace behavior.
+The observed planning host is macOS/arm64. The frozen real Gate-0 boundary requires an eligible Linux environment exposing literal `/usr/bin/bwrap`, literal `/usr/bin/python3.11` reporting Python 3.11.9, the exact bwrap argv/mount/clearenv/network-deny contract, child sentinel, and decoder/runtime resolution inside the sandbox.
+
+CPU-only Linux x86_64 is currently the preferred first-smoke host class in principle. No host has been provisioned or measured, and performance remains `NOT_OBSERVED`.
 
 ### Semantic model/runtime
 
-`BLOCKED_PREREQUISITE`
+Model-selection uncertainty has been narrowed by authorized public-web research.
 
-Canonical config remains placeholder-bound for the real semantic arm: model identity, weights/processor provenance, representation space/dimension, license, complete runtime, and smoke feasibility are not established.
+Research verdict:
 
-Current overall prerequisite verdict:
+`PREFERRED_CANDIDATE_SIGLIP_BASE_PENDING_ACQUISITION_AUDIT`
+
+Preferred candidate:
+
+`google/siglip-base-patch16-224`
+
+The research record identifies this as the strongest current fit for the frozen single local image-text semantic arm, with Apache-2.0 model declaration, official Transformers loading path, explicit processor artifacts, 224×224 input, a 768-dimensional shared representation configuration, and an 813 MB safetensors artifact in an approximately 1.63 GB repository snapshot.
+
+This is a selection result only. It does **not** establish local availability or executable feasibility.
+
+Still unresolved until acquisition/runtime/smoke evidence exists:
+
+- exact immutable Hugging Face revision;
+- complete acquired file manifest;
+- local SHA-256 digests for all acquired artifacts;
+- weights/code/processor/tokenizer license and notice boundaries;
+- exact Python 3.11.9-compatible dependency lock and wheel hashes;
+- complete local runtime;
+- resource footprint and CPU throughput;
+- literal sandbox/no-egress behavior with the selected runtime;
+- deterministic media-free smoke;
+- retrieval quality.
+
+Current overall prerequisite verdict remains:
 
 `GATE0_REAL_PREFLIGHT_BLOCKED_HOST_AND_MODEL`
 
 ---
 
-## 5. Host/Model Decision
+## 5. Model Research Reconciliation
 
-Current repository evidence does not support choosing a concrete semantic model or provisioning a final host independently.
+Independent reconciliation verified the planning record at:
 
-The host and model prerequisites are coupled because a concrete model determines framework/runtime packages, weight footprint, processor/dimension, CPU-vs-accelerator feasibility, and practical resource requirements, while the frozen Gate-0 protocol independently requires the literal local Linux/bwrap/Python boundary.
+`planning/superpowers-orchestration-v2@ede27e5134656dce19779520f05f13376e2d8149`
 
-The dependency-safe sequence is:
+and research blob:
 
-1. **public-web/model-license research only** for candidate offline local text-to-image embedding models and host/runtime compatibility;
-2. select a model and compatible host class together;
-3. separately authorize model acquisition/download if required;
-4. separately authorize runtime/package installation and lock creation;
-5. separately authorize media-free sandbox/model smoke execution;
-6. only after smoke feasibility is established, collect/freeze protected-corpus, policy, query, split, labeler, and adjudication inputs and consider Issue #17 activation.
+`5d4fc9847ff1f8ce26ac52551277ba5bc11927d2`.
+
+Primary public sources corroborate the material selection facts, including the official Hugging Face Apache-2.0 label, model/processor configuration, 813 MB safetensors artifact, and documented offline-loading controls. These facts support a later acquisition audit; they do not silently upgrade model feasibility.
+
+Detailed reconciliation:
+
+`docs/audits/2026-09-13-gate0-model-research-reconciliation.md`
+
+The dependency-safe sequence is now:
+
+1. **model acquisition only** for the selected SigLIP family/revision, including immutable provenance/license evidence;
+2. separately authorize runtime/package installation and lock creation;
+3. identify/provision or authorize an eligible Linux execution environment informed by the acquired model/runtime envelope;
+4. separately authorize a media-free sandbox/model smoke;
+5. only after smoke feasibility, collect/freeze protected-corpus, policy, query, split, labeler, and adjudication inputs;
+6. consider explicit Issue #17 activation only after every prerequisite is READY.
 
 Do not combine these authorization stages silently.
-
-An already-existing local Linux VM is protocol-compatible in principle only if the guest itself satisfies all literal path, bwrap, Python, mount, clearenv, network-denial, child-sentinel, decoder, and eventual model/runtime requirements. Its performance and capacity remain `NOT_OBSERVED` until measured.
 
 ---
 
@@ -160,23 +188,25 @@ An already-existing local Linux VM is protocol-compatible in principle only if t
 
 Do **not** activate Issue #17.
 
-Do **not** provision a VM/host yet.
+Do **not** install runtime packages.
 
-Do **not** download a model or install runtime packages yet.
+Do **not** provision a host/VM/container.
+
+Do **not** run inference or a smoke.
 
 The smallest useful next authorization is:
 
-> **Research-only authorization:** public-web/model-license and compatibility comparison for offline local text-to-image embedding candidates. No model download, package installation, host/VM/container provisioning, protected-media access, provider/cloud inference, or model execution.
+> **Model acquisition only:** acquire the official `google/siglip-base-patch16-224` repository at one explicitly selected immutable revision and preserve a complete acquisition/provenance/license evidence bundle. This authorization may permit only the network transfer required for those named official model artifacts. It does not authorize runtime installation, host provisioning, inference, protected-media access, provider/cloud inference, or Gate-0 execution.
 
-The research task should identify a defensible shortlist of concrete candidate model/revision/license/runtime combinations and assess each against the frozen Gate-0 host/model acceptance envelope. It should also state which host class can support each candidate without treating performance as observed.
+The acquisition step must freeze the exact revision before transfer, preserve the official source URL and publisher identity, acquire only an explicit allowlist of required model/config/processor/tokenizer/license/notice artifacts, compute local SHA-256 digests, and distinguish acquired model evidence from later runtime dependency evidence.
 
-Only after this research is independently reconciled should the user choose a candidate model/host envelope and decide whether to authorize acquisition, installation, or a media-free smoke.
+If acquisition reveals a license/provenance contradiction, unexpected remote-code dependency, or materially different artifact set, stop before installation and return a blocked disposition.
 
 ---
 
-## 7. User-Dependent Experiment Inputs Deferred Until Host/Model Viability
+## 7. User-Dependent Experiment Inputs Deferred
 
-Still required before any Issue #17 activation:
+Still required before Issue #17 activation:
 
 - owner-approved already-local corpus identity/root;
 - distinct discovery and processing authorization/policy, retention, expiry/revocation, and zero-egress boundary;
@@ -186,30 +216,29 @@ Still required before any Issue #17 activation:
 - eight separate development queries;
 - later source-native probing of authorized media.
 
-These remain required but are intentionally deferred until the host/model path is viable so the project does not create unnecessary protected-data governance state prematurely.
+These remain intentionally deferred until host/model smoke feasibility is established.
 
 ---
 
 ## 8. Current Authorization Boundary
 
-Current state does **not** authorize:
+Current state does **not** itself authorize:
 
 - protected/archive media inspection or processing;
 - corpus-root filesystem discovery;
-- model/weights download;
 - runtime/package/tool installation;
 - host/VM/container provisioning;
-- model inference or media-free smoke execution;
-- provider/cloud inference or external product/runtime egress;
+- model inference or media-free smoke;
+- provider/cloud inference;
 - scored Gate-0 execution;
 - Gate 1–3 execution;
 - editing/render/export;
 - production promotion;
 - destructive cleanup;
 - topology expansion;
-- weakening or reinterpreting the frozen Linux sandbox contract.
+- weakening/reinterpreting the frozen Linux sandbox contract.
 
-A separately authorized public-web research task may use external public sources only for model/license/runtime/compatibility evidence and may persist research findings on the planning branch.
+A separately explicit model-acquisition authorization may permit bounded external transfer only for the selected official SigLIP artifact bundle and acquisition evidence. It must not broaden any other boundary.
 
 Issue #17 remains inactive.
 
@@ -221,7 +250,8 @@ Still `NOT_OBSERVED` or unestablished:
 
 - actual eligible Linux bwrap/Python child-boundary execution;
 - actual network-deny behavior on an eligible host;
-- concrete local semantic-model feasibility;
+- selected model locally installed/executable;
+- dependency closure under Python 3.11.9;
 - media-free model smoke;
 - real decoder/PTS behavior on authorized media;
 - real artifact production/report closure;
@@ -230,7 +260,7 @@ Still `NOT_OBSERVED` or unestablished:
 - archive-scale performance;
 - production behavior.
 
-Do not infer these from synthetic implementation or planning research.
+Do not infer these from public research or synthetic implementation.
 
 ---
 
@@ -249,7 +279,9 @@ A fresh agent should:
 9. read `docs/audits/2026-09-13-gate0-real-diagnostic-prerequisite-preflight-corrected.md`;
 10. read `docs/decisions/2026-09-13-gate0-host-model-resolution.md`;
 11. read `docs/audits/2026-09-13-gate0-host-model-decision-reconciliation.md`;
-12. read the frozen Gate-0 experiment contract and prepared Issue #17 plan/Goal when relevant;
-13. verify mutable/current facts against canonical GitHub state before acting.
+12. read `docs/research/gate0/2026-09-13-model-host-research.md`;
+13. read `docs/audits/2026-09-13-gate0-model-research-reconciliation.md`;
+14. read the frozen Gate-0 experiment contract and prepared Issue #17 plan/Goal when relevant;
+15. verify mutable/current facts against canonical GitHub state before acting.
 
 ChatGPT Project-uploaded files remain bootstrap/orientation copies only.
