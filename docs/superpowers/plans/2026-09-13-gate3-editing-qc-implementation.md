@@ -89,7 +89,17 @@ All paths are **new**; no existing file outside `src/gate3/`, `tests/gate3/`, `s
 
 ### Tests — `tests/gate3/`
 
-`__init__.py`, one `test_*.py` per source module, plus `fixtures/catalog.json` (recipes + oracles; **no binary media**), `fixtures/__init__.py`.
+`__init__.py`, plus `fixtures/catalog.json` (recipes + oracles; **no binary media**) and
+`fixtures/__init__.py`. Test modules are **not** strictly one-per-source-module: they are one per *task*
+boundary. The full set is `test_smoke`, `test_rational`, `test_pts`, `test_temporal_snapping`,
+`test_temporal_precision`, `test_temporal_vfr`, `test_temporal_tail`, `test_temporal_duration`,
+`test_temporal_discontinuity`, `test_ordinal`, `test_timeline`, `test_mapping`, `test_prerevision`,
+`test_refinement_request`, `test_ingress`, `test_relations`, `test_refinement`, `test_evidence`,
+`test_attestation`, `test_editorial`, `test_presentation`, `test_plan`, `test_placement`, `test_qc`,
+`test_lease`, `test_schemas`, `test_fixturegen`, `test_catalog`, `test_contract_compat`,
+`test_container_timing`, `test_verify`, `test_m3_discriminating_vfr`, `test_m3_revision`,
+`test_m3_origin_and_rate`, `test_render_roundtrip`, `test_m3_end_to_end`, `test_receipt`,
+`test_suite_budget` — 39 modules, matching every task's `Files:` line.
 
 ### Schemas — `schemas/gate3/`
 
@@ -98,7 +108,11 @@ All paths are **new**; no existing file outside `src/gate3/`, `tests/gate3/`, `s
 ### Other new files
 
 - `scripts/verify-gate3.py` — thin CLI wrapper over `src/gate3/verify.py` (mirrors the Gate-0 verifier's role; does **not** modify `scripts/verify-gate0.py`).
+- `scripts/make-gate3-receipt.py` — builds the receipt from a **real** verifier run (Task 37).
+- `scripts/run-gate3-suite.sh` — the **authoritative** explicit per-module Gate-3 suite runner (Task 38; R-3).
 - `docs/gate3/implementation-receipt.md` — receipt (mirrors `docs/gate0/implementation-receipt.md`).
+- `docs/gate3/evidence/` — persisted verifier reports, receipt and run manifest for the M3 run.
+- `docs/gate3/run-manifest.json` — the Gate-3 run manifest instance produced by Task 38 (schema A.12).
 
 ## 2. Interface contracts (names/types fixed here; later tasks must match)
 
@@ -138,6 +152,7 @@ class SnapResult:                   # T3
 def resolve_start(table: PtsTable, requested_ticks: int) -> SnapResult
 def resolve_end(table: PtsTable, requested_ticks: int) -> SnapResult
 def duration_ticks(interval: Interval) -> int
+DISCONTINUITY_GAP_MULTIPLE = 4          # T9 gap rule: delta > 4 x measured period (O-3)
 def detect_discontinuity(table: PtsTable, start_ticks: int, end_ticks: int) -> list[tuple[int, int]]
 
 # ingress.py
@@ -188,6 +203,12 @@ class EditPlanRevision:
     ... plan_scope: "REAL" | "SYNTHETIC_FIXTURE"
     @property real_authority_eligible; @property export_eligible
 
+class TimelinePlacement:              # A.7 field names win (O-2)
+    placement_id, plan_id, plan_revision, source_interval_ref, editorial_decision_ref,
+    track, order_index, timeline_start_ticks, timeline_end_ticks, mapping_artifact_ref,
+    timeline_domain, playback_speed="1.0", transition="HARD_CUT", endpoint_semantics="half_open"
+    def to_record(self) -> dict       # exact A.7 shape
+
 # lease.py
 WALL_CLOCK_CEILING_SECONDS = 300
 DISK_CEILING_MIB = 256
@@ -219,34 +240,43 @@ def build_receipt(*, candidate_sha, suite_command, passed, lease_evidence,
 
 ## 3. M2 vs M3 map and dependency order
 
-**M2_SCAFFOLDED** = Tasks 1–29 (declarative/machine-readable contracts, seams, verifier wiring, tests present; no real-byte measurement required). **M3_SYNTHETIC_READY** = Tasks 30–38 (real generated synthetic bytes, discriminating fixtures, round trip, certification receipt) **and** M2 complete.
+**M2_SCAFFOLDED certified candidate** = Tasks 1–29 (declarative/machine-readable contracts, seams, the in-repo generator and catalog, guard tests; no real-byte measurement required). **M3_SYNTHETIC_READY certified candidate** = Tasks 30–38 (real generated synthetic bytes, discriminating fixtures, round trip, independent verification, receipt, budgeted suite) **and** M2 complete. These are **certified-candidate** states only: the authoritative Gate-3 maturity token remains `M1_CONTRACTED` until an explicit owner promotion record exists.
 
 ```
-T1  skeleton ─┬─ T2 rational ─┬─ T3 pts ─┬─ T4 snapping ─┬─ T5 rounding/precision ─┬─ T8 tail
-              │               │          │               │                        ├─ T9 duration
-              │               │          │               │                        ├─ T10 discontinuity
-              │               │          │               │                        ├─ T11 VFR (normative)
-              │               │          │               │                        └─ T12 frame-ordinal/DTS
-              │               │          └─ T13 timeline domain
-              │               └─ T14 mapping core + T10 hop validation
-              ├─ T15 schemas ─┬─ T16 ingress ─┬─ T17 observation group
-              │               │               ├─ T18 pre-revision
-              │               │               ├─ T19 refinement request
-              │               │               └─ T20 match relation
-              │               └─ T21 refinement (C2) ─┬─ T22 binding eligibility
-              │                                      └─ T23 emission/consumption
-              ├─ T24 editorial ─┬─ T25 presentation manifest
-              │                 └─ T26 plan revisions ── T27 placements
-              ├─ T28 qc scope
-              ├─ T29 attestation
-              └─ T30 lease/ceilings
-M3:  T31 generator ─┬─ T32 catalog ─┬─ T33 real-byte CFR ─┬─ T34 discriminating VFR
-                    │               ├─ T35 revision/re-encode
-                    │               └─ T36 origin + rational rate
-                    └─ T37 synthetic round trip ── T38 verifier ── T39 receipt
+Task 1  package skeleton + stdlib unittest harness
+  ├─ Task 2  rational / TimeBase ─┬─ Task 3  PtsTable ─┬─ Task 4   snapping (T3)
+  │                               │                   ├─ Task 6   VFR (T7, normative)
+  │                               │                   ├─ Task 7   tail (T1)
+  │                               │                   ├─ Task 8   duration (T5)
+  │                               │                   ├─ Task 9   discontinuity (T9)
+  │                               │                   ├─ Task 10  ordinal / DTS (T2/T8)
+  │                               │                   └─ Task 11  timeline domain (T11)
+  │                               └─ Task 12  mapping artifacts + T10 hop validation
+  ├─ Task 5   precision (T6)
+  ├─ Task 13  pre-revision ── Task 14  refinement request
+  ├─ Task 15  ingress ─┬─ Task 16  match relation
+  │                    └─ Task 17  refinement (C2) ── Task 18  emission/consumption
+  ├─ Task 19  fixture attestation
+  ├─ Task 20  editorial (L2) ── Task 21  presentation manifest
+  ├─ Task 22  edit-plan revisions (L3) ── Task 23  timeline placements (L4)
+  ├─ Task 24  QC scope
+  ├─ Task 25  lease + ceilings
+  ├─ Task 26  machine-readable schemas (Appendix A)
+  ├─ Task 27  generator ── Task 28  fixture catalog
+  └─ Task 29  contract-compatibility guard            <-- final M2 check
+
+M3
+  Task 31  container timing measurement ─┬─ Task 30  independent verifier  (R-15: 31 BEFORE 30)
+                                         ├─ Task 32  discriminating VFR
+                                         ├─ Task 33  revision / re-encode
+                                         ├─ Task 34  non-zero origin + rational rate
+                                         └─ Task 36  end-to-end chain + verifier attestation
+  Task 35  synthetic render adapter + round trip ── (round trip feeds Task 36)
+  Task 37  implementation receipt + non-claims
+  Task 38  authoritative serial suite runner + budgeted run   <-- final M3 check
 ```
 
-**Tasks 1–29 are M2. Tasks 30–38 are M3.** Task 30 (the independent verifier) is the first M3 task because it only becomes meaningful once real generated bytes exist; it is nonetheless safe to build before them. Every M3 task depends on its M2 prerequisites.
+**Tasks 1–29 are M2. Tasks 30–38 are M3.** Task **31** (container timing measurement) executes **before** Task **30** (ruling R-15), because the independent verifier re-derives from container bytes; Task 30 remains the first M3 *heading*. There is **no Task 39**. Every M3 task depends on its M2 prerequisites, and Tasks 27–28 (generator, catalog) implement M3 **prerequisites** while sitting inside the M2 numbering.
 
 ---
 
@@ -254,7 +284,8 @@ M3:  T31 generator ─┬─ T32 catalog ─┬─ T33 real-byte CFR ─┬─ T
 
 ### Task 1: Package skeleton and unittest harness
 
-**Files:** Create `src/gate3/__init__.py`, `tests/gate3/__init__.py`, `tests/gate3/test_smoke.py`
+**Files:** Create `src/gate3/__init__.py`, `tests/gate3/__init__.py`, `tests/gate3/schema_subset.py`,
+`tests/gate3/test_smoke.py`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -286,6 +317,78 @@ GATE3_PACKAGE_VERSION = "0.1.0"
 
 ```python
 # tests/gate3/__init__.py
+```
+
+```python
+# tests/gate3/schema_subset.py
+"""Narrow stdlib JSON-Schema subset validator. NO third-party dependency.
+
+Supports exactly the keywords the Gate-3 schemas in Appendix A use: ``type`` (including a
+type list), ``required``, ``properties``, ``additionalProperties`` (bool), ``enum``,
+``const``, ``items``, ``minLength``, ``minimum``, and ``allOf`` with ``if``/``then``.
+It exists so Tasks 15 and 26 can prove that REPRESENTATIVE RUNTIME RECORDS conform to the
+normative schemas, instead of only proving the schema files parse.
+"""
+from __future__ import annotations
+
+
+def validate(instance, schema, path="$"):
+    """Return a list of conformance errors (empty list == conforms)."""
+    errors: list[str] = []
+    _validate(instance, schema, path, errors)
+    return errors
+
+
+def _type_ok(value, t: str) -> bool:
+    return {
+        "object": isinstance(value, dict),
+        "array": isinstance(value, list),
+        "string": isinstance(value, str),
+        "integer": isinstance(value, int) and not isinstance(value, bool),
+        "number": isinstance(value, (int, float)) and not isinstance(value, bool),
+        "boolean": isinstance(value, bool),
+        "null": value is None,
+    }[t]
+
+
+def _validate(inst, schema, path: str, errors: list) -> None:
+    if not isinstance(schema, dict):
+        return
+    if "type" in schema:
+        types = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
+        if not any(_type_ok(inst, t) for t in types):
+            errors.append(f"{path}: expected {types}, got {type(inst).__name__}")
+            return
+    if "const" in schema and inst != schema["const"]:
+        errors.append(f"{path}: expected const {schema['const']!r}, got {inst!r}")
+    if "enum" in schema and inst not in schema["enum"]:
+        errors.append(f"{path}: {inst!r} not in enum {schema['enum']}")
+    if isinstance(inst, str) and "minLength" in schema and len(inst) < schema["minLength"]:
+        errors.append(f"{path}: shorter than minLength {schema['minLength']}")
+    if isinstance(inst, int) and not isinstance(inst, bool) and "minimum" in schema \
+            and inst < schema["minimum"]:
+        errors.append(f"{path}: below minimum {schema['minimum']}")
+    for clause in schema.get("allOf", []):
+        if "if" in clause:
+            if not validate(inst, clause["if"], path):      # condition satisfied
+                _validate(inst, clause.get("then", {}), path, errors)
+        else:
+            _validate(inst, clause, path, errors)
+    if isinstance(inst, dict):
+        for key in schema.get("required", []):
+            if key not in inst:
+                errors.append(f"{path}: missing required {key!r}")
+        props = schema.get("properties", {})
+        if schema.get("additionalProperties") is False:
+            for key in inst:
+                if key not in props:
+                    errors.append(f"{path}: additional property {key!r} not admitted")
+        for key, sub in props.items():
+            if key in inst:
+                _validate(inst[key], sub, f"{path}.{key}", errors)
+    if isinstance(inst, list) and "items" in schema:
+        for i, item in enumerate(inst):
+            _validate(item, schema["items"], f"{path}[{i}]", errors)
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
@@ -858,10 +961,14 @@ class TestTail(unittest.TestCase):
         self.t = PtsTable(TimeBase(1, 25), (0, 13, 25, 38))
 
     def test_tail_marker_uncertain_and_not_binding_eligible(self):
-        te = tail_end(self.t, Rational(1, 25))
+        # T1: with no measured end boundary and no recorded uniform regime, the tail's
+        # true end is unobservable -> explicit stream-tail marker, UNCERTAIN, not binding.
+        te = tail_end(self.t)
         self.assertTrue(te.end_is_stream_tail)
         self.assertEqual(te.extent_state, "UNCERTAIN")
         self.assertFalse(te.binding_eligible)
+        self.assertIsNone(te.end_ticks)
+        self.assertIsNone(te.derivation)
 
     def test_measured_extent_from_container_facts_is_derived_not_observed(self):
         te = tail_end(self.t, container_facts={"nb_frames": 4, "duration_ts": 51})
@@ -876,6 +983,21 @@ class TestTail(unittest.TestCase):
     def test_inconsistent_container_facts_are_rejected_not_trusted(self):
         with self.assertRaises(ValueError):
             tail_end(self.t, container_facts={"nb_frames": 99, "duration_ts": 51})
+
+    def test_declared_duration_that_contradicts_the_sequence_cannot_bind(self):
+        # MAT-1: a MISMATCH duration is reported by the measurement and must NOT become a
+        # binding-eligible tail boundary.
+        te = tail_end(self.t, container_facts={"nb_frames": 4, "duration_ts": 51,
+                                               "duration_consistency": "MISMATCH"})
+        self.assertTrue(te.end_is_stream_tail)
+        self.assertEqual(te.extent_state, "UNCERTAIN")
+        self.assertFalse(te.binding_eligible)
+        self.assertIsNone(te.end_ticks)
+
+    def test_recorded_uniform_regime_derivation_is_named(self):
+        te = tail_end(self.t, last_delta_ticks=13, rate_regime="uniform")
+        self.assertTrue(te.binding_eligible)
+        self.assertEqual(te.derivation, "last_pts + uniform_delta")
 
 if __name__ == "__main__":
     unittest.main()
@@ -902,7 +1024,13 @@ def tail_end(table: PtsTable, *, container_facts: dict | None = None,
              last_delta_ticks: int | None = None, rate_regime: str | None = None) -> TailEnd:
     """T1. The tail's true end is unobservable, so a measured end BOUNDARY is required to
     bind -- and it is admissible ONLY when derived from recorded container facts
-    (`duration_ts`/`nb_frames` consistent with the enumerated PTS sequence)."""
+    (`duration_ts`/`nb_frames` CONSISTENT with the enumerated PTS sequence).
+
+    MAT-1: consistency is not optional. When the container's declared duration contradicts
+    the enumerated sequence (`duration_consistency == "MISMATCH"`), the facts are NOT usable
+    as T1 container facts, so the result is an UNCERTAIN, NON-binding tail -- never a
+    binding boundary derived from a duration the sequence contradicts.
+    """
     last = table.ticks[-1]
     measured_extent_ticks = None
     if container_facts is not None:
@@ -912,6 +1040,9 @@ def tail_end(table: PtsTable, *, container_facts: dict | None = None,
             raise ValueError("container facts must include nb_frames and duration_ts")
         if nb != len(table.ticks):
             raise ValueError("nb_frames is inconsistent with the enumerated PTS sequence")
+        consistency = container_facts.get("duration_consistency")
+        if consistency is not None and consistency != "MATCH":
+            return TailEnd(None, True, "UNCERTAIN", False, derivation=None)
         implied = dur - last
         if implied <= 0:
             raise ValueError("duration_ts does not extend beyond the last PTS")
@@ -922,14 +1053,15 @@ def tail_end(table: PtsTable, *, container_facts: dict | None = None,
     if last_delta_ticks is not None:
         if rate_regime != "uniform":
             raise ValueError("last-delta tail extent requires a recorded uniform regime")
-        return TailEnd(last + last_delta_ticks, True, "DERIVED_NOT_OBSERVED", True)
+        return TailEnd(last + last_delta_ticks, True, "DERIVED_NOT_OBSERVED", True,
+                       derivation="last_pts + uniform_delta")
     return TailEnd(None, True, "UNCERTAIN", False)
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_temporal_tail -v`
-Expected: PASS — `OK` (4 tests)
+Expected: PASS — `OK` (6 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -1033,7 +1165,8 @@ git commit -m "feat(gate3): duration semantics (T5)"
 import unittest
 from gate3.rational import TimeBase
 from gate3.pts import PtsTable
-from gate3.temporal import detect_discontinuity, subdivide_on_discontinuity
+from gate3.temporal import (DISCONTINUITY_GAP_MULTIPLE, detect_discontinuity,
+                            subdivide_on_discontinuity)
 
 class TestDiscontinuity(unittest.TestCase):
     def setUp(self):
@@ -1065,6 +1198,34 @@ class TestDiscontinuity(unittest.TestCase):
         self.assertEqual(parts, ((0, 80),))
         self.assertEqual(gaps, [])
 
+    def test_vfr_nonuniformity_alone_is_not_a_T9_discontinuity(self):
+        # O-3: T7 classifies measured timestamp NON-UNIFORMITY; T9 protects against a real
+        # continuity break. The approved discriminating VFR shape varies by 40/40/80/120 ticks
+        # around a 70-tick period, and must NOT be split merely because its deltas vary.
+        vfr = PtsTable(TimeBase(1, 1000), (0, 40, 80, 160, 280))
+        self.assertEqual(detect_discontinuity(vfr, 0, 280), [])
+        parts, gaps = subdivide_on_discontinuity(vfr, 0, 280)
+        self.assertEqual(parts, ((0, 280),))
+        self.assertEqual(gaps, [])
+
+    def test_the_gap_rule_is_an_explicit_multiple_of_the_measured_period(self):
+        # The rule is stated as an implementation mechanic, not "any non-conforming delta".
+        self.assertEqual(DISCONTINUITY_GAP_MULTIPLE, 4)
+        # A long run of uniform deltas plus ONE material jump: the jump is detected. The
+        # interval is half-open, so the sequence continues past the jump.
+        jumpy = PtsTable(TimeBase(1, 1000),
+                         (0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1800, 1900))
+        self.assertEqual(detect_discontinuity(jumpy, 0, 1900), [(900, 1800)])
+        # The same uniform shape with NO jump has no gap at all.
+        uniform = PtsTable(TimeBase(1, 1000), tuple(range(0, 1000, 100)))
+        self.assertEqual(detect_discontinuity(uniform, 0, 900), [])
+
+    def test_gap_detection_does_not_gate_on_the_T7_verdict(self):
+        # A uniform sequence has no gaps even though T7 reports vfr=false; a gapped sequence
+        # is detected even though its overall verdict is vfr=true. The two are independent.
+        cfr = PtsTable(TimeBase(1, 1000), (0, 100, 200, 300, 400))
+        self.assertEqual(detect_discontinuity(cfr, 0, 400), [])
+
 if __name__ == "__main__":
     unittest.main()
 ```
@@ -1077,19 +1238,28 @@ Expected: FAIL — `ImportError: cannot import name 'detect_discontinuity'`
 - [ ] **Step 3: Write minimal implementation** (append to `src/gate3/temporal.py`)
 
 ```python
+#: O-3 implementation mechanic. T7 and T9 are DISTINCT: T7 classifies measured timestamp
+#: non-uniformity, while T9 protects against an actual continuity break. A delta is therefore
+#: a T9 gap only when it is MATERIALLY LARGER than the local measured period -- an explicit
+#: multiple, not merely "non-conforming". Ordinary VFR jitter (including the approved
+#: discriminating fixture, whose deltas vary 40/40/80/120 around a 70-tick period) is NOT a
+#: continuity break, and this detector deliberately does NOT gate on the T7 verdict.
+DISCONTINUITY_GAP_MULTIPLE = 4
+
+
 def detect_discontinuity(table: PtsTable, start_ticks: int, end_ticks: int) -> list[tuple[int, int]]:
-    """T9. A 'gap' is a delta that is non-conforming AND materially larger than the local norm."""
+    """T9. A 'gap' is a delta MATERIALLY LARGER than the local measured period."""
     ticks = [t for t in table.ticks if start_ticks <= t < end_ticks]
     if len(ticks) < 2:
         return []
-    vfr, p, _basis, _dev = classify_vfr(table, None)
-    if p is None or vfr == "false":
-        return []
-    gaps = []
-    for a, b in zip(ticks, ticks[1:]):
-        if not _within_one_tick(Rational(b - a, 1), p) and Rational(b - a, 1) > p:
-            gaps.append((a, b))
-    return gaps
+    _vfr, p, _basis, _dev = classify_vfr(table, None)
+    if p is None or p.numerator <= 0:
+        return []          # no measurable local period -> no continuity break can be claimed
+    # delta > MULTIPLE * p, evaluated with EXACT INTEGER cross-multiplication. `Rational`
+    # deliberately exposes no mixed-type comparison, and float comparison would be a
+    # sub-tick correctness error.
+    return [(a, b) for a, b in zip(ticks, ticks[1:])
+            if (b - a) * p.denominator > DISCONTINUITY_GAP_MULTIPLE * p.numerator]
 
 
 def subdivide_on_discontinuity(table: PtsTable, start_ticks: int, end_ticks: int):
@@ -1110,7 +1280,7 @@ def subdivide_on_discontinuity(table: PtsTable, start_ticks: int, end_ticks: int
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_temporal_discontinuity -v`
-Expected: PASS — `OK` (4 tests)
+Expected: PASS — `OK` (7 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -1638,10 +1808,12 @@ git commit -m "feat(gate3): refinement-request envelope"
 ```python
 # tests/gate3/test_ingress.py
 import unittest
-from gate3.ingress import reject_predicate, validate_candidate, observation_group_key
 
-# The minimum preserved upstream claim (Appendix A.1 required set, minus the two
-# fields Task 15 DERIVES: observation_group_key and binding_eligible).
+from gate3.ingress import (INVOCATION_PROVENANCE_SHAPE, reject_predicate,
+                           validate_candidate, observation_group_key)
+
+# The minimum preserved upstream claim (Appendix A.1 required set, minus the two fields
+# Task 15 DERIVES: observation_group_key and binding_eligible).
 BASE = {
     "assertion_id": "a1", "source_revision_id": "rev1", "interval_id": "iv1",
     "stream_index": 0,
@@ -1655,34 +1827,133 @@ BASE = {
     "input_coverage": ["f0"],
 }
 
+# --- Inline A.1 contract shape (O-1). The authoritative machine-readable A.1 body is
+# --- created by Task 26; Task 26 additionally validates representative outputs of this
+# --- task against that file. Here we assert the same contract without a forward file read.
+A1_REQUIRED = ("assertion_id", "source_revision_id", "interval_id", "stream_index", "time_domain",
+               "origin_description", "start", "end", "endpoint_semantics", "evidence_assertion_refs",
+               "producer_attempt_id", "evidence_class", "producer_kind", "invocation_ref",
+               "precision", "uncertainty", "assertion_status", "refinement_eligibility",
+               "observation_group_key", "binding_eligible")
+A1_ADMITTED_KEYS = set(A1_REQUIRED) | {
+    "time_base_or_rate", "mapping_artifact_ref", "config_digest", "original_claim",
+    "invocation_provenance", "asserts_policy_authorization", "provider_status", "input_coverage"}
+SOURCE_DOMAINS = {"source_pts", "source_frame"}
+MAPPED_DOMAINS = {"proxy_time", "timeline_time", "rendered_output"}
+
+DETERMINISTIC_METHOD = {"method_kind": "deterministic", "tool": "upstream-probe",
+                        "derivation": "pts_endpoints", "config_digest": "cfg-upstream"}
+FROZEN_PROVENANCE = {"method_kind": "deterministic", "tool": "upstream-probe",
+                     "derivation": "pts_endpoints", "config_digest": "cfg-upstream"}
+
+
 class TestIngress(unittest.TestCase):
-    def test_valid_measured_source_pts_with_deterministic_method_is_ADMITTED(self):
-        # A well-formed upstream MEASURED/source_pts claim carries a RECORDED
-        # deterministic method, so it survives the downgrade predicate. It is
-        # admitted as preserved upstream evidence and is still NOT binding-eligible.
+    def assert_a1_admissible(self, rec):
+        """O-1: the normalized record must satisfy the A.1 envelope it will be stored as."""
+        self.assertFalse(set(rec) - A1_ADMITTED_KEYS,
+                         f"A.1 rejects unknown fields: {sorted(set(rec) - A1_ADMITTED_KEYS)}")
+        self.assertTrue(set(A1_REQUIRED) <= set(rec),
+                        f"missing A.1 required: {sorted(set(A1_REQUIRED) - set(rec))}")
+        if rec["time_domain"] in SOURCE_DOMAINS:
+            self.assertIn("time_base_or_rate", rec, "A.1 requires time_base_or_rate here")
+        if rec["time_domain"] in MAPPED_DOMAINS:
+            self.assertIn("mapping_artifact_ref", rec, "A.1 requires mapping_artifact_ref here")
+
+    def test_valid_measured_source_pts_with_recorded_deterministic_provenance_is_ADMITTED(self):
         raw = dict(BASE, evidence_class="MEASURED", time_domain="source_pts",
                    precision="source-pts", refinement_eligibility="ELIGIBLE",
-                   method={"tool": "upstream-probe", "derivation": "pts_endpoints"})
+                   time_base_or_rate={"num": 1, "den": 25}, method=dict(DETERMINISTIC_METHOD))
         self.assertEqual(reject_predicate(raw), [])
         out = validate_candidate(raw)
         self.assertEqual(out["disposition"], "ADMITTED")
-        self.assertEqual(out["record"]["evidence_class"], "MEASURED")
-        self.assertEqual(out["record"]["time_domain"], "source_pts")
-        self.assertFalse(out["record"]["binding_eligible"])
-        self.assertEqual(out["record"]["refinement_eligibility"], "ELIGIBLE")
+        rec = out["record"]
+        self.assertEqual(rec["evidence_class"], "MEASURED")
+        self.assertEqual(rec["time_domain"], "source_pts")
+        self.assertEqual(rec["time_base_or_rate"], {"num": 1, "den": 25})
+        self.assertFalse(rec["binding_eligible"])
+        self.assertEqual(rec["refinement_eligibility"], "ELIGIBLE")
+        self.assert_a1_admissible(rec)
+
+    def test_normalized_record_moves_method_to_invocation_provenance(self):
+        # O-1: A.1 has no top-level `method` under additionalProperties:false. The usable
+        # provenance is NORMALIZED; the raw upstream claim is PRESERVED, not discarded.
+        raw = dict(BASE, evidence_class="MEASURED", time_domain="source_pts",
+                   precision="source-pts", time_base_or_rate={"num": 1, "den": 25},
+                   method=dict(DETERMINISTIC_METHOD))
+        rec = validate_candidate(raw)["record"]
+        self.assertNotIn("method", rec)
+        self.assertEqual(rec["invocation_provenance"], FROZEN_PROVENANCE)
+        self.assertEqual(set(rec["invocation_provenance"]), set(INVOCATION_PROVENANCE_SHAPE))
+        self.assertEqual(rec["original_claim"]["method"], DETERMINISTIC_METHOD)
+        self.assert_a1_admissible(rec)
 
     def test_admitted_record_carries_every_appendix_A1_required_field(self):
         raw = dict(BASE, evidence_class="MEASURED", time_domain="source_pts",
-                   precision="source-pts", method={"tool": "t", "derivation": "d"})
+                   precision="source-pts", time_base_or_rate={"num": 1, "den": 25},
+                   method=dict(DETERMINISTIC_METHOD))
         rec = validate_candidate(raw)["record"]
-        for key in ("assertion_id","source_revision_id","interval_id","stream_index","time_domain",
-                    "origin_description","start","end","endpoint_semantics","evidence_assertion_refs",
-                    "producer_attempt_id","evidence_class","producer_kind","invocation_ref",
-                    "precision","uncertainty","assertion_status","refinement_eligibility",
-                    "observation_group_key","binding_eligible"):
+        for key in A1_REQUIRED:
             self.assertIn(key, rec, f"admitted record missing A.1 required field {key}")
-        # no invented keys: the record adds ONLY the two Gate-3-local derived fields
-        self.assertEqual(set(rec) - set(raw), {"observation_group_key", "binding_eligible"})
+        # the normalization adds exactly these three keys and drops the raw `method`
+        self.assertEqual(set(rec) - set(raw),
+                         {"observation_group_key", "binding_eligible",
+                          "invocation_provenance", "original_claim"})
+        self.assertNotIn("method", rec)
+
+    def test_source_domain_without_time_base_is_downgraded_not_rejected(self):
+        # Empirical evidence is preserved: a repairable omission downgrades the coordinate
+        # to semantic_seconds instead of discarding the claim.
+        raw = dict(BASE, evidence_class="MEASURED", time_domain="source_pts",
+                   precision="source-pts", method=dict(DETERMINISTIC_METHOD))
+        out = validate_candidate(raw)
+        self.assertEqual(out["disposition"], "DOWNGRADED")
+        self.assertIn("SOURCE_DOMAIN_WITHOUT_TIME_BASE", out["downgrades"])
+        self.assertEqual(out["record"]["time_domain"], "semantic_seconds")
+        self.assertEqual(out["record"]["original_claim"]["time_domain"], "source_pts")
+        self.assert_a1_admissible(out["record"])
+
+    def test_source_domain_without_recorded_deterministic_provenance_is_downgraded(self):
+        for bad_method in (None, {"tool": "t"},
+                           {"method_kind": "model_scored", "tool": "t", "derivation": "d"}):
+            raw = dict(BASE, evidence_class="MEASURED", time_domain="source_pts",
+                       precision="source-pts", time_base_or_rate={"num": 1, "den": 25},
+                       method=bad_method)
+            out = validate_candidate(raw)
+            self.assertEqual(out["disposition"], "DOWNGRADED", bad_method)
+            self.assertIn("EXACTNESS_WITHOUT_RECORDED_DETERMINISTIC_PROVENANCE", out["downgrades"])
+            self.assertEqual(out["record"]["time_domain"], "semantic_seconds")
+
+    def test_mapped_domain_without_mapping_artifact_is_downgraded(self):
+        for domain in sorted(MAPPED_DOMAINS):
+            raw = dict(BASE, evidence_class="MATCHED", time_domain=domain,
+                       precision="source-pts")
+            out = validate_candidate(raw)
+            self.assertEqual(out["disposition"], "DOWNGRADED", domain)
+            self.assertIn("MAPPED_DOMAIN_WITHOUT_MAPPING_ARTIFACT", out["downgrades"])
+            self.assert_a1_admissible(out["record"])
+
+    def test_mapped_domain_with_mapping_artifact_is_admitted(self):
+        raw = dict(BASE, evidence_class="MATCHED", time_domain="proxy_time",
+                   precision="source-pts", mapping_artifact_ref="map1")
+        out = validate_candidate(raw)
+        self.assertEqual(out["disposition"], "ADMITTED")
+        self.assertEqual(out["record"]["mapping_artifact_ref"], "map1")
+        self.assert_a1_admissible(out["record"])
+
+    def test_out_of_vocabulary_evidence_class_is_rejected(self):
+        raw = dict(BASE, evidence_class="BOGUS_CLASS")
+        self.assertIn("EVIDENCE_CLASS_OUTSIDE_CANONICAL_SET", reject_predicate(raw))
+        self.assertEqual(validate_candidate(raw)["disposition"], "REJECTED")
+
+    def test_out_of_vocabulary_producer_kind_is_rejected(self):
+        raw = dict(BASE, producer_kind="BOGUS_PRODUCER")
+        self.assertIn("PRODUCER_KIND_OUTSIDE_CANONICAL_SET", reject_predicate(raw))
+        self.assertEqual(validate_candidate(raw)["disposition"], "REJECTED")
+
+    def test_not_observed_is_not_an_evidence_class(self):
+        # NOT_OBSERVED is an availability/status marker, never a class.
+        raw = dict(BASE, evidence_class="NOT_OBSERVED")
+        self.assertIn("NOT_OBSERVED_IS_NOT_A_CLASS", reject_predicate(raw))
 
     def test_zero_length_is_rejected_and_never_also_downgraded(self):
         raw = dict(BASE, start=5, end=5)
@@ -1699,7 +1970,7 @@ class TestIngress(unittest.TestCase):
 
     def test_mis_typed_exactness_is_downgraded_not_rejected(self):
         raw = dict(BASE, evidence_class="MEASURED", time_domain="source_pts",
-                   precision="source-pts", method=None)
+                   precision="source-pts", time_base_or_rate={"num": 1, "den": 25}, method=None)
         out = validate_candidate(raw)
         self.assertEqual(out["disposition"], "DOWNGRADED")
         self.assertEqual(out["record"]["time_domain"], "semantic_seconds")
@@ -1720,9 +1991,7 @@ class TestIngress(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-```
-
-- [ ] **Step 2: Run test to verify it fails**
+```- [ ] **Step 2: Run test to verify it fails**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_ingress -v`
 Expected: FAIL — `ModuleNotFoundError: No module named 'gate3.ingress'`
@@ -1731,22 +2000,71 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'gate3.ingress'`
 
 ```python
 # src/gate3/ingress.py
-"""Evidence-preserving candidate ingress. Reject predicate is evaluated BEFORE any downgrade."""
+"""Evidence-preserving candidate ingress. Reject predicate is evaluated BEFORE any downgrade.
+
+O-1: A.1 is the normative ingress envelope and `additionalProperties: false` means it does
+NOT admit a top-level `method`. Recorded deterministic-method evidence is therefore
+NORMALIZED into the frozen `invocation_provenance` subshape, and the RAW upstream claim is
+preserved verbatim in `original_claim` — nothing upstream is silently discarded.
+
+O-1 also requires runtime conditional validation to AGREE with A.1: a `source_pts` /
+`source_frame` candidate needs `time_base_or_rate`, and a `proxy_time` / `timeline_time` /
+`rendered_output` candidate needs `mapping_artifact_ref`. A candidate missing either is
+DOWNGRADED to `semantic_seconds` (evidence preserved) rather than rejected.
+"""
 from __future__ import annotations
 import hashlib
 
 CANONICAL_DOMAINS = ("semantic_seconds", "technical_window", "matched_offset", "source_pts",
                      "source_frame", "proxy_time", "timeline_time", "rendered_output")
-# Single source of truth: import the vocabulary rather than re-declaring it, so the two
-# cannot drift.
+CANONICAL_EVIDENCE_CLASSES = ("MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED",
+                              "EDITORIAL_INFERENCE")
+CANONICAL_PRODUCER_KINDS = ("human", "deterministic_tool", "model", "comparison_method")
+SOURCE_DOMAINS = ("source_pts", "source_frame")
+MAPPED_DOMAINS = ("proxy_time", "timeline_time", "rendered_output")
+
+#: The ONE frozen normalized provenance subshape (mirrored by A.1's `invocation_provenance`).
+INVOCATION_PROVENANCE_SHAPE = ("method_kind", "tool", "derivation", "config_digest")
+
+# Single source of truth for the precision vocabulary: import it rather than re-declare it,
+# so the schema and the runtime cannot drift.
 from gate3.temporal import PRECISION_TOKENS  # noqa: E402
 
 
 def observation_group_key(producer_kind: str, invocation_ref: str, config_digest: str,
                           input_digests) -> str:
-    """Derived, NOT producer-declared. Binds to the canonical attempt idempotency key (owner decision 6)."""
+    """Derived, NOT producer-declared. Binds to the canonical attempt idempotency key."""
     payload = "|".join([producer_kind, invocation_ref, config_digest, *sorted(input_digests)])
     return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def _recorded_provenance(raw: dict) -> dict | None:
+    """Normalize a recorded upstream `method` into the frozen provenance subshape.
+
+    An undeclared method kind defaults to `model_scored` (the same conservative default used
+    by `gate3.evidence.method_kind_of`), so self-declared determinism is never inferred.
+    """
+    method = raw.get("method")
+    if not isinstance(method, dict):
+        return None
+    provenance = {
+        "method_kind": method.get("method_kind", "model_scored"),
+        "tool": method.get("tool"),
+        "derivation": method.get("derivation"),
+        "config_digest": method.get("config_digest", raw.get("config_digest")),
+    }
+    if raw.get("rank") is not None:
+        provenance["rank"] = raw["rank"]
+    if raw.get("score") is not None:
+        provenance["score"] = raw["score"]
+    return provenance
+
+
+def _is_recorded_deterministic(raw: dict) -> bool:
+    provenance = _recorded_provenance(raw)
+    return bool(provenance
+                and provenance["method_kind"] == "deterministic"
+                and provenance["derivation"])
 
 
 def reject_predicate(raw: dict) -> list[str]:
@@ -1764,14 +2082,17 @@ def reject_predicate(raw: dict) -> list[str]:
         reasons.append("DOMAIN_OUTSIDE_CANONICAL_SET")
     if not raw.get("producer_kind") or not raw.get("invocation_ref"):
         reasons.append("MISSING_PRODUCER_OR_INVOCATION")
+    # Canonical vocabularies are ENFORCED here, not merely preserved (MAT-6).
     if raw.get("evidence_class") == "NOT_OBSERVED":
-        reasons.append("NOT_OBSERVED_IS_NOT_A_CLASS")
+        reasons.append("NOT_OBSERVED_IS_NOT_A_CLASS")   # availability marker, never a class
+    elif raw.get("evidence_class") not in CANONICAL_EVIDENCE_CLASSES:
+        reasons.append("EVIDENCE_CLASS_OUTSIDE_CANONICAL_SET")
+    if raw.get("producer_kind") and raw.get("producer_kind") not in CANONICAL_PRODUCER_KINDS:
+        reasons.append("PRODUCER_KIND_OUTSIDE_CANONICAL_SET")
     if raw.get("provider_status") == "PARTIAL" and not raw.get("input_coverage"):
         reasons.append("COVERAGE_DROPPED_UNDER_PARTIAL")
     if raw.get("asserts_policy_authorization"):
         reasons.append("CANDIDATE_MAY_NOT_ASSERT_POLICY")
-    # Appendix A.1 required claim fields. `uncertainty` is NOT here: an omitted
-    # uncertainty is DOWNGRADED to an explicit unknown, never rejected.
     for field, code in (("interval_id", "MISSING_INTERVAL_ID"),
                         ("assertion_id", "MISSING_ASSERTION_ID"),
                         ("assertion_status", "MISSING_ASSERTION_STATUS"),
@@ -1784,8 +2105,13 @@ def reject_predicate(raw: dict) -> list[str]:
 def _downgrade_predicate(raw: dict) -> list[str]:
     """Applies ONLY to input that survived the reject predicate."""
     out = []
-    if raw.get("time_domain") in ("source_pts", "source_frame") and not raw.get("method"):
-        out.append("EXACTNESS_WITHOUT_DETERMINISTIC_METHOD")
+    if raw.get("time_domain") in SOURCE_DOMAINS:
+        if not _is_recorded_deterministic(raw):
+            out.append("EXACTNESS_WITHOUT_RECORDED_DETERMINISTIC_PROVENANCE")
+        if not raw.get("time_base_or_rate"):
+            out.append("SOURCE_DOMAIN_WITHOUT_TIME_BASE")     # A.1 conditional
+    if raw.get("time_domain") in MAPPED_DOMAINS and not raw.get("mapping_artifact_ref"):
+        out.append("MAPPED_DOMAIN_WITHOUT_MAPPING_ARTIFACT")  # A.1 conditional
     if raw.get("precision") not in PRECISION_TOKENS:
         out.append("UNRECOGNISED_PRECISION")
     if raw.get("rank") is not None or raw.get("score") is not None:
@@ -1801,7 +2127,12 @@ def validate_candidate(raw: dict) -> dict:
         return {"disposition": "REJECTED", "reason_codes": reasons, "downgrades": [], "record": None}
     downgrades = _downgrade_predicate(raw)
     record = dict(raw)
-    # Preserve the upstream claim as-is; derive only the two Gate-3-local fields.
+    # O-1: A.1 admits no top-level `method`; normalize it and preserve the raw claim.
+    provenance = _recorded_provenance(raw)
+    had_method = "method" in record
+    record.pop("method", None)
+    if provenance is not None:
+        record["invocation_provenance"] = provenance
     record.setdefault("uncertainty", "unknown")          # explicit unknown, never 0
     record.setdefault("assertion_status", "ACTIVE")
     record.setdefault("refinement_eligibility", "NOT_ELIGIBLE")
@@ -1810,16 +2141,14 @@ def validate_candidate(raw: dict) -> dict:
         raw["producer_kind"], raw["invocation_ref"], raw.get("config_digest", ""),
         raw.get("input_coverage") or [])
     if "RANK_OR_SCORE_DEMOTED_TO_INVOCATION_PROVENANCE" in downgrades:
-        record["invocation_provenance"] = {"rank": raw.get("rank"), "score": raw.get("score")}
         record.pop("rank", None)
         record.pop("score", None)
     if "OMITTED_UNCERTAINTY_DEFAULTED_TO_UNKNOWN" in downgrades:
         record["uncertainty"] = "unknown"      # explicit unknown, NEVER default 0
+    if downgrades or had_method:
+        # The RAW upstream claim, verbatim — including its original `method`, `rank`, `score`.
+        record["original_claim"] = dict(raw)
     if downgrades:
-        record["original_claim"] = {
-            "time_domain": raw["time_domain"], "precision": raw.get("precision"),
-            "evidence_class": raw.get("evidence_class"),
-        }
         record["time_domain"] = "semantic_seconds"
         record["precision"] = "semantic-window"
         record["assertion_status"] = "UNCERTAIN"
@@ -1827,12 +2156,10 @@ def validate_candidate(raw: dict) -> dict:
         return {"disposition": "DOWNGRADED", "reason_codes": [], "downgrades": downgrades,
                 "record": record}
     return {"disposition": "ADMITTED", "reason_codes": [], "downgrades": [], "record": record}
-```
-
-- [ ] **Step 4: Run test to verify it passes**
+```- [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_ingress -v`
-Expected: PASS — `OK` (7 tests)
+Expected: PASS — `OK` (15 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -2769,21 +3096,21 @@ class TestPlacement(unittest.TestCase):
         return TimelinePlacement(pid, "PLAN_1", 1, source_interval_ref="ref_1",
                                  editorial_decision_ref="d1", track="V1", order_index=order,
                                  timeline_start_ticks=start, timeline_end_ticks=end,
-                                 mapping_artifact_ref="map1", domain=DOMAIN)
+                                 mapping_artifact_ref="map1", timeline_domain=DOMAIN)
 
     def test_placement_requires_a_source_native_refined_interval(self):
         with self.assertRaises(ValueError):
             TimelinePlacement("p1", "PLAN_1", 1, source_interval_ref=None,
                               editorial_decision_ref="d1", track="V1", order_index=1,
                               timeline_start_ticks=0, timeline_end_ticks=100,
-                              mapping_artifact_ref="map1", domain=DOMAIN)
+                              mapping_artifact_ref="map1", timeline_domain=DOMAIN)
 
     def test_placement_requires_a_mapping_artifact(self):
         with self.assertRaises(ValueError):
             TimelinePlacement("p1", "PLAN_1", 1, source_interval_ref="ref_1",
                               editorial_decision_ref="d1", track="V1", order_index=1,
                               timeline_start_ticks=0, timeline_end_ticks=100,
-                              mapping_artifact_ref=None, domain=DOMAIN)
+                              mapping_artifact_ref=None, timeline_domain=DOMAIN)
 
     def test_order_index_must_be_explicit(self):
         with self.assertRaises(ValueError):
@@ -2800,6 +3127,40 @@ class TestPlacement(unittest.TestCase):
         b = self._mk("p2", 100, 200, 2)
         check_no_overlap([a, b])
 
+    def _raw(self, **kw):
+        base = dict(placement_id="p1", plan_id="PLAN_1", plan_revision=1,
+                    source_interval_ref="ref_1", editorial_decision_ref="d1", track="V1",
+                    order_index=1, timeline_start_ticks=0, timeline_end_ticks=100,
+                    mapping_artifact_ref="map1", timeline_domain=DOMAIN)
+        base.update(kw)
+        return TimelinePlacement(**base)
+
+    def test_playback_speed_is_pinned_to_1_0(self):
+        # O-2: A.7 pins playback_speed -> "1.0"; the runtime must express the same scope.
+        with self.assertRaises(ValueError):
+            self._raw(playback_speed="2.0")
+
+    def test_transition_is_pinned_to_hard_cut(self):
+        # O-2: A.7 pins transition -> HARD_CUT; "hard cuts only" is enforced in code, not
+        # only in the schema.
+        with self.assertRaises(ValueError):
+            self._raw(transition="CROSSFADE")
+
+    def test_record_uses_the_A7_field_name_timeline_domain(self):
+        rec = self._mk("p1", 0, 100, 1).to_record()
+        self.assertIn("timeline_domain", rec)
+        self.assertNotIn("domain", rec)        # A.7 wins; no compatibility alias retained
+        self.assertEqual(rec["timeline_domain"],
+                         {"domain_id": "tlA", "time_base": {"num": 1, "den": 1000}})
+        self.assertEqual(rec["playback_speed"], "1.0")
+        self.assertEqual(rec["transition"], "HARD_CUT")
+        self.assertEqual(rec["endpoint_semantics"], "half_open")
+        for key in ("placement_id", "plan_id", "plan_revision", "source_interval_ref",
+                    "editorial_decision_ref", "track", "order_index", "timeline_start_ticks",
+                    "timeline_end_ticks", "mapping_artifact_ref", "timeline_domain",
+                    "playback_speed", "transition"):
+            self.assertIn(key, rec, f"missing A.7 required field {key}")
+
 if __name__ == "__main__":
     unittest.main()
 ```
@@ -2813,10 +3174,22 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'gate3.placement'`
 
 ```python
 # src/gate3/placement.py
-"""L4 timeline placements. Timeline coordinates are NOT source coordinates."""
+"""L4 timeline placements. Timeline coordinates are NOT source coordinates.
+
+O-2: the normative A.7 field name is `timeline_domain` -- A.7 wins. No compatibility alias is
+retained because no implementation has shipped. `playback_speed` and `transition` are
+runtime-enforced to the same initial scope A.7 pins, so the runtime record and the schema
+cannot disagree. `to_record()` emits the exact A.7 shape.
+
+(`TimelineInterval` in Task 11 keeps its own `domain` field: that is the T11 timeline-domain
+interval primitive, not the A.7 placement record.)
+"""
 from __future__ import annotations
 from dataclasses import dataclass
 from gate3.timeline import TimelineDomain
+
+INITIAL_PLAYBACK_SPEED = "1.0"
+INITIAL_TRANSITION = "HARD_CUT"
 
 
 @dataclass(frozen=True)
@@ -2831,9 +3204,10 @@ class TimelinePlacement:
     timeline_start_ticks: int
     timeline_end_ticks: int
     mapping_artifact_ref: str | None
-    domain: TimelineDomain
-    playback_speed: str = "1.0"
-    transition: str = "HARD_CUT"
+    timeline_domain: TimelineDomain
+    playback_speed: str = INITIAL_PLAYBACK_SPEED
+    transition: str = INITIAL_TRANSITION
+    endpoint_semantics: str = "half_open"
 
     def __post_init__(self) -> None:
         if not self.source_interval_ref:
@@ -2846,8 +3220,35 @@ class TimelinePlacement:
             raise ValueError("order_index must be explicitly authored, never inherited")
         if self.timeline_end_ticks <= self.timeline_start_ticks:
             raise ValueError("timeline interval must satisfy start < end")
-        if self.playback_speed != "1.0":
+        if self.playback_speed != INITIAL_PLAYBACK_SPEED:
             raise ValueError("initial scope permits playback speed 1.0 only")
+        if self.transition != INITIAL_TRANSITION:
+            raise ValueError("initial scope permits hard cuts only")
+        if self.endpoint_semantics != "half_open":
+            raise ValueError("timeline intervals are half-open")
+
+    def to_record(self) -> dict:
+        """The persisted Appendix A.7 shape (exact normative field names)."""
+        return {
+            "placement_id": self.placement_id,
+            "plan_id": self.plan_id,
+            "plan_revision": self.plan_revision,
+            "source_interval_ref": self.source_interval_ref,
+            "editorial_decision_ref": self.editorial_decision_ref,
+            "track": self.track,
+            "order_index": self.order_index,
+            "timeline_start_ticks": self.timeline_start_ticks,
+            "timeline_end_ticks": self.timeline_end_ticks,
+            "mapping_artifact_ref": self.mapping_artifact_ref,
+            "timeline_domain": {
+                "domain_id": self.timeline_domain.domain_id,
+                "time_base": {"num": self.timeline_domain.time_base.num,
+                              "den": self.timeline_domain.time_base.den},
+            },
+            "playback_speed": self.playback_speed,
+            "transition": self.transition,
+            "endpoint_semantics": self.endpoint_semantics,
+        }
 
 
 def check_no_overlap(placements) -> None:
@@ -2866,7 +3267,7 @@ def check_no_overlap(placements) -> None:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_placement -v`
-Expected: PASS — `OK` (5 tests)
+Expected: PASS — `OK` (8 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -3629,6 +4030,8 @@ git commit -m "feat(gate3): in-repo ISO-BMFF synthetic container generator (timi
 # MEASURED oracles are verified in Task 31, where the measurement actually exists.
 import unittest, json, pathlib
 
+from gate3.fixturegen import RECIPES      # Task 27 (earlier M2 task) -- backward ref, M2-safe
+
 CATALOG = pathlib.Path("tests/gate3/fixtures/catalog.json")
 
 class TestCatalog(unittest.TestCase):
@@ -3705,7 +4108,7 @@ Write `tests/gate3/fixtures/catalog.json` (pure JSON — no leading comment line
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_catalog -v`
-Expected: PASS — `OK` (3 tests)
+Expected: PASS — `OK` (4 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -3802,7 +4205,8 @@ PYTHONPATH=src python3 -m unittest \
   tests.gate3.test_evidence tests.gate3.test_attestation tests.gate3.test_editorial \
   tests.gate3.test_presentation tests.gate3.test_plan tests.gate3.test_placement \
   tests.gate3.test_qc tests.gate3.test_lease tests.gate3.test_schemas \
-  tests.gate3.test_catalog tests.gate3.test_contract_compat -q
+  tests.gate3.test_fixturegen tests.gate3.test_catalog \
+  tests.gate3.test_contract_compat -q
 ```
 
 (`test_suite_budget` is M3 and is deliberately **excluded** here: it is the task that runs everything else
@@ -4119,7 +4523,8 @@ class TestContainerTiming(unittest.TestCase):
             out = generate_fixture("cfr_4s_shape", d, out_name="t.mp4")
             m = parse_iso_bmff_timing(out["path"])
         te = tail_end(PtsTable(TimeBase(m["media_timescale"], 1), m["pts_ticks"]),
-                      container_facts={"nb_frames": m["nb_frames"], "duration_ts": m["duration_ts"]})
+                      container_facts={"nb_frames": m["nb_frames"], "duration_ts": m["duration_ts"],
+                                       "duration_consistency": m["duration_consistency"]})
         self.assertTrue(te.end_is_stream_tail)
         self.assertEqual(te.extent_state, "DERIVED_NOT_OBSERVED")
         self.assertTrue(te.binding_eligible)
@@ -4230,7 +4635,10 @@ def parse_iso_bmff_timing(path: str) -> dict:
     elst = _find(raw, moov[0], moov[1], (b"trak", b"edts", b"elst"))
     media_time_offset = 0
     if elst is not None:
-        media_time_offset = struct.unpack_from(">i", raw, elst[0] + 8)[0]
+        # elst[0] points at version/flags. Layout: +4 entry_count, +8 segment_duration,
+        # +12 media_time. `media_time` (the edit offset) is at +12 -- reading +8 returns
+        # the segment duration and silently yields 0 for a non-zero origin.
+        media_time_offset = struct.unpack_from(">i", raw, elst[0] + 12)[0]
     derived_duration_ticks = sum(deltas)
     # R-10 / T1: the container DECLARES a duration in mdhd; the stts table IMPLIES one. A
     # disagreement means the enumerated sequence cannot be trusted as the full extent, so it
@@ -4299,7 +4707,7 @@ class TestDiscriminatingVfr(unittest.TestCase):
         self._scratch = scratch_dir("t32_setup")
         d = self._scratch.__enter__()
         self.addCleanup(lambda: self._scratch.__exit__(None, None, None))
-        out = generate_fixture("vfr_nonuniform", tmp.name, out_name="vfr.mp4")
+        out = generate_fixture("vfr_nonuniform", d, out_name="vfr.mp4")
         m = parse_iso_bmff_timing(out["path"])
         self.measured = m
         self.t = PtsTable(TimeBase(m["media_timescale"], 1), m["pts_ticks"])
@@ -4343,7 +4751,7 @@ Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_m3_discriminating_vfr 
 Expected: FAIL — `FileNotFoundError: tests/gate3/test_m3_discriminating_vfr.py`. This is a
 **capability-absence check**, not a fabricated production RED (ruling R-7): the task adds no production
 code, so once Task 27 (generator) and Task 31 (measurement) exist, a GREEN first execution is the correct
-and expected outcome. Record it as green, do not manufacture a failing production assertion. until the fixture's PTS shape is wired as above
+and expected outcome. Record it as green; do not manufacture a failing production assertion.
 
 - [ ] **Step 3: Write minimal implementation**
 
@@ -4971,10 +5379,12 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
     return receipt
 ```
 
-`test_m3_claimable_only_with_verifier_linked_evidence` and
-`test_fabricated_attestation_dict_cannot_make_m3_claimable` already cover the negative matrix in-module
-(each gate — bytes, verifier report, attestation id, entry-point distinctness, agreement, independence,
-discriminating VFR — is removed in turn and the claim must fall). Do not restate them.
+`test_a_caller_supplied_scalar_summary_cannot_make_m3_claimable`,
+`test_a_fabricated_or_partial_attestation_cannot_make_m3_claimable` and
+`test_every_evidence_gate_independently_blocks_the_claim` already cover the negative matrix in-module
+(each gate — bytes, verifier report, subject-bound attestation, entry-point distinctness, agreement,
+independence, discriminating VFR — is removed in turn and the claim must fall, with `m3_blocked_by`
+naming it). Do not restate them.
 
 Also create `docs/gate3/implementation-receipt.md` mirroring the Gate-0 receipt's shape: a "Scope and
 boundary" section, an "Observed checks" table, a "Reproducibility" section with the exact commands, and a
@@ -5280,9 +5690,10 @@ and `check_no_overlap` rejects overlap.
 
 **2. Placeholder scan.** No `TBD`/`TODO`/`FIXME`; every step carries runnable code or an exact command.
 
-**3. Type consistency.** Verified across tasks: `Rational`/`TimeBase` (T2) used unchanged in T3–T12;
-`PtsTable` (T3) used in T4, T6–T9, T17, T32; `Interval` (T8) used in T8/T9; `MappingArtifact` (T12) used in
-T35; `refine` returns `refinement_id` used by T22/T23/T36; `EditPlanRevision.digest` used by
+**3. Type consistency.** Verified across tasks: `Rational`/`TimeBase` (Task 2) used unchanged in
+Tasks 3–12; `PtsTable` (Task 3) used in Tasks 4, 6–10, 17, 30, 31, 32, 36, 37; `Interval` (Task 8) used in
+Tasks 8–9; `MappingArtifact` (Task 12) used in Tasks 35–36; `refine` returns `refinement_id` used by
+Tasks 22, 23, 30, 36, 37; `EditPlanRevision.digest` used by
 `new_revision`; `QCReport.qc_scope` matches `schemas/gate3/qc_report.json`. **Correction applied during
 self-review:** an early draft of Task 9 contained a self-contradictory expected value for `parts`
 (`((0, 620), (620, 700)) if False else ((0, 620),)`). The `if False` artifact is deleted and the expectation
@@ -5344,7 +5755,7 @@ the controller; all were accepted; none was rejected.** Corrections are applied 
 | --- | --- | --- |
 | **M1** | Ingress schema omitted `interval_id`, `time_base_or_rate`, `uncertainty`, `assertion_status`, `refinement_eligibility`; two §6 downgrade rules had no code | Schema extended; `_downgrade_predicate` emits `RANK_OR_SCORE_DEMOTED_TO_INVOCATION_PROVENANCE` and `OMITTED_UNCERTAINTY_DEFAULTED_TO_UNKNOWN` with record effects |
 | **M2** | §3 contradicted itself on the M2/M3 boundary; phantom/missing diagram nodes | Corrected to **Tasks 1–29 = M2, 30–38 = M3** |
-| **M3** | §2's contract contradicted the tasks and omitted most types; `ordinal.py`/`timeline.py` missing from §1 | `SnapResult`, the full `refine(...)` signature and the 4-tuple `classify_vfr` stated; `ordinal.py`, `timeline.py`, `container.py`, `contract_guard.py` added |
+| **M3** | §2's contract contradicted the tasks and omitted most types; `ordinal.py`/`timeline.py` missing from §1 | `SnapResult`, the full `refine(...)` signature and the 4-tuple `classify_vfr` stated; `ordinal.py`, `timeline.py` and `container.py` added. The contract guard lives in Task 29's `tests/gate3/test_contract_compat.py`; **no `src/gate3/contract_guard.py` module exists** |
 | **M4** | T7 required an inconsistent declared rate be **recorded as a deviation**; only a 3-tuple returned | Returns `(vfr, p, basis, deviation)` recording declared/measured periods and governing basis; two tests |
 | **M5** | T1 accepted a trusted `measured_extent_ticks` integer and recorded no derivation | `tail_end` now requires **container facts** (`nb_frames` consistent with the sequence, `duration_ts` past the last PTS) and records `derivation`; inconsistent facts raise |
 | **M6** | The C2 record could not identify what it measured | `refine(...)` requires `source_revision_id`, `source_content_digest`, `stream_index`, all recorded and bound into the digest |
@@ -5352,7 +5763,7 @@ the controller; all were accepted; none was rejected.** Corrections are applied 
 | **M8** | `frozen=True` over list/dict still allowed in-place mutation; `digest` **excluded** `pinned_refinements` | Collections defensively copied; `digest` includes pinned refinement ids |
 | **M9** | Human-decision enforcement was key-presence only — any string satisfied it | A pinned decision must be an `EditorialDecision` with `real_authority_eligible`, so a synthetic principal cannot authorize plan consumption |
 | **M10** | Discontinuity detection was forward-only; `PtsTable` accepted unsorted ticks, making `bisect` silently wrong | `PtsTable` rejects non-decreasing violations at construction; Task 9 asserts parts never span the gap |
-| **M11** | Seven tasks had "No production change" RED steps that could not fail | Two tasks now carry real production deliverables: **31 → `container.py`** (source-native ISO-BMFF timing measurement) and **38 → `scripts/run-gate3-suite.sh`** (the authoritative explicit serial runner, R-3). Tasks **29** (`test_contract_compat.py`), **36** (`test_m3_end_to_end.py`) and **38** remain **guard/budget tasks whose deliverable is a test module** — correctly labelled as such, not claimed as production code. Tasks **32/33/34** are **verification tasks**: their Step 2 states that the RED is a *capability-absence check* (the module does not exist yet) and that a GREEN first execution after Tasks 27/31 is the expected outcome (R-7), instead of claiming a production RED that cannot occur |
+| **M11** | Seven tasks had "No production change" RED steps that could not fail | Two tasks now carry a genuine production deliverable: **Task 31 → `src/gate3/container.py`** (source-native ISO-BMFF timing measurement) and **Task 38 → `scripts/run-gate3-suite.sh`** (the authoritative explicit serial runner, R-3). Tasks **29** (`test_contract_compat.py`) and **36** (`test_m3_end_to_end.py`) are **guard/chain test modules with no production change**, and are labelled as such. **Task 38 is both**: it creates the production runner *and* a test module — its `Files:` line lists both, and there is no contradiction. Tasks **32/33/34** are **verification tasks**: their Step 2 states that the RED is a *capability-absence check* (the module does not exist yet) and that a GREEN first execution after Tasks 27/31 is the expected outcome (R-7), rather than claiming a production RED that cannot occur |
 
 ### 6.3 Non-blocking
 
@@ -5448,7 +5859,15 @@ coordinates require a retained mapping artifact.
     "refinement_eligibility": {"enum":["ELIGIBLE","NOT_ELIGIBLE","BLOCKED"]},
     "observation_group_key": {"type":"string"},
     "binding_eligible": {"const":false},
-    "original_claim": {"type":"object"}, "invocation_provenance": {"type":"object"},
+    "original_claim": {"type":"object"},
+    "invocation_provenance": {"type":"object", "additionalProperties": false,
+      "required":["method_kind","tool","derivation","config_digest"],
+      "properties":{"method_kind":{"enum":["deterministic","model_scored","human_judged"]},
+                    "tool":{"type":["string","null"]},
+                    "derivation":{"type":["string","null"]},
+                    "config_digest":{"type":["string","null"]},
+                    "rank":{"type":["integer","null"]},
+                    "score":{"type":["number","null"]}}},
     "asserts_policy_authorization": {"const":false}
   },
   "allOf": [
@@ -5974,7 +6393,8 @@ structure-tested, the contract guard green, and `git`-verifiable absence of Gate
 canonical-contract drift.
 
 *Final M2 check:* **Task 29** (`tests/gate3/test_contract_compat.py`), run with the explicit per-module
-command in §3. Task 29 is the last M2 task and is the gate that certifies M2 evidence, not Task 26.
+command given in Task 29's own "M2 exit criterion" block. Task 29 is the last M2 task and is the gate that
+certifies M2 evidence, not Task 26.
 
 **M3 certification candidate additionally requires:** Tasks 30–38 green **and** the M3 evidence listed in
 §11 of the owner authorization — real generated container bytes with timing in `stts`/`mdhd`/`elst`,
@@ -6031,7 +6451,7 @@ certification.
 
 **Ruling R-3.** *The M2 exit criterion used a bare `unittest discover -s tests/gate3`.* Basis: Task 38's
 budget test would discover itself while holding its own lease and fail. Ruling: **use the explicit
-per-module command in §3**, which excludes `test_suite_budget`. Cost if wrong: M2 could never certify.
+per-module command given in Task 29's M2 exit criterion**, which excludes `test_suite_budget`. Cost if wrong: M2 could never certify.
 
 **Ruling R-4.** *Task 9's expected `parts` was `((0, 620),)` via an `if False` expression.* Basis: the
 approved spec T9 forbids an interval spanning a detected discontinuity. Ruling: **expect
