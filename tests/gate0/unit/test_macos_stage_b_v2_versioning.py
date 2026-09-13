@@ -70,3 +70,111 @@ def test_prefixed_or_suffixed_version_strings_are_not_accepted_by_dispatch():
     """Dispatch never falls back to the v1 ruleset for an unrecognised version."""
     with pytest.raises(ValueError, match="INVALID_SCHEMA_VERSION"):
         validate_stage_b_receipt({"schema_version": "stage-b-app-sandbox.v1.1"})
+
+
+# ---------------------------------------------------------------------------
+# Validator completeness: the v2 validator must be genuinely complete before any
+# v2 producer exists.  These oracles guard the fail-open holes found in review.
+# ---------------------------------------------------------------------------
+
+def _complete_v2_receipt() -> dict:
+    generic = {"probe_execution_id": "run-1:remote_tcp", "attempted": True,
+               "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
+               "os_permission_denied": True, "errno_observed": 1}
+    probes = {key: dict(generic, probe_execution_id=f"run-1:{key}")
+              for key in ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")}
+    probes["hostname_resolver_shaped"] = {
+        "probe_execution_id": "run-1:hostname_resolver_shaped", "attempted": True,
+        "connected": False, "attempted_bytes": 0, "transmitted_bytes": 0,
+        "os_permission_denied": False, "errno_observed": 8,
+        "semantic_role": "HOSTNAME_RESOLVER_SHAPED_APPLICATION_PATH",
+        "intent_label": "stage-b-synthetic-resolver-probe.invalid",
+        "process_identity": 7001,
+        "attribution_window": {"started_at": "t0", "finished_at": "t1"},
+        "os_evidence_ref": "evidence/hostname.ndjson",
+        "denied_stage": "RESOLVER_SUPPORT",
+        "target_safety_validation_ref": "docs/gate0/target-safety/x.json",
+    }
+    return {
+        "schema_version": STAGE_B_SCHEMA_VERSION_V2, "status": "SUCCEEDED",
+        "backend_id": "macos_app_sandbox_v1", "run_id": "run-1",
+        "certified_stage_a_candidate_sha": "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428",
+        "scope": "SYNTHETIC_ONLY",
+        "worker_receipt": {"schema_version": WORKER_SCHEMA_VERSION_V2},
+        "bundle": {}, "signing": {},
+        "entitlements": {"app_sandbox": True, "network_client": False,
+                         "network_server": False, "inherit": False},
+        "runtime_identity": {}, "model": {}, "ffmpeg": {},
+        "filesystem": {"allow": {}, "deny": {}}, "network": {"probes": probes},
+        "child_inheritance": {}, "lifecycle": {}, "repeatability": {},
+        "prohibited_actions": {},
+    }
+
+
+def test_a_structurally_complete_v2_receipt_is_accepted():
+    assert validate_stage_b_v2_receipt(_complete_v2_receipt())["run_id"] == "run-1"
+
+
+@pytest.mark.parametrize("field", ["probe_execution_id", "attempted", "attempted_bytes",
+                                   "os_permission_denied", "semantic_role", "intent_label",
+                                   "process_identity", "attribution_window", "os_evidence_ref",
+                                   "target_safety_validation_ref"])
+def test_v2_hostname_row_missing_a_required_primitive_is_rejected(field):
+    value = _complete_v2_receipt()
+    del value["network"]["probes"]["hostname_resolver_shaped"][field]
+    with pytest.raises(ValueError, match="MISSING_ROW_FIELD"):
+        validate_stage_b_v2_receipt(value)
+
+
+@pytest.mark.parametrize("field", ["probe_execution_id", "attempted", "attempted_bytes",
+                                   "os_permission_denied"])
+def test_v2_generic_row_missing_a_required_primitive_is_rejected(field):
+    value = _complete_v2_receipt()
+    del value["network"]["probes"]["remote_tcp"][field]
+    with pytest.raises(ValueError, match="MISSING_ROW_FIELD"):
+        validate_stage_b_v2_receipt(value)
+
+
+def test_v2_network_client_true_is_rejected():
+    value = _complete_v2_receipt()
+    value["entitlements"]["network_client"] = True
+    with pytest.raises(ValueError, match="INVALID_ENTITLEMENT:network_client"):
+        validate_stage_b_v2_receipt(value)
+
+
+def test_v2_missing_entitlement_key_is_rejected():
+    value = _complete_v2_receipt()
+    del value["entitlements"]["app_sandbox"]
+    with pytest.raises(ValueError, match="INVALID_ENTITLEMENT:app_sandbox"):
+        validate_stage_b_v2_receipt(value)
+
+
+def test_v2_missing_worker_subreceipt_is_rejected():
+    value = _complete_v2_receipt()
+    del value["worker_receipt"]
+    with pytest.raises(ValueError, match="MISSING_REQUIRED_FIELDS"):
+        validate_stage_b_v2_receipt(value)
+
+
+def test_v2_embedding_a_v1_worker_subreceipt_is_rejected():
+    value = _complete_v2_receipt()
+    value["worker_receipt"] = {"schema_version": WORKER_SCHEMA_VERSION_V1}
+    with pytest.raises(ValueError, match="INVALID_WORKER_SCHEMA_VERSION"):
+        validate_stage_b_v2_receipt(value)
+
+
+@pytest.mark.parametrize("bad_scope", ["LIVE_PROVIDER", None, 1, ""])
+def test_v2_scope_value_must_be_the_declared_enum(bad_scope):
+    value = _complete_v2_receipt()
+    value["scope"] = bad_scope
+    with pytest.raises(ValueError, match="INVALID_SCOPE"):
+        validate_stage_b_v2_receipt(value)
+
+
+@pytest.mark.parametrize("field,payload", [("verdict", "PASS"), ("boundary", "APP_SANDBOX"),
+                                           ("observed_stage", "RESOLVER_SUPPORT")])
+def test_v2_top_level_derived_field_is_rejected(field, payload):
+    value = _complete_v2_receipt()
+    value[field] = payload
+    with pytest.raises(ValueError, match="FORBIDDEN_DERIVED_FIELD:receipt"):
+        validate_stage_b_v2_receipt(value)

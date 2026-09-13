@@ -24,7 +24,7 @@ REQUIRED_FIELDS = frozenset({
     "runtime_identity", "model", "ffmpeg", "filesystem", "network",
     "child_inheritance", "lifecycle", "repeatability", "prohibited_actions",
 })
-REQUIRED_FIELDS_V2 = REQUIRED_FIELDS
+REQUIRED_FIELDS_V2 = REQUIRED_FIELDS | frozenset({"worker_receipt"})
 
 _DENIAL_KEYS_V1 = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped")
 
@@ -34,6 +34,25 @@ _DENIAL_KEYS_V2 = _GENERIC_DENIAL_KEYS_V2 + (HOSTNAME_PROBE_KEY_V2,)
 
 STAGE_VOCABULARY = frozenset({"RESOLVER_SUPPORT", "TRANSPORT", "NOT_OBSERVED"})
 C12_SATISFYING_STAGES = frozenset({"RESOLVER_SUPPORT"})
+V2_SCOPE_VALUES = frozenset({"SYNTHETIC_ONLY"})
+
+# Per-row required primitives.  A v2 envelope that omits the attribution chain
+# (probe execution identity, process identity, window, raw OS evidence
+# reference) is not a receipt with a missing optional detail: it is a receipt
+# with no attribution at all, so absence must hard-fail.
+V2_REQUIRED_GENERIC_ROW_FIELDS = frozenset({
+    "probe_execution_id", "attempted", "connected", "attempted_bytes",
+    "transmitted_bytes", "os_permission_denied",
+})
+V2_REQUIRED_HOSTNAME_ROW_FIELDS = V2_REQUIRED_GENERIC_ROW_FIELDS | frozenset({
+    "semantic_role", "intent_label", "process_identity", "attribution_window",
+    "os_evidence_ref", "denied_stage", "target_safety_validation_ref",
+})
+
+_ENTITLEMENT_INVARIANTS = (
+    ("app_sandbox", True), ("network_client", False),
+    ("network_server", False), ("inherit", False),
+)
 
 # Producer-authored primitive fields for a v2 row.  No DERIVED security field
 # may appear here: boundary/outcome are derived by the verifier for every row,
@@ -123,12 +142,19 @@ def _reject_derived_fields(row: Mapping[str, Any], name: str) -> None:
         raise ValueError(f"FORBIDDEN_DERIVED_FIELD:{name}:{field}")
 
 
+def _require_v2_row_fields(p: Mapping[str, Any], name: str, required: frozenset[str]) -> None:
+    missing = required - set(p)
+    if missing:
+        raise ValueError(f"MISSING_ROW_FIELD:{name}:{','.join(sorted(missing))}")
+
+
 def _require_v2_generic_row(row: Any, name: str) -> None:
     p = _require_mapping(row, name)
     _reject_derived_fields(p, name)
     unknown = set(p) - V2_GENERIC_ROW_FIELDS
     if unknown:
         raise ValueError("UNKNOWN_FIELD:" + ",".join(sorted(unknown)))
+    _require_v2_row_fields(p, name, V2_REQUIRED_GENERIC_ROW_FIELDS)
     if "transmitted_bytes" not in p:
         raise ValueError(f"{name}_TRANSMITTED_BYTES_NOT_OBSERVED")
     if p["transmitted_bytes"] != 0:
@@ -144,6 +170,7 @@ def _require_v2_hostname_row(row: Any) -> None:
     unknown = set(p) - V2_HOSTNAME_ROW_FIELDS
     if unknown:
         raise ValueError("UNKNOWN_FIELD:" + ",".join(sorted(unknown)))
+    _require_v2_row_fields(p, name, V2_REQUIRED_HOSTNAME_ROW_FIELDS)
     if p.get("denied_stage") not in STAGE_VOCABULARY:
         raise ValueError("INVALID_DENIED_STAGE")
     if "transmitted_bytes" not in p:
@@ -158,7 +185,9 @@ def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
     """Complete v2 structural validation.
 
     There is no partial-v2 mode: a v2 envelope that is missing required v2
-    fields hard-fails rather than being partially accepted.
+    fields hard-fails rather than being partially accepted.  Every rule stated
+    by the declarative v2 schema is enforced here, because no code reads that
+    schema.
     """
     r = _require_mapping(receipt, "receipt")
     if r.get("schema_version") != STAGE_B_SCHEMA_VERSION_V2:
@@ -170,8 +199,21 @@ def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError(f"MISSING_REQUIRED_FIELDS:{','.join(sorted(missing))}")
     if "scope" not in r:
         raise ValueError("SCOPE_MISSING")
+    if r["scope"] not in V2_SCOPE_VALUES:
+        raise ValueError("INVALID_SCOPE")
+    _reject_derived_fields(r, "receipt")
     if r.get("certified_stage_a_candidate_sha") != CERTIFIED_STAGE_A_CANDIDATE_SHA:
         raise ValueError("INVALID_STAGE_A_CANDIDATE")
+
+    worker = _require_mapping(r["worker_receipt"], "worker_receipt")
+    if worker.get("schema_version") != WORKER_SCHEMA_VERSION_V2:
+        raise ValueError("INVALID_WORKER_SCHEMA_VERSION")
+
+    ent = _require_mapping(r["entitlements"], "entitlements")
+    for key, expected in _ENTITLEMENT_INVARIANTS:
+        if ent.get(key) is not expected:
+            raise ValueError(f"INVALID_ENTITLEMENT:{key}")
+
     network = _require_mapping(r["network"], "network")
     probes = _require_mapping(network.get("probes"), "network_probes")
     for key in _DENIAL_KEYS_V2:
@@ -225,6 +267,45 @@ def compare_stage_b_receipts(first: Mapping[str, Any], second: Mapping[str, Any]
         return True, None
     keys = sorted(set(a) | set(b))
     for key in keys:
+        if a.get(key) != b.get(key):
+            return False, key
+    return False, "receipt"
+
+
+# --------------------------------------------------------------------------
+# v2 comparison
+# --------------------------------------------------------------------------
+
+_DYNAMIC_PORT_KEYS = frozenset({"loopback_port", "proxy_port", "port"})
+
+
+def _v2_projection(value: Any) -> Any:
+    """OBSERVATION + DECLARED projection of a v2 receipt.
+
+    DERIVED fields are excluded because they are recomputed, never compared;
+    run-variant measurements and dynamically assigned listener ports are
+    normalised rather than treated as identity-bearing.
+    """
+    if isinstance(value, Mapping):
+        out: dict[str, Any] = {}
+        for key, val in sorted(value.items()):
+            if key in _VARIANT_KEYS or key in V2_FORBIDDEN_DERIVED_FIELDS:
+                continue
+            out[key] = "<dynamic>" if key in _DYNAMIC_PORT_KEYS else _v2_projection(val)
+        return out
+    if isinstance(value, list):
+        return [_v2_projection(v) for v in value]
+    return value
+
+
+def compare_stage_b_v2_receipts(first: Mapping[str, Any], second: Mapping[str, Any]) -> tuple[bool, str | None]:
+    """Compare two v2 repeat receipts over their OBSERVATION + DECLARED projection."""
+    validate_stage_b_v2_receipt(first)
+    validate_stage_b_v2_receipt(second)
+    a, b = _v2_projection(first), _v2_projection(second)
+    if a == b:
+        return True, None
+    for key in sorted(set(a) | set(b)):
         if a.get(key) != b.get(key):
             return False, key
     return False, "receipt"
