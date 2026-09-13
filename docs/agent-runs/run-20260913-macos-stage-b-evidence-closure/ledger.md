@@ -77,8 +77,8 @@ Every child must use verified effective `gpt-5.6-luna` with reasoning `medium`, 
 `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK`
 
 `CERTIFIED_CANDIDATE_SHA = NOT_ISSUED`
-`CLOSEOUT_HEAD_SHA = 7cd8c16b5854bee447c75379e3bb9375aeeb4d38`
-`REMOTE_BRANCH_SHA = 7cd8c16b5854bee447c75379e3bb9375aeeb4d38`
+`CLOSEOUT_HEAD_SHA = 74b88a5063faf2d4f07bc6e35fa947ae5bc0dbb5`
+`REMOTE_BRANCH_SHA = 74b88a5063faf2d4f07bc6e35fa947ae5bc0dbb5`
 `REMOTE_DURABILITY = PASS`
 
 ## Terminal disposition
