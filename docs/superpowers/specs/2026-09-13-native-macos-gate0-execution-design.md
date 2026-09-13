@@ -51,17 +51,20 @@ Linux-specific mechanisms are not themselves scientific invariants.
 
 ## 4. Target architecture
 
-The target architecture is one scientific Gate-0 core with platform-specific execution backends.
+The target architecture is one scientific Gate-0 core with platform-specific execution profiles/backends.
 
 ```text
                      Gate-0 Scientific Core
                               |
                     Execution Boundary API
-                      /                 \
-                     /                   \
-       macos_native / macos_app_sandbox   linux_bwrap_v1
-             PRIMARY CURRENT PATH          FROZEN DORMANT
+                    /          |          \
+                   /           |           \
+     macos_native_dev   macos_app_sandbox_v1   linux_bwrap_v1
+       STAGE-A ONLY       SCORED CANDIDATE       FROZEN DORMANT
+   synthetic/non-protected   after Stage B       portability
 ```
+
+`macos_native_dev` is a temporary feasibility profile, not a scored/protected Gate-0 authority. The intended current-product backend after successful Stage-B validation is `macos_app_sandbox_v1`. `linux_bwrap_v1` remains frozen dormant portability work.
 
 The exact implementation shape of the execution-boundary API is deferred to the implementation plan, but the design must separate:
 
