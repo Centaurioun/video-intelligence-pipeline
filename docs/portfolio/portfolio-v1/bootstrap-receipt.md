@@ -35,7 +35,7 @@ Four linked worktrees were created with `git worktree add` and locked with reaso
 
 | Gate | Path | Branch | Base | Final HEAD |
 |---|---|---|---|---|
-| 0 | `/Users/yusuf/Repos/video-intelligence-pipeline-gate0` | `controller/gate0/portfolio-v1` | `865c55c30147eb5320a80b70344f6201f98332f8` | `86b317096ee57c394919d5db4023a689f0d3a7fe` |
+| 0 | `/Users/yusuf/Repos/video-intelligence-pipeline-gate0` | `controller/gate0/portfolio-v1` | `865c55c30147eb5320a80b70344f6201f98332f8` | `e01fee92b7cdaf573f95c722908c505e5d5a0f07` |
 | 1 | `/Users/yusuf/Repos/video-intelligence-pipeline-gate1` | `controller/gate1/portfolio-v1` | `2d9981c1de62b77df6b095aadbc72439a86356a3` | `7ceb68e792e549f8aa46889350a64d927278e3f4` |
 | 2 | `/Users/yusuf/Repos/video-intelligence-pipeline-gate2` | `controller/gate2/portfolio-v1` | `2d9981c1de62b77df6b095aadbc72439a86356a3` | `bb4a6112a67008fa9ba9a0b042d876246db2efd6` |
 | 3 | `/Users/yusuf/Repos/video-intelligence-pipeline-gate3` | `controller/gate3/portfolio-v1` | `2d9981c1de62b77df6b095aadbc72439a86356a3` | `7c56208dd633ea012242cb78f0a6918fe51126b7` |
