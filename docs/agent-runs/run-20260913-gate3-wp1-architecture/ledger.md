@@ -58,7 +58,7 @@ binds those two portfolio documents to canonical `origin/main` paths. They were 
 | 1 | Correct active worktree | `VERIFIED` | `/Users/yusuf/Repos/video-intelligence-pipeline-gate3` |
 | 2 | Correct controller branch | `VERIFIED` | `controller/gate3/portfolio-v1` |
 | 3 | Current `origin/main` + controller heads | `VERIFIED` | `git fetch --prune origin`; SHAs above |
-| 4 | No concurrent writer controller | `VERIFIED_BY_OBSERVABLE_SIGNALS` | no `index.lock`/ref lock anywhere in common git dir; `HEAD` == origin tracking ref; tracked tree clean (only pre-existing untracked `.agents/`). Codex desktop processes are running but hold no lock and no branch divergence. |
+| 4 | No concurrent writer controller | `NO_CONCURRENT_WRITER_DETECTED` — **a detection, not a proof** | Observed at the preflight instant: no `index.lock`/ref lock anywhere in the common git dir; `HEAD` == origin tracking ref; tracked tree clean (only pre-existing untracked `.agents/`). An instantaneous lock check **cannot** establish the absence of a concurrent writer, so this is recorded as a detection at a named instant rather than a verified property. Codex desktop processes were running but held no lock and had produced no branch divergence. Every SHA movement observed later in this run was **this run's own commits**, not a competing writer. |
 | 5 | Durable Goal capability | `VERIFIED` | `goal-b7f7df7f-427f-4cc8-a781-4648e994021f` created, `activation: armed` |
 | 6 | Goal-round continuation | `AVAILABLE` (not required this run) | composition exposes `max_goal_rounds`; run deliberately stops at architecture review |
 | 7 | Subagent delegation backend | `VERIFIED` | `subagent` tool; 6 separate-context read-only children dispatched |
@@ -274,8 +274,12 @@ render pipeline, an implementation plan, or any protected-media artifact. No mat
 ## 9. Self-review and independent-critique record
 
 The brainstorming skill's checklist requires a **spec self-review** (item 7) and the Gate-3 objective
-requires **independent critique**. Both were completed after the first push; neither was skipped in the
-final state.
+requires **independent critique**. The self-review (§9.1) was performed and committed. The independent
+critique (§9.2) **returned after that commit** and found blocking defects; its findings were remediated in
+a subsequent commit. **Correction:** an earlier revision of this section claimed "both were completed …
+neither was skipped in the final state" while §9.2 was still an unfilled placeholder. That was a **false
+process-completion claim in a committed artifact**, independently caught by the critic (defect B3) and
+fixed here. The lesson is recorded rather than hidden.
 
 ### 9.1 Spec self-review (controller-performed)
 
@@ -293,15 +297,80 @@ Passed clean: no `TBD`/`TODO`/`FIXME`/placeholder text; scope check confirms the
 benchmarking) are named only to be deferred; ambiguity check confirms both dominant forks (temporal-primitive
 ownership; the M3 substrate fork) are logged as unresolved rather than silently resolved.
 
-### 9.2 Independent adversarial critique
+### 9.2 Independent adversarial critique — RESULT
 
-A **fresh-context** child was dispatched to attack the proposal adversarially — explicitly instructed to
-find false claims, internal contradictions, residual leakage paths, evidence-class leakage, scope leaks,
-maturity over-claims, readiness-test divergence points, and missing decisions, and to argue the strongest
-case *against* the recommendation. It was given the mandate's prohibitions and told to verify the
-proposal's characterizations of canonical authority against the files themselves rather than trusting them.
+A **fresh-context** child was dispatched to attack the proposal adversarially (find false claims, internal
+contradictions, residual leakage paths, evidence-class leakage, scope leaks, maturity over-claims, readiness
+divergence points, missing decisions; and to argue the strongest case *against* the recommendation). It was
+told to verify the proposal's characterizations of canonical authority against the files rather than trust
+them.
 
-*Result and integration: recorded below when the lane returned.*
+**Verdict returned: `NOT SAFE to present for approval as-is` — 5–6 blocking defects.**
+
+Critic's binding warning: the branch advanced during its review (`f571e53` → `d538149`), so **its findings
+cover `f571e53`**. It also checked the `d538149` diff. This is why every artifact reference in this run must
+name a SHA.
+
+| # | Critic defect | Controller adjudication | Action |
+| --- | --- | --- | --- |
+| B1 | The producer→evidence-class **admissibility matrix** is presented as canonical-derived, but `CANONICAL_CONTRACTS.md` §2 (L50–56) contains only the producer enum and a class *meaning* table with **no producer↔class binding** | **ACCEPTED.** Independently re-read §2: the binding is absent. The matrix is a proposal | §7.1 relabelled `PROPOSED_DESIGN`; added to the decision queue |
+| B2 | "No shared-contract change is required" is **false**: §4.2 itself admits "the §4 envelope has no DTS slot", and the design needs facts not in §4's enumerated slots | **ACCEPTED (with precision).** §4 needs no field *renamed or removed*, and DTS/origin facts are reachable via the canonical mapping-artifact and `origin_description` slots — but "no change required" overstated it | §2.1 restated; §3 `qc_scope` and additional profile fields escalated as a possible epoch question |
+| B3 | Ledger §9 claimed both process steps were complete while §9.2 was a **placeholder** | **ACCEPTED — controller's own error.** A false completion claim in a committed artifact | Fixed in this section; the correction is disclosed rather than hidden |
+| B4 | The "no concurrent writer controller" verification used an instantaneous lock check, which cannot establish absence of a concurrent writer; the critic called it "falsified" by the mid-review commit | **METHOD ACCEPTED, "falsified" REJECTED.** The mid-review commit was **this run's own** `d538149`, not a competing writer. The *method* was indeed unsound | §2 item 4 restated as "not detected", explicitly not provable; SHA movement attributed to this run |
+| B5 | `MATCHED` has no determinism/derivation requirement, so a **model similarity** score can emit `MATCHED` and feed a `PASS` projection; the proposal dropped lane F's "deterministic MATCHED only" qualifier | **ACCEPTED.** §2's own wording ("comparison/**similarity** relation") confirms the hole | §9.3 M3 criterion now carries the determinism qualifier; non-deterministic `MATCHED` barred from every `PASS` projection |
+| B6 | The binding type is never pinned: a `proxy_time`/`timeline_time`/`rendered_output` `MEASURED` interval could satisfy "refined" and bind a plan, collapsing the measured-PTS/frame link | **ACCEPTED — load-bearing.** Lane C trap 5 ("only `source_pts`/`source_frame` may bind") had been dropped in synthesis | §5.1 now restricts binding domains explicitly |
+
+**Non-blocking defects accepted:** "11 conflicts" overstated (the source says ≥5 *hard* conflicts, with C10 a
+gap and C11 illustrative); "seventeen ways this could lie" unsupported by the actual list; "M1 verified, not
+assumed" imprecise (only the *token* was verified — its *thinness* is a separate finding); §8's
+"`round(t × r_frame_rate)` yields frame 30" presented an unmeasured assumption as a computed result;
+memo provenance is **controller transcription** of child reports, not the children's own committed
+artifacts; the design doc was written to `docs/gates/gate3/` rather than the brainstorming-conventional
+`docs/superpowers/specs/`.
+
+**Critic claims rejected or narrowed (controller disagrees):**
+- "no concurrent writer" being *falsified* — the movement was this run's own commits (B4).
+- §8's parameter-level fixture recipes and §15's future-path list being scope leaks: both were **explicitly
+  requested by the G3-WP1 mandate** ("generation recipe at the parameter level… parameters, not necessarily
+  a final command"; "the exact files that a later approved design/spec would create or modify"). A
+  clarifying note was added that they are design input, **not** an execution plan.
+- The critic found **no** leak authorizing protected media, provider inference, model download,
+  canonical-main writes, or promotion — confirming the run stayed in scope.
+
+**Critic findings that materially strengthen the review:** the case *against* Option 1 (that it conflates
+measurement with rendering, and that a pure in-repo generator could satisfy the `MEASURED` requirement with
+no FFmpeg and no §21 tension) is sound and is now recorded in the proposal; and the missing decision items
+(refined-domain restriction, `MATCHED` determinism, attestation representation, decider blindness to
+rank/score, `origin_description` scope, grandfathering, retention/tombstone, lease ceiling) were added to the
+decision queue.
+
+**Provenance limitation (disclosed):** the six lane memos are **controller-authored transcriptions** of
+child reports, not verbatim child artifacts; raw child transcripts are not preserved. AGENTS.md #24's
+preference for child-committed lane artifacts was not met because the read-only lanes could not write.
+A verifier should treat the memos as a faithful-but-second-hand record.
+
+### 9.3 Process-compliance record (deviations disclosed)
+
+The independent reviewer audited this run against the Superpowers brainstorming checklist and the
+repository protocols. Findings are recorded rather than smoothed:
+
+| Requirement | Status | Note |
+| --- | --- | --- |
+| Brainstorming item 1 (explore context) | **MET** | thorough and verifiable |
+| Brainstorming item 3 (clarifying questions, one at a time, before writing the doc) | **DEVIATED** | No recorded human Q&A preceded the document; instead **33 unresolved decisions were written into the artifact**. The G3-WP1 mandate directed "present the recommended design and alternatives, and stop", so the interactive Q&A was replaced by the written decision queue and the human review gate. Disclosed as a deviation, not defended as compliance. |
+| Brainstorming items 4–5 (2–3 approaches; present design) | **MET** | §10 presents three options with trade-offs; §11 was corrected after review to lead with the right axis |
+| Brainstorming item 6 (write design doc to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`) | **DEVIATED** | Written to `docs/gates/gate3/G3_WP1_ARCHITECTURE_PROPOSAL.md`. **Rationale:** the document is explicitly `PROPOSED — NOT APPROVED`, and `docs/superpowers/specs/` holds *approved* specs (e.g. the executor amendment, "USER-APPROVED"). Placing an unapproved artifact there would imply an approval state it does not have. No user preference was on record; this is a flagged deviation, and the owner may direct relocation. |
+| Brainstorming item 7 (spec self-review) | **MET** | SR-1…SR-4, see §9.1 |
+| Brainstorming item 8 (user reviews the written spec) | **PENDING** | correctly gated by `GOAL_NEEDS_ARCHITECTURE_REVIEW` |
+| Brainstorming item 9 (transition to `writing-plans`) | **CORRECTLY NOT INVOKED** | |
+| AGENTS.md #22/#23 (isolated lane / exclusive ownership) | **MET** | read-only lanes sharing the Gate worktree is authorized by the executor amendment §6 |
+| AGENTS.md #24 (child-committed lane artifacts) | **NOT MET** | memos are controller transcriptions; raw child output unrecoverable |
+| AGENTS.md #21 (Luna Medium model policy) | **DEVIATED — owner ratification requested** | Recorded as `NOT_VERIFIABLE_FROM_HARNESS_TOOL_SURFACE` and six children were spawned anyway. AGENTS.md #21's own remedy is "record the limitation/blocker and **do not spawn that child**". The controller judged the direct user authorization for Harness subagent delegation to govern, and the Harness `subagent` tool exposes no model/effort override. **This deviation is escalated for explicit owner ratification or rejection** (§14.2 item 34). |
+| AGENTS.md #26 (disposition before cleanup) | **MET** | all six lanes have explicit `INTEGRATED` dispositions |
+
+**Additional gap the reviewer identified and the controller confirms:** there was **no dedicated adversarial
+review of the candidate-ingress boundary** — chain link 1, the link that determines what may enter the chain
+at all. It was designed by one lane and adversarially reviewed by nobody. Escalated as §14.2 item 33.
 
 ---
 

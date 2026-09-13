@@ -22,7 +22,7 @@
 | Gate-3 controller head | `1d3a89bb21d9a3785458c80e10667e8e46e647cb` |
 | Canonical `origin/main` | `b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4` |
 | Canonical-contract blob | `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` (identical at controller `HEAD` and `origin/main`) |
-| Gate-3 maturity | `M1_CONTRACTED` (unchanged; verified, not assumed) |
+| Gate-3 maturity | `M1_CONTRACTED` — **token and declaration verified; the level itself is contested.** Only the *declaration* was verified (`COORDINATOR_STATE.md:13`, `charter:98`). Under the definition Gate 3 itself cites, three M1 criteria are **unmet**, so Gate 3 may be `M1`-partial. See §9.1 and §14.2 item 3. |
 | Protected-media editing/export | `NOT_OBSERVED` and **NOT AUTHORIZED** |
 
 All handoff expectations matched exactly, so the handoff was **not** stale. Three governing documents
@@ -40,8 +40,18 @@ model download/change, production promotion, Gate promotion, destructive Git, ca
 
 ### 2.1 Verified facts (this run, with evidence)
 
-- The shared §4 typed-interval envelope **already contains every slot** Gate-3 source-native refinement
-  needs. **No shared-contract change is required** (lane A, verified against blob `c0b665d`).
+- **No §4 field is renamed, removed, or re-typed by this design.** The §4 typed-interval envelope is a
+  *conceptual* schema (`CANONICAL_CONTRACTS.md` §1: "intentionally omit storage, SQL, API, and
+  implementation details"), and every fact Gate 3 needs is reachable through its existing extension
+  surface — principally `origin_description`, `precision`, `mapping_artifact_ref` and
+  `evidence_assertion_refs`, with DTS/reorder evidence carried by the canonical mapping artifact rather
+  than by a new envelope field.
+  **Correction to an earlier revision of this document:** it previously claimed "no shared-contract change
+  is required" categorically. That was **overstated and is withdrawn.** The accurate statement is narrower:
+  no §4 field is renamed or removed, but the design does add Gate-3-profile fields and does raise two
+  genuine contract questions that only a contract owner may settle — whether `qc_scope` on the QC report
+  and any additional §4-profile fields constitute a legal *extension* of a conceptual envelope or an
+  *epoch change*. Both are escalated (§14.2 items 16–17) and **must not be resolved by an implementer.**
 - Gate-0 already implements exact-rational PTS arithmetic and a **seven-fixture** synthetic temporal
   oracle (`src/gate0/temporal.py`, `tests/gate0/fixtures/catalog.json`), but **has no real decode path** —
   its "media" is checked-in JSON metadata consumed by a `SyntheticDecoder`.
@@ -57,9 +67,11 @@ model download/change, production promotion, Gate promotion, destructive Git, ca
 - The workspace verifier is **red at baseline** in this worktree (3 pre-existing, environment-caused
   failures; secret scan PASS). See ledger §5.
 - The pre-Astra Gate-3 memo (`docs/research/pre-astra/07-editing-qc.md`, blob
-  `ed1e362adbafb90a87ad054f1e0c8e95bf113c99`) is design evidence only and contains **11 conflicts** with
-  canonical contracts, including a missing mandatory human editorial gate and a missing
-  `AUDIO_OBSERVED` class.
+  `ed1e362adbafb90a87ad054f1e0c8e95bf113c99`) is design evidence only and carries findings **C1–C11**, of
+  which **≥5 are hard conflicts** with canonical contracts (the remainder are a record-type *gap* and an
+  illustrative-typing *note*, not contradictions — the source memo classifies them that way and this
+  proposal does not inflate the count). The hard conflicts include a missing mandatory human editorial gate
+  between refinement and plan consumption, and a missing `AUDIO_OBSERVED` class.
 
 ### 2.2 Assumptions (must be labelled; not yet measured)
 
@@ -180,7 +192,7 @@ source revision digest mismatch; `source_frame` claimed without enumeration.
 regime; PTS discontinuity inside the interval; end at end-of-stream; container `start_time` ≠ first frame
 PTS; duplicate PTS; DTS unavailable; PTS from `best_effort_timestamp`.
 
-### 4.4 The seventeen ways this could lie
+### 4.4 Ways this could lie
 
 Including: provider 3-decimal seconds presented as frame-accurate; `seconds × nominal FPS` on a stream
 merely *labelled* CFR (silent, unbounded, one-directional drift that still passes the in-bounds check);
@@ -216,6 +228,14 @@ The **mapping artifact is not a new record** — it is a canonical §1 Derived a
 - A candidate interval **cannot be constructed** in `source_pts`/`source_frame` at all (domain/producer
   typing). Binding slots (plan pins, `L4.source_interval_ref`, `L2.accepted_refined_sub_interval_ref`)
   are typed **refined-only**; candidate ids may appear only in explanation/trace slots no consumer reads.
+- **A binding is valid only when the interval's `time_domain ∈ {source_pts, source_frame}`** with a
+  retained presentation-order enumeration for that revision/stream. "Refined" alone is **not** sufficient.
+  A `MEASURED` `proxy_time`, `timeline_time`, or `rendered_output` interval — even one produced by a
+  deterministic attempt with a recorded derivation — **must not** satisfy a plan binding, an editorial
+  decision's `decided_on`, or a placement's `source_interval_ref`. Without this restriction the
+  `measured-PTS/frame → human-editorial-decision` link is collapsible, because a rendered-output or proxy
+  coordinate could otherwise be bound as if it were a source cut. *(This rule was present in the editorial
+  lane's trap list and was dropped in an earlier synthesis revision; restored.)*
 - `L2` is keyed on a refined interval **revision** id, so a decision about a candidate is type-invalid, and
   **re-refinement invalidates the binding** (demoting the plan revision pending re-review).
 - Refinement requires a recorded **derivation**, so "refinement" cannot be a re-label: numeric equality
@@ -278,24 +298,47 @@ alone and is stated as an assumption.
 
 ## 7. QC evidence model
 
-### 7.1 The structural anti-promotion mechanism (the key design contribution)
+### 7.1 The proposed anti-promotion mechanism
 
-A model or QC confidence score can never become `MEASURED` evidence because the mechanism is structural,
-not policy prose:
+> **Attribution correction (was wrong in an earlier revision).** An earlier revision presented the
+> producer→class **admissibility matrix** as canonical-derived. It is **not**. `CANONICAL_CONTRACTS.md`
+> §2 (L50–56) contains the `producer` **enum** and a class table whose rows are defined by *method*, but
+> **no producer↔class binding anywhere**. The matrix is this proposal's own **`PROPOSED_DESIGN`**, it is
+> not existing authority, and it **narrows** canonical behaviour (e.g. §2's `MATCHED` row would admit a
+> human-authored match assertion that this rule would make record-invalid). It is therefore added to the
+> decision queue (§14.2 item 23) and must be approved by the owner before any implementer relies on it.
 
-1. **Producer-type admissibility gate.** Canonical §2 fixes `producer ∈ {human, deterministic_tool, model,
-   comparison_method}`. An admissibility matrix binds class to producer: only `deterministic_tool` may set
-   `MEASURED`; only `comparison_method` may set `MATCHED`; `model`/`human` may set only the three
-   observed/inferred classes. A violating record is **invalid at record validation**.
+The mechanism is *intended to be* structural rather than policy prose. Its four layers:
+
+1. **Producer-type admissibility matrix** **`PROPOSED_DESIGN`**. Canonical §2 fixes
+   `producer ∈ {human, deterministic_tool, model, comparison_method}`; the *binding* of class to producer
+   is proposed here: only `deterministic_tool` may set `MEASURED`; only a **deterministic**
+   `comparison_method` may set `MATCHED`; `model`/`human` may set only the three observed/inferred classes.
+   A violating record is invalid at record validation.
+   **Determinism qualifier (correction):** an earlier revision dropped the word "deterministic" from the
+   `MATCHED` rule, allowing a *model similarity* comparator to emit `MATCHED`. Canonical §2 defines
+   `MATCHED` as "A comparison/**similarity** relation with method, inputs, score, and uncertainty", so the
+   hole was real. `MATCHED` now requires a declared **deterministic** method + inputs + score derivation,
+   and **no non-deterministic `MATCHED` may feed any status projection or `PASS`.**
 2. **Derivation requirement.** `MEASURED` additionally requires named tool + command/config digest + input
    artifact digest + the named byte/stream + a recomputable formula. A confidence score **has no such chain
    and cannot fill the shape.**
-3. **Separate field.** Confidence lives in `model_confidence`, outside the `evidence_class` enum; **no
-   assignment path** maps a score into a class.
+3. **Separate field.** Confidence lives in `model_confidence`, outside the `evidence_class` enum; no
+   *assignment* path maps a score into a class. **Known residual (not closed):** a threshold on
+   `model_confidence` could still gate ordering or admissibility, and no blind-presentation rule prevents
+   provider rank/score from shaping which options an editorial decider sees. This is escalated
+   (§14.2 item 24) rather than claimed closed.
 4. **Immutability/supersession.** `evidence_class` is fixed at creation; reclassification is a new
    assertion whose producer must itself be admissible, so review acceptance can never promote in place.
-5. **Replay.** `MEASURED` must be independently recomputable from the named inputs by a different
+5. **Replay.** `MEASURED` must be independently recomputable from the named inputs by a **different**
    deterministic tool.
+
+**Known limit of the word "structural" (correction).** An earlier revision claimed this mechanism is
+"structural, not policy prose" and therefore makes promotion impossible. That is **too strong**. Adapter
+probe results are *self-declared* by the adapter, and layer 5's independent replay is a requirement that no
+field currently enforces; §6.2 concedes this. The honest claim is: the mechanism makes casual or accidental
+promotion structurally hard and detectable, **not impossible.** Two leakage paths remain open and are
+escalated: self-declared adapter probes, and `model_confidence`-gated ordering (§14.2 items 24–25).
 
 ### 7.2 Technical vs editorial QC
 
@@ -305,9 +348,13 @@ self-certify**. **Editorial QC** emits `EDITORIAL_INFERENCE` (may cite observed 
 `MEASURED`) and is a **definitional exclusion** from synthetic self-certification, not a scheduling gap.
 
 The Gate-3 QC report carries an explicit `qc_scope = technical | editorial` (Gate-3-local), and a `PASS` is
-meaningful only read with its scope. Because AI QC, ASR, subject detection, and caption engines are
-prohibited in this gate, all `VISUALLY_OBSERVED` / `AUDIO_OBSERVED` / `EDITORIAL_INFERENCE` QC rows remain
-`NOT_OBSERVED` for this frontier.
+meaningful only read with its scope. **Correction — this is a reader convention, not structural closure.**
+Canonical §3's `edit_qc_status` is a *single* enum, so a bare `PASS` record remains indistinguishable from
+editorial approval for any consumer that does not join the Gate-3-local field. Until the contract owner
+decides how scope is expressed (§14.2 item 17), **a bare `PASS` is ambiguous and must not be read as
+editorial approval**; this is stated rather than claimed closed. Because AI QC, ASR, subject detection, and
+caption engines are prohibited in this gate, all `VISUALLY_OBSERVED` / `AUDIO_OBSERVED` /
+`EDITORIAL_INFERENCE` QC rows remain `NOT_OBSERVED` for this frontier.
 
 ---
 
@@ -333,15 +380,42 @@ deterministic threshold — no model, no OCR.
 | `F3-FX-06` `plan_case_set` | invalid/out-of-bounds (must BLOCK) + endpoint/snapping (must RESOLVE+RECORD) | any numeric range is renderable; clamping OK; `end_pts` = last included frame; silent rounding | **YES** |
 | `F3-FX-07` `roundtrip_render` | source → timeline → **render round trip** | fixed nominal output fps silently drops/duplicates frames; rendered timestamp copied backward as source cut | **YES** |
 
-Key discriminating assertion (the heart of the suite): on `FX-02`, `frame_index(1.200 s)` computed as
-`round(t × r_frame_rate)` yields frame **30**, while lookup on the enumerated presentation PTS list yields
-the correct frame **4** (PTS 0.280 s). A fixture where the naive and correct methods agree does **not**
-satisfy M3 — it is an inadequate fixture, not a passed test.
+Key discriminating assertion — **`ASSUMPTION_TO_MEASURE`, not a computed result.** On `FX-02`, a
+naive frame selection that assumes a **nominal 25 fps** yields frame **30** for `t = 1.200 s`, while lookup
+on the enumerated presentation PTS list yields the correct frame **4** (PTS 0.280 s). Three caveats, all
+critic-raised and all real:
+
+1. `round(t × r_frame_rate)` was the wrong expression in an earlier revision. `r_frame_rate` is the LCM
+   rate, not the average, and `FX-02`'s own observable property is `avg_frame_rate ≠ r_frame_rate` — so the
+   naive result is not derivable from `r_frame_rate`. The naive method to falsify is the **nominal-rate**
+   assumption, and `FX-02`'s spec must declare that nominal rate explicitly.
+2. Whether `ffmpeg 9.0.1` can even produce the declared non-uniform PTS on this host is **unverified**
+   (`ASSUMPTION_TO_MEASURE`).
+3. Whether `ffprobe -show_frames` emits decode order or presentation order is **undefined in the primary
+   documentation**, so any decode-order sub-assertion is provisional and must be re-specified at packet
+   level after measurement.
+
+A fixture where the naive and correct methods agree does **not** satisfy M3 — it is an inadequate fixture,
+not a passed test. **`FX-01` and `FX-02` are marked mandatory, but their oracles depend on §14.1's
+non-uniformity criterion (U7), which is unresolved**, so the matrix is less determinate than its
+"mandatory" column suggests.
+
+**Prior-art warning (the reason U7 is load-bearing).** Gate-0's own CFR control `cfr_4s` carries PTS
+`[0, 13, 25, 38, 50, 63, 75, 88]` at time base `1/25` — **non-uniform consecutive deltas** arising from
+integer-tick rounding of a nominally uniform 25 fps stream. A naive "any non-uniform delta ⇒ VFR" rule
+would therefore **misclassify Gate-0's own CFR negative control as VFR**. This is precisely why the
+classification criterion must be derived from a measured rule that tolerates timebase rounding, and why
+`FX-01`'s negative-control value depends on the U7 answer rather than being self-evident.
 
 **Mandatory/optional split is CONDITIONAL on the §9 substrate fork:** under the recommended reading
 (real named bytes required) all 7 are mandatory; under the Gate-0 metadata-only precedent only `FX-06` and
 `FX-07` are, and ASTRA §22's VFR fixtures / edit round trips stay `NOT_OBSERVED` in the only sense that
 matters. **The metadata-only branch is not recommended.**
+
+**Count reconciliation (correction):** the fixture lane's memo states both "6 of 7 mandatory" and "all 7
+mandatory" in different places. This proposal uses **7**, because under the recommended real-bytes reading
+every entry is required to expose its assigned lie; the "6" appears to exclude the weakest member
+(`FX-03`, non-zero origin). The owner may demote `FX-03` (§14.3 item 3) without affecting the other six.
 
 **Cost and lease:** ≈0.3–1.5 MB disk, **≤ ~30 s serial CPU**, **one lease window**, no batching, nothing
 committed. Execution is a single serial generation pass, then a serial measurement pass, then the
@@ -349,11 +423,27 @@ round-trip render — all under one lease holder. `FX-06` is lease-free (pure JS
 **not** expected reproducible across versions, so per-run byte digests are recorded as **observations**,
 not oracles; the durable oracle is **property**-based plus a `declared_determinism_scope`.
 
+> **Scope note (review-raised, partly contested).** An independent reviewer flagged this section's
+> parameter-level generation detail and `§15`'s future-path list as implementation-planning-grade scope
+> creep. **The controller partly disagrees and records why:** the G3-WP1 mandate explicitly required
+> "its generation recipe at the parameter level (…) parameters, not necessarily a final command" and
+> "the exact files that a later approved design/spec would create or modify". Parameter-level fixture
+> design and a future-path list were therefore **requested scope**, not a leak. What is conceded: the
+> named ffmpeg flags and the execution sequence read as an **execution plan**, so they are relabelled here
+> as **illustrative design input**. **No execution is authorized, no fixture exists, and nothing has been
+> generated.** Any actual generation requires separate authorization (§14.2 item 5).
+
 **Deferred with reasons** (not over-provisioned): negative-origin media (Gate-0 metadata covers
 normalization), a remux-only revision pair (`FX-04` already falsifies), a standalone discontinuity and a
 standalone B-frame file (both folded into `FX-02` at zero marginal cost), audio fixtures
 (`AUDIO_OBSERVED` stays `NOT_OBSERVED`), transition/overlap (unfrozen), preview-vs-final status (not a
 timing lie), and a standalone speed-change case (a genuine lane disagreement — see §14.3).
+
+**Internal inconsistency flagged and resolved (review-raised):** the render/QC lane's QC table lists an
+audio-presence/loudness check as synthetic-verifiable while **every** fixture in this matrix declares no
+audio, and §14.3 item 7 recommends "no audio". That row is therefore **`NOT_OBSERVED` for this frontier**,
+not synth-verifiable. It is recorded here rather than silently dropped, because an audio check that no
+fixture can exercise would otherwise look like covered ground.
 
 ---
 
@@ -488,12 +578,44 @@ Build the subsystem around one renderer's model (fixed output fps, concatenation
 
 ## 11. Recommended approach
 
-**Option 1**, with the temporal-primitive ownership question (`a`/`b`/`c` above) surfaced as the
-top-priority human decision. Rationale: it is the only option that actually demonstrates the canonical
-`MEASURED` requirement ("deterministic measurement/calculation against named bytes/stream with
-derivation"), it keeps the renderer and provider reversible, it satisfies M3's "actual synthetic
-deterministic verification" requirement honestly, and it does not commit the repository to FFmpeg, OTIO,
-Premiere, MoviePy, or any provider.
+### The axis this proposal should have led with (correction)
+
+An earlier revision framed the choice as "Option 1 vs Option 2 vs Option 3". That was the **wrong axis**,
+and an independent review was right to attack it. The decision that actually matters is:
+
+> **measurement-first, render-optional** vs **measure-and-render-coupled**.
+
+`MEASURED` requires "deterministic measurement/calculation against named bytes/stream with derivation". A
+**pure in-repo deterministic generator of synthetic media** satisfies that requirement completely — named
+locally generated bytes, deterministic probe/decoder, recorded derivation — **with no FFmpeg, no heavy
+tool-behaviour dependency, and no ASTRA §21 conflict at all.** Rendering is not needed to demonstrate
+measurement; it is needed only to demonstrate a *round trip*.
+
+### Recommendation (corrected and made conditional)
+
+1. **First, freeze where temporal truth lives** (§14.2 item 1 — Gate-3-local, depend on `src/gate0`, or
+   promote to a shared module). **This is the real architectural decision, and it must precede the
+   others.** Choosing Option 1 first would **pre-empt** it: if the shared-module option is chosen, Option
+   1's core is merely a consumer of primitives and could have been designed afterwards; if the
+   Gate-3-local option is chosen, Gate 3 duplicates Gate-0's exact-rational logic and creates **two
+   sources of temporal truth**.
+2. **Then adopt a measurement-first core** — Option 1's plan core and ingress/editorial/plan/mapping/QC
+   records — with the **measurement** leg implemented via a deterministic generator/probe, and the
+   **render leg explicitly optional and second**.
+3. **The render round trip (`FX-07`) must be conditional, not assumed.** It depends on the unresolved
+   §14.3 item 9 reading of ASTRA §21. Until the owner confirms that a synthetic *test-harness* render is in
+   scope, `FX-07` is **deferred**, and M3 is defined from **measurement** evidence rather than from a render.
+4. **Do not presume FFmpeg.** An earlier revision implicitly presumed it in Option 1 while §14.2 item 6
+   asked whether a pure in-repo generator was required — the choice was presented as open while the
+   recommendation had already made it. The pure in-repo generator is the **default**; FFmpeg is a
+   candidate only if a measured need for real container/codec behaviour is demonstrated.
+5. **"Renderer-neutral" is asserted, not demonstrated.** The only adapter ever proposed was
+   FFmpeg-shaped. Neutrality becomes a *demonstrated* property only when a second, non-FFmpeg
+   implementation of the same seam exists — which is a reason to prefer the pure generator first.
+
+**Consequence if the owner chooses otherwise:** if the owner requires the render round trip at M3, then
+§14.3 item 9 must be confirmed *before* M3 criteria are frozen, and the FFmpeg question (§14.2 item 6)
+resolves to the labelled-reversible-candidate path.
 
 **Deliberately NOT frozen by this recommendation:** FFmpeg, OTIO, Premiere, MoviePy, AI QC, subject
 detection, caption engines, audio policy, and any provider — all remain candidates.
@@ -599,6 +721,43 @@ Full option sets with consequence-if-wrong for every item: lane A memo §Unresol
 21. Confirm the **policy boundary**: synthetic fixtures are outside §5 source-media policy, and ingress
     never doubles as authorization.
 22. Confirm the **minimum scope**: human-originated windows with no candidate are outside the chain.
+
+**Additional decisions surfaced by the independent review (all were missing from the earlier revision):**
+
+23. **Approve or reject the producer→class admissibility matrix.** It is a **proposal**, not canonical
+    (§7.1), and it *narrows* canonical behaviour. Until approved, no implementer may treat it as a rule.
+24. **`MATCHED` determinism.** Must a `comparison_method` producer be deterministic, and may any status
+    projection or `PASS` consume a `MATCHED` row at all? (§7.1 item 1.)
+25. **Decider blindness.** Must the human editorial decider be **blind** to provider rank, model score, and
+    candidate ordering? No blind-presentation rule exists; rank/score could shape which options the decider
+    sees even though they cannot be assigned into `evidence_class`. (§7.1 item 3 residual.)
+26. **Attestation mechanism.** The `attestation_ref` / `SYNTHETIC_FIXTURE` bar that is supposed to prevent a
+    synthetic human principal from producing `REVIEWED` **is never specified anywhere in the design**. Must
+    synthetic fixtures contain human-principal decisions at all, and what is the representation and
+    enforcement point? (§5.1/§5.2 residual leakage path.)
+27. **Self-declared adapter probes.** Probe measurements are declared by the adapter itself; independent
+    replay by a *different* deterministic tool is required by §7.1 item 5 but enforced by no field. Is a
+    second tool mandatory, and if so which class does its result carry?
+28. **`origin_description` scope.** What exactly may occupy `origin_description`, and does adding a §4-profile
+    field constitute extension of a conceptual envelope or an epoch change? (§2.1.)
+29. **Grandfathering.** What happens to assertions created before the admissibility matrix exists? Does
+    `evidence_class` immutability block reclassifying pre-existing wrong-class records?
+30. **Gate-3-local retention/tombstone.** L1–L4 records have no retention, availability, or tombstone rule,
+    although canonical §1/§6 require one for derived artifacts.
+31. **Heavy-exec budget ceiling.** §14.2 item 19 asks *who* holds the lease; it does not state the
+    owner-approved cost/time bound.
+32. **Verifier extension.** May the Gate-3 verifier extend the Gate-0 verifier, or must it be a separate
+    entry point? (Extending it carries a Gate-0 non-regression hard-fail risk.)
+33. **Ingress was never adversarially reviewed.** The candidate-ingress boundary is **chain link 1** — the
+    link that decides what may enter the chain at all. It was designed by one lane and reviewed by nobody.
+    Should a dedicated adversarial review of the ingress rules be required before design approval?
+34. **Ratify or reject the AGENTS.md #21 model-policy deviation.** Children were spawned although their
+    effective model/reasoning was `NOT_VERIFIABLE_FROM_HARNESS_TOOL_SURFACE`, which #21's own remedy says
+    should block the spawn. The controller judged the direct authorization for Harness delegation to
+    govern. **The owner must confirm this explicitly** or the deviation stands unratified.
+35. **Design-doc location.** Written to `docs/gates/gate3/` rather than the brainstorming-conventional
+    `docs/superpowers/specs/`, because the latter holds *approved* specs and this document is explicitly
+    unapproved. Confirm the location or direct relocation.
 
 ### 14.3 Fixture-matrix decisions
 
