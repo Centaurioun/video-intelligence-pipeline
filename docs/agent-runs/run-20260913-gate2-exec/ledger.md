@@ -145,4 +145,23 @@ Represented only by synthetic fakes and `UPSTREAM_PARKED_*` markers. None is pre
 
 ## 12. Candidate versus bookkeeping identity
 
-`CERTIFIED_CANDIDATE_SHA` = `0ea081a425e7e705e2c297c95ded4cec0521aaf9` — the SHA that produced the verified evidence. Any later documentation-only or ledger commit is `CONTROLLER_TERMINAL_SHA`; the receipts cite the candidate, and no verification is claimed to have run on the terminal bookkeeping SHA. If a post-certification commit changes implementation, tests, schemas, config or verification behaviour, certification is stale and is rerun.
+`CERTIFIED_CANDIDATE_SHA` = `88bff2e1be00bf3717a48c00a3529cabce3d16b5` — the implementation revision that produced the verified evidence, and the revision the receipts cite. `CONTROLLER_TERMINAL_SHA` = `594bc880f9f84fa8d1960eebab5175d031bf18ed` (documentation-only commits after the candidate). No verification is claimed to have run on the terminal bookkeeping SHA, and the evidence is valid for the terminal SHA only because every post-candidate commit is documentation-only. If a future commit changes implementation, tests, schemas, config or verification behaviour, certification is stale and is rerun.
+
+## 13. Queued non-blocking follow-ups (do not affect the M3 conclusion)
+
+The final fix re-review returned `FIXES_CLOSED_WITH_COMMENTS` with **no blockers**. Its ten
+non-blocking comments are recorded here rather than fixed, because the authorised final
+fix/re-review cycle is complete and changing an implementation file now would make the verification
+at `CERTIFIED_CANDIDATE_SHA` stale without an authorised second cycle to re-certify the change.
+
+| Priority | Comment | Why it does not affect the M3 conclusion | What a follow-up would change |
+| --- | --- | --- | --- |
+| 1 | C-6: the media-access pattern misses forms such as `from cv2 import VideoCapture`, `import decord`, `torchvision.io.read_video`, `ffprobe`, and the `open("clip.mp4")` alternative is degenerate | The scan's **finding** is true and unaffected: no network, media-access or provider API exists anywhere in the Gate-2 artifact set. Only the pattern's **coverage** is narrower than it could be | Broaden `_MEDIA_ACCESS_PATTERN` to import-from and file-open forms; add a probe per form |
+| 2 | C-7: the attestation scope is asserted against code constants, so an artifact created **outside** the six declared roots would be neither scanned nor noticed | Same as above: the audited set contains no such surface. The attestation's own `basis` text is slightly stronger than the implementation, and that wording should be narrowed | Derive the scope from the repository (any `gate2`-named path) and fail when one lies outside the declared roots |
+| 3 | C-3: a wrong-but-present closure mapping (e.g. `persistence`→`T9`) is not detected | The mapping is correct in the delivered revision; this is a hardening gap in the check, not a defect in the mapping | Derive the mechanism from the experiment's oracle/limb outcome instead of trusting the map's key |
+| 4 | C-1: `M2-9`'s confirmation gate is three substring checks, so a forged three-line file would satisfy it | The confirmation present is genuine, independently produced, and pins blob hashes that match the candidate | Parse and validate the confirmation's structured fields rather than matching substrings |
+| 5 | C-10: two tables in this ledger briefly disagreed about `CERTIFIED_CANDIDATE_SHA` | Corrected in this revision | none |
+| 6-10 | C-2, C-4, C-5, C-8, C-9 and three weak-test coverage gaps | Harmless or latent: e.g. `decide()` does not consume `classify_signals`, so the unexercised precedence ordering cannot be bypassed | Tidy bound duplication; broaden the receipts glob; assert the scanner self-exclusion; strengthen three tests |
+
+Maturity is unaffected: every one of the 17 `M2`/`M3` criteria derives true, and none of the above
+loosens a criterion or makes a false statement true.
