@@ -180,7 +180,7 @@ These three are carried into the Task 9 authorization gate as required work.
 - Shared contracts, spec v1.1/v1.1.1, `registry.json`, entitlement renderer, signing/Swift: **empty diff** versus the approved base.
 - Protected-symbol AST pin and the historical freeze manifest: 18 passed.
 - `scripts/verify-workspace.sh`: only its three pre-existing, causally unrelated failures; secret scan PASS.
-- `tests/gate0`: **736 passed, 0 failed** at the `6d5512b` frontier (704 at `636c8d0`, 242 at the approved base `0ed4ae84`), green at every one of the **18** commits from the approved base.
+- `tests/gate0`: **736 passed, 0 failed** at the `6d5512b` frontier (704 at `636c8d0`, 242 at the approved base `0ed4ae84`), green at every one of the **15** commits from the approved base to that frontier.
 
   > Correction (certification wave 2, finding C-F2/F3): an earlier revision of this ledger stated "736 passed" for `636c8d0` and "17 commits". Verified by `git archive` collection at each revision: `636c8d0` = **704** collected, `6d5512b` = **736**, and `git rev-list --count 0ed4ae84..f6231de` = **18** (15 to the `6d5512b` frontier). The superseded numbers were arithmetic slips, not fabricated runs; every revision was in fact green.
 - Task 9 was **not** executed; no live signed hostname probe occurred; `C12 = NOT_OBSERVED`; Stage B = `NEEDS_WORK`.
@@ -402,3 +402,62 @@ divergent and the owner may prefer to record the plan step as superseded.
   and ignored; it cannot produce a PASS.
 - The previously recorded I4, I6, I7 and the T8 residual disclosure stand
   unchanged.
+
+## Phase-A certification wave 3 — closing certification of `b3a177b` (all lanes CERTIFIED)
+
+Three independent lanes re-certified the frozen source SHA
+`b3a177b` (docs frontier `55775fb`). Memos:
+`lanes/certifier-a-wave3-f1-adversarial.md`,
+`lanes/certifier-b-wave3-regression.md`,
+`lanes/certifier-c-wave3-phase-a.md`. Dispositions: all three **INTEGRATED**.
+
+| Lane | Verdict | Substance |
+|---|---|---|
+| A — adversarial falsifier | **CERTIFIED** | No fail-open and no over-blocking. The monotonic-only re-opening is closed (exit 20 / `ATTRIBUTION_WINDOW_MISSING` / C12). A 23-shape window matrix (CLI + engine), a 3 000-iteration engine fuzz (39 PASSes, 0 invariant violations), a 200-iteration CLI fuzz, stateful-`Mapping` attacks on the row and the `probes` level, and direct engine/CLI entrypoints all produced **zero** PASSes with an unattributable record. 13/13 legitimate windows still PASS. The F-C absent-namespace residual was judged an acceptable weaker cross-check, **not** a fail-open. The C13-`SATISFIED`-while-C12-`NOT_OBSERVED` reporting was judged **defensible**, subject to owner ratification of the capture-level reading of §7.1 item 6. |
+| B — regression + closure integrity | **CERTIFIED** | All seven previously closed routes still denied (raw exit codes). A `git archive` pre/post comparison of `f6231de` vs `b3a177b` over a 74-mutation single-field sweep found **73/74 byte-identical**, every difference being an intended fix except one minor precedence deviation (R-B1). Pinned AST digest independently recomputed; `macos_stage_b_network.py` blob unchanged; test integrity honest (`32→51→65`); **769 passed**; frozen surfaces empty; suite green under an audit guard with 11/11 positive controls blocked and an empty violation log. |
+| C — whole-Phase-A | **CERTIFIED** | All nine items PASS: authorization boundary (suite green under an out-of-repo socket/DNS/`os.exec`/probe-entrypoint guard with zero events), plan integrity (blob `45dd8ce3…`, empty diff), task scope, verdict truthfulness, full suite (769/0, and **all 22 revisions green**: 242 → 704 → 736 → 755 → 769), workspace verifier (only the three pre-existing failures, secret scan passing), evidence discipline, deviations (I4/I6/I7 real and fail-closed, T8 and all four new residuals disclosed, **no undisclosed deviation**), and durability. |
+
+Main-agent verification of the closing corrections: `git rev-list --count`
+independently confirmed 15 commits to `6d5512b`, 18 to `f6231de` and **21** to
+`b3a177b`; the three documentation corrections C requested have been applied.
+
+### Residuals recorded at Phase-A close (all fail-closed, none blocking)
+
+- **R-B1 (Minor, regression-class but fail-closed).** When a bound declared window
+  with the record outside it coincides with a duplicated execution id, the
+  reported code changes from `EXECUTION_IDENTITY_NOT_DISTINCT` to
+  `ATTRIBUTION_RECORD_OUTSIDE_WINDOW`. Exit code, verdict and eligibility are
+  identical (exit 20, `NEEDS_WORK`, `c12_pass_eligible false`) at both revisions;
+  only the named diagnostic differs, and the in-code "behaviour-preserving"
+  comment is inaccurate for this multi-falsifier case.
+- **R1 (Low, pre-existing).** `--repeat-receipt` never certifies the *second* v2
+  receipt (unlike the v1 branch), so §16's "divergent derived states" and plan
+  Task 8 Step 4 are not enforced at the CLI for v2.
+- **R2 (Low, reporting tension, pre-existing).** Disjoint-window and
+  PID-mismatch cases report `derived.observed_stage = RESOLVER_SUPPORT`,
+  `stage_fidelity = "OK"` and `rows.hostname = APP_SANDBOX/DENIED` while
+  `predicates.C12 = NOT_OBSERVED`. The verdict is correct; only the intermediate
+  reporting is in tension with §10.6/§15.4.
+- **R3 / F-C (Informational).** The worker-hostname cross-check only fires when
+  the worker subreceipt *declares* a hostname row; `assemble_stage_b_v2_receipt`
+  cannot emit one without it, and on the official producer path the outer and
+  worker `probes` objects are the same object, so the check is vacuous on that
+  path and bypassable by post-assembly deletion. It is weak tamper-evidence, not
+  a strong control; attribution still rests on the digest-verified capture plus
+  the declared window.
+- **R-B2 (Low).** `--repeat-receipt` wall-clock presence parity does not catch a
+  present-but-inverted pair.
+- **R-B4 / F-B (Low).** The row snapshot is not applied at the CLI
+  `_load_v2_evidence` boundary; the stateful-`Mapping` exposure is
+  engine-API-only and unreachable from JSON.
+- Previously recorded I4, I6, I7 and the T8 residual disclosure stand unchanged.
+
+### Phase-A close
+
+Certified subject: **`b3a177b`** (docs closeout frontier `55775fb`). Phase A
+(Tasks 1–8 plus closeout 10A) is implemented, reviewed over three certification
+waves and two remediation generations, and now **CERTIFIED** by three
+independent lanes with no blocking findings. **Task 9 remains NOT executed and
+NOT authorized**; 10B not performed; no live signed probe, no `CERTIFIED_CANDIDATE_SHA`,
+no Gate promotion, `C12 = NOT_OBSERVED`, Stage B `NEEDS_WORK`, maturity
+`M3_SYNTHETIC_READY`.
