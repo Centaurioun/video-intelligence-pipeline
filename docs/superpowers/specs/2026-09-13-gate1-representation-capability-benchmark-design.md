@@ -392,7 +392,7 @@ All rows must pass before claiming `M2_SCAFFOLDED`.
 | M2-02 | A machine-readable per-comparison schema requires question, estimand, changed axis, pinned controls, arm identities, metric/decision rule, validity rules, dependency refs, and policy eligibility fields. | Makes scientific comparison structure explicit before execution. |
 | M2-03 | Descriptor schemas are demonstrable projections/references of canonical `space_id`, `representation_id`, identity, policy, evidence, and status semantics; no rival compatibility identifier exists. | Enforces B′ and D17/P-04. |
 | M2-04 | Operation-specific result contracts exist at least for every operation used by the synthetic fixtures, with a common benchmark envelope separate from operation payloads. | Enforces D14/P-01 without overbuilding unused operations. |
-| M2-05 | A comparison-eligibility validator fails closed on missing required controls, invalid dependency state, incompatible representation use, invalid policy eligibility, or malformed provenance. | Prevents accidental scored execution from incomplete contracts. |
+| M2-05 | A comparison-eligibility validator fails closed on missing required controls, an invalid dependency state for the selected execution mode, incompatible representation use, invalid policy eligibility, or malformed provenance. Synthetic mode must explicitly represent `EXACT_GATE0_TERMINAL_EVIDENCE_SHA_NOT_YET_AVAILABLE` as a parked real-execution dependency while still allowing synthetic validation; real-execution mode must refuse to proceed without the eligible exact Gate-0 SHA. | Prevents accidental real scored execution from incomplete contracts without falsely making Gate-0 terminal evidence a prerequisite for synthetic scaffolding. |
 | M2-06 | Synthetic mode has no provider/network/model-download dependency and has an explicit zero-egress boundary. | Preserves current authorization. |
 | M2-07 | Ranking/arm interfaces have no gold/judgment input path; evaluation consumes judgments only after candidate production. | Prevents label leakage. |
 | M2-08 | Reporting schema keeps `benchmark_status` separate from winner/conclusion text and prevents `PASS` when validity is false. | Preserves namespaced status semantics. |
@@ -429,7 +429,7 @@ Each case below must be rejected as `INVALID_PROTOCOL` or equivalent fail-closed
 | --- | --- | --- |
 | M3-I01 | More than one material changed axis while claiming a one-axis comparison. | Violates the approved comparison primitive. |
 | M3-I02 | Required pinned control absent or differs silently between arms. | Breaks causal interpretability. |
-| M3-I03 | Corpus/split provenance indicates source overlap or a prohibited relation-group crossing under the frozen split rule. | Prevents source leakage. |
+| M3-I03 | Corpus/split provenance violates the frozen source-disjointness rule or another preregistered non-leakage grouping constraint. | Prevents source leakage without imposing an unapproved universal match-group policy. |
 | M3-I04 | Gold/judgment data reaches ranking/arm code or candidate production is conditioned on labels. | Invalid label leakage. |
 | M3-I05 | Mixed/incompatible canonical spaces are searched/scored as if compatible without a separately preregistered cross-space protocol. | Enforces canonical compatibility semantics. |
 | M3-I06 | Required identity/provenance/run/config digest fields are missing or inconsistent. | Prevents unattributable comparison results. |
