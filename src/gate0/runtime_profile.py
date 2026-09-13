@@ -88,10 +88,18 @@ def observe_runtime_identity(
         raise ValueError("BLOCKED_PY314_RUNTIME_IDENTITY_DRIFT: executable digest")
     if expected_resolved_python is not None and resolved != Path(expected_resolved_python).resolve():
         raise ValueError("BLOCKED_PY314_RUNTIME_IDENTITY_DRIFT: resolution")
-    if python_version is None or python_machine is None:
+    actual_lock_digest = sha256_file(lock)
+    if actual_lock_digest != lock_digest:
+        raise ValueError("STAGE_A_LOCK_DIGEST_MISMATCH")
+    if python_version is None:
         python_version, python_machine, probed_executable = _probe_python(resolved)
         if Path(probed_executable).resolve() != resolved:
             raise ValueError("BLOCKED_PY314_RUNTIME_IDENTITY_DRIFT: interpreter resolution")
+    elif python_machine is None:
+        # Tests and receipt replays may provide an already-observed version
+        # while relying on the current host architecture; avoid executing
+        # arbitrary fixture bytes as a Python interpreter in that mode.
+        python_machine = platform.machine()
     if python_version != "3.14.7":
         raise ValueError("STAGE_A_PYTHON_VERSION: expected 3.14.7")
     if python_machine != "arm64":
@@ -100,9 +108,6 @@ def observe_runtime_identity(
         raise ValueError("STAGE_A_PLATFORM_SYSTEM: expected Darwin")
     if platform.machine() != "arm64":
         raise ValueError("STAGE_A_PLATFORM_ARCHITECTURE: expected arm64")
-    actual_lock_digest = sha256_file(lock)
-    if actual_lock_digest != lock_digest:
-        raise ValueError("STAGE_A_LOCK_DIGEST_MISMATCH")
     return RuntimeIdentity(
         profile_id=profile_id, platform_system="Darwin", platform_machine="arm64",
         python_executable=str(resolved), python_version=python_version,
