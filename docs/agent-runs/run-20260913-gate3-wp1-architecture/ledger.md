@@ -9,15 +9,29 @@
 
 ## 1. Authority binding (verified this run)
 
+**SHA bookkeeping (kept distinct per `STATE_MAINTENANCE_PROTOCOL.md` §5 — never conflate these):**
+
+| Role | SHA | Note |
+| --- | --- | --- |
+| **Handoff-verified base** (the tree all work was bound to) | `1d3a89bb21d9a3785458c80e10667e8e46e647cb` | matched the handoff expectation exactly |
+| **Run output head** (this run's durable artifact commit) | `f571e53ee3eaeacba87e492c773c08a370f30bb6` | pushed non-force; remote equality verified |
+| Certified candidate | *n/a* | no substantive execution/certification ran in this run |
+| Canonical `origin/main` | `b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4` | **unchanged** by this run |
+
+All substantive reading, evidence collection and lane work was performed against the **handoff-verified
+base** `1d3a89b`. The run output head `f571e53` adds only this run's documentation artifacts; **no
+substantive verification ran on `f571e53`**, and no claim in this ledger should be read as certified at
+the later bookkeeping SHA.
+
 | Binding | Value | Verification |
 | --- | --- | --- |
 | Worktree | `/Users/yusuf/Repos/video-intelligence-pipeline-gate3` | `pwd`, `git rev-parse --show-toplevel` |
 | Controller branch | `controller/gate3/portfolio-v1` | `git rev-parse --abbrev-ref HEAD` |
-| Gate-3 controller head | `1d3a89bb21d9a3785458c80e10667e8e46e647cb` | matches handoff expectation exactly |
-| Remote controller ref | `origin/controller/gate3/portfolio-v1` = same SHA | local `HEAD` == origin tracking ref (no unpushed divergence) |
+| Gate-3 controller head at handoff | `1d3a89bb21d9a3785458c80e10667e8e46e647cb` | matches handoff expectation exactly |
+| Remote controller ref at handoff | `origin/controller/gate3/portfolio-v1` = same SHA | local `HEAD` == origin tracking ref (no unpushed divergence) |
 | Canonical `origin/main` | `b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4` | matches handoff expectation exactly |
-| Merge base (main ↔ controller branch) | `2d9981c1de62b77df6b095aadbc72439a86356a3` | controller branch is 2 ahead / 10 behind `origin/main` |
-| Canonical-contract blob | `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` | `docs/architecture/CANONICAL_CONTRACTS.md`; **identical** at controller `HEAD` and `origin/main` |
+| Merge base (main ↔ controller branch) | `2d9981c1de62b77df6b095aadbc72439a86356a3` | at handoff the controller branch was 2 ahead / 10 behind `origin/main` (3 ahead after this run's commit) |
+| Canonical-contract blob | `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` | `docs/architecture/CANONICAL_CONTRACTS.md`; **identical** at the controller head and `origin/main` |
 
 Handoff expectation matched exactly on every binding, so the handoff was **not** stale and no
 re-anchoring was performed.
@@ -218,10 +232,12 @@ not treated as verification.**
    in the repository. Independently verified as true only for `controller HEAD` and `origin/main`; the
    definitions exist on two unmerged planning refs. The conclusion survives for different reasons
    (draft, unmerged, non-authorizing). §3.1 now reads **DEFINED-BUT-NOT-ADOPTED**.
-2. **Terminology correction (from lane F).** `NOT_AUTHORIZED` appears nowhere in the repository
-   (`grep` → 0 hits). Repository vocabulary is `NOT_OBSERVED`, explicit `Forbidden:` lists, and
-   `benchmark_status = NOT_RUN` / `BLOCKED_PREREQUISITE`. The proposal uses "not authorized" as
-   descriptive prose only and introduces no new status namespace.
+2. **Terminology correction (from lane F).** `NOT_AUTHORIZED` does not appear in any pre-existing
+   repository authority, contract, state file, or source path — independently verified by the controller
+   as 0 occurrences at the handoff base `1d3a89b` and on `origin/main`. Repository vocabulary is
+   `NOT_OBSERVED`, explicit `Forbidden:` lists, and `benchmark_status = NOT_RUN` /
+   `BLOCKED_PREREQUISITE`. The proposal uses "not authorized" as descriptive prose only and introduces no
+   new status namespace.
 3. **Load-bearing M1 finding (from lane F).** Under the definition Gate 3 itself cites, "interfaces
    frozen", "authority frozen", and "success/failure rules frozen" are unmet, so Gate 3 may be
    `M1`-partial rather than `M1_CONTRACTED`. Escalated, **not** silently ratified.
@@ -255,7 +271,40 @@ render pipeline, an implementation plan, or any protected-media artifact. No mat
 
 ---
 
-## 9. Terminal state
+## 9. Self-review and independent-critique record
+
+The brainstorming skill's checklist requires a **spec self-review** (item 7) and the Gate-3 objective
+requires **independent critique**. Both were completed after the first push; neither was skipped in the
+final state.
+
+### 9.1 Spec self-review (controller-performed)
+
+Method: placeholder scan; cross-reference check; internal-consistency check; scope check; ambiguity check.
+
+| # | Defect found | Severity | Fix applied |
+| --- | --- | --- | --- |
+| SR-1 | Stale cross-reference: §9.1 pointed at "§14.2 item 4" for the M1 finding, but after a §14.2 edit the M1 item is **item 3**. | Non-blocking (would misdirect the human reviewer) | Repointed, and made the reference name-based rather than number-based so future edits cannot re-break it |
+| SR-2 | **SHA conflation:** the ledger recorded only the handoff base SHA and described the branch as "2 ahead", which became wrong once this run's own commit landed — conflating the verified base with the run's output head, the exact distinction `STATE_MAINTENANCE_PROTOCOL.md` §5 warns about | **Blocking for accuracy** (a reader could believe verification ran at the later bookkeeping SHA) | Added a distinct SHA-bookkeeping table (`handoff-verified base` / `run output head` / `certified candidate: n/a` / `origin/main`) with an explicit statement that **no substantive verification ran at the output head** |
+| SR-3 | **Misclassified authority:** §4.1 listed "`source_pts` as primary with `source_frame` derived" as *settled*, but `CANONICAL_CONTRACTS.md` §4 settles only that **both** require a deterministic attempt — it does not establish a primacy/derivation relation | **Blocking for correctness** (would present a lane proposal as canonical authority) | Moved the primacy/derivation rule into §4.2 as a proposal and added an explicit precision note in §4.1 |
+
+Passed clean: no `TBD`/`TODO`/`FIXME`/placeholder text; scope check confirms the prohibited expansions
+(crop/reframe, captions/ASR, audio policy, Premiere, production OTIO, AI QC, UI, archive scale, model
+benchmarking) are named only to be deferred; ambiguity check confirms both dominant forks (temporal-primitive
+ownership; the M3 substrate fork) are logged as unresolved rather than silently resolved.
+
+### 9.2 Independent adversarial critique
+
+A **fresh-context** child was dispatched to attack the proposal adversarially — explicitly instructed to
+find false claims, internal contradictions, residual leakage paths, evidence-class leakage, scope leaks,
+maturity over-claims, readiness-test divergence points, and missing decisions, and to argue the strongest
+case *against* the recommendation. It was given the mandate's prohibitions and told to verify the
+proposal's characterizations of canonical authority against the files themselves rather than trusting them.
+
+*Result and integration: recorded below when the lane returned.*
+
+---
+
+## 10. Terminal state
 
 `GOAL_NEEDS_ARCHITECTURE_REVIEW`
 

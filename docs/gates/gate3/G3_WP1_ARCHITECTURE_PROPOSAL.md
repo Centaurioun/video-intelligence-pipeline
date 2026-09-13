@@ -122,24 +122,32 @@ proves **technical bounds only** — never a semantic boundary.
 
 ### 4.1 Adopt as settled (from existing authority — do NOT re-litigate)
 
-Half-open `[start, end)` endpoint semantics; the prohibition on deriving VFR frames from
-`seconds × nominal FPS`; `source_pts` as primary with `source_frame` derived; the requirement that every
-proxy/timeline/rendered coordinate carry a retained mapping artifact; that corrections supersede rather
-than overwrite; that `MEASURED` requires derivation against named bytes/stream; that a human editorial
-decision is separately required before a plan consumes a refined range.
+Half-open `[start, end)` endpoint semantics (unless a named external standard requires another endpoint
+rule); the prohibition on deriving VFR frames from `seconds × nominal FPS`; that **only** a deterministic
+source-native attempt recording source stream, PTS/frame mapping and measurement derivation may emit
+`source_pts` **or** `source_frame` refinement; the requirement that every proxy/timeline/rendered coordinate
+carry a retained mapping artifact; that corrections supersede rather than overwrite; that `MEASURED`
+requires derivation against named bytes/stream; that a human editorial decision is separately required
+before a plan consumes a refined range.
+
+*Note for precision:* §4 settles that **both** `source_pts` and `source_frame` require a deterministic
+attempt. It does **not** settle a primacy/derivation relation between them, so the rule that
+`source_frame` is *derived from* `source_pts` and is `NOT_OBSERVED` without a validated presentation-order
+PTS enumeration is stated below as a **proposal**, not as settled authority.
 
 ### 4.2 Proposed Gate-3-local encoding rules on existing §4 slots
 
-Exact rational time (integer ticks + reduced rational time base; decimals are derived, labelled
-convenience only); exact-rational rate fields (a single "nominal FPS" is never the rate of record); no
-rounding in internal arithmetic (floor/at-or-after for target selection — a Gate-0 precedent — and
-round-half-even only for decimal display, both recorded as explicit fields); full origin recording
-(absolute stream PTS ticks, time base, `first_presentation_pts`, container/stream `start_pts` and
-`start_time`, `origin_basis` token); a change of origin basis is a **new** record; `source_frame` is a
-presentation-order ordinal requiring a retained validated PTS enumeration, and a decode-order ordinal may
-never occupy that field; DTS/reorder evidence lives in the mapping artifact (the §4 envelope has no DTS
-slot); `vfr` is tri-state derived from measured consecutive presentation-timestamp deltas, never from
-differing metadata rates; affine mapping only as a declared degenerate case, otherwise
+`source_pts` as primary with `source_frame` **derived** and `NOT_OBSERVED` unless a validated
+presentation-order PTS enumeration for that revision/stream is retained; exact rational time (integer
+ticks + reduced rational time base; decimals are derived, labelled convenience only); exact-rational rate
+fields (a single "nominal FPS" is never the rate of record); no rounding in internal arithmetic
+(floor/at-or-after for target selection — a Gate-0 precedent — and round-half-even only for decimal
+display, both recorded as explicit fields); full origin recording (absolute stream PTS ticks, time base,
+`first_presentation_pts`, container/stream `start_pts` and `start_time`, `origin_basis` token); a change of
+origin basis is a **new** record; `source_frame` as a presentation-order ordinal, with a decode-order
+ordinal never occupying that field; DTS/reorder evidence living in the mapping artifact (the §4 envelope
+has no DTS slot); `vfr` as tri-state derived from measured consecutive presentation-timestamp deltas, never
+from differing metadata rates; affine mapping only as a declared degenerate case, otherwise
 frame-list/piecewise; a missing hop is `NOT_OBSERVED`, never assumed identity.
 
 ### 4.3 Hard errors vs represented uncertainty
@@ -349,7 +357,7 @@ the repository), and **success/failure rules frozen** (no testable Gate-3 accept
 
 > **Load-bearing honesty point:** Gate 3 is `M1_CONTRACTED` only under a thin reading. Under the definition
 > it cites, it is arguably **M1-partial**. The controller does **not** silently ratify `M1_CONTRACTED`;
-> this is escalated as §14.2 item 4.
+> this is escalated as the "Is Gate 3 actually at M1?" item in §14.2 (item 3).
 
 ### 9.2 `M2_SCAFFOLDED` — proposed (0 % met today)
 
@@ -583,9 +591,10 @@ timeline-domain representation. (Full option sets with consequence-if-wrong: lan
 ### 14.4 Terminology note
 
 The repository's own vocabulary is `NOT_OBSERVED` (availability), explicit `Forbidden:` lists, and
-`benchmark_status = NOT_RUN` / `BLOCKED_PREREQUISITE`. The token `NOT_AUTHORIZED` appears **nowhere** in
-the repository. This proposal uses "not authorized" as descriptive prose, not as a repository token, and
-does not introduce a new status namespace.
+`benchmark_status = NOT_RUN` / `BLOCKED_PREREQUISITE`. The token `NOT_AUTHORIZED` does not appear in any
+pre-existing repository authority, contract, state file, or source path (verified: 0 occurrences at the
+handoff base `1d3a89b` and on `origin/main`). This proposal uses "not authorized" as descriptive prose
+only, does not introduce a new status namespace, and does not promote `NOT_AUTHORIZED` into vocabulary.
 
 ---
 
