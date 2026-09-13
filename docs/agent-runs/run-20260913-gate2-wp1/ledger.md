@@ -56,8 +56,8 @@ Durable goal: `goal-25eae9d3-c49c-4857-ace1-15b1a7650fec`, revision 1, `maxGoalR
 | CERT2-A | `5616eb79-3304-46fa-80a1-106e574b4715` | one-shot | Generation-2: CERT-2 B1–B6 + CERT-1 #1–#6 closure | `lanes/CERT2-A-blocker-closure.md` | finished (437 lines) | `ACCEPTED` — `CERTIFIED_PASS_WITH_COMMENTS`; 12/12 assigned items closed substantively, 0 new blockers; 2 non-blocking comments (numbering gap; `errno=8` traceability); closed/inactive |
 | CERT2-B | `b002da74-0d56-4829-9e7f-a79740bc46b5` | one-shot | Generation-2: CERT-3 B-1…B-7 + C-1…C-5 closure | `lanes/CERT2-B-blocker-closure.md` | finished (392 lines) | `ACCEPTED` — `CERTIFIED_BLOCKED`; 7/7 blockers + 5/5 comments closed; **1 new blocker**: §20 asserted a completed re-certification that had not happened; closed/inactive |
 | CERT2-C | `347a874c-45a8-4828-996f-09b3775083cb` | one-shot | Generation-2: adversarial regression hunt | `lanes/CERT2-C-regression-hunt.md` | finished (417 lines) | `ACCEPTED` — `CERTIFIED_BLOCKED`; **3 new regressions**: the same §20 over-claim, a `C1`/`C2` identifier collision, and a stale `§9.7` reference in this ledger; all confirmed by the controller; closed/inactive |
-| CERT3-A | (see §10) | one-shot | Generation-3: bounded closure check on remediation pass 2 | pending | pending | pending |
-| CERT3-B | (see §10) | one-shot | Generation-3: bounded regression re-hunt on changed regions | pending | pending | pending |
+| CERT3-A | `39f52f53-1d8a-4249-828c-cbfd3d7e693d` | one-shot | Generation-3: bounded closure check on remediation pass 2 | `lanes/CERT3-A-closure-check.md` | finished (285 lines) | `ACCEPTED` — `CERTIFIED_PASS_WITH_COMMENTS`; REG-1, REG-2, REG-3, N-1 all RESOLVED; 8/8 assigned items sufficient; 0 blockers; closed/inactive |
+| CERT3-B | `84f0fb44-648f-4f40-8284-47ca9a9c4016` | one-shot | Generation-3: bounded regression re-hunt on changed regions | `lanes/CERT3-B-regression-rehunt.md` | finished (508 lines) | `ACCEPTED` — `CERTIFIED_BLOCKED`; **2 new pass-2 regressions** (REG-4 ledger self-reference; REG-5 §20.1 non-blocking-comment over-claim) plus pre-existing over-claims reported; all confirmed by the controller; closed/inactive |
 
 All five discovery lanes started from the same frozen controller SHA `89ae0cf5…`.
 
@@ -134,10 +134,65 @@ Lane assertions were re-checked against the bytes rather than accepted on the ch
 
 Lane claims that are structural inference rather than observation were labelled as such and were **not** promoted to `MEASURED`.
 
-## 8. Open items / next frontier
+## 8. Certification convergence accounting and residual blocker register
 
-1. Collect and disposition the three certification lane memos.
-2. Resolve any justified blockers in at most one remediation pass (bounded convergence).
-3. Commit certification evidence; push `controller/gate2/portfolio-v1`; verify remote equality.
-4. Terminate as `GOAL_NEEDS_ARCHITECTURE_REVIEW` — the first Gate-2 design is not self-approved.
-5. Await architecture answers to AR-1…AR-6 (design §17) before any `writing-plans` transition.
+### 8.1 Generations used
+
+| Generation | Lanes | Outcome |
+| --- | --- | --- |
+| Discovery wave | A, B, C, D, E (5 lanes) | Design authored; 12 required answers; deterministic self-check |
+| Certification 1 | CERT-1, CERT-2, CERT-3 | PASS_WITH_COMMENTS / BLOCKED (6) / BLOCKED (7) |
+| Remediation 1 | controller | 41 replacements; committed `f161b544` |
+| Certification 2 | CERT2-A, CERT2-B, CERT2-C | PASS_WITH_COMMENTS / BLOCKED (1 new) / BLOCKED (3 new) |
+| Remediation 2 | controller | 17 design + 1 ledger replacements; committed `4e9cdac` |
+| Certification 3 | CERT3-A, CERT3-B | PASS_WITH_COMMENTS (0 blockers) / BLOCKED (2 new) |
+
+**Bounded-convergence stop.** The repository allows at most **two** remediation generations after the
+discovery wave. Both have now been used. Certification 3 still returned blockers on the second
+lane, so the controller **stops here rather than opening a third remediation generation**, per the
+explicit no-unbounded-perfection-loop rule. The residual defects below are handed to architecture
+review rather than looped on.
+
+### 8.2 Certification status of the delivered design revision — read this before trusting it
+
+| Item | Value |
+| --- | --- |
+| Delivered design revision | `4e9cdac9344991c74591293c176ddd9b804c52e0` |
+| Delivered design blob | `3acc03faafa86b02ca4a977c3abf8e0a85d0bd0d` |
+| CERT3-A verdict on it | `CERTIFIED_PASS_WITH_COMMENTS` — 0 blockers; REG-1/REG-2/REG-3/N-1 all RESOLVED; 8/8 assigned items sufficient |
+| CERT3-B verdict on it | `CERTIFIED_BLOCKED` — 2 new regressions, plus pre-existing over-claims reported |
+
+**Therefore the delivered design revision is NOT fully certified.** It is a `DRAFT_FOR_ARCHITECTURE_REVIEW`
+carrying a known, enumerated, one-line-each residual defect list. Generation 1's 13 blockers **are**
+closed; the residuals below are all textual. None affects the design's scientific conclusions, its
+mechanism discipline, the shared-contract boundary, or its maturity claim.
+
+### 8.3 Residual defect register (exact required edits; NOT applied by this run)
+
+| ID | Location | Defect | Exact required edit |
+| --- | --- | --- | --- |
+| `REG-5` | design §20.1, L936–L940 | "All four are corrected in this second and final remediation pass, **together with the non-blocking comments those lanes raised**" over-claims: CERT2-B `N-C3` (contention-bound tension between §5 and DEP-7/§13.2/AR-4) and `N-C5` (§20's list omits the remediated CERT-3 `C-1`/`C-2`/`C-3`) were not addressed | Delete the clause "together with the non-blocking comments those lanes raised" and add: "Not all non-blocking comments were addressed; `N-C3` and `N-C5` remain open and are recorded in the run ledger." |
+| `PRE-1` | design, evidence-appendices paragraph, L60–L61 | "their findings were independently re-verified by the controller against the bytes before any were promoted into this design (§18)" **contradicts** the corrected §18/§18.1, which now admit that one claim was promoted without re-verification | Replace with: "findings were checked against the bytes where the controller records doing so; §18.1 states precisely what was and was not re-verified, including one claim promoted without re-verification." |
+| `NIT-1` | design L249 | Residual `(c-live)` shorthand survives the §4(c) rename to `live-injection`/`offline-synthesis` | Rename to `(c) live-injection`. |
+| `NIT-2` | design L282 | "one validator formatting path" mischaracterises `src/gate0/contracts/validator.py:213`, which is a policy-expiry comparison, not formatting | Replace with "one validator policy-expiry comparison path". |
+
+`REG-4` (a newly authored `(see §10)` self-reference in this ledger that resolved to no section) was
+found by CERT3-B and **has been fixed in this ledger**, since the ledger is controller-owned
+bookkeeping and is not the certified artifact.
+
+### 8.4 Additional pre-existing items reported, not fixed
+
+CERT3-B's whole-document sweep also reported: design L127/L754 "B0 … synthetically verified" should be
+tied explicitly to `origin/main:docs/gate0/implementation-receipt.md`; undefined `R10`/`R12`
+references carried over from the red-team lane's guard numbering; and this ledger's §4/§5 wording.
+These are documentation-hygiene items, not evidence defects, and are left for the remediation that
+follows architecture approval.
+
+## 9. Open items / next frontier
+
+1. Terminate this run as `GOAL_NEEDS_ARCHITECTURE_REVIEW` — the first Gate-2 design is not self-approved.
+2. Apply the §8.3 residual edits (four one-line textual fixes) in the remediation that follows approval,
+   then re-freeze and certify the corrected revision.
+3. Await architecture answers to AR-1…AR-6 (design §17) before any `writing-plans` transition.
+4. No `<run_id>/ledger.md` claim here should be read as a Gate-2 promotion; maturity remains
+   `M1_CONTRACTED` and the reliability/scale deficit remains `NOT_OBSERVED`.
