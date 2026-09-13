@@ -35,6 +35,17 @@ _DENIAL_KEYS_V2 = _GENERIC_DENIAL_KEYS_V2 + (HOSTNAME_PROBE_KEY_V2,)
 STAGE_VOCABULARY = frozenset({"RESOLVER_SUPPORT", "TRANSPORT", "NOT_OBSERVED"})
 C12_SATISFYING_STAGES = frozenset({"RESOLVER_SUPPORT"})
 V2_SCOPE_VALUES = frozenset({"SYNTHETIC_ONLY"})
+HOSTNAME_SEMANTIC_ROLE_V2 = "HOSTNAME_RESOLVER_SHAPED_APPLICATION_PATH"
+
+# Declarative object closure for the v2 security-critical subobjects.  The
+# declarative schema sets `additionalProperties: false` on each of these, so a
+# producer that smuggles in an unregistered key must fail in code as well.
+V2_NETWORK_FIELDS = frozenset({"probes"})
+V2_PROBES_FIELDS = frozenset(_DENIAL_KEYS_V2)
+V2_ENTITLEMENT_FIELDS = frozenset({
+    "app_sandbox", "network_client", "network_server", "inherit",
+    "inventory_complete", "temporary_exceptions",
+})
 
 # Per-row required primitives.  A v2 envelope that omits the attribution chain
 # (probe execution identity, process identity, window, raw OS evidence
@@ -82,6 +93,52 @@ def _require_mapping(value: Any, name: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
         raise ValueError(f"{name}_MUST_BE_OBJECT")
     return value
+
+
+def _require_non_empty_string(value: Any, code: str) -> None:
+    if not isinstance(value, str) or not value:
+        raise ValueError(code)
+
+
+def _require_boolean(value: Any, code: str) -> None:
+    # bool is an int subclass, so the boolean and integer checks are deliberately
+    # separate rather than one numeric isinstance test.
+    if not isinstance(value, bool):
+        raise ValueError(code)
+
+
+def _require_integer(value: Any, code: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(code)
+
+
+def _require_integer_or_null(value: Any, code: str) -> None:
+    if value is None:
+        return
+    _require_integer(value, code)
+
+
+def _require_attempted_bytes(value: Any) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError("INVALID_ATTEMPTED_BYTES")
+
+
+def _require_transmitted_bytes(p: Mapping[str, Any], name: str) -> None:
+    # Absence is not a zero-byte observation.  Never manufacture security
+    # evidence from a missing field.
+    if "transmitted_bytes" not in p:
+        raise ValueError(f"{name}_TRANSMITTED_BYTES_NOT_OBSERVED")
+    value = p["transmitted_bytes"]
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("INVALID_TRANSMITTED_BYTES")
+    if value != 0:
+        raise ValueError(f"{name}_TRANSMITTED_BYTES")
+
+
+def _reject_unknown_fields(value: Mapping[str, Any], allowed: frozenset[str], name: str) -> None:
+    unknown = set(value) - allowed
+    if unknown:
+        raise ValueError(f"UNKNOWN_FIELD:{name}:" + ",".join(sorted(unknown)))
 
 
 # --------------------------------------------------------------------------
@@ -151,15 +208,19 @@ def _require_v2_row_fields(p: Mapping[str, Any], name: str, required: frozenset[
 def _require_v2_generic_row(row: Any, name: str) -> None:
     p = _require_mapping(row, name)
     _reject_derived_fields(p, name)
-    unknown = set(p) - V2_GENERIC_ROW_FIELDS
-    if unknown:
-        raise ValueError("UNKNOWN_FIELD:" + ",".join(sorted(unknown)))
+    _reject_unknown_fields(p, V2_GENERIC_ROW_FIELDS, name)
+    # The byte count owns its own absence code so a missing measurement is
+    # always reported as NOT_OBSERVED rather than as a generic missing field.
+    _require_transmitted_bytes(p, name)
     _require_v2_row_fields(p, name, V2_REQUIRED_GENERIC_ROW_FIELDS)
-    if "transmitted_bytes" not in p:
-        raise ValueError(f"{name}_TRANSMITTED_BYTES_NOT_OBSERVED")
-    if p["transmitted_bytes"] != 0:
-        raise ValueError(f"{name}_TRANSMITTED_BYTES")
-    if p.get("connected") is not False:
+    _require_non_empty_string(p["probe_execution_id"], "INVALID_PROBE_EXECUTION_ID")
+    _require_boolean(p["attempted"], "INVALID_ATTEMPTED")
+    _require_boolean(p["connected"], "INVALID_CONNECTED")
+    _require_attempted_bytes(p["attempted_bytes"])
+    _require_boolean(p["os_permission_denied"], "INVALID_OS_PERMISSION_DENIED")
+    if "errno_observed" in p:
+        _require_integer_or_null(p["errno_observed"], "INVALID_ERRNO_OBSERVED")
+    if p["connected"] is not False:
         raise ValueError(f"{name}_CONNECTED_MUST_BE_FALSE")
 
 
@@ -167,17 +228,27 @@ def _require_v2_hostname_row(row: Any) -> None:
     name = HOSTNAME_PROBE_KEY_V2
     p = _require_mapping(row, name)
     _reject_derived_fields(p, name)
-    unknown = set(p) - V2_HOSTNAME_ROW_FIELDS
-    if unknown:
-        raise ValueError("UNKNOWN_FIELD:" + ",".join(sorted(unknown)))
+    _reject_unknown_fields(p, V2_HOSTNAME_ROW_FIELDS, name)
+    _require_transmitted_bytes(p, name)
     _require_v2_row_fields(p, name, V2_REQUIRED_HOSTNAME_ROW_FIELDS)
+    _require_non_empty_string(p["probe_execution_id"], "INVALID_PROBE_EXECUTION_ID")
+    _require_boolean(p["attempted"], "INVALID_ATTEMPTED")
+    _require_boolean(p["connected"], "INVALID_CONNECTED")
+    _require_attempted_bytes(p["attempted_bytes"])
+    _require_boolean(p["os_permission_denied"], "INVALID_OS_PERMISSION_DENIED")
+    if "errno_observed" in p:
+        _require_integer_or_null(p["errno_observed"], "INVALID_ERRNO_OBSERVED")
+    _require_non_empty_string(p["intent_label"], "INVALID_INTENT_LABEL")
+    _require_non_empty_string(p["os_evidence_ref"], "INVALID_OS_EVIDENCE_REF")
+    _require_non_empty_string(p["target_safety_validation_ref"],
+                              "INVALID_TARGET_SAFETY_VALIDATION_REF")
+    if p["semantic_role"] != HOSTNAME_SEMANTIC_ROLE_V2:
+        raise ValueError("INVALID_SEMANTIC_ROLE")
+    _require_integer(p["process_identity"], "INVALID_PROCESS_IDENTITY")
+    _require_mapping(p["attribution_window"], "attribution_window")
     if p.get("denied_stage") not in STAGE_VOCABULARY:
         raise ValueError("INVALID_DENIED_STAGE")
-    if "transmitted_bytes" not in p:
-        raise ValueError(f"{name}_TRANSMITTED_BYTES_NOT_OBSERVED")
-    if p["transmitted_bytes"] != 0:
-        raise ValueError(f"{name}_TRANSMITTED_BYTES")
-    if p.get("connected") is not False:
+    if p["connected"] is not False:
         raise ValueError(f"{name}_CONNECTED_MUST_BE_FALSE")
 
 
@@ -186,18 +257,18 @@ def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
 
     There is no partial-v2 mode: a v2 envelope that is missing required v2
     fields hard-fails rather than being partially accepted.  This validator
-    enforces every rule the declarative v2 schema states *structurally*:
-    required sections and row fields, closed enumerations, the entitlement
-    security invariants, the embedded worker-subreceipt namespace, the
-    scope value, and the absence of producer-authored DERIVED fields at both
-    receipt and row level.
+    enforces every rule the declarative v2 schema states: required sections and
+    row fields, closed enumerations, non-empty string and primitive-type rules,
+    the entitlement security invariants and object closure, the embedded
+    worker-subreceipt namespace, the scope value, and the absence of
+    producer-authored DERIVED fields at both receipt and row level.
 
-    Row value/type parity with the declarative schema (for example non-empty
-    string constraints, numeric types, and `additionalProperties: false` on
-    the `network`, `probes` and `entitlements` objects) is completed in Task 5,
-    which owns the finalized v2 envelope.  Until then this validator is
-    strictly narrower than the schema in no respect and never accepts a
-    DERIVED field or a missing required field.
+    Row value/type parity with the declarative schema (non-empty string
+    constraints, numeric and boolean types, integer-or-null ``errno_observed``,
+    and `additionalProperties: false` on the `network`, `probes` and
+    `entitlements` objects) is completed here by Task 5, which owns the
+    finalized v2 envelope.  No rule is ever relaxed: a DERIVED field or a
+    missing required field still hard-fails.
     """
     r = _require_mapping(receipt, "receipt")
     if r.get("schema_version") != STAGE_B_SCHEMA_VERSION_V2:
@@ -207,6 +278,7 @@ def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
     missing = REQUIRED_FIELDS_V2 - set(r)
     if missing:
         raise ValueError(f"MISSING_REQUIRED_FIELDS:{','.join(sorted(missing))}")
+    _require_non_empty_string(r["run_id"], "INVALID_RUN_ID")
     if "scope" not in r:
         raise ValueError("SCOPE_MISSING")
     if r["scope"] not in V2_SCOPE_VALUES:
@@ -219,13 +291,28 @@ def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
     if worker.get("schema_version") != WORKER_SCHEMA_VERSION_V2:
         raise ValueError("INVALID_WORKER_SCHEMA_VERSION")
 
+    # C1: signed App Sandbox identity is attested, not merely present as an
+    # empty section.  An empty bundle/signing object is absence of attestation.
+    bundle = _require_mapping(r["bundle"], "bundle")
+    if bundle.get("app_sandbox") is not True:
+        raise ValueError("INVALID_BUNDLE_ATTESTATION")
+    signing = _require_mapping(r["signing"], "signing")
+    if signing.get("signature_status") != "VALID":
+        raise ValueError("INVALID_SIGNING_ATTESTATION")
+    _require_non_empty_string(signing.get("identity"), "INVALID_SIGNING_IDENTITY")
+    _require_non_empty_string(signing.get("designated_requirement"),
+                              "INVALID_DESIGNATED_REQUIREMENT")
+
     ent = _require_mapping(r["entitlements"], "entitlements")
+    _reject_unknown_fields(ent, V2_ENTITLEMENT_FIELDS, "entitlements")
     for key, expected in _ENTITLEMENT_INVARIANTS:
         if ent.get(key) is not expected:
             raise ValueError(f"INVALID_ENTITLEMENT:{key}")
 
     network = _require_mapping(r["network"], "network")
+    _reject_unknown_fields(network, V2_NETWORK_FIELDS, "network")
     probes = _require_mapping(network.get("probes"), "network_probes")
+    _reject_unknown_fields(probes, V2_PROBES_FIELDS, "network_probes")
     for key in _DENIAL_KEYS_V2:
         if key not in probes:
             raise ValueError(f"MISSING_NETWORK_PROBE:{key}")

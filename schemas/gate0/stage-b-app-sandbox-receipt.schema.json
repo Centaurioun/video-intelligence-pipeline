@@ -1,11 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "stage-b-app-sandbox-receipt.v2",
+  "$comment": "Declarative only; no code reads this file. Every rule here is also enforced in macos_stage_b_contract.validate_stage_b_v2_receipt. Producer-authored objects are OBSERVATION or DECLARED primitives only: DERIVED fields (boundary, outcome, observed_stage, os_denial_class, stage_fidelity, attribution_candidate_count, destination_identity, name_attribution, network_authorization_closure, target_safety_state, c12_pass_eligible, provider_identity_*, verdict) are verifier outputs and must never appear in a producer envelope. additionalProperties is false on the security-critical network, probes and entitlements objects.",
   "type": "object",
   "required": ["schema_version", "status", "backend_id", "run_id", "certified_stage_a_candidate_sha", "bundle", "signing", "entitlements", "runtime_identity", "model", "ffmpeg", "filesystem", "network", "child_inheritance", "lifecycle", "repeatability", "prohibited_actions", "scope", "worker_receipt"],
   "properties": {
     "schema_version": {"const": "stage-b-app-sandbox.v2"},
-    "status": {"type": "string"},
+    "status": {"enum": ["SUCCEEDED", "PASS"]},
     "backend_id": {"const": "macos_app_sandbox_v1"},
     "run_id": {"type": "string", "minLength": 1},
     "scope": {"enum": ["SYNTHETIC_ONLY"]},

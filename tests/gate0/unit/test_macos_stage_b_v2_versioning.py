@@ -101,7 +101,9 @@ def _complete_v2_receipt() -> dict:
         "certified_stage_a_candidate_sha": "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428",
         "scope": "SYNTHETIC_ONLY",
         "worker_receipt": {"schema_version": WORKER_SCHEMA_VERSION_V2},
-        "bundle": {}, "signing": {},
+        "bundle": {"app_sandbox": True},
+        "signing": {"signature_status": "VALID", "identity": "Apple Development: synthetic",
+                    "designated_requirement": "anchor apple generic"},
         "entitlements": {"app_sandbox": True, "network_client": False,
                          "network_server": False, "inherit": False},
         "runtime_identity": {}, "model": {}, "ffmpeg": {},
@@ -177,4 +179,44 @@ def test_v2_top_level_derived_field_is_rejected(field, payload):
     value = _complete_v2_receipt()
     value[field] = payload
     with pytest.raises(ValueError, match="FORBIDDEN_DERIVED_FIELD:receipt"):
+        validate_stage_b_v2_receipt(value)
+
+
+# ---------------------------------------------------------------------------
+# C1: signed App Sandbox identity must be attested in the v2 envelope, not
+# merely present as an empty section.  A v2 envelope carrying no bundle or
+# signing attestation must not validate.
+# ---------------------------------------------------------------------------
+
+def test_v2_bundle_attestation_is_required():
+    value = _complete_v2_receipt()
+    value["bundle"] = {}
+    with pytest.raises(ValueError, match="INVALID_BUNDLE_ATTESTATION"):
+        validate_stage_b_v2_receipt(value)
+
+
+def test_v2_signing_attestation_is_required():
+    value = _complete_v2_receipt()
+    value["signing"] = {"signature_status": "INVALID"}
+    with pytest.raises(ValueError, match="INVALID_SIGNING_ATTESTATION"):
+        validate_stage_b_v2_receipt(value)
+
+
+def test_v2_signing_identity_fields_must_be_non_empty():
+    value = _complete_v2_receipt()
+    value["signing"] = {"signature_status": "VALID", "identity": "",
+                        "designated_requirement": "anchor apple generic"}
+    with pytest.raises(ValueError, match="INVALID_SIGNING_IDENTITY"):
+        validate_stage_b_v2_receipt(value)
+    value = _complete_v2_receipt()
+    value["signing"] = {"signature_status": "VALID", "identity": "dev",
+                        "designated_requirement": ""}
+    with pytest.raises(ValueError, match="INVALID_DESIGNATED_REQUIREMENT"):
+        validate_stage_b_v2_receipt(value)
+
+
+def test_v2_bundle_app_sandbox_must_be_true():
+    value = _complete_v2_receipt()
+    value["bundle"] = {"app_sandbox": False}
+    with pytest.raises(ValueError, match="INVALID_BUNDLE_ATTESTATION"):
         validate_stage_b_v2_receipt(value)
