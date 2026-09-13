@@ -1,0 +1,31 @@
+{
+  "repository": "google/siglip-base-patch16-224",
+  "publisher": "Google",
+  "canonical_url": "https://huggingface.co/google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "revision_resolved_at": "2026-09-13 Europe/Istanbul",
+  "revision_resolution": "Hugging Face official REST API model metadata and revision-bound tree endpoint",
+  "remote_manifest_source": "https://huggingface.co/api/models/google/siglip-base-patch16-224/tree/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed?recursive=true",
+  "remote_files": [
+    {"path": ".gitattributes", "size": 1519, "oid": "a6344aac8c09253b3b630fb776ae94478aa0275b", "category": "repository metadata", "acquire": false, "reason": "Not required for offline loading; repository attributes only."},
+    {"path": "README.md", "size": 4116, "oid": "b7218cf52771e4b0137327aeb8a923d3dc48dfdb", "category": "model card/license identity", "acquire": true, "local_sha256": "86c231c4a7bf0ee2435295413ad5c7cf567c9426f00b79711ce8eda884b7a8d3", "upstream_sha256": null, "digest_comparison": "NOT_COMPARABLE_GIT_BLOB_OID", "reason_if_excluded": null},
+    {"path": "config.json", "size": 432, "oid": "54bbd19bf5ee8f3dad513be4042dfa5dd9d85f15", "category": "model configuration", "acquire": true, "local_sha256": "cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688", "upstream_sha256": null, "digest_comparison": "NOT_COMPARABLE_GIT_BLOB_OID", "reason_if_excluded": null},
+    {"path": "model.safetensors", "size": 812672320, "oid": "b5e2d7feb2f7cf3a5f4a2c52b0ba036e8283df3b", "lfs_oid_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8", "lfs_size": 812672320, "xet_hash": "421489ed67220ff3cf58fefe883271f5dd6fd1bca1f2d24157453b5cc8f82f88", "category": "required model weights", "acquire": true, "local_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8", "upstream_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8", "digest_comparison": "MATCH", "reason_if_excluded": null},
+    {"path": "preprocessor_config.json", "size": 368, "oid": "3c352ecee4198efe2f6c6ba7446892b86203ed32", "category": "image processor configuration", "acquire": true, "local_sha256": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a", "upstream_sha256": null, "digest_comparison": "NOT_COMPARABLE_GIT_BLOB_OID", "reason_if_excluded": null},
+    {"path": "pytorch_model.bin", "size": 812762989, "oid": "c9ba94b3e23aac8b6bc63544255750bf9421c8e8", "lfs_oid_sha256": "eb93f7f526b0a1b0e5f0612630f142bc5b6c05d329edff70478ff0a83e2bcd6e", "lfs_size": 812762989, "xet_hash": "c1882b4cdbba163350a020e94432ae6a9ddafa7f66e39b122f85c80cee9f942f", "category": "duplicate/alternative model weights", "acquire": false, "reason": "Duplicate PyTorch binary; approved preference is model.safetensors and no runtime need was established for the alternative."},
+    {"path": "special_tokens_map.json", "size": 409, "oid": "6555f2261d409dea394d6b6973129a53b8725803", "category": "tokenizer special-token configuration", "acquire": true, "local_sha256": "2b6a1ff67a27e0df9ac0c7d93250fc0d87431c7b366b3d5669217104f9088a26", "upstream_sha256": null, "digest_comparison": "NOT_COMPARABLE_GIT_BLOB_OID", "reason_if_excluded": null},
+    {"path": "spiece.model", "size": 798330, "oid": "a81d858d2426e864b349f0d9830edf5b453256d7", "lfs_oid_sha256": "1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec", "lfs_size": 798330, "xet_hash": "80004a3b080eadaf5b5506765c7446744ce341114fc14fa4f833585f39624696", "category": "SentencePiece tokenizer asset", "acquire": true, "local_sha256": "1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec", "upstream_sha256": "1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec", "digest_comparison": "MATCH", "reason_if_excluded": null},
+    {"path": "tokenizer.json", "size": 2399357, "oid": "6d6fd0bd6cc263099dc98e4fa383f90c9baa3521", "category": "tokenizer configuration", "acquire": true, "local_sha256": "c6e405cb7c670d56636a9402c81023a55bc6c3c53d89cf02b92f5c5005bfe920", "upstream_sha256": null, "digest_comparison": "NOT_COMPARABLE_GIT_BLOB_OID", "reason_if_excluded": null},
+    {"path": "tokenizer_config.json", "size": 711, "oid": "70741c5c1f6d21423ebf51ee77ef2fce868c33f2", "category": "tokenizer configuration", "acquire": true, "local_sha256": "d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb", "upstream_sha256": null, "digest_comparison": "NOT_COMPARABLE_GIT_BLOB_OID", "reason_if_excluded": null}
+  ],
+  "external_evidence_files": [
+    {"path": "BIG_VISION_LICENSE.txt", "source": "https://raw.githubusercontent.com/google-research/big_vision/main/LICENSE", "local_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1", "size": 18673, "purpose": "official publisher Apache-2.0 license evidence"}
+  ],
+  "acquired_total_bytes": 815887399,
+  "staging_classification": "run-scoped external staging outside repository and protected/archive-media roots; not a Git path or production cache policy",
+  "remote_code": "REMOTE_CODE_NOT_REQUIRED based on config/model card: no auto_map or custom code metadata observed; execution was not attempted",
+  "offline_requirements_for_later_runtime": ["explicit local model directory", "local_files_only=True", "HF_HUB_OFFLINE=1", "controlled cache path", "network/telemetry denial", "frozen revision no longer consulted at runtime"],
+  "license_audit": "LICENSE_AUDIT_CONDITIONAL",
+  "license_notes": "README declares apache-2.0; official Google Big Vision Apache-2.0 text is retained. This acquisition does not certify Transformers, PyTorch, tokenizers, Pillow, safetensors, or other runtime dependency licenses, nor training-data/acceptable-use terms.",
+  "authority_notes": "User-supplied reconciliation path/blob were not present in this checkout; local and origin main resolve to 106926a602665fe2746b970360fe81ce285378cf, while planning branch was verified at ede27e5134656dce19779520f05f13376e2d8149. No canonical main mutation was made."
+}
