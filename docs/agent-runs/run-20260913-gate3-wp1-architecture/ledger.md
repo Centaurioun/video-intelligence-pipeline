@@ -628,3 +628,63 @@ canonical contract before acceptance.
 provenance of the 23 decisions (treated as authoritative as supplied); proposal content outside §§12/14.1/25;
 ledger §§9.1–9.7 detail; whether `docs/superpowers/specs/` is a permissible location; and the §22.4/§22.11/§22.12
 lane-memo citations. **No conclusion here relies on those unverified points.**
+
+### 9.10 G3-PLAN-v1 implementation plan — independent review and adjudication
+
+**Owner authorization:** the human owner approved `G3-DESIGN-v1` at exact SHA
+`0f3c2fcf4211fa7ea337a910725edf72af800425` and authorized the `writing-plans` step. Preflight re-verified
+every mutable binding (controller HEAD == approved SHA; `origin/main` == `b7ded2ee…`; contract blob ==
+`c0b665d7…`; remote equality PASS). No authority had moved, so nothing was forced backward.
+
+**Artifacts created:** `docs/superpowers/plans/2026-09-13-gate3-editing-qc-implementation.md` (38 TDD tasks;
+Tasks 1–29 = M2, 30–38 = M3) and
+`docs/superpowers/specs/2026-09-13-gate3-editing-qc-owner-resolutions-addendum.md`, which closes the three
+spec §24 items **without rewriting the approved spec** (A: keep the fallback but YAGNI — not implemented;
+B: exact ceilings 300 s / 256 MiB / concurrency 1; C: normative T7 measured-span-primary).
+
+**Measured environment constraints** (not assumed): Python 3.14.7; **pytest NOT installed**; Gate-0's
+`.venv-gate0` absent; installing packages would need unauthorized network egress. All Gate-3 tests
+therefore use the **stdlib `unittest`** runner. Gate-0's suite cannot be executed here, so Gate-0
+non-regression is asserted **structurally** and its execution is `NOT_OBSERVED`.
+
+**Controller verification before review** found two real defects in Task 6 (the safety-critical T7 rule):
+the declared-rate→ticks conversion ignored the stream time base (1/25 tick instead of 1 tick for 25 fps at
+tb 1/25), and the "declared rate confirmation" fixture `(0,25,50,75)` at tb 1/25 is a **1 fps** stream, not
+25 fps, so its Step 4 was unreachable. Both fixed and all five T7 cases re-derived independently.
+
+**Independent review RESULT — returned**, verdict `NOT executable as written and not yet spec-faithful`,
+with **6 blocking + 11 material + 10 non-blocking** findings. **All were independently re-verified and
+accepted; none rejected.** Commits `e867282`, `3858fb4`, `1e1ec5b`.
+
+The most consequential findings, all confirmed by direct re-derivation:
+
+- **B1** Task 9's assertion could not pass **and** its expectation spanned the discontinuity — itself a T9
+  violation; the self-review's claim to have fixed it was **false**.
+- **B2** Task 38 discovered the test suite **containing itself** while holding its own lease, so Step 4
+  could never pass; the M2/M3 exit commands were unrunnable.
+- **B3** The M3 "real generated synthetic media bytes" were the **recipe re-serialized** (`struct.pack`
+  written then read back) — no container, no `stts`, no `start_time` — so spec §20 was asserted rather than
+  demonstrated. Task 27 now emits a real **ISO-BMFF/MP4** container whose timing lives in
+  `mdhd.timescale` + `stts` (+ `elst`), and Task 31 measures timing by parsing those boxes.
+- **B4** The verifier re-derived nothing and **hard-coded** `independent_of_producer: True`, so the
+  attestation asserted the very independence the gate exists to prove. Independence is now **computed**
+  from entry-point identity and `agreement` from an actual re-derivation.
+- **B5** `m3_would_be_claimable` was `passed > 0 and no resource failure`; it now requires byte evidence, an
+  `AGREE` computed attestation, and a passing discriminating-VFR result.
+- **B6** The owner's 300 s / 256 MiB ceilings were unenforced (no wall clock from the lease's own
+  timestamps, no disk measurement, a constant `0.0` reading, no timeout).
+
+All 11 material findings were also corrected (ingress completeness; M2/M3 boundary; interface contract;
+T7 deviation record; T1 container-derived extent; C2 identity fields; QC vocabulary and attestation-gated
+`PASS`; plan immutability and digest; real `EditorialDecision` enforcement; `PtsTable` monotonicity;
+and honest RED-step relabelling). Nine of ten non-blocking findings were fixed; one was accepted as
+verification tasks.
+
+**Disclosed limitations — not claimed closed:** the reviewer did not read Task 26's other eleven schema
+bodies or Task 21's implementation tail, and **no task's tests have been executed because no implementation
+exists**. Both remain `NOT_OBSERVED`. The plan is **not** claimed defect-free.
+
+**Boundaries honoured:** no implementation, scaffolding, generated media, render artefacts, verifier code,
+schemas-as-code, protected-media work, provider inference, model change, destructive Git, or canonical-main
+write. `writing-plans` **was** invoked (as authorized); `subagent-driven-development` and `executing-plans`
+were **not**. Gate-3 maturity remains **`M1_CONTRACTED`**.
