@@ -372,6 +372,46 @@ repository protocols. Findings are recorded rather than smoothed:
 review of the candidate-ingress boundary** — chain link 1, the link that determines what may enter the chain
 at all. It was designed by one lane and adversarially reviewed by nobody. Escalated as §14.2 item 33.
 
+### 9.4 Controller-side ingress review (chain link 1)
+
+A scoped adversarial review of the §3 ingress boundary was dispatched (the gap identified in §9.3).
+The controller ran its **own** ingress review in parallel rather than deferring to the child.
+
+**Fixed before the child returned (committed `2ce7b90`):**
+
+- **I-I1 — §3 self-contradiction on `MEASURED` at ingress.** The minimum-field enum excluded `MEASURED`
+  while the hard-reject rule rejected only `MEASURED` *from a non-deterministic producer*, implying
+  deterministic `MEASURED` was admitted. Two implementers would have diverged, and the second reading lets
+  an upstream measurement occupy a slot read as a refined range. Resolved to admit **no** `MEASURED` and
+  **no** `source_pts`/`source_frame` at ingress; an upstream deterministic measurement enters as a
+  referenced input artifact. Owner confirms (decision 36).
+- **I-M5 — unfrozen-vocabulary dependency.** Ingress validation requires a `precision` value whose
+  vocabulary is the open decision `U6`, so ingress validation cannot be fully specified until `U6` is
+  frozen. Recorded as a dependency.
+
+**Findings held back deliberately, to be applied only after the child returns** — editing §3 mid-review
+would make the child's findings stale against a moved SHA, which is precisely the defect the first
+reviewer raised. These are recorded here so they are not lost:
+
+- **I-M6 — corroboration laundering.** §3 specifies no independence rule. Repeated ingestion of the same
+  upstream invocation produces distinct assertion records; a downstream consumer could read volume as
+  independent corroboration. Proposed rule: assertions sharing a producer-run/invocation reference are
+  **not** independent corroboration, and re-ingestion must link to the prior attempt rather than
+  silently accumulating.
+- **I-M7 — arrival order carries no semantics.** §3 downgrades provider rank/score to invocation-scoped
+  provenance, but does not state that submission/arrival order is meaningless. Proposed rule: candidate
+  ordering must be explicitly authored and never inherited from arrival or rank (consistent with the
+  editorial lane's trap 2).
+- **I-M8 — producer claims are unvalidated self-assertions.** §3 requires producer kind + invocation ref +
+  resolved model/tool/config, but nothing validates them. Proposed rule: producer identity is a **claim**,
+  recorded as such, corroborated only by the referenced raw response, and self-authorizing for nothing.
+- **I-M9 — no ingress dedupe or overlap rule.** Overlapping or duplicate candidate intervals are neither
+  rejected nor reconciled at ingress; §3 should either reconcile them or record them as distinct
+  candidates with an explicit relation.
+
+**Discipline note:** the controller did not treat its own review as sufficient. The independent child
+review is the required step; the controller's findings above are supplemental.
+
 ---
 
 ## 10. Terminal state
