@@ -83,3 +83,15 @@ system_profiler (25,769,803,776 bytes by `hw.memsize`); Xcode developer path
 present; Python 3.14.7 at `/opt/homebrew/bin/python3`; no `python3.11`,
 `ffmpeg`, or `ffprobe` found on PATH. These are MEASURED facts only and no
 tool/package was installed or changed.
+
+## Closeout evidence
+
+- Research artifact commit before closeout: `19bc3c319a0c4837550758a0ee490dbad5693028`.
+- Remote research branch: `origin/research/macos-native-transition-codex-20260913`
+  resolved to the same commit after a normal push.
+- Workspace verifier: all substantive checks passed; the only failure was the
+  expected `local branch is not main` policy check on this research branch.
+- Secret scan: included in the workspace verifier and passed with no tracked
+  credential matches.
+- Canonical `origin/main` remained
+  `805e1e555185c3bde97e7a2cfe2b8efd31718465` throughout closeout.
