@@ -5,7 +5,7 @@
 **Run:** `run-20260913-stage-b-provider-probe-diagnostic`  
 **Branch:** `diagnostic/stage-b-provider-probe-observability-20260913`  
 **Base:** `95ab12cd3d969a4b192ff6787f870dfe4b260eb8`  
-**Diagnostic head:** `659d8d038d1ffc67c3bee184b467b3db11b164b0`
+**Diagnostic head:** `7a5a1b4` (final branch tip; report content was created at `659d8d038d1ffc67c3bee184b467b3db11b164b0`)
 
 ## Scope and preservation
 
