@@ -43,9 +43,13 @@ model download/change, production promotion, Gate promotion, destructive Git, ca
 - **No §4 field is renamed, removed, or re-typed by this design.** The §4 typed-interval envelope is a
   *conceptual* schema (`CANONICAL_CONTRACTS.md` §1: "intentionally omit storage, SQL, API, and
   implementation details"), and every fact Gate 3 needs is reachable through its existing extension
-  surface — principally `origin_description`, `precision`, `mapping_artifact_ref` and
-  `evidence_assertion_refs`, with DTS/reorder evidence carried by the canonical mapping artifact rather
+  surface — principally `origin_description`, `precision`, `refinement_eligibility`, `mapping_artifact_ref`
+  and `evidence_assertion_refs`, with DTS/reorder evidence carried by the canonical mapping artifact rather
   than by a new envelope field.
+  *(Correction: an earlier revision omitted `refinement_eligibility` from this list and never referenced it
+  anywhere, which contradicted the claim below that no §4 field is re-typed. It is the canonical field named
+  for exactly the refinement question, so §3 now sets it explicitly at ingress and §5.1's binding rule
+  consumes it; it is neither retired nor silently ignored.)*
   **Correction to an earlier revision of this document:** it previously claimed "no shared-contract change
   is required" categorically. That was **overstated and is withdrawn.** The accurate statement is narrower:
   no §4 field is renamed or removed, but the design does add Gate-3-profile fields and does raise two
@@ -97,63 +101,99 @@ may be reported as real-media evidence.
 artifact shape. The boundary is therefore a **Gate-3-local profile on a canonical Stage attempt** that
 consumes only canonical Assertion + Interval terms.
 
-**Minimum required candidate fields:** source revision identity (opaque `source_revision_id`, or a
-locator/occurrence ref explicitly marked `revision_resolution = UNRESOLVED`); interval (`interval_id`,
-explicit `time_domain`, `start`/`end`, `endpoint_semantics`, `time_base_or_rate` where the domain needs it,
-`precision`, `producer_attempt_id`); `evidence_class ∈ {VISUALLY_OBSERVED, AUDIO_OBSERVED, MATCHED,
-EDITORIAL_INFERENCE}`; producer kind + invocation ref + resolved model/tool/config + raw-response ref;
-`uncertainty` (known value or explicit unknown); `input_coverage` plus the invocation's provider status
-(`PARTIAL` preserved); `assertion_id`, `assertion_status`, provenance refs.
+**Required fields — the upstream claim is preserved, not rewritten.** The upstream assertion is admitted
+with its canonical envelope intact: `assertion_id`; interval (`interval_id`, `time_domain`, `start`/`end`,
+`endpoint_semantics`, `time_base_or_rate` where the domain needs it, `precision`); `evidence_class` **as
+claimed**; `refinement_eligibility` (a canonical §4 field — set explicitly here, never left undefined);
+producer kind + invocation ref + resolved model/tool/config + raw-response ref; `uncertainty`;
+`input_coverage` plus the invocation's provider status (`PARTIAL` preserved); `assertion_status`; provenance
+refs; and a derived **observation-group key** (see the independence rules). Source revision identity is the
+opaque `source_revision_id`; an unresolved source uses the **distinct pre-revision record shape** below.
 
-**Hard reject** (recorded as an output, never an absent row): identity replaced by a path / provider video
-ID / display title; missing or degenerate interval (`start ≥ end`, negative, absent endpoint semantics); a
-time domain outside the canonical set; missing producer/invocation ref; **any `MEASURED` assertion at
-ingress, regardless of producer** (see the consistency note below); **any `source_pts`/`source_frame`
-interval at ingress regardless of producer**; `NOT_OBSERVED` offered as a class; coverage omitted while the
-invocation was `PARTIAL`; **any field asserting policy authorization — a candidate never authorizes reading
-source media.**
+**Hard reject — malformed input only** (recorded as an output, never an absent row).
+**Precedence: this predicate is evaluated before any downgrade. A rejected input is never also downgraded,
+so the reject set and the downgrade set are disjoint by construction.**
 
-> **Consistency correction (controller-found).** An earlier revision was **self-contradictory** about
-> `MEASURED` at ingress: the minimum-field list admitted only
-> `{VISUALLY_OBSERVED, AUDIO_OBSERVED, MATCHED, EDITORIAL_INFERENCE}` (excluding `MEASURED`), while the
-> hard-reject rule rejected only "`MEASURED` … from a **non-deterministic** producer" — implying that
-> `MEASURED` from a deterministic producer was **admitted**. Two competent implementers would have diverged.
-> **Resolved as a proposal (owner confirms — §14.2 item 36):** ingress admits **no** `MEASURED` and **no**
-> `source_pts`/`source_frame` interval at all. Rationale: `MEASURED` source-native refinement is Gate 3's
-> **own** `C2` output, produced only by a Gate-3 refinement attempt; a candidate is by definition
-> candidate-domain evidence. An upstream deterministic measurement, if one exists, enters as a **referenced
-> input artifact** (`input_artifact_refs`), never as an ingress candidate assertion — otherwise an upstream
-> measurement could occupy a slot a consumer reads as a refined range.
+- identity replaced by a path / provider video ID / display title;
+- missing interval, absent `endpoint_semantics`, negative endpoints, or a time domain outside the canonical
+  set;
+- **`start ≥ end`, including a zero-length interval** — a hard error per §4.3, never an admitted
+  "degenerate" record;
+- missing producer/invocation ref;
+- `NOT_OBSERVED` offered as a class;
+- coverage omitted while the invocation was `PARTIAL`;
+- **any field asserting policy authorization — a candidate never authorizes reading source media.**
+
+> **Correction (independent-review-found; two defects of the same class).** An earlier revision was
+> self-contradictory in two ways. **(i)** The hard-reject banned **any** `MEASURED` and **any**
+> `source_pts`/`source_frame` *by class and domain*, while the downgrade list simultaneously named
+> "model-declared `source_pts`/`source_frame`" and a zero-length "`degenerate_candidate`" as **admitted** —
+> the two lists overlapped and no precedence rule existed, so two implementers would diverge on whether such
+> a row is rejected or admitted. **(ii)** `degenerate_candidate` was an **undeclared token** belonging to no
+> canonical namespace, contradicting this proposal's own "no new values" rule (§5.2). **Resolved:** ingress
+> no longer rejects a claim merely for its class or time domain; an explicit precedence rule makes the sets
+> disjoint; zero-length is reject-only; and `degenerate_candidate` is **withdrawn**.
+
+**Binding eligibility is the structural bar — not an ingress rejection.** Upstream claims, **whatever their
+class or time domain (including `MEASURED` and `source_pts`/`source_frame`)**, are admitted as *upstream
+evidence* and are **never binding-eligible**. A binding slot (plan pin, `L4.source_interval_ref`,
+`L2.accepted_refined_sub_interval_ref`) accepts only an interval emitted by a **Gate-3 deterministic
+refinement attempt** (§5.1). This preserves valid upstream evidence — its class, subject, uncertainty and
+provenance — while still preventing any upstream claim from bypassing Gate-3 refinement. The bar is a
+**provenance** rule, which is both narrower and safer than deleting evidence at the door.
 
 > **Dependency note.** Ingress validation requires a `precision` value, but the `precision` **vocabulary is
 > an open decision** (§14.1 item U6). Ingress validation therefore cannot be fully specified until U6 is
 > frozen; this is the same dependency shape as the fixture matrix's reliance on U7.
 
-**Downgrade** (admit + record, never silent): model-declared `source_pts`/`source_frame` →
-`semantic_seconds` with `precision = semantic-window`, original claim retained verbatim as provenance;
-declared exactness without a recorded deterministic method → `semantic-window`; zero-length interval →
-`degenerate_candidate`; provider rank/score used as order/precision/status → invocation-scoped provenance;
-unresolved revision → admitted, refinement later `BLOCKED`; omitted uncertainty → explicit unknown (never
-default 0).
+**Downgrade** (applies **only** to input that survived the reject predicate; admit + record, never silent,
+never overwriting): a **mis-typed** claim — exactness asserted without a recorded deterministic method —
+is re-typed to `semantic-window`, with the original claim retained as a **first-class record** carrying the
+class, subject, uncertainty and provenance it was submitted with, never overwritten and never reduced to a
+provenance string (§1: corrections supersede, they do not overwrite); provider rank/score used as
+order/precision/status → invocation-scoped provenance only; omitted uncertainty → explicit unknown (never
+default 0); a claim whose asserted exactness cannot be corroborated is marked `assertion_status = UNCERTAIN`
+rather than silently strengthened.
+
+**Unresolved-revision input is a distinct pre-revision record shape, not an interval.** An interval requires
+a `source_revision_id` (canonical §4), so an unresolved source is recorded as an occurrence ref plus
+`revision_resolution = PENDING` and **carries no interval**. When the revision is later resolved, that
+**supersedes** the pre-revision record with a new interval-bearing record (§1); refinement stays `BLOCKED`
+until then. An occurrence id must never occupy a `source_revision_id` slot.
+
+**Refinement requests are a separate envelope, not candidates.** A human- or policy-originated *request* to
+refine a range (for example an editor indicating a neighbourhood) is not an assertion and must not be
+modelled as a candidate claim. It carries the request, and later a distinct resolved result (§4.2), and must
+not be caught by the candidate reject predicate.
 
 **Ingress independence, ordering, identity, and dedupe rules** *(controller-found; owner confirms —
 §14.2 item 37)*:
 
-- **No corroboration by volume.** Assertions sharing a producer-run / invocation reference are **not**
-  independent corroboration. Re-ingestion of the same upstream invocation is a **new attempt linked to the
-  prior attempt**, never a silent accumulation of records that a consumer could read as agreement. Without
-  this, repeated submission manufactures apparent support for a single claim.
-- **Arrival order carries no semantics.** Submission/arrival order is meaningless. Candidate ordering must
-  be **explicitly authored**; it must never be inherited from arrival sequence, retrieval rank, or a model
-  score. (Consistent with §5.1 and the editorial lane's trap 2.)
+- **No corroboration by volume — enforced by a derived key, not by prose.** Every ingress candidate
+  carries a derived **observation-group key** (a digest over producer + configuration + input set, bound to
+  the canonical Stage-attempt idempotency key of §1/§6). Assertions sharing a group key are **one
+  observation**. Re-ingestion is a **new attempt whose key links to the prior attempt**, never a silent
+  accumulation. **No projection may count rows within one observation group as multiple observations.**
+  *(Correction: an earlier revision stated this as consumer-behaviour prose over records that could not
+  express independence, and it keyed only on a shadowed invocation reference — so a re-run under a fresh
+  reference escaped it entirely. The group key is the enforcement point.)*
+- **Arrival order carries no semantics; ties need an explicit rule.** Submission/arrival order is
+  meaningless. Candidate ordering must be **explicitly authored**; it must never be inherited from arrival
+  sequence, retrieval rank, or a model score. Any **tie-break** between equally valid candidates must be a
+  declared, recorded, non-semantic policy — never an implicit "first valid wins". The same
+  explicitly-authored constraint applies to `L4`'s track/order.
 - **Producer identity is an unvalidated claim.** Producer kind, invocation ref, resolved model/tool/config,
   and raw-response ref are **self-assertions**. They are recorded as claims, corroborated only by the
-  referenced raw response, and are **self-authorizing for nothing** — in particular they neither
-  authenticate the submitter nor establish that any bytes were lawfully read.
-- **Overlap and duplication are recorded, not silently merged.** Overlapping or duplicate candidate
-  intervals are either reconciled under an explicit declared relation or retained as **distinct**
-  candidates with an explicit relation record. Silent dedupe is prohibited, because it would erase the
-  difference between two independent observations and one repeated observation.
+  referenced raw response, and are **self-authorizing for nothing** — they neither authenticate the submitter
+  nor establish that any bytes were lawfully read. **Independence is therefore never *established* by
+  ingress**; a projection must not infer independent agreement from multiplicity.
+- **Overlap and duplication are recorded, not silently merged — and the carrier is named.** Ingress must
+  record an explicit **overlap/duplication determination** (including an explicit "none detected") computed
+  from canonical interval comparison, so that absence of a relation is a recorded determination rather than
+  an omission. Where an overlapping or duplicate pair exists, the relation is carried by the canonical
+  **Match relation** record (§1) — the natural carrier, now wired to `L1`/`C1` — or reconciled under an
+  explicitly declared policy. Silent dedupe is prohibited, because it erases the difference between two
+  independent observations and one repeated observation.
 
 **Explicitly not assumed upstream:** no provider/model/prompt identity; no assumption an adapter exists; no
 assumption the candidate domain is seconds or frame-accurate; no assumption bytes were read, probed,
@@ -261,17 +301,31 @@ The **mapping artifact is not a new record** — it is a canonical §1 Derived a
 
 ### 5.1 Structural (not prose) enforcement of the chain
 
-- A candidate interval **cannot be constructed** in `source_pts`/`source_frame` at all (domain/producer
-  typing). Binding slots (plan pins, `L4.source_interval_ref`, `L2.accepted_refined_sub_interval_ref`)
-  are typed **refined-only**; candidate ids may appear only in explanation/trace slots no consumer reads.
-- **A binding is valid only when the interval's `time_domain ∈ {source_pts, source_frame}`** with a
-  retained presentation-order enumeration for that revision/stream. "Refined" alone is **not** sufficient.
-  A `MEASURED` `proxy_time`, `timeline_time`, or `rendered_output` interval — even one produced by a
-  deterministic attempt with a recorded derivation — **must not** satisfy a plan binding, an editorial
-  decision's `decided_on`, or a placement's `source_interval_ref`. Without this restriction the
-  `measured-PTS/frame → human-editorial-decision` link is collapsible, because a rendered-output or proxy
-  coordinate could otherwise be bound as if it were a source cut. *(This rule was present in the editorial
-  lane's trap list and was dropped in an earlier synthesis revision; restored.)*
+- **Binding eligibility is a provenance rule, not a domain prohibition at the door.** Upstream and candidate
+  records may carry any class or time domain they legitimately hold (§3). Binding slots (plan pins,
+  `L4.source_interval_ref`, `L2.accepted_refined_sub_interval_ref`) are typed **refined-only** and accept
+  **only** an interval emitted by a **Gate-3 deterministic refinement attempt** (`C2`) with a recorded
+  derivation; candidate and upstream ids may appear only in explanation/trace slots no consumer reads.
+  *(Correction: an earlier revision instead forbade candidate intervals from being constructed in
+  `source_pts`/`source_frame` at all, which deleted valid upstream evidence at the door. The provenance bar
+  achieves the same protection without the loss, and it is what makes §3's evidence preservation safe.)*
+- **A binding is valid only when all of the following hold** — "refined" alone is **not** sufficient:
+  1. **provenance:** the interval was emitted by a Gate-3 deterministic refinement attempt with recorded
+     derivation (not a re-labelled candidate, and not an opaque referenced artifact);
+  2. **domain:** `time_domain ∈ {source_pts, source_frame}`. A `MEASURED` `proxy_time`, `timeline_time`, or
+     `rendered_output` interval — even one produced by a deterministic attempt with a recorded derivation —
+     **must not** satisfy a plan binding, an editorial decision's `decided_on`, or a placement's
+     `source_interval_ref`; otherwise the `measured-PTS/frame → human-editorial-decision` link is
+     collapsible by binding a rendered-output or proxy coordinate as if it were a source cut;
+  3. **for `source_pts`:** a retained deterministic PTS mapping sufficient to validate that **both declared
+     endpoints are members of the measured PTS sequence** and that the interval is in bounds. A full
+     presentation-order enumeration is **not** required for `source_pts`;
+  4. **for `source_frame`:** additionally the **presentation-order ordinal basis** — a retained
+     presentation-order PTS enumeration plus a declared dedupe policy — because ordinality is what is being
+     asserted. *(Correction: an earlier revision required the enumeration conjunct for **both** domains,
+     which promoted a `source_frame`-specific and still-open precondition (U2) into a universal binding
+     gate and made a legitimate `source_pts` refinement unbindable. §4.3 already hard-errors only
+     `source_frame`-without-enumeration.)*
 - `L2` is keyed on a refined interval **revision** id, so a decision about a candidate is type-invalid, and
   **re-refinement invalidates the binding** (demoting the plan revision pending re-review).
 - Refinement requires a recorded **derivation**, so "refinement" cannot be a re-label: numeric equality
@@ -336,45 +390,55 @@ alone and is stated as an assumption.
 
 ### 7.1 The proposed anti-promotion mechanism
 
-> **Attribution correction (was wrong in an earlier revision).** An earlier revision presented the
-> producer→class **admissibility matrix** as canonical-derived. It is **not**. `CANONICAL_CONTRACTS.md`
-> §2 (L50–56) contains the `producer` **enum** and a class table whose rows are defined by *method*, but
-> **no producer↔class binding anywhere**. The matrix is this proposal's own **`PROPOSED_DESIGN`**, it is
-> not existing authority, and it **narrows** canonical behaviour (e.g. §2's `MATCHED` row would admit a
-> human-authored match assertion that this rule would make record-invalid). It is therefore added to the
-> decision queue (§14.2 item 23) and must be approved by the owner before any implementer relies on it.
+> **Attribution and scope correction (independent-review-found).** An earlier revision presented a
+> producer→class **admissibility matrix** and made a violating record "**invalid at record validation**".
+> Two things were wrong with that. **(i)** It is not canonical: `CANONICAL_CONTRACTS.md` §2 (L50–56) contains
+> the `producer` **enum** and a class table whose rows are defined by *method*, with **no producer↔class
+> binding anywhere**. **(ii)** More seriously, *record validity* is a **shared-contract** property: a matrix
+> that voids records would reach outside Gate 3 and contradict §2's own "conflicting assertions coexist" and
+> its permission for `human`/`model` producers with any class. `COORDINATOR_STATE.md` states Gate 3 "MAY NOT
+> … ALTER SHARED CONTRACTS UNILATERALLY", and the executor amendment leaves shared-contract ownership
+> unchanged — so a **global** matrix exceeds Gate-3 authority regardless of whether it is a good idea.
+> **Resolved: the matrix is replaced by Gate-3-local *emission* and *consumption* rules.** Canonical class
+> assignment is left intact; Gate 3 constrains only what *it* emits and what *it* will *consume* for a
+> binding, a status projection, or a `PASS`. These are reversible and touch no immutable epoch.
 
-The mechanism is *intended to be* structural rather than policy prose. Its four layers:
+The mechanism is *intended to be* structural rather than policy prose. Its five layers:
 
-1. **Producer-type admissibility matrix** **`PROPOSED_DESIGN`**. Canonical §2 fixes
-   `producer ∈ {human, deterministic_tool, model, comparison_method}`; the *binding* of class to producer
-   is proposed here: only `deterministic_tool` may set `MEASURED`; only a **deterministic**
-   `comparison_method` may set `MATCHED`; `model`/`human` may set only the three observed/inferred classes.
-   A violating record is invalid at record validation.
-   **Determinism qualifier (correction):** an earlier revision dropped the word "deterministic" from the
-   `MATCHED` rule, allowing a *model similarity* comparator to emit `MATCHED`. Canonical §2 defines
-   `MATCHED` as "A comparison/**similarity** relation with method, inputs, score, and uncertainty", so the
-   hole was real. `MATCHED` now requires a declared **deterministic** method + inputs + score derivation,
-   and **no non-deterministic `MATCHED` may feed any status projection or `PASS`.**
-2. **Derivation requirement.** `MEASURED` additionally requires named tool + command/config digest + input
+1. **Gate-3-local emission and consumption rules** **`PROPOSED_DESIGN`** (owner confirms — §14.2 item 23).
+   *Emission:* a Gate-3 attempt may emit `MEASURED` only from a `deterministic_tool` producer with a
+   derivation block, and may emit `MATCHED` only from a declared **deterministic** comparison with replayable
+   inputs. *Consumption:* a Gate-3 binding, status projection, or `PASS` **may consume** only a `MEASURED`
+   satisfying layer 2, and a `MATCHED` satisfying the determinism token below. **Nothing here voids a record
+   created elsewhere**; a non-conforming upstream record simply cannot be *consumed* by Gate 3.
+   **Determinism token (correction).** An earlier revision required determinism at `MATCHED` emission while
+   providing **no field to carry it**, so the rule was unenforceable, and a later revision dropped the word
+   "deterministic" from the M3 criterion entirely. `MATCHED` and `MEASURED` assertions now carry an explicit
+   **`method_kind`** (e.g. `deterministic | model_scored | human_judged`) plus a **`replay_availability`**
+   field. "Genuine `MATCHED`" is defined as: method_kind = `deterministic` **and** replay_availability =
+   replayable. The determinism bar sits at **consumption** (`PASS` projection), not at canonical emission —
+   so a non-deterministic similarity `MATCHED` may exist as valid canonical relation evidence while being
+   **barred from establishing a deterministic technical `PASS`**.
+2. **Derivation requirement.** A consumed `MEASURED` requires named tool + command/config digest + input
    artifact digest + the named byte/stream + a recomputable formula. A confidence score **has no such chain
    and cannot fill the shape.**
 3. **Separate field.** Confidence lives in `model_confidence`, outside the `evidence_class` enum; no
    *assignment* path maps a score into a class. **Known residual (not closed):** a threshold on
-   `model_confidence` could still gate ordering or admissibility, and no blind-presentation rule prevents
-   provider rank/score from shaping which options an editorial decider sees. This is escalated
-   (§14.2 item 24) rather than claimed closed.
-4. **Immutability/supersession.** `evidence_class` is fixed at creation; reclassification is a new
-   assertion whose producer must itself be admissible, so review acceptance can never promote in place.
-5. **Replay.** `MEASURED` must be independently recomputable from the named inputs by a **different**
-   deterministic tool.
+   `model_confidence` could still gate ordering, and no blind-presentation rule yet prevents provider
+   rank/score from shaping which options an editorial decider sees. Escalated (§14.2 items 24–25), not
+   claimed closed.
+4. **Immutability/supersession.** `evidence_class` is fixed at creation; reclassification is a new assertion,
+   so review acceptance can never promote a class in place.
+5. **Replay.** A consumed `MEASURED` must be independently recomputable from the named inputs by a
+   **different** deterministic tool.
 
 **Known limit of the word "structural" (correction).** An earlier revision claimed this mechanism is
 "structural, not policy prose" and therefore makes promotion impossible. That is **too strong**. Adapter
-probe results are *self-declared* by the adapter, and layer 5's independent replay is a requirement that no
-field currently enforces; §6.2 concedes this. The honest claim is: the mechanism makes casual or accidental
-promotion structurally hard and detectable, **not impossible.** Two leakage paths remain open and are
-escalated: self-declared adapter probes, and `model_confidence`-gated ordering (§14.2 items 24–25).
+probe results are *self-declared*, and layer 5's independent replay is a requirement that no field currently
+enforces; §6.2 concedes this. The honest claim: the mechanism makes casual or accidental promotion
+structurally hard and detectable, **not impossible.** Open leakage paths are escalated rather than claimed
+closed: self-declared adapter probes, `model_confidence`-gated ordering, and the `method_kind` /
+`replay_availability` fields being self-declared like every other producer claim (§14.2 items 24–25, 27, 39).
 
 ### 7.2 Technical vs editorial QC
 
@@ -495,6 +559,12 @@ refs (`origin/planning/continuous-parallelism-v1` @ `911045d`, `planning/superpo
 `origin/main`, and both self-declare as planning-only. The criteria below adopt those one-line semantics
 and are otherwise **`PROPOSED_DESIGN` requiring explicit human approval**.
 
+> **Reading note (review-raised).** The criteria in this section are phrased as verification requirements
+> because that is what an acceptance criterion *is* — a test a future implementation must satisfy. They are
+> **not** claims that any verification has occurred: nothing has been implemented, scaffolded or executed,
+> and every statement here remains `EDITORIAL_INFERENCE`-class design reasoning per §2.3. A maturity claim
+> would require the owner-approved promotion record defined in §9.5.
+
 ### 9.1 `M1_CONTRACTED` — currently claimed, but only thinly
 
 Satisfied: the Gate question; the evidence-class/status/interval/rebuildability contracts (blob
@@ -527,9 +597,13 @@ asserting *both* that `seconds × nominal FPS` gives the wrong frame *and* that 
 the right one; half-open endpoint semantics with no rounding and no blending at a boundary; source-native
 refinement emitting `source_pts`/`source_frame` only from a deterministic attempt with recorded derivation;
 a **synthetic render→QC round trip** resolving output frame → timeline → source PTS/frame against the
-fixture's declared pattern with a co-emitted, digest-bound mapping artifact; **structural** evidence-class
-separation (only `deterministic_tool` may emit `MEASURED`; only `comparison_method` may emit `MATCHED`;
-`model_confidence` outside the class enum; `evidence_class` immutable); reproducibility from recorded
+fixture's declared pattern with a co-emitted, digest-bound mapping artifact; **Gate-3-local
+evidence-consumption rules** — *not* the producer→class matrix, which is unapproved (§7.1, §14.2 item 23)
+and is **not** an acceptance criterion: the criterion is that no Gate-3 binding, status projection, or
+`PASS` consumes a non-`MEASURED` assertion as measurement, consumes a `MATCHED` whose `method_kind` is not
+`deterministic` **or** whose `replay_availability` is not replayable, or consumes any assertion lacking the
+required derivation; `model_confidence` stays outside the class enum and `evidence_class` is immutable;
+reproducibility from recorded
 inputs (or an explicit `declared_determinism_scope`); the **single heavy-execution lease** explicitly
 acquired/released with observable concurrency ≤ 1; persisted run manifest + content digests + a receipt
 with reproducibility commands and an explicit non-claims / `NOT_OBSERVED` block; and maturity **not**
@@ -764,10 +838,18 @@ Full option sets with consequence-if-wrong for every item: lane A memo §Unresol
 
 **Additional decisions surfaced by the independent review (all were missing from the earlier revision):**
 
-23. **Approve or reject the producer→class admissibility matrix.** It is a **proposal**, not canonical
-    (§7.1), and it *narrows* canonical behaviour. Until approved, no implementer may treat it as a rule.
-24. **`MATCHED` determinism.** Must a `comparison_method` producer be deterministic, and may any status
-    projection or `PASS` consume a `MATCHED` row at all? (§7.1 item 1.)
+23. **Approve or reject the Gate-3-local emission/consumption rules** (§7.1). *Corrected scope:* these are
+    **no longer** a global producer→class admissibility matrix — that was withdrawn because record validity
+    is a shared-contract property and `COORDINATOR_STATE.md` forbids Gate 3 altering shared contracts
+    unilaterally. The rules now constrain only what Gate 3 **emits** and what Gate 3 will **consume** for a
+    binding, status projection, or `PASS`. Until approved, no implementer may treat them as a rule. If a
+    global validity rule is wanted, it must be routed as a **contract-owner change request**, not as an M3
+    criterion.
+24. **`MATCHED` determinism and its representation.** `MATCHED` and `MEASURED` now carry `method_kind`
+    (`deterministic | model_scored | human_judged`) and `replay_availability`. Confirm the token set, and
+    confirm that a **non-deterministic** `MATCHED` may exist as valid canonical relation evidence while being
+    **barred from any status projection or `PASS`** (§7.1 item 1). Note the token is **self-declared** like
+    every producer claim, so the enforcement limit must be accepted or a stronger mechanism specified.
 25. **Decider blindness.** Must the human editorial decider be **blind** to provider rank, model score, and
     candidate ordering? No blind-presentation rule exists; rank/score could shape which options the decider
     sees even though they cannot be assigned into `evidence_class`. (§7.1 item 3 residual.)
@@ -780,7 +862,8 @@ Full option sets with consequence-if-wrong for every item: lane A memo §Unresol
     second tool mandatory, and if so which class does its result carry?
 28. **`origin_description` scope.** What exactly may occupy `origin_description`, and does adding a §4-profile
     field constitute extension of a conceptual envelope or an epoch change? (§2.1.)
-29. **Grandfathering.** What happens to assertions created before the admissibility matrix exists? Does
+29. **Grandfathering.** What happens to assertions created before the Gate-3-local emission/consumption
+    rules take effect? Does
     `evidence_class` immutability block reclassifying pre-existing wrong-class records?
 30. **Gate-3-local retention/tombstone.** L1–L4 records have no retention, availability, or tombstone rule,
     although canonical §1/§6 require one for derived artifacts.
@@ -798,18 +881,35 @@ Full option sets with consequence-if-wrong for every item: lane A memo §Unresol
 35. **Design-doc location.** Written to `docs/gates/gate3/` rather than the brainstorming-conventional
     `docs/superpowers/specs/`, because the latter holds *approved* specs and this document is explicitly
     unapproved. Confirm the location or direct relocation.
-36. **Confirm that ingress admits no `MEASURED` and no `source_pts`/`source_frame` interval at all**, with an
-    upstream deterministic measurement entering as a referenced input artifact rather than as an ingress
-    candidate assertion. (Resolves a self-contradiction the controller found in §3; §14.2 item 23's matrix
-    and §5.1's binding-domain rule both depend on this being settled in the same direction.)
-37. **Confirm the ingress independence/ordering/identity/dedupe rules** in §3: no corroboration by volume
-    across a shared invocation; arrival order carries no semantics; producer identity is an unvalidated
-    self-assertion that authorizes nothing; overlap and duplication are recorded under an explicit relation
-    rather than silently merged.
-38. **Accept or replace the controller ingress review.** The independent adversarial review of chain link 1
-    was **dispatched but did not return** within its time box and was stopped (see ledger §9.4). The ingress
-    boundary therefore carries a **controller review only**, not a returned independent review. Either
-    accept that limitation explicitly, or require a fresh independent review of §3 before design approval.
+36. **Confirm the evidence-preserving ingress model** (§3). *Corrected:* an earlier revision prohibited
+    `MEASURED` and `source_pts`/`source_frame` at ingress outright. That was withdrawn as **over-broad and
+    evidence-losing**. Ingress now admits an upstream claim **with its class, subject, domain, uncertainty and
+    coverage preserved**, and bars it from every binding slot by **provenance** — a binding accepts only an
+    interval emitted by a Gate-3 deterministic refinement attempt (§5.1). Confirm this model, and confirm the
+    disjointness/precedence rule (reject predicate evaluated before any downgrade) and the withdrawal of
+    `degenerate_candidate` (zero-length is now reject-only).
+37. **Confirm the ingress independence/ordering/identity/dedupe rules** in §3, as corrected: no corroboration
+    by volume **enforced through a derived observation-group key**, not prose; arrival order carries no
+    semantics and ties require a declared non-semantic rule; producer identity is an unvalidated
+    self-assertion that authorizes nothing and never establishes independence; overlap and duplication are
+    carried by the canonical **Match relation** with an explicit determination recorded (including "none
+    detected").
+38. **Ingress independent review — CLOSED.** The earlier independent ingress review did not return; a fresh
+    independent review **was performed** against `efb441935875a6c426c958461c6870abcc1a4aca` under G3-WP1R and
+    **did return** (3 blocking, 6 material, 4 non-blocking findings), all adjudicated and remediated
+    (ledger §9.7). **No third pass is required.** This item is recorded as satisfied by that review.
+39. **Enforcement limit of self-declared determinism.** `method_kind` and `replay_availability` are declared
+    by the same self-asserting producer they describe. Accept that limit explicitly, or specify a stronger
+    mechanism (e.g. independent re-derivation by a second tool) and say who performs it.
+40. **Pre-revision (unresolved-source) record shape.** Confirm the distinct pre-revision shape (occurrence ref
+    + `revision_resolution = PENDING`, **no interval**) and the rule that later revision resolution
+    **supersedes** it with a new interval-bearing record (§3), since an occurrence id must never occupy a
+    `source_revision_id` slot.
+41. **Refinement-request envelope.** Confirm that human/policy refinement requests are a **separate
+    envelope**, not candidates, so they are not caught by the candidate reject predicate (§3).
+42. **Projection selection policy and tie-break.** Canonical §2 requires "a projection states its selection
+    policy". Confirm the selection policy for the `edit_qc_status` projection and a declared non-semantic
+    tie-break rule for equally valid candidates (§3, §5.2).
 
 ### 14.3 Fixture-matrix decisions
 

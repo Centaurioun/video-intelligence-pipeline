@@ -405,7 +405,12 @@ the first reviewer raised. These are now applied:
 - **I-M9 — no ingress dedupe or overlap rule.** Overlap/duplication must be recorded under an explicit
   relation, never silently merged. Now stated.
 
-### 9.5 Independent ingress review — DID NOT RETURN (disclosed gap)
+### 9.5 Independent ingress review — DID NOT RETURN (disclosed gap) — **since CLOSED by §9.7**
+
+> **Status update:** this gap was subsequently **closed** under the G3-WP1R continuation: a fresh
+> independent review *did* return against the current target and found 3 blocking + 6 material + 4
+> non-blocking issues, all adjudicated and remediated (§9.7). The text below is retained as an accurate
+> record of the state *at the time*, because the earlier failure is part of the run's history.
 
 The scoped independent adversarial review of chain link 1 was dispatched, was steered to deliver at its
 time box, did not return within a further two rounds, and was **stopped** by the controller to avoid
@@ -456,6 +461,45 @@ rule so `source_pts` needs a sufficient PTS mapping while `source_frame` additio
 basis. **No correction will be applied to the proposal until the review returns**, so its findings are not
 made stale against a moved SHA.
 
+### 9.7 G3-WP1R — independent ingress review RESULT and controller adjudication
+
+A fresh, separate-context, read-only independent adversarial review was performed under the G3-WP1R
+continuation against review target `efb441935875a6c426c958461c6870abcc1a4aca` (proposal blob
+`339e73fbf08602bb3a6462307357b336e6936c08`). **It returned.** Verdict: `NEEDS CORRECTION FIRST`.
+
+**This closes the §9.5 gap.** Chain link 1 now has a returned independent adversarial review.
+
+| # | Reviewer finding | Class | Controller adjudication | Correction applied |
+| --- | --- | --- | --- | --- |
+| 1 | §3 hard-reject and downgrade overlap with no precedence rule (a model-declared `source_pts` is both rejected and downgraded; zero-length is both rejected and "admitted") | BLOCKING | **ACCEPTED.** Verified: same defect class as I-I1, reintroduced by my own hardening pass | Explicit precedence rule; sets made disjoint by predicate; zero-length is reject-only |
+| 2 | `degenerate_candidate` is an **undeclared token** in no canonical namespace, against §5.2's "no new values" | BLOCKING | **ACCEPTED.** Verified against canonical §3's six namespaces | Token **withdrawn**; zero-length now reject-only under §4.3 |
+| 3 | §9.3 embeds the **unapproved** matrix as an M3 acceptance criterion and drops the determinism qualifier | BLOCKING | **ACCEPTED.** Verified: §9.3 contradicted §7.1 and §14.2 item 23 in the same document, making an unapproved rule de facto binding | §9.3 restated as a consumption rule; matrix removed; determinism token restored |
+| 4 | The matrix narrows canonical §2 at **record-validity** scope, exceeding Gate-3 authority | MATERIAL | **ACCEPTED.** Independently verified: §2 permits `human`/`model` producers with any class and says "conflicting assertions coexist"; `COORDINATOR_STATE.md` forbids altering shared contracts unilaterally; amendment §10 leaves shared-contract ownership unchanged | Global matrix **replaced** by Gate-3-local emission/consumption rules |
+| 5 | "No corroboration by volume" is **unenforceable** from the record shape (keys on a self-asserted invocation ref; a re-run under a fresh ref escapes) | MATERIAL | **ACCEPTED.** Independently reached the same conclusion in §9.6 (D) | Derived **observation-group key** required; projections barred from counting within a group |
+| 6 | `revision_resolution = UNRESOLVED` candidate is a **type confusion** (occurrence id in a `source_revision_id` slot) with no supersession rule | MATERIAL | **ACCEPTED.** Verified canonical §4 requires `source_revision_id` on an interval; §1 distinguishes occurrence from revision | Distinct **pre-revision record shape** (no interval) + supersession on resolution |
+| 7 | `refinement_eligibility` is **never referenced**, while §2.1 claims no §4 field is re-typed | MATERIAL | **ACCEPTED.** Verified 0 occurrences | Added to the extension surface and set at ingress; consumed by the binding rule |
+| 8 | The `MATCHED` determinism requirement has **no representation**, so the `PASS` bar is uncheckable; "genuine `MATCHED`" undefined | MATERIAL | **ACCEPTED.** Verified no determinism slot exists in §2/§4 | `method_kind` + `replay_availability` tokens; "genuine" defined; bar moved to **consumption** |
+| 9 | §5.1's binding precondition is **over-tight on `source_pts`** (promotes a `source_frame`-specific, still-open U2 precondition to a universal gate) | MATERIAL | **ACCEPTED.** Independently reached the same conclusion in §9.6 (G) | Enumeration required only for `source_frame`; `source_pts` requires validated endpoint membership |
+| 10 | Human refinement requests would be **hard-rejected** by the candidate predicate | NON_BLOCKING | **ACCEPTED** | Refinement requests carved out as a separate envelope |
+| 11 | Duplicate/overlap relations named but **not wired** (no carrier, no detection obligation) | NON_BLOCKING | **ACCEPTED** | Canonical **Match relation** named as carrier; explicit determination (incl. "none detected") required |
+| 12 | `precision` downgrades depend on unfrozen U6 | NON_BLOCKING | **ACCEPTED as already-disclosed** sequencing constraint | No change; already escalated |
+| 13 | Item 38's earlier non-return; this review is the replacement evidence | NON_BLOCKING | **ACCEPTED** | Item 38 now records the review as **satisfied**; no third pass |
+
+**Controller disagreements / narrowing:** none of substance. Every finding was independently verified
+against the canonical text and all were accepted. The reviewer's answer set (A–I) **converged with the
+controller's independently written pre-adjudication analysis in §9.6** on A, C, D, F, G, H and I, and added
+precision on B, C, E and I (notably: the opacity loss on `input_artifact_refs`; the projection
+selection-policy requirement from canonical §2; and the undefined "genuine `MATCHED`"). Independent
+convergence on the same evidence — not deference — is what justified applying the corrections.
+
+**What the reviewer did not reach (disclosed by it, confirmed):** the other lane memos, the pre-Astra memo,
+Gate-0 implementation, §10–§13 trade-off reasoning, the charter/state-maintenance/subagent-lane protocols
+and the resource policy, and §9's maturity ladder beyond ingress/evidence. **No authority-chain finding from
+this review is relied upon.**
+
+**Provenance note:** this review is the *returned independent* step for chain link 1. Unlike §9.4/§9.5, it is
+not a controller review, and it is recorded as such.
+
 ---
 
 ## 10. Terminal state
@@ -476,7 +520,9 @@ post-remediation artifact, and approval must bind a named SHA.**
 report. Because this ledger and the proposal were both amended after the critique, any earlier SHA quoted
 in conversation is superseded.
 
-**Disclosed limitation (do not read past this):** the **candidate-ingress boundary (chain link 1) has not
-received a returned independent adversarial review**. It carries a controller review only (§9.4/§9.5). The
-remainder of the proposal did receive one and was remediated. The owner must accept this limitation or
-require a fresh independent review of §3 (§14.2 item 38) before design approval.
+**Disclosed limitation — RESOLVED:** the candidate-ingress boundary (chain link 1) originally carried a
+controller review only, because the first dispatched independent review never returned (§9.4/§9.5). Under
+the G3-WP1R continuation a **fresh independent review did return** against the current target and issued
+3 blocking, 6 material and 4 non-blocking findings; all were adjudicated and remediated (§9.7). **Every
+load-bearing chain link now has a returned independent adversarial review.** Nothing in this run remains
+under controller-only review.
