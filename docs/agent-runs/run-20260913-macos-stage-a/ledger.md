@@ -27,7 +27,15 @@
 | runtime-profile | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/runtime-profile` | gpt-5.6-luna / medium (explicit) | runtime_profile.py, unit test, lane memo | BLOCKED | PARKED — historical `.venv-gate0` unavailable in lane; no production implementation |
 | siglip | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/siglip` | gpt-5.6-luna / medium (explicit) | siglip_local.py, unit test, lane memo | PARKED | REJECTED_FOR_INTEGRATION_PENDING_RUNTIME — candidate preserved only in lane history |
 | ffmpeg | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/ffmpeg` | gpt-5.6-luna / medium (explicit) | ffmpeg_native.py, unit/integration tests, lane memo | HANDOFF_READY | INTEGRATED — pure adapter tests 8 passed under shared historical `.venv-gate0` |
+| ffmpeg-review | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/review-ffmpeg` | gpt-5.6-luna / medium (explicit) | review memo only | COMPLETE | PARKED — architecture measurement and exact PTS oracle findings retained; no remediation under Python blocker |
 
 ## Verification / certification
 
-Wave-1 terminal blocker: exact native Python 3.11.9 could not be made executable without privileged system installation. No Stage-A venv, lock, SigLIP real load, harness, clean-process smoke, or certification wave was authorized or run.
+Wave-1 terminal blocker: exact native Python 3.11.9 could not be made executable without privileged system installation. No Stage-A venv, lock, SigLIP real load, harness, clean-process smoke, or certification wave was authorized or run. Historical regression under the canonical read-only `.venv-gate0` passed 187 tests; platform-neutral verifier modes passed.
+
+## Closeout state
+
+- CERTIFIED_CANDIDATE_SHA: NOT_CREATED (certification wave not authorized after hard runtime blocker)
+- CLOSEOUT_HEAD_SHA: pending final documentation commit
+- REMOTE_DURABILITY: pending fresh fetch/push verification
+- Final review finding disposition: PARKED, not silently fixed; receiving-code-review gate recorded as not applied because fixing would require a new bounded implementation generation after runtime acquisition.
