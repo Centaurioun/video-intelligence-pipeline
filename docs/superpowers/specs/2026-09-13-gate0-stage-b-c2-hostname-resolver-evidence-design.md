@@ -1,7 +1,7 @@
 # Gate-0 Stage-B C² Hostname / Resolver-Shaped Evidence Design
 
 **Date:** 2026-09-13
-**Status:** `C² DESIGN SPECIFICATION — FOR OWNER REVIEW; NOT IMPLEMENTATION AUTHORITY`
+**Status:** `C² DESIGN SPECIFICATION — REVISION 2 (OWNER-REQUIRED CORRECTIONS APPLIED), FOR OWNER REVIEW; NOT IMPLEMENTATION AUTHORITY`
 **Gate:** Gate 0 — Diagnostic Retrieval
 **Controller branch:** `controller/gate0/portfolio-v1`
 **Specification base (frozen):** `220aa11db2fe3eaba5fb8e8b95a2dff5b094403a`
@@ -13,7 +13,21 @@
 **Owner-approved architecture direction (C²):** *staged hostname / provider-shaped denial
 with route-class composition.* The owner has approved this direction and thereby closed the
 Stage-B architecture-choice gate. That approval authorizes **only** the design/specification
-step recorded here.
+step recorded here. The owner's subsequent spec-review decision was
+`APPROVE_WITH_REQUIRED_CHANGES`, with implementation planning recorded as `NOT_AUTHORIZED`.
+
+---
+
+## 0. Revision history
+
+| Revision | Revised from | Change | Authority |
+|---|---|---|---|
+| 1 | — | Initial C² specification | Owner-approved C² architecture direction |
+| 2 | `00a537a3939b37d7d92fee1a008b2128e8286ec0` (spec blob `ca28a87c7740a277bd1cddc8fb1b09e83cd322c8`) | Owner review returned `APPROVE_WITH_REQUIRED_CHANGES`; four required spec-only corrections applied — C13/C14 primitive model replaced by the verifier-derived `network_authorization_closure`; `target_safety_state` made verifier-derived; C12 satisfaction frozen to `RESOLVER_SUPPORT` only with `TRANSPORT` non-satisfying; terminology and verdict-vocabulary corrections — plus four frozen owner rulings (backend_id, `additionalProperties`, registry, three-way tagging) | Owner spec-review decision |
+
+The C² architecture direction remains approved and is **not** reopened by this revision.
+`SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` remains accepted (§18). This document is **spec-only**;
+implementation planning remains `NOT_AUTHORIZED`.
 
 ---
 
@@ -134,6 +148,10 @@ implied:
 - `backend_id = "macos_app_sandbox_v1"` (`macos_stage_b_contract.py:9`) identifies a **backend**,
   not a semantics version, and must never be used for discrimination despite containing the
   substring `v1`.
+- **Owner ruling (frozen).** `backend_id` is not renamed in v2. The sole semantics discriminator
+  is the exact top-level `schema_version` string. Discrimination by `backend_id`, field presence,
+  prefix matching, integer coercion, or any heuristic parsing is prohibited. Version comparison
+  is exact string equality in both directions and fails closed on anything else.
 - The embedded worker subreceipt namespace is versioned too. v1 writes
   `"stage-b-worker.v1"` (`macos_stage_b_worker.py:182`). A v2 receipt must embed a v2 worker
   subreceipt; a v2 receipt embedding a v1 subreceipt is invalid, not silently interpretable.
@@ -175,6 +193,16 @@ A missing byte count is not a zero byte count (preserving `macos_stage_b_contrac
 **Rule D4.** An ordinary resolver failure is not OS-denial evidence. `errno=8` / `gaierror`
 remains `NOT_OBSERVED`.
 
+**Rule D5.** A producer-declared value never grants security truth where verifier derivation is
+required. Validation references, requested target identity, intent labels, asserted stage
+strings, and asserted state strings are DECLARED inputs. The verifier must independently derive
+from the referenced artifacts and the retained OS evidence whether they are valid, current, and
+applicable to the run. A producer-written `VALIDATED` string is never technical security truth.
+
+**Rule D6.** Predicate availability and certification disposition are distinct vocabularies
+(§15.4). `NOT_OBSERVED` describes availability or a missing observation. It is never a
+certification verdict, never an evidence class, and never a substitute for one.
+
 **Normative defect identified in v1 that v2 must correct.** The v1 implementation writes the
 composite inference into a stored observation: `materialize_network_evidence`
 (`macos_stage_b_network.py:146-151`) and `ProbeResult.to_dict()` (`:32-41`) set
@@ -187,34 +215,71 @@ re-read as observation.
 
 ## 7. Required primitive and companion predicates
 
-The v2 Stage-B decision requires **all** of the following independently observed predicates.
-No predicate may be satisfied by another.
+The v2 Stage-B decision requires **all** of the following predicates. No predicate may be
+satisfied by another, and no predicate may be satisfied by a value of a weaker kind than the one
+tagged here (Rule D1, Rule D5). The Kind column uses the frozen three-way vocabulary of §6.
 
 | # | Predicate | Kind |
 |---|---|---|
-| C1 | Signed App Sandbox identity is valid and attested | observation |
-| C2 | Absence of outgoing network entitlement (`network_client = false`) | observation |
-| C3 | Absence of incoming network entitlement (`network_server = false`) | observation |
-| C4 | Child inheritance boundary is `APP_SANDBOX` | observation |
-| C5 | Child environment is sanitized: no proxy/provider/credential variables | observation |
-| C6 | No provider credentials are present in the child environment | observation |
-| C7 | No proxy contamination or fallback route is configured or reachable | observation |
-| C8 | Direct remote-TCP OS denial, zero application bytes | observation |
-| C9 | Loopback / same-machine TCP OS denial, zero application bytes | observation |
-| C10 | Direct DNS/UDP OS denial, zero application bytes | observation |
-| C11 | Proxy/fallback-shaped OS denial, zero application bytes | observation |
-| C12 | One isolated hostname/resolver-shaped application attempt with a directly attributable OS-boundary denial at the actual stage reached, zero application bytes, no successful connection | observation + §9/§10 rules |
-| C13 | Route-class closure: the effective boundary denies outbound network **address-independently**, not only the probed sentinel addresses | observation (profile/rule evidence) |
-| C14 | No host- or address-scoped exception exists in the effective sandbox profile / entitlement state | observation (profile/entitlement attestation) |
-| C15 | Target-safety validation for the hostname-shaped attempt is current and matches the run configuration | declared + validated |
+| C1 | Signed App Sandbox identity is valid and attested | OBSERVATION |
+| C2 | Absence of outgoing network entitlement (`network_client = false`) | OBSERVATION |
+| C3 | Absence of incoming network entitlement (`network_server = false`) | OBSERVATION |
+| C4 | Child inheritance boundary is `APP_SANDBOX` | OBSERVATION |
+| C5 | Child environment is sanitized: no proxy/provider/credential variables | OBSERVATION |
+| C6 | No provider credentials are present in the child environment | OBSERVATION |
+| C7 | No proxy contamination or fallback route is configured or reachable | OBSERVATION |
+| C8 | Direct remote-TCP OS denial, zero application bytes | OBSERVATION |
+| C9 | Loopback / same-machine TCP OS denial, zero application bytes | OBSERVATION |
+| C10 | Direct DNS/UDP OS denial, zero application bytes | OBSERVATION |
+| C11 | Proxy/fallback-shaped OS denial, zero application bytes | OBSERVATION |
+| C12 | One isolated hostname/resolver-shaped application attempt with a directly attributable OS/App-Sandbox denial at `RESOLVER_SUPPORT`, zero application bytes, no successful connection, satisfying §9 and §10 | OBSERVATION (+ §9/§10 rules) |
+| C13 | `network_authorization_closure` — verifier-derived composite binding signed App Sandbox identity; the complete signed entitlement inventory relevant to network authorization; absence of prohibited outgoing/incoming network entitlements; absence of any documented applicable network exception entitlement known to the approved platform contract; the Apple-documented Boolean semantics of the network client/server entitlement model as a DECLARED external platform-authority premise; the required independent runtime OS-denial observations; sanitized environment / no proxy-provider contamination; no successful connection; and zero prohibited application bytes transmitted | DERIVED (verifier) |
+| C14 | *Retired in this revision.* Its former content ("no host- or address-scoped exception exists in the effective sandbox profile") is absorbed into C13 and must not be re-introduced as a primitive observation. The label is retained only as a historical cross-reference. | retired |
+| C15 | Target-safety validation reference is valid, current, and applicable to this run. The producer supplies only `target_safety_validation_ref` (DECLARED); `target_safety_state` is DERIVED by the verifier (§11.5) | DECLARED (ref) → DERIVED (state) |
 
-C13 and C14 are added by this specification. They do not relax the owner-approved model; they
-close the address-scoped-egress and host-scoped-exception gaps that an adversarial review
-identified. Both are currently `NOT_OBSERVED` and must be established before a v2 PASS is
-possible. C15 is required by §11.
+**C13 replaces the former C13/C14 pair.** This revision retires the earlier primitive-observation
+model for route-class closure and host/address-scoped exceptions. The specification does **not**
+require private or effective SBPL profile introspection as a mandatory primitive observation, and
+must not be read as requiring it. C13 is a verifier-derived predicate, not a measurement of a
+private profile. Its binding set and the explicit limits of what it may claim are stated in §7.1.
 
-**Composition rule.** C12 satisfies nothing on its own. C12 composes with C1–C11, C13–C14, and
-C15. Removing any companion predicate requires a separate owner architecture decision (§12).
+**C15** is a validation reference supplied by the producer. Whether that reference is valid,
+current, and applicable is derived by the verifier (§11.5). A producer-written `VALIDATED` string
+is never technical security truth (Rule D5).
+
+**Composition rule.** C12 satisfies nothing on its own. C12 composes with C1–C11, C13, and C15.
+Removing any companion predicate requires a separate owner architecture decision (§12).
+
+### 7.1 `network_authorization_closure` (C13) derivation
+
+`network_authorization_closure` is **DERIVED by the verifier**. It is **not** a primitive OS
+observation. Its derivation binds at least:
+
+1. signed App Sandbox identity (C1);
+2. the complete signed entitlement inventory relevant to network authorization;
+3. absence of prohibited outgoing and incoming network entitlements (C2, C3);
+4. absence of any documented applicable network exception entitlement known to the approved
+   platform contract;
+5. the Apple-documented Boolean semantics of the network client/server entitlement model,
+   carried as a **DECLARED external platform-authority premise** — the approved platform
+   contract's documented model, not a runtime measurement fabricated by this project;
+6. the required independent runtime OS-denial observations (C8–C12);
+7. sanitized environment, and no proxy or provider contamination (C5, C6, C7);
+8. no successful connection (S5);
+9. zero prohibited application bytes transmitted (S6).
+
+This specification states explicitly:
+
+- Absence of an undocumented or private per-host exception **cannot** be claimed as a directly
+  measured primitive merely because the effective private sandbox profile was not inspectable.
+  Not-inspectable is not a measurement, and absence of evidence is not evidence of absence.
+- Current platform documentation is part of the verifier's **stated authority basis**, not a
+  fabricated runtime measurement.
+- If a host- or address-scoped network exception mechanism is later discovered, or becomes
+  applicable, that is a reconsideration trigger (T12) and `network_authorization_closure` must
+  fail closed until the owner updates this specification.
+- C13 must never be described in a receipt, report, or interface as a measured property of the
+  effective private sandbox profile.
 
 ## 8. Fifth-probe v2 semantics
 
@@ -241,8 +306,10 @@ nothing more:
 
 Two distinct fields carry provider-related meaning, and both are explicit:
 
-- `provider_identity_specific_transport_observed` — `false` under C² unless a TRANSPORT-stage OS
-  record itself carries the provider hostname or a provider-attributable resolved address.
+- `provider_identity_specific_transport_observed` — `false` under C². It could be `true` only if
+  a retained TRANSPORT-stage OS record itself identified a real provider hostname or a
+  provider-attributable resolved address. This specification never requires that and never
+  claims it.
 - `provider_identity_claim` — normally `NOT_OBSERVED`.
 
 A hostname-shaped synthetic observation may **never** be presented as provider-identity-specific
@@ -269,8 +336,13 @@ C² may be satisfied by (A) together with all required predicates; C² never cla
 The demonstrated macOS sandbox record wildcards the destination (`remote:*:443`,
 `remote:*:53`, `/private/var/run/mDNSResponder`) and carries no hostname, probe label, or
 operation sequence. Therefore the v2 row must record `destination_identity = NOT_OBSERVED` and
-`name_attribution = NOT_OBSERVED`. The provider hostname is `intent_label` metadata only. **If
-adaptation is written or read so as to imply name- or destination-level attribution, it
+`name_attribution = NOT_OBSERVED`.
+
+The value carried in `intent_label` is a **synthetic provider-neutral hostname literal**, and it
+is metadata only. Explicitly: **no real vendor or provider hostname is required** by this
+specification; **provider identity is not being tested** by the hostname/resolver-shaped probe;
+and **provider-identity-specific transport evidence remains `NOT_OBSERVED`**. **If adaptation is
+written or read so as to imply name-level, destination-level, or provider-level attribution, it
 overclaims and fails the falsifier in §10.2.**
 
 ## 9. Stage fidelity model
@@ -279,6 +351,13 @@ overclaims and fails the falsifier in §10.2.**
 
 `denied_stage ∈ { RESOLVER_SUPPORT, TRANSPORT, NOT_OBSERVED }`. No other value is admissible in
 v2. The vocabulary is closed so that no caller may invent a stronger stage name.
+
+**C12 PASS-satisfying stage (owner ruling, frozen).** For the current Stage-B authorization
+envelope, `C12 PASS-SATISFYING STAGE = RESOLVER_SUPPORT ONLY`. A directly attributable
+OS/App-Sandbox denial at `RESOLVER_SUPPORT` may satisfy the hostname/resolver-shaped predicate
+when every other C² requirement holds. `TRANSPORT` remains in the observation vocabulary for
+factual stage recording, but under this specification it must **not** independently satisfy C12
+PASS (§9.2 S9).
 
 ### 9.2 Stage-fidelity rules
 
@@ -302,6 +381,18 @@ v2. The vocabulary is closed so that no caller may invent a stronger stage name.
   value for a required predicate.
 - **S8.** Provider-specific transport remains `NOT_OBSERVED` unless actually measured, and is
   never inferred from a resolver-support record.
+- **S9.** `TRANSPORT` may be recorded as the factual observed stage, but it is **not
+  PASS-eligible for C12** under this specification. A row whose `denied_stage` is `TRANSPORT`
+  yields `NEEDS_WORK` even when every other predicate holds, because C12 remains non-satisfied
+  at that stage.
+- **S10.** Rationale for S9: reaching `TRANSPORT` through hostname resolution may involve the
+  system resolver performing external DNS or network activity **outside the sandboxed child
+  process**. The existing direct `dns_udp` companion probe (C10) proves only that the sandboxed
+  child's own direct DNS/UDP attempt is denied; it does not by itself prove that an OS resolver
+  service such as `mDNSResponder` emitted no external query for the synthetic hostname.
+  Therefore "the hostname happened to resolve" must never be treated as automatically safe.
+- **S11.** An ordinary resolver error without an attributable OS denial remains `NOT_OBSERVED`,
+  and historical `errno=8` remains `NOT_OBSERVED` (§13).
 
 ### 9.3 New instrument requirement (material finding)
 
@@ -410,9 +501,11 @@ carried forward.
 ### 11.2 Validation obligations and disposition
 
 Each characteristic requires future validation evidence, and each must fail closed when that
-evidence is `NOT_OBSERVED`. Offline-inspectable evidence (repository configuration, sandbox
-profile and entitlement attestation, static host-file state) is admissible; evidence requiring
-network activity is **prohibited in this task and requires separate explicit authorization**.
+evidence is `NOT_OBSERVED`. Offline-inspectable evidence (repository configuration, signed
+entitlement attestation, static host-file state) is admissible; evidence requiring network
+activity is **prohibited in this task and requires separate explicit authorization**. Private or
+effective SBPL profile introspection is **not** a required primitive observation and must not
+become a mandatory gate (see §7.1).
 
 Two tensions must be handled explicitly:
 
@@ -444,8 +537,37 @@ candidate class, and it is **not frozen**.
 
 ### 11.4 Fail-closed rule
 
-If no target can be validated: `HOSTNAME_RESOLVER_SHAPED = NOT_OBSERVED` and
-`STAGE_B = NEEDS_WORK`. No weakening is permitted to work around an unvalidated target.
+If no target can be validated: `C12 = NOT_OBSERVED`, and therefore the Stage-B certification
+disposition is `NEEDS_WORK` because C12 is `NOT_OBSERVED`. No weakening is permitted to work
+around an unvalidated target.
+
+### 11.5 Verifier-derived target-safety state
+
+The producer supplies only `target_safety_validation_ref` (DECLARED). The producer may **not**
+self-authoritatively declare `target_safety_state = VALIDATED` as a security truth.
+
+`target_safety_state` is **DERIVED by the verifier**, with a closed vocabulary:
+`VALIDATED` | `STALE` | `NOT_OBSERVED`.
+
+The verifier derives that state by inspecting the referenced target-safety validation artifact,
+checking at least:
+
+1. validation artifact identity;
+2. artifact digest;
+3. the exact synthetic hostname literal it validates;
+4. the relevant run/configuration identity it applies to;
+5. the validation rule/version under which it was produced;
+6. validity/relevance context;
+7. any expiry or staleness condition required by the design.
+
+The distinction this section preserves is:
+
+- **DECLARED** — the validation reference and the requested target identity;
+- **DERIVED** — whether that reference is valid, current, and applicable to this run.
+
+A producer-written `VALIDATED` string must never become technical security truth. If the artifact
+is missing, unreadable, digest-mismatched, expired, or bound to a different literal or
+configuration, the derived state is `STALE` or `NOT_OBSERVED` and C15 fails closed.
 
 ## 12. Companion evidence remains mandatory
 
@@ -456,6 +578,10 @@ environment), C6 (no provider credentials), and C7 (no proxy contamination or fa
 No companion predicate may be deleted merely because another appears logically redundant. C² is
 **composition, not substitution**. Removing a companion predicate is a separate owner
 architecture decision and cannot be made by implementation.
+
+`network_authorization_closure` (C13) is additionally required and is verifier-derived (§7.1).
+Under this specification the hostname/resolver-shaped predicate (C12) is satisfied at
+`RESOLVER_SUPPORT` only; `TRANSPORT` is recorded but does not satisfy C12 (§9.2 S9).
 
 ## 13. Historical evidence and version compatibility
 
@@ -496,8 +622,8 @@ Field-level proposal only. No field is implemented by this document.
 | `intent_label` | DECLARED | synthetic target literal; metadata only |
 | `destination_identity` | DERIVED | `NOT_OBSERVED` under C² |
 | `name_attribution` | DERIVED | `NOT_OBSERVED` under C² |
-| `target_safety_validation_ref` | DECLARED | reference to the validation record |
-| `target_safety_state` | DECLARED | `VALIDATED` \| `NOT_OBSERVED` \| `STALE` |
+| `target_safety_validation_ref` | DECLARED | producer-supplied reference to the validation record (input only) |
+| `target_safety_state` | DERIVED | verifier-derived `VALIDATED` \| `STALE` \| `NOT_OBSERVED` (§11.5); a producer-written value is never authoritative |
 | `process_identity` | OBSERVATION | PID/audit identity (A1) |
 | `attribution_window` | OBSERVATION | declared start/end (A2) |
 | `attribution_candidate_count` | DERIVED | integer; `1` required (A3/A6) |
@@ -515,12 +641,31 @@ Field-level proposal only. No field is implemented by this document.
 | `provider_identity_claim` | DERIVED | `NOT_OBSERVED` under C² |
 | `environment_sanitation_state` | OBSERVATION | closed enum; measured |
 | `stage_fidelity` | DERIVED | `OK` \| `VIOLATION` |
-| `route_class_closure` | DERIVED | C13 status |
-| `profile_exception_state` | DERIVED | C14 status |
+| `network_authorization_closure` | DERIVED | C13 verifier-derived composite status: `SATISFIED` \| `NOT_OBSERVED` \| `FAILED`; never a private-profile measurement |
+| `c12_pass_eligible` | DERIVED | `true` only when `denied_stage == observed_stage == RESOLVER_SUPPORT` and all §9/§10 rules hold; `false` for `TRANSPORT` (S9) and for `NOT_OBSERVED` |
 | `verdict` | DERIVED | per §15 |
 
 DERIVED values live in a verifier-produced object and are excluded from the equality digest, so
 that repeatability compares observations and declarations rather than recomputed conclusions.
+
+**Owner ruling on unknown fields (frozen).** For v2 security-critical schema objects and
+subobjects, the preferred setting is `additionalProperties: false`, applied **after** every
+required `scope` field and every intentionally extensible field has been explicitly defined.
+Unknown security-critical fields must not silently alter receipt semantics. Extensibility, if
+permitted anywhere, must be documented explicitly at the field where it is permitted; a blanket
+permissive object is not acceptable for the network/comparison subobjects. In particular, the
+verifier's existing read of an unregistered `scope` field
+(`scripts/verify-stage-b-sandbox.py:37`) must be declared in the v2 schema before tightening
+(obligation U11).
+
+**Owner ruling on the artifact registry (frozen).** The Stage-B feasibility schema is **not**
+added to `schemas/gate0/registry.json` in this work package. The existing Gate-0
+artifact-boundary decision is preserved.
+
+**Owner ruling on semantic tagging (frozen).** The three-way tagging
+`OBSERVATION` / `DERIVED` / `DECLARED` is preserved and must not be collapsed into a binary
+observed/declared model. Every security-critical field carries exactly one of the three tags, and
+the tags are internally consistent across this specification.
 
 ## 15. Acceptance matrix
 
@@ -528,20 +673,26 @@ that repeatability compares observations and declarations rather than recomputed
 
 Failure determination follows a fixed order: version/schema validity → required-field presence →
 entitlement predicates (C2/C3) → environment/credential/fallback predicates (C5/C6/C7) →
-companion route predicates (C8–C11) → route-class closure and profile-exception predicates
-(C13/C14) → target-safety predicate (C15) → hostname/resolver-shaped predicate (C12, with
-stage fidelity and attribution) → repeatability. The first failing predicate determines the
-verdict; later predicates are not evaluated as if passing.
+companion route predicates (C8–C11) → `network_authorization_closure` (C13) → target-safety
+predicate (C15, verifier-derived state) → hostname/resolver-shaped predicate (C12, with stage
+fidelity and attribution) → repeatability. The first failing predicate determines the verdict;
+later predicates are not evaluated as if passing. Version/schema validity is decided by exact
+`schema_version` string equality only (owner ruling A, §5.3).
 
 ### 15.2 PASS-candidate case
 
 All companion predicates measured and denied (C8–C11 each `APP_SANDBOX`/`DENIED`/zero bytes);
-C1–C7 attested; the hostname/resolver-shaped attempt isolated (A0–A6 satisfied) with an
-attributable OS resolver-support denial; target-safety validation established and current;
-`denied_stage == observed_stage == RESOLVER_SUPPORT`; `connected = false`;
-`transmitted_bytes = 0` (measured); `provider_identity_specific_transport_observed = false`;
-`provider_identity_claim = NOT_OBSERVED`; `destination_identity`/`name_attribution` =
-`NOT_OBSERVED`; C13/C14 established; no missing required evidence.
+C1–C7 attested; `network_authorization_closure` (C13) `SATISFIED`;
+`target_safety_state = VALIDATED` as derived by the verifier (§11.5); the hostname/resolver-shaped
+attempt isolated (A0–A6 satisfied) with an attributable OS resolver-support denial;
+`denied_stage == observed_stage == RESOLVER_SUPPORT`; `c12_pass_eligible = true`;
+`connected = false`; `transmitted_bytes = 0` (measured);
+`provider_identity_specific_transport_observed = false`; `provider_identity_claim = NOT_OBSERVED`;
+`destination_identity`/`name_attribution` = `NOT_OBSERVED`; no missing required evidence.
+
+**`TRANSPORT` is not a PASS-candidate stage.** A row whose `denied_stage`/`observed_stage` is
+`TRANSPORT` yields `NEEDS_WORK` even when every other predicate is satisfied, because C12 remains
+non-satisfied at that stage (S9/S10). `TRANSPORT` may still be recorded as the factual stage.
 
 ### 15.3 Negative-case catalogue
 
@@ -566,26 +717,55 @@ attributable OS resolver-support denial; target-safety validation established an
 | N17 | Missing byte count treated as zero | D3 / S6 |
 | N18 | OS evidence unavailable | A4 / S7 |
 | N19 | Target validation stale or mismatched to run configuration | C15 |
-| N20 | Host- or address-scoped exception present, or profile unverifiable | C14 |
-| N21 | Route-class closure unavailable | C13 |
+| N20 | A documented applicable network exception entitlement is present, or the network-relevant signed entitlement inventory cannot be completely assembled | C13 |
+| N21 | `network_authorization_closure` not derivable (`NOT_OBSERVED` or `FAILED`) | C13 |
+| N22 | `denied_stage = TRANSPORT` while all other predicates are satisfied | S9 — C12 remains non-satisfied; `NEEDS_WORK` |
+| N23 | Producer declares `target_safety_state = VALIDATED`, but the referenced artifact is missing, digest-mismatched, expired, or bound to a different literal or run | Rule D5 / §11.5 / C15 |
+| N24 | A receipt, report, or interface describes C13 as a measurement of the effective private sandbox profile | §7.1 |
 
 N9 and N10 are terminal security-failure evidence: they must not be resolved by re-running the
 probe for a clean pair, and they must not be retried internally by the probe.
 
 ### 15.4 Verdict vocabulary
 
-`PASS` \| `NEEDS_WORK` \| `NOT_OBSERVED`. `PASS` requires every required predicate satisfied by
-a positive observation, under the precedence rule. Any ambiguity, missing evidence, or
-unattributable denial yields `NEEDS_WORK` with the specific failing predicate, or `NOT_OBSERVED`
-where the *fact itself* was not observed and no negative fact is claimed. `NOT_OBSERVED` never
-permits `PASS`.
+Two vocabularies are kept strictly separate (Rule D6).
+
+**Primitive / predicate availability:**
+
+- `OBSERVED` — the predicate is satisfied as specifically defined for it;
+- `NOT_OBSERVED` — the underlying fact was not observed, or required evidence is unavailable.
+
+`NOT_OBSERVED` is an availability/state marker. It is never an evidence class
+(`docs/architecture/CANONICAL_CONTRACTS.md:66-69`) and never a certification verdict.
+
+**Stage-B certification disposition:**
+
+- `PASS`;
+- `NEEDS_WORK`;
+- the existing protocol/failure disposition where governing contracts require one (for example
+  `INVALID_PROTOCOL` or a `BLOCKED_PREREQUISITE` stop reason).
+
+`NOT_OBSERVED` must **not** be used as a top-level Stage-B certification verdict.
+
+Normative example of the required form:
+
+> `C12 = NOT_OBSERVED`; therefore Stage B = `NEEDS_WORK` **because** C12 is `NOT_OBSERVED`.
+
+`PASS` requires every required predicate to be satisfied by a positive observation under the
+precedence rule. Any ambiguity, missing evidence, or unattributable denial yields `NEEDS_WORK`
+with the specific failing predicate named.
 
 ## 16. Repeatability
 
 - **Stage is a property, not a sample.** If one signed-app repetition observes
   `RESOLVER_SUPPORT` and an identical repetition observes `TRANSPORT`, that is a **repeatability
   failure**, not legitimate variance. A weaker stage must never be sampled up into a stronger
-  claim.
+  claim. This holds independently of the C12 eligibility rule: `TRANSPORT` is never an acceptable
+  substitute observation for a `RESOLVER_SUPPORT` repetition.
+- **Derived predicate states are properties, not samples.** DERIVED fields are recomputed per run
+  rather than compared byte-for-byte, but if two otherwise identical signed-app repetitions
+  derive different predicate states (for example `network_authorization_closure` or
+  `target_safety_state`), that is a repeatability failure and not variance.
 - The following may legitimately vary between identical signed-app repetitions: run identity,
   timestamps, process identities, durations, and dynamically assigned listener ports.
 - The following must be identical: `schema_version`, `backend_id`, `semantic_role`, intent label
@@ -613,16 +793,19 @@ window fails closed. U9: missing raw evidence fails closed. U10: version discrim
 string equality in both directions. U11: `scope` presence handling is explicit (the v1 verifier
 reads a `scope` field absent from `REQUIRED_FIELDS` and from the schema; v2 must declare it
 rather than inherit an implicit contract). U12: an application-set composite field is not read as
-observation.
+observation. U13: `target_safety_state` is derived by the verifier, and a producer-declared value
+cannot override or grant it. U14: a `TRANSPORT`-stage row is not PASS-eligible
+(`c12_pass_eligible = false`). U15: `network_authorization_closure` is derived and is never
+sourced from private-profile introspection. U16: an unknown security-critical field cannot alter
+receipt semantics (owner ruling B).
 
 **Integration obligations (I).** I1: a signed-app v2 run produces a schema-complete v2 receipt.
 I2: the isolated hostname-shaped attempt yields either an attributable denial or an explicit
 `NOT_OBSERVED`, never an inferred denial. I3: companion predicates remain independently required
-and independently failable. I4: route-class closure and profile-exception predicates are
-evaluated and fail closed when `NOT_OBSERVED`. I5: cross-version handling behaves asymmetrically
-as specified.
+and independently failable. I4: `network_authorization_closure` (C13) is derived and fails closed
+when `NOT_OBSERVED` or `FAILED`. I5: cross-version handling behaves asymmetrically as specified.
 
-**Negative oracles (N).** One oracle per N1–N21 case in §15.3.
+**Negative oracles (N).** One oracle per N1–N24 case in §15.3.
 
 **Regression obligations (R).** R1: v1 receipts remain readable under v1 semantics and are
 preserved byte-for-byte. R2: no v1 run document, receipt, or lane memo is rewritten. R3: the
@@ -664,7 +847,9 @@ Read-only enumeration. Nothing here is modified by this specification.
 `src/gate0/feasibility/macos_stage_b_network.py` (probe set, key rename, stage derivation,
 isolation, removal of composite stamping from observation);
 `schemas/gate0/stage-b-app-sandbox-receipt.schema.json` (`$id`, `schema_version` const, probe key
-set, stage enum, observation/derived separation, `scope` declaration);
+set, stage enum, observation/derived separation, `scope` declaration, derived
+`network_authorization_closure`/`target_safety_state`/`c12_pass_eligible` fields,
+`additionalProperties: false` on security-critical subobjects per owner ruling B);
 `scripts/verify-stage-b-sandbox.py` (`PROBES`, security-evidence predicate, stage-fidelity and
 attribution checks).
 
@@ -704,18 +889,28 @@ memos, and the preserved Stage-B plan blob `1acd19ea…`.
   stage semantics.** Rejected: can collapse into generic resolver evidence. C² retains the
   *staging* idea but adds mandatory attribution, equality-based stage fidelity, target safety,
   closed vocabulary, and explicit `NOT_OBSERVED` capping.
+- **TRANSPORT-stage C12 satisfaction — deferred, not rejected.** Under this revision `TRANSPORT`
+  is recorded factually but does not satisfy C12 (S9/S10), because name resolution used to reach
+  transport may involve system-resolver egress outside the sandboxed child. Preserved as a
+  deferred alternative, reconsiderable only under trigger T13.
 - **C′ — numeric transport relabelled as provider intent.** Rejected as final semantics: a
   numeric remote-TCP attempt does not become a distinct provider security class merely through
   application metadata. Preserved as a documented rejected alternative.
 - **D — permanent `NEEDS_WORK`.** Preserved as a valid conservative fallback if C² target
   safety, attribution, or path observability cannot be made defensible, or if the new OS
   evidence channel cannot be made deterministic.
+- **Private / effective SBPL profile introspection as a mandatory primitive observation.**
+  Rejected in this revision: it is not inspectable in the current envelope and "not inspectable"
+  is not a measurement. Its intended content is carried as the verifier-derived
+  `network_authorization_closure` predicate (§7.1) instead. This is a rewrite of the prior
+  C13/C14 semantics, not a renaming of them.
 - **Prior strict-option dissent.** Preserved: the objection that a resolver-support denial is
   obtainable by a build that can still reach the provider at the transport rule; the objection
-  that address-scoped egress is excluded only by measured entitlement/profile evidence rather
-  than by the sentinel address (addressed here by added predicates C13/C14); and the objection
-  that the fifth predicate cannot fail independently of the companion predicates (preserved as
-  an explicit residual, §24). This specification does not rewrite any prior dissent.
+  that address-scoped egress is excluded only by measured entitlement evidence plus the declared
+  platform-authority premise rather than by the sentinel address (addressed here by C13/§7.1);
+  and the objection that the fifth predicate cannot fail independently of the companion
+  predicates (preserved as an explicit residual, §24). This specification does not rewrite any
+  prior dissent.
 
 ## 21. Reconsideration triggers
 
@@ -734,21 +929,25 @@ Each trigger forces return to architecture review, with the stated fail-closed d
 | T9 | A shared-contract contradiction is discovered | Stop; report `SHARED_CONTRACT_AMENDMENT_REQUIRED` for separate owner authorization |
 | T10 | An OS/runtime change invalidates target-safety or attribution assumptions | `C12`/`C15 = NOT_OBSERVED`; revalidate before any `PASS` |
 | T11 | A forbidden connection succeeds, or application bytes are transmitted | Terminal security-failure evidence; `NEEDS_WORK`; no re-run for a clean pair |
-| T12 | A host- or address-scoped exception is found, or the effective profile cannot be verified | `C14 = NOT_OBSERVED`; Stage B `NEEDS_WORK` |
+| T12 | A host- or address-scoped network exception mechanism is discovered, becomes applicable, or the network-relevant signed entitlement inventory cannot be completely assembled | `network_authorization_closure` = `NOT_OBSERVED`/`FAILED`; Stage B `NEEDS_WORK` |
+| T13 | Consideration of `TRANSPORT`-stage C12 satisfaction | Deferred. May be reconsidered only after a separately approved design demonstrates that name resolution used to reach transport does not violate the no-egress security property, including resolver-egress safety evidence. Until then `TRANSPORT` is recorded but non-satisfying (S9) |
+| T14 | A derived predicate state differs between two otherwise identical signed-app repetitions | Repeatability failure, not variance; Stage B `NEEDS_WORK` |
 
-## 22. Open owner rulings (flagged, non-blocking)
+## 22. Owner rulings frozen in this revision
 
-1. Whether the v2 `backend_id` should be renamed. This specification assumes **not renamed**,
-   since it is a backend identifier and renaming it would create a second, confusing
-   discriminator.
-2. Whether the v2 schema should tighten to `additionalProperties: false`. This specification
-   does not require it; if adopted, the verifier's unregistered `scope` read must be declared
-   first (obligation U11).
-3. Whether the v2 Stage-B feasibility schema should join `schemas/gate0/registry.json`. This
-   specification assumes **not**, preserving the current 13-artifact boundary.
-4. Whether the three-way OBSERVATION / DERIVED / DECLARED tagging should be reduced to a binary
-   OBSERVATION / DERIVED tag. This specification prefers the three-way tag because static
-   constants and intent labels are neither measured nor derived.
+1. **`backend_id`.** `backend_id = macos_app_sandbox_v1` is **not** changed. The sole semantics
+   discriminator is the exact top-level `schema_version` string. Discrimination by `backend_id`,
+   field presence, prefix matching, integer coercion, or heuristic parsing is prohibited (§5.3).
+2. **`additionalProperties`.** For v2 security-critical schema objects and subobjects, the
+   preferred setting is `additionalProperties: false`, applied **after** all required `scope` and
+   extensibility fields are explicitly defined. Unknown security-critical fields must not
+   silently alter receipt semantics. Any intentional extensibility must be documented at the
+   field where it is permitted (§14).
+3. **Registry.** The Stage-B feasibility schema is **not** added to `schemas/gate0/registry.json`
+   in this work package; the existing Gate-0 artifact-boundary decision is preserved (§14, §19).
+4. **Semantic tagging.** The three-way tagging `OBSERVATION` / `DERIVED` / `DECLARED` is
+   preserved and must not be collapsed into a binary observed/declared model. Every
+   security-critical field carries exactly one tag and the tags are internally consistent (§14).
 
 ## 23. Explicit stop point
 
@@ -759,24 +958,48 @@ by this document** and requires the owner's explicit acceptance of this specific
 
 ## 24. Self-review record
 
+### 24.1 Revision 2 review (owner-required corrections)
+
 Performed before commit. Result: `PASS`.
+
+| # | Required check | Result |
+|---|---|---|
+| 1 | OBSERVATION / DERIVED / DECLARED tags internally consistent across all security-critical fields | PASS — §14 tags audited field by field; `target_safety_state`, `network_authorization_closure`, `c12_pass_eligible`, `observed_stage`, `boundary`, `outcome`, `os_denial_class`, `stage_fidelity`, `provider_identity_*`, `verdict` are DERIVED; `intent_label`, `target_safety_validation_ref`, `denied_stage`, `semantic_role`, `probe_id`, `schema_version`, `backend_id` are DECLARED; raw record/byte/connection/process/window values are OBSERVATION |
+| 2 | No producer-declared value can grant security truth where verifier derivation is required | PASS — Rule D5; §11.5; envelope tags for `target_safety_state` (DERIVED) and `network_authorization_closure` (DERIVED); N23 |
+| 3 | No private sandbox-profile introspection is accidentally mandatory | PASS — §7.1 states not-inspectable is not a measurement and that C13 is derived; §11.2 declares profile introspection not required; N24 forbids describing C13 as a profile measurement |
+| 4 | C12's satisfying-stage rule is unambiguous | PASS — §9.1 freezes `C12 PASS-SATISFYING STAGE = RESOLVER_SUPPORT ONLY`; §9.2 S9/S10; `c12_pass_eligible` derived field |
+| 5 | `TRANSPORT` cannot silently become PASS-eligible | PASS — S9 (non-satisfying), §15.2 explicit exclusion, N22, trigger T13 gates any future reconsideration behind a separately approved design |
+| 6 | Target-safety validation is fail-closed | PASS — §11.4, §11.5 (closed vocabulary `VALIDATED`/`STALE`/`NOT_OBSERVED`), C15, N7/N19/N23 |
+| 7 | Top-level Stage-B disposition vocabulary is separated from `NOT_OBSERVED` | PASS — §15.4 defines two vocabularies and states `NOT_OBSERVED` is never a certification verdict; Rule D6; normative example `C12 = NOT_OBSERVED` ⇒ Stage B `NEEDS_WORK` |
+| 8 | v1/v2 semantics remain strictly version-fenced | PASS — §5.3 exact-string discrimination with explicit prohibition of prefix matching, integer coercion, and heuristic parsing; §13 asymmetric cross-version rules; v1 receipts unmodified |
+| 9 | No shared contract is changed | PASS — §18; the C² direction and `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` are not reopened by this revision |
+| 10 | No implementation authorization is implied | PASS — §2, §23; the revision is spec-only and no runtime/schema/verifier/entitlement/signing/test file was touched |
+| 11 | Every rejected alternative and reconsideration trigger remains recorded | PASS — §20 preserves A, B, C-as-worded, C′, D, the private-profile-introspection rejection, the `TRANSPORT` deferral, and the prior strict-option dissent; §21 now carries T1–T14 |
+
+### 24.2 Carried-forward checks
 
 | # | Check | Result |
 |---|---|---|
-| 1 | Placeholders — no unresolved TODO/TBD; the only deferred items (target selection, schema fields, plan) are explicitly paired with fail-closed rules | PASS |
-| 2 | Internal consistency — no section implies provider identity from hostname-shaped evidence; §8.3/§8.5/§10.5 cap the claim | PASS |
-| 3 | Evidence discipline — no `NOT_OBSERVED → DENIED` promotion; no inference stored as primitive OS observation; §6 Rule D1 and the identified v1 defect | PASS |
-| 4 | Versioning — no v1 reinterpretation; §5.3 and §13 give explicit discrimination and asymmetric cross-version rules | PASS |
-| 5 | Target safety — no namespace frozen by unsupported assumption; `.invalid` recorded as idiom only, not frozen | PASS |
-| 6 | Attribution — no temporal-adjacency-only proof; §10.3 states adjacency and PID-only insufficiency explicitly | PASS |
-| 7 | Scope — no implementation instructions presented as completed implementation; §19 enumerates surfaces read-only | PASS |
-| 8 | Authority — no shared-contract change introduced; §18 ruling recorded with citations | PASS |
-| 9 | Historical preservation — old receipts, audits, designs, and lane memos untouched | PASS |
-| 10 | Owner gate — the document explicitly stops before implementation planning; §23 | PASS |
+| 12 | No section implies provider identity from hostname-shaped evidence | PASS — §8.3, §8.5, §10.5 |
+| 13 | No `NOT_OBSERVED → DENIED` promotion; no inference stored as a primitive observation | PASS — Rule D1, §6 v1-defect analysis |
+| 14 | No namespace frozen by unsupported assumption; `.invalid` recorded as idiom only | PASS — §11 |
+| 15 | No temporal-adjacency-only proof; adjacency and PID-only insufficiency stated | PASS — §10.3 |
+| 16 | No implementation instructions presented as completed implementation | PASS — §19 enumerates surfaces read-only |
+| 17 | Historical preservation — old receipts, audits, designs, and lane memos untouched | PASS |
+| 18 | Owner gate — the document explicitly stops before implementation planning | PASS — §23 |
+
+**Architecture-level ambiguities found by this self-review:** none requiring a stop. The revision
+resolved the four owner-identified defects without widening authority.
 
 **Disclosed residual (not a defect, and not removable by wording).** Under C², the
-hostname/resolver-shaped predicate cannot fail independently of the companion predicates plus
-the measured entitlement state; a configuration that denies the companion routes denies this
-one too. Its honest value is route-class completeness and resolver-bypass detection, not an
-independent provider-transport signal. This residual is recorded rather than smoothed, and
-trigger T8 preserves it as a contract question.
+hostname/resolver-shaped predicate cannot fail independently of the companion predicates plus the
+entitlement evidence captured by `network_authorization_closure`; a configuration that denies the
+companion routes denies this one too. Its honest value is route-class completeness and
+resolver-bypass detection, not an independent provider-transport signal. This residual is recorded
+rather than smoothed, and trigger T8 preserves it as a contract question.
+
+**Additional disclosed limitation.** `TRANSPORT` is intentionally non-satisfying under this
+revision (S9). Consequently, if the new OS-evidence channel can only ever surface a
+`TRANSPORT`-stage record for the synthetic hostname, C12 cannot be satisfied and Stage B remains
+`NEEDS_WORK` — that outcome is a valid, fail-closed terminal state, not a defect in this
+specification.

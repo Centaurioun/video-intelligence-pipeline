@@ -78,12 +78,35 @@ Prior-run children (settled, `ready`, not reused):
 
 ## Completion state
 
-- Specification written and self-reviewed; **not** owner-accepted.
-- **No** runtime source, schema, verifier, entitlement, signing, receipt-generation, or test file
-  was modified (`git diff` over `src/`, `scripts/`, `schemas/`, `tests/`, `docs/gate0/` is empty).
+### Revision 1 (specification base `220aa11…`)
+
+- Specification written and self-reviewed; owner review returned `APPROVE_WITH_REQUIRED_CHANGES`
+  with `IMPLEMENTATION_PLANNING = NOT_AUTHORIZED`.
+
+### Revision 2 (revised from `00a537a3939b37d7d92fee1a008b2128e8286ec0`, spec blob `ca28a87c…`)
+
+Four owner-required spec-only corrections applied:
+
+1. the C13/C14 primitive-observation model replaced by the verifier-derived
+   `network_authorization_closure` predicate (new §7.1); C14 retired; private/effective SBPL
+   profile introspection is explicitly **not** a mandatory primitive observation;
+2. `target_safety_state` made verifier-derived with the closed vocabulary
+   `VALIDATED`/`STALE`/`NOT_OBSERVED` (new §11.5); the producer supplies only
+   `target_safety_validation_ref` and can never self-authorize `VALIDATED`;
+3. C12 satisfaction frozen to `RESOLVER_SUPPORT` only; `TRANSPORT` is recorded as the factual
+   stage but is non-satisfying (§9.1, S9/S10, §15.2, N22, T13);
+4. terminology corrected to the synthetic provider-neutral hostname literal, and predicate
+   availability separated from the Stage-B certification disposition (§15.4, Rule D6).
+
+Four owner rulings frozen: `backend_id` unchanged and never a semantics discriminator; prefer
+`additionalProperties: false` on security-critical subobjects after declaring `scope` and any
+extensibility; the Stage-B schema does not join `schemas/gate0/registry.json`; the three-way
+`OBSERVATION`/`DERIVED`/`DECLARED` tagging is preserved.
+
+- Self-review: `PASS` (§24, 18 checks; no architecture-level ambiguity requiring a stop).
+- **No** runtime source, schema, verifier, entitlement, signing, receipt-generation, test, or
+  shared-contract file was modified.
 - **No** implementation plan was created and no implementation skill was invoked.
-- Shared-contract ruling: `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED`.
-- Next frontier: owner review/approval of the written C² specification before implementation
-  planning.
-- Terminal disposition: `GOAL_BLOCKED_AUTHORIZATION` —
-  `STAGE_B_C2_SPECIFICATION_AWAITING_OWNER_REVIEW`.
+- Shared-contract ruling unchanged: `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED`.
+- Next frontier: owner review/approval of the revised specification. Implementation planning
+  remains `NOT_AUTHORIZED`.
