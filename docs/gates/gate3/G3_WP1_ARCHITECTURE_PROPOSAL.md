@@ -136,6 +136,25 @@ declared exactness without a recorded deterministic method → `semantic-window`
 unresolved revision → admitted, refinement later `BLOCKED`; omitted uncertainty → explicit unknown (never
 default 0).
 
+**Ingress independence, ordering, identity, and dedupe rules** *(controller-found; owner confirms —
+§14.2 item 37)*:
+
+- **No corroboration by volume.** Assertions sharing a producer-run / invocation reference are **not**
+  independent corroboration. Re-ingestion of the same upstream invocation is a **new attempt linked to the
+  prior attempt**, never a silent accumulation of records that a consumer could read as agreement. Without
+  this, repeated submission manufactures apparent support for a single claim.
+- **Arrival order carries no semantics.** Submission/arrival order is meaningless. Candidate ordering must
+  be **explicitly authored**; it must never be inherited from arrival sequence, retrieval rank, or a model
+  score. (Consistent with §5.1 and the editorial lane's trap 2.)
+- **Producer identity is an unvalidated claim.** Producer kind, invocation ref, resolved model/tool/config,
+  and raw-response ref are **self-assertions**. They are recorded as claims, corroborated only by the
+  referenced raw response, and are **self-authorizing for nothing** — in particular they neither
+  authenticate the submitter nor establish that any bytes were lawfully read.
+- **Overlap and duplication are recorded, not silently merged.** Overlapping or duplicate candidate
+  intervals are either reconciled under an explicit declared relation or retained as **distinct**
+  candidates with an explicit relation record. Silent dedupe is prohibited, because it would erase the
+  difference between two independent observations and one repeated observation.
+
 **Explicitly not assumed upstream:** no provider/model/prompt identity; no assumption an adapter exists; no
 assumption the candidate domain is seconds or frame-accurate; no assumption bytes were read, probed,
 hashed, or authorized; no exhaustiveness, dedupe, or cross-provider comparability; `MATCHED` grants no
@@ -783,6 +802,14 @@ Full option sets with consequence-if-wrong for every item: lane A memo §Unresol
     upstream deterministic measurement entering as a referenced input artifact rather than as an ingress
     candidate assertion. (Resolves a self-contradiction the controller found in §3; §14.2 item 23's matrix
     and §5.1's binding-domain rule both depend on this being settled in the same direction.)
+37. **Confirm the ingress independence/ordering/identity/dedupe rules** in §3: no corroboration by volume
+    across a shared invocation; arrival order carries no semantics; producer identity is an unvalidated
+    self-assertion that authorizes nothing; overlap and duplication are recorded under an explicit relation
+    rather than silently merged.
+38. **Accept or replace the controller ingress review.** The independent adversarial review of chain link 1
+    was **dispatched but did not return** within its time box and was stopped (see ledger §9.4). The ingress
+    boundary therefore carries a **controller review only**, not a returned independent review. Either
+    accept that limitation explicitly, or require a fresh independent review of §3 before design approval.
 
 ### 14.3 Fixture-matrix decisions
 

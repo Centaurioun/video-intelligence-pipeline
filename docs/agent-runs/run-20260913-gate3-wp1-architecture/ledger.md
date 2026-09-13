@@ -389,28 +389,40 @@ The controller ran its **own** ingress review in parallel rather than deferring 
   vocabulary is the open decision `U6`, so ingress validation cannot be fully specified until `U6` is
   frozen. Recorded as a dependency.
 
-**Findings held back deliberately, to be applied only after the child returns** — editing §3 mid-review
-would make the child's findings stale against a moved SHA, which is precisely the defect the first
-reviewer raised. These are recorded here so they are not lost:
+**Findings held back during the in-flight review, then applied in one consolidated pass** — editing §3
+mid-review would have made the child's findings stale against a moved SHA, which is precisely the defect
+the first reviewer raised. These are now applied:
 
-- **I-M6 — corroboration laundering.** §3 specifies no independence rule. Repeated ingestion of the same
-  upstream invocation produces distinct assertion records; a downstream consumer could read volume as
-  independent corroboration. Proposed rule: assertions sharing a producer-run/invocation reference are
-  **not** independent corroboration, and re-ingestion must link to the prior attempt rather than
-  silently accumulating.
-- **I-M7 — arrival order carries no semantics.** §3 downgrades provider rank/score to invocation-scoped
-  provenance, but does not state that submission/arrival order is meaningless. Proposed rule: candidate
-  ordering must be explicitly authored and never inherited from arrival or rank (consistent with the
-  editorial lane's trap 2).
-- **I-M8 — producer claims are unvalidated self-assertions.** §3 requires producer kind + invocation ref +
-  resolved model/tool/config, but nothing validates them. Proposed rule: producer identity is a **claim**,
-  recorded as such, corroborated only by the referenced raw response, and self-authorizing for nothing.
-- **I-M9 — no ingress dedupe or overlap rule.** Overlapping or duplicate candidate intervals are neither
-  rejected nor reconciled at ingress; §3 should either reconcile them or record them as distinct
-  candidates with an explicit relation.
+- **I-M6 — corroboration laundering.** §3 specified no independence rule: repeated ingestion of one upstream
+  invocation produces distinct assertion records, and a downstream consumer could read volume as independent
+  corroboration. Now a rule: assertions sharing a producer-run/invocation reference are **not** independent
+  corroboration, and re-ingestion links to the prior attempt rather than silently accumulating.
+- **I-M7 — arrival order carries no semantics.** §3 downgraded provider rank/score to invocation-scoped
+  provenance but never said submission order is meaningless. Now a rule: ordering must be explicitly
+  authored, never inherited from arrival or rank.
+- **I-M8 — producer claims are unvalidated self-assertions.** Producer kind, invocation ref, resolved
+  model/tool/config and raw-response ref authorize nothing and authenticate nothing. Now stated.
+- **I-M9 — no ingress dedupe or overlap rule.** Overlap/duplication must be recorded under an explicit
+  relation, never silently merged. Now stated.
 
-**Discipline note:** the controller did not treat its own review as sufficient. The independent child
-review is the required step; the controller's findings above are supplemental.
+### 9.5 Independent ingress review — DID NOT RETURN (disclosed gap)
+
+The scoped independent adversarial review of chain link 1 was dispatched, was steered to deliver at its
+time box, did not return within a further two rounds, and was **stopped** by the controller to avoid
+unbounded resource use. **It returned no findings.**
+
+**Consequence, stated plainly:** the candidate-ingress boundary carries a **controller review only**, not a
+returned independent adversarial review. This is a genuine, disclosed gap in the process, not a completed
+step. Two things partly mitigate but do **not** remove it:
+
+1. The controller's own ingress review found and fixed a real defect (**I-I1**, self-contradictory
+   `MEASURED` admission) that the child never reported — so the controller review was not ceremonial.
+2. The rest of the proposal (§2, §4–§16) *did* receive a returned independent adversarial review which
+   found 6 blocking defects, all adjudicated and remediated (§9.2). Only chain link 1 lacks one.
+
+**Escalated as §14.2 item 38:** the owner must either explicitly accept the limitation or require a fresh
+independent review of §3 before design approval. **This ledger does not claim the ingress review was
+completed**, and no returned result was fabricated for a review that did not happen.
 
 ---
 
@@ -431,3 +443,8 @@ post-remediation artifact, and approval must bind a named SHA.**
 **Review binding:** the owner should review the artifact at the exact SHA named in the final controller
 report. Because this ledger and the proposal were both amended after the critique, any earlier SHA quoted
 in conversation is superseded.
+
+**Disclosed limitation (do not read past this):** the **candidate-ingress boundary (chain link 1) has not
+received a returned independent adversarial review**. It carries a controller review only (§9.4/§9.5). The
+remainder of the proposal did receive one and was remediated. The owner must accept this limitation or
+require a fresh independent review of §3 (§14.2 item 38) before design approval.
