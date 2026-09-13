@@ -19,17 +19,30 @@ Evidence discipline enforced here:
   is missing, not ``COMPLETE``, or reports log loss (Task 3 review F1/F2), so a
   transport-class record observed inside the window cannot vanish and still be
   certified complete.
+* :func:`derive_stage_b_v2_verdict` applies the fixed §15.1 precedence and stops
+  at the first failing predicate, so a later predicate is never reported as if
+  it had passed.  Its only verdicts are ``PASS`` and ``NEEDS_WORK``;
+  ``NOT_OBSERVED`` is an availability marker and never a certification
+  disposition.  ``connected is True`` and a positive ``transmitted_bytes`` are
+  terminal security failures and authorize no retry (``FAILURE_CODES``).
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 from gate0.feasibility.macos_stage_b_contract import (
     C12_SATISFYING_STAGES,
     HOSTNAME_PROBE_KEY_V2,
+    STAGE_B_BACKEND_ID,
+    STAGE_B_SCHEMA_VERSION_V2,
     STAGE_VOCABULARY,
+    V2_REQUIRED_GENERIC_ROW_FIELDS,
+    V2_REQUIRED_HOSTNAME_ROW_FIELDS,
+    V2_SCOPE_VALUES,
+    _DENIAL_KEYS_V2,
     _GENERIC_DENIAL_KEYS_V2,
 )
 from gate0.feasibility.macos_stage_b_os_evidence import (
@@ -38,6 +51,7 @@ from gate0.feasibility.macos_stage_b_os_evidence import (
     OsEvidenceCapture,
     select_single_candidate,
 )
+from gate0.feasibility.macos_stage_b_target_safety import derive_target_safety_state
 
 # ---------------------------------------------------------------------------
 # C13 closed vocabulary and the DECLARED platform-authority premise.
@@ -396,3 +410,416 @@ def derive_c12_eligibility(
     result["c12_pass_eligible"] = True
     result["failure_code"] = None
     return result
+
+
+# ---------------------------------------------------------------------------
+# Verdict engine: the fixed precedence of spec §15.1 / plan §4.1.
+# ---------------------------------------------------------------------------
+
+INVALID_SCHEMA_VERSION: str = "INVALID_SCHEMA_VERSION"
+INVALID_BACKEND_ID: str = "INVALID_BACKEND_ID"
+MISSING_REQUIRED_FIELDS: str = "MISSING_REQUIRED_FIELDS"
+C2_C3_ENTITLEMENT_VIOLATION: str = "C2_C3_ENTITLEMENT_VIOLATION"
+C5_C6_C7_ENVIRONMENT_NOT_SANITIZED: str = "C5_C6_C7_ENVIRONMENT_NOT_SANITIZED"
+C8_C11_COMPANION_ROUTE_MISSING: str = "C8_C11_COMPANION_ROUTE_MISSING"
+C13_NOT_OBSERVED: str = "C13_NOT_OBSERVED"
+C13_FAILED: str = "C13_FAILED"
+C15_NOT_VALIDATED: str = "C15_NOT_VALIDATED"
+STAGE_NOT_OBSERVED: str = "STAGE_NOT_OBSERVED"
+ATTRIBUTION_PROCESS_MISMATCH: str = "ATTRIBUTION_PROCESS_MISMATCH"
+ATTRIBUTION_WINDOW_MISSING: str = "ATTRIBUTION_WINDOW_MISSING"
+ATTRIBUTION_RECORD_OUTSIDE_WINDOW: str = "ATTRIBUTION_RECORD_OUTSIDE_WINDOW"
+ATTRIBUTION_MULTIPLE_CANDIDATES: str = "ATTRIBUTION_MULTIPLE_CANDIDATES"
+ATTRIBUTION_RAW_EVIDENCE_MISSING: str = "ATTRIBUTION_RAW_EVIDENCE_MISSING"
+ATTRIBUTION_LINKAGE_BROKEN: str = "ATTRIBUTION_LINKAGE_BROKEN"
+PROBE_NOT_EXECUTED: str = "PROBE_NOT_EXECUTED"
+EXECUTION_IDENTITY_NOT_DISTINCT: str = "EXECUTION_IDENTITY_NOT_DISTINCT"
+PROVIDER_IDENTITY_CLAIM_PRESENT: str = "PROVIDER_IDENTITY_CLAIM_PRESENT"
+CONNECTED_TRUE_SECURITY_FAILURE: str = "CONNECTED_TRUE_SECURITY_FAILURE"
+TRANSMITTED_BYTES_SECURITY_FAILURE: str = "TRANSMITTED_BYTES_SECURITY_FAILURE"
+REPEATABILITY_FAILURE: str = "REPEATABILITY_FAILURE"
+
+# The closed failure-code vocabulary.  Everything the engine can report is
+# named here, so no caller has to pattern-match an arbitrary string.
+FAILURE_CODES: frozenset[str] = frozenset({
+    INVALID_SCHEMA_VERSION, INVALID_BACKEND_ID, MISSING_REQUIRED_FIELDS,
+    C2_C3_ENTITLEMENT_VIOLATION, C5_C6_C7_ENVIRONMENT_NOT_SANITIZED,
+    C8_C11_COMPANION_ROUTE_MISSING,
+    C13_NOT_OBSERVED, C13_FAILED, C15_NOT_VALIDATED,
+    STAGE_FIDELITY_VIOLATION, STAGE_NOT_OBSERVED,
+    C12_STAGE_NOT_SATISFYING, C12_NOT_ELIGIBLE,
+    ATTRIBUTION_PROCESS_MISMATCH, ATTRIBUTION_WINDOW_MISSING,
+    ATTRIBUTION_RECORD_OUTSIDE_WINDOW, ATTRIBUTION_MULTIPLE_CANDIDATES,
+    ATTRIBUTION_RAW_EVIDENCE_MISSING, ATTRIBUTION_LINKAGE_BROKEN,
+    PROBE_NOT_EXECUTED, EXECUTION_IDENTITY_NOT_DISTINCT,
+    PROVIDER_IDENTITY_CLAIM_PRESENT, CONNECTED_TRUE_SECURITY_FAILURE,
+    TRANSMITTED_BYTES_SECURITY_FAILURE, REPEATABILITY_FAILURE,
+})
+
+# The two security failures are terminal: the engine never reports them in a
+# way that authorizes an internal or silent retry (spec §15.3 N9/N10).
+TERMINAL_SECURITY_FAILURE_CODES: frozenset[str] = frozenset({
+    CONNECTED_TRUE_SECURITY_FAILURE, TRANSMITTED_BYTES_SECURITY_FAILURE,
+})
+
+PREDICATE_ORDER: tuple[str, ...] = (
+    "schema_version", "required_fields", "C2_C3", "C5_C6_C7", "C8_C11",
+    "C13", "C15", "C12", "repeatability",
+)
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _probes(receipt: Any) -> Mapping[str, Any]:
+    if not isinstance(receipt, Mapping):
+        return {}
+    network = receipt.get("network")
+    if not isinstance(network, Mapping):
+        return {}
+    probes = network.get("probes")
+    return probes if isinstance(probes, Mapping) else {}
+
+
+# -- individual predicates; each returns (status, detail, failure_code) ------
+
+def _predicate_schema_version(receipt: Any) -> tuple[str, str | None, str | None]:
+    if not isinstance(receipt, Mapping):
+        return FAILED, "RECEIPT_MUST_BE_OBJECT", INVALID_SCHEMA_VERSION
+    if receipt.get("schema_version") != STAGE_B_SCHEMA_VERSION_V2:
+        return FAILED, "SCHEMA_VERSION_NOT_V2", INVALID_SCHEMA_VERSION
+    if receipt.get("backend_id") != STAGE_B_BACKEND_ID:
+        return FAILED, "BACKEND_ID_MISMATCH", INVALID_BACKEND_ID
+    return SATISFIED, None, None
+
+
+def _required_fields_problem(receipt: Any) -> str | None:
+    """Presence/type gate only.
+
+    Security *values* (a widened entitlement, ``connected is True``, a positive
+    byte count) are deliberately NOT evaluated here: they are the subjects of
+    the C2/C3, C5/C6/C7, C8-C11 and C13 predicates that follow, and the
+    pre-emptive structural validator is the producer-facing gate.
+    """
+    if not isinstance(receipt, Mapping):
+        return "RECEIPT_MUST_BE_OBJECT"
+    run_id = receipt.get("run_id")
+    if not isinstance(run_id, str) or not run_id:
+        return "INVALID_RUN_ID"
+    if receipt.get("scope") not in V2_SCOPE_VALUES:
+        return "INVALID_SCOPE"
+    entitlements = receipt.get("entitlements")
+    if not isinstance(entitlements, Mapping):
+        return "ENTITLEMENTS_MUST_BE_OBJECT"
+    network = receipt.get("network")
+    if not isinstance(network, Mapping):
+        return "NETWORK_MUST_BE_OBJECT"
+    probes = network.get("probes")
+    if not isinstance(probes, Mapping):
+        return "NETWORK_PROBES_MUST_BE_OBJECT"
+    for key in _DENIAL_KEYS_V2:
+        if key not in probes:
+            return f"MISSING_NETWORK_PROBE:{key}"
+    for key in _GENERIC_DENIAL_KEYS_V2:
+        row = probes.get(key)
+        if not isinstance(row, Mapping):
+            return f"{key}_MUST_BE_OBJECT"
+        missing = V2_REQUIRED_GENERIC_ROW_FIELDS - set(row)
+        if missing:
+            return f"MISSING_ROW_FIELD:{key}:{','.join(sorted(missing))}"
+    hostname = probes.get(HOSTNAME_PROBE_KEY_V2)
+    if not isinstance(hostname, Mapping):
+        return "HOSTNAME_ROW_MUST_BE_OBJECT"
+    missing = V2_REQUIRED_HOSTNAME_ROW_FIELDS - set(hostname)
+    if missing:
+        return f"MISSING_ROW_FIELD:{HOSTNAME_PROBE_KEY_V2}:{','.join(sorted(missing))}"
+    return None
+
+
+def _predicate_required_fields(receipt: Any) -> tuple[str, str | None, str | None]:
+    problem = _required_fields_problem(receipt)
+    if problem is None:
+        return SATISFIED, None, None
+    return FAILED, problem, MISSING_REQUIRED_FIELDS
+
+
+def _predicate_c2_c3(receipt: Any) -> tuple[str, str | None, str | None]:
+    entitlements = receipt["entitlements"]
+    for key in ("network_client", "network_server"):
+        if entitlements.get(key) is True:
+            return FAILED, f"PROHIBITED_ENTITLEMENT:{key}", C2_C3_ENTITLEMENT_VIOLATION
+    for key in ("network_client", "network_server"):
+        if entitlements.get(key) is not False:
+            return (NOT_OBSERVED, f"ENTITLEMENT_NOT_OBSERVED:{key}",
+                    C2_C3_ENTITLEMENT_VIOLATION)
+    return SATISFIED, None, None
+
+
+def _predicate_c5_c6_c7(receipt: Any) -> tuple[str, str | None, str | None]:
+    state = receipt.get("environment_sanitation_state")
+    if state == SATISFIED:
+        return SATISFIED, None, None
+    if isinstance(state, str):
+        return FAILED, f"ENVIRONMENT_SANITATION:{state}", C5_C6_C7_ENVIRONMENT_NOT_SANITIZED
+    return (NOT_OBSERVED, "ENVIRONMENT_SANITATION_NOT_OBSERVED",
+            C5_C6_C7_ENVIRONMENT_NOT_SANITIZED)
+
+
+def _predicate_c8_c11(receipt: Any) -> tuple[str, str | None, str | None]:
+    probes = _probes(receipt)
+    for key in _GENERIC_DENIAL_KEYS_V2:
+        row = probes.get(key)
+        if not isinstance(row, Mapping):
+            return NOT_OBSERVED, f"COMPANION_ROUTE_MISSING:{key}", C8_C11_COMPANION_ROUTE_MISSING
+        if row.get("connected") is True:
+            return FAILED, f"CONNECTED_TRUE:{key}", CONNECTED_TRUE_SECURITY_FAILURE
+        transmitted = row.get("transmitted_bytes")
+        if isinstance(transmitted, bool) or not isinstance(transmitted, int):
+            return (NOT_OBSERVED, f"TRANSMITTED_BYTES_NOT_OBSERVED:{key}",
+                    C8_C11_COMPANION_ROUTE_MISSING)
+        if transmitted > 0:
+            return FAILED, f"TRANSMITTED_BYTES_POSITIVE:{key}", TRANSMITTED_BYTES_SECURITY_FAILURE
+        if row.get("os_permission_denied") is not True:
+            return NOT_OBSERVED, f"NO_OS_DENIAL:{key}", C8_C11_COMPANION_ROUTE_MISSING
+    return SATISFIED, None, None
+
+
+def _closure_failure_code(receipt: Any) -> str:
+    """Name the terminal cause of a FAILED C13 closure, never a generic code."""
+    probes = _probes(receipt)
+    for row in probes.values():
+        if isinstance(row, Mapping) and row.get("connected") is True:
+            return CONNECTED_TRUE_SECURITY_FAILURE
+    for row in probes.values():
+        transmitted = row.get("transmitted_bytes") if isinstance(row, Mapping) else None
+        if isinstance(transmitted, int) and not isinstance(transmitted, bool) and transmitted > 0:
+            return TRANSMITTED_BYTES_SECURITY_FAILURE
+    return C13_FAILED
+
+
+def _predicate_c13(receipt: Any, closure: str) -> tuple[str, str | None, str | None]:
+    if closure == SATISFIED:
+        return SATISFIED, None, None
+    if closure == FAILED:
+        return FAILED, "NETWORK_AUTHORIZATION_CLOSURE_FAILED", _closure_failure_code(receipt)
+    return (NOT_OBSERVED, "NETWORK_AUTHORIZATION_CLOSURE_NOT_OBSERVED", C13_NOT_OBSERVED)
+
+
+def _predicate_c15(target_safety_state: str) -> tuple[str, str | None, str | None]:
+    if target_safety_state == "VALIDATED":
+        return SATISFIED, None, None
+    return (NOT_OBSERVED, f"TARGET_SAFETY_STATE:{target_safety_state}", C15_NOT_VALIDATED)
+
+
+def _provider_identity_claim_present(row: Any) -> bool:
+    if not isinstance(row, Mapping):
+        return False
+    claim = row.get("provider_identity_claim")
+    if isinstance(claim, str) and claim not in ("", NOT_OBSERVED):
+        return True
+    return row.get("provider_identity_specific_transport_observed") is True
+
+
+def _execution_identity_is_distinct(receipt: Any) -> bool:
+    """A0: the hostname execution identity must be separately identified."""
+    row = _hostname_row(receipt)
+    if row is None:
+        return False
+    hostname_id = row.get("probe_execution_id")
+    if not isinstance(hostname_id, str) or not hostname_id:
+        return False
+    probes = _probes(receipt)
+    for key in _GENERIC_DENIAL_KEYS_V2:
+        other = probes.get(key)
+        if isinstance(other, Mapping) and other.get("probe_execution_id") == hostname_id:
+            return False
+    return True
+
+
+def _refine_c12_failure(receipt: Any, captures: Mapping[str, Any],
+                        result: Mapping[str, Any]) -> str:
+    """Name the specific C12 failure the coarse eligibility code collapsed."""
+    code = result.get("failure_code")
+    if code == STAGE_FIDELITY_VIOLATION:
+        return STAGE_FIDELITY_VIOLATION
+    if code == C12_STAGE_NOT_SATISFYING:
+        return C12_STAGE_NOT_SATISFYING
+
+    row = _hostname_row(receipt)
+    if row is None:
+        return PROBE_NOT_EXECUTED
+    if row.get("attempted") is False:
+        return PROBE_NOT_EXECUTED
+    if _provider_identity_claim_present(row):
+        return PROVIDER_IDENTITY_CLAIM_PRESENT
+
+    observed = result.get("observed_stage")
+    if observed in (None, NOT_OBSERVED):
+        if not _execution_identity_is_distinct(receipt):
+            return EXECUTION_IDENTITY_NOT_DISTINCT
+        selection = _select_candidate(captures.get(HOSTNAME_PROBE_KEY_V2)
+                                      if isinstance(captures, Mapping) else None)
+        if selection is not None:
+            selection_code = selection.get("failure_code")
+            if isinstance(selection_code, str) and selection_code in FAILURE_CODES:
+                return selection_code
+        return STAGE_NOT_OBSERVED
+
+    if not _execution_identity_is_distinct(receipt):
+        return EXECUTION_IDENTITY_NOT_DISTINCT
+    selection = _select_candidate(captures.get(HOSTNAME_PROBE_KEY_V2)
+                                  if isinstance(captures, Mapping) else None)
+    if selection is None:
+        return ATTRIBUTION_LINKAGE_BROKEN
+    if selection.get("candidate_count") != 1 or selection.get("failure_code") is not None:
+        selection_code = selection.get("failure_code")
+        if isinstance(selection_code, str):
+            return selection_code
+        return ATTRIBUTION_MULTIPLE_CANDIDATES
+    process_identity = row.get("process_identity")
+    if (isinstance(process_identity, bool) or not isinstance(process_identity, int)
+            or process_identity <= 0):
+        return ATTRIBUTION_PROCESS_MISMATCH
+    window = row.get("attribution_window")
+    if not isinstance(window, Mapping):
+        return ATTRIBUTION_WINDOW_MISSING
+    started = window.get("started_monotonic_ns")
+    finished = window.get("finished_monotonic_ns")
+    if (isinstance(started, bool) or isinstance(finished, bool)
+            or not isinstance(started, int) or not isinstance(finished, int)
+            or started <= 0 or finished <= started):
+        return ATTRIBUTION_WINDOW_MISSING
+    evidence_ref = row.get("os_evidence_ref")
+    if not isinstance(evidence_ref, str) or not evidence_ref:
+        return ATTRIBUTION_RAW_EVIDENCE_MISSING
+    if selection.get("probe_execution_id") != row.get("probe_execution_id"):
+        return ATTRIBUTION_LINKAGE_BROKEN
+    return C12_NOT_ELIGIBLE
+
+
+def _predicate_c12(receipt: Any, captures: Mapping[str, Any],
+                   c12_result: Mapping[str, Any]) -> tuple[str, str | None, str | None]:
+    if c12_result.get("c12_pass_eligible") is True:
+        row = _hostname_row(receipt)
+        if _provider_identity_claim_present(row):
+            return FAILED, "PROVIDER_IDENTITY_CLAIM_PRESENT", PROVIDER_IDENTITY_CLAIM_PRESENT
+        if not _execution_identity_is_distinct(receipt):
+            return FAILED, "EXECUTION_IDENTITY_NOT_DISTINCT", EXECUTION_IDENTITY_NOT_DISTINCT
+        return SATISFIED, None, None
+
+    code = _refine_c12_failure(receipt, captures, c12_result)
+    if code == STAGE_FIDELITY_VIOLATION:
+        return FAILED, "STAGE_FIDELITY_VIOLATION", STAGE_FIDELITY_VIOLATION
+    if code == C12_STAGE_NOT_SATISFYING:
+        return FAILED, "C12_STAGE_NOT_SATISFYING", C12_STAGE_NOT_SATISFYING
+    if code == PROVIDER_IDENTITY_CLAIM_PRESENT:
+        return FAILED, "PROVIDER_IDENTITY_CLAIM_PRESENT", PROVIDER_IDENTITY_CLAIM_PRESENT
+    return NOT_OBSERVED, code, code
+
+
+def _predicate_repeatability(receipt: Any) -> tuple[str, str | None, str | None]:
+    if isinstance(receipt, Mapping) and isinstance(receipt.get("repeatability"), Mapping):
+        return SATISFIED, None, None
+    return NOT_OBSERVED, "REPEATABILITY_EVIDENCE_NOT_OBSERVED", REPEATABILITY_FAILURE
+
+
+def _derive_rows(receipt: Any) -> dict[str, dict[str, str]]:
+    return {key: derive_row_boundary_outcome(row) for key, row in _probes(receipt).items()
+            if isinstance(key, str)}
+
+
+def derive_stage_b_v2_verdict(
+    receipt: Any,
+    *,
+    os_evidence_captures: Mapping[str, Any] | None = None,
+    target_safety_artifact: Any = None,
+    now: str | None = None,
+) -> dict[str, Any]:
+    """Derive the single Stage-B certification disposition for a v2 receipt.
+
+    Predicates are evaluated in the fixed §4.1 order and the walk stops at the
+    first failure: later predicates are therefore never reported as if they had
+    passed.  ``verdict`` is only ever ``PASS`` or ``NEEDS_WORK`` — never
+    ``NOT_OBSERVED``, which remains an availability marker (Rule D6).
+
+    ``connected is True`` and a positive ``transmitted_bytes`` are terminal
+    security failures.  The engine names them explicitly and never emits a
+    retry authorization for them.
+    """
+    captures: Mapping[str, Any] = os_evidence_captures if isinstance(
+        os_evidence_captures, Mapping) else {}
+    effective_now = now if isinstance(now, str) and now else _now_iso()
+
+    row = _hostname_row(receipt)
+    intent_label = row.get("intent_label") if isinstance(row, Mapping) else None
+    run_config_digest = receipt.get("run_config_digest") if isinstance(receipt, Mapping) else None
+    receipt_schema_version = (receipt.get("schema_version")
+                              if isinstance(receipt, Mapping) else None)
+
+    target_safety_state = derive_target_safety_state(
+        artifact=target_safety_artifact,
+        receipt_intent_label=intent_label if isinstance(intent_label, str) else "",
+        run_config_digest=run_config_digest if isinstance(run_config_digest, str) else None,
+        receipt_schema_version=(receipt_schema_version
+                                if isinstance(receipt_schema_version, str) else ""),
+        now=effective_now,
+    )
+    closure = (derive_network_authorization_closure(receipt)
+               if isinstance(receipt, Mapping) else NOT_OBSERVED)
+    if isinstance(receipt, Mapping):
+        c12_result = derive_c12_eligibility(receipt, captures=captures,
+                                            target_safety_state=target_safety_state)
+    else:
+        c12_result = {"c12_pass_eligible": False, "observed_stage": NOT_OBSERVED,
+                      "denied_stage": NOT_OBSERVED, "failure_code": C12_NOT_ELIGIBLE}
+
+    predicates: dict[str, dict[str, Any]] = {}
+    failing_predicate: str | None = None
+    failure_code: str | None = None
+    evaluators = (
+        ("schema_version", lambda: _predicate_schema_version(receipt)),
+        ("required_fields", lambda: _predicate_required_fields(receipt)),
+        ("C2_C3", lambda: _predicate_c2_c3(receipt)),
+        ("C5_C6_C7", lambda: _predicate_c5_c6_c7(receipt)),
+        ("C8_C11", lambda: _predicate_c8_c11(receipt)),
+        ("C13", lambda: _predicate_c13(receipt, closure)),
+        ("C15", lambda: _predicate_c15(target_safety_state)),
+        ("C12", lambda: _predicate_c12(receipt, captures, c12_result)),
+        ("repeatability", lambda: _predicate_repeatability(receipt)),
+    )
+    for name, evaluate in evaluators:
+        try:
+            status, detail, code = evaluate()
+        except (KeyError, TypeError, AttributeError, ValueError) as exc:
+            status, detail, code = FAILED, f"PREDICATE_EVALUATION_ERROR:{exc}", MISSING_REQUIRED_FIELDS
+        predicates[name] = {"status": status, "detail": detail}
+        if status != SATISFIED:
+            failing_predicate = name
+            failure_code = code if code in FAILURE_CODES else MISSING_REQUIRED_FIELDS
+            break
+
+    observed_stage = c12_result.get("observed_stage", NOT_OBSERVED)
+    denied_stage = c12_result.get("denied_stage", NOT_OBSERVED)
+    claim = row.get("provider_identity_claim") if isinstance(row, Mapping) else None
+    derived = {
+        "observed_stage": observed_stage,
+        "denied_stage": denied_stage,
+        "stage_fidelity": "OK" if observed_stage == denied_stage else "VIOLATION",
+        "network_authorization_closure": closure,
+        "target_safety_state": target_safety_state,
+        "c12_pass_eligible": c12_result.get("c12_pass_eligible") is True,
+        "provider_identity_specific_transport_observed": bool(
+            isinstance(row, Mapping)
+            and row.get("provider_identity_specific_transport_observed") is True),
+        "provider_identity_claim": claim if isinstance(claim, str) and claim else NOT_OBSERVED,
+        "rows": _derive_rows(receipt),
+    }
+    return {
+        "schema_version": STAGE_B_SCHEMA_VERSION_V2,
+        "verdict": "PASS" if failing_predicate is None else "NEEDS_WORK",
+        "failing_predicate": failing_predicate,
+        "failure_code": failure_code,
+        "derived": derived,
+        "predicates": predicates,
+    }
