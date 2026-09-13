@@ -23,11 +23,11 @@
 
 | lane | branch/worktree | model/reasoning | write scope | status | disposition |
 |---|---|---|---|---|---|
-| runtime | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/runtime` | gpt-5.6-luna / medium (explicit) | requirements/*stage-a*, runtime receipt, lane memo, runtime/tool roots | ACTIVE | pending |
-| runtime-profile | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/runtime-profile` | gpt-5.6-luna / medium (explicit) | runtime_profile.py, unit test, lane memo | BLOCKED | PARKED — historical `.venv-gate0` unavailable; no production implementation before Stage-A runtime handoff |
-| siglip | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/siglip` | gpt-5.6-luna / medium (explicit) | siglip_local.py, unit test, lane memo | ACTIVE | pending |
-| ffmpeg | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/ffmpeg` | gpt-5.6-luna / medium (explicit) | ffmpeg_native.py, unit/integration tests, lane memo | ACTIVE | pending |
+| runtime | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/runtime` | gpt-5.6-luna / medium (explicit) | requirements/*stage-a*, runtime receipt, lane memo, runtime/tool roots | BLOCKED | PARKED — `BLOCKED_NATIVE_PYTHON_3119`; runtime receipt integrated |
+| runtime-profile | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/runtime-profile` | gpt-5.6-luna / medium (explicit) | runtime_profile.py, unit test, lane memo | BLOCKED | PARKED — historical `.venv-gate0` unavailable in lane; no production implementation |
+| siglip | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/siglip` | gpt-5.6-luna / medium (explicit) | siglip_local.py, unit test, lane memo | PARKED | REJECTED_FOR_INTEGRATION_PENDING_RUNTIME — candidate preserved only in lane history |
+| ffmpeg | `/Users/yusuf/Repos/video-intelligence-pipeline-stage-a-lanes/run-20260913-macos-stage-a/ffmpeg` | gpt-5.6-luna / medium (explicit) | ffmpeg_native.py, unit/integration tests, lane memo | HANDOFF_READY | INTEGRATED — pure adapter tests 8 passed under shared historical `.venv-gate0` |
 
 ## Verification / certification
 
-Pending Wave-1 completion.
+Wave-1 terminal blocker: exact native Python 3.11.9 could not be made executable without privileged system installation. No Stage-A venv, lock, SigLIP real load, harness, clean-process smoke, or certification wave was authorized or run.
