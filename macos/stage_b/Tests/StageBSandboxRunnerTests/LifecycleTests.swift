@@ -16,8 +16,9 @@ final class LifecycleTests: XCTestCase {
     }
 
     func testUncooperativeChildIsForceKilledWithinBound() throws {
-        let controller = ChildLifecycleController(gracefulTimeout: 0.05, pollInterval: 0.005)
-        _ = try controller.launch(executableURL: shell, arguments: ["-c", "trap '' TERM; sleep 10"], environment: ["PATH": "/bin:/usr/bin"])
+        let controller = ChildLifecycleController(gracefulTimeout: 0.0, pollInterval: 0.005)
+        let uncooperative = URL(fileURLWithPath: "/usr/bin/perl")
+        _ = try controller.launch(executableURL: uncooperative, arguments: ["-e", "$SIG{TERM} = 'IGNORE'; sleep 10;"], environment: ["PATH": "/bin:/usr/bin"])
         let started = Date()
         let record = try controller.terminate(reason: .terminate)
         XCTAssertTrue(record.forced)
