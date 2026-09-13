@@ -114,7 +114,13 @@ def assemble_stage_b_v2_receipt(
     ``stage_fidelity``, ``attribution_candidate_count``, ``destination_identity``,
     ``name_attribution``, ``network_authorization_closure``, ``target_safety_state``,
     ``c12_pass_eligible``, the ``provider_identity_*`` fields, and ``verdict``
-    are verifier outputs and never written here.
+    are verifier outputs and are never authored here.
+
+    Copied worker observations are not conclusions and are preserved verbatim:
+    ``child_inheritance.boundary`` and ``filesystem.*.outcome`` are
+    worker-measured OBSERVATIONs (spec §7 C4) that this assembler copies rather
+    than derives.  The DERIVED ban therefore applies to the receipt top level
+    and to each probe row, not to every nested key of every section.
 
     ``worker_receipt`` is embedded verbatim (and its v2 namespace is checked up
     front) so the v2 producer genuinely supplies the worker subreceipt that the

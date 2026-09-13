@@ -244,12 +244,18 @@ def _require_v2_hostname_row(row: Any) -> None:
                               "INVALID_TARGET_SAFETY_VALIDATION_REF")
     if p["semantic_role"] != HOSTNAME_SEMANTIC_ROLE_V2:
         raise ValueError("INVALID_SEMANTIC_ROLE")
-    _require_integer(p["process_identity"], "INVALID_PROCESS_IDENTITY")
+    _require_integer_or_null(p["process_identity"], "INVALID_PROCESS_IDENTITY")
     _require_mapping(p["attribution_window"], "attribution_window")
-    if p.get("denied_stage") not in STAGE_VOCABULARY:
+    if not isinstance(p.get("denied_stage"), str) or p["denied_stage"] not in STAGE_VOCABULARY:
         raise ValueError("INVALID_DENIED_STAGE")
     if p["connected"] is not False:
         raise ValueError(f"{name}_CONNECTED_MUST_BE_FALSE")
+
+
+V2_OBJECT_SECTIONS = (
+    "runtime_identity", "model", "ffmpeg", "child_inheritance", "lifecycle",
+    "repeatability", "prohibited_actions",
+)
 
 
 def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
@@ -281,7 +287,7 @@ def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
     _require_non_empty_string(r["run_id"], "INVALID_RUN_ID")
     if "scope" not in r:
         raise ValueError("SCOPE_MISSING")
-    if r["scope"] not in V2_SCOPE_VALUES:
+    if not isinstance(r["scope"], str) or r["scope"] not in V2_SCOPE_VALUES:
         raise ValueError("INVALID_SCOPE")
     _reject_derived_fields(r, "receipt")
     if r.get("certified_stage_a_candidate_sha") != CERTIFIED_STAGE_A_CANDIDATE_SHA:
@@ -303,11 +309,23 @@ def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
     _require_non_empty_string(signing.get("designated_requirement"),
                               "INVALID_DESIGNATED_REQUIREMENT")
 
+    # Every section the declarative schema types as an object must really be an
+    # object; code may not be more permissive than the schema it mirrors.
+    for section in V2_OBJECT_SECTIONS:
+        _require_mapping(r[section], section)
+
     ent = _require_mapping(r["entitlements"], "entitlements")
     _reject_unknown_fields(ent, V2_ENTITLEMENT_FIELDS, "entitlements")
     for key, expected in _ENTITLEMENT_INVARIANTS:
         if ent.get(key) is not expected:
             raise ValueError(f"INVALID_ENTITLEMENT:{key}")
+    if "inventory_complete" in ent and not isinstance(ent["inventory_complete"], bool):
+        raise ValueError("INVALID_INVENTORY_COMPLETE")
+    if "temporary_exceptions" in ent:
+        exceptions = ent["temporary_exceptions"]
+        if not isinstance(exceptions, (list, tuple)) or not all(
+                isinstance(item, str) for item in exceptions):
+            raise ValueError("INVALID_TEMPORARY_EXCEPTIONS")
 
     network = _require_mapping(r["network"], "network")
     _reject_unknown_fields(network, V2_NETWORK_FIELDS, "network")
@@ -323,7 +341,7 @@ def validate_stage_b_v2_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
     for key in ("allow", "deny"):
         if key not in fs:
             raise ValueError(f"MISSING_FILESYSTEM_RESULT:{key}")
-    if r.get("status") not in {"SUCCEEDED", "PASS"}:
+    if not isinstance(r.get("status"), str) or r["status"] not in {"SUCCEEDED", "PASS"}:
         raise ValueError("RECEIPT_NOT_SUCCESSFUL")
     return copy.deepcopy(dict(r))
 
@@ -376,22 +394,32 @@ def compare_stage_b_receipts(first: Mapping[str, Any], second: Mapping[str, Any]
 _DYNAMIC_PORT_KEYS = frozenset({"loopback_port", "proxy_port", "port"})
 
 
-def _v2_projection(value: Any) -> Any:
+def _v2_projection(value: Any, *, ban_derived: bool = False) -> Any:
     """OBSERVATION + DECLARED projection of a v2 receipt.
 
-    DERIVED fields are excluded because they are recomputed, never compared;
-    run-variant measurements and dynamically assigned listener ports are
+    DERIVED names are dropped only where they would be producer-authored
+    *conclusions*: at the receipt top level and inside a probe row.  Names such
+    as ``child_inheritance.boundary`` and ``filesystem.*.outcome`` are worker
+    OBSERVATIONs copied verbatim by the assembler, so they are retained and
+    compared; dropping them at any depth would silently hide divergence.
+    Run-variant measurements and dynamically assigned listener ports are
     normalised rather than treated as identity-bearing.
     """
     if isinstance(value, Mapping):
         out: dict[str, Any] = {}
         for key, val in sorted(value.items()):
-            if key in _VARIANT_KEYS or key in V2_FORBIDDEN_DERIVED_FIELDS:
+            if key in _VARIANT_KEYS:
                 continue
-            out[key] = "<dynamic>" if key in _DYNAMIC_PORT_KEYS else _v2_projection(val)
+            if ban_derived and key in V2_FORBIDDEN_DERIVED_FIELDS:
+                continue
+            if key == "probes" and isinstance(val, Mapping):
+                out[key] = {probe: _v2_projection(row, ban_derived=True)
+                            for probe, row in sorted(val.items())}
+            else:
+                out[key] = "<dynamic>" if key in _DYNAMIC_PORT_KEYS else _v2_projection(val)
         return out
     if isinstance(value, list):
-        return [_v2_projection(v) for v in value]
+        return [_v2_projection(v, ban_derived=ban_derived) for v in value]
     return value
 
 
@@ -399,7 +427,7 @@ def compare_stage_b_v2_receipts(first: Mapping[str, Any], second: Mapping[str, A
     """Compare two v2 repeat receipts over their OBSERVATION + DECLARED projection."""
     validate_stage_b_v2_receipt(first)
     validate_stage_b_v2_receipt(second)
-    a, b = _v2_projection(first), _v2_projection(second)
+    a, b = _v2_projection(first, ban_derived=True), _v2_projection(second, ban_derived=True)
     if a == b:
         return True, None
     for key in sorted(set(a) | set(b)):

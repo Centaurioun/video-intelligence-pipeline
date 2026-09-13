@@ -228,12 +228,20 @@ def test_attempted_bytes_must_be_a_non_negative_integer(row, bad):
         validate_stage_b_v2_receipt(value)
 
 
-@pytest.mark.parametrize("bad", [1.0, "7001", None, True, []])
-def test_process_identity_must_be_an_integer(bad):
+@pytest.mark.parametrize("bad", [1.0, "7001", True, []])
+def test_process_identity_must_be_an_integer_or_null(bad):
     value = v2_receipt()
     _row(value, HOSTNAME)["process_identity"] = bad
     with pytest.raises(ValueError, match="INVALID_PROCESS_IDENTITY"):
         validate_stage_b_v2_receipt(value)
+
+
+def test_process_identity_null_is_accepted_as_not_observed():
+    """A failed-spawn row has no process identity; null is the honest value."""
+    value = v2_receipt()
+    _row(value, HOSTNAME)["process_identity"] = None
+    assert validate_stage_b_v2_receipt(value)["network"]["probes"][HOSTNAME][
+        "process_identity"] is None
 
 
 @pytest.mark.parametrize("bad", [[], "window", 1, None, "2026-09-13"])

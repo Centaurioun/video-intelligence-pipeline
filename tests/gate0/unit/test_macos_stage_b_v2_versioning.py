@@ -220,3 +220,97 @@ def test_v2_bundle_app_sandbox_must_be_true():
     value["bundle"] = {"app_sandbox": False}
     with pytest.raises(ValueError, match="INVALID_BUNDLE_ATTESTATION"):
         validate_stage_b_v2_receipt(value)
+
+
+# ---------------------------------------------------------------------------
+# Review fixes: full schema<->code parity, controlled enum failures, and a
+# projection that only excludes producer-authored DERIVED conclusions.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("section", ["runtime_identity", "model", "ffmpeg",
+                                     "child_inheritance", "lifecycle",
+                                     "repeatability", "prohibited_actions"])
+def test_v2_object_sections_must_really_be_objects(section):
+    value = _complete_v2_receipt()
+    value[section] = "NOT_AN_OBJECT"
+    with pytest.raises(ValueError, match=f"{section}_MUST_BE_OBJECT"):
+        validate_stage_b_v2_receipt(value)
+
+
+@pytest.mark.parametrize("bad", ["yes", 3, [], None])
+def test_v2_inventory_complete_must_be_boolean_when_present(bad):
+    value = _complete_v2_receipt()
+    value["entitlements"]["inventory_complete"] = bad
+    with pytest.raises(ValueError, match="INVALID_INVENTORY_COMPLETE"):
+        validate_stage_b_v2_receipt(value)
+
+
+@pytest.mark.parametrize("bad", ["notalist", [1, 2], {}])
+def test_v2_temporary_exceptions_must_be_a_string_array(bad):
+    value = _complete_v2_receipt()
+    value["entitlements"]["temporary_exceptions"] = bad
+    with pytest.raises(ValueError, match="INVALID_TEMPORARY_EXCEPTIONS"):
+        validate_stage_b_v2_receipt(value)
+
+
+def test_v2_unhashable_enum_values_raise_value_error_not_type_error():
+    """An unhashable value must fail closed with a controlled error."""
+    value = _complete_v2_receipt()
+    value["scope"] = ["SYNTHETIC_ONLY"]
+    with pytest.raises(ValueError, match="INVALID_SCOPE"):
+        validate_stage_b_v2_receipt(value)
+    value = _complete_v2_receipt()
+    value["network"]["probes"]["hostname_resolver_shaped"]["denied_stage"] = {"a": 1}
+    with pytest.raises(ValueError, match="INVALID_DENIED_STAGE"):
+        validate_stage_b_v2_receipt(value)
+    value = _complete_v2_receipt()
+    value["status"] = ["SUCCEEDED"]
+    with pytest.raises(ValueError, match="RECEIPT_NOT_SUCCESSFUL"):
+        validate_stage_b_v2_receipt(value)
+
+
+def test_producer_authored_derived_fields_are_banned_only_in_producer_namespaces():
+    from gate0.feasibility.macos_stage_b_contract import V2_FORBIDDEN_DERIVED_FIELDS
+
+    value = _complete_v2_receipt()
+    assert not (V2_FORBIDDEN_DERIVED_FIELDS & set(value))
+    for row in value["network"]["probes"].values():
+        assert not (V2_FORBIDDEN_DERIVED_FIELDS & set(row))
+    # Copied worker OBSERVATIONs are not producer conclusions and are retained.
+    value["child_inheritance"] = {"boundary": "APP_SANDBOX", "observed": True}
+    value["filesystem"] = {"allow": {"outcome": "ALLOWED"}, "deny": {"outcome": "DENIED"}}
+    validated = validate_stage_b_v2_receipt(value)
+    assert validated["child_inheritance"]["boundary"] == "APP_SANDBOX"
+    assert validated["filesystem"]["allow"]["outcome"] == "ALLOWED"
+
+
+def test_repeatability_projection_retains_copied_worker_observations():
+    """Divergence in a copied worker observation must be visible, not stripped."""
+    import copy as _copy
+
+    from gate0.feasibility.macos_stage_b_contract import compare_stage_b_v2_receipts
+
+    a = _complete_v2_receipt()
+    a["filesystem"] = {"allow": {"outcome": "ALLOWED"}, "deny": {"outcome": "DENIED"}}
+    a["child_inheritance"] = {"boundary": "APP_SANDBOX", "observed": True}
+    b = _copy.deepcopy(a)
+    assert compare_stage_b_v2_receipts(a, b) == (True, None)
+    b["child_inheritance"]["boundary"] = "NOT_OBSERVED"
+    ok, reason = compare_stage_b_v2_receipts(a, b)
+    assert ok is False
+    assert reason == "child_inheritance"
+
+
+def test_repeatability_projection_still_excludes_producer_row_conclusions():
+    """A DERIVED value in a probe row must not make two receipts differ."""
+    import copy as _copy
+
+    from gate0.feasibility.macos_stage_b_contract import compare_stage_b_v2_receipts
+
+    a = _complete_v2_receipt()
+    b = _copy.deepcopy(a)
+    # These are verifier conclusions layered onto the row after validation;
+    # the projection drops them so repeatability compares observations only.
+    b["network"]["probes"]["remote_tcp"]["boundary"] = "APP_SANDBOX"
+    from gate0.feasibility.macos_stage_b_contract import _v2_projection
+    assert "boundary" not in _v2_projection(b["network"]["probes"]["remote_tcp"], ban_derived=True)

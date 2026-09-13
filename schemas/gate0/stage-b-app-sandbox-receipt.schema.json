@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "stage-b-app-sandbox-receipt.v2",
-  "$comment": "Declarative only; no code reads this file. Every rule here is also enforced in macos_stage_b_contract.validate_stage_b_v2_receipt. Producer-authored objects are OBSERVATION or DECLARED primitives only: DERIVED fields (boundary, outcome, observed_stage, os_denial_class, stage_fidelity, attribution_candidate_count, destination_identity, name_attribution, network_authorization_closure, target_safety_state, c12_pass_eligible, provider_identity_*, verdict) are verifier outputs and must never appear in a producer envelope. additionalProperties is false on the security-critical network, probes and entitlements objects.",
+  "$comment": "Declarative only; no code reads this file. Every rule stated here is also enforced in macos_stage_b_contract.validate_stage_b_v2_receipt, including the object/section types, the boolean inventory_complete, the string-array temporary_exceptions, and additionalProperties false on the security-critical network, probes and entitlements objects. Producer-authored objects are OBSERVATION or DECLARED primitives only: DERIVED fields (boundary, outcome, observed_stage, os_denial_class, stage_fidelity, attribution_candidate_count, destination_identity, name_attribution, network_authorization_closure, target_safety_state, c12_pass_eligible, provider_identity_*, verdict) are verifier outputs and must never be authored at the receipt top level or inside a probe row. child_inheritance.boundary and filesystem.*.outcome are worker OBSERVATIONs copied verbatim, not producer conclusions.",
   "type": "object",
   "required": ["schema_version", "status", "backend_id", "run_id", "certified_stage_a_candidate_sha", "bundle", "signing", "entitlements", "runtime_identity", "model", "ffmpeg", "filesystem", "network", "child_inheritance", "lifecycle", "repeatability", "prohibited_actions", "scope", "worker_receipt"],
   "properties": {
@@ -47,7 +47,7 @@
                 "errno_observed": {"type": ["integer", "null"]},
                 "semantic_role": {"const": "HOSTNAME_RESOLVER_SHAPED_APPLICATION_PATH"},
                 "intent_label": {"type": "string", "minLength": 1},
-                "process_identity": {"type": "integer"},
+                "process_identity": {"type": ["integer", "null"]},
                 "attribution_window": {"type": "object"},
                 "os_evidence_ref": {"type": "string", "minLength": 1},
                 "denied_stage": {"enum": ["RESOLVER_SUPPORT", "TRANSPORT", "NOT_OBSERVED"]},
