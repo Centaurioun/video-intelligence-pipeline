@@ -1,0 +1,75 @@
+# Native-macOS pivot baseline preservation manifest
+
+Status: FROZEN_BY_GOVERNANCE_AND_IMMUTABLE_COMMIT_ID
+
+Freeze timestamp (UTC): 2026-09-13T09:02:14Z
+
+Purpose: preserve the exact pre-pivot technical state used as the recovery and
+reference baseline for independent native Apple-Silicon macOS research. This
+is not the active macOS development branch.
+
+## Exact anchors
+
+- Repository: `https://github.com/Centaurioun/video-intelligence-pipeline`
+- `MAIN_SHA`: `805e1e555185c3bde97e7a2cfe2b8efd31718465`
+- `PLANNING_SHA`: `fd72fe2ad4401d64f50457dcb9c6b3ff6a106299`
+- Exact-anchor tags:
+  - `archive/macos-native-pivot-base-20260913-main-anchor`
+  - `archive/macos-native-pivot-base-20260913-planning-anchor`
+- Manifest branch: `archive/macos-native-pivot-base-20260913`
+
+The main and planning histories are intentionally both preserved because they
+are divergent historical evidence surfaces. The exact-anchor tags point to the
+commits above; this manifest branch is a separate manifest-bearing commit and
+must not be confused with either exact anchor.
+
+## Frozen model/acquisition identity
+
+- Model: `google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`
+- Acquisition receipt path on `PLANNING_SHA`:
+  `docs/model-acquisition/gate0/siglip-base-patch16-224/acquisition-receipt.md`
+- Acquisition receipt blob: `61723f17a96227a886fe6b5bfe42f1be0c9bf279`
+- Artifact manifest path on `PLANNING_SHA`:
+  `docs/model-acquisition/gate0/siglip-base-patch16-224/artifact-manifest.json`
+- Artifact manifest blob: `f801383f406fae7aa6a9b4916ad16df4bc245f8c`
+- Primary weights: `model.safetensors`
+- Primary weights SHA-256:
+  `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`
+- Historical run-scoped staging path:
+  `/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`
+- Model binaries are outside Git and are not included in this preservation
+  set.
+
+## Recovery evidence
+
+- Same-disk bundle:
+  `/Users/yusuf/.codex/recovery/video-intelligence-pipeline/2026-09-13-pre-pivot/pre-pivot-main-and-planning.bundle`
+- Bundle SHA-256:
+  `e605dfa27f5934ba9879533eac4da13dc750272dfb16dfba32d0eaa2e8a87141`
+- Bundle verification: complete history; contains both exact refs.
+- GitHub durability: exact-anchor tags and this manifest branch are intended
+  for normal non-force push and remote verification.
+- Same-disk limitation: the bundle is not host-loss protection. GitHub refs are
+  the remote durability surface; no server-side deletion/update protection was
+  independently verified.
+
+## Preservation policy
+
+This baseline must never be mutated to keep up with native-macOS development.
+Native-macOS work may inspect or copy ideas from it, but if that work regresses
+this snapshot remains the clean pre-pivot restore/reference point. Deletion,
+force-move, rewrite, rebase, or repurposing requires explicit user
+authorization.
+
+The achieved immutability claim is governance plus immutable commit IDs, not
+cryptographic or server-enforced immutability. Native-macOS development must
+use a separate research or implementation ref.
+
+## Recovery instructions
+
+1. Verify the exact-anchor tags and commit IDs against GitHub.
+2. Obtain the GitHub refs or the verified bundle above.
+3. Restore both histories as refs without rewriting either commit.
+4. Use this baseline only as a reference/restore point for a separately
+   authorized native-macOS task.
+
