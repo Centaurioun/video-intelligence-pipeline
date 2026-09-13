@@ -1,7 +1,7 @@
 # Gate-0 Stage-B C² Hostname / Resolver-Shaped Evidence Design
 
 **Date:** 2026-09-13
-**Status:** `C² DESIGN SPECIFICATION — REVISION 3 (OWNER-APPROVED REVISION 2 WITH THE PRE-AUTHORIZED §8.4 CONSISTENCY CORRECTION); OWNER-APPROVED SPECIFICATION; NOT IMPLEMENTATION AUTHORITY`
+**Status:** `C² DESIGN SPECIFICATION — REVISION 4 (REVISION 3 PLUS THE OWNER-AUTHORIZED §7.1 ITEM-6 CLARIFICATION); OWNER-APPROVED SPECIFICATION; NOT IMPLEMENTATION AUTHORITY`
 **Gate:** Gate 0 — Diagnostic Retrieval
 **Controller branch:** `controller/gate0/portfolio-v1`
 **Specification base (frozen):** `220aa11db2fe3eaba5fb8e8b95a2dff5b094403a`
@@ -25,6 +25,7 @@ step recorded here. The owner's subsequent spec-review decision was
 | 1 | — | Initial C² specification | Owner-approved C² architecture direction |
 | 2 | `00a537a3939b37d7d92fee1a008b2128e8286ec0` (spec blob `ca28a87c7740a277bd1cddc8fb1b09e83cd322c8`) | Owner review returned `APPROVE_WITH_REQUIRED_CHANGES`; four required spec-only corrections applied — C13/C14 primitive model replaced by the verifier-derived `network_authorization_closure`; `target_safety_state` made verifier-derived; C12 satisfaction frozen to `RESOLVER_SUPPORT` only with `TRANSPORT` non-satisfying; terminology and verdict-vocabulary corrections — plus four frozen owner rulings (backend_id, `additionalProperties`, registry, three-way tagging) | Owner spec-review decision |
 | 3 | `aba910c3f89ab5c1dc4084fb1fc59379d7c47b33` (spec blob `c6105a758d7547609cb171b366a616005df704c6`) | Owner approved revision 2 subject only to the non-architectural §8.4 wording consistency correction. §8.4 narrowed so that only an (A) observation whose **satisfying** stage is `RESOLVER_SUPPORT` may satisfy C12, with `TRANSPORT` factual but non-satisfying. No other architecture semantics altered. | Owner approval of revision 2 plus the pre-authorized consistency correction |
+| 4 | `71fd8dc01914c87eb87b2170fc96de5f7c0dd939` (spec blob `b2d282dd12b032d39f3da1cba9b569e57cfa9738`) | Owner-authorized **documentation-only** clarification of §7.1 item 6: the item binds the admissible **capture-level** OS-denial observation contributed by the hostname/resolver-shaped arm, and does **not** consume, imply, or require C12's row-level attribution, declared-window binding, stage-fidelity, target-safety, or eligibility decision. Item 6 restated so "C8–C12" cannot be read as "C12 predicate satisfaction is an input to C13"; new §7.2 carries the normative meaning and its consequences, including that C13 may be `SATISFIED` while C12 is `NOT_OBSERVED` or `FAILED`. Revision 3 wording preserved; no C12 semantics, `RESOLVER_SUPPORT`-only rule, C13/C15/C12 ordering, evidence class, target-safety rule, provider-neutrality statement, or shared contract altered. Authorized immediately before Task 9; see the Task-9 authorization record in the Gate-0 ledger. | Direct owner authorization for Task 9 (Gate-0 C² live-synthetic execution) |
 
 The C² architecture direction remains approved and is **not** reopened by this revision.
 `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` remains accepted (§18). This document is **spec-only**;
@@ -264,7 +265,11 @@ observation. Its derivation binds at least:
 5. the Apple-documented Boolean semantics of the network client/server entitlement model,
    carried as a **DECLARED external platform-authority premise** — the approved platform
    contract's documented model, not a runtime measurement fabricated by this project;
-6. the required independent runtime OS-denial observations (C8–C12);
+6. the required independent runtime OS-denial **observations** contributed by the C8–C12 arm
+   family — for the hostname/resolver-shaped arm, the admissible **capture-level** OS-denial
+   primitive defined in §7.2. This item binds the denial *observation*, never the
+   satisfaction of any single arm predicate; in particular it does **not** consume C12's
+   row-level attribution decision (§7.2);
 7. sanitized environment, and no proxy or provider contamination (C5, C6, C7);
 8. no successful connection (S5);
 9. zero prohibited application bytes transmitted (S6).
@@ -281,6 +286,48 @@ This specification states explicitly:
   fail closed until the owner updates this specification.
 - C13 must never be described in a receipt, report, or interface as a measured property of the
   effective private sandbox profile.
+
+### 7.2 C13 item 6 binds the capture-level denial observation, not C12 satisfaction
+
+**Owner-authorized clarification (revision 4).** This subsection resolves the ambiguity in
+§7.1 item 6. It is **documentation-only**: it does not alter C12 semantics, the
+`RESOLVER_SUPPORT`-only satisfaction rule, the C13/C15/C12 precedence, the evidence classes,
+the target-safety rules, provider neutrality, or any shared contract. It states the meaning
+that was already intended and already implemented.
+
+The normative meaning of §7.1 item 6 is:
+
+> For C13 item 6, the hostname/resolver-shaped arm contributes the admissible
+> **capture-level** OS-denial primitive needed to establish that an OS-mediated runtime
+> network denial was observed in the approved sandbox context. C13 does not consume, imply,
+> or require satisfaction of C12's row-level attribution, declared-window binding,
+> stage-fidelity, target-safety, or C12 eligibility decision. Those requirements remain
+> exclusively owned by C12. Accordingly, C13 may be SATISFIED while C12 remains
+> NOT_OBSERVED or FAILED. This does not permit C13 to satisfy C12, weaken C12, or change the
+> fixed certification precedence.
+
+Consequences, stated explicitly so the item-6 reference cannot be misread:
+
+- The token "C8–C12" in §7.1 item 6 denotes the **arm family that supplies the required
+  independent runtime OS-denial observations**. It names the observation family; it is not a
+  reference to the satisfaction of the individual arm predicates and is not a conjunction of
+  their verdicts.
+- C13 reads, at most, the **capture-admissible OS-denial observation** contributed by the
+  arm. It does not read, consume, or require `c12_pass_eligible`, the C12 failure code, the
+  C12 stage-fidelity result, the C12 declared-window binding, or the C12 target-safety state.
+- Independence holds in both directions: C12 never satisfies C13 either. Each predicate is
+  derived from its own authority basis and neither is an input to the other's satisfaction.
+- C13 may therefore be `SATISFIED` while C12 is `NOT_OBSERVED` or `FAILED`. This is a
+  permitted and expected state, **not** an inconsistency, a contradiction, or a reporting
+  defect.
+- The fixed certification precedence (§4.1, §15.1) is unchanged: version/schema → required
+  fields → C2/C3 → C5/C6/C7 → C8–C11 → C13 closure → C15 target safety → C12 (stage fidelity
+  + attribution) → repeatability. Because C13 is evaluated **before** C12, C13 must be
+  derivable without reference to the C12 outcome; were C13 to consume C12, the specific C12
+  diagnostic would be masked into a generic closure failure.
+- C13 remains subject to its own falsifiers and to the `entitlements.inventory_complete`
+  requirement, and must still never be described as a measured property of the effective
+  private sandbox profile (§7.1).
 
 ## 8. Fifth-probe v2 semantics
 
