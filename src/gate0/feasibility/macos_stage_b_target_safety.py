@@ -355,10 +355,20 @@ def derive_target_safety_state(*, artifact: Any, receipt_intent_label: str,
     if value["target_literal"] != receipt_intent_label:
         return "STALE"
     binding = value["configuration_binding"]
+    # An unbound run configuration is absence of evidence, never a match:
+    # comparing None to None must not read as VALIDATED.  Both sides must be
+    # real digests before a binding can be established.
+    if not _is_digest(binding["run_config_digest"]) or not _is_digest(run_config_digest):
+        return "NOT_OBSERVED"
     if binding["run_config_digest"] != run_config_digest:
         return "STALE"
     if binding["receipt_schema_version"] != receipt_schema_version:
         return "STALE"
+    # A PASS on the entitlement inventory requires a measured inventory digest;
+    # presence of the check without value is not evidence.
+    if statuses["C07_entitlement_inventory"] == "PASS" and not _is_digest(
+            binding["entitlement_inventory_digest"]):
+        return "NOT_OBSERVED"
 
     try:
         created = parse_target_instant(value["validity"]["created_at"], "validity.created_at")

@@ -42,6 +42,36 @@ def test_all_checks_pass_derives_validated():
     assert derive(make_artifact()) == "VALIDATED"
 
 
+# ---------------------------------------------------------------------------
+# Review finding I1: an unbound run configuration is absence of evidence, not a
+# binding match.  None == None must never read as VALIDATED.
+# ---------------------------------------------------------------------------
+
+def test_unbound_artifact_run_config_digest_never_derives_validated():
+    value = make_artifact()
+    value["configuration_binding"]["run_config_digest"] = None
+    value["artifact_digest"] = artifact_digest(value)
+    assert derive(value, config=None) == "NOT_OBSERVED"
+    assert derive(value, config="a" * 64) == "NOT_OBSERVED"
+
+
+def test_unbound_caller_run_config_digest_never_derives_validated():
+    assert derive(make_artifact(), config=None) == "NOT_OBSERVED"
+
+
+def test_malformed_caller_run_config_digest_never_derives_validated():
+    """A non-digest string cannot bind; it is absence, not a match."""
+    assert derive(make_artifact(), config="run-1-config-digest") == "NOT_OBSERVED"
+
+
+def test_c07_pass_requires_a_measured_entitlement_inventory_digest():
+    """An inventory check cannot PASS while the inventory digest is absent."""
+    value = make_artifact()
+    value["configuration_binding"]["entitlement_inventory_digest"] = None
+    value["artifact_digest"] = artifact_digest(value)
+    assert derive(value) == "NOT_OBSERVED"
+
+
 def test_any_not_observed_check_derives_not_observed():
     value = make_artifact()
     value["checks"][6]["status"] = "NOT_OBSERVED"      # C07 entitlement inventory, offline
