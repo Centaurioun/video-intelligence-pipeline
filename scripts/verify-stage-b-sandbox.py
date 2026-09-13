@@ -195,6 +195,15 @@ def _load_capture(path: Path) -> OsEvidenceCapture:
         missing = [field for field in _RECORD_FIELDS if field not in item]
         if missing:
             raise ValueError("OS_EVIDENCE_RECORD_INCOMPLETE:" + ",".join(missing))
+        # Malformed raw evidence is inadmissible, not a crash.  A non-string
+        # field (the reproduced case is a non-string ``verbatim_line``) would
+        # otherwise reach the digest recomputation and raise ``TypeError`` out
+        # of the verifier, violating the exit-20 discipline.  Reject it here,
+        # exactly as the engine-side coercion does.
+        non_string = [field for field in _RECORD_FIELDS
+                      if not isinstance(item[field], str)]
+        if non_string:
+            raise ValueError("OS_EVIDENCE_RECORD_INVALID:" + ",".join(non_string))
         records.append(RawOsRecord(**{field: item[field] for field in _RECORD_FIELDS}))
     return OsEvidenceCapture(
         schema_version=data["schema_version"], probe_execution_id=data["probe_execution_id"],
@@ -216,41 +225,110 @@ def _hostname_row(receipt: Mapping[str, Any]) -> Mapping[str, Any] | None:
     return row if isinstance(row, Mapping) else None
 
 
+def _same_reference(left: Path, right: Path) -> bool:
+    """Whether two reference paths denote the same evidence file.
+
+    Both sides are resolved without requiring existence, so a declared
+    reference that is present-different or absent is still compared correctly.
+    """
+    try:
+        return left.resolve() == right.resolve()
+    except (OSError, RuntimeError):
+        return left == right
+
+
+def _declared_reference(row: Mapping[str, Any] | None, field: str,
+                        base: Path) -> Path | None:
+    if row is None:
+        return None
+    reference = row.get(field)
+    if isinstance(reference, str) and reference:
+        return _resolve_reference(reference, base)
+    return None
+
+
 def _load_v2_evidence(receipt: Mapping[str, Any], *, receipt_path: Path,
                       capture_path: Path | None,
-                      artifact_path: Path | None) -> tuple[dict[str, Any], Mapping[str, Any] | None]:
-    """Best-effort load of the receipt-referenced capture and artifact.
+                      artifact_path: Path | None
+                      ) -> tuple[dict[str, Any], Mapping[str, Any] | None,
+                                 dict[str, Any], list[str]]:
+    """Load the receipt-referenced capture and artifact and bind them to the receipt.
 
-    An unreadable reference is *not* an error that promotes anything: the
-    capture stays absent and C12 fails closed as NOT_OBSERVED, so the verdict
-    can only be ``NEEDS_WORK``.
+    Fail-closed plus auditable (Phase-A remediation F3):
+
+    * the receipt's *declared* reference is authoritative.  An
+      ``--os-evidence-capture`` / ``--target-safety-artifact`` override is
+      accepted only when it resolves to the same file the receipt declares;
+      otherwise it is recorded as a reference-binding violation and the caller
+      refuses to certify (exit 20).  A flag can therefore never substitute for
+      a missing/mismatched declared reference;
+    * a declared reference that cannot be read leaves the capture absent, so
+      C12/C13 fail closed as ``NOT_OBSERVED`` and the verdict cannot be PASS;
+    * the resolved path and digest of the evidence actually used (capture
+      ``capture_digest`` / artifact ``artifact_digest``) are returned for the
+      emitted JSON, so a PASS is traceable to concrete evidence.
     """
     base = receipt_path.parent
     row = _hostname_row(receipt)
     captures: dict[str, Any] = {}
-    capture_reference = capture_path
-    if capture_reference is None and row is not None:
-        reference = row.get("os_evidence_ref")
-        if isinstance(reference, str) and reference:
-            capture_reference = _resolve_reference(reference, base)
-    if capture_reference is not None:
-        try:
-            captures[HOSTNAME_PROBE_KEY_V2] = _load_capture(capture_reference)
-        except (OSError, ValueError, KeyError, TypeError):
-            captures[HOSTNAME_PROBE_KEY_V2] = None
+    violations: list[str] = []
+    evidence: dict[str, Any] = {
+        "os_evidence_capture": {"path": None, "capture_digest": None,
+                                "status": "NOT_SUPPLIED", "error": None},
+        "target_safety_artifact": {"path": None, "artifact_digest": None,
+                                   "status": "NOT_SUPPLIED", "error": None},
+        "reference_binding": "MATCHED",
+    }
 
+    declared_capture = _declared_reference(row, "os_evidence_ref", base)
+    capture_reference = declared_capture
+    if capture_path is not None:
+        if declared_capture is not None and not _same_reference(capture_path,
+                                                                declared_capture):
+            violations.append(
+                f"OS_EVIDENCE_REFERENCE_MISMATCH:declared={declared_capture}"
+                f"|supplied={capture_path}")
+            evidence["reference_binding"] = "MISMATCH"
+        elif declared_capture is None:
+            capture_reference = capture_path
+    if capture_reference is not None:
+        record = evidence["os_evidence_capture"]
+        record["path"] = str(capture_reference)
+        try:
+            loaded = _load_capture(capture_reference)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            record["status"] = "INADMISSIBLE"
+            record["error"] = str(exc) or type(exc).__name__
+        else:
+            captures[HOSTNAME_PROBE_KEY_V2] = loaded
+            record["status"] = "USED"
+            record["capture_digest"] = loaded.capture_digest
+
+    declared_artifact = _declared_reference(row, "target_safety_validation_ref", base)
+    artifact_reference = declared_artifact
     artifact: Mapping[str, Any] | None = None
-    artifact_reference = artifact_path
-    if artifact_reference is None and row is not None:
-        reference = row.get("target_safety_validation_ref")
-        if isinstance(reference, str) and reference:
-            artifact_reference = _resolve_reference(reference, base)
+    if artifact_path is not None:
+        if declared_artifact is not None and not _same_reference(artifact_path,
+                                                                 declared_artifact):
+            violations.append(
+                f"TARGET_SAFETY_REFERENCE_MISMATCH:declared={declared_artifact}"
+                f"|supplied={artifact_path}")
+            evidence["reference_binding"] = "MISMATCH"
+        elif declared_artifact is None:
+            artifact_reference = artifact_path
     if artifact_reference is not None:
+        record = evidence["target_safety_artifact"]
+        record["path"] = str(artifact_reference)
         try:
             artifact = _read_json(artifact_reference, "target_safety_artifact")
-        except (OSError, ValueError):
-            artifact = None
-    return captures, artifact
+        except (OSError, ValueError) as exc:
+            record["status"] = "INADMISSIBLE"
+            record["error"] = str(exc) or type(exc).__name__
+        else:
+            record["status"] = "USED"
+            digest = artifact.get("artifact_digest")
+            record["artifact_digest"] = digest if isinstance(digest, str) else None
+    return captures, artifact, evidence, violations
 
 
 def _terminal_security_verdict(receipt: Mapping[str, Any], *,
@@ -280,9 +358,16 @@ def verify_v2_receipt(receipt: Mapping[str, Any], *, receipt_path: Path,
                       capture_path: Path | None = None,
                       artifact_path: Path | None = None,
                       now: str | None = None) -> dict[str, Any]:
-    captures, artifact = _load_v2_evidence(
+    captures, artifact, evidence, violations = _load_v2_evidence(
         receipt, receipt_path=receipt_path, capture_path=capture_path,
         artifact_path=artifact_path)
+
+    def _with_evidence(result: dict[str, Any]) -> dict[str, Any]:
+        # F3 auditability: every emitted verdict names the resolved evidence
+        # path and digest actually used, so a PASS is traceable to concrete
+        # evidence rather than to a caller-supplied override.
+        return {**result, "evidence": evidence}
+
     # The complete structural validator runs before any certification.  A
     # receipt it rejects is never PASS: a terminal security failure is reported
     # as itself, and anything else is reported as ``INVALID_RECEIPT:<code>``.
@@ -293,10 +378,17 @@ def verify_v2_receipt(receipt: Mapping[str, Any], *, receipt_path: Path,
         terminal = _terminal_security_verdict(
             receipt, captures=captures, artifact=artifact, now=now)
         if terminal is not None:
-            return terminal
+            return _with_evidence(terminal)
         raise ValueError(f"INVALID_RECEIPT:{exc}") from exc
-    return derive_stage_b_v2_verdict(validated, os_evidence_captures=captures,
-                                     target_safety_artifact=artifact, now=now)
+    # F3 fail-closed: the evidence actually used must be the evidence the
+    # receipt declares.  A structurally valid receipt whose declared reference
+    # was bypassed by a flag is not certifiable -- it exits 20 with a
+    # controlled code rather than reporting PASS against unbound evidence.
+    if violations:
+        raise ValueError("EVIDENCE_REFERENCE_BINDING_VIOLATION:" + ";".join(violations))
+    return _with_evidence(derive_stage_b_v2_verdict(
+        validated, os_evidence_captures=captures,
+        target_safety_artifact=artifact, now=now))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -336,7 +428,10 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result, sort_keys=True))
             return 0 if result.get("verdict") == "PASS" else 20
         raise ValueError("INVALID_SCHEMA_VERSION")
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, TypeError) as exc:
+        # ``TypeError`` is a backstop only: a malformed capture is rejected as
+        # inadmissible evidence in ``_load_capture``, but no unexpected type
+        # error may escape the verifier as an unhandled traceback with exit 1.
         print(f"BLOCKED:{exc}", file=sys.stderr)
         return 20
 

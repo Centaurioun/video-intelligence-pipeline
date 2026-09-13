@@ -52,6 +52,7 @@ from gate0.feasibility.macos_stage_b_contract import (
     _GENERIC_DENIAL_KEYS_V2,
 )
 from gate0.feasibility.macos_stage_b_os_evidence import (
+    ATTRIBUTION_LINKAGE_BROKEN,
     NOT_OBSERVED,
     TRANSPORT,
     CaptureWindow,
@@ -340,6 +341,13 @@ def _capture_integrity_holds(capture: OsEvidenceCapture) -> bool:
     records = capture.records
     if not isinstance(records, (tuple, list)):
         return False
+    # Malformed raw evidence (a non-string ``verbatim_line``) is inadmissible,
+    # not a crash: joining it would raise ``TypeError`` out of the engine.  The
+    # CLI loader rejects such records first; this guard covers a capture object
+    # handed to the engine directly.
+    if any(not isinstance(getattr(record, "verbatim_line", None), str)
+           for record in records):
+        return False
     recorded_capture = capture.capture_digest
     recorded_normalized = capture.normalized_digest
     if not isinstance(recorded_capture, str) or not recorded_capture:
@@ -480,7 +488,48 @@ def _capture_from_mapping(capture: Mapping[str, Any],
     )
 
 
-def _select_candidate(capture: Any, *, row: Any = None) -> dict[str, Any] | None:
+def _row_bounded_selection_window(row: Any,
+                                  capture: OsEvidenceCapture) -> CaptureWindow | None:
+    """The row's declared attribution window, when it is bound to the capture.
+
+    Spec §10.1 A2/A3 and §10.2: the declared start/end window must *surround the
+    attempt*, and the admitted OS record must be capable of explaining the denial
+    **inside that window**.  Containment of the declared window by the capture
+    window is necessary but not sufficient: a record that lies inside the capture
+    window while lying outside the declared window is not attributable to this
+    attempt.
+
+    Returns ``None`` -- leaving candidate selection on the capture window --
+    when the row declares no usable window or when the declared window is not
+    itself bound to the capture window (boot mismatch or no containment).  Those
+    cases are already named ``ATTRIBUTION_RECORD_OUTSIDE_WINDOW`` by
+    :func:`_window_binding_holds` on the envelope / refinement path, so this
+    helper deliberately does not change which code they report.
+    """
+    if not isinstance(row, Mapping):
+        return None
+    window = row.get("attribution_window")
+    if not isinstance(window, Mapping):
+        return None
+    if not _window_binding_holds(window, capture.window):
+        return None
+    started_at = window.get("started_at")
+    finished_at = window.get("finished_at")
+    if not isinstance(started_at, str) or not started_at:
+        return None
+    if not isinstance(finished_at, str) or not finished_at:
+        return None
+    return CaptureWindow(
+        started_at=started_at,
+        finished_at=finished_at,
+        started_monotonic_ns=window.get("started_monotonic_ns"),
+        finished_monotonic_ns=window.get("finished_monotonic_ns"),
+        boot_id=window.get("boot_id"),
+    )
+
+
+def _select_candidate(capture: Any, *, row: Any = None,
+                      bound_by_row_window: bool = False) -> dict[str, Any] | None:
     """Return a selection, or ``None`` when the capture may not be used.
 
     Binding obligations:
@@ -493,6 +542,14 @@ def _select_candidate(capture: Any, *, row: Any = None) -> dict[str, Any] | None
       carry raw ``records``, which are converted and re-selected; otherwise the
       row is ``NOT_OBSERVED``.  The capture envelope's ``probe_execution_id``
       is a linkage identity, not a derived value, and is still read.
+    * Phase-A remediation F1 / §10.2: when ``bound_by_row_window`` is set, the
+      admitted record must also lie inside the row's declared
+      ``attribution_window``.  A selection that exists only outside the declared
+      window fails closed with ``ATTRIBUTION_RECORD_OUTSIDE_WINDOW`` rather than
+      being admitted from the capture window alone.  ``bound_by_row_window`` is
+      intentionally off for the C13 closure component, whose §7.1 item 6
+      evidence is the capture-admissible OS denial itself; the row-level
+      attribution falsifier is owned and named by C12.
     """
     if capture is None:
         return None
@@ -513,6 +570,27 @@ def _select_candidate(capture: Any, *, row: Any = None) -> dict[str, Any] | None
         return None
     selection = select_single_candidate(
         capture.records, child_pid=capture.child_pid, window=capture.window)
+    if bound_by_row_window:
+        row_window = _row_bounded_selection_window(row, capture)
+        if row_window is not None:
+            bounded = select_single_candidate(
+                capture.records, child_pid=capture.child_pid, window=row_window)
+            if (bounded.observed_stage == NOT_OBSERVED
+                    and bounded.candidate_count == 0
+                    and bounded.failure_code == ATTRIBUTION_LINKAGE_BROKEN
+                    and selection.observed_stage != NOT_OBSERVED):
+                # The capture admits an OS record, but none inside the row's
+                # declared window: the declared window does not bound the
+                # record the row would be certified against.
+                return {
+                    "observed_stage": NOT_OBSERVED,
+                    "candidate_count": 0,
+                    "failure_code": ATTRIBUTION_RECORD_OUTSIDE_WINDOW,
+                    "probe_execution_id": capture.probe_execution_id,
+                    "child_pid": capture.child_pid,
+                    "window": capture.window,
+                }
+            selection = bounded
     return {
         "observed_stage": selection.observed_stage,
         "candidate_count": selection.candidate_count,
@@ -633,7 +711,7 @@ def derive_c12_eligibility(
         result["denied_stage"] = denied_stage
 
     capture = captures.get(HOSTNAME_PROBE_KEY_V2) if isinstance(captures, Mapping) else None
-    selection = _select_candidate(capture, row=row)
+    selection = _select_candidate(capture, row=row, bound_by_row_window=True)
     if selection is None:
         # Missing / non-COMPLETE / lossy capture: the row is NOT_OBSERVED.
         return result
@@ -643,6 +721,15 @@ def derive_c12_eligibility(
         # An unrecognised derived stage is never admitted as a positive stage.
         return result
     result["observed_stage"] = observed_stage
+
+    # A2/§10.2: the admitted OS record must lie inside the row's declared
+    # attribution window as well as the capture window.  This is evaluated
+    # before the S2 stage-fidelity comparison so the specific falsifier is
+    # named rather than being collapsed into STAGE_FIDELITY_VIOLATION when the
+    # row declared RESOLVER_SUPPORT but the record falls outside its window.
+    if selection.get("failure_code") == ATTRIBUTION_RECORD_OUTSIDE_WINDOW:
+        result["failure_code"] = ATTRIBUTION_RECORD_OUTSIDE_WINDOW
+        return result
 
     # S2: the declared stage must equal the verifier-observed stage.
     if denied_stage != observed_stage:
@@ -925,7 +1012,7 @@ def _refine_c12_failure(receipt: Any, captures: Mapping[str, Any],
             return EXECUTION_IDENTITY_NOT_DISTINCT
         selection = _select_candidate(captures.get(HOSTNAME_PROBE_KEY_V2)
                                       if isinstance(captures, Mapping) else None,
-                                      row=row)
+                                      row=row, bound_by_row_window=True)
         if selection is not None:
             selection_code = selection.get("failure_code")
             if isinstance(selection_code, str) and selection_code in FAILURE_CODES:
@@ -936,7 +1023,7 @@ def _refine_c12_failure(receipt: Any, captures: Mapping[str, Any],
         return EXECUTION_IDENTITY_NOT_DISTINCT
     selection = _select_candidate(captures.get(HOSTNAME_PROBE_KEY_V2)
                                   if isinstance(captures, Mapping) else None,
-                                  row=row)
+                                  row=row, bound_by_row_window=True)
     if selection is None:
         return ATTRIBUTION_LINKAGE_BROKEN
     if selection.get("candidate_count") != 1 or selection.get("failure_code") is not None:

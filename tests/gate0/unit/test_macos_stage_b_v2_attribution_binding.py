@@ -32,6 +32,7 @@ from gate0.feasibility.macos_stage_b_contract import (
 )
 from gate0.feasibility.macos_stage_b_os_evidence import (
     CaptureWindow,
+    OsEvidenceCapture,
     RawOsRecord,
     capture_os_denials,
     normalized_evidence_digest,
@@ -215,23 +216,33 @@ def _artifact() -> dict:
     return value
 
 
-def _write_case(tmp_path: Path, receipt: dict, capture: dict | None = None) -> Path:
-    """Persist receipt + capture + artifact so the CLI resolves both references."""
+def _write_case(tmp_path: Path, receipt: dict, capture: dict | None = None, *,
+                declared_capture_ref: str | None = None,
+                declared_artifact_ref: str | None = None) -> Path:
+    """Persist receipt + capture + artifact so the CLI resolves both references.
+
+    ``declared_capture_ref`` / ``declared_artifact_ref`` let an oracle declare a
+    receipt reference that is deliberately *not* the on-disk evidence path
+    (F3): by default the declared reference is the file that was written.
+    """
     capture_path = tmp_path / "capture.json"
     capture_path.write_text(json.dumps(capture if capture is not None else _capture()),
                             encoding="utf-8")
     artifact_path = tmp_path / "target-safety.json"
     artifact_path.write_text(json.dumps(_artifact()), encoding="utf-8")
     row = receipt["network"]["probes"][HOSTNAME]
-    row["os_evidence_ref"] = capture_path.name
-    row["target_safety_validation_ref"] = artifact_path.name
+    row["os_evidence_ref"] = (declared_capture_ref if declared_capture_ref is not None
+                              else capture_path.name)
+    row["target_safety_validation_ref"] = (declared_artifact_ref
+                                           if declared_artifact_ref is not None
+                                           else artifact_path.name)
     path = tmp_path / "receipt.json"
     path.write_text(json.dumps(receipt), encoding="utf-8")
     return path
 
 
-def _run_cli(receipt_path: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([sys.executable, str(SCRIPT), str(receipt_path)],
+def _run_cli(receipt_path: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, str(SCRIPT), str(receipt_path), *extra],
                           cwd=ROOT, text=True, capture_output=True)
 
 
@@ -537,3 +548,220 @@ def test_all_reproduced_routes_are_exit_20(tmp_path):
         result = _run_cli(_write_case(case_dir, copy.deepcopy(receipt)))
         assert result.returncode == 20, f"{name}: {result.stdout}"
         assert _cli_payload(result)["verdict"] != "PASS", name
+
+
+# ---------------------------------------------------------------------------
+# Phase-A remediation F1: the row's DECLARED attribution window must bound the
+# admitted OS record, not merely be contained by the capture window (spec
+# §10.1 A2/A3 and the §10.2 falsifier "R's timestamp outside A's declared
+# window").  The pre-existing F2 oracles above only cover the DISJOINT case;
+# these cover the narrower-window case reproduced by the independent certifier.
+# ---------------------------------------------------------------------------
+
+# Certifier case: capture window 12:00:00-12:00:01, declared row window
+# 12:00:00.000000-12:00:00.100000, admitted record 12:00:00.900000.
+NARROW_WINDOW_START = "2026-09-13T12:00:00.000000+00:00"
+NARROW_WINDOW_END = "2026-09-13T12:00:00.100000+00:00"
+NARROW_WINDOW_MONOTONIC_END = 100_000_000
+OUTSIDE_WINDOW_RECORD = "2026-09-13T12:00:00.900000+00:00"
+
+
+def _narrow_attribution_window() -> dict:
+    """A declared window strictly inside the capture window but before the record."""
+    return {
+        "started_monotonic_ns": STARTED_MONOTONIC_NS,
+        "finished_monotonic_ns": NARROW_WINDOW_MONOTONIC_END,
+        "started_at": NARROW_WINDOW_START,
+        "finished_at": NARROW_WINDOW_END,
+        "boot_id": BOOT_ID,
+    }
+
+
+def test_phasea_f1_record_outside_the_declared_row_window_is_never_pass(tmp_path):
+    """The record is inside the capture window but outside the declared row window."""
+    receipt = _receipt(hostname_overrides={"attribution_window": _narrow_attribution_window()})
+    capture = _capture(records=[_raw_record(timestamp=OUTSIDE_WINDOW_RECORD)])
+    result = _run_cli(_write_case(tmp_path, receipt, capture=capture))
+    assert result.returncode == 20, result.stdout
+    payload = _cli_payload(result)
+    assert payload["verdict"] != "PASS"
+    assert payload["failure_code"] == "ATTRIBUTION_RECORD_OUTSIDE_WINDOW"
+    assert payload["derived"]["c12_pass_eligible"] is False
+
+
+def test_phasea_f1_certifier_case_record_inside_capture_but_outside_row_window(tmp_path):
+    """The exact certifier reproduction: a 12:00:00.9 record against a
+    12:00:00.000000-12:00:00.100000 declared window inside a 12:00:00-12:00:01
+    capture window must not be admitted as the row's attributable denial."""
+    receipt = _receipt(hostname_overrides={"attribution_window": _narrow_attribution_window()})
+    capture = _capture(records=[_raw_record(timestamp=OUTSIDE_WINDOW_RECORD)])
+    result = _run_cli(_write_case(tmp_path, receipt, capture=capture))
+    assert result.returncode == 20, result.stdout
+    assert result.returncode != 0
+    payload = _cli_payload(result)
+    assert payload["verdict"] != "PASS"
+    assert payload["failure_code"] == "ATTRIBUTION_RECORD_OUTSIDE_WINDOW"
+
+
+def test_phasea_f1_outside_window_is_named_by_the_engine():
+    """The engine itself names the falsifier at C12, never PASS."""
+    receipt = _receipt(hostname_overrides={"attribution_window": _narrow_attribution_window()})
+    capture = _capture(records=[_raw_record(timestamp=OUTSIDE_WINDOW_RECORD)])
+    result = _engine(receipt, capture=capture)
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["failure_code"] == "ATTRIBUTION_RECORD_OUTSIDE_WINDOW"
+    assert result["failing_predicate"] == "C12"
+    assert result["derived"]["c12_pass_eligible"] is False
+
+
+def test_phasea_f1_record_inside_both_windows_is_still_pass(tmp_path):
+    """The in-both-windows control keeps its PASS behaviour (record 12:00:00.5
+    inside a declared 12:00:00.4-12:00:00.6 window inside the capture window)."""
+    receipt = _receipt(hostname_overrides={"attribution_window": {
+        "started_monotonic_ns": 400_000_000,
+        "finished_monotonic_ns": 600_000_000,
+        "started_at": "2026-09-13T12:00:00.400000+00:00",
+        "finished_at": "2026-09-13T12:00:00.600000+00:00",
+        "boot_id": BOOT_ID,
+    }})
+    capture = _capture(records=[_raw_record(timestamp=RECORD_TIMESTAMP)])
+    result = _run_cli(_write_case(tmp_path, receipt, capture=capture))
+    assert result.returncode == 0, result.stderr
+    assert _cli_payload(result)["verdict"] == "PASS"
+
+
+def test_phasea_f1_exact_outer_row_window_is_still_pass(tmp_path):
+    """A declared window equal to the capture window still admits the record."""
+    receipt = _receipt()
+    capture = _capture(records=[_raw_record(timestamp=RECORD_TIMESTAMP)])
+    result = _run_cli(_write_case(tmp_path, receipt, capture=capture))
+    assert result.returncode == 0, result.stderr
+    assert _cli_payload(result)["verdict"] == "PASS"
+
+
+# ---------------------------------------------------------------------------
+# Phase-A remediation F2: a malformed capture must be inadmissible evidence
+# (controlled exit 20), never an unhandled traceback and exit 1.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("verbatim_line", [12345, None, ["not", "a", "string"], {"x": 1}])
+def test_phasea_f2_non_string_verbatim_line_exits_20_without_traceback(tmp_path,
+                                                                       verbatim_line):
+    capture = _capture()
+    capture["records"][0]["verbatim_line"] = verbatim_line
+    result = _run_cli(_write_case(tmp_path, _receipt(), capture=capture))
+    assert result.returncode == 20, f"{result.returncode}: {result.stderr}"
+    assert result.returncode != 1
+    assert "Traceback" not in result.stderr
+    assert "PASS" not in result.stdout
+    assert "OS_EVIDENCE_RECORD_INVALID" in result.stdout
+
+
+@pytest.mark.parametrize("field,value", [
+    ("event_message", 7),
+    ("timestamp", 3.14),
+    ("sender", None),
+    ("record_id", ["r1"]),
+])
+def test_phasea_f2_non_string_record_field_exits_20(tmp_path, field, value):
+    """Every raw-record field is type-checked, matching the engine-side coercion."""
+    capture = _capture()
+    capture["records"][0][field] = value
+    result = _run_cli(_write_case(tmp_path, _receipt(), capture=capture))
+    assert result.returncode == 20, f"{result.returncode}: {result.stderr}"
+    assert "Traceback" not in result.stderr
+    assert "OS_EVIDENCE_RECORD_INVALID" in result.stdout
+
+
+def test_phasea_f2_engine_treats_a_directly_built_malformed_capture_as_inadmissible():
+    """Defense in depth: a malformed capture object handed straight to the
+    engine is NOT_OBSERVED, never a ``TypeError`` escaping the verdict."""
+    malformed = OsEvidenceCapture(
+        schema_version="stage-b-os-evidence.v1",
+        probe_execution_id=EXECUTION_ID,
+        child_pid=CHILD_PID,
+        window=CaptureWindow(WINDOW_START, WINDOW_END, STARTED_MONOTONIC_NS,
+                             FINISHED_MONOTONIC_NS, BOOT_ID),
+        predicate='subsystem == "com.apple.sandbox.reporting"',
+        command=("/usr/bin/log", "show"),
+        records=(RawOsRecord(
+            record_id="r1", timestamp=RECORD_TIMESTAMP, sender="kernel",
+            subsystem="com.apple.sandbox.reporting", category="violation",
+            event_message=f"Sandbox: Python({CHILD_PID}) deny(1) network-outbound "
+                          f"{RESOLVER_TARGET}",
+            verbatim_line=12345),),
+        loss_reported=False, query_status="COMPLETE",
+        capture_digest="0" * 64, normalized_digest="0" * 64,
+        evidence_path=OS_EVIDENCE_REF)
+    result = _engine(_receipt(), capture=malformed)
+    assert result["verdict"] == "NEEDS_WORK"
+    assert result["verdict"] != "PASS"
+    assert result["derived"]["c12_pass_eligible"] is False
+
+
+# ---------------------------------------------------------------------------
+# Phase-A remediation F3: the receipt's declared evidence reference must
+# resolve to the evidence actually used, and the resolved path + digest must be
+# echoed so a PASS is auditable back to concrete evidence.
+# ---------------------------------------------------------------------------
+
+def test_phasea_f3_flag_cannot_substitute_for_a_missing_declared_capture(tmp_path):
+    receipt = _receipt()
+    path = _write_case(tmp_path, receipt,
+                       declared_capture_ref="missing-capture.json")
+    result = _run_cli(path, "--os-evidence-capture", str(tmp_path / "capture.json"))
+    assert result.returncode == 20, result.stdout
+    assert result.returncode != 0
+    assert "PASS" not in result.stdout
+    assert "EVIDENCE_REFERENCE_BINDING_VIOLATION" in result.stderr
+
+
+def test_phasea_f3_flag_cannot_substitute_for_a_missing_declared_artifact(tmp_path):
+    receipt = _receipt()
+    path = _write_case(tmp_path, receipt,
+                       declared_artifact_ref="missing-artifact.json")
+    result = _run_cli(path, "--target-safety-artifact",
+                      str(tmp_path / "target-safety.json"))
+    assert result.returncode == 20, result.stdout
+    assert "PASS" not in result.stdout
+    assert "EVIDENCE_REFERENCE_BINDING_VIOLATION" in result.stderr
+
+
+def test_phasea_f3_flag_pointing_at_other_evidence_is_rejected(tmp_path):
+    """A declared reference is authoritative: a different supplied file is a mismatch."""
+    receipt = _receipt()
+    path = _write_case(tmp_path, receipt)
+    other = tmp_path / "other-capture.json"
+    other.write_text(json.dumps(_capture()), encoding="utf-8")
+    result = _run_cli(path, "--os-evidence-capture", str(other))
+    assert result.returncode == 20, result.stdout
+    assert "PASS" not in result.stdout
+    assert "EVIDENCE_REFERENCE_BINDING_VIOLATION" in result.stderr
+
+
+def test_phasea_f3_pass_control_echoes_resolved_evidence_path_and_digest(tmp_path):
+    capture = _capture()
+    path = _write_case(tmp_path, _receipt(), capture=capture)
+    result = _run_cli(path)
+    assert result.returncode == 0, result.stderr
+    payload = _cli_payload(result)
+    assert payload["verdict"] == "PASS"
+    evidence = payload["evidence"]
+    assert Path(evidence["os_evidence_capture"]["path"]).resolve() == (
+        tmp_path / "capture.json").resolve()
+    assert evidence["os_evidence_capture"]["capture_digest"] == capture["capture_digest"]
+    assert Path(evidence["target_safety_artifact"]["path"]).resolve() == (
+        tmp_path / "target-safety.json").resolve()
+    assert evidence["target_safety_artifact"]["artifact_digest"] == (
+        _artifact()["artifact_digest"])
+
+
+def test_phasea_f3_matching_flag_override_is_still_pass(tmp_path):
+    """Supplying the declared evidence explicitly is not a mismatch."""
+    receipt = _receipt()
+    path = _write_case(tmp_path, receipt)
+    result = _run_cli(path,
+                      "--os-evidence-capture", str(tmp_path / "capture.json"),
+                      "--target-safety-artifact", str(tmp_path / "target-safety.json"))
+    assert result.returncode == 0, result.stderr
+    assert _cli_payload(result)["verdict"] == "PASS"
