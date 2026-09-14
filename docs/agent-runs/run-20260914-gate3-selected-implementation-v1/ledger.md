@@ -913,3 +913,19 @@ discriminator, and the B2 adversarial matrix were used as RED inputs only. Grep 
 ### Canonical contract
 `git hash-object docs/architecture/CANONICAL_CONTRACTS.md` → `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`
 (unchanged).
+
+## 14. No-weakening evidence — ROOT-VERIFIED (Task 18 provenance material)
+
+Independently checked by the root at the frozen SHA `0d53952` (Certifier C performs the full
+classification; this is the root's own spot verification).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Any skip / xfail / expectedFailure / trivial assert in the Gate-3 suite | `grep -rn "skipIf\|skipUnless\|@unittest.skip\|xfail\|expectedFailure\|assertTrue(True)\|assertEqual(1, 1)" tests/gate3/*.py` | **no matches** — zero skips, zero xfails, zero trivial assertions |
+| Suite size | `ls tests/gate3/test_*.py \| wc -l` | **54 modules** |
+| Assertion density | `grep -c assert tests/gate3/test_*.py` summed | **816 assertion occurrences** |
+| Test files changed since the RED freeze `f6b4df2` | `git diff --name-only f6b4df2 0d53952 -- tests/gate3` | **17 files** — to be classified by Certifier C as fixture-construction / assertion-preserving compatibility / weakened. The root's own authorized edits were: R-11.b's 5 caller plumbings, R-12's 2 A.13 fixture corrections, R-14's 3 synthetic-fixture corrections, R-14's 5 open-FR caller plumbings, and R-02/R-07's single permitted FR-02 RED clarification (which **strengthened** an `assertIn` into an `assertEqual` and added an assertion). |
+
+Note: the earlier baseline reports "1 skipped" at some points; that is `test_suite_budget`, which is
+skip-dependent on the presence of runner evidence rather than a disabled test, and it is
+environment-correlated (W2 and W4 both recorded it as identical at base and head).
