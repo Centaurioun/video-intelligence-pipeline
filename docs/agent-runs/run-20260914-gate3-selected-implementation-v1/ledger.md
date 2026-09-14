@@ -371,3 +371,31 @@ No GREEN wave may claim `run-gate3-suite.sh` exit 0 while any other FR's RED mod
 Waves therefore report the runner's exit code, module count and failure-entry count honestly, and the
 root's Task 16 full-suite gate is deferred until W14 (FR-10 tail + FR-07-B) lands. A wave that forces
 an exit 0 by weakening, skipping or deleting a test is rejected outright.
+
+## 10. GREEN progress log (root-verified)
+
+| Wave | FR | Status | Root-verified evidence |
+| --- | --- | --- | --- |
+| W1 | FR-10 front | **INTEGRATED / CLOSED** | root `properties` gate PASS (derived independently by the root from the twelve Appendix A bodies; FAIL before, PASS after); A.13 `test_schemas` OK; `test_fr10_appendix_a_conformance` OK after R-12 |
+| W4 | FR-11 | **INTEGRATED / CLOSED** | FR-11 RED 18F+1E -> OK (23/23); adjacent legacy `test_prerevision/test_plan/test_editorial/test_m3_revision/test_m3_end_to_end` OK; static gates PASS |
+| W6 | FR-08 | **INTEGRATED / CLOSED** | FR-08 RED 13F -> OK (15/15); atomic persistence + fresh-process read-back evidenced; recursive inventory 110 entries; runner consumes the staging set; **first actual Candidate-B adoption** (DIRECT: `persist_run_manifest`, `durable_artifact_paths`) |
+| W2 | FR-01/02/03 | ACTIVE_WRITE | — |
+| W3 | FR-05 | ACTIVE_WRITE | launched from W1's integrated SHA |
+| W7 | FR-09 | ACTIVE_WRITE | launched from W6's integrated SHA |
+| W11 | FR-13 | ACTIVE_WRITE | launched from W4's integrated SHA (contract §6 FR-11 precedes FR-13) |
+| W5 | FR-04 | BLOCKED on W2 | — |
+| W8 | FR-06 | BLOCKED on W2 | — |
+| W9 | FR-12 | BLOCKED on W5 | — |
+| W10 | FR-14 | BLOCKED on W8 | — |
+| W12 | FR-07-A | BLOCKED on W7 + W8 | — |
+| W13 | FR-15 | BLOCKED on W5, W8, W10, W11, W12 | — |
+| W14 | FR-10 tail + FR-07-B | last wave | — |
+
+Full suite on the integrated SHA: `Ran 332 tests`, `FAILED (failures=127, errors=2)` — down from the
+base's 191 failures + 4 errors. Root gates `properties, scope, blob, schemas, inventory, placeholders`
+all **PASS**. `verify` remains **FAIL** (W8-owned false GREEN).
+
+Two A.13 fixture corrections were applied by the root under R-12 (see that ruling). R-12.d records a
+stale sub-claim in W4's report that the root rejected on evidence. Two false positives in the root's
+own checker were found and fixed by the root (token-list self-match in the placeholder scan; the
+missing fine-grained property gate).
