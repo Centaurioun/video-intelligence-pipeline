@@ -1112,3 +1112,64 @@ package is committed and may never replace the substantive candidate.
 `STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_3_AWAITING_OWNER_APPROVAL`. Stage B remains
 `NEEDS_WORK`, `C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity
 `M3_SYNTHETIC_READY`, no Gate promotion.
+
+
+## v3 IMPLEMENTATION PLAN - REVISION 3 REVIEWED NEEDS_FINAL_CONSOLIDATION; REVISION 4 WRITTEN
+
+Plan revision 3 (blob `67c0cbf18540675ca0efcb42cdaf64970146d791`) was reviewed and returned
+**NEEDS_FINAL_CONSOLIDATION**. Revision 3's corrections were appended as a "PART R3 authoritative
+overrides" appendix rather than integrated into the task bodies, and it also placed a mandatory real
+App-Sandbox feasibility run inside the lifecycle task. Revision 4 is a single canonical plan:
+**physically consolidated, one authoritative body per task, no override appendix, no stale handoff.**
+Planning-only: no implementation, no source/schema/Swift change, no build or re-sign, no target-safety
+generation, no signed-app execution, no network probe, no hostname/resolver attempt, no model or
+dependency acquisition, and no implementation skill invoked. Revisions 1-3 remain preserved in Git
+history; the current file is the single canonical plan.
+
+**R4-1 - no pre-live signed probe.** The real-App-Sandbox lifecycle/census feasibility run is
+**removed** from the pre-live tasks. Task 3 authors the census producer and synthetic process-tree
+tests only; it explicitly forbids building, signing or executing the app against the Stage-B probe
+path. Pre-live authority covers code, unit/Swift/Python tests, synthetic or mocked process-tree tests,
+and - when implementation authority later allows it - build/re-sign; it does **not** cover Stage-B
+network attempts or the dedicated hostname/resolver-shaped attempt. **Real App-Sandbox
+lifecycle/census runtime feasibility is `NOT_OBSERVED` until the future separately authorized live
+run**, and is recorded as such in the run-evidence package and the pre-live record. If the live run
+shows the census cannot work under App Sandbox, the disposition is `GOAL_NEEDS_ARCHITECTURE_REVIEW`
+with no weakening and no fabricated empty census. The normatively ordered census sequence (final
+descendant observation as the last lineage observation, no spawns afterwards, runner post-cleanup
+liveness check, retained primitive plus digest, verifier-derived closure) is stated in Task 3.
+
+**R4-2 - C4 primitive types.** The producer RED previously asserted every primitive was an integer.
+Corrected: `worker_pid`, `probe_parent_pid` and `probe_child_pid` are positive integers while
+`probe_execution_id` is a non-empty **string**. `probe_parent_pid == worker_pid` and
+`probe_child_pid != worker_pid`; `probe_execution_id == hostname-row probe_execution_id`.
+Fail-closed absence uses `C4_PRIMITIVE_MISSING:<field>`; no positive PID is fabricated, and C4 derives
+`NOT_OBSERVED`/`NEEDS_WORK` unless an independent terminal condition already governs.
+
+**R4-3 - evidence-package Git binding.** The previous guard required branch HEAD to equal the
+substantive SHA, which cannot hold once an evidence commit exists. Replaced with a mechanically
+correct binding: the evidence-package commit is docs/run-evidence only, its **direct parent** must be
+the substantive candidate, the diff between them must touch no implementation path, and the package
+records the substantive SHA and every artifact digest. Guards: `EVIDENCE_PACKAGE_IS_THE_CANDIDATE`,
+`EVIDENCE_PACKAGE_PARENT_MISMATCH`, `EVIDENCE_PACKAGE_TOUCHED_IMPLEMENTATION`. The certification claim
+stays attached to the substantive candidate; the evidence commit is supporting evidence only.
+
+**R4-4 - falsifier arithmetic.** Corrected to three separate quantities: **25** governing
+requirements, **25** distinct test-function names (one function per requirement; requirement 14 is a
+single parametrized function with two cases), **39** expected collected cases. `pytest --collect-only`
+remains the final authority.
+
+**R4-5 - single current authority.** The title, revision-history table, current-state content,
+dependency graph, all twenty task bodies, the coverage matrix, the self-review and the execution
+handoff all state revision 4. There is exactly **one** execution handoff and no reference to a
+superseding appendix anywhere in the current file.
+
+**Consolidation verification.** Exactly **20** `### Task N:` headings, one per task 1-20; zero
+occurrences of "PART R3" or "authoritative overrides"; exactly one execution handoff; no ASCII or
+Unicode ellipsis inside any fenced code block; every helper referenced is defined at or before first
+use (`_run_all_probes`, `_final_descendant_observation`, `_assemble_and_persist_worker_receipt`).
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_4_AWAITING_OWNER_APPROVAL`. Stage B remains
+`NEEDS_WORK`, `C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity
+`M3_SYNTHETIC_READY`, no Gate promotion.
