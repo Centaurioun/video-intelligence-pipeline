@@ -1046,3 +1046,69 @@ not a count. A bounded remediation policy (max two generations) and a plan revis
 **Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
 `STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_2_AWAITING_OWNER_APPROVAL`. Stage B remains `NEEDS_WORK`,
 `C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate promotion.
+
+
+## v3 IMPLEMENTATION PLAN - REVISION 2 REVIEWED NEEDS_REVISION; REVISION 3 WRITTEN
+
+Plan revision 2 (blob `df03980d37a77c311c3923cbd352580fb04c7198`) was reviewed and returned
+**NEEDS_REVISION**: ten remaining producer/runtime and executable-plan gaps (R3-1...R3-10), with the
+governing architecture and specification revision 6 unchanged. Revision 3 corrects all ten in the
+same plan file. Planning-only: no implementation, no source/schema/Swift change, no build or re-sign,
+no target-safety generation, no live probe, no model or dependency acquisition, and no implementation
+skill was invoked.
+
+**R3-1 - complete network-only resource isolation.** Revision 2 fixed only the signed runner. The
+worker still imported `macos_stage_a` at module import time and called `immutable_identity(cfg)` and
+`probe_filesystem(cfg)` before any mode branch, hashing ffmpeg/ffprobe/media/model and touching
+model/synthetic roots. Revision 3 makes the Python path mode-sensitive: the Stage-A import becomes
+lazy and confined to the Stage-A branch; `immutable_identity` and `probe_filesystem` take a mode and
+read no Stage-A-only resource in network-only mode; `probe_ffprobe` is unreachable there; C16's
+`deny_root_read` remains mandatory. A module-load RED proves `gate0.feasibility.macos_stage_a` is
+absent from `sys.modules` after a network-only run, and a path-spy RED proves no Stage-A-only path is
+stat'ed, opened or executed.
+
+**R3-2 - C4 has a producer.** The verifier predicate existed but no producer emitted its primitives.
+The v3 worker now emits only `worker_pid`, `probe_parent_pid`, `probe_child_pid` and
+`probe_execution_id`, with no producer `observed`/`boundary`; the runner attestation supplies
+`runner_attested_worker_pid`; the verifier derives the chain and separately binds the probe child to
+the hostname row identity.
+
+**R3-3 - lifecycle has a producer, with a feasibility gate.** `ChildLifecycleRecord` carries no
+census, so revision 3 adds `orphanedChildPIDs`, `censusMethod`, `probeChildPID` and `directChildPID`,
+backed by a two-sided genuine observation: the worker enumerates its own live descendants via
+`proc_listchildpids`, and the runner re-checks each for liveness after cleanup. `orphaned_child_pids`
+is never invented. The corrected PID semantics are explicit: the lifecycle direct child is the
+Python worker PID and must never be equated with the dedicated probe-child PID. A mandatory sandbox
+feasibility gate precedes the lifecycle predicate and carries an explicit
+`GOAL_NEEDS_ARCHITECTURE_REVIEW` STOP if the census cannot work under App Sandbox.
+
+**R3-4/R3-8 - Tasks 7-18 made executable.** Tasks 8, 10, 11 and 12 now carry real RED test code and
+complete implementation bodies; Task 15's previously undefined helpers are all defined; Tasks 16-18
+carry their fixtures, tests and explicit control flow. Task 18 is redefined as a sensitivity/audit
+suite whose RED evidence is a sabotage check, explicitly not "the module does not exist".
+
+**R3-5 - Swift reality.** Tests now use the real `RunnerConfig(jsonData:fileManager:)` API and the
+real error vocabulary (plus exactly one planned case, `invalidExecutionMode`), with one narrow
+injectable seam (`CountingFileManager`). The `RunnerConfig.decode`/`jsonWithout`/`.missingRequiredPath`
+assumptions and the `/* ... */` placeholders are gone.
+
+**R3-6 - v3-only environment rules.** `ALLOWED_ENVIRONMENT_KEYS_V2` is asserted unchanged;
+`ENVIRONMENT_ALLOWLIST_V3` is a separate v3 constant including `PYTHONSAFEPATH`, so v1/v2
+version-local semantics are not mutated.
+
+**R3-7 - complete source-identity binding.** The verifier now checks every section 30 field against
+its own tree rather than storing it, and `verification_source_identity` covers the host-side
+certification implementation including the actual entrypoint script.
+
+**R3-9 - exact falsifier accounting.** Three separate quantities: 25 governing requirements, 26
+distinct test-function names, 39 expected collected cases, with `pytest --collect-only` as final
+authority.
+
+**R3-10 - identity model.** Four distinct identities (substantive implementation candidate,
+pre-live evidence package, pre-live certified candidate, documentation closeout); the evidence
+package is committed and may never replace the substantive candidate.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_3_AWAITING_OWNER_APPROVAL`. Stage B remains
+`NEEDS_WORK`, `C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity
+`M3_SYNTHETIC_READY`, no Gate promotion.

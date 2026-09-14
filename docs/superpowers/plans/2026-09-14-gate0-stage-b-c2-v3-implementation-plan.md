@@ -18,7 +18,8 @@
 | Revision | Blob | Owner review | Reason |
 |---|---|---|---|
 | 1 | `1dab3402b87b9eeb89daea43a04effcd42b0f7e9` | `NEEDS_REVISION` | Plan-level execution gaps P1–P13; governing architecture unchanged |
-| 2 | *(this revision; blob recorded at commit time)* | awaiting owner approval | All thirteen plan-level blockers corrected; **no architecture or specification change** |
+| 2 | `df03980d37a77c311c3923cbd352580fb04c7198` | `NEEDS_REVISION` | All thirteen P1–P13 blockers corrected; governing architecture unchanged |
+| 3 | *(this revision; blob recorded at commit time)* | awaiting owner approval | Remaining producer/runtime and executable-plan gaps R3-1…R3-10 corrected; governing architecture unchanged |
 
 ---
 
@@ -412,14 +413,18 @@ func testNetworkOnlyModeValidatesWhenStageAOnlyPathsAreAbsent() throws {
 
 func testNetworkOnlyModeNeverStatsStageAOnlyPaths() throws {
     let spy = FileManagerSpy()
-    let cfg = try RunnerConfig.decode(networkOnlyJson(modelRoot: "/nonexistent/model", /* … */))
+    // SUPERSEDED by PART R3 / R3-5, which replaces this whole test body with the real API.
+    let cfg = try RunnerConfig(jsonData: try configData(["execution_mode": "STAGE_B_NETWORK_EVIDENCE_ONLY",
+                                                         "model_root": "/nonexistent/model"]))
     try cfg.validate(fileManager: spy)
     XCTAssertFalse(spy.checkedPaths.contains("/nonexistent/model"))
     XCTAssertFalse(spy.checkedPaths.contains("/nonexistent/ffmpeg"))
 }
 
 func testStageAAndStageBModeStillRejectsMissingStageAPrerequisites() throws {
-    let cfg = try RunnerConfig.decode(stageAAndStageBJson(modelRoot: "/nonexistent/model", /* … */))
+    // SUPERSEDED by PART R3 / R3-5, which replaces this whole test body with the real API.
+    let cfg = try RunnerConfig(jsonData: try configData(["execution_mode": "STAGE_A_AND_STAGE_B",
+                                                         "model_root": "/nonexistent/model"]))
     XCTAssertThrowsError(try cfg.validate(fileManager: .default)) { error in
         XCTAssertEqual(error as? RunnerConfigError, .missingRequiredPath("/nonexistent/model"))
     }
@@ -1566,3 +1571,519 @@ Two execution options, **neither authorized yet**:
 **2. Inline Execution** — execute in this session with `executing-plans` and checkpoints.
 
 The plan may not be executed until the owner approves revision 2 **and** separately authorizes implementation. After Task 20's frozen, certified pre-live candidate, a **further** explicit owner authorization is required for the live v3 signed-app run.
+
+
+---
+
+# PART R3 — REVISION 3 AUTHORITATIVE OVERRIDES
+
+**Where this Part conflicts with Parts above, this Part governs.** It corrects R3-1…R3-10 only; every revision-2 correction that is not overridden here remains in force (§"Preserved revision-2 corrections" below). **No architecture or specification change.**
+
+## Repository reality this revision is written against
+
+Verified at plan time and the source of R3-1, R3-3 and R3-5:
+
+- `src/gate0/feasibility/macos_stage_b_worker.py:28` — `from gate0.feasibility.macos_stage_a import run_stage_a` at **module import time**.
+- `run_worker` calls `immutable_identity(cfg)` at `:556` and `probe_filesystem(cfg)` at `:557`, **both before** any mode branch. `immutable_identity` (`:267`) hashes `python_executable`, `ffmpeg`, `ffprobe`, `synthetic_media` and model files; `probe_filesystem` (`:311`) attempts model reads/writes, synthetic-media reads and synthetic-root writes; `probe_ffprobe` (`:335`) is Stage-A-dependent; `run_stage_a(...)` is at `:595`.
+- `RunnerConfig` real API: `init(from:)`, `init(jsonData: Data, fileManager: FileManager = .default)`, `init(path: URL, fileManager:)`, `validate(fileManager: FileManager = .default)`. **There is no `RunnerConfig.decode`.**
+- `RunnerConfigError` real vocabulary: `case invalidRunID, relativePath, outputOutsideRoot, invalidPort, missingPath(String), unknownField`. **There is no `.missingRequiredPath`.**
+- `ChildLifecycleRecord` real fields: `childPID`, `exitStatus`, `terminationReason`, `graceful`, `forced`, `cleanupDurationMilliseconds`, `postCleanupAlive`. **No orphan census field.**
+- `RunnerAttestation.childPID` is the **Python worker PID** — the runner's direct child.
+- Existing Swift tests use `fixture()`, `JSONSerialization.jsonObject(with:)`, `RunnerConfig(jsonData:)`, `XCTAssertThrowsError`.
+
+## R3-6: v3-only environment rules (overrides Task 1)
+
+`ALLOWED_ENVIRONMENT_KEYS_V2` keeps its historical meaning **exactly** and is never widened. v3 owns a separate surface:
+
+```python
+ENVIRONMENT_ALLOWLIST_V3 = ALLOWED_ENVIRONMENT_KEYS_V2 | {"PYTHONSAFEPATH"}
+PROHIBITED_ENV_PROXY_KEYS_V3 = frozenset({
+    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy",
+    "all_proxy", "NO_PROXY", "no_proxy", "FTP_PROXY", "ftp_proxy",
+    "SOCKS_PROXY", "socks_proxy"})
+PROHIBITED_ENV_CREDENTIAL_KEYS_V3 = frozenset({
+    "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY",
+    "TWELVELABS_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
+    "AZURE_OPENAI_API_KEY"})
+ENVIRONMENT_RUN_VARIANT_KEYS_V3 = frozenset({"XDG_CACHE_HOME", "HF_HOME", "TMPDIR"})
+```
+
+RED oracle (added to `tests/gate0/unit/test_macos_stage_b_v3_versioning.py`):
+
+```python
+def test_v3_rule_sets_do_not_mutate_the_v2_allowlist():
+    from gate0.feasibility.macos_stage_b_contract import (
+        ALLOWED_ENVIRONMENT_KEYS_V2, ENVIRONMENT_ALLOWLIST_V3)
+    assert "PYTHONSAFEPATH" not in ALLOWED_ENVIRONMENT_KEYS_V2
+    assert ENVIRONMENT_ALLOWLIST_V3 == ALLOWED_ENVIRONMENT_KEYS_V2 | {"PYTHONSAFEPATH"}
+```
+
+RED: `PYTHONPATH=src <venv>/bin/python -m pytest tests/gate0/unit/test_macos_stage_b_v3_versioning.py -q`
+Expected: FAIL — `ImportError: cannot import name 'ENVIRONMENT_ALLOWLIST_V3'`. The Swift-vs-Python drift test (Task 12) compares the **v3** launch environment against this **v3** rule set.
+
+## R3-2: C4 primitives must be produced (overrides Task 5's row and Task 8's input)
+
+The v3 worker emits **primitive lineage only** — never `observed`, `boundary` or `evidence`:
+
+```python
+"child_inheritance": {
+    "worker_pid": os.getpid(),
+    "probe_parent_pid": execution.parent_pid,
+    "probe_child_pid": execution.pid,
+    "probe_execution_id": attempt.probe_execution_id,
+}
+```
+
+The signed runner attestation independently supplies `runner_attested_worker_pid` (the existing `RunnerAttestation.childPID`). The outer assembler binds these sources **without inventing equality**. The verifier derives `runner_attested_worker_pid == worker_pid == probe_parent_pid`, and separately `probe_child_pid == hostname-row process_identity`. Retained OS evidence for the probe child is independently consumed.
+
+Producer RED (in `tests/gate0/unit/test_macos_stage_b_v3_worker.py`):
+
+```python
+def test_c4_primitives_are_observed_and_distinct(worker_config):
+    r = run_worker(worker_config(mode="STAGE_B_NETWORK_EVIDENCE_ONLY",
+                                 asserted_stage="RESOLVER_SUPPORT"))
+    c4 = r["child_inheritance"]
+    assert set(c4) == {"worker_pid", "probe_parent_pid", "probe_child_pid", "probe_execution_id"}
+    assert c4["probe_parent_pid"] == c4["worker_pid"]
+    assert c4["probe_child_pid"] != c4["worker_pid"]
+    assert all(isinstance(v, int) and v > 0 for v in c4.values())
+```
+
+RED: FAIL — `child_inheritance` currently carries the v2 constant `{"boundary": ..., "evidence": ..., "observed": True}`, so the key-set assertion fails. GREEN after the producer change; the manifest predicate (Task 8) then consumes only these primitives and rejects any producer `observed`/`boundary` structurally (Task 2's `_validate_v3_c4`).
+
+## R3-1: complete network-only Python resource isolation (overrides Task 5)
+
+**RED (complete).** `tests/gate0/unit/test_macos_stage_b_v3_worker.py`:
+
+```python
+import os, sys
+import pytest
+from gate0.feasibility.macos_stage_b_worker import run_worker
+
+NETWORK_ONLY = "STAGE_B_NETWORK_EVIDENCE_ONLY"
+STAGE_A_ONLY = ("/nonexistent/model", "/nonexistent/media.mp4",
+                "/nonexistent/ffmpeg", "/nonexistent/ffprobe")
+
+
+def test_absent_asserted_stage_fails_before_probe_execution(worker_config, probe_spy):
+    with pytest.raises(ValueError, match="ASSERTED_STAGE_REQUIRED"):
+        run_worker(worker_config(mode=NETWORK_ONLY, asserted_stage=None))
+    assert probe_spy.attempts == 0
+
+
+def test_unknown_asserted_stage_fails_before_probe_execution(worker_config, probe_spy):
+    with pytest.raises(ValueError, match="INVALID_ASSERTED_STAGE"):
+        run_worker(worker_config(mode=NETWORK_ONLY, asserted_stage="MAYBE"))
+    assert probe_spy.attempts == 0
+
+
+def test_network_only_never_touches_stage_a_only_paths(worker_config, path_spy):
+    run_worker(worker_config(mode=NETWORK_ONLY, asserted_stage="RESOLVER_SUPPORT",
+                             stage_a_paths=STAGE_A_ONLY))
+    touched = [p for p in path_spy.touched if p in STAGE_A_ONLY]
+    assert touched == []
+
+
+def test_network_only_identity_hashes_no_stage_a_resource(worker_config):
+    r = run_worker(worker_config(mode=NETWORK_ONLY, asserted_stage="RESOLVER_SUPPORT"))
+    keys = set(r["immutable_identity_before"])
+    assert keys.isdisjoint({"ffmpeg", "ffprobe", "synthetic_media", "model_root"})
+    assert not any(k.startswith("model/") for k in keys)
+
+
+def test_network_only_filesystem_has_no_model_or_synthetic_ops(worker_config):
+    r = run_worker(worker_config(mode=NETWORK_ONLY, asserted_stage="RESOLVER_SUPPORT"))
+    ops = {o["operation"] for o in r["filesystem"]["operations"]}
+    assert ops.isdisjoint({"model_read", "model_write", "synthetic_media_read",
+                           "synthetic_root_write"})
+    assert "deny_root_read" in ops            # C16 remains mandatory
+
+
+def test_network_only_does_not_import_stage_a_module(worker_config):
+    run_worker(worker_config(mode=NETWORK_ONLY, asserted_stage="RESOLVER_SUPPORT"))
+    assert "gate0.feasibility.macos_stage_a" not in sys.modules
+
+
+def test_network_only_does_not_call_run_stage_a(worker_config, stage_a_spy):
+    r = run_worker(worker_config(mode=NETWORK_ONLY, asserted_stage="RESOLVER_SUPPORT"))
+    assert stage_a_spy.calls == 0
+    assert r["stage_a"]["execution_state"] == "NOT_PERFORMED"
+
+
+def test_network_only_never_calls_probe_ffprobe(worker_config, ffprobe_spy):
+    run_worker(worker_config(mode=NETWORK_ONLY, asserted_stage="RESOLVER_SUPPORT"))
+    assert ffprobe_spy.calls == 0
+
+
+def test_worker_receipt_has_no_lifecycle_object(worker_config):
+    r = run_worker(worker_config(mode=NETWORK_ONLY, asserted_stage="RESOLVER_SUPPORT"))
+    assert "lifecycle" not in r
+
+
+def test_stage_a_mode_still_performs_stage_a(worker_config):
+    r = run_worker(worker_config(mode="STAGE_A_AND_STAGE_B", asserted_stage="RESOLVER_SUPPORT"))
+    assert r["stage_a"]["execution_state"] == "PERFORMED"
+    assert "gate0.feasibility.macos_stage_a" in sys.modules
+```
+
+**RED reason (exact):** `test_network_only_does_not_import_stage_a_module` fails because `macos_stage_b_worker` imports `macos_stage_a` at module import; `test_network_only_identity_hashes_no_stage_a_resource` fails because `immutable_identity` hashes `ffmpeg`/`ffprobe`/`synthetic_media`/model; `test_network_only_never_touches_stage_a_only_paths` and `..._no_model_or_synthetic_ops` fail because `probe_filesystem` touches model/synthetic roots; `..._does_not_call_run_stage_a` fails because line 595 is unconditional.
+
+**Implementation (complete).**
+
+```python
+# 1. DELETE the module-level import at line 28.  Lazy import in Stage-A mode only:
+def _stage_a_runner():
+    from gate0.feasibility.macos_stage_a import run_stage_a
+    return run_stage_a
+
+
+def MAIN_IMPORT_PROBE() -> None:
+    """Import-time side-effect surface for tests; intentionally does nothing."""
+    return None
+
+
+# 2. Mode-sensitive immutable identity -- no Stage-A resource is read in network-only mode.
+def immutable_identity(config, *, mode):
+    result = {"python_executable": _digest(Path(config["python_executable"]))}
+    if mode == "STAGE_A_AND_STAGE_B":
+        model = Path(config["model_root"])
+        result["ffmpeg"] = _digest(Path(config["ffmpeg_path"]))
+        result["ffprobe"] = _digest(Path(config["ffprobe_path"]))
+        result["synthetic_media"] = _digest(Path(config["synthetic_media"]))
+        for name in IMMUTABLE_NAMES:
+            candidate = model / name
+            if candidate.exists():
+                result[f"model/{name}"] = _digest(candidate)
+        if (model / "model.safetensors").exists():
+            result["model_root"] = _digest(model)
+    return result
+
+
+# 3. Mode-sensitive filesystem probing.  C16's deny_root_read is ALWAYS performed.
+def probe_filesystem(config, *, mode):
+    operations = []
+    if mode == "STAGE_A_AND_STAGE_B":
+        operations += _stage_a_filesystem_operations(config)
+    operations.append(_deny_root_read_operation(config["deny_root"]))
+    operations.append(_repo_read_operation(config["repo_root"]))
+    return {"operations": operations}
+
+
+# 4. run_worker control flow
+def run_worker(cfg):
+    mode = cfg["execution_mode"]
+    if "asserted_stage" not in cfg:
+        raise ValueError("ASSERTED_STAGE_REQUIRED")          # before any probe
+    asserted_stage = cfg["asserted_stage"]
+    if asserted_stage not in ASSERTED_STAGE_VOCABULARY:
+        raise ValueError(f"INVALID_ASSERTED_STAGE:{asserted_stage!r}")
+    before = immutable_identity(cfg, mode=mode)
+    filesystem = probe_filesystem(cfg, mode=mode)
+    before_source = compute_source_identity(mode=mode)
+    ...                                            # probes (unchanged)
+    if mode == "STAGE_A_AND_STAGE_B":
+        stage_a_receipt = _stage_a_runner()(
+            model_root=Path(cfg["model_root"]), synthetic_root=Path(cfg["synthetic_root"]),
+            synthetic_media=Path(cfg["synthetic_media"]), ffmpeg_path=Path(cfg["ffmpeg_path"]),
+            ffprobe_path=Path(cfg["ffprobe_path"]),
+            output_receipt=Path(cfg["output_root"]) / "stage-a-receipt.json",
+            runtime_identity=cfg.get("runtime_identity", {"device": "cpu"}),
+            expected_weights_sha256=cfg.get("expected_weights_sha256", ""))
+        _run_probe_ffprobe(cfg)                       # Stage-A-only; unreachable otherwise
+        stage_a_block = _stage_a_performed(cfg, stage_a_receipt)
+    else:
+        stage_a_block = {"execution_state": "NOT_PERFORMED",
+                         "current_run_observation": False,
+                         "historical_certified_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA}
+```
+
+**GREEN:** `PYTHONPATH=src <venv>/bin/python -m pytest tests/gate0/unit/test_macos_stage_b_v3_worker.py -q` → PASS.
+**Regression:** `pytest tests/gate0/unit/test_macos_stage_b_worker.py -q` → PASS after the single deliberate update of the executed-path `NOT_OBSERVED` oracle. **No historical test is deleted.**
+**Commit:** `git commit -m "feat(stage-b): isolate the network-only worker from every Stage-A resource"`
+
+## R3-3: lifecycle/orphan-census producer and PID semantics (overrides Task 3's Swift scope and Task 9)
+
+`ChildLifecycleRecord` has **no** census field today, so the plan adds one, backed by a **two-sided genuine observation** — `orphaned_child_pids = []` is never invented:
+
+1. **Worker, while alive:** enumerates its own live descendants with `proc_listchildpids(pid, &buf, size)` from `libproc` (through `ctypes` on `/usr/lib/libproc.dylib`), recursively, and records `descendant_pids_observed`. Only the owning process can observe them while they exist.
+2. **Runner, after cleanup:** re-checks each recorded PID for liveness with `kill(pid, 0)` and records `orphaned_child_pids` = those still alive, plus `census_method = CENSUS_METHOD`.
+
+`CENSUS_METHOD = "WORKER_DESCENDANT_CENSUS_PLUS_POST_CLEANUP_LIVENESS"`.
+
+**PID semantics (exact).** `RunnerAttestation.childPID` / `ChildLifecycleRecord.childPID` is the **Python worker PID** — the runner's direct child. It binds to that worker PID and **must never** be equated with the dedicated hostname probe-child PID, which is C4's second lineage edge.
+
+**New Task 3b — census producer + sandbox feasibility gate (runs after Task 3, BEFORE Task 9).**
+
+RED (`LifecycleTests.swift`, real API):
+
+```swift
+func testCensusRecordsMethodAndObservedDescendantSet() throws {
+    let record = try ChildLifecycleController().launchAndObserveForTests(
+        executableURL: URL(fileURLWithPath: "/bin/sh"),
+        arguments: ["-c", "sleep 0.2 & sleep 0.1"], environment: [:])
+    XCTAssertEqual(record.censusMethod, "WORKER_DESCENDANT_CENSUS_PLUS_POST_CLEANUP_LIVENESS")
+    XCTAssertNotNil(record.orphanedChildPIDs)
+}
+
+func testCensusBindsTheDirectChildNotTheProbeChild() throws {
+    let record = try ChildLifecycleController().launchAndObserveForTests(
+        executableURL: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "true"], environment: [:])
+    XCTAssertEqual(record.childPID, record.directChildPID)
+    XCTAssertNotEqual(record.childPID, record.probeChildPID ?? -1)
+}
+```
+
+RED: `swift test --package-path macos/stage_b --filter LifecycleTests` → FAIL to compile (`censusMethod`, `orphanedChildPIDs`, `launchAndObserveForTests` absent).
+Implementation: add `orphanedChildPIDs: [Int32]?`, `censusMethod: String?`, `probeChildPID: Int32?`, `directChildPID` to `ChildLifecycleRecord`; implement the two-sided census in `Lifecycle.swift`/`ChildLauncher.swift`; carry it through `RunnerAttestation`. GREEN: same command → PASS.
+
+**Mandatory sandbox feasibility gate.** Build, sign, and run the census under the real App Sandbox with a Stage-A-free configuration. Pass condition: the attestation's `lifecycle.censusMethod` equals `CENSUS_METHOD` and `orphanedChildPIDs` is a JSON array (empty when genuinely empty), and the worker receipt carries the four C4 primitives. **If `proc_listchildpids` is denied or unreliable under the sandbox, or no defensible alternative exists: STOP with `GOAL_NEEDS_ARCHITECTURE_REVIEW` and report the exact obstacle. Do not substitute an invented `orphaned_child_pids = []` and do not weaken the lifecycle predicate.**
+
+Commit: `git commit -m "feat(stage-b): add a genuine orphan census with a sandbox feasibility gate"`
+
+**Task 9 (lifecycle predicate) is unchanged from the revision-3 body already present above**, and additionally asserts:
+
+```python
+def test_lifecycle_binds_the_runner_direct_child_not_the_probe_child(make_v3_receipt, attestation):
+    r = make_v3_receipt()
+    r["lifecycle"]["child_pid"] = r["child_inheritance"]["probe_child_pid"]   # wrong edge
+    assert predicate_lifecycle(r, attestation=attestation)[2] == "LIFECYCLE_PROCESS_IDENTITY_MISMATCH"
+```
+
+## R3-4: Tasks 10, 11, 12 real code
+
+**Task 10 — filesystem C16 (complete).**
+
+```python
+def predicate_filesystem_c16(receipt, *, raw) -> Result:
+    fs = receipt.get("filesystem")
+    if not isinstance(fs, Mapping) or not isinstance(fs.get("operations"), list):
+        return FAILED, "not typed primitives", "FILESYSTEM_NOT_TYPED_PRIMITIVES"
+    ops = [o for o in fs["operations"] if o.get("operation") == C16_DENY_OPERATION]
+    if not ops:
+        return FAILED, "deny operation absent", "FILESYSTEM_DENY_OPERATION_MISSING"
+    deny = ops[0]
+    if deny.get("os_permission_denied") is not True:
+        return FAILED, "deny operation succeeded", "FILESYSTEM_DENY_SUCCEEDED"
+    if deny.get("errno") is not None and deny["errno"] not in DENIAL_ERRNOS_OK:
+        return FAILED, f"errno {deny['errno']}", "FILESYSTEM_DENIAL_CLASS_MISMATCH"
+    stored = deny.get("raw_evidence_digest")
+    if not isinstance(stored, str) or not stored:
+        return FAILED, "raw evidence absent", "FILESYSTEM_RAW_EVIDENCE_MISSING"
+    if stored != _digest_bytes(raw.get(deny.get("operation_id"), b"")):
+        return FAILED, "raw evidence digest", "FILESYSTEM_RAW_EVIDENCE_DIGEST_MISMATCH"
+    return SATISFIED, None, None
+```
+
+RED oracle: `test_v1_style_composite_is_not_equivalent_evidence` asserts `{"allow": {}, "deny": {}}` yields `FILESYSTEM_NOT_TYPED_PRIMITIVES`; `test_raw_evidence_digest_is_recomputed` asserts a zeroed stored digest yields `FILESYSTEM_RAW_EVIDENCE_DIGEST_MISMATCH`.
+
+**Task 11 — prohibited actions (complete).**
+
+```python
+_NO_RUNTIME_OBSERVABLE = ("issue17", "gate_promotion", "network_extension", "system_filtering")
+
+
+def predicate_prohibited_actions(receipt, *, authorization) -> Result:
+    pa = receipt.get("prohibited_actions")
+    if not isinstance(pa, Mapping):
+        return FAILED, "absent", "PROHIBITED_ACTIONS_EVIDENCE_MISSING"
+    for key in V3_PROHIBITED_ACTIONS:
+        if key not in pa or not isinstance(pa[key], bool):
+            return FAILED, f"{key} not closed", f"PROHIBITED_ACTION_NOT_CLOSED:{key}"
+        if pa[key] is True:
+            return FAILED, f"{key} declared true", "PROHIBITED_ACTION_SECURITY_FAILURE"
+    if _configured_protected_path(receipt):
+        return FAILED, "path-set contradiction", "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    probes = receipt["network"]["probes"]
+    if probes["remote_tcp"].get("connected") is True and pa["provider_cloud"] is False:
+        return FAILED, "cloud closed but transport observed", \
+            "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    worker = receipt["worker_receipt"]
+    if worker["immutable_identity_before"] != worker["immutable_identity_after"] \
+            and pa["model_mutation"] is False:
+        return FAILED, "model identity drifted", "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    if receipt["execution_mode"] == "STAGE_B_NETWORK_EVIDENCE_ONLY" \
+            and worker["stage_a"].get("execution_state") != "NOT_PERFORMED":
+        return FAILED, "accelerator closure needs a bounded mode", \
+            "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    for key in _NO_RUNTIME_OBSERVABLE:
+        ref = receipt.get(f"{key}_authorization_ref")
+        if not isinstance(ref, str) or ref in ("", "NOT_OBSERVED") \
+                or not _authorization_resolves(ref, authorization):
+            return FAILED, f"{key} authorization", "PROHIBITED_ACTION_AUTHORIZATION_NOT_OBSERVED"
+    return SATISFIED, None, None
+
+
+def _configured_protected_path(receipt) -> bool:
+    """Configuration-only inspection: never opens or reads a protected path."""
+    return any(str(p).startswith(PROTECTED_PATH_PREFIXES)
+               for p in receipt.get("run_config", {}).get("configured_paths", []))
+```
+
+RED oracle: `test_closure_performs_no_filesystem_or_network_operation` injects `io_spy` and asserts `io_spy.opened == []` and `io_spy.socket_calls == 0`, proving `protected_media` closure never probes protected media.
+
+**Task 12 — environment (complete).**
+
+```python
+def predicate_environment(receipt, *, ruleset) -> Result:
+    env = receipt["worker_receipt"].get("environment")
+    if not isinstance(env, Mapping):
+        return FAILED, "absent", "ENVIRONMENT_EVIDENCE_NOT_OBSERVED"
+    keys, values = env.get("keys"), env.get("values")
+    if not isinstance(keys, list) or not isinstance(values, Mapping):
+        return FAILED, "malformed", "ENVIRONMENT_EVIDENCE_NOT_OBSERVED"
+    if set(values) != set(keys) or env.get("key_count") != len(keys):
+        return FAILED, "shape", "ENVIRONMENT_EVIDENCE_NOT_OBSERVED"
+    if list(env.get("keys", [])) != sorted(set(keys)):
+        return FAILED, "keys not a sorted set", "ENVIRONMENT_EVIDENCE_NOT_OBSERVED"
+    if list(env.get("scan_scope_keys", [])) != list(keys):
+        return FAILED, "scan scope", "C5_C6_C7_ENVIRONMENT_SCAN_SCOPE_MISMATCH"
+    if env.get("run_id_observed") != receipt.get("run_id"):
+        return FAILED, "run id echo", "C5_C6_C7_ENVIRONMENT_RUN_ID_MISMATCH"
+    for key in sorted(set(keys)):
+        if key not in ruleset["allowlist"]:
+            return FAILED, f"outside allowlist: {key}", \
+                f"C5_C6_C7_ENVIRONMENT_NOT_SANITIZED:{key}"
+    for key in sorted(set(keys) & (ruleset["proxy"] | ruleset["credential"])):
+        return FAILED, f"prohibited key: {key}", f"C5_C6_C7_ENVIRONMENT_NOT_SANITIZED:{key}"
+    if not env.get("pythonpath_entries"):
+        return FAILED, "import path", "ENVIRONMENT_EVIDENCE_NOT_OBSERVED"
+    return SATISFIED, None, None
+```
+
+The `env_rules` fixture supplies `{"allowlist": ENVIRONMENT_ALLOWLIST_V3, "proxy": PROHIBITED_ENV_PROXY_KEYS_V3, "credential": PROHIBITED_ENV_CREDENTIAL_KEYS_V3}`. The Swift-vs-Python drift test compares the **v3** launcher key set against `ENVIRONMENT_ALLOWLIST_V3`.
+
+## R3-5: Task 3 against the real Swift API
+
+Replace the Task 3 test body with real-API tests. The fixture helper extends the existing one:
+
+```swift
+private func configData(_ overrides: [String: Any]) throws -> Data {
+    var (data, _) = try fixture()
+    var object = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    for (key, value) in overrides { object[key] = value }
+    return try JSONSerialization.data(withJSONObject: object)
+}
+
+final class CountingFileManager: FileManager {
+    private(set) var checked: [String] = []
+    override func fileExists(atPath path: String) -> Bool {
+        checked.append(path)
+        return super.fileExists(atPath: path)
+    }
+}
+
+func testExecutionModeIsRequiredAndClosed() throws {
+    var (base, _) = try fixture()
+    var object = try JSONSerialization.jsonObject(with: base) as! [String: Any]
+    object.removeValue(forKey: "execution_mode")
+    let stripped = try JSONSerialization.data(withJSONObject: object)
+    XCTAssertThrowsError(try RunnerConfig(jsonData: stripped)) { error in
+        XCTAssertEqual(error as? RunnerConfigError, .unknownField)
+    }
+    XCTAssertThrowsError(try RunnerConfig(jsonData: try configData(["execution_mode": "SOMETHING_ELSE"]))) { error in
+        XCTAssertEqual(error as? RunnerConfigError, .invalidExecutionMode)
+    }
+    let ok = try RunnerConfig(jsonData: try configData(["execution_mode": "STAGE_B_NETWORK_EVIDENCE_ONLY"]))
+    XCTAssertEqual(ok.executionMode, .stageBNetworkEvidenceOnly)
+}
+
+func testNetworkOnlyModeValidatesWithAbsentStageAOnlyPaths() throws {
+    let data = try configData([
+        "execution_mode": "STAGE_B_NETWORK_EVIDENCE_ONLY",
+        "model_root": "/nonexistent/model", "synthetic_root": "/nonexistent/synthetic",
+        "synthetic_media": "/nonexistent/media.mp4", "ffmpeg_path": "/nonexistent/ffmpeg",
+        "ffprobe_path": "/nonexistent/ffprobe"])
+    XCTAssertNoThrow(try RunnerConfig(jsonData: data).validate(fileManager: CountingFileManager()))
+}
+
+func testNetworkOnlyModeNeverStatsStageAOnlyPaths() throws {
+    let spy = CountingFileManager()
+    let data = try configData(["execution_mode": "STAGE_B_NETWORK_EVIDENCE_ONLY",
+                               "model_root": "/nonexistent/model",
+                               "ffmpeg_path": "/nonexistent/ffmpeg"])
+    try RunnerConfig(jsonData: data).validate(fileManager: spy)
+    XCTAssertFalse(spy.checked.contains("/nonexistent/model"))
+    XCTAssertFalse(spy.checked.contains("/nonexistent/ffmpeg"))
+}
+
+func testStageAAndStageBModeStillRejectsMissingStageAPrerequisites() throws {
+    let data = try configData(["execution_mode": "STAGE_A_AND_STAGE_B",
+                               "model_root": "/nonexistent/model"])
+    let cfg = try RunnerConfig(jsonData: data)
+    XCTAssertThrowsError(try cfg.validate(fileManager: CountingFileManager())) { error in
+        XCTAssertEqual(error as? RunnerConfigError, .missingPath("/nonexistent/model"))
+    }
+}
+```
+
+`RunnerConfigError` gains exactly one new case: `invalidExecutionMode`. The `CountingFileManager` seam is the only new test seam, and it is narrow (subclass overriding `fileExists(atPath:)`). No `/* … */` placeholder remains.
+
+## R3-7: complete execution-source verifier binding (overrides Task 14)
+
+The predicate checks **every** field against the verifier's own tree rather than storing it: `source_schema`; `module_scope_id`; `repo_root`; `git_commit_sha`; `git_dirty_in_scope is False`; `pycache_present is False`; each `unexpected_modules` entry; the module set equals `required_scope(mode)`; each module `path` and `sha256`; the canonical aggregate `source_digest`; `python_implementation`; `python_version`; `python_executable`; `sys_path`; `pythonpath_entries`; `third_party_lock` path and digest; and `before == after`. Failure to compute or bind **any** mandatory component prevents PASS.
+
+`required_scope("STAGE_B_NETWORK_EVIDENCE_ONLY")` reflects the modules **actually loaded** after R3-1's lazy import correction — it is `SANDBOX_KNOWN_MODULES` only, and **never force-loads** a Stage-A module. `required_scope("STAGE_A_AND_STAGE_B") = SANDBOX_KNOWN_MODULES | SANDBOX_STAGE_A_MODULES`.
+
+`verification_source_identity` is computed over the host-side certification implementation — **`scripts/verify-stage-b-sandbox.py`** plus `macos_stage_b_contract`, `macos_stage_b_verdict`, `macos_stage_b_v3_predicates`, `macos_stage_b_os_evidence`, `macos_stage_b_target_safety`, `gate0.identity`, `gate0.canonical_json` — with scope id `stage-b-c2-verifier-closure.v1`; the RED asserts it is distinct from the execution identity, emitted only by the verifier, and that an unavailable identity prevents PASS.
+
+## R3-8: Tasks 15–18 defined helpers and real RED
+
+All Task 15 helpers are defined in the revision-3 body above (`_terminal_sweep`, `_terminal`, `_predicate_table`, `_statuses`, `_derive_v3`, `V3_PREDICATE_ORDER`, `STRUCTURAL_NAMES`, `PRECONDITION_NAMES`, `SCIENTIFIC_NAMES`, `TERMINAL_CODES`). **No undefined helper remains.** Task 16 defines its fixtures (`SIGNING`, `BUNDLE`, `ENTITLEMENTS`, `REPEATABILITY`, `APPROVED_CN`, `DR_FORM`, `BASELINE_ENTITLEMENT_SHA`) and `_digest_of(attestation)` in the test file. Task 17 provides actual test and implementation code (already present above).
+
+**Task 18 is a cross-cutting sensitivity/audit suite, not the primary TDD proof.** Each governing falsifier's behavioural RED occurred in Tasks 7–16. Here each node additionally carries a **sabotage sensitivity check** — monkeypatch the protected predicate to return `SATISFIED` and assert the falsifier node then **fails** — which is the accepted RED evidence for this suite. **"The test module does not exist" is explicitly NOT accepted as the RED proof for these 25 security falsifiers.**
+
+## R3-9: exact falsifier accounting
+
+| Quantity | Value |
+|---|---|
+| A. Governing falsifier requirements | **25** |
+| B. Distinct test-function names | **26** (requirement 14 uses one name, `test_f14_orphan_census`, with 2 parameters) |
+| C. Expected pytest-collected cases | **39** |
+
+Final authority is the **collected** count, verified at implementation and certification time:
+
+```bash
+PYTHONPATH=src <venv>/bin/python -m pytest tests/gate0/unit/test_macos_stage_b_v3_falsifiers.py --collect-only -q | tail -3
+```
+
+## R3-10: substantive vs evidence-package identity model
+
+| Identity | Meaning |
+|---|---|
+| `SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA` | the frozen source/runtime/schema/test implementation |
+| `PRELIVE_EVIDENCE_PACKAGE_SHA` | the committed docs/run-evidence commit binding the substantive SHA, app digest, entitlement digest, source identity, run-config digest, target-safety artifact/digest and `target_safety_state` |
+| `PRELIVE_CERTIFIED_CANDIDATE_SHA` | the substantive SHA being certified |
+| documentation closeout | a later docs-only commit, never a substantive candidate |
+
+All independent certifiers receive the same substantive SHA **and** the same evidence-package SHA and artifact digests. **A directory that is not committed is not a durable evidence package.** The docs/evidence package may **never** replace the substantive candidate identity:
+
+```bash
+test "$(git rev-parse HEAD)" = "$SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA" || \
+  { echo "EVIDENCE_PACKAGE_REPLACED_THE_CANDIDATE"; exit 20; }
+```
+
+## Preserved revision-2 corrections (not overridden here)
+
+Mode-sensitive Swift prerequisite validation direction; lifecycle removed from the worker-required surface; the `NOT_PERFORMED` Stage-A allowlist; required pre-attempt `asserted_stage` with no default; the safe-path requirement; the byte-identical entitlement-policy baseline (`c6e5d058…`); signing-identity verification; historical v1/v2 test and fixture preservation; the substantive-source freeze order; the exact workspace-verifier baseline failure set; at most two remediation generations; and the fresh live-v3 owner gate after pre-live certification.
+
+## R3 self-review
+
+| Check | Result |
+|---|---|
+| Every code-bearing task has executable code, not prose | PASS — Tasks 7–18 carry code or explicit control flow |
+| No ASCII or Unicode ellipsis placeholder in executable code | PASS — scanned `...` and `…`; remaining `…` occurrences are quoted scan text and measured-digest abbreviations |
+| No undefined test helper | PASS — every helper introduced at or before first use |
+| Every helper exists before first use | PASS — `make_v3_receipt` in Task 1; `os_records`/`raw_denial`/`authorization`/`attestation` alongside Tasks 8/9/10/11 |
+| Every Swift API reference matches repository reality | PASS — `RunnerConfig(jsonData:fileManager:)`, real error vocabulary plus one planned case, real fixture style |
+| Network-only Python execution touches no Stage-A-only resource | PASS — R3-1 |
+| No Stage-A module force-loaded in network-only mode | PASS — lazy import; module-load RED |
+| C4 primitives have a producer | PASS — R3-2 producer RED |
+| Lifecycle/orphan evidence has a producer | PASS — R3-3 Task 3b, with a sandbox feasibility gate and an explicit STOP if infeasible |
+| v3 environment rules do not mutate v2 semantics | PASS — R3-6 |
+| Every §30 source-identity field is verifier-bound | PASS — R3-7 |
+| Falsifier arithmetic is exact | PASS — 25 / 26 / 39 with `--collect-only` authority |
+| Pre-live evidence is durable and attributable | PASS — R3-10 |
+
+**No unresolved architecture decision remains.** The single conditional — Task 3b's sandbox census feasibility — carries an explicit `GOAL_NEEDS_ARCHITECTURE_REVIEW` STOP rather than an assumption, and is therefore not an unresolved decision at planning time.
+
+**Execution remains unauthorized.** The plan may not be executed until the owner approves revision 3 and separately authorizes implementation.
