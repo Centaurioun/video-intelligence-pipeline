@@ -1,7 +1,10 @@
 # Gate-0 Stage-B C² Hostname / Resolver-Shaped Evidence Design
 
 **Date:** 2026-09-13
-**Status:** `C² DESIGN SPECIFICATION — REVISION 6 (REVISION 5 PLUS THE OWNER-REQUIRED VERSION-COMPATIBILITY CORRECTION); WRITTEN CANDIDATE AWAITING FINAL OWNER APPROVAL; NOT IMPLEMENTATION AUTHORITY`
+**Status:** `C² DESIGN SPECIFICATION — REVISION 6 (REVISION 5 PLUS THE OWNER-REQUIRED VERSION-COMPATIBILITY CORRECTION); FINAL-APPROVED BY THE OWNER; GOVERNING SPECIFICATION; NOT IMPLEMENTATION AUTHORITY`
+**Final-approved semantic blob:** `2869bae50dc1bfd2d0366bc9edfea9296ea6c8a7` (the reviewed and approved semantic content)
+**Post-approval metadata blob:** recorded in the Gate-0 ledger at the approval commit; this file's blob changed only because this status/authority metadata was added, not because any revision-6 semantic was altered
+**Implementation-planning status:** AUTHORIZED TO BE WRITTEN. Implementation itself remains NOT AUTHORIZED.
 **Gate:** Gate 0 — Diagnostic Retrieval
 **Controller branch:** `controller/gate0/portfolio-v1`
 **Specification base (frozen):** `220aa11db2fe3eaba5fb8e8b95a2dff5b094403a`

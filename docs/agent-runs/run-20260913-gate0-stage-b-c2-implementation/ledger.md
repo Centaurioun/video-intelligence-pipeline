@@ -930,3 +930,47 @@ promotion. The correction does not authorize a live run.
 **Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
 `STAGE_B_C2_SPEC_REVISION_6_WRITTEN_AWAITING_FINAL_OWNER_APPROVAL`. No implementation plan may be
 written.
+
+
+---
+
+# OWNER FINAL APPROVAL - GOVERNING C2 SPECIFICATION REVISION 6
+
+The owner **FINAL-APPROVED** governing C2 specification **revision 6** and froze it as architecture/
+specification authority. The approved semantic content is exactly blob
+`2869bae50dc1bfd2d0366bc9edfea9296ea6c8a7`. Revision 6 correctly resolves the final version-compatibility
+ambiguity by separating historical **version-local evaluation** from current **v3 certification
+eligibility**. No further architecture review is required before implementation planning.
+
+**Now frozen authority (per the owner ruling):** Package 1+; `stage-b-app-sandbox.v3`;
+`stage-b-worker.v3`; v1/v2 historical preservation; historical v2 PASS reproducibility under the
+frozen v2 evaluator; v1/v2 non-promoting handling at the current v3 certification surface; explicit
+Mode A (`RunnerConfig.execution_mode`); the bounded Swift `RunnerConfig` change; rebuild and re-sign
+with unchanged signing/entitlement policy; C1 remaining strictly the signed App-Sandbox identity;
+`execution_source_identity` as a separate structural binding; `verification_source_identity` as
+separate verifier provenance; verifier-side worker integrity; C4 primitive lineage / OS-boundary
+derivation; typed filesystem primitives and C16; lifecycle/orphan closure; all eight
+prohibited-action controls; verifier-derived C5/C6/C7 environment closure; Stage-A
+PERFORMED / NOT_PERFORMED provenance; the amended structural/precondition/scientific/terminal
+precedence; the independent terminal-security sweep; v3 target-safety regeneration; the tracked
+run-evidence package; the accepted and disclosed non-cryptographic child-attestation limitation; and
+`SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED`.
+
+**Authorization boundary for this turn.** Authorized: minimal documentation-only recording of final
+owner approval; invocation of `superpowers:writing-plans`; and creation and review of ONE new
+detailed v3 implementation plan. Not authorized: implementation of any kind, source/schema/Swift
+changes, build or re-sign, target-safety regeneration, live signed probe execution, provider or
+cloud transport, provider credentials, model download or dependency installation, protected/archive/
+scored/held-out media, Issue #17, MPS/CUDA, entitlement or signing-policy widening, Gate promotion,
+canonical-main writes, or destructive Git operations.
+
+**Metadata-only approval record.** The specification's blob changed only because its STATUS and
+authority metadata were updated; the approved semantic content remains `2869bae5...`. This is **not**
+a revision 7 and no revision-6 semantic was altered.
+
+**Planning frontier.** A v3 implementation plan is authorized to be written: it must cover the whole
+approved Package 1+ architecture, preserve historical v1/v2 and all existing receipts, prescribe TDD
+and the execution/review workflows for the future implementation, keep live execution behind a
+**separate** owner gate, and not execute anything. Task 9 live v3 probe remains NOT EXECUTED; Stage B
+= `NEEDS_WORK`; `C12 = NOT_OBSERVED`; no Stage-B `CERTIFIED_CANDIDATE_SHA`; maturity
+`M3_SYNTHETIC_READY`; no Gate promotion.
