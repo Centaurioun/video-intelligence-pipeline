@@ -1598,8 +1598,11 @@ HOP_PROXY_TO_TIMELINE = "proxy_to_timeline"
 HOP_TIMELINE_TO_RENDERED = "timeline_to_rendered"
 HOPS = (HOP_SOURCE_PTS_TO_FRAME, HOP_FRAME_TO_PROXY, HOP_PROXY_TO_TIMELINE, HOP_TIMELINE_TO_RENDERED)
 #: A.8's admitted `method` vocabulary (M10: enforced at the producer).
-METHOD_TOKENS = ("exact", "affine", "piecewise", "frame_list", "quantized", "identity",
-                 "unverified")
+#: M-4: A.8 keeps the mapping METHOD and its EXACTNESS in SEPARATE vocabularies.
+#: `exact`/`quantized`/`unverified` are exactness tokens, NOT method tokens; admitting them as
+#: `method` let a real MappingArtifact emit a record its own normative schema rejects.
+METHOD_TOKENS = ("identity", "affine", "frame_list", "piecewise")
+EXACTNESS_TOKENS = ("exact", "quantized", "unverified")
 
 
 @dataclass(frozen=True)
@@ -1622,6 +1625,9 @@ class MappingArtifact:
     digest_algorithm: str = "sha256"
     parent_artifact_digest: str | None = None
     derivations: tuple[str, ...] = field(default_factory=tuple)
+    #: M-4: A.8's `exactness`. Declared LAST so every existing positional construction is
+    #: unaffected. When omitted the runtime derives it from the measured hop validation.
+    exactness: str | None = None
 
     def __post_init__(self) -> None:
         if self.hop not in HOPS:
@@ -1642,6 +1648,10 @@ class MappingArtifact:
         # means a record cannot be emitted and only rejected later by a schema test.
         if self.method not in METHOD_TOKENS:
             raise ValueError(f"method must be one of {METHOD_TOKENS}, got {self.method!r}")
+        # M-4: exactness is constrained by its OWN A.8 vocabulary, never by the method tokens.
+        if self.exactness is not None and self.exactness not in EXACTNESS_TOKENS:
+            raise ValueError(
+                f"exactness must be one of {EXACTNESS_TOKENS}, got {self.exactness!r}")
         if not all(isinstance(s, int) and not isinstance(s, bool) for s in self.validated_sample):
             raise ValueError("validated_sample must be a sequence of integers")
         if self.residual is not None and (not isinstance(self.residual, int)
@@ -1666,6 +1676,9 @@ class MappingArtifact:
             "hop": self.hop,
             "method": self.method,
             "mapping_form": self.mapping_form,
+            # M-4: A.8 admits `exactness` from its own vocabulary, so a method token can never
+            # stand in for it. Emit the measured classification unless one was pinned explicitly.
+            "exactness": self.exactness or validate_hop(self),
             # BLK-3: A.8 declares validated_sample as {"type":"array"}. A tuple is not a JSON
             # array, so the projection must emit a LIST or every instance fails its own schema.
             "validated_sample": list(self.validated_sample),
@@ -2327,6 +2340,20 @@ def reject_predicate(raw: dict) -> list[str]:
         reasons.append("PRODUCER_KIND_OUTSIDE_CANONICAL_SET")
     if raw.get("provider_status") == "PARTIAL" and not raw.get("input_coverage"):
         reasons.append("COVERAGE_DROPPED_UNDER_PARTIAL")
+    # M-8: A.1 constrains these three to CLOSED vocabularies. Checking only that the field was
+    # PRESENT let an A.1-invalid value be emitted as ADMITTED. The raw upstream claim is still
+    # preserved verbatim in `original_claim`; the canonical field is never rewritten into a
+    # DIFFERENT valid claim.
+    for _field, _allowed, _code in (
+            ("assertion_status", ("ACTIVE", "UNCERTAIN", "NOT_OBSERVED", "SUPERSEDED"),
+             "ASSERTION_STATUS_OUTSIDE_CANONICAL_SET"),
+            ("refinement_eligibility", ("ELIGIBLE", "NOT_ELIGIBLE", "BLOCKED"),
+             "REFINEMENT_ELIGIBILITY_OUTSIDE_CANONICAL_SET"),
+            ("provider_status", ("SUCCESS", "PARTIAL", "FAILED", "UNSUPPORTED", "ESCALATED"),
+             "PROVIDER_STATUS_OUTSIDE_CANONICAL_SET")):
+        _value = raw.get(_field)
+        if _value is not None and _value not in _allowed:
+            reasons.append(_code)
     if raw.get("asserts_policy_authorization"):
         reasons.append("CANDIDATE_MAY_NOT_ASSERT_POLICY")
     for field, code in (("interval_id", "MISSING_INTERVAL_ID"),
@@ -3576,6 +3603,18 @@ import hashlib
 import json
 
 
+def _decision_projection(value):
+    """M-5: project one pinned editorial decision into its PERSISTED A.4 record.
+
+    A live `EditorialDecision` is a Python object, so emitting it directly made
+    `EditPlanRevision.to_record()` non-serialisable: `json.dumps` raised TypeError while the
+    schema validator passed, because A.6 admits any object. The pinned decision SEMANTICS are
+    unchanged -- only the projection is.
+    """
+    to_record = getattr(value, "to_record", None)
+    return to_record() if callable(to_record) else value
+
+
 @dataclass(frozen=True)
 class EditPlanRevision:
     plan_id: str
@@ -3644,7 +3683,10 @@ class EditPlanRevision:
             "export_eligible": self.export_eligible,
             "placements": list(self.placements),
             "pinned_refinements": dict(self.pinned_refinements),
-            "pinned_decisions": dict(self.pinned_decisions),
+            # M-5: A.6 is a persisted JSON record, so pinned decisions project to their A.4
+            # records rather than leaking live Python objects into the document.
+            "pinned_decisions": {ref: _decision_projection(d)
+                                 for ref, d in self.pinned_decisions.items()},
             "source_revision_ids": list(self.source_revision_ids),
             "derived_from_refs": list(self.derived_from_refs),
             **({"supersedes": self.supersedes} if self.supersedes else {}),
@@ -4884,6 +4926,10 @@ would falsely fail on it. Do not obfuscate those literals to satisfy a textual g
 Import-semantic (AST), never substring: Gate-3 source legitimately contains the forbidden gate
 names in strings and comments that DESCRIBE the prohibition, so a textual scan false-positives on
 its own guard. Both the Task-29 contract test and the Task-30 verifier self-check call this.
+
+M-7: the scan is RECURSIVE over the whole Gate-3 source tree -- a nested subpackage is still Gate-3
+source -- and it FAILS CLOSED when the expected root is missing or the scan yields no files. A
+guard that reports PASS from an empty scan is not a guard.
 """
 from __future__ import annotations
 import ast
@@ -4912,8 +4958,25 @@ def find_forbidden_gate_imports(paths) -> list[str]:
     return offending
 
 
+GATE_SOURCE_ROOT = "src/gate3"
+
+
+def scan_gate_sources() -> tuple[list[pathlib.Path], str | None]:
+    """M-7: (files, problem). RECURSIVE, and fail-closed rather than vacuously clean."""
+    root = pathlib.Path(GATE_SOURCE_ROOT)
+    if not root.is_dir():
+        return [], f"GATE3_SOURCE_ROOT_MISSING: {GATE_SOURCE_ROOT}"
+    files = sorted(root.rglob("*.py"))
+    if not files:
+        return [], f"GATE3_SOURCE_SCAN_EMPTY: {GATE_SOURCE_ROOT}"
+    return files, None
+
+
 def gate_source_files() -> list[pathlib.Path]:
-    return sorted(pathlib.Path("src/gate3").glob("*.py"))
+    """Every Gate-3 source file, recursively. Callers that must fail closed use
+    `scan_gate_sources` and treat a non-None problem as a mandatory failure."""
+    files, _ = scan_gate_sources()
+    return files
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
