@@ -96,3 +96,31 @@ detector for a recurrence.
 No authority added. The ruling applies frozen invariants already in force (FR-01/FR-11 required
 results) and closes no FR by itself: FR-01/02/03 remain open until W2's fixed branch is re-verified by
 the root on the integrated SHA.
+
+---
+
+## R-13.f — Pre-emptive frozen-record audit of the remaining FR-owned modules (root-completed)
+
+R-13.d flagged W9/W10/W13/W14 as at risk. The root audited every module those waves own for concrete
+`isinstance(x, dict)` / `isinstance(x, list)` checks that would silently mis-handle a
+`MappingProxyType`/`tuple` record:
+
+| Module | Owner wave | Concrete checks | Risk |
+| --- | --- | --- | --- |
+| `relations.py` | W9 (FR-12) | 0 | **none** |
+| `qc.py` | W10 (FR-14) | 0 | **none** |
+| `render_adapter.py` | W13 (FR-15) | 0 | **none** |
+| `mapping.py` | W5 (FR-04) | 0 | **none** |
+| `timeline.py`, `editorial.py` | — | 0 | **none** |
+| `evidence.py` | W8 (FR-06) / W10 | 2 (`isinstance(a, dict)`, `isinstance(a["observations"], list)`) | **low** — `a` is a verifier **attestation**, never a plan-frozen record; attestations are loaded from JSON or built by `verify.py`, and `plan.py:_freeze` is applied only to plan-owned state |
+| `receipt.py` | W12 (FR-07-A) | 6 (all guard `report`/`meas`/`res`/`disc`) | **low** — those are **persisted JSON documents** read by `load_persisted_json`, hence real dicts |
+
+**Conclusion:** the R-13 defect class is currently **contained to W2's `refinement.py`**, where the
+byte-binding predicates walk a record that `plan.py` genuinely freezes. No repeat is expected in the
+remaining waves, and the two low-risk surfaces (`evidence.py`, `receipt.py`) consume JSON documents
+rather than frozen plan state.
+
+The root will nevertheless re-run this audit at each integration, because W10 and W13 will *newly*
+thread plan-owned records into QC and the render chain, which is exactly where an unseen concrete-type
+check could appear. FR-11 + FR-13 + `test_m3_end_to_end` + A.13 remaining green is the mechanical
+detector.
