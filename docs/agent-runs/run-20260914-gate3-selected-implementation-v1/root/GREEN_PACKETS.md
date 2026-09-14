@@ -167,3 +167,42 @@ Pending from W2 (`ROOT_RESERVED_EDIT_REQUEST`), W4's legacy-regression requests,
 `test_container_timing.py`, `tests/gate3/test_relations.py` if needed, and script hunks not owned by a
 lane. Each is applied with the **existing assertions preserved**; a request that would require weakening
 an assertion is rejected and re-scoped.
+
+---
+
+## W8c — FR-06 verifier: SOLVED specification (root-extracted from the RED module)
+
+Append to the W8 packet. The wrapper/false-GREEN half of FR-06 is **already DONE by the root**
+(`scripts/verify-gate3.py` now reaches a subject-bearing path and exits non-zero unless all mandatory
+checks PASS and `agreement == AGREE`; the root's `--check verify` gate is **PASS**). Do **not** redo it.
+`tests/gate3/test_fr06_verifier_attestation.py` still has **10 failures**; these are the exact
+observables it asserts:
+
+- `MANDATORY_VERIFIER_CHECKS` **must include** `'canonical_contract_blob_unchanged'` (the RED pins it as
+  `CONTRACT_CHECK_NAME`). Implement it as a real read-through-`pathlib.Path.read_bytes` check of
+  `docs/architecture/CANONICAL_CONTRACTS.md` against git-blob `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`.
+- **`is_verifier_produced(att)` must require a non-empty `tool_and_runtime_identity` dict** (A.10's
+  single normative property name). With it stripped, `is_verifier_produced` must be **False**.
+- **`mandatory_checks_passed(report)` must inspect the attestation**, returning `(False, [non-empty])`
+  for: (a) each attestation field removed in turn; (b) a bare forged report whose `checks` are all PASS
+  but which has **no** attestation; (c) a **top-level vs nested** `verifier_entry_point_id`
+  contradiction; (d) a tampered attestation with `tool_and_runtime_identity` removed. The honest report
+  must return `(True, [])`.
+- `rep` must **retain** a top-level `verifier_entry_point_id` equal to the attestation's (R-08.b) — do
+  not delete it.
+- **Same-path producer/verifier** (subject carries `producer_entry_point_id=VERIFIER_ID`, same value in
+  `method.tool.name`) ⇒ `attestation['independent_of_producer'] is False`,
+  `attestation['agreement'] == 'DISAGREE'`, `may_consume_for_pass(...) is False`,
+  `mandatory_checks_passed(rep)[0] is False`.
+- **Wrong stream** ⇒ `may_consume_for_pass(...) is False`; **forged `named_input_digest`** ⇒
+  `may_consume_for_pass(...) is False` (both at the evidence/verifier layer, not only in `receipt.py`).
+- **`verifier_attempt_id` must be unique per attempt** (today two attempts collide on
+  `vatt_a23f26e5d154ff50`).
+- **`observations` must carry `residual` and a key whose name contains `tolerance`** (A.10 declares no
+  `tolerance` property, so `observations` is the legal home).
+- Positive control: honest re-derivation from named bytes ⇒ `AGREE`, `independent_of_producer is True`,
+  all mandatory checks PASS, `may_consume_for_pass(...) is True`.
+
+**Preserve exactly:** `src/gate3/evidence.py`'s `may_consume_for_binding` byte-binding predicate and its
+R-13 `collections.abc`-tolerant record handling. `tests/gate3/test_fr06_verifier_attestation.py` is
+READ-ONLY (its caller fix is already integrated).
