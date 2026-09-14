@@ -98,6 +98,51 @@ directory these are **non-authoritative copies**; the source ref/SHA wins on any
 This is run evidence under the authorization's explicit `docs/agent-runs/<run_id>/**` grant and
 does not create a second canonical authority path.
 
+## 5c. Root substrate findings and scheduling decisions (Epoch 1)
+
+### Provenance facts independently verified by the root
+
+| Fact | Evidence |
+| --- | --- |
+| `b8af3378` is the Candidate-A *implementation* materialization: it adds 82 files / 2341 lines under `src/gate3`, `tests/gate3`, `schemas/gate3` on top of `50fa583`. | `git diff --stat --diff-filter=A 50fa583 b8af3378 -- src tests schemas` |
+| `experiment/gate3-builder-a-reuse-v1` remote head is `762d84f` ("docs(gate3-builder-a): freeze Candidate A"), a **documentation-only** freeze commit one step past `b8af3378`. | `git log --oneline b8af3378..origin/experiment/gate3-builder-a-reuse-v1` |
+| The selected base is therefore **`b8af3378`**, exactly as the contract and `COORDINATOR_STATE.md` line 23 state. The root did **not** advance to `762d84f`. | — |
+| Candidate B does **not** contain the A substrate. B's own contribution is a separately-namespaced implementation: `src/gate3_challenger_b/{runmanifest,measurement,receipt,ingress,discriminating}.py` (42/175/55/54/107 lines) plus `tests/gate3_challenger_b/**`, added on top of `50fa583`. B's branch parent is `8bd7039`. | `git diff --stat --diff-filter=A 50fa583 5a983d1` |
+| Consequence: B contributions are **harvested as functions/primitives into A's files**, never merged as a branch and never admitted as a second canonical namespace (`src/gate3_challenger_b/**` must not appear on the selected branch). | contract §5 REJECT row 1 |
+| Candidate A's test surface is thin: 38 modules, 449 test lines total, 79 tests. Several modules are 3–9 lines. The repair register therefore requires a **substantial new RED test surface**, not just edits to existing tests. | `wc -l tests/gate3/test_*.py` |
+| Canonical shared-contract blob at the selected base is `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`, matching `COORDINATOR_STATE.md`. | `git rev-parse b8af3378:docs/architecture/CANONICAL_CONTRACTS.md` |
+
+### Root scheduling decisions (binding on all lanes)
+
+**D1 — RED ownership rule to eliminate the largest collision class.** Multiple FRs would otherwise
+contend for the same existing test modules (e.g. `test_refinement.py` for FR-01/02/03, `test_verify.py`
+for FR-01/06, `test_evidence.py` for FR-01/06/14). Therefore every RED packet is authored in a **new,
+FR-scoped test module** named `tests/gate3/test_fr<NN>_<slug>.py`. Concurrency safety comes from file
+disjointness, not from sequential scheduling. The runner globs `tests/gate3/test_*.py`, so new modules
+are picked up automatically by both the runner and `unittest discover`.
+
+**D2 — Existing test modules are ROOT-RESERVED.** Pre-existing `tests/gate3/test_*.py` modules may be
+touched only by the root controller during GREEN integration, and only for compatibility adjustments
+that do not weaken an assertion. A lane that believes an existing test must change raises it to the
+root instead of editing it.
+
+**D3 — Promotion of RED to GREEN.** A RED module is integrated onto the selected branch only after the
+root independently re-runs it on the integration SHA and observes the intended failure reason. A RED
+module that already passes is rejected as RED evidence.
+
+**D4 — `src/gate3_challenger_b/**` and `tests/gate3_challenger_b/**` are forbidden paths** on the
+selected branch. Their appearance is a Candidate-B widening violation and must fail integration.
+
+**D5 — Shared production surfaces** (`evidence.py`, `verify.py`, `mapping.py`, `placement.py`, `qc.py`,
+`receipt.py`, `plan.py`, `scripts/run-gate3-suite.sh`) follow the dependency order in contract §6.
+Where two FRs must touch the same file, the second writer branches from the SHA that already contains
+the first writer's integrated change and owns only its own functions. `scripts/run-gate3-suite.sh` and
+`scripts/make-gate3-receipt.py` are ROOT-RESERVED-INTEGRATION artifacts.
+
+**D6 — Suite invocation.** All Python suite commands run as
+`cd <worktree> && PYTHONPATH=src python3 -m unittest ...`. A bare `python3 -m unittest discover`
+without `PYTHONPATH=src` cannot import `gate3` and is not a valid signal.
+
 ## 6. FR status board
 
 | FR | Severity | State | RED commit | Writer lane | Candidate SHA | Review | Integrated SHA |
