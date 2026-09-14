@@ -151,3 +151,73 @@ Still to be accounted for before freeze: Task 29's `gate_source_files()` contrac
 non-fail-closed accessor for the real tree; the mandatory verifier self-check in Task 30 must be
 switched to `scan_gate_sources()` so a missing tree is a mandatory FAIL rather than a vacuous PASS
 (part of the M-7 closure at the verifier layer, to be done with B1's verifier rewrite).
+
+---
+
+## Progress — patch 3: **B1 CLOSED**, **M-6 CLOSED**
+
+### B1 — tail authority now comes from the source bytes
+
+`refine(..., container_path=...)` replaces `container_measurement: dict | None`. `recompute_tail`
+opens and MEASURES the named container itself via `parse_iso_bmff_timing`, then requires, in order:
+the measured digest equals the refinement's declared `source_content_digest`; the measured stream
+identity equals the requested `stream_index`; the tail derived by `tail_end` from the MEASURED facts
+is binding-eligible; and the DERIVED end equals the requested end. **No parameter remains through
+which a caller-authored dictionary could carry tail authority** — neither `tail={...}` nor the
+`container_measurement={...}` that merely renamed it.
+
+The verifier no longer exempts a tail subject from endpoint checking. `_re_derive` now derives the
+real tail from the measured container facts and requires the subject's `end_ticks` to equal it, and
+a new MANDATORY check `source_stream_and_tail_identity` carries source+stream+tail identity
+independently of `independent_re_derivation`.
+
+### Independent adversarial verification (main controller, not the plan's own tests)
+
+`/tmp/g3v2/adv_b1.py` reproduces the exact exploit that defeated the previous repair:
+
+| Probe | Observed |
+| --- | --- |
+| **Former exploit** — forged `container_measurement` dict (real digest, `duration_ts=1000`, requested end 1000) | `TypeError` — **the channel is gone** |
+| Fabricated long tail over the REAL bytes (`container_path`, real digest, request 1000; real tail is 100) | **`TAIL_RECOMPUTED_END_DIFFERS`**, no record emitted |
+| Wrong source digest | `TAIL_MEASUREMENT_SOURCE_DIGEST_MISMATCH` |
+| Bogus `stream_index=99` over a one-stream container | `TAIL_STREAM_INDEX_MISMATCH` |
+| **Hand-crafted subject bypassing `refine()` entirely** — genuine PTS start, `end_ticks=1000`, `end_is_stream_tail=True`, real digest, stream 0, fed straight to `run_verification` | **`DISAGREE`**; `derived_tail_end_ticks=100`; `tail_matches_measured_tail=false`; `endpoints_are_pts_members=true` yet **two mandatory checks FAIL** (`independent_re_derivation`, `source_stream_and_tail_identity`) |
+| Honest measured tail | `AGREE`, `mandatory_ok=true`, `end_is_stream_tail=true`, binding-eligible |
+
+The fifth row is the decisive one and is exactly what the previous repair could not do: the old
+verifier exempted tail subjects from the endpoint check
+(`bool(end_is_stream_tail and start in pts) or (start in pts and end in pts)`), so a fabricated end
+survived `AGREE`. It now survives neither the refinement nor the verifier — and note that the
+forgery's start **is** a legitimate PTS member, which is precisely why PTS membership alone could
+never have been sufficient.
+
+### M-6 — stream identity bound
+
+`parse_iso_bmff_timing` now returns `stream_index`, `stream_count` (count of timing-bearing `trak`
+boxes) and `stream_identity_derivation`. The refinement requires the measured stream to equal the
+requested `stream_index`; the verifier compares the subject's stream against the measured one; the
+new mandatory check propagates it; the receipt inherits it through the persisted measurement and the
+mandatory-check rule. A bogus index is never silently reinterpreted as stream 0.
+
+### Test placement
+
+Task 17 keeps only the fail-closed cases it can actually run — `container.py` does not exist until
+Task 31, so the missing-container case returns **before** any container import. The real-byte
+**B1-A…B1-F** matrix lands in Task 31, where both `container.py` and `fixturegen` exist. Counts were
+resynced automatically: **Task 17 = 15**, **Task 31 = 16**.
+
+### Rehearsal
+
+Fresh disposable tree, all touched modules GREEN: `test_refinement` 15, `test_container_timing` 16,
+`test_verify` 3, `test_contract_compat` 9, `test_schemas` 18, `test_mapping` 7, `test_ingress` 18,
+`test_plan` 8.
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| **B1** | fabricated stream-tail binding | **CLOSED** — former exploit fails closed at BOTH the refinement and the verifier; a caller dictionary also changed shape *and lost its channel* |
+| **M-6** | stream identity unbound | **CLOSED** — measured, required at the producer, compared by the verifier, mandatory in the receipt |
+
+**Remaining OPEN:** B2, M-1, M-2, M-3. The receipt (`build_receipt`) still takes
+`discriminating_vfr_passed` and has not yet been given a tail/source/stream consistency check of its
+own; Task 30's `scripts/verify-gate3.py` producing block and the Task 30 test count are still
+outstanding.

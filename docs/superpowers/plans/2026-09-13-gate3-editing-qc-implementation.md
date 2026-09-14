@@ -183,7 +183,7 @@ def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str,
            tool_identity: dict, time_domain: str, precision: str,
            retain_enumeration: bool = True, source_revision_id: str,
            source_content_digest: str, stream_index: int,
-           declared_rate=None, container_measurement: dict | None = None) -> dict
+           declared_rate=None, container_path: str | None = None) -> dict
     # C2 record or {"blocked": ...}. M4: the stream-tail exception is RECOMPUTED from the
     # measured container record via tail_end; there is NO caller-owned `tail` verdict.
     # O-8: source_pts/source_frame ONLY; other domains -> {"blocked": "UNSUPPORTED_BINDING_DOMAIN"}
@@ -216,6 +216,7 @@ def build_mp4(*, media_timescale, sample_deltas, media_time_offset=0,
 
 # container.py
 def parse_iso_bmff_timing(path) -> dict  # mdhd/stts/elst measurement + T1 container facts
+                                         # + M-6 stream identity (stream_index/stream_count)
 
 # mapping.py
 class MappingArtifact:               # canonical Derived Artifact; provenance REQUIRED
@@ -2707,16 +2708,6 @@ class TestRefinement(unittest.TestCase):
         self.assertEqual(deviation["kind"], "DECLARED_RATE_INCONSISTENT_WITH_ENUMERATED_SEQUENCE")
         self.assertEqual(deviation["governing_basis"], "measured_span")
 
-    def _measurement(self, digest="d1", duration_ts=None, consistency="MATCH", nb_frames=None):
-        """The measured container record Task 31 produces (the ONLY tail authority under M4)."""
-        last = self.t.ticks[-1]
-        return {
-            "source_bytes_sha256": digest,
-            "nb_frames": len(self.t.ticks) if nb_frames is None else nb_frames,
-            "duration_ts": (last + 13) if duration_ts is None else duration_ts,
-            "duration_consistency": consistency,
-        }
-
     def test_ordinary_pts_member_endpoint_needs_no_measurement(self):
         # A normal endpoint is a PTS boundary; the tail exception is not involved at all.
         r = self._refine((0, 50), attempt_id="attPlain")
@@ -2724,61 +2715,36 @@ class TestRefinement(unittest.TestCase):
         self.assertFalse(r["end_is_stream_tail"])
         self.assertTrue(is_binding_eligible(r))
 
-    def test_validated_measured_stream_tail_binds(self):
-        # M4: a real measured record whose digest matches, whose facts are consistent, and whose
-        # RECOMPUTED end equals the requested end -> the tail exception applies.
-        r = self._refine((0, 63), attempt_id="att9", container_measurement=self._measurement())
-        self.assertNotIn("blocked", r)
-        self.assertEqual(r["end_ticks"], 63)
-        self.assertTrue(r["end_is_stream_tail"])
-        self.assertEqual(r["method"]["derivation"], TAIL_DERIVATION)
-        self.assertTrue(is_binding_eligible(r))
-
-    def test_no_measured_container_record_blocks_a_non_member_end(self):
-        # M4: without a measured container record there is no tail authority whatsoever, and the
-        # reason is explicit rather than a generic endpoint complaint.
+    def test_a_non_member_end_without_a_named_container_has_no_tail_authority(self):
+        # B1: without NAMED SOURCE BYTES there is no tail authority at all, and the reason is
+        # explicit. This returns BEFORE any container import, which is why Task 17 can assert it:
+        # `gate3.container` does not exist until Task 31.
         self.assertEqual(self._refine((0, 63), attempt_id="attA").get("blocked"),
-                         "TAIL_REQUIRES_MEASURED_CONTAINER_RECORD")
+                         "TAIL_REQUIRES_MEASURED_CONTAINER")
 
     def test_a_caller_created_tail_dict_has_no_authority_at_all(self):
-        # M4: the parameter is GONE. The old-style shape must fail loudly rather than bind.
+        # B1: the ORIGINAL caller-authored tail dict is gone. It must fail LOUDLY, not bind.
         with self.assertRaises(TypeError):
             self._refine((0, 63), attempt_id="attOld", tail={
                 "end_ticks": 63, "end_is_stream_tail": True,
                 "extent_state": "DERIVED_NOT_OBSERVED", "binding_eligible": True,
                 "derivation": "duration_ts - last_pts", "container_source_digest": "d1"})
-        # ...and a manufactured dict cannot be smuggled through the measurement channel either:
-        # `end_ticks`/`binding_eligible`/`extent_state`/`derivation` are not consulted at all.
-        manufactured = dict(self._measurement(), end_ticks=63, end_is_stream_tail=True,
-                            binding_eligible=True, extent_state="DERIVED_NOT_OBSERVED",
-                            derivation="duration_ts - last_pts")
-        r = self._refine((0, 63), attempt_id="attM", container_measurement=manufactured)
-        # the verdict comes from tail_end, not from those fields; the honest measurement binds
-        self.assertNotIn("blocked", r)
-        # ...but the SAME manufactured shape with bogus facts does NOT
-        bogus = dict(manufactured, nb_frames=99)
-        self.assertEqual(self._refine((0, 63), attempt_id="attM2",
-                                      container_measurement=bogus).get("blocked"),
-                         "TAIL_FACTS_INCONSISTENT")
 
-    def test_measurement_naming_other_source_bytes_is_blocked(self):
-        r = self._refine((0, 63), attempt_id="attN",
-                         container_measurement=self._measurement(digest="f" * 64))
-        self.assertEqual(r.get("blocked"), "TAIL_MEASUREMENT_SOURCE_DIGEST_MISMATCH")
+    def test_a_caller_created_measurement_dict_has_no_authority_either(self):
+        # B1: renaming the channel does NOT confer authority. The `container_measurement` dict
+        # introduced by the previous repair is GONE, because a caller-built dict of container
+        # facts was exactly the exploit that survived it. Changing a caller dictionary's SHAPE is
+        # not a fix, so the shape itself is now unauthorised.
+        with self.assertRaises(TypeError):
+            self._refine((0, 63), attempt_id="attM", container_measurement={
+                "source_bytes_sha256": "d1", "nb_frames": len(self.t.ticks),
+                "duration_ts": 63, "duration_consistency": "MATCH"})
 
-    def test_duration_inconsistency_blocks_the_tail(self):
-        r = self._refine((0, 63), attempt_id="attB",
-                         container_measurement=self._measurement(consistency="MISMATCH"))
-        self.assertEqual(r.get("blocked"), "TAIL_NOT_BINDING_ELIGIBLE")
-
-    def test_a_recomputed_tail_for_a_different_end_is_blocked(self):
-        r = self._refine((0, 63), attempt_id="attC",
-                         container_measurement=self._measurement(duration_ts=70))
-        self.assertEqual(r.get("blocked"), "TAIL_RECOMPUTED_END_DIFFERS")
-
-    def test_stream_tail_record_without_the_tail_derivation_is_not_binding_eligible(self):
-        r = self._refine((0, 63), attempt_id="attD", container_measurement=self._measurement())
-        tampered = dict(r, method=dict(r["method"], derivation="pts_start_tick->pts_end_tick"))
+    def test_stream_tail_requires_the_recorded_tail_derivation_to_bind(self):
+        # O-5: a stream-tail end binds only through the recorded tail derivation.
+        r = self._refine((0, 50), attempt_id="attD")
+        tampered = dict(r, end_is_stream_tail=True,
+                        method=dict(r["method"], derivation="pts_start_tick->pts_end_tick"))
         self.assertFalse(is_binding_eligible(tampered))
         self.assertTrue(is_binding_eligible(r))
 
@@ -2827,26 +2793,48 @@ TAIL_FACT_KEYS = ("nb_frames", "duration_ts", "duration_consistency")
 
 
 def recompute_tail(table: PtsTable, end: int, *, source_content_digest: str | None,
-                   container_measurement: dict | None):
-    """M4: derive the stream-tail verdict from the MEASURED container record.
+                   stream_index: int, container_path: str | None):
+    """B1: derive the stream-tail verdict by MEASURING THE NAMED SOURCE BYTES.
 
-    Returns (ok, detail). The tail exception is no longer a caller-authored verdict: the caller
-    supplies the measured container record (the representation Task 31 already produces), and the
-    verdict is RECOMPUTED here via `tail_end`. A caller-created tail dict therefore has no
-    authority at all.
+    Returns (ok, detail).
+
+    A caller-owned dictionary has NO authority here. That was true of the original `tail={...}`
+    and it is equally true of the `container_measurement={...}` that merely replaced it: both are
+    dicts the caller writes. There is deliberately no longer ANY parameter able to carry one, so
+    the container named by `container_path` is opened and measured by this function itself:
+
+      1. measure the ACTUAL bytes with the Gate-3 container machinery;
+      2. require the MEASURED digest to equal the refinement's declared `source_content_digest`;
+      3. require the MEASURED stream identity to equal the requested `stream_index` (M-6);
+      4. derive the tail from the MEASURED container facts via `tail_end`;
+      5. require the derived tail to be binding-eligible;
+      6. require the DERIVED end to equal the requested end.
+
+    Step 6 is what defeats the exploit that survived the previous repair: passing the real digest
+    together with a fabricated `duration_ts` equal to the requested end is now impossible, because
+    the tail is read from the bytes rather than from the caller.
 
     TRUST BOUNDARY (stated, not overclaimed): this does NOT provide cryptographic
-    non-forgeability. A party able to fabricate the entire measured-evidence chain is outside the
-    guarantees of this synthetic structural era. The property enforced here is narrower and
-    mandatory: a raw caller-created tail dict cannot itself become binding evidence.
+    non-forgeability. A party able to fabricate an entire container AND its evidence chain is
+    outside the guarantees of this synthetic structural era. The property enforced here is
+    narrower and mandatory: no caller-authored dictionary can become binding tail evidence, and
+    the declared source identity must match the bytes that were actually measured.
     """
-    if not isinstance(container_measurement, dict):
-        return False, {"blocked": "TAIL_REQUIRES_MEASURED_CONTAINER_RECORD"}
-    measured_digest = container_measurement.get("source_bytes_sha256")
+    if not container_path:
+        return False, {"blocked": "TAIL_REQUIRES_MEASURED_CONTAINER"}
+    from gate3.container import parse_iso_bmff_timing
+    try:
+        measured = parse_iso_bmff_timing(container_path)
+    except (OSError, ValueError) as exc:
+        return False, {"blocked": "TAIL_CONTAINER_UNMEASURABLE", "detail": str(exc)}
+    measured_digest = measured.get("source_bytes_sha256")
     if not source_content_digest or measured_digest != source_content_digest:
         return False, {"blocked": "TAIL_MEASUREMENT_SOURCE_DIGEST_MISMATCH",
                        "declared": source_content_digest, "measured": measured_digest}
-    facts = {k: container_measurement.get(k) for k in TAIL_FACT_KEYS}
+    if measured.get("stream_index") != stream_index:
+        return False, {"blocked": "TAIL_STREAM_INDEX_MISMATCH",
+                       "declared": stream_index, "measured": measured.get("stream_index")}
+    facts = {k: measured.get(k) for k in TAIL_FACT_KEYS}
     if facts["nb_frames"] is None or facts["duration_ts"] is None:
         return False, {"blocked": "TAIL_MEASUREMENT_MISSING_CONTAINER_FACTS"}
     from gate3.temporal import tail_end
@@ -2868,7 +2856,7 @@ def recompute_tail(table: PtsTable, end: int, *, source_content_digest: str | No
 def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str, tool_identity: dict,
            time_domain: str, precision: str, retain_enumeration: bool = True,
            source_revision_id: str, source_content_digest: str, stream_index: int,
-           declared_rate=None, container_measurement: dict | None = None) -> dict:
+           declared_rate=None, container_path: str | None = None) -> dict:
     """Return a C2 record, or {"blocked": <reason>} when the request cannot be emitted."""
     start, end = requested
     # O-8: the runtime enforces the source-native binding domains A.3 admits.
@@ -2895,10 +2883,11 @@ def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str, tool
         return {"blocked": "ENDPOINT_NOT_A_PTS_MEMBER"}
     end_is_stream_tail = False
     if not table.is_boundary_member(end):
-        # M4: recompute the tail verdict from the MEASURED container record. A caller-created
-        # tail dict has no authority because there is no longer a parameter to carry one.
+        # B1: recompute the tail verdict from the NAMED SOURCE BYTES. Neither `tail={...}` nor
+        # `container_measurement={...}` exists any more, so a caller-authored dict has no channel
+        # through which it could become binding evidence.
         ok, detail = recompute_tail(table, end, source_content_digest=source_content_digest,
-                                    container_measurement=container_measurement)
+                                    stream_index=stream_index, container_path=container_path)
         if not ok:
             return detail
         end_is_stream_tail = True
@@ -2967,7 +2956,7 @@ def is_binding_eligible(record: dict) -> bool:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_refinement -v`
-Expected: PASS — `OK` (18 tests)
+Expected: PASS — `OK` (15 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -4939,8 +4928,13 @@ class TestContractCompat(unittest.TestCase):
         # BLK-5 / B2: ONE shared semantic implementation (gate3.gate_guard). Verifies that the
         # helper itself is semantic by checking it against a module that only MENTIONS the
         # forbidden names in a string.
-        from gate3.gate_guard import find_forbidden_gate_imports, gate_source_files
-        self.assertEqual(find_forbidden_gate_imports(gate_source_files()), [],
+        from gate3.gate_guard import find_forbidden_gate_imports, scan_gate_sources
+        # M-7: the real tree must actually be FOUND. An empty scan is a FAILURE, not a clean scan,
+        # so the contract test asserts the scan succeeded before asserting it was clean.
+        real_files, problem = scan_gate_sources()
+        self.assertIsNone(problem, problem)
+        self.assertTrue(real_files)
+        self.assertEqual(find_forbidden_gate_imports(real_files), [],
                          "Gate-3 must not import another gate's implementation")
         import tempfile, pathlib as _p
         with tempfile.TemporaryDirectory() as d:
@@ -5191,8 +5185,13 @@ B1 -- SOURCE-CONTENT BINDING. PTS equality is NOT source identity: a re-encoded 
 an identical presentation sequence while being different bytes. The verifier therefore requires the
 subject's declared `source_content_digest` to equal the digest of the container bytes it ACTUALLY
 measured, and refuses AGREE otherwise. `parse_iso_bmff_timing` returns `source_bytes_sha256`, so the
-byte identity is measured, never asserted. (No revision metadata is emitted by the container
-measurement; the digest IS the byte identity, so revision identifiers cannot contradict it.)
+byte identity is measured, never asserted. (Revision LABELS are still not emitted; the digest IS
+the byte identity, so revision identifiers cannot contradict it.)
+
+B1 -- STREAM AND TAIL BINDING. Byte identity alone is not sufficient either. The measurement also
+returns the measured `stream_index`, and a subject claiming `end_is_stream_tail` is checked against
+the tail the verifier DERIVES from the measured container facts. PTS membership alone would let a
+fabricated tail through, because a fabricated end can be made a legitimate member of some table.
 
 B2 -- LOAD-BEARING SELF-CHECKS. `run_verification` emits every check with an explicit `result`, and
 exposes `mandatory_checks_passed`. A report containing any non-PASS mandatory check is NOT
@@ -5203,7 +5202,7 @@ import hashlib
 import json
 import pathlib
 
-from gate3.gate_guard import find_forbidden_gate_imports, gate_source_files
+from gate3.gate_guard import find_forbidden_gate_imports, scan_gate_sources
 
 VERIFIER_ID = "gate3.verify.run_verification"
 PRODUCING_IDS = ("gate3.refinement.refine", "gate3.fixturegen.generate_fixture")
@@ -5213,29 +5212,57 @@ MANDATORY_VERIFIER_CHECKS = (
     "canonical_contract_blob_unchanged",
     "gate3_does_not_import_other_gates",
     "independent_re_derivation",
+    # M-6: source/stream identity is mandatory in its own right, so a report can never be
+    # acceptable evidence on an attestation whose stream identity was not bound.
+    "source_stream_and_tail_identity",
 )
 
 
 def _re_derive(refinement: dict, container_path: str) -> dict:
     """Re-derive from the CONTAINER bytes, independently of the producing attempt.
 
-    B1: the endpoint-membership question and the SOURCE-BYTE-IDENTITY question are BOTH answered
-    here. Agreement requires both; neither alone is sufficient.
+    B1: endpoint membership, SOURCE-BYTE IDENTITY, STREAM IDENTITY and (when the subject claims a
+    stream tail) the DERIVED TAIL are all answered here from the measured bytes. A tail end is
+    never accepted on the strength of the subject's own claim: `end_is_stream_tail` used to exempt
+    the subject from the endpoint check entirely, which is precisely how a fabricated tail survived
+    to a claimable receipt.
     """
     from gate3.container import parse_iso_bmff_timing
+    from gate3.pts import PtsTable
+    from gate3.rational import TimeBase
+    from gate3.temporal import tail_end
     m = parse_iso_bmff_timing(container_path)
     pts = m["pts_ticks"]
     start = refinement["start_ticks"]
     end = refinement["end_ticks"]
     declared = refinement.get("source_content_digest")
     measured = m["source_bytes_sha256"]
-    endpoints_are_pts_members = bool(refinement.get("end_is_stream_tail") and
-                                     start in pts) or (start in pts and end in pts)
+    claimed_stream = refinement.get("stream_index")
+    measured_stream = m.get("stream_index")
+    derived_tail_end = None
+    tail_matches = None
+    if refinement.get("end_is_stream_tail"):
+        table = PtsTable(time_base=TimeBase(1, m["media_timescale"]), ticks=tuple(pts))
+        facts = {k: m.get(k) for k in ("nb_frames", "duration_ts", "duration_consistency")}
+        try:
+            derived = tail_end(table, container_facts=facts)
+            derived_tail_end = derived.end_ticks if derived.binding_eligible else None
+        except ValueError:
+            derived_tail_end = None
+        tail_matches = derived_tail_end is not None and derived_tail_end == end
+        endpoints_are_pts_members = start in pts
+    else:
+        endpoints_are_pts_members = start in pts and end in pts
     return {
         "endpoints_are_pts_members": endpoints_are_pts_members,
         "declared_source_digest": declared,
         "measured_source_digest": measured,
         "source_bytes_match": bool(declared) and declared == measured,
+        "claimed_stream_index": claimed_stream,
+        "measured_stream_index": measured_stream,
+        "stream_identity_matches": claimed_stream == measured_stream,
+        "derived_tail_end_ticks": derived_tail_end,
+        "tail_matches_measured_tail": tail_matches,
     }
 
 
@@ -5249,7 +5276,13 @@ def build_verifier_attestation_from_re_derivation(*, subjects, container_path: s
         obs = _re_derive(ref, container_path)
         obs["refinement_id"] = ref["refinement_id"]
         observations.append(obs)
-        agreements.append(obs["endpoints_are_pts_members"] and obs["source_bytes_match"])
+        # B1/M-6: source bytes, STREAM identity and -- when a tail is claimed -- the DERIVED tail
+        # must all agree. PTS membership alone is insufficient.
+        ok = (obs["endpoints_are_pts_members"] and obs["source_bytes_match"]
+              and obs["stream_identity_matches"])
+        if ref.get("end_is_stream_tail"):
+            ok = ok and bool(obs["tail_matches_measured_tail"])
+        agreements.append(ok)
     agreement = "AGREE" if agreements and all(agreements) else "DISAGREE"
     independent = VERIFIER_ID not in PRODUCING_IDS
     measured_digest = hashlib.sha256(pathlib.Path(container_path).read_bytes()).hexdigest()
@@ -5295,9 +5328,16 @@ def _check_gate_ownership() -> dict:
     # B2: the verifier's OWN self-check must be the SAME semantic check the contract test uses.
     # A substring scan over src/gate3/*.py also matched this module's own source (which names the
     # forbidden literals in order to check for them), so the check could never pass.
-    offenders = find_forbidden_gate_imports(gate_source_files())
+    # M-7: the scan is RECURSIVE and FAILS CLOSED. A missing or empty Gate-3 tree is a mandatory
+    # failure, never a vacuous PASS.
+    files, problem = scan_gate_sources()
+    if problem:
+        return {"check": "gate3_does_not_import_other_gates", "result": "FAIL",
+                "offenders": [problem], "scanned_files": []}
+    offenders = find_forbidden_gate_imports(files)
     return {"check": "gate3_does_not_import_other_gates",
-            "result": "PASS" if not offenders else "FAIL", "offenders": offenders}
+            "result": "PASS" if not offenders else "FAIL", "offenders": offenders,
+            "scanned_files": [str(p) for p in files]}
 
 
 def mandatory_checks_passed(report: dict) -> tuple:
@@ -5332,6 +5372,14 @@ def run_verification(*, evidence_dir: str, subjects=None, container_path: str | 
                        "result": "PASS" if attestation["agreement"] == "AGREE" else "FAIL",
                        "agreement": attestation["agreement"],
                        "attestation_id": attestation["attestation_id"]})
+        # M-6: source/stream identity as its OWN mandatory check.
+        identity_ok = all(
+            o.get("source_bytes_match") and o.get("stream_identity_matches")
+            and (o.get("tail_matches_measured_tail") is not False)
+            for o in attestation["observations"])
+        checks.append({"check": "source_stream_and_tail_identity",
+                       "result": "PASS" if identity_ok else "FAIL",
+                       "subjects": [o["refinement_id"] for o in attestation["observations"]]})
     report = {
         "verifier_entry_point_id": VERIFIER_ID,
         "producing_entry_point_ids": list(PRODUCING_IDS),
@@ -5483,6 +5531,99 @@ class TestContainerTiming(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse_iso_bmff_timing(str(p))
 
+    def _fresh_tail_fixture(self, d, name="t.mp4"):
+        """Generate a real container and return (path, measurement, table, digest)."""
+        out = generate_fixture("cfr_4s_shape", d, out_name=name)
+        m = parse_iso_bmff_timing(out["path"])
+        table = PtsTable(TimeBase(m["media_timescale"], 1), m["pts_ticks"])
+        return out["path"], m, table, m["source_bytes_sha256"]
+
+    def _tail_refine(self, table, requested, *, container_path, digest, stream_index=0,
+                     attempt_id="attT"):
+        from gate3.refinement import refine
+        return refine(table, requested, attempt_id=attempt_id,
+                      tool_identity={"tool": "rehearsal"}, time_domain="source_pts",
+                      precision="source-pts", source_revision_id="revA",
+                      source_content_digest=digest, stream_index=stream_index,
+                      container_path=container_path)
+
+    def test_stream_identity_is_measured_not_assumed(self):
+        # M-6: the measurement records WHICH stream and how many exist, so a bogus index cannot be
+        # silently reinterpreted as stream 0.
+        with scratch_dir("t31_sid") as d:
+            out = generate_fixture("cfr_4s_shape", d, out_name="s.mp4")
+            m = parse_iso_bmff_timing(out["path"])
+        self.assertEqual(m["stream_index"], 0)
+        self.assertEqual(m["stream_count"], 1)
+        self.assertEqual(m["stream_identity_derivation"],
+                         "first_timing_bearing_trak_in_moov_order")
+
+    def test_B1_A_a_real_measured_tail_binds(self):
+        # CASE B1-A: real bytes, real measured duration, matching digest, matching stream, and a
+        # requested end equal to the MEASURED tail -> the tail exception applies.
+        from gate3.refinement import is_binding_eligible
+        with scratch_dir("t31_tailA") as d:
+            path, m, table, digest = self._fresh_tail_fixture(d)
+            r = self._tail_refine(table, (0, m["duration_ts"]), container_path=path,
+                                  digest=digest, attempt_id="attA")
+        self.assertNotIn("blocked", r, r)
+        self.assertTrue(r["end_is_stream_tail"])
+        self.assertEqual(r["end_ticks"], m["duration_ts"])
+        self.assertTrue(is_binding_eligible(r))
+
+    def test_B1_B_the_former_exploit_fails_closed(self):
+        # CASE B1-B -- THE FORMER EXPLOIT, LITERALLY. The previous repair failed because a caller
+        # could pair the REAL source digest with a fabricated duration_ts equal to the requested
+        # end, and every downstream component agreed. Under B1 the tail is measured from the named
+        # bytes, so declaring the real digest and requesting 1000 must FAIL: the real tail is 100.
+        with scratch_dir("t31_tailB") as d:
+            path, m, table, digest = self._fresh_tail_fixture(d)
+            self.assertEqual(m["duration_ts"], 100)
+            r = self._tail_refine(table, (0, 1000), container_path=path, digest=digest,
+                                  attempt_id="attB")
+        self.assertEqual(r.get("blocked"), "TAIL_RECOMPUTED_END_DIFFERS", r)
+        self.assertNotIn("refinement_id", r)
+
+    def test_B1_C_same_pts_different_bytes_is_blocked(self):
+        # CASE B1-C: the stale-revision negative survives. A re-encode can share an identical PTS
+        # sequence while being different bytes, so a mismatch must block.
+        with scratch_dir("t31_tailC") as d:
+            path, m, table, digest = self._fresh_tail_fixture(d)
+            r = self._tail_refine(table, (0, m["duration_ts"]), container_path=path,
+                                  digest="f" * 64, attempt_id="attC")
+        self.assertEqual(r.get("blocked"), "TAIL_MEASUREMENT_SOURCE_DIGEST_MISMATCH", r)
+
+    def test_B1_D_a_stream_index_the_container_does_not_have_is_blocked(self):
+        # CASE B1-D / M-6: a single-stream container cannot verify stream 99.
+        with scratch_dir("t31_tailD") as d:
+            path, m, table, digest = self._fresh_tail_fixture(d)
+            self.assertEqual(m["stream_count"], 1)
+            r = self._tail_refine(table, (0, m["duration_ts"]), container_path=path,
+                                  digest=digest, stream_index=99, attempt_id="attD")
+        self.assertEqual(r.get("blocked"), "TAIL_STREAM_INDEX_MISMATCH", r)
+
+    def test_B1_E_a_fabricated_measurement_dictionary_has_no_authoritative_path(self):
+        # CASE B1-E: the exploit CHANNEL is gone. Neither the original `tail=` nor the
+        # `container_measurement=` that replaced it is a parameter any more, so there is no way
+        # for a caller dict of container facts to become tail evidence.
+        from gate3.refinement import refine
+        with scratch_dir("t31_tailE") as d:
+            path, m, table, digest = self._fresh_tail_fixture(d)
+            forged = {"source_bytes_sha256": digest, "nb_frames": m["nb_frames"],
+                      "duration_ts": 1000, "duration_consistency": "MATCH"}
+            with self.assertRaises(TypeError):
+                refine(table, (0, 1000), attempt_id="attE", tool_identity={"tool": "r"},
+                       time_domain="source_pts", precision="source-pts",
+                       source_revision_id="revA", source_content_digest=digest,
+                       stream_index=0, container_measurement=forged)
+
+    def test_B1_F_an_unmeasurable_container_is_blocked(self):
+        # CASE B1-F: a path that cannot be measured is not evidence either.
+        r = self._tail_refine(
+            PtsTable(TimeBase(25, 1), (0, 13, 25, 38, 50, 63, 75, 88)), (0, 100),
+            container_path="/nonexistent/nope.mp4", digest="d1", attempt_id="attF")
+        self.assertEqual(r.get("blocked"), "TAIL_CONTAINER_UNMEASURABLE", r)
+
 if __name__ == "__main__":
     unittest.main()
 ```
@@ -5519,6 +5660,21 @@ def _iter_boxes(buf: bytes, start: int, end: int):
             raise ValueError("malformed ISO-BMFF box size")
         yield kind, i + 8, i + size
         i += size
+
+
+def _count_timing_traks(buf: bytes, start: int, end: int) -> int:
+    """M-6: how many `trak` boxes carry their OWN presentation timing.
+
+    Bounds the admissible `stream_index` values, so a bogus index cannot be verified.
+    """
+    n = 0
+    for kind, s, e in _iter_boxes(buf, start, end):
+        if kind != b"trak":
+            continue
+        if (_find(buf, s, e, (b"mdia", b"mdhd")) is not None
+                and _find(buf, s, e, (b"mdia", b"minf", b"stbl", b"stts")) is not None):
+            n += 1
+    return n
 
 
 def _find(buf: bytes, start: int, end: int, path: tuple[bytes, ...]):
@@ -5585,6 +5741,13 @@ def parse_iso_bmff_timing(path: str) -> dict:
         "tail_duration_ticks": deltas[-1] if deltas else None,
         "media_time_offset": media_time_offset,
         "origin_state": "MEASURED" if media_time_offset else "ZERO",
+        # M-6: stream IDENTITY, not merely source bytes. The trak whose timing is measured is the
+        # FIRST timing-bearing trak in moov order, so its index is 0 and `stream_count` bounds the
+        # admissible values. A single-stream container therefore makes `stream_index=99`
+        # impossible to verify instead of silently reinterpreting it as stream 0.
+        "stream_index": 0,
+        "stream_count": _count_timing_traks(raw, moov[0], moov[1]),
+        "stream_identity_derivation": "first_timing_bearing_trak_in_moov_order",
         "derivation": DERIVATION,
         "source_bytes_sha256": __import__("hashlib").sha256(raw).hexdigest(),
     }
@@ -5593,7 +5756,7 @@ def parse_iso_bmff_timing(path: str) -> dict:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_container_timing -v`
-Expected: PASS — `OK` (9 tests)
+Expected: PASS — `OK` (16 tests)
 
 - [ ] **Step 5: Commit**
 
