@@ -345,3 +345,29 @@ _Pending._
 - Runtime certification `RT-01`–`RT-04` **NOT_OBSERVED** — not run in Root Epoch 1; deferred to a fresh runtime epoch.
 - Protected/archive media execution, real-media editing/export, production promotion, provider/cloud inference, model download/change: **NOT_OBSERVED** and not authorized.
 - Gate-3 maturity is **not** promoted by this run.
+
+### 9b. Frontier state at round 1 continuation
+
+| Item | Value |
+| --- | --- |
+| RED freeze (immutable) | `f6b4df2638273bcf10140551573fd90b5110b0b9` |
+| Selected head at this record | `a7b30e1be7c3c9689479cf05e93e45eac6e2a3a2` |
+| Concurrent writers (L12 ceiling = 4) | W1 (FR-10 front), W2 (FR-01/02/03), W4 (FR-11), W6 (FR-08) |
+| Runner baseline at the RED freeze | `modules_executed 53 of 53`, 15 `FAILED` failure entries, exit 1 |
+| Root-authored deterministic checks | `root/checks/gate3_static_checks.py` — checks: `placeholders`, `scope`, `blob`, `schemas`, `inventory`, `suite`, `verify` |
+
+Root-checker state at this record (observed, not claimed):
+
+- `blob` **PASS** — canonical contract blob `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`, 9755 B, SHA-256 `87d3b05e…`.
+- `schemas` **PASS** (coarse gate only: every `required` set, `additionalProperties:false`, `gate3.*` title, no invented token, no canonical-vocabulary extension). Nested-shape completeness is the fine gate and belongs to `tests/gate3/test_fr10_appendix_a_conformance.py`.
+- `inventory` **PASS** — 103 recursive load-bearing entries vs 98 top-level; the 5 entries the runner's non-recursive glob omits are exactly `scripts/{run-gate3-suite.sh,make-gate3-receipt.py,verify-gate3.py}`, `tests/gate3/fixtures/__init__.py`, `tests/gate3/fixtures/catalog.json`.
+- `verify` **FAIL (confirmed false GREEN)** — `scripts/verify-gate3.py` exits 0 while `agreement='DISAGREE'` and `independent_re_derivation` + `source_stream_and_tail_identity` both report FAIL. This is lane L12's finding reproduced mechanically by the root and is W8's (FR-06) to fix. Until then, Task 16 must not report the verifier green.
+- `placeholders` **PASS** over the integrated changed surface.
+- `suite` **not run as a gate yet** — 14 other FR RED modules are red by design; the full suite cannot be green until every GREEN wave has landed.
+
+### 9c. GREEN acceptance caveat in force
+
+No GREEN wave may claim `run-gate3-suite.sh` exit 0 while any other FR's RED module is still red.
+Waves therefore report the runner's exit code, module count and failure-entry count honestly, and the
+root's Task 16 full-suite gate is deferred until W14 (FR-10 tail + FR-07-B) lands. A wave that forces
+an exit 0 by weakening, skipping or deleting a test is rejected outright.
