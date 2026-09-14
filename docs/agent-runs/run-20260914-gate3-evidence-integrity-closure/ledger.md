@@ -400,3 +400,27 @@ turn's authority. The run therefore stops here.
 **Model limitation carried forward:** certification ran on `deepseek-v4-flash`/`high` rather than the
 AGENTS.md §21 policy of `gpt-5.6-luna`/`medium`; the harness exposes no per-call override. Recorded,
 not resolved.
+
+## Lane closure and disposition record (AGENTS.md §26 / §27)
+
+All three certifier children are **closed / completed-inactive**; the harness reports each as finished
+and available for no further work unless explicitly re-messaged. No child was reused for new work.
+
+| Lane | Child | Disposition | Memo (committed at `a17c2bb`) | Lines | Blob |
+| --- | --- | --- | --- | --- | --- |
+| A executability | `34fe0100` | **INTEGRATED** — GREEN reproduced; 3 material upheld | `lanes/cert-a-executability.md` | 313 | `1d2cdd58` |
+| B adversarial | `c233cbe9` | **INTEGRATED** — B1/B2 blocking + B3–B5 material upheld | `lanes/cert-b-adversarial.md` | 328 | `baab93a6` |
+| C schema/structural | `1f810d8c` | **INTEGRATED** — M9 closure confirmed; 4 material upheld | `lanes/cert-c-schema-structural.md` | 151 | `0f086b24` |
+
+Lane B's child turn settled with an empty closing message; its deliverable was the memo itself, which
+was read in full (328 lines) and adjudicated before this record. The empty message carries no
+additional finding and changes nothing in the verdict.
+
+Post-certification integrity checks, all clean: the working tree contains **no** modification to any
+lane memo, the outcome document, or this ledger after commit `a17c2bb` (no lane wrote anything after
+the certification commit); **no** `src/gate3`, `tests/gate3`, `schemas/gate3` or `docs/gate3` path was
+created anywhere in the repository by any lane; local `HEAD` == `origin/controller/gate3/portfolio-v1`
+at `a17c2bb6e4e2e886897df3c43b640b4312518b47`.
+
+**The verdict is unchanged: `FAIL` → `PLAN_VERDICT = G3_PLAN_NEEDS_WORK`, M9 CLOSED, M4 NOT CLOSED,
+`G3_PLAN_EXECUTION_SHA` NOT BOUND, maturity `M1_CONTRACTED`, awaiting a human decision.**
