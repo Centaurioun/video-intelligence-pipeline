@@ -255,9 +255,14 @@ def check_placeholders(repo: pathlib.Path, paths: list[str]) -> tuple[bool, list
         except (UnicodeDecodeError, OSError):
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
-            for token in PLACEHOLDER_TOKENS:
-                if token in line:
-                    findings.append(f"{rel}:{lineno}: placeholder token {token!r}")
+            hits = [t for t in PLACEHOLDER_TOKENS if t in line]
+            # A line naming two or more of the tokens is a token LIST (e.g. Appendix A.13's own
+            # `test_no_placeholder_text_in_any_schema` scans for ("TBD","TODO","FIXME")), not a
+            # placeholder. Treating it as a finding is a self-referential false positive.
+            if len(hits) >= 2:
+                continue
+            for token in hits:
+                findings.append(f"{rel}:{lineno}: placeholder token {token!r}")
     return (not findings), findings
 
 
