@@ -148,3 +148,46 @@ to attempt the *latter*, and the main controller must reproduce it directly rath
 This document repairs nothing. It records a **verified design** and the probes that must gate it. The
 plan bytes are unchanged, `G3_PLAN_EXECUTION_SHA` remains unbound, no implementation has begun, and
 Gate-3 maturity remains `M1_CONTRACTED`.
+
+---
+
+# Material findings — CONFIRMED by main-controller reproduction
+
+All six were re-derived independently (script `/tmp/g3v2/verify_materials.py`), using the plan's **own**
+admissible `BASE` fixture extracted from Task 15's test module. Lane reports are no longer the only
+evidence for any of them.
+
+Two of my own checks were imprecise on the first pass and were corrected rather than accepted:
+`DISPOSITIONS` looked "defined" until I noticed the single occurrence sits in the §2 contract listing
+(before Task 1 at L319), so no code block implements it; and my first M-8 base was itself invalid
+(A.1 requires `start`, `end`, `endpoint_semantics`, `producer_kind`, `invocation_ref`, `uncertainty`,
+`observation_group_key`, `binding_eligible`), which made those cases inconclusive until I switched to the
+plan's own fixture. The corrected run reproduced everything.
+
+| # | Status | Main-controller evidence |
+| --- | --- | --- |
+| **M-8-res** | **CONFIRMED** | Baseline `ADMITTED` and A.1-valid. Then, against the plan's own BASE: `invocation_provenance.method_kind='bogus'` → ADMITTED but `not in enum ['deterministic','model_scored','human_judged']`; `provider_status=None` → ADMITTED but not in enum; `invocation_provenance={}` → ADMITTED but `missing required 'method_kind'`/`'tool'`; `evidence_assertion_refs=[1,2]` → ADMITTED but `expected string, got int`; `start='1' end='5'` → ADMITTED but `expected integer, got str`; **`config_digest=123` raises `TypeError` instead of rejecting or downgrading**. `validate_candidate` never validates its own output against A.1 |
+| **Task-6-block** | **CONFIRMED** | The T7 deviation tests at L953 are preceded only by ```` ```python ```` — no path label, no insertion instruction |
+| **§2-drift** | **CONFIRMED** (both parts) | `DISPOSITIONS` occurs exactly once in the whole plan (L174, in the §2 listing before Task 1 at L319) and in no code block → `AttributeError` at runtime. `control_container_path=` / `fixture_container_path=` appear at **zero** call sites — the digest-binding branch is dead in production |
+| **M-A** | **CONFIRMED** | `.gitignore` is mentioned exactly once (L4958, inside Task 29's test assertion) with **no** create/write instruction anywhere |
+| **M-B** | **CONFIRMED** | No `git add` line anywhere matches `run-manifest`, yet the runner writes `docs/gate3/run-manifest.json` |
+| **M-6-res** | **CONFIRMED** | A persisted measurement declaring `stream_index=7` while the verifier measured stream **0** is still `m3_would_be_claimable=True`, `m3_blocked_by=None`. The measurement's stream is never cross-checked against the attestation's |
+
+## Sharpened M-8 fix
+
+Because `validate_candidate` never validates its own output, the general fix is to validate the
+normalized record against the real A.1 schema **before** returning `ADMITTED` (and to reject/downgrade on
+failure), rather than enumerating constrained fields one at a time — which is how the three named enums
+were closed while the adjacent ones were missed. `config_digest=123` must produce a rejection or
+downgrade, never an uncaught `TypeError`.
+
+## Confirmed package for the next generation
+
+The next authorized generation therefore has a fully reproduced target set:
+
+- **B2** — proven design, proven against the exact defeating attack (above).
+- **M-8-res** — reproduced, with a general fix direction rather than another enumeration.
+- **Task-6-block, §2-drift, M-A, M-B, M-6-res** — each reproduced with a mechanical fix.
+
+No plan byte was modified in producing any of this. `G3_PLAN_EXECUTION_SHA` remains unbound and Gate-3
+maturity remains `M1_CONTRACTED`.
