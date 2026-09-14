@@ -585,3 +585,31 @@ That is the machine-checkable proof the false GREEN is fixed, and it is the last
 
 **Frontier now:** W5b (FR-04) and W8b (FR-06) are the only two active lanes. Both launched from
 `6304541`. The two stalled agents are stopped and are not reusable.
+
+### 10i. Round-19 — FR-04 executed BY THE ROOT after four failed delegations
+
+Four fresh delegations (W5, W5b, W5c, and W8/W8b for FR-06) produced **zero disk output** while every
+other lane in this run produced work normally. For FR-04 the root therefore executed the change
+directly — the bounded fallback permitted when delegation is repeatedly ineffective for a bounded,
+fully-specified task. The root had the solved design (R-06.d) in hand, so no further analysis was needed.
+
+**Result: FR-04 CLOSED.** `src/gate3/mapping.py` rewritten (root-authored) to compute T10 status from
+transform eligibility **and** a measured lattice-consistency residual, per R-06.d's six rules:
+`params={}` on `piecewise`/`frame_list` ⇒ `unverified` even with `residual=999999`; identity/affine with
+`params={}` defaults to identity; `measured == 0 and residual == 0` ⇒ `exact`; otherwise a declared
+bound admitting the measured residual ⇒ `quantized`; else `unverified`;
+`may_support_binding()` = `not reconstruction and computed_exactness in (exact, quantized)`;
+`to_record()` now includes `params`; caller-declared `exactness` is shape-validated but never decides.
+
+**Root-verified:** `test_fr04_mapping_authority` 5 failures → **OK**; the root-reserved
+`tests/gate3/test_mapping.py` (identity + `params={}` + `sample=(0,1)` + `residual=0` ⇒ `exact`)
+**OK** — the R-06.a pairing that makes FR-04 hard holds with **neither test edited**; suite 51F+3E →
+47F+3E; gates scope/blob/properties **PASS**.
+
+**Process lesson (durable):** when a lane fails *twice* on a task whose difficulty is **specification**
+rather than execution, the root must derive the missing specification before dispatching again — a
+third identical dispatch fails identically. Here the missing piece was the definition of the measured
+residual, which only the RED's positive/negative control *pair* reveals (R-06.d).
+
+**FR closure is now 10/15:** FR-01, FR-02, FR-03, FR-04, FR-05, FR-08, FR-09, FR-10, FR-11, FR-13.
+Open: FR-06 (W8b), FR-07 (W12), FR-12 (W9), FR-14 (W10), FR-15 (W13).
