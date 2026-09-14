@@ -880,3 +880,36 @@ reports before handoff. Certifier verdicts are unioned by the root without votin
 | FR-13 | test_fr13_no_overlap_invariant | OK |
 | FR-14 | test_fr14_technical_qc_coverage | OK |
 | FR-15 | test_fr15_full_chain | OK |
+
+## 13. Candidate-B contribution map — ROOT-VERIFIED (Task 18 provenance material)
+
+Verified independently by the root at the frozen SHA `0d53952`, not taken from any lane's report.
+
+### Forbidden namespace — absent (REJECT rows 1–3 upheld)
+`ls src/gate3_challenger_b tests/gate3_challenger_b` → both **absent**. No parallel Candidate-B
+authority path exists on the selected branch.
+
+### DIRECT — 2 of 2 adopted
+| Contribution | Location | Evidence |
+| --- | --- | --- |
+| `persist_run_manifest` atomic persistence primitive | `src/gate3/runmanifest.py:101` | present; its docstring records the DIRECT adoption from B's `src/gate3_challenger_b/runmanifest.py`, with the contract's added digest-recompute coverage |
+| `durable_artifact_paths` staging helper | `src/gate3/runmanifest.py:128` | present; docstring records the DIRECT adoption, and the authoritative runner **consumes** it (`scripts/run-gate3-suite.sh` staging set), which was the contract's explicit condition for it to count as evidence |
+
+`load_bearing_digests` (`runmanifest.py:50`) is A-side work for FR-08's recursive inventory, not a B
+adoption.
+
+### ADAPT — the three fail-closed timing semantics
+`src/gate3/container.py` implements explicit `ctts` composition-offset parsing with fail-closed refusals
+for an unsupported `ctts` version, a zero-length composition run, and a table that does not cover the
+decoded samples; plus the explicit selected **video** `trak` and validated `elst`. These are B's refusal
+*semantics* integrated into A's parser — B's narrow parser was **not** ported as canonical authority.
+
+### TEST_ONLY — informed our RED packets, no code ported as authority
+The M-8 mutation battery (extended with the Cold list/dict cases), the naive-FPS-vs-enumerated-PTS
+discriminator, and the B2 adversarial matrix were used as RED inputs only. Grep confirms **no**
+`bind_receipt_evidence`, **no** `validate_m8_constraints`, and no B module text in `src/gate3` or
+`scripts/`.
+
+### Canonical contract
+`git hash-object docs/architecture/CANONICAL_CONTRACTS.md` → `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`
+(unchanged).
