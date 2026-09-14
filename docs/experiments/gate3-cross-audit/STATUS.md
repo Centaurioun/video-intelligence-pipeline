@@ -3,19 +3,43 @@
 **Planning branch:** `planning/gate3-sandbox-cross-audit-v1`  
 **Common authority base:** `50fa58344c77188cb240b77e49a7c974c6a5b2cc`  
 **Authoritative Gate-3 maturity:** `M1_CONTRACTED`  
-**Current experiment state:** `READY_TO_START_CANDIDATE_BUILD`  
-**Setup verification:** independently checked against GitHub branch/file state on 2026-09-14
+**Current experiment state:** `WAITING_FOR_BUILDER_A_FREEZE`  
+**Latest coordinator verification:** independently checked against GitHub branch/commit state on 2026-09-14
 
 ## Active branches
 
-| Role | Branch | Verified setup SHA | State |
+| Role | Branch | Verified current/frozen SHA | State |
 |---|---|---|---|
-| Planning / coordination | `planning/gate3-sandbox-cross-audit-v1` | pre-refresh orchestration head `99d2cf3af5d05b15bc5ba25cc0ba67bb45ae531b`; this file refresh advances it by one commit | ACTIVE |
-| Builder A | `experiment/gate3-builder-a-reuse-v1` | `b06143f6ee81177cb7a466d1f568a1e0b66900b1` | ROLE_READY |
-| Challenger B | `experiment/gate3-challenger-b-v1` | `8bd703977fe3f0d96b7fd16f0d579eeadca7c2b0` | ROLE_READY |
-| Master Auditor | `audit/gate3-master-auditor-v1` | `4ee57eaa7da6403e3554e41382bd6808b6468628` | ROLE_READY |
-| Cold Code Auditor | `audit/gate3-cold-code-auditor-v1` | `2f983feed2c533ac9d1bb613873485ffb803fc79` | ROLE_READY |
+| Planning / coordination | `planning/gate3-sandbox-cross-audit-v1` | advanced by dashboard updates | ACTIVE |
+| Builder A | `experiment/gate3-builder-a-reuse-v1` | `06b4bf7402fc38b99e4858cd6606e79248e19dcb` | IN_PROGRESS_UNFROZEN |
+| Challenger B | `experiment/gate3-challenger-b-v1` | freeze-record `6d954fd311031939acd3047fb7a456a26bc0cd88`; implementation `5a983d1487a879751b594fb59d53a317614d8092` | FROZEN |
+| Master Auditor | `audit/gate3-master-auditor-v1` | `4ee57eaa7da6403e3554e41382bd6808b6468628` | WAITING_FOR_A_FREEZE |
+| Cold Code Auditor | `audit/gate3-cold-code-auditor-v1` | `2f983feed2c533ac9d1bb613873485ffb803fc79` | WAITING_FOR_CANDIDATE_FREEZES |
 | Historical early sandbox | `experiment/gate3-chatgpt-sandbox-v1` | `5624e1b67cddfbcc86198f15c9e86ef9dae0b4f8` | FROZEN_HISTORY |
+
+## Coordinator verification notes
+
+### Builder A
+
+GitHub confirms Builder A is three commits ahead of the common authority base, but the branch currently contains only:
+
+- `ROLE_ASSIGNMENT.md`;
+- `BUILDER_A_REUSE_MANIFEST.md`;
+- `BUILDER_A_PROGRESS.md`.
+
+No durable `src/gate3`, `tests/gate3`, `schemas/gate3`, verifier/receipt/suite implementation, or `BUILDER_A_FREEZE.md` is present on the branch yet. Builder A reported a substantial tested disposable materialization, but that runtime/materialization report is not a frozen Candidate A until the exact tested candidate bytes are durably committed and named by a freeze record.
+
+### Challenger B
+
+GitHub confirms:
+
+- exact implementation SHA: `5a983d1487a879751b594fb59d53a317614d8092`;
+- exact freeze-record SHA: `6d954fd311031939acd3047fb7a456a26bc0cd88`;
+- the freeze-record SHA is exactly one commit after the implementation SHA;
+- the only delta from implementation SHA to freeze-record SHA is `CHALLENGER_B_FREEZE.md`;
+- Candidate B remains targeted comparative evidence, not a standalone full Gate-3 implementation.
+
+Challenger B must remain frozen and must not write further unless a later explicit owner/coordinator repair generation is authorized.
 
 ## Deliberately deferred branches
 
@@ -41,7 +65,7 @@ These are **not created yet** because their correct base SHA is not knowable unt
 - [x] Cold Code Auditor role contract committed
 - [x] Initial branch topology independently verified
 - [ ] Builder A Candidate A frozen
-- [ ] Challenger B Candidate B frozen
+- [x] Challenger B Candidate B frozen
 - [ ] Master A-only audit frozen
 - [ ] Master B-only audit frozen
 - [ ] Master A-vs-B comparison frozen
@@ -61,13 +85,12 @@ These are **not created yet** because their correct base SHA is not knowable unt
 
 ## Current next actions
 
-1. Start **Builder A** in a branched copy of the context-rich Gate-3 chat using the Builder A kickoff prompt.
-2. Start **Challenger B** in a fresh ChatGPT session using the Challenger B kickoff prompt. It must remain blind to Builder A implementation until its own freeze.
-3. A fresh **Cold Code Auditor** session may be created/bootstrap-verified now, but it must not inspect candidate code until exact candidate freeze SHAs are supplied.
-4. This original chat remains **Master Auditor / coordinator** and does not write Candidate A or B.
-5. Do not begin baseline audits until both relevant candidate freezes exist.
-
-Builder A and Challenger B may execute concurrently because they have isolated branches and are forbidden from reading each other's implementation before freeze.
+1. Resume the **same Builder A conversation**. Do not restart research or re-materialize from scratch if the tested disposable candidate can still be recovered from that session/tool state.
+2. Builder A must publish the exact intended candidate tree to `experiment/gate3-builder-a-reuse-v1`, verify the durable branch contents against the tested materialization, create `BUILDER_A_FREEZE.md`, commit the documentation-only freeze record, and stop writing.
+3. **Do not allow Builder A to inspect Challenger B before Candidate A freeze.** Candidate B is already frozen but remains sealed from Builder A until A freezes.
+4. Challenger B remains stopped.
+5. Master and Cold baseline audits do not begin until Candidate A has an exact frozen implementation SHA.
+6. After Candidate A freeze, the coordinator independently verifies A before issuing the A-only/B-only sealed audit prompts.
 
 ## Stop conditions
 
@@ -84,4 +107,4 @@ Stop and return to the owner if any role attempts to:
 
 ## Evidence rule
 
-No checkbox is marked complete from an agent's narrative alone. Exact branch/SHA/file state must be verified. Runtime GREEN additionally requires fresh local execution evidence tied to the exact frozen candidate SHA.
+No checkbox is marked complete from an agent's narrative alone. Exact branch/SHA/file state must be verified. Runtime GREEN additionally requires fresh execution evidence tied to the exact candidate bytes and environment; disposable evidence is informative but does not substitute for a durable frozen Candidate A SHA.
