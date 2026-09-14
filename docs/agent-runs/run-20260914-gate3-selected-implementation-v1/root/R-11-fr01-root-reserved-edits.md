@@ -91,7 +91,29 @@ If W2's request would require **changing** (rather than supplying input to) an e
 any file above, the root rejects it and re-scopes the repair. No repair in this run may close an FR by
 weakening a legacy assertion, and none of the edits in R-11.b does.
 
-## R-11.e — Non-claims
+## R-11.f — Exhaustive caller audit (root-completed, establishes R-11.b is COMPLETE)
+
+The root grepped the whole tree for every `refine(`, `is_binding_eligible` and
+`may_consume_for_binding` reference and classified each caller. Result: **R-11.b's five edits are
+complete; no additional caller needs an edit.**
+
+| Caller | Verdict |
+| --- | --- |
+| `tests/gate3/test_refinement.py:9` | **needs the R-11.b item 1 edit** (hand-built table, caller digest, no bytes) |
+| `tests/gate3/test_verify.py:11`, `test_receipt.py:14`, `test_m3_end_to_end.py:14`, `scripts/make-gate3-receipt.py:19` | **need the R-11.b items 2–5 edit** (`container_path=<measured path>`) |
+| `tests/gate3/test_fr10_appendix_a_conformance.py`, `tests/gate3/test_schemas.py` | already fixed by **R-12** (real named bytes + `container_path`) |
+| `tests/gate3/test_fr01_source_authority.py` (6 calls) | the FR-01 RED itself — deliberately exercises forged/absent bytes |
+| `tests/gate3/test_fr02_presentation_ordinal.py` (`_refine` helper) | already passes `container_path=str(path)` |
+| `tests/gate3/test_fr03_tail_state.py:173`, `:378` | already pass `container_path=path` |
+| `tests/gate3/test_fr03_tail_state.py:357` | **intentionally omits it** — it is the `test_absent_tail_measurement_evidence_is_refused` control asserting `blocked == "TAIL_REQUIRES_MEASURED_CONTAINER"`. Correct as written; must keep failing closed. |
+| `tests/gate3/test_fr06_verifier_attestation.py`, `test_fr07_receipt_claimability.py`, `test_fr09_resource_recovery.py`, `test_fr14_technical_qc_coverage.py`, `test_fr15_full_chain.py` | already reference `container_path` (authored byte-bound-aware) |
+| `src/gate3/plan.py:42` (`is_binding_eligible`) | W4's FR-11 consumption — already integrated and green |
+| `src/gate3/evidence.py:18` (`may_consume_for_binding`) | W2's byte-binding change must keep `tests/gate3/test_evidence.py:5` green (R-11.a) |
+
+This closes the completeness question: the only pre-existing callers FR-01 breaks are the five the
+root already pre-approved.
+
+## R-11.g — Non-claims
 
 These edits are compatibility plumbing for a behaviour change the authority already mandates. They
 close no FR by themselves; FR-01 remains open until the RED module is green and the root has re-run
