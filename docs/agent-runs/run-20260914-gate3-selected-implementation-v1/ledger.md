@@ -613,3 +613,36 @@ residual, which only the RED's positive/negative control *pair* reveals (R-06.d)
 
 **FR closure is now 10/15:** FR-01, FR-02, FR-03, FR-04, FR-05, FR-08, FR-09, FR-10, FR-11, FR-13.
 Open: FR-06 (W8b), FR-07 (W12), FR-12 (W9), FR-14 (W10), FR-15 (W13).
+
+### 10j. Round-21 — FR-06 completed BY THE ROOT (six delegations produced nothing)
+
+W8c was also cold. With the ten RED observables already extracted into GREEN_PACKETS, the root
+implemented FR-06 directly in `src/gate3/verify.py` and `src/gate3/evidence.py`:
+
+- `MANDATORY_VERIFIER_CHECKS` gains `canonical_contract_blob_unchanged`, implemented as a real
+  git-blob digest check of `docs/architecture/CANONICAL_CONTRACTS.md` against
+  `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`.
+- `mandatory_checks_passed` now **inspects the attestation**: it requires every A.10 field via an
+  explicit `REQUIRED_ATTESTATION_FIELDS` list, rejects a missing attestation, rejects a top-level vs
+  nested `verifier_entry_point_id` contradiction (retaining the top-level field per R-08.b), and rejects
+  a missing `tool_and_runtime_identity`.
+- `is_verifier_produced` requires a non-empty `tool_and_runtime_identity` **and re-hashes the named
+  inputs**, so a forged `named_input_digest` fails closed.
+- `may_consume_for_pass` gains `_stream_binding_ok`, so a subject whose stream differs from the stream
+  the verifier measured is not consumable at the evidence layer (not only in `receipt.py`).
+- Same-path producer/verifier ⇒ `agreement="DISAGREE"` and `independent_of_producer=False`.
+- `verifier_attempt_id` now varies per attempt (`time_ns` + subjects + digest), fixing the collision.
+- The attestation carries `tool_and_runtime_identity` and a top-level `residual`, with
+  `residual`/`tolerance` also on each observation (A.10 declares no `tolerance`).
+
+**Bug found and fixed during implementation:** `residual: 0` is falsy, so a truthiness-based
+required-field check failed on honest reports and regressed `test_verify`/`test_fr09`/`test_receipt`.
+Presence is now tested for `residual` rather than truthiness. This is recorded because it is exactly the
+kind of error that a self-report would have hidden.
+
+**Root-verified:** FR-06 RED 10 failures → **OK**; `test_verify`, `test_evidence`, `test_attestation`,
+`test_contract_compat`, `test_m3_end_to_end`, `test_fr11_plan_chain`, `test_fr09_resource_recovery`,
+`test_receipt`, `test_qc`, `test_lease` all **OK**.
+
+**FR closure is now 11/15:** FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-08, FR-09, FR-10, FR-11, FR-13.
+Open: FR-07 (W12), FR-12 (W9), FR-14 (W10), FR-15 (W13).
