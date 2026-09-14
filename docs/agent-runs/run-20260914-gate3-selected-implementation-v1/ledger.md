@@ -59,11 +59,44 @@ Portable execution-package files copied from controller authority `9c444ae4` ont
 
 ## 4. Baseline (pre-repair)
 
-_Pending — recorded in section 5._
+Baseline was taken on the bootstrap commit `4db2790cc3a35c3da30adaedd92fe2964b510b6a`
+(selected base `b8af3378` + bootstrap docs only; **no** production/test/schema file differs
+from `b8af3378` at this commit).
+
+Environment / tool identity:
+
+- `python3` → `Python 3.14.7 (main, Aug  5 2026, 10:29:49) [Clang 21.0.0 (clang-2100.1.1.101)]`
+- platform → `Darwin Yusuf-MacBook-Pro.local 25.6.0 Darwin Kernel Version 25.6.0 ... arm64`
+- worktree → `/Users/yusuf/Repos/video-intelligence-pipeline-lanes/gate3-selected-v1/selected`
+- suite artifacts → `/tmp/gate3-baseline-unittest.log`, `/tmp/gate3-baseline-runner.log`
 
 ## 5. Baseline results
 
-_Pending._
+| # | Command (as run) | Exit | Observed result |
+| --- | --- | --- | --- |
+| B1 | `python3 -m unittest discover -s tests/gate3 -p 'test_*.py' -v` | **1** | 38 loader errors, all `ModuleNotFoundError: No module named 'gate3'`. **Invocation artifact, not a code defect**: this worktree has no `src/` on `sys.path`. The repository's own runner sets `PYTHONPATH=src`, and the plan's documented command is only valid with that environment. |
+| B2 | `PYTHONPATH=src python3 -m unittest discover -s tests/gate3 -p 'test_*.py'` | **0** | `Ran 79 tests ... OK` |
+| B3 | `bash scripts/run-gate3-suite.sh` | **0** | `modules_executed: 38`, `modules_expected: 38`, `failures: []`, wall clock ≈1.40 s, peak disk ≈0.029 MiB, max heavy children 1 (ceiling 1). |
+
+**Inherited-failure disclosure:** no inherited Candidate-A assertion failure was observed.
+The only baseline non-zero exit (B1) is an environment/path invocation artifact reproduced
+identically by the repository's own runner (`B3` green). It is recorded here deliberately and
+is **not** treated as a repair regression. Every repair lane runs the suite with `PYTHONPATH=src`.
+
+Side effects of `B3`: the runner writes `docs/gate3/evidence/` and `docs/gate3/run-manifest.json`
+inside the worktree. These are untracked suite outputs; they are **not** committed by the root and
+are not source. (`.gitignore` covers `.gate3-artifacts/` but not `docs/gate3/`; the root keeps
+`docs/gate3/` untracked deliberately.)
+
+## 5b. Authorized non-repository authority snapshots
+
+`docs/agent-runs/run-20260914-gate3-selected-implementation-v1/reference/` holds byte-exact
+read-only snapshots of tree-external governing authority (final reconciliation at `79b8b526`,
+DeepSeek Harness amendment + controller profile + resource policy at `origin/main`) so children and
+any replacement root can read them without network or SHA reconstruction. Per the README in that
+directory these are **non-authoritative copies**; the source ref/SHA wins on any disagreement.
+This is run evidence under the authorization's explicit `docs/agent-runs/<run_id>/**` grant and
+does not create a second canonical authority path.
 
 ## 6. FR status board
 
