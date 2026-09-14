@@ -1173,3 +1173,75 @@ use (`_run_all_probes`, `_final_descendant_observation`, `_assemble_and_persist_
 `STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_4_AWAITING_OWNER_APPROVAL`. Stage B remains
 `NEEDS_WORK`, `C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity
 `M3_SYNTHETIC_READY`, no Gate promotion.
+
+
+## v3 IMPLEMENTATION PLAN - REVISION 4 REVIEWED NEEDS_SURGICAL_CORRECTION; REVISION 5 WRITTEN
+
+Plan revision 4 (blob `ea4b660b5ff2d5adbfd5937d4c856393bfe1227f`) was reviewed and returned
+**NEEDS_SURGICAL_CORRECTION**: the consolidation was accepted and preserved, but eight
+implementation-level inconsistencies remained inside the canonical task bodies. Revision 5 corrects
+all eight in the same single canonical file. Planning-only: no implementation, no source/schema/Swift
+change, no build or re-sign, no target-safety generation, no signed-app execution, no network probe,
+no hostname/resolver attempt, no model or dependency acquisition, and no implementation skill
+invoked. Revisions 1-4 remain preserved in Git history.
+
+**R5-1 - census producer made internally real.** `_final_descendant_observation(execution)` read
+`execution.descendant_pids`, which does not exist on `DedicatedProbeExecution`, and called
+`_digest_json(descendant_pids)` with an undefined name. Replaced by `_observe_final_descendants(
+worker_pid)`, owned by the **Python worker** and never derived from `DedicatedProbeExecution`, which
+remains evidence for the dedicated probe child and C4 only. It returns a closed primitive object
+(`observation_schema`, `observation_state`, `census_method`, `worker_pid`, `descendant_pids`,
+`error_primitive`, `observed_after_all_spawns`, `observation_digest`) via an explicit libproc
+`proc_listchildpids` recursion helper.
+
+**R5-2 - empty census can never mean "observation failed".** Any libproc failure or truncation now
+yields `observation_state = NOT_OBSERVED`, `descendant_pids = None` and a retained
+`error_primitive`; `OBSERVED` with an empty list is admissible only when the call completed and
+genuinely observed zero descendants. The runner may derive an empty orphan list only from an
+admissible OBSERVED census plus successful post-cleanup liveness checks. Four RED cases distinguish
+successful-zero, unavailable, non-empty, and still-alive-after-cleanup; the unavailable case can
+never become lifecycle SATISFIED.
+
+**R5-3 - the final observation is genuinely final.** The worker control flow was reordered so that in
+`STAGE_A_AND_STAGE_B` the Stage-A run, ffprobe and every other governed child-spawn opportunity
+complete **before** `_observe_final_descendants`, with no child-spawning operation afterwards; the
+network-only path takes it after all probe work. A `spawn_log` test seam records ordered spawn and
+census events, and RED asserts `max(child-spawn sequence) < final-census sequence` in both modes,
+plus a `CENSUS_NOT_FINAL` runtime assertion.
+
+**R5-4 - structural invalidity is not a certification verdict.** Structural failures now return
+`status = INVALID_RECEIPT` with `verdict is None`, `promoting is False` and a stable structural code,
+exiting 20 through the v3 dispatcher, instead of being reported as `NEEDS_WORK`. RED covers schema
+failure, a missing worker required field, and a source-identity binding failure.
+
+**R5-5 - lazy banded evaluation.** The eager `_predicate_table(...)` construction was replaced by
+lazy per-band dictionaries: the independent terminal sweep, then structural predicates
+(sequentially, first failure returns INVALID_RECEIPT and stops), then C4, then lifecycle, then the
+scientific predicates in the exact governed order, and only then PASS. A predicate-spy RED proves a
+malformed structural envelope never invokes a later scientific predicate.
+
+**R5-6 - terminal sweep covers the whole security surface.** Connection success and positive bytes
+are now checked on **all five** network rows (previously `remote_tcp` only), alongside filesystem
+deny success, any prohibited action declared true, an OBSERVED contradiction of a declared
+prohibition, and a surviving child after cleanup. The contradiction logic was factored into a pure
+verifier helper, `prohibited_contradiction(receipt)`, shared with the prohibited-actions predicate,
+which performs no network activity and no protected-media read. Ten terminal REDs assert each code
+surfaces despite a simultaneous structural defect.
+
+**R5-7 - Task 20 evidence ordering corrected.** Target-safety generation and derivation previously
+followed the evidence-package commit, which made the package's own bindings impossible. The task now
+follows the dependency-safe sequence A-P: tests GREEN, substantive commit, freeze the candidate SHA,
+rebuild/re-sign, app digest, source identity, create and hash the exact run-config bytes, generate the
+v3 artifact offline from those exact bytes, derive and require VALIDATED, re-verify the run-config
+bytes are unchanged, write the complete package, and commit it **once** as
+`PRELIVE_EVIDENCE_PACKAGE_SHA` with direct-parent and path-limited-diff guards.
+
+**R5-8 - distinct closeout identity.** The pre-live record committed in the package is never
+rewritten; the post-certification record is a different file,
+`docs/gate0/macos-stage-b-c2-v3-closeout.md`, committed as `DOCUMENTATION_CLOSEOUT_SHA`, which is
+never the substantive candidate, the evidence-package identity, or the pre-live certified candidate.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_5_AWAITING_OWNER_APPROVAL`. Stage B remains
+`NEEDS_WORK`, `C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity
+`M3_SYNTHETIC_READY`, and real App-Sandbox lifecycle/census feasibility remains `NOT_OBSERVED`.

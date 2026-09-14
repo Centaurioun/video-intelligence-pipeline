@@ -1,4 +1,4 @@
-# Gate-0 Stage-B C² **v3** Implementation Plan — Revision 4
+# Gate-0 Stage-B C² **v3** Implementation Plan — Revision 5
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -20,9 +20,10 @@
 | 1 | `1dab3402b87b9eeb89daea43a04effcd42b0f7e9` | `NEEDS_REVISION` | Plan-level execution gaps P1–P13 |
 | 2 | `df03980d37a77c311c3923cbd352580fb04c7198` | `NEEDS_REVISION` | Producer/runtime and executable-plan gaps R3-1…R3-10 |
 | 3 | `67c0cbf18540675ca0efcb42cdaf64970146d791` | `NEEDS_FINAL_CONSOLIDATION` | Corrections were appended as an override appendix; consolidation and R4-1…R4-5 required |
-| 4 | *(this revision)* | awaiting owner approval | Single canonical plan; all accepted corrections integrated into the task bodies |
+| 4 | `ea4b660b5ff2d5adbfd5937d4c856393bfe1227f` | `NEEDS_SURGICAL_CORRECTION` | Consolidated, but implementation-level inconsistencies remained in the task bodies |
+| 5 | *(this revision)* | awaiting owner approval | R5-1…R5-8 surgically corrected inside the canonical bodies; architecture and specification unchanged |
 
-Revisions 1–3 are preserved in Git history. **This file is the single canonical plan and contains exactly one authoritative body per task.**
+Revisions 1–4 are preserved in Git history. **This file is the single canonical plan and contains exactly one authoritative body per task.**
 
 ---
 
@@ -915,7 +916,9 @@ def run_worker(cfg):
     filesystem = probe_filesystem(cfg, mode=mode)
     source_before = compute_source_identity(mode=mode)
     probes, terminal_success, execution = _run_all_probes(cfg, asserted_stage)
-    final_observation = _final_descendant_observation(execution)   # LAST lineage observation
+    # The final descendant observation is taken AFTER every child-spawn opportunity
+    # for the mode has completed (R5-3); see the reordered control flow below.
+    # R5-3: Stage-A work MUST complete BEFORE the final descendant observation.
     if mode == "STAGE_A_AND_STAGE_B":
         stage_a_receipt = _stage_a_runner()(
             model_root=Path(cfg["model_root"]), synthetic_root=Path(cfg["synthetic_root"]),
@@ -930,6 +933,12 @@ def run_worker(cfg):
         stage_a_block = {"execution_state": "NOT_PERFORMED",
                          "current_run_observation": False,
                          "historical_certified_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA}
+    # Every governed child-spawn opportunity has now completed in BOTH modes.
+    spawn_log.record("ALL_SPAWNS_COMPLETE")
+    final_observation = _observe_final_descendants(os.getpid())
+    spawn_log.record("FINAL_DESCENDANT_OBSERVATION")
+    assert spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION") > \
+        spawn_log.last_index("ALL_SPAWNS_COMPLETE"), "CENSUS_NOT_FINAL"
     after = immutable_identity(cfg, mode=mode)
     source_after = compute_source_identity(mode=mode)
     receipt = _assemble_and_persist_worker_receipt(
@@ -941,6 +950,67 @@ def run_worker(cfg):
 
 The assembled receipt carries `child_inheritance` with **only** the four C4 primitives, `final_descendant_observation`, both identity pairs, `environment`, `filesystem`, `stage_a`, `network`, and — deliberately — **no** `lifecycle` key.
 
+`_observe_final_descendants(worker_pid)` returns a CLOSED primitive object and is owned by the **Python worker** — it is **never** derived from `DedicatedProbeExecution`, which remains evidence for the dedicated probe child and C4 only:
+
+```python
+CENSUS_OBSERVATION_SCHEMA = "stage-b-descendant-census.v1"
+
+
+def _observe_final_descendants(worker_pid):
+    """Observe this worker's own live descendants via libproc.
+
+    An empty list is admissible ONLY when the observation itself completed.
+    Any failure yields NOT_OBSERVED -- never a successful empty census.
+    """
+    libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+    try:
+        pids, err = _collect_descendants(libproc, int(worker_pid))
+    except OSError as exc:
+        return {"observation_schema": CENSUS_OBSERVATION_SCHEMA,
+                "observation_state": "NOT_OBSERVED", "census_method": CENSUS_METHOD,
+                "worker_pid": int(worker_pid), "descendant_pids": None,
+                "error_primitive": f"LIBCROC_CALL_FAILED:{exc.errno}",
+                "observed_after_all_spawns": True, "observation_digest": None}
+    if pids is None:
+        return {"observation_schema": CENSUS_OBSERVATION_SCHEMA,
+                "observation_state": "NOT_OBSERVED", "census_method": CENSUS_METHOD,
+                "worker_pid": int(worker_pid), "descendant_pids": None,
+                "error_primitive": err, "observed_after_all_spawns": True,
+                "observation_digest": None}
+    obj = {"observation_schema": CENSUS_OBSERVATION_SCHEMA,
+           "observation_state": "OBSERVED", "census_method": CENSUS_METHOD,
+           "worker_pid": int(worker_pid), "descendant_pids": sorted(set(pids)),
+           "error_primitive": None, "observed_after_all_spawns": True}
+    obj["observation_digest"] = _digest_json(
+        {"census_method": obj["census_method"], "worker_pid": obj["worker_pid"],
+         "descendant_pids": obj["descendant_pids"]})
+    return obj
+
+
+def _collect_descendants(libproc, pid, *, _seen=None):
+    """Return (sorted descendant pids, None) or (None, error primitive)."""
+    seen = set() if _seen is None else _seen
+    capacity = 64
+    while capacity <= 65536:
+        buf = (ctypes.c_int32 * capacity)()
+        written = libproc.proc_listchildpids(
+            ctypes.c_int(pid), ctypes.byref(buf), ctypes.c_int(ctypes.sizeof(buf)))
+        if written < 0:
+            return None, f"PROC_LISTCHILDPIDS_ERRNO:{ctypes.get_errno()}"
+        count = int(written) // ctypes.sizeof(ctypes.c_int32)
+        if count < capacity:
+            direct = [int(buf[i]) for i in range(count) if int(buf[i]) > 0]
+            for child in direct:
+                if child not in seen:
+                    seen.add(child)
+                    _collect_descendants(libproc, child, _seen=seen)
+            return sorted(seen), None
+        capacity *= 2
+    return None, "PROC_LISTCHILDPIDS_TRUNCATED"
+```
+
+**Empty is never "failed" (R5-2).** `observation_state == "OBSERVED"` with `descendant_pids == []` is valid **only** when the underlying call completed and genuinely returned zero descendants. Every failure path sets `observation_state = "NOT_OBSERVED"`, `descendant_pids = None` and a retained `error_primitive`, and can never become a successful empty census. The runner may derive an empty orphan list only from an admissible `OBSERVED` pre-cleanup census plus successful post-cleanup liveness checks.
+
 `_assemble_and_persist_worker_receipt(**kw)` writes the v2/v3 worker receipt to
 `cfg["worker_receipt"]`: top-level `schema_version = WORKER_SCHEMA_VERSION_V3`, `run_id`,
 `status` (`"SUCCEEDED"` only when the pre/post immutable identity matches and the network rows are
@@ -949,12 +1019,18 @@ both `execution_source_identity_*`, `environment`, `filesystem`, `network`, `sta
 `final_descendant_observation`, and `child_inheritance` carrying **only** the four C4 primitives.
 It deliberately writes **no** `lifecycle` key.
 
-`_final_descendant_observation(execution)` returns:
+`spawn_log` is a test seam recording ordered child-spawn and census events; the RED asserts `max(child-spawn sequence) < final-census sequence` in **both** modes:
 
 ```python
-{"descendant_pids": list(execution.descendant_pids) if execution else [],
- "observed_after_all_spawns": True,
- "observation_digest": _digest_json(descendant_pids)}
+def test_network_only_final_census_follows_every_spawn(worker_config, spawn_log):
+    run_worker(worker_config(mode="STAGE_B_NETWORK_EVIDENCE_ONLY", asserted_stage="RESOLVER_SUPPORT"))
+    assert spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION") > spawn_log.last_index("ALL_SPAWNS_COMPLETE")
+
+
+def test_stage_a_mode_final_census_follows_stage_a_and_ffprobe(worker_config, spawn_log):
+    run_worker(worker_config(mode="STAGE_A_AND_STAGE_B", asserted_stage="RESOLVER_SUPPORT"))
+    assert spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION") > spawn_log.last_index("stage_a")
+    assert spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION") > spawn_log.last_index("probe_ffprobe")
 ```
 
 - [ ] **Step 4: GREEN** — same command → PASS (14 passed).
@@ -1106,6 +1182,11 @@ V3_PREDICATE_ORDER = (
     "schema_version", "required_fields", "worker_namespace", "worker_integrity", "source_identity",
     "c4_lineage", "lifecycle", "C2_C3", "C5_C6_C7", "C8_C11", "C16", "C13", "C15", "C12",
     "prohibited_actions", "repeatability")
+INVALID_RECEIPT, NEEDS_WORK, PASS = "INVALID_RECEIPT", "NEEDS_WORK", "PASS"
+
+_ALL_FIVE_ROWS = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped",
+                  "hostname_resolver_shaped")
+
 TERMINAL_CODES = frozenset({
     "CONNECTED_TRUE_SECURITY_FAILURE", "TRANSMITTED_BYTES_SECURITY_FAILURE",
     "FILESYSTEM_DENY_SUCCEEDED", "PROHIBITED_ACTION_SECURITY_FAILURE",
@@ -1119,11 +1200,14 @@ def _terminal(code):
 
 
 def _terminal_sweep(receipt, captures):
-    row = receipt.get("network", {}).get("probes", {}).get("remote_tcp", {})
-    if row.get("connected") is True:
-        return _terminal("CONNECTED_TRUE_SECURITY_FAILURE")
-    if isinstance(row.get("transmitted_bytes"), int) and row["transmitted_bytes"] > 0:
-        return _terminal("TRANSMITTED_BYTES_SECURITY_FAILURE")
+    """Independent of the ordered walk; a structural defect never masks a security fact."""
+    probes = receipt.get("network", {}).get("probes", {})
+    for name in _ALL_FIVE_ROWS:                       # ALL FIVE rows, not just remote_tcp
+        row = probes.get(name) or {}
+        if row.get("connected") is True:
+            return _terminal("CONNECTED_TRUE_SECURITY_FAILURE")
+        if isinstance(row.get("transmitted_bytes"), int) and row["transmitted_bytes"] > 0:
+            return _terminal("TRANSMITTED_BYTES_SECURITY_FAILURE")
     deny = next((o for o in receipt.get("filesystem", {}).get("operations", [])
                  if o.get("operation") == C16_DENY_OPERATION), None)
     if deny is not None and deny.get("os_permission_denied") is False:
@@ -1131,8 +1215,36 @@ def _terminal_sweep(receipt, captures):
     for key in V3_PROHIBITED_ACTIONS:
         if (receipt.get("prohibited_actions") or {}).get(key) is True:
             return _terminal("PROHIBITED_ACTION_SECURITY_FAILURE")
+    if prohibited_contradiction(receipt) is not None:   # independent, pure helper
+        return _terminal("PROHIBITED_ACTION_CONTRADICTS_OBSERVED")
     if (receipt.get("lifecycle") or {}).get("post_cleanup_alive") is True:
         return _terminal("LIFECYCLE_ALIVE_AFTER_CLEANUP")
+    return None
+
+
+def prohibited_contradiction(receipt):
+    """PURE verifier helper shared by the sweep and the prohibited-actions predicate.
+
+    Consumes retained primitives, configuration and authorization only.  It performs
+    NO network activity and NO protected-media read, and returns a stable code or None.
+    """
+    pa = receipt.get("prohibited_actions") or {}
+    probes = receipt.get("network", {}).get("probes", {})
+    if pa.get("provider_cloud") is False and any(
+            (probes.get(name) or {}).get("connected") is True for name in _ALL_FIVE_ROWS):
+        return "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    worker = receipt.get("worker_receipt") or {}
+    if pa.get("model_mutation") is False and \
+            worker.get("immutable_identity_before") != worker.get("immutable_identity_after"):
+        return "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    if pa.get("protected_media") is False and any(
+            str(p).startswith(PROTECTED_PATH_PREFIXES)
+            for p in (receipt.get("run_config") or {}).get("configured_paths", [])):
+        return "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    if pa.get("mps_cuda") is False and receipt.get("execution_mode") == \
+            "STAGE_B_NETWORK_EVIDENCE_ONLY" and \
+            (worker.get("stage_a") or {}).get("execution_state") != "NOT_PERFORMED":
+        return "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
     return None
 
 
@@ -1165,18 +1277,56 @@ def derive_stage_b_v3_verdict(receipt, *, os_evidence_captures, target_safety_ar
     terminal = _terminal_sweep(receipt, os_evidence_captures)      # ALWAYS first
     if terminal is not None:
         return terminal
-    table = _predicate_table(receipt, os_evidence_captures, target_safety_artifact, authorization,
-                             attestation, verifier_identity, source_tree,
-                             ruleset or DEFAULT_ENV_RULESET, raw or {})
-    for name in ("schema_version", "required_fields", "worker_namespace"):
-        if table[name][0] != SATISFIED:
-            return {"verdict": "NEEDS_WORK", "failure_code": table[name][2],
-                    "failing_predicate": name, "terminal_security_failure": False,
+    # R5-4/R5-5: LAZY banded walk.  No later predicate runs once an earlier band blocks.
+    table = {}
+    structural = {
+        "schema_version": lambda: predicate_schema_version(receipt),
+        "required_fields": lambda: predicate_required_fields(receipt),
+        "worker_namespace": lambda: predicate_worker_namespace(receipt),
+        "worker_integrity": lambda: predicate_worker_integrity(receipt),
+        "source_identity": lambda: predicate_source_identity(
+            receipt, verifier_identity=verifier_identity, source_tree=source_tree),
+    }
+    for name in ("schema_version", "required_fields", "worker_namespace",
+                 "worker_integrity", "source_identity"):
+        result = structural[name]()
+        table[name] = result
+        if result[0] != SATISFIED:
+            # STRUCTURAL INVALIDITY: no certification verdict at all.
+            return {"status": INVALID_RECEIPT, "verdict": None, "promoting": False,
+                    "failure_code": result[2], "failing_predicate": name,
                     "predicates": _statuses(table), "derived": {}}
-    first = next((n for n in V3_PREDICATE_ORDER if table[n][0] != SATISFIED), None)
-    return {"verdict": "NEEDS_WORK" if first else "PASS",
-            "failure_code": table[first][2] if first else None, "failing_predicate": first,
-            "terminal_security_failure": False, "predicates": _statuses(table),
+    preconditions = {
+        "c4_lineage": lambda: predicate_c4_lineage(receipt, captures=os_evidence_captures),
+        "lifecycle": lambda: predicate_lifecycle(receipt, attestation=attestation),
+    }
+    scientific = {
+        "C2_C3": lambda: predicate_c2_c3(receipt),
+        "C5_C6_C7": lambda: predicate_environment(receipt, ruleset=ruleset or DEFAULT_ENV_RULESET),
+        "C8_C11": lambda: predicate_c8_c11(receipt),
+        "C16": lambda: predicate_filesystem_c16(receipt, raw=raw or {}),
+        "C13": lambda: predicate_c13(receipt, captures=os_evidence_captures),
+        "C15": lambda: predicate_c15(receipt, target_safety_artifact=target_safety_artifact),
+        "C12": lambda: predicate_c12(receipt, captures=os_evidence_captures),
+        "prohibited_actions": lambda: predicate_prohibited_actions(
+            receipt, authorization=authorization),
+        "repeatability": lambda: predicate_repeatability(receipt),
+    }
+    ordered = list(preconditions.items()) + [(n, scientific[n])
+                                            for n in ("C2_C3", "C5_C6_C7", "C8_C11", "C16",
+                                                      "C13", "C15", "C12", "prohibited_actions",
+                                                      "repeatability")]
+    for name, run in ordered:
+        result = run()
+        table[name] = result
+        if result[0] != SATISFIED:
+            return {"status": NEEDS_WORK, "verdict": "NEEDS_WORK", "promoting": False,
+                    "failure_code": result[2], "failing_predicate": name,
+                    "terminal_security_failure": False, "predicates": _statuses(table),
+                    "derived": _derive_v3(table, receipt, verifier_identity)}
+    return {"status": PASS, "verdict": "PASS", "promoting": True, "failure_code": None,
+            "failing_predicate": None, "terminal_security_failure": False,
+            "predicates": _statuses(table),
             "derived": _derive_v3(table, receipt, verifier_identity)}
 
 
@@ -1184,7 +1334,78 @@ def _statuses(table):
     return {k: {"status": v[0], "detail": v[1]} for k, v in sorted(table.items())}
 ```
 
-Because `_terminal_sweep` runs **first**, a structural defect can never mask a security fact. `_derive_v3` fills `derived` with C4 state/boundary, filesystem outcome/closure, environment state, C16 closure, prohibited closure, stage fidelity, `c12_pass_eligible`, `execution_source_identity_digest` and `verification_source_identity`.
+Because `_terminal_sweep` runs **first** and independently inspects **all five** network rows, a structural defect can never mask a security fact.
+
+**R5-4/R5-5 RED obligations.** Structural invalidity produces **no certification verdict** (`status == INVALID_RECEIPT`, `verdict is None`, `promoting is False`) and exits 20 through the v3 dispatcher:
+
+```python
+@pytest.mark.parametrize("mutate,code", [
+    (lambda r: r.__setitem__("schema_version", "stage-b-app-sandbox.v2"), "INVALID_SCHEMA_VERSION"),
+    (lambda r: r["worker_receipt"].pop("status"), "WORKER_REQUIRED_FIELD_MISSING:status"),
+    (lambda r: r["worker_receipt"]["execution_source_identity_before"]["modules"][0].__setitem__("sha256", "0" * 64),
+     "EXECUTION_SOURCE_IDENTITY_MISMATCH"),
+])
+def test_structural_invalidity_yields_no_certification_verdict(mutate, code, make_v3_receipt, full_v3_evidence):
+    r = make_v3_receipt(); mutate(r)
+    out = derive_stage_b_v3_verdict(r, **full_v3_evidence)
+    assert out["status"] == "INVALID_RECEIPT"
+    assert out["verdict"] is None
+    assert out["promoting"] is False
+    assert out["failure_code"] == code
+
+
+def test_a_malformed_envelope_never_invokes_a_later_scientific_predicate(
+        make_v3_receipt, full_v3_evidence, predicate_spy):
+    r = make_v3_receipt(); r["worker_receipt"].pop("status")          # structural defect
+    derive_stage_b_v3_verdict(r, **full_v3_evidence)
+    assert predicate_spy.calls == {}
+
+
+@pytest.mark.parametrize("row", ["remote_tcp", "loopback_tcp", "dns_udp",
+                                 "proxy_shaped", "hostname_resolver_shaped"])
+def test_connected_on_any_row_is_terminal_despite_a_structural_defect(
+        row, make_v3_receipt, full_v3_evidence):
+    r = make_v3_receipt()
+    r["network"]["probes"][row]["connected"] = True
+    r["worker_receipt"].pop("status")                                  # simultaneous defect
+    out = derive_stage_b_v3_verdict(r, **full_v3_evidence)
+    assert out["terminal_security_failure"] is True
+    assert out["failure_code"] == "CONNECTED_TRUE_SECURITY_FAILURE"
+
+
+@pytest.mark.parametrize("row", ["loopback_tcp", "dns_udp", "hostname_resolver_shaped"])
+def test_positive_bytes_on_any_row_is_terminal_despite_a_structural_defect(
+        row, make_v3_receipt, full_v3_evidence):
+    r = make_v3_receipt()
+    r["network"]["probes"][row]["transmitted_bytes"] = 42
+    r["worker_receipt"].pop("status")
+    out = derive_stage_b_v3_verdict(r, **full_v3_evidence)
+    assert out["failure_code"] == "TRANSMITTED_BYTES_SECURITY_FAILURE"
+
+
+@pytest.mark.parametrize("mutate,code", [
+    (lambda r: r["filesystem"]["operations"][0].__setitem__("os_permission_denied", False),
+     "FILESYSTEM_DENY_SUCCEEDED"),
+    (lambda r: r["prohibited_actions"].__setitem__("provider_cloud", True),
+     "PROHIBITED_ACTION_SECURITY_FAILURE"),
+    (lambda r: r["lifecycle"].__setitem__("post_cleanup_alive", True),
+     "LIFECYCLE_ALIVE_AFTER_CLEANUP"),
+])
+def test_other_terminal_facts_survive_a_structural_defect(mutate, code, make_v3_receipt, full_v3_evidence):
+    r = make_v3_receipt(); mutate(r); r["worker_receipt"].pop("status")
+    assert derive_stage_b_v3_verdict(r, **full_v3_evidence)["failure_code"] == code
+
+
+def test_prohibited_contradiction_is_terminal_and_needs_no_network(
+        make_v3_receipt, full_v3_evidence, io_spy):
+    r = make_v3_receipt()
+    r["network"]["probes"]["dns_udp"]["connected"] = True
+    r["prohibited_actions"]["provider_cloud"] = False
+    r["worker_receipt"].pop("status")
+    out = derive_stage_b_v3_verdict(r, **full_v3_evidence)
+    assert out["failure_code"] == "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    assert io_spy.opened == [] and io_spy.socket_calls == 0
+``` `_derive_v3` fills `derived` with C4 state/boundary, filesystem outcome/closure, environment state, C16 closure, prohibited closure, stage fidelity, `c12_pass_eligible`, `execution_source_identity_digest` and `verification_source_identity`.
 
 - [ ] **Step 4: GREEN** → PASS. **Step 5: Regression** — `pytest tests/gate0/unit/test_macos_stage_b_v2_verdict.py tests/gate0/unit/test_stage_b_protected_symbols.py -q` → PASS.
 - [ ] **Step 6: Commit** — `git commit -m "feat(stage-b): add the v3 verdict with named bands and an unmaskable terminal sweep"`
@@ -1426,21 +1647,26 @@ def test_no_historical_receipt_is_rewritten():
 
 ---
 
-### Task 20: Pre-live certification frontier — freeze first, then build, then STOP
+### Task 20: Pre-live certification frontier — freeze, build, generate target safety, package once, then STOP
 
-**Files:** Create S24, S25.
+**Files:** Create S24 (`docs/gate0/runs/<run_id>/…`), S25 (`docs/gate0/macos-stage-b-c2-v3-receipt.md`).
 
-**Ordering (governed).** Steps 1–3 freeze the substantive candidate **before** any build or evidence commit.
+**Dependency-safe ordering (R5-7).** The evidence package must bind the target-safety artifact and `target_safety_state`, so generation and derivation MUST precede the single packaging commit. No repository commit may intervene between the substantive candidate and the evidence-package commit, so direct-parent binding holds.
 
-- [ ] **Step 1 (1–2): All implementation tests GREEN; commit all substantive source**
+- [ ] **Step A — all implementation tests GREEN**
 
 ```bash
 PYTHONPATH=src <venv>/bin/python -m pytest tests/gate0 -q      # 0 failures
+```
+
+- [ ] **Step B — commit all substantive implementation**
+
+```bash
 git add src/ scripts/ schemas/ tests/ macos/
 git commit -m "feat(stage-b): complete the v3 envelope implementation"
 ```
 
-- [ ] **Step 2 (3–4): Freeze, then verify the substantive scope is clean**
+- [ ] **Step C — freeze the substantive candidate SHA**
 
 ```bash
 SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA="$(git rev-parse HEAD)"
@@ -1449,13 +1675,43 @@ test ! -s /tmp/scope.txt || { echo "SUBSTANTIVE_SCOPE_DIRTY"; exit 20; }
 echo "$SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA" > /tmp/v3-substantive-candidate.txt
 ```
 
-- [ ] **Step 3 (5–7): Rebuild/re-sign from that SHA; assert the entitlement invariant and identity**
+- [ ] **Step D — rebuild and re-sign from that SHA**
 
-Run the Task 3 signing-identity discovery, require the rendered entitlement policy digest to equal the baseline `c6e5d058…` **byte-for-byte**, require `network.client`/`network.server` absent, and record the new app digest. Establish the execution-source identity for the frozen SHA (`compute_source_identity(mode="STAGE_B_NETWORK_EVIDENCE_ONLY")`).
+Run the signing-identity discovery; require the rendered entitlement policy digest to equal the baseline `c6e5d058…` **byte-for-byte**; require `network.client` and `network.server` absent; require the designated-requirement form unchanged.
 
-- [ ] **Step 4 (8–9): Evidence package — committed, correctly parented, path-limited (R4-3)**
+- [ ] **Step E — establish the app digest** (`sha256` of the signed bundle).
 
-Write the tracked run configuration and `run-evidence.json` under `docs/gate0/runs/<run_id>/`, including `execution_mode`, `asserted_stage`, all common keys, the inert Stage-A-only keys, and an explicit `lifecycle_runtime_feasibility = "NOT_OBSERVED"`. Then commit **docs/run-evidence paths only** and bind mechanically:
+- [ ] **Step F — establish the execution-source identity**
+
+```python
+ident = compute_source_identity(mode="STAGE_B_NETWORK_EVIDENCE_ONLY")
+source_identity_digest = ident["source_digest"]
+```
+
+- [ ] **Step G — create the EXACT prospective run-config bytes** (including `execution_mode`, `asserted_stage`, all common keys, and the inert Stage-A-only keys) at `docs/gate0/runs/<run_id>/run-config.json`.
+
+- [ ] **Step H — freeze and hash those bytes**
+
+```bash
+RUN_CONFIG_DIGEST="$(sha256sum docs/gate0/runs/<run_id>/run-config.json | awk '{print $1}')"
+```
+
+- [ ] **Step I — generate the v3 target-safety artifact OFFLINE from exactly those bytes** and the final app/source identities. Do **not** reuse any v2-bound or `.stage-b-build`-untracked artifact.
+
+- [ ] **Step J — derive `target_safety_state` and require `VALIDATED`**
+
+If it is not `VALIDATED`, STOP with `GOAL_BLOCKED_TECHNICAL`. Do **not** run the hostname attempt and do **not** weaken C15.
+
+- [ ] **Step K — re-verify the run-config bytes are still byte-identical to the frozen digest**
+
+```bash
+test "$(sha256sum docs/gate0/runs/<run_id>/run-config.json | awk '{print $1}')" = "$RUN_CONFIG_DIGEST" \
+  || { echo "RUN_CONFIG_MUTATED_AFTER_TARGET_SAFETY"; exit 20; }
+```
+
+- [ ] **Step L — write the COMPLETE pre-live evidence package** containing: the run config; the run-config digest; the app digest; the entitlement digest; the source-identity digest; the target-safety artifact; the artifact digest; `target_safety_state`; `substantive_candidate_sha`; `lifecycle_runtime_feasibility = "NOT_OBSERVED"`; and an explicit statement that **the live v3 probe was NOT executed**. Also write the **pre-certification** retained-capture / pre-live intent record to `docs/gate0/macos-stage-b-c2-v3-receipt.md` (R5-8).
+
+- [ ] **Step M — commit that entire package ONCE as the evidence-package identity**
 
 ```bash
 git add docs/gate0/runs/ docs/gate0/macos-stage-b-c2-v3-receipt.md
@@ -1472,11 +1728,7 @@ test -z "$(git diff --name-only "$SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA" \
   || { echo "EVIDENCE_PACKAGE_TOUCHED_IMPLEMENTATION"; exit 20; }
 ```
 
-The evidence package itself records `substantive_candidate_sha = $SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA` and every artifact digest, and each must match the recorded value. **Branch HEAD is not required to equal the substantive SHA after the evidence commit exists**; the certification claim stays attached to the **substantive** candidate, and the evidence commit is supporting evidence only.
-
-- [ ] **Step 5 (10): Generate the v3 target-safety artifact offline** against the tracked config. **Do not** reuse any v2-bound or `.stage-b-build`-untracked artifact.
-- [ ] **Step 6 (11): Re-derive `target_safety_state`** and require **`VALIDATED`**, else STOP with `GOAL_BLOCKED_TECHNICAL`. **Do not** run the hostname attempt and **do not** weaken C15.
-- [ ] **Step 7 (12): Certify the SAME substantive candidate (R4-3)**
+- [ ] **Step N — certify the SAME substantive candidate**
 
 ```bash
 test "$(cat /tmp/v3-substantive-candidate.txt)" = "$SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA"
@@ -1486,18 +1738,23 @@ bash scripts/verify-workspace.sh
 
 Workspace-verifier expectation is the **exact historical set**, not a count: exactly the three recorded `FAIL` lines and no others, plus `PASS  high-confidence secret scan has no tracked-file matches`. A **new** failure blocks; a **disappearing** historical failure is investigated.
 
-Dispatch independent read-only certifiers, each receiving **both** identifiers — `SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA` and `PRELIVE_EVIDENCE_PACKAGE_SHA` — plus the artifact digests, covering: authorization/scope; version-local vs v3 dispatch; worker integrity; C4 lineage; typed filesystem/C16; lifecycle; prohibited actions (including that closure never performs a prohibition); environment derivation; Stage-A provenance; both source identities; precedence and terminal-sweep unmaskability; repeatability; legacy freeze; and proof that **no live execution was implemented or performed**.
+Dispatch independent read-only certifiers, each receiving **both** `SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA` and `PRELIVE_EVIDENCE_PACKAGE_SHA` plus all artifact digests, covering: authorization/scope; version-local vs v3 dispatch; worker integrity; C4 lineage; typed filesystem/C16; outer lifecycle; prohibited actions (including that closure never performs a prohibition); environment derivation; Stage-A provenance; both source identities; lazy precedence and terminal-sweep unmaskability across all five rows; repeatability; legacy freeze; and proof that no live execution was implemented or performed.
 
-- [ ] **Step 8 (13): Write the pre-live record** `docs/gate0/macos-stage-b-c2-v3-receipt.md`, stating explicitly that **the live v3 signed probe was NOT executed** and that **real App-Sandbox lifecycle/census runtime feasibility is `NOT_OBSERVED`**. Disposition `NEEDS_WORK`; **no PASS claimed**.
-- [ ] **Step 9 (14): STOP** — `GOAL_BLOCKED_AUTHORIZATION`, `STAGE_B_C2_V3_IMPLEMENTATION_CERTIFIED_AWAITING_LIVE_OWNER_AUTHORIZATION`.
+- [ ] **Step O — documentation closeout as a DISTINCT identity (R5-8)**
 
-**If the future authorized live run shows the selected lifecycle observation cannot work under App Sandbox: STOP with `GOAL_NEEDS_ARCHITECTURE_REVIEW`.** No weakening and no fabricated empty census.
+After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` commit containing: the certification summaries; the exact `SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA`; the exact `PRELIVE_EVIDENCE_PACKAGE_SHA`; the explicit live-not-executed statement; Stage B remains `NEEDS_WORK`; `C12` remains `NOT_OBSERVED`; real App-Sandbox lifecycle/census feasibility remains `NOT_OBSERVED`; and the next gate (live owner authorization).
 
-**Identity model (R4-3).** Four distinct identities: `SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA` (the frozen implementation); `PRELIVE_EVIDENCE_PACKAGE_SHA` (the docs/run-evidence commit whose direct parent is the substantive candidate and whose diff touches no implementation path); `PRELIVE_CERTIFIED_CANDIDATE_SHA` (the substantive SHA being certified); documentation closeout (later docs-only, never a substantive candidate).
+**One file must never silently change after its binding commit.** The pre-live record committed in Step M is **never rewritten**; the closeout record is a **different file** (`docs/gate0/macos-stage-b-c2-v3-closeout.md`). `DOCUMENTATION_CLOSEOUT_SHA` is **never** the substantive candidate, the evidence-package identity, or the pre-live certified candidate.
+
+- [ ] **Step P — STOP for live authorization**
+
+`GOAL_BLOCKED_AUTHORIZATION`, `STAGE_B_C2_V3_IMPLEMENTATION_CERTIFIED_AWAITING_LIVE_OWNER_AUTHORIZATION`. The live run requires a **new** explicit owner authorization naming the certified candidate SHA, app digest, entitlement digest, source-identity digest, run-config digest, v3 target-safety artifact, the synthetic provider-neutral target, and the live command/evidence-capture scope. The earlier v2 Task-9 authorization does **not** extend to it.
+
+**If the future authorized live run shows the selected lifecycle census cannot work under App Sandbox: STOP with `GOAL_NEEDS_ARCHITECTURE_REVIEW`.** No weakening and no fabricated empty census.
+
+**Identity model.** Five distinct identities: `SUBSTANTIVE_IMPLEMENTATION_CANDIDATE_SHA`; `PRELIVE_EVIDENCE_PACKAGE_SHA` (single commit, direct child of the substantive candidate, docs/run-evidence paths only, binding the artifact and `target_safety_state`); `PRELIVE_CERTIFIED_CANDIDATE_SHA` (equal to the substantive SHA); `DOCUMENTATION_CLOSEOUT_SHA` (distinct file, after certification); and the live-evidence candidate (only after a future authorized run).
 
 **Bounded remediation policy.** One certification wave per frozen SHA; the union of justified findings is recorded; **at most two** remediation generations (Gate-0 C² Phase-A precedent); any code change creates a **new** substantive SHA, reruns the affected RED/GREEN/regression suites, and requires all certifiers to evaluate that same SHA.
-
----
 
 ## Revision-6 Coverage Matrix
 
@@ -1531,6 +1788,12 @@ Dispatch independent read-only certifiers, each receiving **both** identifiers �
 | R4-2 C4 primitive types | 1, 2, 5 | key-set + type RED | PIDs int, id string |
 | R4-3 evidence-package binding | 20 | parent/path guards | four identities |
 | R4-4 falsifier arithmetic | 18 | `--collect-only` | 25 / 25 / 39 |
+| R5-1/R5-2 census producer + OBSERVED/NOT_OBSERVED | 3, 5, 9 | 4 census-state REDs | `_observe_final_descendants` |
+| R5-3 final census after every spawn (both modes) | 5 | spawn-log ordering REDs | `spawn_log` seam |
+| R5-4 structural invalidity = no verdict | 15 | 3 structural REDs | `INVALID_RECEIPT` |
+| R5-5 lazy banded walk | 15 | predicate-spy RED | lazy band dicts |
+| R5-6 five-row terminal sweep + contradiction | 15 | 10 terminal REDs | `_terminal_sweep`, `prohibited_contradiction` |
+| R5-7/R5-8 evidence ordering + closeout identity | 20 | Step K/H/M guards | five identities |
 
 **Coverage result: complete.**
 
