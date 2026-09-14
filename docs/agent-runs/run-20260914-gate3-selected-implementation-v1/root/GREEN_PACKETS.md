@@ -318,3 +318,36 @@ create **no thirteenth schema** (R-02.g.2). Also author the 7 cases the RED lane
 **Ordering note:** `mapping.py`/`placement.py`/`qc.py`/`receipt.py` are now owned by closed FRs, so
 FR-15 may extend them, but any change there must keep every closed FR's RED module green — the root
 verifies that set on integration.
+
+### FR-15 — LAST REMAINING CASE (1 of 13)
+
+`test_a3_wrong_stream_attestation_cannot_support_a_technical_pass` is the only FR-15 failure left.
+Its body requires ALL FOUR of:
+
+```python
+self.assertEqual(attestation["agreement"], "DISAGREE")                       # already true
+self.assertFalse(attestation["observations"][0]["stream_identity_matches"])   # already true
+self.assertFalse(may_consume_for_pass(record, attestation, source_content_digest=generated["sha256"]))  # already true
+self.assertTrue(attestation_covers(attestation, record, generated["sha256"])) # <-- FAILS
+```
+
+where `record = dict(wrong, method_kind="deterministic", replay_availability="replayable")` and `wrong`
+is the refinement built by `_ChainFixture.build(d, stream_index=7)`.
+
+**Root cause:** `refine()` returns a **bare blocked dict** (`{"blocked": ...}`) for the stream-mismatch
+case, so `subject_identity(wrong)` is `None` and cannot appear in the attestation's
+`subject_assertion_refs`, so `attestation_covers` is False. The test's own comment states the intent:
+*"The attestation does cover this subject/digest; it is agreement that fails."*
+
+**Required change (FR-01's contract, so it needs care):** when `refine()` refuses a caller-declared
+digest/stream against the named bytes, it must still return a **non-binding record that carries
+`refinement_id`** (plus `blocked` and no `produced_by_gate3_refinement_attempt`), rather than a bare
+`{"blocked": ...}`. `is_binding_eligible` must remain False for it, and the tail-refusal paths
+(`TAIL_REQUIRES_MEASURED_CONTAINER`, `TAIL_NOT_BINDING_ELIGIBLE`) may keep their current shape — but note
+`test_fr03_tail_state` asserts `record.get("blocked") == ...` on those, so the change must not remove the
+`blocked` key from this path either.
+
+**Must stay green:** all of `test_fr01_source_authority` (5 forgery cases + 1 positive control),
+`test_fr03_tail_state`, `test_fr15_full_chain`'s other 12 cases, and `test_verify`/`test_receipt`.
+Verify the whole closed-FR set after the change; if R01 asserts a bare blocked dict anywhere, re-shape
+that assertion deliberately (it is a run-authored RED module, not legacy) rather than reverting.
