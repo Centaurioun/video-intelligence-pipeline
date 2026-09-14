@@ -8,7 +8,7 @@ from gate3.verify import run_verification,mandatory_checks_passed
 TOOL={'name':'g3','version':'0.1'}
 class T(unittest.TestCase):
  def chain(self,d):
-  o=generate_fixture('cfr_4s_shape',d,out_name='a.mp4');m=parse_iso_bmff_timing(o['path']);t=PtsTable(TimeBase(1,m['media_timescale']),m['pts_ticks']);r=refine(t,(0,50),attempt_id='a',tool_identity=TOOL,time_domain='source_pts',precision='source-pts',source_revision_id='rev',source_content_digest=o['sha256'],stream_index=0);return o,m,r
+  o=generate_fixture('cfr_4s_shape',d,out_name='a.mp4');m=parse_iso_bmff_timing(o['path']);t=PtsTable(TimeBase(1,m['media_timescale']),m['pts_ticks']);r=refine(t,(0,50),attempt_id='a',tool_identity=TOOL,time_domain='source_pts',precision='source-pts',source_revision_id='rev',source_content_digest=o['sha256'],stream_index=0,container_path=o['path']);return o,m,r
  def test_agree(self):
   with scratch_dir('v') as d:
    o,m,r=self.chain(d);rep=run_verification(evidence_dir=d,subjects=[r],container_path=o['path']);self.assertEqual(rep['attestation']['agreement'],'AGREE');self.assertTrue(mandatory_checks_passed(rep)[0])

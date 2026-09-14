@@ -252,10 +252,16 @@ class T(unittest.TestCase):
                 msg=("source_frame coordinates must be retained presentation ordinals (T2), not PTS ticks; "
                      "the record reused the tick span: " + json.dumps(r, sort_keys=True, default=str)),
             )
-            self.assertIn(
-                span, {(0, 3), (0, 4)},
-                msg=("the retained-ordinal span for frames 0..3 over 4 retained frames must be (0,3) "
-                     f"[last-frame ordinal] or (0,4) [half-open]; got {span!r}"),
+            self.assertEqual(
+                span, (0, 3),
+                msg=("half-open ordinal space: the retained-ordinal interval (0,3) over 4 retained frames "
+                     "covers ordinals {0,1,2} and must be reported as (0,3), never as (0,4) or a tick span; "
+                     f"got {span!r} from " + json.dumps(r, sort_keys=True, default=str)),
+            )
+            self.assertFalse(
+                r.get("end_is_stream_tail"),
+                msg=("an ordinal interval whose end ordinal is below the retained-frame count is not a stream "
+                     "tail and must not be tail-resolved: " + json.dumps(r, sort_keys=True, default=str)),
             )
             basis = r.get("frame_ordinal_basis")
             self.assertIsInstance(basis, dict, msg="a binding-eligible source_frame record must carry an ordinal basis")

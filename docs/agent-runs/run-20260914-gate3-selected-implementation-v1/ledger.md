@@ -455,3 +455,35 @@ holds itself to.
 **Also recorded:** W7 reported its lease-side work as implemented and locally green (7 of the 12 FR-09
 tests passing; `test_lease` + `test_suite_budget` OK; no stray lock), with 6 receipt-side and 1
 runner-ordering item remaining — all three root-applied.
+
+### 10d. PENDING R-14 ADDENDUM — byte-bound `refine()` callers in five OPEN-FR RED modules
+
+W2's report listed, line-by-line, `refine()` calls in other FRs' RED modules that still lack the
+byte-bound input FR-01 now mandates. The root's earlier occurrence-count audit was too weak to catch
+these; W2's line-level list is authoritative here. Exact sites:
+
+| Site | Owning FR / wave | Status |
+| --- | --- | --- |
+| `tests/gate3/test_fr10_appendix_a_conformance.py:223` | FR-10 (W1, CLOSED) | **DONE** — fixed by R-12 |
+| `tests/gate3/test_schemas.py:16/231` | FR-10 (W1, CLOSED) | **DONE** — fixed by R-12 |
+| `tests/gate3/test_fr06_verifier_attestation.py:53` | FR-06 (W8) | PENDING |
+| `tests/gate3/test_fr07_receipt_claimability.py:155` | FR-07-A (W12) | PENDING |
+| `tests/gate3/test_fr09_resource_recovery.py:244` | FR-09 (W7) | PENDING |
+| `tests/gate3/test_fr14_technical_qc_coverage.py:69` | FR-14 (W10) | PENDING |
+| `tests/gate3/test_fr15_full_chain.py:110` | FR-15 (W13) | PENDING |
+
+**Why it matters.** These five modules are RED by design and will fail anyway — but without the
+byte-bound caller they fail with a `TypeError`/blocked-dict **instead of their intended
+authority-derived assertion**. That is RED-integrity loss: a GREEN lane could later satisfy the
+wrong failure. Every one of these must be corrected **before its FR's GREEN wave runs**, and each
+owning GREEN lane must be told explicitly (it is a one-line `container_path=<measured path>` addition
+using the module's existing fixture, exactly like R-11.b items 2–5).
+
+**Scope authority:** this is the same class as R-11.b and R-12/R-14 — cross-cutting compatibility
+plumbing for FR-01's mandated change — so the root applies it, or explicitly authorises the owning
+lane to, with assertions unchanged.
+
+**Also recorded:** the root's scan for the R-14 fixture class found exactly three sites needing
+correction (`test_fr11_plan_chain.binding_ref`, `test_plan.REF`, `test_fr13_no_overlap_invariant.REFINEMENT`),
+all now fixed, and two false positives (`test_fr10`, `test_schemas`) which use real `refine()` output
+and therefore already carry genuine binding evidence.

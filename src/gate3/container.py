@@ -1,7 +1,20 @@
-"""Minimal ISO-BMFF timing measurement against named synthetic container bytes."""
+"""Minimal ISO-BMFF timing measurement against named synthetic container bytes.
+
+FR-02: presentation PTS is computed from ``stts`` (decode DTS) plus ``ctts``
+composition offsets, the selected stream is an explicit *video* ``trak``, and
+unsupported ``ctts``/``elst``/ambiguous-multi-track shapes fail closed with a
+deterministic, attributable reason instead of being silently reinterpreted.
+"""
 from __future__ import annotations
 import hashlib,pathlib,struct
+from collections.abc import Mapping
 DERIVATION="iso-bmff: mdhd.timescale + stts + elst"
+CTTS_DERIVATION_SUFFIX=" + ctts composition offsets"
+VIDEO_HANDLER=b"vide"
+SOLE_VIDEO_DERIVATION="sole_timing_bearing_video_trak"
+EXPLICIT_SELECTION_DERIVATION="explicitly_selected_trak_ordinal"
+MEASUREMENT_ARTIFACT_FIELDS=("source_bytes_sha256","media_timescale","nb_frames","duration_ts",
+                             "duration_consistency","pts_ticks","stream_index","stream_count")
 def _boxes(raw,start=0,end=None):
     end=len(raw) if end is None else end;pos=start
     while pos+8<=end:
@@ -23,29 +36,149 @@ def _find_path(raw,path,start=0,end=None):
 def _parse_full_header(raw,a):return a+4
 def _parse_mdhd(raw,a):
     p=_parse_full_header(raw,a); _c,_m,ts,d=struct.unpack_from(">IIII",raw,p);return ts,d
+def _parse_hdlr(raw,a):
+    p=_parse_full_header(raw,a);return bytes(raw[p+4:p+8])
 def _parse_stts(raw,a):
     p=_parse_full_header(raw,a);n=struct.unpack_from(">I",raw,p)[0];p+=4;out=[]
     for _ in range(n):
         c,d=struct.unpack_from(">II",raw,p);p+=8;out.extend([d]*c)
     return tuple(out)
+def _parse_ctts(raw,box,sample_count):
+    """Return per-sample composition offsets; refuse unsupported ``ctts`` forms.
+
+    Accepts both the Gate-3 synthetic layout (``entry_count`` then one offset per sample)
+    and the ISO layout (``entry_count`` then ``(run_count, offset)`` pairs expanding to
+    exactly ``sample_count`` samples).  Anything else is an unsupported ``ctts`` and fails
+    closed rather than being reinterpreted as presentation order.
+    """
+    a,b,_p=box;payload=_parse_full_header(raw,a);version=raw[payload-4]
+    if version not in (0,1):
+        raise ValueError(f"unsupported ctts version {version}: composition offsets cannot be interpreted")
+    n=struct.unpack_from(">I",raw,payload)[0];p=payload+4
+    entry_bytes=(b-p)-0
+    expanded=[]
+    if entry_bytes==4*sample_count:
+        fmt=">i" if version==1 else ">I"
+        expanded=[struct.unpack_from(fmt,raw,p+4*i)[0] for i in range(sample_count)]
+    elif n>0 and entry_bytes>=8*n:
+        for _ in range(n):
+            count,offset=struct.unpack_from(">Ii" if version==1 else ">II",raw,p);p+=8
+            if count<=0:raise ValueError("unsupported ctts: zero-length composition run")
+            expanded.extend([offset]*count)
+    else:
+        raise ValueError("unsupported ctts: composition offset table does not cover the decoded samples")
+    if len(expanded)!=sample_count:
+        raise ValueError(f"unsupported ctts entry count {len(expanded)}: composition offsets do not cover the {sample_count} decoded samples")
+    if version==0 and any(o<0 for o in expanded):raise ValueError("unsupported ctts version 0 negative composition offset")
+    return tuple(expanded)
 def _parse_elst(raw,a):
+    """Return a single non-negative edit-list media time; refuse every other form."""
     p=_parse_full_header(raw,a);n=struct.unpack_from(">I",raw,p)[0];p+=4
-    if n<1:return 0
-    _seg,media_time=struct.unpack_from(">Ii",raw,p);return media_time
-def parse_iso_bmff_timing(path):
+    if n<1:raise ValueError("unsupported edit list (elst): entry_count<1 has no deterministic origin mapping")
+    if n>1:raise ValueError("unsupported edit list (elst): multiple segments have no deterministic origin mapping")
+    _seg,media_time=struct.unpack_from(">Ii",raw,p)
+    if media_time<0:raise ValueError("unsupported edit list (elst): negative media_time has no deterministic origin mapping")
+    return media_time
+def _trak_timing(raw,a,b):
+    md=_find_path(raw,[b"mdia",b"mdhd"],a,b);st=_find_path(raw,[b"mdia",b"minf",b"stbl",b"stts"],a,b)
+    hl=_find_path(raw,[b"mdia",b"hdlr"],a,b)
+    if not (md and st):return None
+    deltas=_parse_stts(raw,st[0])
+    if not deltas:return None
+    handler=_parse_hdlr(raw,hl[0]) if hl else None
+    return {"a":a,"b":b,"mdhd":md,"stts":st,"deltas":deltas,"handler":handler}
+def _select_stream(timing,selected_stream_index):
+    video=[t for t in timing if t["handler"]==VIDEO_HANDLER]
+    if selected_stream_index is not None:
+        if not isinstance(selected_stream_index,int) or isinstance(selected_stream_index,bool) or selected_stream_index<0:
+            raise ValueError("selected stream index must be a non-negative integer")
+        matches=[t for t in timing if t["traks_index"]==selected_stream_index]
+        if not matches:
+            raise ValueError(f"selected stream {selected_stream_index} has no timing-bearing trak in these bytes")
+        if matches[0]["handler"]!=VIDEO_HANDLER:
+            raise ValueError(f"selected stream {selected_stream_index} is not a video (vide) timing trak")
+        return matches[0],EXPLICIT_SELECTION_DERIVATION
+    if len(video)==1:return video[0],SOLE_VIDEO_DERIVATION
+    if not video:
+        raise ValueError("no timing-bearing video trak: the selected stream must be an explicit video stream")
+    raise ValueError(f"ambiguous container: {len(video)} timing-bearing video traks require an explicit selected stream selector")
+def parse_iso_bmff_timing(path,*,selected_stream_index=None):
     raw=pathlib.Path(path).read_bytes();moov=_find(raw,b"moov")
     if not moov:raise ValueError("moov missing")
     traks=[x for x in _boxes(raw,moov[0],moov[1]) if x[0]==b"trak"]
     timing=[]
     for idx,(_t,a,b,_p) in enumerate(traks):
-        md=_find_path(raw,[b"mdia",b"mdhd"],a,b);st=_find_path(raw,[b"mdia",b"minf",b"stbl",b"stts"],a,b)
-        if md and st:timing.append((idx,a,b,md,st))
+        t=_trak_timing(raw,a,b)
+        if t:t["traks_index"]=idx;timing.append(t)
     if not timing:raise ValueError("no timing-bearing trak")
-    stream_index,a,b,md,st=timing[0];ts,dur=_parse_mdhd(raw,md[0]);deltas=_parse_stts(raw,st[0])
-    if not deltas:raise ValueError("empty stts")
-    pts=[];cur=0
+    selected,identity=_select_stream(timing,selected_stream_index)
+    stream_index=selected["traks_index"];a,b=selected["a"],selected["b"]
+    ts,dur=_parse_mdhd(raw,selected["mdhd"][0]);deltas=selected["deltas"]
+    dts=[];cur=0
     for delta in deltas:
-        pts.append(cur);cur+=delta
-    tail=deltas[-1];computed=pts[-1]+tail
-    el=_find_path(raw,[b"edts",b"elst"],a,b);origin=_parse_elst(raw,el[0]) if el else 0
-    return {"media_timescale":ts,"duration_ts":dur,"duration_consistency":"MATCH" if dur==computed else "MISMATCH","pts_ticks":tuple(pts),"tail_duration_ticks":tail,"nb_frames":len(pts),"media_time_offset":origin,"presentation_origin_ticks":origin,"stream_index":stream_index,"stream_count":len(timing),"stream_identity_derivation":"first_timing_bearing_trak_in_moov_order","derivation":DERIVATION,"source_bytes_sha256":hashlib.sha256(raw).hexdigest()}
+        dts.append(cur);cur+=delta
+    ct=_find_path(raw,[b"mdia",b"minf",b"stbl",b"ctts"],a,b)
+    if ct is not None:
+        offsets=_parse_ctts(raw,ct,len(deltas))
+        pts=[d+o for d,o in zip(dts,offsets)]
+        if any(p<0 for p in pts):raise ValueError("unsupported ctts: composition offsets produce a negative presentation PTS")
+        derivation=DERIVATION+CTTS_DERIVATION_SUFFIX
+    else:
+        offsets=tuple([0]*len(deltas));pts=list(dts);derivation=DERIVATION
+    presentation=sorted(pts)
+    reordered=tuple(pts)!=tuple(dts)
+    tail=deltas[-1];computed=presentation[-1]+tail
+    el=_find_path(raw,[b"edts",b"elst"],a,b)
+    origin=_parse_elst(raw,el[0]) if el else 0
+    return {"media_timescale":ts,"duration_ts":dur,"duration_consistency":"MATCH" if dur==computed else "MISMATCH",
+            "pts_ticks":tuple(pts),"presentation_pts_ticks":tuple(presentation),"dts_ticks":tuple(dts),
+            "composition_offsets":tuple(offsets),"has_b_frames":1 if reordered else 0,
+            "pts_equals_dts":not reordered,"tail_duration_ticks":tail,"nb_frames":len(pts),
+            "media_time_offset":origin,"presentation_origin_ticks":origin,"stream_index":stream_index,
+            "stream_count":len(traks),"stream_handler":(selected["handler"] or b"").decode("ascii","replace"),
+            "stream_identity_derivation":identity,"selected_stream_index":stream_index,
+            "derivation":derivation,"source_bytes_sha256":hashlib.sha256(raw).hexdigest()}
+def verified_measurement_artifact(artifact):
+    """Validate a persisted measurement artifact as an admissible byte-bound basis.
+
+    A caller-provided table alone may never create binding authority (FR-01).  A persisted
+    measurement artifact is admissible only when it is the canonical, internally consistent
+    record shape this module emits: it must name the source bytes by digest, enumerate integer
+    presentation PTS retained in order, declare a positive media timescale and a non-negative
+    ``stream_index``, and recompute its own duration consistency.  Returns ``(facts, None)`` on
+    success and ``(None, reason)`` otherwise.
+    """
+    if not isinstance(artifact,Mapping):return None,"MEASUREMENT_ARTIFACT_NOT_AN_OBJECT"
+    for field in MEASUREMENT_ARTIFACT_FIELDS:
+        if field not in artifact:return None,f"MEASUREMENT_ARTIFACT_MISSING_{field.upper()}"
+    digest=artifact.get("source_bytes_sha256")
+    if not isinstance(digest,str) or not digest:return None,"MEASUREMENT_ARTIFACT_DIGEST_NOT_A_NON_EMPTY_STRING"
+    ts=artifact.get("media_timescale")
+    if not isinstance(ts,int) or isinstance(ts,bool) or ts<=0:return None,"MEASUREMENT_ARTIFACT_TIMESCALE_NOT_POSITIVE_INTEGER"
+    pts=artifact.get("pts_ticks")
+    if isinstance(pts,(str,bytes)) or not isinstance(pts,(list,tuple)) or not pts:return None,"MEASUREMENT_ARTIFACT_PTS_NOT_A_NON_EMPTY_SEQUENCE"
+    if any(not isinstance(t,int) or isinstance(t,bool) for t in pts):return None,"MEASUREMENT_ARTIFACT_PTS_NOT_INTEGERS"
+    if any(b<a for a,b in zip(pts,pts[1:])):return None,"MEASUREMENT_ARTIFACT_PTS_NOT_MONOTONIC"
+    if artifact.get("nb_frames")!=len(pts):return None,"MEASUREMENT_ARTIFACT_NB_FRAMES_INCONSISTENT_WITH_PTS"
+    si=artifact.get("stream_index")
+    if not isinstance(si,int) or isinstance(si,bool) or si<0:return None,"MEASUREMENT_ARTIFACT_STREAM_INDEX_NOT_A_NON_NEGATIVE_INTEGER"
+    sc=artifact.get("stream_count")
+    if not isinstance(sc,int) or isinstance(sc,bool) or sc<0:return None,"MEASUREMENT_ARTIFACT_STREAM_COUNT_NOT_A_NON_NEGATIVE_INTEGER"
+    dur=artifact.get("duration_ts");consistency=artifact.get("duration_consistency")
+    if not isinstance(dur,int) or isinstance(dur,bool) or dur<=0:return None,"MEASUREMENT_ARTIFACT_DURATION_TS_NOT_POSITIVE_INTEGER"
+    if consistency not in ("MATCH","MISMATCH"):return None,"MEASUREMENT_ARTIFACT_DURATION_CONSISTENCY_NOT_DECLARED"
+    tail=artifact.get("tail_duration_ticks")
+    if tail is None:
+        # The canonical persisted `measurement_record` shape carries no tail delta; the
+        # duration must still extend beyond the last enumerated presentation PTS.
+        if not (dur>pts[-1] and consistency=="MATCH"):
+            return None,"MEASUREMENT_ARTIFACT_DURATION_CONSISTENCY_DOES_NOT_RECOMPUTE"
+    else:
+        if not isinstance(tail,int) or isinstance(tail,bool) or tail<=0:
+            return None,"MEASUREMENT_ARTIFACT_TAIL_DURATION_NOT_POSITIVE_INTEGER"
+        if (dur==pts[-1]+tail) != (consistency=="MATCH"):
+            return None,"MEASUREMENT_ARTIFACT_DURATION_CONSISTENCY_DOES_NOT_RECOMPUTE"
+    facts={"source_bytes_sha256":digest,"media_timescale":ts,"pts_ticks":tuple(pts),"nb_frames":len(pts),
+           "stream_index":si,"stream_count":sc,"duration_ts":dur,"duration_consistency":consistency,
+           "tail_duration_ticks":tail}
+    return facts,None

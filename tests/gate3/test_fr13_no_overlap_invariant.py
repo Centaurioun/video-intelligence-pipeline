@@ -28,12 +28,28 @@ DOMAIN_MILLI_OTHER = TimelineDomain("tl_ms_other", TimeBase(1, 1000))
 # A genuinely different time base: 1/90000 (e.g. an MPEG-style source clock) vs 1/1000.
 DOMAIN_TICKS_90K = TimelineDomain("tl_90k", TimeBase(1, 90000))
 
+# R-14 fixture correction: FR-01 requires binding authority to derive from named bytes or a verified
+# persisted measurement artifact, so this fixture carries a self-consistent C2 named-byte binding
+# entry. No assertion in this module changed.
+_BIND_DIGEST = "d" * 64
+_BIND_PTS = (0, 13, 25, 38, 50)
 REFINEMENT = {
     "refinement_id": "r",
     "produced_by_gate3_refinement_attempt": True,
     "evidence_class": "MEASURED",
     "time_domain": "source_pts",
     "source_revision_id": "revA",
+    "source_content_digest": _BIND_DIGEST,
+    "stream_index": 0,
+    "start_ticks": _BIND_PTS[0],
+    "end_ticks": _BIND_PTS[-1],
+    "end_is_stream_tail": False,
+    "method": {"retained_enumeration": True},
+    "validation_results": [
+        {"check": "C2_named_byte_binding", "derivation": "named_bytes_remeasured",
+         "source_bytes_sha256": _BIND_DIGEST, "measured_stream_index": 0,
+         "pts_ticks": list(_BIND_PTS), "nb_frames": len(_BIND_PTS)},
+    ],
 }
 
 

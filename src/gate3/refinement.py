@@ -1,6 +1,21 @@
-"""Deterministic source-native refinement. Only Gate-3 C2 outputs can bind."""
+"""Deterministic source-native refinement. Only Gate-3 C2 outputs can bind.
+
+FR-01: a binding-eligible C2 record derives its source coordinates, digest and selected
+stream from named container bytes (re-measured inside this module) or from a verified
+persisted measurement artifact.  A caller-provided table/digest/stream alone can never
+create authority.
+FR-02: ``source_frame`` coordinates are 0-based retained presentation-order ordinals
+(half-open in ordinal space), separate from ``source_pts`` ticks; the selected video
+stream is explicit; unsupported ``ctts``/``elst``/ambiguous-track shapes fail closed;
+the T8 DTS/reorder predicate is enforced on presentation-ordinal claims.
+FR-03: a derived tail carries its ``extent_state``, derivation and measurement reference,
+and cannot bind without admissible measured end-boundary evidence.
+"""
 from __future__ import annotations
 import hashlib
+from collections.abc import Mapping
+from gate3.container import verified_measurement_artifact
+from gate3.ordinal import FrameOrdinalBasis, dts_evidence_required
 from gate3.pts import PtsTable
 from gate3.temporal import PRECISION_TOKENS, classify_vfr, detect_discontinuity
 
@@ -8,62 +23,233 @@ BINDING_DOMAINS=("source_pts","source_frame")
 A3_PRECISION_FOR_DOMAIN={"source_pts":"source-pts","source_frame":"source-frame"}
 TAIL_DERIVATION="pts_start_tick->duration_ts_tail_end"
 PTS_DERIVATION="pts_start_tick->pts_end_tick"
+ORDINAL_DERIVATION="retained_presentation_ordinal_start->ordinal_end_half_open"
+BINDING_CHECK="C2_named_byte_binding"
+T8_CHECK="T8_dts_reorder_evidence"
+TAIL_REFERENCE_CHECK="C2_tail_measurement_reference"
+BYTE_BINDING_DERIVATIONS=("named_bytes_remeasured","persisted_measurement_artifact")
+TAIL_EXTENT_STATES=("DERIVED_NOT_OBSERVED",)
 
-def recompute_tail(table:PtsTable,end:int,*,source_content_digest:str|None,stream_index:int,container_path:str|None):
-    if not container_path:
-        return False,{"blocked":"TAIL_REQUIRES_MEASURED_CONTAINER"}
-    from gate3.container import parse_iso_bmff_timing
+def _container_facts_binding(facts):
+    return {"nb_frames":facts.get("nb_frames"),"duration_ts":facts.get("duration_ts"),
+            "duration_consistency":facts.get("duration_consistency")}
+
+def _resolve_byte_authority(*,table,source_content_digest,stream_index,container_path,
+                            measurement_artifact,selected_stream_index,ordinal_space=False):
+    """Return ``(facts, mode)`` bound to named bytes, or ``(None, blocked_record)``.
+
+    ``facts`` always names the measured bytes by digest and enumerates the retained
+    presentation PTS actually measured from them; the caller's table is checked against
+    that enumeration, so a forged table cannot ride on an honest digest.
+    """
+    if container_path:
+        from gate3.container import parse_iso_bmff_timing
+        try:
+            measured=parse_iso_bmff_timing(container_path,selected_stream_index=selected_stream_index)
+        except (OSError,ValueError) as exc:
+            return None,{"blocked":"CONTAINER_UNMEASURABLE","detail":str(exc)}
+        facts=measured;mode="named_bytes_remeasured"
+    elif measurement_artifact is not None:
+        facts,reason=verified_measurement_artifact(measurement_artifact)
+        if facts is None:return None,{"blocked":reason}
+        mode="persisted_measurement_artifact"
+    else:
+        return None,{"blocked":"BYTE_BOUND_SOURCE_AUTHORITY_REQUIRED"}
+    if not source_content_digest or facts["source_bytes_sha256"]!=source_content_digest:
+        return None,{"blocked":"SOURCE_DIGEST_DOES_NOT_MATCH_NAMED_BYTES",
+                     "declared":source_content_digest,"measured":facts["source_bytes_sha256"]}
+    if facts["stream_index"]!=stream_index:
+        return None,{"blocked":"STREAM_INDEX_DOES_NOT_MATCH_NAMED_BYTES",
+                     "declared":stream_index,"measured":facts["stream_index"]}
+    if tuple(table.ticks)!=tuple(facts["pts_ticks"]):
+        # A source_pts table may name a contiguous sub-sequence of the measured presentation
+        # enumeration (still byte-derived); a source_frame ordinal basis must cover the whole
+        # retained enumeration because ordinals are only defined over it.
+        measured=list(facts["pts_ticks"]);declared=list(table.ticks);n=len(declared)
+        contiguous=bool(n) and any(declared==measured[i:i+n] for i in range(len(measured)-n+1))
+        if ordinal_space or not contiguous:
+            return None,{"blocked":"ENUMERATION_DOES_NOT_MATCH_NAMED_BYTES",
+                         "declared":tuple(table.ticks),"measured":tuple(facts["pts_ticks"])}
+    if getattr(table.time_base,"den",None)!=facts["media_timescale"]:
+        return None,{"blocked":"TIME_BASE_DOES_NOT_MATCH_NAMED_BYTES",
+                     "declared":getattr(table.time_base,"den",None),"measured":facts["media_timescale"]}
+    if int(facts.get("presentation_origin_ticks") or 0)!=0:
+        return None,{"blocked":"EDIT_LIST_ORIGIN_NOT_APPLIED",
+                     "presentation_origin_ticks":facts.get("presentation_origin_ticks")}
+    return facts,mode
+
+def _tail_state(table,facts,*,compare_end):
     from gate3.temporal import tail_end
-    try: measured=parse_iso_bmff_timing(container_path)
-    except (OSError,ValueError) as exc:
-        return False,{"blocked":"TAIL_CONTAINER_UNMEASURABLE","detail":str(exc)}
-    md=measured.get("source_bytes_sha256")
-    if not source_content_digest or md!=source_content_digest:
-        return False,{"blocked":"TAIL_MEASUREMENT_SOURCE_DIGEST_MISMATCH","declared":source_content_digest,"measured":md}
-    if measured.get("stream_index")!=stream_index:
-        return False,{"blocked":"TAIL_STREAM_INDEX_MISMATCH","declared":stream_index,"measured":measured.get("stream_index")}
-    facts={k:measured.get(k) for k in ("nb_frames","duration_ts","duration_consistency")}
-    if facts["nb_frames"] is None or facts["duration_ts"] is None:
+    container_facts=_container_facts_binding(facts)
+    if container_facts["nb_frames"] is None or container_facts["duration_ts"] is None:
         return False,{"blocked":"TAIL_MEASUREMENT_MISSING_CONTAINER_FACTS"}
-    try: computed=tail_end(table,container_facts=facts)
-    except ValueError as exc: return False,{"blocked":"TAIL_FACTS_INCONSISTENT","detail":str(exc)}
+    try:
+        computed=tail_end(table,container_facts=container_facts)
+    except ValueError as exc:
+        return False,{"blocked":"TAIL_FACTS_INCONSISTENT","detail":str(exc)}
     if not computed.binding_eligible:
         return False,{"blocked":"TAIL_NOT_BINDING_ELIGIBLE","extent_state":computed.extent_state}
-    if computed.end_ticks!=end:
-        return False,{"blocked":"TAIL_RECOMPUTED_END_DIFFERS","requested":end,"recomputed":computed.end_ticks}
-    return True,{"derivation":computed.derivation,"extent_state":computed.extent_state,"measured_source_digest":md}
+    if compare_end is not None and computed.end_ticks!=compare_end:
+        return False,{"blocked":"TAIL_RECOMPUTED_END_DIFFERS","requested":compare_end,"recomputed":computed.end_ticks}
+    return True,{"derivation":computed.derivation,"extent_state":computed.extent_state,
+                 "measured_source_digest":facts["source_bytes_sha256"],
+                 "tail_end_ticks":computed.end_ticks,"container_facts":container_facts}
+
+def recompute_tail(table:PtsTable,end:int|None,*,source_content_digest:str|None,stream_index:int,
+                   container_path:str|None=None,measurement_artifact:dict|None=None,
+                   selected_stream_index:int|None=None):
+    """Public tail recomputation: named-bytes-bound or verified-artifact-bound only."""
+    facts,_mode=_resolve_byte_authority(table=table,source_content_digest=source_content_digest,
+                                        stream_index=stream_index,container_path=container_path,
+                                        measurement_artifact=measurement_artifact,
+                                        selected_stream_index=selected_stream_index)
+    if facts is None:
+        return False,_mode
+    return _tail_state(table,facts,compare_end=end)
+
+def _binding_entry(record):
+    # R-13: FR-11 plans deep-freeze their pinned records (MappingProxyType/tuple), so every
+    # predicate here must accept any Mapping/Sequence, never a concrete dict/list.
+    results=record.get("validation_results")
+    if not isinstance(results,(list,tuple)):return None
+    for entry in results:
+        if isinstance(entry,Mapping) and entry.get("check")==BINDING_CHECK:return entry
+    return None
+
+def _binding_covers(record):
+    entry=_binding_entry(record)
+    if entry is None:return False
+    if entry.get("derivation") not in BYTE_BINDING_DERIVATIONS:return False
+    if entry.get("source_bytes_sha256")!=record.get("source_content_digest"):return False
+    if entry.get("measured_stream_index")!=record.get("stream_index"):return False
+    enumerated=entry.get("pts_ticks")
+    if not isinstance(enumerated,(list,tuple)) or not enumerated:return False
+    if any(not isinstance(t,int) or isinstance(t,bool) for t in enumerated):return False
+    if any(b<a for a,b in zip(enumerated,enumerated[1:])):return False
+    if entry.get("nb_frames")!=len(enumerated):return False
+    if record.get("time_domain")=="source_pts":
+        if record.get("start_ticks") not in enumerated:return False
+        if not record.get("end_is_stream_tail") and record.get("end_ticks") not in enumerated:return False
+    return True
+
+def _dts_evidence_ok(record):
+    entry=_binding_entry(record)
+    if entry is None:return False
+    if entry.get("dts_evidence_required") is True:
+        dts=entry.get("dts_ticks")
+        if not isinstance(dts,(list,tuple)) or not dts:return False
+    return True
+
+def _tail_evidence_ok(record):
+    if record.get("method",{}).get("derivation")!=TAIL_DERIVATION:return False
+    if record.get("extent_state") not in TAIL_EXTENT_STATES:return False
+    reference=record.get("tail_measurement_ref")
+    if not isinstance(reference,str) or not reference:return False
+    uncertainty=record.get("uncertainty")
+    if not isinstance(uncertainty,(list,tuple)):return False
+    for item in uncertainty:
+        if not isinstance(item,Mapping):continue
+        facts=item.get("container_facts")
+        if (item.get("measured_source_digest")==record.get("source_content_digest")
+                and isinstance(facts,Mapping) and facts.get("duration_consistency")=="MATCH"
+                and isinstance(item.get("derivation"),str) and "duration_ts" in item["derivation"]):
+            return True
+    return False
+
+def is_binding_eligible(record:dict)->bool:
+    if not isinstance(record,Mapping):return False
+    if not record.get("produced_by_gate3_refinement_attempt"):return False
+    if record.get("evidence_class")!="MEASURED":return False
+    domain=record.get("time_domain")
+    if domain not in BINDING_DOMAINS:return False
+    if not _binding_covers(record):return False
+    if record.get("end_is_stream_tail") and not _tail_evidence_ok(record):return False
+    if domain=="source_frame":
+        if not record.get("method",{}).get("retained_enumeration"):return False
+        if not isinstance(record.get("frame_ordinal_basis"),Mapping):return False
+        if not _dts_evidence_ok(record):return False
+    return True
 
 def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identity:dict,time_domain:str,precision:str,
            retain_enumeration:bool=True,source_revision_id:str,source_content_digest:str,stream_index:int,
-           declared_rate=None,container_path:str|None=None)->dict:
+           declared_rate=None,container_path:str|None=None,measurement_artifact:dict|None=None,
+           selected_stream_index:int|None=None)->dict:
     start,end=requested
     if time_domain not in BINDING_DOMAINS:return {"blocked":"UNSUPPORTED_BINDING_DOMAIN","time_domain":time_domain}
     if not isinstance(stream_index,int) or isinstance(stream_index,bool) or stream_index<0:return {"blocked":"STREAM_INDEX_NOT_A_NON_NEGATIVE_INTEGER"}
-    if not isinstance(tool_identity,dict) or not tool_identity:return {"blocked":"TOOL_IDENTITY_REQUIRED"}
+    if not isinstance(tool_identity,Mapping) or not tool_identity:return {"blocked":"TOOL_IDENTITY_REQUIRED"}
     if precision not in PRECISION_TOKENS:return {"blocked":"UNRECOGNISED_PRECISION"}
     if precision!=A3_PRECISION_FOR_DOMAIN[time_domain]:return {"blocked":"PRECISION_NOT_ADMITTED_FOR_DOMAIN"}
     if end<=start:return {"blocked":"DEGENERATE_INTERVAL"}
-    if not table.is_boundary_member(start):return {"blocked":"ENDPOINT_NOT_A_PTS_MEMBER"}
-    end_tail=False
-    if not table.is_boundary_member(end):
-        ok,detail=recompute_tail(table,end,source_content_digest=source_content_digest,stream_index=stream_index,container_path=container_path)
-        if not ok:return detail
-        end_tail=True
-    if detect_discontinuity(table,start,end):return {"blocked":"DISCONTINUITY_SPANNED"}
-    vfr,p,basis,deviation=classify_vfr(table,declared_rate)
+    basis=None;ordinal_space=time_domain=="source_frame"
+    if ordinal_space:
+        basis=FrameOrdinalBasis(table,dedupe_policy="RETENTION",ordering="presentation")
+        retained=basis.count()
+        if start<0 or end>retained:
+            return {"blocked":"SOURCE_FRAME_ORDINAL_OUTSIDE_RETAINED_ENUMERATION",
+                    "start_ordinal":start,"end_ordinal":end,"retained_frames":retained}
+        end_tail=end==retained
+        included_ticks=table.ticks[start:end]
+    else:
+        if not table.is_boundary_member(start):return {"blocked":"ENDPOINT_NOT_A_PTS_MEMBER"}
+        end_tail=not table.is_boundary_member(end)
+        included_ticks=table.ticks
+    if end_tail and not container_path:return {"blocked":"TAIL_REQUIRES_MEASURED_CONTAINER"}
+    facts,mode=_resolve_byte_authority(table=table,source_content_digest=source_content_digest,
+                                       stream_index=stream_index,container_path=container_path,
+                                       measurement_artifact=measurement_artifact,
+                                       selected_stream_index=selected_stream_index,ordinal_space=ordinal_space)
+    if facts is None:return mode
+    tail_detail=None
+    if end_tail:
+        ok,tail_detail=_tail_state(table,facts,compare_end=end if not ordinal_space else None)
+        if not ok:return tail_detail
+    if ordinal_space:
+        if len(included_ticks)>=2 and detect_discontinuity(table,included_ticks[0],included_ticks[-1]):
+            return {"blocked":"DISCONTINUITY_SPANNED"}
+    elif detect_discontinuity(table,start,end):
+        return {"blocked":"DISCONTINUITY_SPANNED"}
+    vfr,p,vfr_basis,deviation=classify_vfr(table,declared_rate)
     digest=hashlib.sha256(f"{attempt_id}:{source_revision_id}:{stream_index}:{start}:{end}:{time_domain}".encode()).hexdigest()
-    return {"refinement_id":f"ref_{digest[:16]}","attempt_id":attempt_id,"source_revision_id":source_revision_id,
-            "source_content_digest":source_content_digest,"stream_index":stream_index,"evidence_class":"MEASURED",
-            "time_domain":time_domain,"precision":precision,"start_ticks":start,"end_ticks":end,"endpoint_semantics":"half_open",
+    dts_ticks=list(facts.get("dts_ticks") or ())
+    composition_offsets=list(facts.get("composition_offsets") or ())
+    pts_equals_dts=bool(facts.get("pts_equals_dts",True))
+    has_b_frames=int(facts.get("has_b_frames") or 0)
+    reorder_required=dts_evidence_required(has_b_frames=has_b_frames,pts_equals_dts=pts_equals_dts)
+    binding={"check":BINDING_CHECK,"derivation":mode,"source_bytes_sha256":facts["source_bytes_sha256"],
+             "measured_stream_index":facts["stream_index"],"media_timescale":facts["media_timescale"],
+             "nb_frames":facts["nb_frames"],"pts_ticks":list(facts["pts_ticks"]),
+             "ordinal_space":ordinal_space,"has_b_frames":has_b_frames,"pts_equals_dts":pts_equals_dts,
+             "dts_evidence_required":reorder_required,"composition_offsets":composition_offsets,
+             "dts_ticks":dts_ticks}
+    validation=[{"check":"T7_vfr_classification","vfr":vfr,"measured_reference_period":f"{p.numerator}/{p.denominator}" if p else None,"governing_basis":vfr_basis,"declared_rate_deviation":deviation},
+                binding]
+    if ordinal_space:
+        validation.append({"check":T8_CHECK,"has_b_frames":has_b_frames,"pts_equals_dts":pts_equals_dts,
+                           "dts_evidence_required":reorder_required,"dts_ticks":dts_ticks,
+                           "composition_offsets":composition_offsets,
+                           "result":"DTS_EVIDENCE_RECORDED" if reorder_required else "DTS_EVIDENCE_NOT_REQUIRED"})
+    record={"refinement_id":f"ref_{digest[:16]}","attempt_id":attempt_id,"source_revision_id":source_revision_id,
+            "source_content_digest":facts["source_bytes_sha256"],"stream_index":facts["stream_index"],
+            "evidence_class":"MEASURED","time_domain":time_domain,"precision":precision,
+            "start_ticks":start,"end_ticks":end,"endpoint_semantics":"half_open",
             "end_is_stream_tail":end_tail,"time_base":{"num":table.time_base.num,"den":table.time_base.den},
-            "method":{"tool":tool_identity,"derivation":TAIL_DERIVATION if end_tail else PTS_DERIVATION,"retained_enumeration":bool(retain_enumeration)},
-            "validation_results":[{"check":"T7_vfr_classification","vfr":vfr,"measured_reference_period":f"{p.numerator}/{p.denominator}" if p else None,"governing_basis":basis,"declared_rate_deviation":deviation}],
-            "method_kind":"deterministic","replay_availability":"replayable",
-            "frame_ordinal_basis":{"ordering":"presentation","dedupe_policy":"RETENTION"} if time_domain=="source_frame" else None,
-            "produced_by_gate3_refinement_attempt":True}
-
-def is_binding_eligible(record:dict)->bool:
-    if not record.get("produced_by_gate3_refinement_attempt") or record.get("evidence_class")!="MEASURED" or record.get("time_domain") not in BINDING_DOMAINS:return False
-    if record.get("end_is_stream_tail") and record.get("method",{}).get("derivation")!=TAIL_DERIVATION:return False
-    if record.get("time_domain")=="source_frame" and not record.get("method",{}).get("retained_enumeration"):return False
-    return True
+            "method":{"tool":tool_identity,
+                      "derivation":TAIL_DERIVATION if end_tail else (ORDINAL_DERIVATION if ordinal_space else PTS_DERIVATION),
+                      "retained_enumeration":bool(retain_enumeration)},
+            "validation_results":validation,"method_kind":"deterministic","replay_availability":"replayable",
+            "frame_ordinal_basis":basis.basis() if ordinal_space else None,
+            "uncertainty":[],"produced_by_gate3_refinement_attempt":True}
+    if end_tail:
+        record["extent_state"]=tail_detail["extent_state"]
+        record["last_frame_extent"]=None
+        record["tail_measurement_ref"]=f"{TAIL_REFERENCE_CHECK}:{facts['source_bytes_sha256']}"
+        record["uncertainty"]=[
+            {"check":TAIL_REFERENCE_CHECK,"scope":"tail","boundary":"interval_end","state":"DERIVED_NOT_OBSERVED",
+             "extent_state":tail_detail["extent_state"],"derivation":tail_detail["derivation"],
+             "measured_source_digest":tail_detail["measured_source_digest"],
+             "tail_end_ticks":tail_detail["tail_end_ticks"],"container_facts":tail_detail["container_facts"]},
+            {"check":TAIL_REFERENCE_CHECK,"scope":"tail","boundary":"last_frame_extent","state":"UNCERTAIN",
+             "derivation":"unobservable at a stream tail: no next presentation PTS"},
+        ]
+    return record

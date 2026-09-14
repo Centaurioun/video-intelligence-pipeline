@@ -15,6 +15,10 @@ def is_verifier_produced(a):
 def subject_identity(r):return r.get("refinement_id") or r.get("assertion_id")
 def attestation_covers(a,r,source_content_digest):
     return bool(is_verifier_produced(a) and subject_identity(r) in a["subject_assertion_refs"] and source_content_digest and a["named_input_digest"]==source_content_digest)
-def may_consume_for_binding(r):return bool(r.get("produced_by_gate3_refinement_attempt") and r.get("evidence_class")=="MEASURED" and r.get("time_domain") in ("source_pts","source_frame"))
+def may_consume_for_binding(r):
+    # FR-01: consuming a record for binding requires the same named-byte-bound authority
+    # that made it binding-eligible; a self-declared MEASURED/source_* shape is not enough.
+    from gate3.refinement import is_binding_eligible
+    return bool(is_binding_eligible(r))
 def may_consume_for_pass(r,a,*,source_content_digest=None):
     return bool(r.get("evidence_class") in ("MEASURED","MATCHED") and method_kind_of(r)=="deterministic" and r.get("replay_availability")=="replayable" and attestation_covers(a,r,source_content_digest) and a["agreement"]=="AGREE" and a["independent_of_producer"] is True)
