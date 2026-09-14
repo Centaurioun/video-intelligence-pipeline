@@ -646,3 +646,28 @@ kind of error that a self-report would have hidden.
 
 **FR closure is now 11/15:** FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-08, FR-09, FR-10, FR-11, FR-13.
 Open: FR-07 (W12), FR-12 (W9), FR-14 (W10), FR-15 (W13).
+
+### 10k. Round-22 — FR-14 completed BY THE ROOT
+
+No lane was dispatched for FR-14 (delegation has produced nothing for the two hard FRs, and FR-14 is
+small and fully specified by R-02.b as amended by R-09.a). Implemented directly in `src/gate3/qc.py`:
+
+- `QCReport` gains `support_records: dict` and `source_content_digest: str | None` as **status-derivation
+  inputs only**; `to_record()` deliberately does **not** emit them, because Appendix A.9 does not declare
+  them (R-09.a) — so no schema change is required.
+- `status` for a technical report now requires, for **every** ref in `supporting_evidence_refs`, that a
+  record exists in `support_records` **and** `gate3.evidence.may_consume_for_pass(record, attestation,
+  source_content_digest=<digest>)` is `True`, where `<digest>` is the explicit
+  `source_content_digest` if given else the attestation's `named_input_digest`; an explicit digest that
+  **contradicts** the attestation is itself blocking.
+- The previous `set(subject_assertion_refs) & set(supporting_evidence_refs)` intersection test is
+  **replaced**, never retained as a fallback — that was the defect: one covered subject could carry
+  unlimited unverified supports.
+- All existing whole-report conditions (non-empty checks, all `PASS`, verifier-produced attestation,
+  `AGREE`, `independent_of_producer is True`, editorial ⇒ `BLOCKED`) are retained unchanged.
+
+**Root-verified:** FR-14 RED 11 failures → **OK**; `test_qc` OK; `test_fr06_verifier_attestation` and
+`test_evidence` still OK (the predicate is now actually *called*, not reimplemented).
+
+**FR closure is now 12/15:** FR-01..FR-06, FR-08, FR-09, FR-10, FR-11, FR-13, FR-14.
+Open: FR-07 (W12), FR-12 (W9), FR-15 (W13).
