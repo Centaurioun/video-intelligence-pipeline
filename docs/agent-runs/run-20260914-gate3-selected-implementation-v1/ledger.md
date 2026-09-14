@@ -202,8 +202,76 @@ the selected branch by exact-blob checkout.
 | R-02.f | Per-FR schema-file ownership; deltas additive **optional** only (A.13 pins `required` exactly); no FR-10 global barrier. |
 | R-02.g | FR-15: re-measure output bytes; no thirteenth schema; verifier subject model does **not** widen. |
 | R-02.h | FR-11 `export_eligible` must not derive from `plan_scope` alone (frozen-rule violation). |
-| R-03 | **Corrects R-02.d.** FR-10 is TWO-PHASE: FRONT restores the twelve frozen Appendix A.1–A.12 bodies verbatim (they already declare `residual`, `tool_and_runtime_identity`, `invocation_provenance.rank/score`), TAIL reconciles producer deltas. Removes the FR-06/FR-10 mutual block. |
-| R-04 | Verification mechanics + §6 cycle breaks. `scripts/verify-gate3.py` is a confirmed false GREEN (exit 0 with 2/3 checks FAIL) — FR-06 fixes the wrapper, Task 16 parses the JSON. `verify-workspace.sh` cannot gate Gate-3 (asserts branch==main, forbids `src/gate3/**`) — Task 16 uses the offline subset plus a root-authored boundary check. Cycles {FR-07,FR-15} and {FR-10,FR-14} broken by phase-splitting FR-07 into A/B and FR-10 into front/tail. FR-05 Stage idempotency identity is a keyword-only parameter. `attestation.py`/`discriminating.py` declared in-scope with mandatory reporting. |
+| R-05 | GREEN wave schedule: FR-01/02/03 merged into one `refinement.py` writer; max 3–4 concurrent writers; explicit single-file serialization edge list; root-reserved integration items. |
+| R-06 | FR-04 mapping semantics: empty `params` defaults to identity for identity/affine (keeps legacy `test_mapping.py:5` green) but is never `exact` for piecewise/frame_list; caller-declared `exactness` non-authoritative. Appendix A.8 already declares `params`/`exactness`/`from_domain`/`to_domain`/`parents.minItems`, so W1 fixes FR-04's schema blocker and FR-12 gains its coordinate-space proof. |
+| R-07 | FR-03 tail schema home (new state fields are W14 additive-optional and must NOT be `enum`/`const` because A.13's token vocabulary is closed); `method` is closed so no nesting there; `uncertainty`/`validation_results` are already available; A.3's `frame_ordinal_basis` consts already enforce T2; `stream_index` is the explicit selected stream; FR-01/02 add no schema field. R-07.f: A.1 verbatim drops `stream_index.minimum` (runtime guard + A.3 `minimum` remain); blob-guard ownership split. |
+| R-08 | FR-06 verifier interface rulings: the report's top-level `verifier_entry_point_id` is RETAINED and must cross-bind to the attestation (single-sourcing it away is forbidden); `canonical_contract_blob_unchanged` becomes a mandatory check; `tool_and_runtime_identity` is the normative single property; tolerance lives inside free-form `observations`. |
+| R-09 | Schema-free dispositions for R05/R11/R12/R14: FR-14's `support_records`/`source_content_digest` are status-derivation-only inputs never persisted (A.9 confirms undeclared; `render_artifact_ref` already exists for FR-15); FR-12 treats metadata-absent records as one legacy comparable space; FR-11 uses A.6's existing `policy_decision_ref`; FR-05 interface names confirmed and the rank/score A.1-conformance defect assigned to W3 with a mandatory new observed RED. |
+
+## 8. RED FREEZE
+
+**RED freeze SHA: `f6b4df2638273bcf10140551573fd90b5110b0b9`**
+
+All fifteen FR-scoped RED modules are integrated on the selected branch at that SHA, and **every one
+was independently re-run by the root** on the integration SHA (not merely reported by its lane). Each
+lane's changed-path set was verified as exactly two files (its RED module + its memo).
+
+| FR | RED lane | Root-observed result at freeze | Proven RED | Controls (must stay green) |
+| --- | --- | --- | --- | --- |
+| FR-01 | R01 | `FAILED (failures=5)` / 6 tests | 5 | 1 |
+| FR-02 | R02 | `FAILED (failures=12)` / 13 tests | 12 | 3 |
+| FR-03 | R03 | `FAILED (failures=5)` / 8 tests | 5 | 3 |
+| FR-04 | R04 | `FAILED (failures=5)` / 9 tests | 5 | 4 |
+| FR-05 | R05 | `FAILED (failures=35)` / 17 tests | 8 methods | 9 methods |
+| FR-06 | R06 | `FAILED (failures=10)` / 11 tests | 10 | 1 |
+| FR-07 | R07 | `FAILED (failures=7)` / 11 tests | 7 | 4 |
+| FR-08 | R08 | `FAILED (failures=13)` / 15 tests | 13 | 2 |
+| FR-09 | R09 | `FAILED (failures=12)` / 14 tests | 12 | 2 |
+| FR-10 | R10 | `FAILED (failures=33, errors=1)` / 58 tests | 34 | 24 |
+| FR-11 | R11 | `FAILED (failures=18, errors=1)` / 23 tests | 17 | 5 |
+| FR-12 | R12 | `FAILED (failures=8, errors=2)` / 12 tests | 10 | 1 |
+| FR-13 | R13 | `FAILED (failures=6)` / 10 tests | 6 | 4 |
+| FR-14 | R14 | `FAILED (failures=11)` / 14 tests | 7 methods | 7 methods |
+| FR-15 | R15 | `FAILED (failures=11)` / 17 tests | 11 | 6 |
+
+RED integrity notes:
+
+- Every failure was checked to be an **assertion failure for the intended authority-derived reason**,
+  not an import/typo/collection error. R12's two `errors` and R10's/R11's one `error` each are
+  legitimate: R12's are the absent `mappings` interface, R10's is the verbatim A.13
+  `PreRevisionRecord` `TypeError`, R11's is the same signature defect asserted directly.
+- Baseline recomputation: with each module removed the pre-existing surface is `79 tests, OK
+  (skipped=1)`. No lane caused collateral failure in a legacy test.
+- A13's `PreRevisionRecord` error is a genuine cross-FR edge (R-01.b/R-01.c): FR-10's acceptance test
+  asserts a defect that lives in FR-11's file. W4 owns the fix.
+
+## 9. GREEN frontier
+
+| Wave | FR(s) | Branch | Base | State |
+| --- | --- | --- | --- | --- |
+| W1 | FR-10 front | `green/W1-fr10-front` | `f6b4df2` | ACTIVE_WRITE |
+| W2 | FR-01+02+03 | `green/W2-fr010203-temporal` | `f6b4df2` | ACTIVE_WRITE |
+| W3 | FR-05 | not yet created | — | READY_WRITE **after W1** (rank/score sub-task depends on A.1 restoration) |
+| W4 | FR-11 | `green/W4-fr11-plan-chain` | `f6b4df2` | ACTIVE_WRITE |
+| W5 | FR-04 | — | — | BLOCKED on W2 |
+| W6 | FR-08 | — | — | READY_WRITE (runner single-writer; independent of W1's schemas) |
+| W7 | FR-09 | — | — | BLOCKED on W6 |
+| W8 | FR-06 | — | — | BLOCKED on W2 (byte identity) + W1 (A.10 fields) |
+| W9 | FR-12 | — | — | BLOCKED on W5 |
+| W10 | FR-14 | — | — | BLOCKED on W8 |
+| W11 | FR-13 | — | — | BLOCKED on W4 |
+| W12 | FR-07-A | — | — | BLOCKED on W7 + W8 |
+| W13 | FR-15 | — | — | BLOCKED on W5, W8, W10, W11, W12 |
+| W14 | FR-10 tail + FR-07-B | — | — | BLOCKED on W10 + W13 |
+
+W1, W2 and W4 were launched together because their writable paths are fully disjoint
+(`schemas/** + schema_subset.py + test_schemas.py` vs `refinement/container/pts/ordinal/temporal/
+fixturegen/evidence` vs `plan/editorial/prerevision`), giving 3 concurrent writers — at L12's
+recommended ceiling of 4 and respecting every dependency edge in R-05.
+
+Every wave's acceptance requires the root to independently re-run: the FR's RED modules green, the
+full suite, `scripts/run-gate3-suite.sh`, and
+`root/checks/gate3_static_checks.py --check scope,blob,schemas,inventory`.
 
 ## 7c. Discovery wave disposition (COMPLETE)
 
