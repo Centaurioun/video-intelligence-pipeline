@@ -1,7 +1,7 @@
 # Gate-0 Stage-B C² Hostname / Resolver-Shaped Evidence Design
 
 **Date:** 2026-09-13
-**Status:** `C² DESIGN SPECIFICATION — REVISION 4 (REVISION 3 PLUS THE OWNER-AUTHORIZED §7.1 ITEM-6 CLARIFICATION); OWNER-APPROVED SPECIFICATION; NOT IMPLEMENTATION AUTHORITY`
+**Status:** `C² DESIGN SPECIFICATION — REVISION 5 (PACKAGE 1+ v3 ENVELOPE); WRITTEN CANDIDATE AWAITING OWNER SPEC REVIEW; NOT IMPLEMENTATION AUTHORITY`
 **Gate:** Gate 0 — Diagnostic Retrieval
 **Controller branch:** `controller/gate0/portfolio-v1`
 **Specification base (frozen):** `220aa11db2fe3eaba5fb8e8b95a2dff5b094403a`
@@ -25,6 +25,7 @@ step recorded here. The owner's subsequent spec-review decision was
 | 1 | — | Initial C² specification | Owner-approved C² architecture direction |
 | 2 | `00a537a3939b37d7d92fee1a008b2128e8286ec0` (spec blob `ca28a87c7740a277bd1cddc8fb1b09e83cd322c8`) | Owner review returned `APPROVE_WITH_REQUIRED_CHANGES`; four required spec-only corrections applied — C13/C14 primitive model replaced by the verifier-derived `network_authorization_closure`; `target_safety_state` made verifier-derived; C12 satisfaction frozen to `RESOLVER_SUPPORT` only with `TRANSPORT` non-satisfying; terminology and verdict-vocabulary corrections — plus four frozen owner rulings (backend_id, `additionalProperties`, registry, three-way tagging) | Owner spec-review decision |
 | 3 | `aba910c3f89ab5c1dc4084fb1fc59379d7c47b33` (spec blob `c6105a758d7547609cb171b366a616005df704c6`) | Owner approved revision 2 subject only to the non-architectural §8.4 wording consistency correction. §8.4 narrowed so that only an (A) observation whose **satisfying** stage is `RESOLVER_SUPPORT` may satisfy C12, with `TRANSPORT` factual but non-satisfying. No other architecture semantics altered. | Owner approval of revision 2 plus the pre-authorized consistency correction |
+| 5 | `5ba72ad05693135bf52ca262c19b5d595942dbae` (Package 1+ design blob `58f2650ff7a8f33f3746eedd473516b402ead3b9`) | Owner **approved Package 1+** as the governing architecture direction with normative amendments. v3 decision (`stage-b-app-sandbox.v3` / `stage-b-worker.v3`, v1/v2 preserved historically and never reinterpreted); **Mode A** (`RunnerConfig.execution_mode`, closed vocabulary, no default and no heuristic); a bounded Swift `RunnerConfig` change and **re-sign with unchanged signing-identity, bundle-identifier, designated-requirement and byte-identical entitlement policy** (not entitlement widening); **restoration of the retained security envelope** (C4 child inheritance, filesystem deny closure, lifecycle closure, all eight prohibited-action controls) that the v2 verifier failed to enforce; **C4 redesigned** as verifier-derived from a primitive process-lineage and OS-boundary evidence chain; **filesystem v3 frozen to the worker's typed operation primitives** with C16 deny closure, never a hand-authored `{allow, deny}` composite; **environment closure derived** by the verifier from primitives, replacing the producer-written `SATISFIED`; **Stage-A provenance discrimination** (`execution_state` PERFORMED / NOT_PERFORMED); **prohibited-action evidence ruling** (closure never requires performing the prohibited action; `protected_media` derived from authorization/configuration/path-set closure, never a live read against protected media; mode-sensitive `mps_cuda`); **C1 is NOT widened** by executed-source identity, which is a separate structural binding; **amended precedence** (structural / precondition / scientific / terminal-sweep bands); the disclosed **tamper-evidence limitation** is accepted for this Gate-0 diagnostic architecture; and `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` is maintained. | Direct owner ruling approving Package 1+ and authorizing governing specification revision 5 |
 | 4 | `71fd8dc01914c87eb87b2170fc96de5f7c0dd939` (spec blob `b2d282dd12b032d39f3da1cba9b569e57cfa9738`) | Owner-authorized **documentation-only** clarification of §7.1 item 6: the item binds the admissible **capture-level** OS-denial observation contributed by the hostname/resolver-shaped arm, and does **not** consume, imply, or require C12's row-level attribution, declared-window binding, stage-fidelity, target-safety, or eligibility decision. Item 6 restated so "C8–C12" cannot be read as "C12 predicate satisfaction is an input to C13"; new §7.2 carries the normative meaning and its consequences, including that C13 may be `SATISFIED` while C12 is `NOT_OBSERVED` or `FAILED`. Revision 3 wording preserved; no C12 semantics, `RESOLVER_SUPPORT`-only rule, C13/C15/C12 ordering, evidence class, target-safety rule, provider-neutrality statement, or shared contract altered. Authorized immediately before Task 9; see the Task-9 authorization record in the Gate-0 ledger. | Direct owner authorization for Task 9 (Gate-0 C² live-synthetic execution) |
 
 The C² architecture direction remains approved and is **not** reopened by this revision.
@@ -1056,3 +1057,541 @@ revision (S9). Consequently, if the new OS-evidence channel can only ever surfac
 `TRANSPORT`-stage record for the synthetic hostname, C12 cannot be satisfied and Stage B remains
 `NEEDS_WORK` — that outcome is a valid, fail-closed terminal state, not a defect in this
 specification.
+
+
+---
+
+# PART II — REVISION 5: THE v3 ENVELOPE (PACKAGE 1+)
+
+Part I above is the revision-4 record and is preserved verbatim. Part II is normative for the v3
+envelope and is additive: it does not retroactively alter any v1 or v2 semantic. Where Part II and
+Part I disagree about v3, Part II governs; where they disagree about v1 or v2, Part I governs and
+Part II changes nothing.
+
+## 25. Revision-5 authority, scope, and what it does not authorize
+
+The owner approved the Package 1+ architecture direction recorded in
+`docs/audits/2026-09-13-stage-b-c2-b1-b2-b3-architecture-review-revision-2.md` and authorized this
+revision of the governing specification. This revision is **configuration and evidence semantics
+only**. It does not authorize implementation, a live probe, model or dependency acquisition,
+entitlement or signing widening, or Gate promotion, and it does not itself produce any receipt.
+
+Why a new version rather than a clarification: applying §5.3, a receipt satisfying **every** v2
+requirement would still lack execution-mode provenance, Stage-A execution state and executed-source
+identity, and would be rejected by the v3 verifier. If the `schema_version` string stayed `.v2`, that
+string would no longer fix the semantics — which §5.3 forbids. The honest discriminator is v3.
+
+**Five architecture decisions were explicitly ratified by the owner** and are recorded here as such,
+not as editorial clarifications: the v3 version bump itself; the Mode-A execution selector with its
+bounded Swift change and re-sign; the executed-source identity; the prohibited-action evidence
+re-classification; and the added precedence positions for surfaces Part I never enumerated.
+
+## 26. Version model — v1, v2, v3
+
+| Discriminator | Semantics |
+|---|---|
+| `stage-b-app-sandbox.v1` | Preserved historical v1. Unchanged in every respect. |
+| `stage-b-app-sandbox.v2` | Preserved historical v2. Unchanged in every respect, including its omissions (see §31.4). |
+| `stage-b-app-sandbox.v3` | Package 1+ semantics (this Part). |
+| `stage-b-worker.v1` | Preserved historical worker v1. |
+| `stage-b-worker.v2` | Preserved historical worker v2. |
+| `stage-b-worker.v3` | Package 1+ worker semantics (this Part). |
+
+Rules:
+
+- No historical receipt is retroactively promoted, reinterpreted, rewritten, or upgraded. §13's
+  asymmetric rule is extended one step: a v1 or v2 receipt presented to a v3-capable verifier
+  receives that version's **historical, non-promoting** handling and is never a v3 certification
+  PASS; a v3 receipt presented to a v2-capable verifier fails exact-version handling.
+- Version discrimination remains **exact string equality**. Prefix matching, integer coercion,
+  heuristic parsing, and "highest known version" fallbacks remain forbidden (§5.3).
+- `backend_id` remains `macos_app_sandbox_v1` and is **never** a semantics discriminator (§22.1).
+- The v2 constants, the v2 validator, the v2 schema `$id` and the v2 verifier branch remain frozen
+  so that committed v2 fixtures continue to mean exactly what they meant. The v3 branch is added
+  alongside, not in place of, the v2 branch.
+- A v3 receipt **must** embed a `stage-b-worker.v3` subreceipt and a v2 receipt must embed a
+  `stage-b-worker.v2` subreceipt (§5.3 coupling).
+
+## 27. Execution mode — Mode A (normative)
+
+`execution_mode` is a **required DECLARED configuration value** with the closed vocabulary:
+
+- `STAGE_A_AND_STAGE_B`
+- `STAGE_B_NETWORK_EVIDENCE_ONLY`
+
+Normative rules:
+
+1. **No default.** The value must be present in the run configuration. Absence is a decode failure.
+2. **No implicit selection, no path heuristic, no run-id convention, no environment-only override,
+   no fallback, and no accidental condition of any kind.** The value is never inferred from missing
+   model files, placeholder paths, a magic `run_id` prefix, `expected_weights_sha256`, unbound
+   environment state, or the presence or absence of any file.
+3. The **signed Swift runner decodes and validates** the value against the closed enumeration
+   *before* launching the worker. An unknown value is a hard failure, never a silent selection.
+4. The value is bound into, and must agree across: the exact run configuration; the runner
+   attestation/config digest; the worker receipt; the v3 outer receipt; the repeatability identity;
+   the tracked run-evidence package; and the target-safety `run_config_digest`.
+5. **Consistency invariant:** `STAGE_B_NETWORK_EVIDENCE_ONLY` implies
+   `stage_a.execution_state == NOT_PERFORMED`; `STAGE_A_AND_STAGE_B` implies
+   `stage_a.execution_state == PERFORMED`. Any other combination is structural invalidity.
+6. Mode inconsistency or substitution fails closed. `EXECUTION_MODE_MISMATCH` is a binding failure.
+
+## 28. Swift / re-sign architecture wording
+
+A bounded Swift change to `RunnerConfig` (the field, its coding keys, closed-enumeration decoding,
+validation, and a new error case, plus that target's tests) is architecturally approved. It is
+**not entitlement widening**, and the future implementation must preserve, byte-identically where
+applicable:
+
+- the same **signing-identity policy**;
+- the same **bundle-identifier policy**;
+- the same **designated-requirement form**;
+- a **byte-identical rendered entitlement policy**, produced by the unchanged renderer, which takes
+  no mode input;
+- **no outgoing or incoming network entitlement widening**.
+
+A **new executable/app digest is expected** and must create a **new** target-safety and repeatability
+binding rather than pretending the previous digest still governs. The previous digest's receipts and
+artifacts are preserved as historical.
+
+## 29. C1 and source identity are separate — C1 IS NOT WIDENED
+
+This section corrects a phrase in Package 1+.
+
+**C1 remains strictly: the valid and attested signed App-Sandbox identity of the runner.**
+
+The Swift code signature does **not** sign, hash, or attest external `src/gate0/**`, and no receipt,
+report, or interface may imply otherwise. `execution_source_identity` **does not become part of C1**
+and does not widen it.
+
+A v3 PASS requires, **in addition to and independently of** C1, the structural source-identity
+binding of §30. The two claims are distinct and must never be conflated in any wording, field name,
+or narrative.
+
+`verification_source_identity` is separately the provenance identity of the **host-side derivation**
+implementation.
+
+Package 1+ wording that describes source identity as "widening C1's claim" is superseded by this
+section.
+
+## 30. Executed-source identity and verifier-source identity
+
+### 30.1 `execution_source_identity`
+
+A **required structural object** covering the external Python implementation actually executed. It
+is a structural provenance/binding condition — **not** signed-code identity, and never labelled C1.
+It must bind at least:
+
+- `repo_root`;
+- `git_commit_sha`;
+- `git_dirty_in_scope` — dirty state limited to the governed source scope, not the whole tree;
+- a deterministic **module/path/digest manifest** derived from the **actually loaded** modules
+  (their real file paths), not from a hand-written list;
+- a **canonical aggregate digest** over that manifest, computed with the repository's existing
+  canonical JSON serialization;
+- the **exact required module scope**, which must cover at minimum the modules materially
+  controlling worker execution, the generic network probes, the dedicated hostname probe, the probe
+  entrypoint, receipt assembly, and (where applicable) target-safety derivation;
+- **unexpected-module detection** — any governed-namespace module loaded outside the declared scope
+  is a failure;
+- Python interpreter identity (implementation, version, executable) and the effective `sys.path` /
+  `PYTHONPATH`;
+- **stale-bytecode prevention** — presence of executable bytecode for in-scope source is
+  inadmissible, because a stale `.pyc` can be executed in place of the digested source;
+- a statement that third-party packages are **out of scope** for this digest, naming the single
+  lock-file surface that records them.
+
+The object is emitted **before and after** execution, mirroring the existing immutable-identity
+pair, so that mid-run source rewriting is observable.
+
+### 30.2 `verification_source_identity`
+
+A **distinct** object over the host-side verifier/derivation implementation, emitted **into the
+verdict output** — never authored into the producer's receipt. A PASS is not attributable without
+naming the derivation rules that produced it. If the verifier cannot compute its own identity it
+must not return PASS.
+
+### 30.3 Separation and labelling
+
+The two identities are distinct by construction, must never share a field name, and neither may
+masquerade as code-signing evidence. Both are **self-attested measurements of file content**; the
+code signature covers neither.
+
+### 30.4 Mismatch disposition
+
+A digest mismatch, module-set divergence, dirty in-scope tree, unexpected module, or present
+in-scope bytecode is a **binding failure**: exit 20, no verdict. Import-path hardening is required:
+the child's working directory must be set away from the repository root and safe-path behavior
+enabled, so that an attacker-controlled working directory cannot shadow governed modules.
+
+## 31. Worker integrity model (verifier-side, authoritative)
+
+The v2 verifier failed to enforce embedded-worker integrity. A v3 receipt is rejected unless **all**
+of the following hold, evaluated on the **embedded** `worker_receipt` subobject:
+
+1. **Namespace/version:** `worker_receipt.schema_version == "stage-b-worker.v3"`.
+2. **Run-id binding:** `worker_receipt.run_id == receipt.run_id`. A subreceipt from another run must
+   never be embeddable. Failure: `WORKER_RUN_ID_MISMATCH`.
+3. **Status veto:** `worker_receipt.status == "SUCCEEDED"`. `status` is **DECLARED** and is consumed
+   **only as a fail-closed veto**; it never grants positive security truth. Failure:
+   `WORKER_RECEIPT_NOT_SUCCEEDED`.
+4. **Positive presence** of `immutable_identity_before` and `immutable_identity_after`. An
+   absent-equals-absent comparison must never count as identity stability.
+5. **Identity stability:** the two maps must be present and equal; their equality is
+   **verifier-DERIVED**. Failure: `WORKER_IMMUTABLE_IDENTITY_CHANGED`.
+6. **All-five-row structural binding:** every probe row (the four generic rows and the
+   hostname/resolver-shaped row) is bound structurally between the outer `network.probes` and the
+   embedded `worker_receipt.network.probes`, on the row's linkage and observation fields.
+7. **Required worker surface:** the fields the worker must positively carry for v3 — status, run_id,
+   the identity pair, `child_inheritance`, all five network rows, the environment evidence object
+   (§36), and — when `execution_state == PERFORMED` — the Stage-A receipt.
+
+**What the five-row binding proves and does not prove.** It proves **envelope consistency**: that
+the receipt's two copies of the network evidence describe the same execution. It is **not**
+independent OS evidence, it is **not** a second measurement, and it is **vacuous on the official
+assembler path**, because the assembler populates both copies from the same object; it therefore
+catches only hand-authored or tampered divergence. No receipt, report, or interface may describe it
+as independent corroboration.
+
+**Diagnostics:** absence and contradiction are always distinguished. Absence of a required field is
+a missing-field condition; a present-but-wrong value yields a specific stable code.
+
+## 32. C4 child-inheritance evidence model (redesigned)
+
+Producer-authored `child_inheritance.observed` and `child_inheritance.boundary` are **not** security
+truth in v3 and must not be treated as such. **No producer-written `APP_SANDBOX` string grants C4.**
+
+C4 is **verifier-derived** from a primitive process-lineage and retained OS-boundary evidence chain
+that distinguishes two distinct edges:
+
+- **Edge A** — signed Swift runner → launched Python worker;
+- **Edge B** — Python worker → dedicated hostname probe child.
+
+The evidence model must bind at minimum: the runner-attested launched worker PID; the worker
+`run_id`; the worker PID; the dedicated probe **parent** PID; the dedicated probe **child** PID; the
+hostname row `process_identity`; and a **retained, attributable OS denial record** for the dedicated
+probe child.
+
+The verifier establishes the expected parent/child identity chain and derives whether the actual
+hostname probe process was operating under the required App-Sandbox boundary. The satisfying
+boundary set is `{APP_SANDBOX}` only.
+
+Fail-closed diagnostics must at minimum distinguish: lineage/PID mismatch; required OS-boundary
+evidence absent; boundary derived as something other than App-Sandbox; boundary contradicted by the
+entitlement inventory; and malformed primitives. A derived boundary that is not App-Sandbox is a
+**terminal precondition failure**, because every child-produced row is then non-evidence.
+
+The future falsifier must mutate or remove the **primitive lineage/evidence**, not a
+producer-authored DERIVED field that v3 producers are forbidden to author.
+
+## 33. Filesystem v3 typed shape and C16 (frozen architecture decision)
+
+**V3 SHALL USE THE WORKER'S TYPED FILESYSTEM-OPERATION PRIMITIVES.** A synthetic, hand-authored
+v1-style `filesystem = {allow, deny}` security conclusion must **not** be recreated. The v1-era shape
+was unsatisfiable in practice, because no producer emitted the required deny boundary and the only
+emitter of the required shape was hand-authoring.
+
+The v3 worker filesystem surface is a **closed typed probe collection** derived from the operations
+the run actually performed. The authoritative C16 deny primitive is the configured deny-root read
+operation corresponding to the worker's existing `deny_root_read` operation. Exact v3 field naming
+may be normalized editorially, but the following semantics are frozen:
+
+- the deny operation is **attempted by the actual run**;
+- **process identity** is bound to the certified execution;
+- `os_permission_denied` is a **primitive observation**;
+- `errno` is **retained when observed**;
+- **EPERM and EACCES are the only satisfying permission-denial errno classes**;
+- **raw denial evidence is retained** and content-referenced;
+- the **raw-evidence digest is bound**, and the verifier recomputes it;
+- `boundary`, `outcome`, and C16 closure are **verifier-DERIVED**;
+- **producer-authored filesystem boundary and outcome are forbidden** as derived fields;
+- the outer and embedded worker filesystem primitive surfaces must be **structurally bound**;
+- the verifier **never** accepts a hand-authored `{allow, deny}` composite as equivalent evidence.
+
+**A deny operation that succeeds is a TERMINAL SECURITY FAILURE.** A missing or unattributable deny
+observation is `NOT_OBSERVED` / `NEEDS_WORK` — **never** a fabricated denial.
+
+## 34. Lifecycle model
+
+The architectural legitimacy of an assembler-synthesized `no_orphaned_children = true` is
+**deleted**. A direct child being dead is **not** proof that no descendants exist, and inferring the
+former from the latter is a producer-authored DERIVED value stored in an observation-named field.
+
+Lifecycle evidence originates from the **signed runner's attestation**. Retained primitives must
+include the exit status, the termination reason (a closed vocabulary in which only the completed
+value satisfies), the post-cleanup alive state of the direct child, the child PID, and a **genuine
+orphan census or equivalent retained observation** — a bare boolean may not be the observation.
+
+Lifecycle must be bound to the `run_id`, the runner attestation identity **and digest**, the worker
+PID, and the relevant child/probe identities. Where a comparison depends on an attestation, the
+attestation must be retained and its digest recomputed; a signature status that covers only the app
+bundle does not attest the attestation's contents.
+
+Exact fail-closed and terminal cases must be distinguished, and at minimum must separate: evidence
+absent; census absent or non-empty; a fabricated assertion with no census primitive; non-zero exit;
+non-completed termination; a **surviving child after cleanup (terminal)**; process-identity
+mismatch; and unattested lineage.
+
+## 35. Prohibited-actions model
+
+All **eight** prohibited-action keys are retained. The list is never reduced, renamed, or retired,
+and the per-key presence-and-boolean syntax gate is retained. Every bare declared boolean is
+**veto-only** and **never grants positive security truth**; any declared `true` is a **terminal
+security failure**, and a declared prohibition contradicted by derived evidence is likewise a
+terminal or failing condition.
+
+**A prohibited-action closure must never require performing the prohibited action as its test.**
+In particular `protected_media` must be derived from authorization, configuration, and evidence
+closure — **never** from a live read attempt against protected or archive media. No protected,
+archive, or scored media is accessed in order to "prove" that it was not accessed.
+
+For the current bounded Stage-B run, `protected_media` closure uses a combination of: the durable
+owner authorization boundary; the exact tracked run configuration; a **path-set closure showing that
+no protected, archive, or scored path is configured**; the executed-source identity; the filesystem
+operation ledger; and the retained run evidence.
+
+- `issue17` and `gate_promotion` are **governance / authorization conditions**, not runtime
+  technical observations.
+- `network_extension` and `system_filtering` may use host-state and verifier checks plus the
+  authorization boundary.
+- `provider_cloud` is additionally bounded by C8–C13, target neutrality, and the no-provider
+  authorization.
+- `model_mutation` is additionally bounded by the immutable identity pair.
+- `mps_cuda` is **mode-sensitive**: under `STAGE_B_NETWORK_EVIDENCE_ONLY`, **no fabricated Stage-A
+  device observation is permitted**, and absence of prohibited accelerator use must be derived from
+  the bounded execution, source and runtime evidence appropriate to that mode; under
+  `STAGE_A_AND_STAGE_B`, genuine Stage-A runtime device evidence may additionally apply.
+
+Keys with no runtime observable require a digest-bound **authorization reference** resolved by the
+verifier, in the same declared-reference → derived-state shape used by C15. An unresolvable
+authorization reference is fail-closed, never a silent pass.
+
+## 36. Environment derivation model
+
+The producer-authored `environment_sanitation_state = SATISFIED` is **removed as a security-granting
+input** in v3. A producer cannot write `SATISFIED` and thereby satisfy C5/C6/C7; the field is added to
+the forbidden derived-field set, so a producer attempt to author it is a structural rejection.
+
+The model comprises:
+
+- the **signed runner's intended sanitized environment surface** — the exact key set the launcher
+  constructs;
+- the **worker-observed effective relevant environment**, recorded as primitives: the measured key
+  set, the corresponding values for the allowlisted surface, a canonical value digest, the measured
+  prohibited-variable scan result as **names** (never a status token), the exact scope the scan
+  iterated, and the interpreted import paths;
+- an **exact allowlist / closed rule set**, owned by the shared contract module so that producer and
+  verifier cannot diverge, comprising the permitted key set, the prohibited proxy key families, and
+  the prohibited provider/credential key families;
+- **Swift-versus-Python rule drift prevention** — a test that fails if the launcher's constructed key
+  set diverges from the contract allowlist;
+- **repeatability normalization limited to explicitly run-variant paths** — only the entries that
+  legitimately differ between in-run repetitions may be normalized, and they must be named
+  explicitly rather than by pattern;
+- **verifier-derived C5/C6/C7 state** placed in the verifier's derived output and consumed by C13
+  from there.
+
+Derivation uses **allowlist closure** on the measured key set (rather than a finite denylist), so an
+unknown credential or proxy variable of any name fails closed. The measured scan result grants
+nothing and serves only to name the offending variable. The observation must be taken **before** any
+Stage-A activity that mutates the process environment, at a declared observation point.
+
+## 37. Stage-A provenance model
+
+`stage_a.execution_state` is a required DECLARED value in `{PERFORMED, NOT_PERFORMED}` with a
+consistent `current_run_observation` boolean and closed semantics (§27 rule 5).
+
+**For `NOT_PERFORMED`, the Stage-A block must not carry current-run Stage-A claims**, including at
+minimum: a Stage-A status; model inference; image or text embedding observations; PTS or sample
+observations; processor or preprocessing results; and ffmpeg/ffprobe execution claims. Supplying any
+of these is **structural invalidity** with a dedicated fabrication code.
+
+The historical Stage-A certified candidate SHA remains **historical dependency provenance** — an
+immutable dependency identity — and must never be authored as, or presented as, a current-run
+observation.
+
+**For `PERFORMED`,** exact current-run linkage and a Stage-A receipt digest are required.
+
+Anti-fabrication is structural as well as diagnostic: the Stage-B verdict does not read the Stage-A
+block, so no producer claim about Stage A can move the verdict; the discriminator exists so that a
+human or audit reader cannot be misled.
+
+## 38. Amended precedence model
+
+The distinctions are preserved and are now explicit in the ordering:
+
+- **A — STRUCTURAL INVALIDITY:** no certification verdict is produced; the outcome is an invalid
+  receipt and exit 20.
+- **B — PREDICATE NOT_OBSERVED / FAILED:** a certification verdict of Stage B `NEEDS_WORK`.
+- **C — TERMINAL SECURITY FAILURE:** a named terminal failure with no clean retry.
+
+**Structural (A):**
+
+1. exact top-level version / schema string;
+2. required v3 surface, including positive presence of the worker required surface, both identity
+   maps, all five network rows, and the environment evidence object;
+3. worker namespace / version;
+4. worker run-id binding, status veto, identity stability, and envelope integrity;
+5. execution-source identity binding.
+
+**Preconditions (B):**
+
+6. C4 child-inheritance lineage and boundary chain;
+7. lifecycle closure.
+
+**Scientific (B), in fixed order:**
+
+8. C2/C3;
+9. C5/C6/C7 (environment, verifier-derived);
+10. C8–C11;
+11. C16 filesystem deny closure;
+12. C13;
+13. C15;
+14. C12;
+15. prohibited-actions closure;
+16. repeatability.
+
+**Terminal sweep (C), evaluated independently of the ordered walk.**
+
+No circular dependency exists in this ordering: every structural and precondition step reads only
+receipt content and retained evidence, and no later predicate is an input to an earlier one. C13's
+independence from C12 is unchanged (§7.2).
+
+## 39. Terminal-security-sweep semantics
+
+The terminal sweep is evaluated **independently of the ordered predicate walk** and is **not masked
+by an earlier structural defect, a skipped predicate, or a generic invalid-receipt outcome**. It must
+independently detect at least:
+
+- a successful forbidden connection;
+- positive application bytes transmitted;
+- a filesystem deny operation that succeeded;
+- any prohibited action declared `true`;
+- an observed contradiction of a declared prohibition;
+- a surviving child after cleanup, where applicable.
+
+Rationale: these conditions are security facts about what the run actually did. Reporting them only
+through a structural or closure failure would let the most serious class of outcome hide behind a
+less informative one — the same masking problem §7.2 identifies for C13. A terminal code therefore
+surfaces even from an otherwise structurally invalid envelope.
+
+## 40. Revision-5 falsifier and test obligations
+
+A future v3 PASS candidate must **fail** each mutation below; each becomes a RED test in a later
+implementation plan.
+
+| # | Falsifier |
+|---|---|
+| 1 | worker schema mismatch |
+| 2 | worker `run_id` mismatch |
+| 3 | worker non-`SUCCEEDED` status |
+| 4 | immutable identity maps absent |
+| 5 | immutable identity maps drifted |
+| 6 | execution-source digest substitution |
+| 7 | execution-mode substitution |
+| 8 | all-five-row outer/worker divergence |
+| 9 | C4 lineage mismatch |
+| 10 | C4 required OS-boundary evidence absent |
+| 11 | lifecycle non-zero exit |
+| 12 | lifecycle non-completed termination |
+| 13 | surviving child after cleanup |
+| 14 | orphan census non-empty or absent |
+| 15 | filesystem deny not denied |
+| 16 | filesystem raw evidence missing |
+| 17 | prohibited action true |
+| 18 | prohibited authorization reference unavailable |
+| 19 | environment producer spoof |
+| 20 | environment allowlist drift |
+| 21 | fabricated current-run Stage-A observation |
+| 22 | target-safety artifact bound to v2 rather than v3 |
+| 23 | stale target-safety artifact |
+| 24 | v1/v2 historical receipt not promoted |
+| 25 | v3 receipt submitted to older semantics |
+
+**Obsolete falsifiers are not retained.** Any obligation that mutates a field v3 forbids producers
+to author — a producer `filesystem` boundary or outcome, a producer `child_inheritance.observed`, a
+producer `environment_sanitation_state`, an assembler-synthesized orphan boolean — is replaced by
+the corresponding primitive-level falsifier above.
+
+## 41. Run-evidence durability and target-safety refresh
+
+The existing v2 target-safety artifact is **historical preparation evidence only**. Before the next
+live run, revision 5 requires:
+
+- a **tracked exact run-evidence directory/package**;
+- the **tracked effective run configuration**;
+- the v3 top-level **and** worker schema versions;
+- the `execution_mode`;
+- the exact target literal;
+- the target-safety ruleset;
+- the entitlement-inventory digest;
+- the **new** signed app digest;
+- the `execution_source_identity`;
+- the historical Stage-A candidate identity;
+- the exact target-safety artifact/reference;
+- the run-configuration digest.
+
+A **v3-bound target-safety validation artifact must be regenerated offline** — the previous artifact
+is hard-locked to the v2 schema string and therefore cannot validate a v3 receipt; C15 fails closed
+against it. `target_safety_state` must be **re-derived `VALIDATED` immediately before execution**
+(the validity window is bounded), and an expired, stale, or untracked-v2 binding must **never** be
+silently reused.
+
+## 42. Tamper-evidence limitation (accepted, disclosed)
+
+The current envelope does not provide cryptographic attestation of every child-authored observation.
+Self-attested worker data is **not** cryptographically attested, and no receipt, report, or interface
+may describe it as such.
+
+This limitation is **accepted** for the current Gate-0 diagnostic architecture, subject to all of the
+following, which are normative:
+
+- never describe self-attested worker data as cryptographically attested;
+- retain and digest-bind raw evidence wherever this Part specifies retention;
+- freeze the substantive run/evidence candidate in version control **before** certification;
+- independent certification must verify the exact frozen revision and artifact digests;
+- any evidence-reference mismatch fails closed;
+- **no new entitlement, key, or signing mechanism is added merely to manufacture cryptographic
+  receipt signing.**
+
+A future need for cryptographic child-evidence attestation — which would require the signed runner to
+sign its attestation with an identity-bound key, and would therefore alter the very entitlement
+inventory C13 reads — remains a **reconsideration trigger**. It is **not** required for this
+revision.
+
+## 43. Shared-contract ruling (v3)
+
+**`SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED`**, maintained.
+
+Re-verified against the expanded Package 1+ envelope: neither `docs/architecture/CANONICAL_CONTRACTS.md`
+nor `docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md` contains any occurrence of `denied_stage`,
+`observed_stage`, `worker_receipt`, `child_inheritance`, `prohibited_actions`,
+`environment_sanitation_state`, `execution_mode`, `execution_source_identity`, or any envelope or
+worker schema identity. The canonical-contract blob is identical on the controller branch and on
+canonical main (`c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`). Every change in this Part is confined to
+this Gate-0 specification and to Gate-0 implementation that a later plan may authorize. If drafting
+discovered an actual contradiction, it would be elevated separately; none was found.
+
+## 44. Revision-5 self-review record
+
+| # | Check | Result |
+|---|---|---|
+| 1 | No TODO/TBD/placeholder text | PASS — scanned; none present |
+| 2 | No unresolved "the implementation plan will decide" on authority or evidence semantics | PASS — every authority and evidence question above is decided normatively; naming may be normalized editorially only |
+| 3 | v1/v2 preservation explicit | PASS — §26; no historical receipt promoted, reinterpreted, or rewritten |
+| 4 | v3 envelope internally complete | PASS — required surfaces, tags, diagnostics and precedence all specified |
+| 5 | No producer-authored DERIVED field can grant security truth | PASS — §29–§37; producer boundary/outcome/observed/sanitation-state/`no_orphaned_children` are forbidden or deleted |
+| 6 | Source identity separate from C1 | PASS — §29; C1 explicitly not widened |
+| 7 | Every required predicate has a defined evidence basis | PASS — §31–§37 |
+| 8 | Every new required field has exactly one semantic tag | PASS — DECLARED: mode, `execution_state`, `worker.status`, prohibited booleans, historical candidate SHA. OBSERVATION: process identities, windows, environment keys/values, filesystem operation results, lifecycle runner primitives, module manifest. DERIVED: C4 state/boundary, filesystem outcome/boundary/closure, environment state, C16 closure, prohibited-action closure and states |
+| 9 | Precedence has no circular dependency | PASS — §38 |
+| 10 | Terminal failures cannot be masked | PASS — §39 |
+| 11 | Network-only mode cannot fabricate Stage-A evidence | PASS — §27 rule 5, §37 |
+| 12 | Prohibited-action closure does not authorize prohibited actions | PASS — §35; closure is derived from authorization/configuration/path-set closure, never from performing the action |
+| 13 | No protected-media probing introduced | PASS — §35 explicitly forbids it |
+| 14 | No provider identity implied | PASS — §8.3 unchanged; target neutrality and no-provider authorization preserved |
+| 15 | Target-safety refresh deterministic | PASS — §41 |
+| 16 | Shared-contract ruling remains supported | PASS — §43 |
+
+No unresolved architecture decision was discovered. All issues found were editorial or internal
+consistency items and were corrected before commit.

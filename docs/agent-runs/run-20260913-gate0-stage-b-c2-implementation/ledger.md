@@ -822,3 +822,56 @@ target-safety validator's hard v2 lock, which forces offline regeneration.
 **Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
 `STAGE_B_C2_PACKAGE1_PLUS_DESIGN_AWAITING_OWNER_APPROVAL`. No implementation plan may be written
 until the owner approves.
+
+
+---
+
+# OWNER RULING - PACKAGE 1+ APPROVED; GOVERNING SPECIFICATION REVISION 5 WRITTEN
+
+Direct owner ruling approved **PACKAGE 1+** as the governing architecture direction, subject to
+normative owner amendments, and authorized **governing C2 specification revision 5 only**. The
+write was documentation-only: `src/`, `scripts/`, `schemas/`, `tests/`, `macos/`, entitlements,
+signing configuration, target-safety artifacts and the implementation plan were not modified, and
+`writing-plans` was not invoked.
+
+**Approved architecture decisions:** `stage-b-app-sandbox.v3` / `stage-b-worker.v3` with v1 and v2
+preserved historically; explicit **Mode A** (`RunnerConfig.execution_mode`, closed vocabulary, no
+default, no heuristic); a bounded Swift `RunnerConfig` change with rebuild and **re-sign** that
+preserves signing-identity, bundle-identifier and designated-requirement policy plus a
+byte-identical rendered entitlement policy (**not** entitlement widening); **restoration of the
+retained security envelope** (C4, filesystem deny closure, lifecycle closure, all eight
+prohibited-action controls); **verifier-derived environment closure** replacing the producer
+`SATISFIED` state; **verifier-side worker integrity** including run-id binding, status veto, positive
+identity-map presence, identity stability and the all-five-row outer/worker binding; **Stage-A
+provenance discrimination**; an **executed-source identity** plus a distinct verifier-source
+identity; the expanded structural / precondition / scientific / terminal precedence model; and
+offline regeneration of a v3-bound target-safety artifact and tracked run-evidence package before
+any future live run.
+
+**Owner amendments incorporated.** (a) **C1 is NOT widened**: C1 remains strictly the valid and
+attested signed App-Sandbox identity; `execution_source_identity` is a separate required structural
+provenance/binding condition and never part of C1; Package 1+ wording describing source identity as
+"widening C1's claim" is superseded. (b) **The filesystem v3 shape is frozen** to the worker's typed
+operation primitives with C16 deny closure (deny-root read operation, primitive
+`os_permission_denied`/`errno`, retained raw evidence and bound digest, verifier-derived
+boundary/outcome/closure, producer-authored boundary/outcome forbidden, no hand-authored
+`{allow, deny}` composite accepted); a successful deny is a terminal security failure and a missing
+observation is `NOT_OBSERVED`, never a fabricated denial. (c) **C4 is redesigned** as
+verifier-derived from a primitive process-lineage and OS-boundary chain distinguishing runner→worker
+from worker→dedicated-probe-child, with no producer-written `APP_SANDBOX` string granting C4.
+(d) **Prohibited-action closure never requires performing the prohibited action**: `protected_media`
+is derived from authorization/configuration/path-set closure and evidence, never a live read against
+protected media; `issue17` and `gate_promotion` are governance conditions; `model_mutation` is
+bounded by immutable identity; `mps_cuda` is mode-sensitive. (e) The disclosed
+**tamper-evidence limitation is accepted** for this Gate-0 diagnostic architecture, with no new
+entitlement or signing mechanism added.
+
+**Deliverables:** the governing specification revision 5
+(`docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md`, Part II
+sections 25-44, with the complete revision-4 record preserved in Part I) and the minimum
+coordinator-state correction.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_SPEC_REVISION_5_WRITTEN_AWAITING_OWNER_SPEC_APPROVAL`. Stage B remains `NEEDS_WORK`,
+`C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate
+promotion. No implementation plan may be written.
