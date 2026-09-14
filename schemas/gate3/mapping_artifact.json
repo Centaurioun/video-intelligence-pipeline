@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "artifact_type": {
+      "const": "mapping_artifact"
+    },
+    "availability": {
+      "type": "string"
+    },
+    "digest": {
+      "type": "string"
+    },
+    "exactness": {
+      "enum": [
+        "exact",
+        "quantized",
+        "unverified"
+      ]
+    },
+    "hop": {
+      "enum": [
+        "source_pts_to_frame",
+        "frame_to_proxy",
+        "proxy_to_timeline",
+        "timeline_to_rendered"
+      ]
+    },
+    "mapping_form": {
+      "enum": [
+        "affine",
+        "piecewise_segments"
+      ]
+    },
+    "mapping_id": {
+      "type": "string"
+    },
+    "method": {
+      "enum": [
+        "identity",
+        "affine",
+        "frame_list",
+        "piecewise"
+      ]
+    },
+    "parents": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "producer_attempt_id": {
+      "type": "string"
+    },
+    "reconstruction": {
+      "type": "boolean"
+    },
+    "residual": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "retention": {
+      "type": "string"
+    },
+    "validated_sample": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "mapping_id",
+    "artifact_type",
+    "digest",
+    "parents",
+    "producer_attempt_id",
+    "retention",
+    "availability",
+    "hop",
+    "method",
+    "mapping_form",
+    "validated_sample",
+    "residual",
+    "reconstruction"
+  ],
+  "title": "gate3.mapping_artifact",
+  "type": "object"
+}

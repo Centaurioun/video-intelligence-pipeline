@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "NOT_OBSERVED": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "fixture_id": {
+      "type": "string"
+    },
+    "fixture_scope": {
+      "const": "SYNTHETIC_FIXTURE"
+    },
+    "generated_from_recipe_ref": {
+      "type": "string"
+    },
+    "oracle_refs": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "principal_kind": {
+      "enum": [
+        "SYNTHETIC_HUMAN",
+        "DETERMINISTIC_TOOL"
+      ]
+    },
+    "production_eligible": {
+      "const": false
+    },
+    "real_authority_eligible": {
+      "const": false
+    },
+    "recipe_digest": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "fixture_id",
+    "fixture_scope",
+    "principal_kind",
+    "production_eligible",
+    "real_authority_eligible",
+    "generated_from_recipe_ref",
+    "recipe_digest",
+    "oracle_refs",
+    "NOT_OBSERVED"
+  ],
+  "title": "gate3.fixture_attestation",
+  "type": "object"
+}

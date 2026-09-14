@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "interval": {
+      "type": "null"
+    },
+    "occurrence_ref": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "record_id": {
+      "type": "string"
+    },
+    "revision_resolution": {
+      "const": "PENDING"
+    },
+    "source_revision_id": {
+      "type": "null"
+    },
+    "superseded_by": {
+      "type": "string"
+    },
+    "supersedes": {
+      "type": "null"
+    }
+  },
+  "required": [
+    "record_id",
+    "occurrence_ref",
+    "revision_resolution"
+  ],
+  "title": "gate3.prerevision",
+  "type": "object"
+}

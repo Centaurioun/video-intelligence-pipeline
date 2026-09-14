@@ -1,0 +1,46 @@
+"""Gate-3 implementation receipt consuming persisted evidence; no maturity promotion."""
+from __future__ import annotations
+import hashlib,json,pathlib
+from gate3.discriminating import load_discriminating_report,verify_discriminating_report
+from gate3.evidence import is_verifier_produced
+NON_CLAIMS=["no real-media execution","no editorial PASS","no production renderer selection","no AI/model QC claim","no archive-scale readiness"]
+NOT_OBSERVED=["protected-media processing","provider/cloud inference","model download/change","real human editorial decisions","real-media frame accuracy","OTIO/Premiere round-trip precision"]
+def load_persisted_json(path,*,kind):
+    if not path:return None,[f"{kind}_PATH_MISSING"]
+    p=pathlib.Path(path)
+    if not p.is_file():return None,[f"{kind}_FILE_ABSENT"]
+    try:return json.loads(p.read_text()),[]
+    except Exception as e:return None,[f"{kind}_UNPARSEABLE:{type(e).__name__}"]
+def measurement_record(m):return {"source_bytes_sha256":m["source_bytes_sha256"],"media_timescale":m["media_timescale"],"nb_frames":m["nb_frames"],"duration_ts":m["duration_ts"],"duration_consistency":m["duration_consistency"],"pts_ticks":list(m["pts_ticks"]),"stream_index":m["stream_index"],"stream_count":m["stream_count"]}
+def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_index=None):
+    errors=[]
+    if not isinstance(report,dict):return None,["VERIFIER_REPORT_NOT_OBJECT"]
+    from gate3.verify import mandatory_checks_passed
+    ok,fail=mandatory_checks_passed(report)
+    if not ok:errors.extend("MANDATORY_CHECK_NOT_PASS:"+x for x in fail)
+    att=report.get("attestation")
+    if not is_verifier_produced(att):return None,errors+["ATTESTATION_INVALID"]
+    if subject_ref not in att["subject_assertion_refs"]:errors.append("SUBJECT_NOT_COVERED")
+    if att.get("named_input_digest")!=source_content_digest:errors.append("NAMED_INPUT_DIGEST_MISMATCH")
+    if att.get("agreement")!="AGREE" or att.get("independent_of_producer") is not True:errors.append("VERIFIER_DID_NOT_AGREE")
+    if stream_index is not None:
+        obs=[o for o in att.get("observations",[]) if o.get("refinement_id")==subject_ref]
+        if not obs or obs[0].get("measured_stream_index")!=stream_index:errors.append("MEASUREMENT_STREAM_INDEX_MISMATCH")
+    return (att if not errors else None),errors
+def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None,container_measurement_path=None,resource_evidence_path=None,subject_ref=None,discriminating_report_path=None,expected_verifier_attempt_id=None,control_container_path=None,fixture_container_path=None,out_dir=None,gate0_suite_executed=False):
+    report,re=load_persisted_json(verifier_report_path,kind="VERIFIER_REPORT");meas,me=load_persisted_json(container_measurement_path,kind="CONTAINER_MEASUREMENT");res,rr=load_persisted_json(resource_evidence_path,kind="RESOURCE_EVIDENCE");disc,de=load_discriminating_report(discriminating_report_path)
+    measured_sha=meas.get("source_bytes_sha256") if isinstance(meas,dict) else None;stream=meas.get("stream_index") if isinstance(meas,dict) else None
+    att,ae=verify_verifier_report(report,subject_ref=subject_ref,source_content_digest=measured_sha,stream_index=stream) if isinstance(report,dict) and measured_sha and subject_ref else (None,["VERIFIER_REPORT_INVALID"])
+    if isinstance(meas,dict) and meas.get("duration_consistency")!="MATCH":me.append("DURATION_CONSISTENCY_NOT_MATCH")
+    disc_ok,disc_errors=(False,["NO_DISCRIMINATING_VFR"])
+    if isinstance(disc,dict):disc_ok,disc_errors=verify_discriminating_report(disc,expected_run_attempt=expected_verifier_attempt_id,control_path=control_container_path,fixture_path=fixture_container_path)
+    errors=re+me+rr+ae+de+disc_errors
+    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",not isinstance(res,dict) or res.get("resource_failure") is None),("NO_TESTS_PASSED",passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok)]
+    blocked=next((n for n,ok in gates if not ok),None)
+    def dig(path):
+        p=pathlib.Path(path) if path else None
+        return hashlib.sha256(p.read_bytes()).hexdigest() if p and p.is_file() else None
+    r={"candidate_sha":candidate_sha,"suite_command":suite_command,"tests_passed":passed,"verifier_report_ref":verifier_report_path,"verifier_report_digest":dig(verifier_report_path),"container_measurement_ref":container_measurement_path,"container_measurement_digest":dig(container_measurement_path),"container_source_sha256":measured_sha,"resource_evidence_ref":resource_evidence_path,"resource_evidence_digest":dig(resource_evidence_path),"verifier_attestation_id":att.get("attestation_id") if att else None,"verifier_entry_point_id":att.get("verifier_entry_point_id") if att else None,"named_input_digest":att.get("named_input_digest") if att else None,"verifier_agreement":att.get("agreement") if att else None,"verifier_independent":att.get("independent_of_producer") if att else None,"verifier_subject_refs":list(att.get("subject_assertion_refs",[])) if att else [],"claimed_subject_ref":subject_ref,"discriminating_report_ref":discriminating_report_path,"discriminating_report_digest":dig(discriminating_report_path),"discriminating_vfr_verified":disc_ok,"maturity_claimed":"M1_CONTRACTED","m3_would_be_claimable":blocked is None,"m3_blocked_by":blocked,"evidence_errors":errors,"provenance_scope":"structural-content-addressed (NOT cryptographic non-forgeability)","promotion_requires":"explicit owner promotion record referencing this run","non_claims":NON_CLAIMS,"NOT_OBSERVED":NOT_OBSERVED,"gate0_suite_executed":gate0_suite_executed}
+    if out_dir:
+        d=pathlib.Path(out_dir);d.mkdir(parents=True,exist_ok=True);(d/"receipt.json").write_text(json.dumps(r,indent=2,sort_keys=True))
+    return r

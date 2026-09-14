@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "editorial_decision_ref": {
+      "type": "string"
+    },
+    "endpoint_semantics": {
+      "const": "half_open"
+    },
+    "mapping_artifact_ref": {
+      "type": "string"
+    },
+    "order_index": {
+      "type": "integer"
+    },
+    "placement_id": {
+      "type": "string"
+    },
+    "plan_id": {
+      "type": "string"
+    },
+    "plan_revision": {
+      "type": "integer"
+    },
+    "playback_speed": {
+      "const": "1.0"
+    },
+    "source_interval_ref": {
+      "type": "string"
+    },
+    "timeline_domain": {
+      "type": "object"
+    },
+    "timeline_end_ticks": {
+      "type": "integer"
+    },
+    "timeline_start_ticks": {
+      "type": "integer"
+    },
+    "track": {
+      "type": "string"
+    },
+    "transition": {
+      "const": "HARD_CUT"
+    }
+  },
+  "required": [
+    "placement_id",
+    "plan_id",
+    "plan_revision",
+    "source_interval_ref",
+    "editorial_decision_ref",
+    "track",
+    "order_index",
+    "timeline_start_ticks",
+    "timeline_end_ticks",
+    "mapping_artifact_ref",
+    "timeline_domain",
+    "playback_speed",
+    "transition"
+  ],
+  "title": "gate3.timeline_placement",
+  "type": "object"
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "derived_from_refs": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "digest": {
+      "type": "string"
+    },
+    "export_eligible": {
+      "type": "boolean"
+    },
+    "pinned_decisions": {
+      "type": "object"
+    },
+    "pinned_refinements": {
+      "type": "object"
+    },
+    "placements": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "plan_id": {
+      "type": "string"
+    },
+    "plan_revision": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "plan_scope": {
+      "enum": [
+        "REAL",
+        "SYNTHETIC_FIXTURE"
+      ]
+    },
+    "real_authority_eligible": {
+      "type": "boolean"
+    },
+    "source_revision_ids": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "supersedes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "plan_id",
+    "plan_revision",
+    "digest",
+    "placements",
+    "pinned_refinements",
+    "pinned_decisions",
+    "source_revision_ids",
+    "plan_scope"
+  ],
+  "title": "gate3.edit_plan_revision",
+  "type": "object"
+}

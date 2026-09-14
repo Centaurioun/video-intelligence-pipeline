@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "accepted_sub_interval_ref": {
+      "type": "string"
+    },
+    "decided_on_refinement": {
+      "type": "string"
+    },
+    "decided_on_revision": {
+      "type": "integer"
+    },
+    "decision_class": {
+      "enum": [
+        "ACCEPT",
+        "REJECT",
+        "MODIFY"
+      ]
+    },
+    "decision_id": {
+      "type": "string"
+    },
+    "fixture_scope": {
+      "enum": [
+        "SYNTHETIC_FIXTURE"
+      ]
+    },
+    "options_considered": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "presentation_manifest_ref": {
+      "type": "string"
+    },
+    "principal_kind": {
+      "enum": [
+        "human",
+        "SYNTHETIC_HUMAN"
+      ]
+    },
+    "principal_ref": {
+      "type": "string"
+    },
+    "rationale": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "requested_modification": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "decision_id",
+    "principal_kind",
+    "principal_ref",
+    "decided_on_refinement",
+    "decided_on_revision",
+    "decision_class",
+    "rationale",
+    "options_considered"
+  ],
+  "title": "gate3.editorial_decision",
+  "type": "object"
+}

@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "time_domain": {
+            "enum": [
+              "source_pts",
+              "source_frame"
+            ]
+          }
+        },
+        "required": [
+          "time_domain"
+        ]
+      },
+      "then": {
+        "required": [
+          "time_base_or_rate"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "time_domain": {
+            "enum": [
+              "proxy_time",
+              "timeline_time",
+              "rendered_output"
+            ]
+          }
+        },
+        "required": [
+          "time_domain"
+        ]
+      },
+      "then": {
+        "required": [
+          "mapping_artifact_ref"
+        ]
+      }
+    }
+  ],
+  "properties": {
+    "assertion_id": {
+      "type": "string"
+    },
+    "assertion_status": {
+      "enum": [
+        "ACTIVE",
+        "UNCERTAIN",
+        "NOT_OBSERVED",
+        "SUPERSEDED"
+      ]
+    },
+    "asserts_policy_authorization": {
+      "const": false
+    },
+    "binding_eligible": {
+      "const": false
+    },
+    "config_digest": {
+      "type": "string"
+    },
+    "end": {
+      "type": "integer"
+    },
+    "endpoint_semantics": {
+      "const": "half_open"
+    },
+    "evidence_assertion_refs": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "evidence_class": {
+      "enum": [
+        "MEASURED",
+        "MATCHED",
+        "VISUALLY_OBSERVED",
+        "AUDIO_OBSERVED",
+        "EDITORIAL_INFERENCE"
+      ]
+    },
+    "input_coverage": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "interval_id": {
+      "type": "string"
+    },
+    "invocation_provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "config_digest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "derivation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "method_kind": {
+          "enum": [
+            "deterministic",
+            "model_scored",
+            "human_judged"
+          ]
+        },
+        "tool": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "method_kind",
+        "tool",
+        "derivation",
+        "config_digest"
+      ],
+      "type": "object"
+    },
+    "invocation_ref": {
+      "type": "string"
+    },
+    "mapping_artifact_ref": {
+      "type": "string"
+    },
+    "observation_group_key": {
+      "type": "string"
+    },
+    "origin_description": {
+      "type": "string"
+    },
+    "original_claim": {
+      "type": "object"
+    },
+    "precision": {
+      "enum": [
+        "semantic-window",
+        "source-pts",
+        "source-frame",
+        "timeline-rational",
+        "rendered-output"
+      ]
+    },
+    "producer_attempt_id": {
+      "type": "string"
+    },
+    "producer_kind": {
+      "enum": [
+        "human",
+        "deterministic_tool",
+        "model",
+        "comparison_method"
+      ]
+    },
+    "provider_status": {
+      "enum": [
+        "SUCCESS",
+        "PARTIAL",
+        "FAILED",
+        "UNSUPPORTED",
+        "ESCALATED"
+      ]
+    },
+    "refinement_eligibility": {
+      "enum": [
+        "ELIGIBLE",
+        "NOT_ELIGIBLE",
+        "BLOCKED"
+      ]
+    },
+    "source_revision_id": {
+      "type": "string"
+    },
+    "start": {
+      "type": "integer"
+    },
+    "stream_index": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "time_base_or_rate": {
+      "additionalProperties": false,
+      "properties": {
+        "den": {
+          "type": "integer"
+        },
+        "num": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "num",
+        "den"
+      ],
+      "type": "object"
+    },
+    "time_domain": {
+      "enum": [
+        "semantic_seconds",
+        "technical_window",
+        "matched_offset",
+        "source_pts",
+        "source_frame",
+        "proxy_time",
+        "timeline_time",
+        "rendered_output"
+      ]
+    },
+    "uncertainty": {}
+  },
+  "required": [
+    "assertion_id",
+    "source_revision_id",
+    "interval_id",
+    "stream_index",
+    "time_domain",
+    "origin_description",
+    "start",
+    "end",
+    "endpoint_semantics",
+    "evidence_assertion_refs",
+    "producer_attempt_id",
+    "evidence_class",
+    "producer_kind",
+    "invocation_ref",
+    "precision",
+    "uncertainty",
+    "assertion_status",
+    "refinement_eligibility",
+    "observation_group_key",
+    "binding_eligible"
+  ],
+  "title": "gate3.ingress_candidate",
+  "type": "object"
+}

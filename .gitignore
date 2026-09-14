@@ -45,3 +45,4 @@ prototypes/google-video-analyzer/dist/
 
 # Disposable exact bootstrap artifacts.
 .gate0-bootstrap/
+.gate3-artifacts/

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "derived_evidence_class": {
+      "const": "EDITORIAL_INFERENCE"
+    },
+    "manifest_id": {
+      "type": "string"
+    },
+    "order": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "ordering_policy": {
+      "type": "string"
+    },
+    "scores_authority": {
+      "const": "NONE"
+    },
+    "shown": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "tie_break_policy": {
+      "type": "string"
+    },
+    "visible_scores": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "shown",
+    "order",
+    "visible_scores",
+    "ordering_policy",
+    "tie_break_policy",
+    "scores_authority"
+  ],
+  "title": "gate3.presentation_manifest",
+  "type": "object"
+}
