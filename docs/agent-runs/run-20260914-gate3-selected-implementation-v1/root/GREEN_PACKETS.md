@@ -206,3 +206,51 @@ observables it asserts:
 **Preserve exactly:** `src/gate3/evidence.py`'s `may_consume_for_binding` byte-binding predicate and its
 R-13 `collections.abc`-tolerant record handling. `tests/gate3/test_fr06_verifier_attestation.py` is
 READ-ONLY (its caller fix is already integrated).
+
+---
+
+## W12 — FR-07-A receipt binding: SOLVED specification (root-derived, implementation NOT landed)
+
+The root derived this from `tests/gate3/test_fr07_receipt_claimability.py` and reverted its partial
+attempt so the selected branch stays green. **Implement exactly this.** Key discovery: FR-07-A's RED has
+**no positive control** — all 11 cases are not-claimable — but each case requires its **specific attacked
+axis** to appear in `[m3_blocked_by] + evidence_errors`, so a generic "blocked" is insufficient.
+
+Axis/synonym tuples pinned in the RED (a reported name must be in the matching tuple):
+
+| Attack | Admissible reported names |
+| --- | --- |
+| `candidate_sha="0"*40` | `CANDIDATE_SHA_NOT_RUN_MANIFEST_SHA`, `RUN_MANIFEST_FILE_ABSENT`, `NO_RUN_MANIFEST`, `RUN_MANIFEST_REQUIRED` |
+| `candidate_sha="UNBOUND"` | `CANDIDATE_SHA_UNBOUND`, `CANDIDATE_SHA_NOT_BOUND` |
+| fake `passed` (10**6) with no suite record | `SUITE_COMPLETENESS_NOT_DERIVED`, `SUITE_EVIDENCE_ABSENT`, `SUITE_COMPLETENESS_UNATTRIBUTABLE`, `RUN_MANIFEST_FILE_ABSENT`, `NO_RUN_MANIFEST` |
+| B2 control over a container that is not the selected candidate | `DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE`, `DISCRIMINATING_EVIDENCE_NOT_BOUND_TO_SELECTED_CANDIDATE`, `DISCRIMINATING_CONTROL_NOT_SELECTED_CANDIDATE`, `B2_CONTROL_NOT_SELECTED_CANDIDATE` |
+| `expected_verifier_attempt_id=None` | `B2_EVIDENCE_ATTEMPT_UNBOUND`, `DISCRIMINATING_ATTEMPT_UNBOUND`, `B2_ATTEMPT_NOT_BOUND`, `DISCRIMINATING_ATTEMPT_NOT_BOUND` |
+| resource self-inconsistency | (already fixed by W7's hunk — `resource_consistency_errors`) |
+| absent measurement path | `CONTAINER_MEASUREMENT_FILE_ABSENT`, `NO_CONTAINER_MEASUREMENT` |
+| one-sided digest tamper | `NAMED_INPUT_DIGEST_MISMATCH`, `VERIFIER_REPORT_INVALID` |
+| B2 attempt mismatch | `WRONG_RUN_ATTEMPT`, `NO_DISCRIMINATING_VFR` |
+
+**Required implementation (all four parts, or none):**
+
+1. `receipt.py`: add a keyword param `run_manifest_path=None`; load it with `load_persisted_json`.
+   **Use the name `RUN_MANIFEST_FILE_ABSENT` when the manifest is absent/missing** — that single name
+   satisfies BOTH the wrong-SHA tuple and the suite tuple, which is why a generic `RUN_MANIFEST_REQUIRED`
+   fails two tests.
+2. `receipt.py`: sentinel check first — `candidate_sha` in (`"UNBOUND"`, `"0"*40`) ⇒ `CANDIDATE_SHA_UNBOUND`
+   reported and the identity gate **blocking** (`not cid_errors`). Then, when a manifest IS present, bind
+   `candidate_sha` against its `idempotency_key`/`attempt_id`/`input_revision_refs`; a mismatch ⇒
+   `CANDIDATE_SHA_NOT_RUN_MANIFEST_SHA`. Suite completeness must come from the manifest's `failures` +
+   `tool_runtime_observations.modules_executed`, never the `passed` scalar.
+3. `receipt.py`: add the two B2 axes **as reported errors** (not only as gates, so they survive another
+   gate firing first): `expected_verifier_attempt_id is None` ⇒ `B2_EVIDENCE_ATTEMPT_UNBOUND`; and
+   `disc.get("control_source_sha256") != measured_sha` ⇒
+   `DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE`. Both were derived but not landed.
+4. Root plumbing (authorized, assertions byte-identical): `tests/gate3/test_receipt.py` and
+   `tests/gate3/test_fr09_resource_recovery.py` `_honest_chain` must write a small persisted run manifest
+   (with `idempotency_key == candidate_sha`, a `failures` list and
+   `tool_runtime_observations.modules_executed`) and pass `run_manifest_path=`; otherwise their
+   claimable assertions block. `scripts/make-gate3-receipt.py` must `return 0 if
+   rc["m3_would_be_claimable"] else 1` (the RED asserts a non-zero exit for `UNBOUND`).
+
+**Gate polarity trap the root hit:** the `gates` tuples are `(name, ok)`, so a blocking condition is
+`not errors`, not `bool(errors)`. Inverting it silently makes every receipt claimable.
