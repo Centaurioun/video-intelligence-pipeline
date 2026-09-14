@@ -564,3 +564,24 @@ and re-dispatched the same way, from a worktree at the current selected head.
 **Rule being applied:** a lane is judged stalled by its *artifact* (worktree byte-state), not by its
 registry status, and a stalled lane is re-dispatched from the current head rather than left to
 accumulate stale context.
+
+### 10h. Round-17 — W8 interrupted and re-dispatched (same treatment as W5)
+
+W8 (FR-06) remained write-free for a fourth consecutive round, carrying only the redundant
+`test_fr06` caller edit (which the root had already applied and asked it to revert). Applying the rule
+recorded in §10g — judge by artifact, re-dispatch from the current head — the root:
+
+- interrupted `a1506168…` (stopped cleanly; no work lost, its worktree held no production change);
+- created `lanes/W8b-fr06-verifier` on branch `green/W8b-fr06-verifier` at the CURRENT selected head
+  `6304541`, so the re-dispatch does not inherit W8's stale base or its stale accumulated context;
+- issued a prescriptive packet that reads the current `verify.py`/`verify-gate3.py` state back to the
+  lane, states the ten required behaviours from R-08/R-04.a inline, forbids all test edits (the caller
+  fix is already integrated), and — importantly — tells it explicitly that `src/gate3/evidence.py`
+  carries W2's byte-binding predicate `may_consume_for_binding` plus R-13's `collections.abc`
+  tolerance, both of which it must preserve untouched.
+
+**Acceptance gate stated to W8b:** `gate3_static_checks.py --check verify` must go **FAIL → PASS**.
+That is the machine-checkable proof the false GREEN is fixed, and it is the last failing root gate.
+
+**Frontier now:** W5b (FR-04) and W8b (FR-06) are the only two active lanes. Both launched from
+`6304541`. The two stalled agents are stopped and are not reusable.
