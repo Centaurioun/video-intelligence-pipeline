@@ -1,4 +1,4 @@
-# Gate-0 Stage-B C² **v3** Implementation Plan — Revision 8
+# Gate-0 Stage-B C² **v3** Implementation Plan — Revision 9
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -24,9 +24,10 @@
 | 5 | `9d7a3aaa4a986e03d0d6e382dfbb03c3af83b478` | `NEEDS_FINAL_TECHNICAL_CORRECTION` | Lifecycle/census implementation defects remained in the canonical bodies |
 | 6 | `b3d1cfa59e2db46edb5abe6946da102a797f9ece` | `NEEDS_FINAL_ABI_CORRECTION` | Darwin libproc ctypes ABI not wired consistently |
 | 7 | `f2e021aede427586d63c28b750f509a701c6fc30` | `NEEDS_EXECUTION_READINESS_CORRECTION` | Execution-readiness defects in the test/pseudocode surface |
-| 8 | *(this revision)* | awaiting owner approval | R8-1…R8-7 applied; architecture and specification unchanged |
+| 8 | `3e48ae76fabd21721e6c8289223c059864ab5b53` | `NEEDS_TEST_HARNESS_SAFETY_CORRECTION` | Test-harness execution defects |
+| 9 | *(this revision)* | awaiting owner approval | R9-1…R9-10 applied; architecture and specification unchanged |
 
-Revisions 1–7 are preserved in Git history. **This file is the single canonical plan and contains exactly one authoritative body per task.**
+Revisions 1–8 are preserved in Git history. **This file is the single canonical plan and contains exactly one authoritative body per task.**
 
 ---
 
@@ -965,11 +966,9 @@ def run_worker(cfg):
                          "historical_certified_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA}
     # Every governed child-spawn opportunity has now completed in BOTH modes.
     # spawn_log is wired to the ACTUAL spawn-capable operations, not a bare marker.
-    spawn_log.record("ALL_SPAWNS_COMPLETE")   # convenience marker only; not evidence
+    _record_spawn_event("ALL_SPAWNS_COMPLETE")   # convenience marker only; not evidence
     final_observation = _observe_final_descendants(os.getpid())
-    spawn_log.record("FINAL_DESCENDANT_OBSERVATION")
-    assert spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION") > \
-        spawn_log.last_index("ALL_SPAWNS_COMPLETE"), "CENSUS_NOT_FINAL"
+    _record_spawn_event("FINAL_DESCENDANT_OBSERVATION")
     after = immutable_identity(cfg, mode=mode)
     source_after = compute_source_identity(mode=mode)
     receipt = _assemble_and_persist_worker_receipt(
@@ -1084,13 +1083,17 @@ def _bind_proc_listchildpids():
 class FakeProcListchildpids:
     """Deterministic, recursion-safe stand-in for the bound libproc function."""
 
-    def __init__(self, *, children_by_pid=None, default_callback=None,
-                 fail_pids=None, full_pids=None, full_count_floor=64):
+    def __init__(self, *, children_by_pid=None, default_callback=None, fail_pids=None,
+                 fill_until_pids=None, always_full_pids=None):
         self.children_by_pid = dict(children_by_pid or {})
         self.default_callback = default_callback or (lambda pid, cap: [])
         self.fail_pids = dict(fail_pids or {})       # pid -> errno
-        self.full_pids = set(full_pids or ())        # pids that always fill the buffer
-        self.full_count_floor = full_count_floor
+        # R9-1: TWO DISTINCT behaviours, never one state.
+        #   fill_until_pids -> fills only the FIRST (64-entry) buffer, then fits
+        #   always_full_pids -> count == capacity at EVERY capacity (truncation only)
+        self.fill_until_pids = set(fill_until_pids or ())
+        self.always_full_pids = set(always_full_pids or ())
+        self.first_capacity = 64
         self.calls = []                              # (pid, buffersize_bytes)
 
     def __call__(self, ppid, buffer, buffersize_bytes):
@@ -1106,13 +1109,18 @@ class FakeProcListchildpids:
             ctypes.set_errno(self.fail_pids[ppid])
             return -1
 
-        if ppid in self.full_pids:
-            count = max(self.full_count_floor, capacity)
+        if ppid in self.always_full_pids:
+            count = capacity                      # never fits: used only for truncation
+            assert count <= capacity
+            return count
+        children = self.children_by_pid.get(ppid)
+        if children is None:
+            children = self.default_callback(ppid, capacity)
+        if ppid in self.fill_until_pids and capacity == self.first_capacity:
+            count = capacity                      # first buffer fills to capacity
         else:
-            children = self.children_by_pid.get(ppid)
-            if children is None:
-                children = self.default_callback(ppid, capacity)
-            count = len(children)
+            count = len(children)                 # the retry buffer fits the children
+        assert count <= capacity, "fake would overflow the supplied buffer"
 
         assert count <= capacity, "fake would overflow the supplied buffer"
         if ppid not in self.full_pids:
@@ -1152,11 +1160,13 @@ def test_census_error_primitive_on_negative_result():
 
 
 def test_full_buffer_grows_the_root_call_and_only_root_sizes_are_asserted():
-    # Root 4242 always fills the buffer; every child is a leaf returning zero.
+    # R9-1 A: FIT-AFTER-GROWTH.  Root 4242 fills only the first 64-entry buffer;
+    # the 128-entry retry fits and writes the configured 64 children.  Every
+    # child is a leaf returning zero.
     children = list(range(1, 65))
     fake = FakeProcListchildpids(children_by_pid={4242: children},
                                  default_callback=lambda pid, cap: [],
-                                 full_pids={4242})
+                                 fill_until_pids={4242})
     obj = _observe_final_descendants(4242, proc_listchildpids=fake)
     root_sizes = [size for pid, size in fake.calls if pid == 4242]
     assert root_sizes == [256, 512]
@@ -1178,7 +1188,9 @@ def test_census_count_exceeding_capacity_fails_closed():
 
 
 def test_census_bounded_repeated_full_result_is_truncated():
-    fake = FakeProcListchildpids(full_pids={4242})
+    # R9-1 B: ALWAYS-FULL.  count == capacity at every capacity, so only bounded
+    # truncation can terminate.
+    fake = FakeProcListchildpids(always_full_pids={4242})
     obj = _observe_final_descendants(4242, proc_listchildpids=fake)
     assert obj["observation_state"] == "NOT_OBSERVED"
     assert "PROC_LISTCHILDPIDS_TRUNCATED" in obj["error_primitive"]
@@ -1239,6 +1251,33 @@ def test_no_subprocess_launch_is_reachable_after_the_final_census(worker_config,
     run_worker(worker_config(mode="STAGE_A_AND_STAGE_B", asserted_stage="RESOLVER_SUPPORT"))
     census = spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION")
     assert all(seq < census for seq in spawn_log.spawn_sequences())
+```
+
+**Production seam (R9-7).** `spawn_log` is **not** a production global. Production code calls a narrow no-op seam, which tests monkeypatch:
+
+```python
+def _record_spawn_event(tag: str) -> None:
+    """Narrow no-op spawn/observation seam.  Tests monkeypatch this."""
+    return None
+```
+
+Every spawn-capable production site calls `_record_spawn_event("<TAG>")`; the seam itself spawns nothing and holds no mutable global state. The test-side recorder fixture provides the ordered API:
+
+```python
+class SpawnRecorder:
+    def __init__(self): self.events = []
+    def __call__(self, tag): self.events.append(tag)
+    def last_index(self, tag): return max(i for i, e in enumerate(self.events) if e == tag)
+    def indices_like(self, tag): return [i for i, e in enumerate(self.events) if e == tag]
+    def spawn_sequences(self):
+        return [i for i, e in enumerate(self.events) if "SPAWN" in e]
+
+
+@pytest.fixture
+def spawn_log(monkeypatch):
+    rec = SpawnRecorder()
+    monkeypatch.setattr("gate0.feasibility.macos_stage_b_worker._record_spawn_event", rec)
+    return rec
 ```
 
 After the final census, code reachable before worker-receipt finalization contains **no** subprocess or child-launch call; the RED above proves this behaviourally rather than by comment.
@@ -1996,6 +2035,13 @@ After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` com
 | R8-5 graph/heading/commit ownership wording | 3, 5 | graph review | Task 3/5 wording |
 | R8-6 truthful Task-3 RED reason | 3 | RED description | excludes the in-file fixture |
 | R8-7 collected-count authority for Task 5 | 5 | `--collect-only` | recorded count |
+| R9-1 fit-after-growth vs always-full fakes | 5 | `test_full_buffer_grows_the_root_call_and_only_root_sizes_are_asserted` | `fill_until_pids` / `always_full_pids` |
+| R9-2/R9-3/R9-10 fixture + seam closure | 1, 5, 8–19 | Task-5 `--collect-only` succeeds | Test Fixture / Seam Inventory |
+| R9-4/R9-5 zero-live-I/O + traps | 5 | `test_the_live_network_trap_is_active` | `worker_harness`, `_forbid_live_network` |
+| R9-6 `worker_config` semantics | 5 | absent-field test omits the key | concrete factory |
+| R9-7 production spawn-event seam | 5 | spawn-order REDs | `_record_spawn_event`, `spawn_log` |
+| R9-8 Stage-A branch without real Stage-A | 5 | synthetic runner/ffprobe doubles | `_stage_a_runner` double |
+| R9-9 collect-only before RED | all | `--collect-only -q` first | recorded RED reason |
 
 **Coverage result: complete.**
 
@@ -2006,7 +2052,7 @@ After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` com
 | Check | Result |
 |---|---|
 | Exactly one authoritative body per task | PASS — Tasks 1–20, no override appendix |
-| No stale revision-2/3 handoff | PASS — title, history, state, graph, bodies, matrix, self-review and handoff all state revision 8 |
+| No stale revision-2/3 handoff | PASS — title, history, state, graph, bodies, matrix, self-review and handoff all state revision 9 |
 | No executable ASCII `...` or Unicode `…` | PASS — scanned inside every fenced code block; none |
 | No undefined helper | PASS — every helper is defined at or before first use |
 | No nonexistent Swift API | PASS — real `RunnerConfig(jsonData:fileManager:)`, one planned error case, one planned test seam |
@@ -2025,9 +2071,241 @@ After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` com
 
 ## Execution Handoff
 
-**This is the single current handoff for plan revision 8.** Two execution options, **neither authorized yet**:
+**This is the single current handoff for plan revision 9.** Two execution options, **neither authorized yet**:
 
 1. **Subagent-Driven (recommended)** — a fresh subagent per task, review between tasks.
 2. **Inline Execution** — execute in this session with `executing-plans` and checkpoints.
 
-The plan may not be executed until the owner approves revision 8 **and** separately authorizes implementation. After Task 20's frozen, certified pre-live candidate, a **further** explicit owner authorization is required for the live v3 signed-app run, including verification that the lifecycle census actually works under App Sandbox.
+The plan may not be executed until the owner approves revision 9 **and** separately authorizes implementation. After Task 20's frozen, certified pre-live candidate, a **further** explicit owner authorization is required for the live v3 signed-app run, including verification that the lifecycle census actually works under App Sandbox.
+
+
+---
+
+## Test Harness Closure (R9-2 … R9-10)
+
+This section is normative for the whole plan and is **not** an override appendix: it defines the test doubles, seams and fixtures that the task bodies above reference, and every definition appears **before first use** in execution order.
+
+### R9-4 / R9-5 — zero-live-I/O by construction, with fail-closed traps
+
+**No unit test may reach a live network, DNS, TCP, UDP, dedicated hostname child, ffmpeg/ffprobe, model, protected/archive media, provider transport, or a signed app.** The Task-5 worker harness replaces, in the worker module namespace:
+
+```python
+@pytest.fixture
+def worker_harness(monkeypatch, tmp_path):
+    """All side effects synthetic.  Nothing here spawns, connects, or reads real inputs."""
+    monkeypatch.setattr("gate0.feasibility.macos_stage_b_worker.run_generic_network_probes",
+                        lambda loopback, proxy: SYNTHETIC_GENERIC_PROBES)
+    monkeypatch.setattr("gate0.feasibility.macos_stage_b_worker._run_dedicated_hostname_attempt",
+                        synthetic_hostname_attempt)
+    monkeypatch.setattr("gate0.feasibility.macos_stage_b_worker._stage_a_runner",
+                        lambda: synthetic_stage_a_runner)
+    monkeypatch.setattr("gate0.feasibility.macos_stage_b_worker._run_probe_ffprobe",
+                        synthetic_ffprobe)
+    return tmp_path
+```
+
+Low-level **fail-closed traps** make an accidental escape a test *failure*, not a silent live operation:
+
+```python
+@pytest.fixture(autouse=True)
+def _forbid_live_network(monkeypatch):
+    def _trap(*_a, **_k):
+        raise AssertionError("LIVE_NETWORK_FORBIDDEN_IN_UNIT_TEST")
+    monkeypatch.setattr("gate0.feasibility.macos_stage_b_network._tcp", _trap, raising=False)
+    monkeypatch.setattr("gate0.feasibility.macos_stage_b_network._dns_udp", _trap, raising=False)
+    monkeypatch.setattr("subprocess.Popen", _trap)
+    monkeypatch.setattr("socket.create_connection", _trap, raising=False)
+    monkeypatch.setattr("socket.getaddrinfo", _trap, raising=False)
+
+
+def test_the_live_network_trap_is_active():
+    from gate0.feasibility import macos_stage_b_network as net
+    with pytest.raises(AssertionError, match="LIVE_NETWORK_FORBIDDEN_IN_UNIT_TEST"):
+        net._tcp("stage-b-synthetic-resolver-probe.invalid", 443, 1.0)
+```
+
+Real dedicated-child spawning is likewise unreachable in unit tests: `_run_dedicated_hostname_attempt` is replaced, and the `subprocess.Popen` trap covers any residual spawn path.
+
+### R9-4 — census tests isolated from the worker tests
+
+`tests/gate0/unit/test_macos_stage_b_v3_census.py` holds the direct census/ABI oracles and calls `_observe_final_descendants` **only** with an injected `FakeProcListchildpids`; it never loads real libproc and never calls `run_worker`.
+
+### R9-6 — `worker_config` semantics (exact)
+
+```python
+@pytest.fixture
+def worker_config(tmp_path):
+    def _make(*, mode, asserted_stage="RESOLVER_SUPPORT", spawn_fails=False,
+              stage_a_paths=None, **extra):
+        cfg = {"run_id": "r1", "repo_root": str(tmp_path / "repo"),
+               "python_executable": sys.executable,
+               "output_root": str(tmp_path / "out"), "deny_root": str(tmp_path / "deny"),
+               "worker_receipt": str(tmp_path / "out" / "worker.json"),
+               "runner_attestation": str(tmp_path / "out" / "runner.json"),
+               "loopback_port": 1, "proxy_port": 2, "execution_mode": mode}
+        # R9-6: asserted_stage=None means OMIT the key entirely (absent-field test).
+        if asserted_stage is not None:
+            cfg["asserted_stage"] = asserted_stage
+        # Stage-A-only paths stay inert; constructing the config must not stat them.
+        base = Path(stage_a_paths[0]) if stage_a_paths else tmp_path / "inert"
+        cfg.update({"model_root": str(base / "model"), "synthetic_root": str(base / "syn"),
+                    "synthetic_media": str(base / "media.mp4"),
+                    "ffmpeg_path": str(base / "ffmpeg"), "ffprobe_path": str(base / "ffprobe")})
+        cfg.update(extra)
+        return cfg
+    return _make
+```
+
+`asserted_stage=None` omits the key because `test_absent_asserted_stage_fails_before_probe_execution` is specifically an absent-field test. `spawn_fails=True` configures the synthetic dedicated-attempt double to fail before producing admissible child evidence.
+
+### R9-8 — Stage-A branch without real Stage-A execution
+
+The `STAGE_A_AND_STAGE_B` branch is proven with a **synthetic Stage-A runner double** and an ffprobe double; real model/ML/ffmpeg execution is never required to prove branch selection. The network-only lazy-import property is proven by the `sys.modules` assertion and by the `MAIN_IMPORT_PROBE` subprocess test; if the lazy property itself needs isolation, `_stage_a_runner` is monkeypatched to the synthetic double. No model download, model read, ffmpeg execution or MPS/CUDA use is authorized anywhere in this plan.
+
+### R9-9 — collect-only before RED
+
+For **every** newly planned test module, the first command is:
+
+```bash
+PYTHONPATH=src <venv>/bin/python -m pytest <test-module> --collect-only -q
+```
+
+It must complete with **no** fixture-not-found, undefined-helper, syntax, collection, or accidental import/setup failure. Only then may a failing behavioural assertion or an expected product-symbol `ImportError` count as RED. For Task 5 in particular, because the worker module already exists, RED must arise from the intended missing or incorrect **behaviour**; `fixture 'worker_config' not found`, `fixture 'spawn_log' not found`, `NameError: spawn_log`, a live-network trap firing through harness omission, or any test-helper failure is **not** acceptable Task-5 RED evidence.
+
+### R9-2 / R9-3 / R9-10 — Test Fixture / Seam Inventory (complete)
+
+Every pytest parameter in Tasks 1–20 is classified. "New" fixtures are defined in `tests/gate0/conftest.py` (or the named test module) **before** the task that first consumes them.
+
+| Fixture / seam | Defining task | Defining path | Kind | Side effects | Consumers |
+|---|---|---|---|---|---|
+| `tmp_path`, `monkeypatch`, `pytest.raises`, `capsys` | 1 | pytest built-ins | built-in | none | all |
+| `make_v3_receipt` | 1 | `tests/gate0/conftest.py` | new | none (pure dict; writes nothing) | 2, 7–18 |
+| `make_target_safety_artifact` | 1 | `tests/gate0/conftest.py` (existing v2 factory, reused) | existing | none | 8–16, 19 |
+| `worker_config` | 5 | `tests/gate0/unit/test_macos_stage_b_v3_worker.py` | new | none (does not stat inert paths) | 5 |
+| `worker_harness` | 5 | same module | new | monkeypatches only | 5 |
+| `_forbid_live_network` (autouse) | 5 | same module | new | traps only; raises on escape | 5 |
+| `spawn_log` | 5 | same module | new | records events only | 5 |
+| `probe_spy` | 5 | same module | new | counts calls only | 5 |
+| `path_spy` | 5 | same module | new | records touched paths only | 5 |
+| `stage_a_spy` | 5 | same module | new | counts calls only | 5 |
+| `ffprobe_spy` | 5 | same module | new | counts calls only | 5 |
+| `FakeProcListchildpids` | 5 | `tests/gate0/unit/test_macos_stage_b_v3_census.py` | new | writes into the caller's buffer only | 5 |
+| `os_records` | 8 | `tests/gate0/conftest.py` | new | none | 8 |
+| `raw_denial` | 10 | `tests/gate0/conftest.py` | new | none | 10 |
+| `authorization` | 11 | `tests/gate0/conftest.py` | new | none | 11, 15 |
+| `io_spy` | 11 | `tests/gate0/conftest.py` | new | records only; asserts no socket/file access | 11, 15 |
+| `env_rules` | 12 | `tests/gate0/conftest.py` | new | none | 12 |
+| `verifier_identity` | 14 | `tests/gate0/conftest.py` | new | none | 14 |
+| `source_tree` | 14 | `tests/gate0/conftest.py` | new (reads repo files) | read-only | 14 |
+| `attestation` | 9 | `tests/gate0/conftest.py` | new | none | 9 |
+| `full_v3_evidence` | 15 | `tests/gate0/conftest.py` | new | none (bundles the above) | 15–18 |
+| `predicate_spy` | 15 | `tests/gate0/conftest.py` | new | records predicate invocations only | 15 |
+| `v3_worker_receipt` | 16 | `tests/gate0/conftest.py` | new | none | 16 |
+| `runner_attestation` | 16 | `tests/gate0/conftest.py` | new | none | 16 |
+| `v3_run_config` | 16 | `tests/gate0/conftest.py` | new | writes only under `tmp_path` | 16, 20 |
+| `vary_run_variant` | 17 | `tests/gate0/conftest.py` | new | mutates a copied dict only | 17 |
+| `vary_env_variant` | 17 | `tests/gate0/conftest.py` | new | mutates a copied dict only | 17 |
+| `v2_pass_candidate`, `v2_evidence` | 19 | `tests/gate0/conftest.py` | existing (v2 factories) | none | 19 |
+| `fake_libproc` | — | **removed** | n/a | the R7 `libproc=` keyword no longer exists; the injected bound function replaced it | — |
+
+**No undefined custom fixture remains.** `make_v3_receipt` and `full_v3_evidence` are given concrete bodies in Task 1's scaffolding step (below), not left to implementation-time invention.
+
+### Task-1 scaffolding detail — concrete `make_v3_receipt`
+
+```python
+@pytest.fixture
+def make_v3_receipt():
+    def _make(*, mode="STAGE_B_NETWORK_EVIDENCE_ONLY", asserted_stage="RESOLVER_SUPPORT",
+              run_id="r1", **overrides):
+        c4 = {"worker_pid": 100, "probe_parent_pid": 100, "probe_child_pid": 200,
+              "probe_execution_id": "r1:hostname_resolver_shaped"}
+        source = {"source_schema": "stage-b-execution-source.v1",
+                  "module_scope_id": "stage-b-gate0-network-only-closure.v1",
+                  "repo_root": "/repo", "modules": [], "unexpected_modules": [],
+                  "source_digest": "sha256:" + "0" * 64, "git_commit_sha": "0" * 40,
+                  "git_dirty_in_scope": False, "python_implementation": "CPython",
+                  "python_version": "3.11.9", "python_executable": "/repo/.venv/bin/python",
+                  "sys_path": [], "pythonpath_entries": ["/repo/src"], "pycache_present": False,
+                  "third_party_in_scope": False,
+                  "third_party_lock": {"path": "requirements/gate0-macos-stage-a.lock",
+                                       "sha256": "0" * 64}}
+        rows = {name: {"probe_execution_id": f"r1:{name}", "process_identity": 200,
+                       "attempted": True, "connected": False, "transmitted_bytes": 0,
+                       "denied_stage": asserted_stage} for name in
+                ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")}
+        rows["hostname_resolver_shaped"] = {"probe_execution_id": c4["probe_execution_id"],
+                                            "process_identity": c4["probe_child_pid"],
+                                            "attempted": True, "connected": False,
+                                            "transmitted_bytes": 0,
+                                            "denied_stage": asserted_stage}
+        worker = {
+            "schema_version": "stage-b-worker.v3", "run_id": run_id, "status": "SUCCEEDED",
+            "execution_mode": mode, "asserted_stage": asserted_stage,
+            "immutable_identity_before": {"python_executable": "a" * 64},
+            "immutable_identity_after": {"python_executable": "a" * 64},
+            "child_inheritance": c4, "network": {"probes": rows},
+            "environment": {"observation_schema": "stage-b-environment-observation.v1",
+                            "observed_at": "WORKER_START_BEFORE_PROBE",
+                            "measurement_source": "PROCESS_ENVIRON",
+                            "allowlist_id": "stage-b-env-allowlist.v1",
+                            "prohibited_rule_set_id": "stage-b-env-prohibited.v1",
+                            "key_count": 1, "keys": ["PYTHONPATH"],
+                            "values": {"PYTHONPATH": "/repo/src"},
+                            "identity_value_digest": "sha256:" + "b" * 64,
+                            "prohibited_variables_observed": [],
+                            "scan_scope_keys": ["PYTHONPATH"],
+                            "run_id_observed": run_id,
+                            "pythonpath_entries": ["/repo/src"]},
+            "filesystem": {"operations": [
+                {"operation_id": "op-1", "operation": "deny_root_read",
+                 "process_identity": 200, "os_permission_denied": True, "errno": 1,
+                 "returncode": None, "raw_evidence_ref": "evidence/deny.txt",
+                 "raw_evidence_digest": "c" * 64}]},
+            "execution_source_identity_before": source,
+            "execution_source_identity_after": dict(source),
+            "stage_a": ({"execution_state": "NOT_PERFORMED", "current_run_observation": False,
+                         "historical_certified_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA}
+                        if mode == "STAGE_B_NETWORK_EVIDENCE_ONLY" else
+                        {"execution_state": "PERFORMED", "current_run_observation": True,
+                         "stage_a_receipt_digest": "d" * 64}),
+            "final_descendant_observation": {
+                "observation_schema": "stage-b-descendant-census.v1",
+                "observation_state": "OBSERVED", "census_method": CENSUS_METHOD,
+                "worker_pid": 100, "descendant_pids": [], "error_primitive": None,
+                "observed_after_all_spawns": True, "observation_digest": "e" * 64},
+        }
+        receipt = {
+            "schema_version": "stage-b-app-sandbox.v3", "run_id": run_id, "status": "SUCCEEDED",
+            "execution_mode": mode, "certified_stage_a_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA,
+            "signing": {"signature_status": "VALID", "identity": APPROVED_CN,
+                        "designated_requirement": DR_FORM},
+            "bundle": {"app_sandbox": True},
+            "entitlements": {"app_sandbox": True, "network_client": False,
+                             "network_server": False, "inherit": False,
+                             "inventory_complete": True, "temporary_exceptions": []},
+            "prohibited_actions": {k: False for k in V3_PROHIBITED_ACTIONS},
+            "network": {"probes": rows},
+            "filesystem": worker["filesystem"],
+            "lifecycle": {"exit_status": 0, "termination_reason": "completed",
+                          "post_cleanup_alive": False, "child_pid": c4["worker_pid"],
+                          "orphaned_child_pids": [], "census_method": CENSUS_METHOD,
+                          "attestation_ref": run_id, "attestation_digest": "f" * 64},
+            "repeatability": {"app_digest": "a" * 64, "signature_identity": APPROVED_CN,
+                              "entitlements_digest": BASELINE_ENTITLEMENT_SHA},
+            "worker_receipt": worker,
+        }
+        receipt.update(overrides)
+        return receipt
+    return _make
+
+
+@pytest.fixture
+def full_v3_evidence(make_target_safety_artifact, os_records, raw_denial, authorization,
+                     attestation, verifier_identity, source_tree, env_rules):
+    return {"os_evidence_captures": os_records, "target_safety_artifact": make_target_safety_artifact,
+            "raw": raw_denial, "authorization": authorization, "attestation": attestation,
+            "verifier_identity": verifier_identity, "source_tree": source_tree,
+            "ruleset": env_rules, "now": "2026-09-13T22:30:00+00:00"}
+```
+
+**Security-relevant fixture content is therefore normative, not child-agent invention.** No fixture in this inventory performs live network, DNS, TCP/UDP, dedicated-child, ffmpeg/ffprobe, model, or protected-media activity.

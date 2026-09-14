@@ -1419,3 +1419,72 @@ correct short form, and the count-authority text was applied to Task 5.)
 `STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_8_AWAITING_OWNER_APPROVAL`. Stage B remains
 `NEEDS_WORK`, `C12 = NOT_OBSERVED`, real App-Sandbox lifecycle/census feasibility `NOT_OBSERVED`, no
 Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate promotion.
+
+
+## v3 IMPLEMENTATION PLAN - REVISION 8 REVIEWED NEEDS_TEST_HARNESS_SAFETY_CORRECTION; REVISION 9 WRITTEN
+
+Plan revision 8 (blob `3e48ae76fabd21721e6c8289223c059864ab5b53`) was reviewed and returned
+**NEEDS_TEST_HARNESS_SAFETY_CORRECTION**: the substantive architecture and implementation design
+remain accepted, but test-harness execution defects remained. Revision 9 corrects them in the same
+single canonical file. Planning-only: no implementation, no source/schema/Swift change, no build or
+re-sign, no target-safety generation, no signed or network/hostname execution, no provider/cloud
+access, no dependency or model acquisition, and no implementation skill invoked. Revisions 1-8
+remain preserved in Git history; no accepted decision is reopened.
+
+**R9-1 - full-buffer fake state model.** The single `full_pids` state returned `count == capacity` at
+every capacity, so it could never transition to `count < capacity` and the growth oracle was
+unreachable. Split into TWO distinct behaviours: `fill_until_pids` (fills only the first 64-entry
+buffer, then the 128-entry retry fits and writes the configured 64 children) for the successful-growth
+oracle, and `always_full_pids` (`count == capacity` at every capacity) used only for the
+bounded-truncation oracle. No single state represents both.
+
+**R9-2/R9-3/R9-10 - fixture and seam closure.** Added a durable `Test Fixture / Seam Inventory` table
+covering every custom pytest parameter across Tasks 1-20, each classified as a pytest built-in, an
+existing repository fixture, or a newly planned fixture with its defining task and path. Removed the
+obsolete `fake_libproc`. Provided concrete bodies for `make_v3_receipt` (a full schema-complete v3
+synthetic envelope: v3 outer and worker schemas, no worker-level lifecycle, five network rows, four
+C4 primitives only, valid `asserted_stage` and `execution_mode`, typed `filesystem.operations`
+including `deny_root_read`, primitive `environment`, both identity pairs, Stage-A provenance, outer
+lifecycle, all eight prohibited-action booleans, repeatability, no forbidden producer-derived
+security fields) and for `full_v3_evidence`, so security-relevant fixture content is normative rather
+than left to implementation-time invention.
+
+**R9-4/R9-5 - zero-live-I/O by construction, with traps.** The Task-5 harness replaces the worker
+module's `run_generic_network_probes`, `_run_dedicated_hostname_attempt`, `_stage_a_runner` and
+`_run_probe_ffprobe` with synthetic doubles, and an autouse `_forbid_live_network` fixture traps the
+low-level `_tcp`/`_dns_udp`, `subprocess.Popen`, `socket.create_connection` and `socket.getaddrinfo`
+so an accidental escape raises `LIVE_NETWORK_FORBIDDEN_IN_UNIT_TEST` and fails the test. A RED/GREEN
+test proves the trap is active. Census/ABI tests are isolated into
+`test_macos_stage_b_v3_census.py` and use only the injected fake bound function.
+
+**R9-6 - `worker_config` semantics.** Concrete factory provided: ordinary paths under `tmp_path`;
+Stage-A-only paths inert and never stat'ed by construction; `asserted_stage=None` **omits the key**
+because the absent-field test is specifically about absence; `spawn_fails=True` drives the synthetic
+dedicated-attempt double to fail; constructing the fixture executes no real work.
+
+**R9-7 - spawn seam.** The undefined production `spawn_log` global is replaced by a narrow no-op
+production seam `_record_spawn_event(tag)` that spawns nothing and holds no mutable global state, with
+a `spawn_log` recorder fixture providing `last_index`, `indices_like` and `spawn_sequences`. The
+production-side assertion was removed from `run_worker` and lives in the tests.
+
+**R9-8 - Stage-A testing without real Stage-A.** The Stage-A branch is proven with a synthetic runner
+double and an ffprobe double; the network-only lazy-import property is proven by the `sys.modules`
+assertion and the `MAIN_IMPORT_PROBE` subprocess test. No model download, model read, ffmpeg execution
+or MPS/CUDA use is authorized.
+
+**R9-9 - collect-only before RED.** Every newly planned test module must first pass
+`pytest <module> --collect-only -q` with no fixture-not-found, undefined-helper, syntax, collection or
+accidental import/setup failure; only then may a behavioural assertion or expected product-symbol
+`ImportError` count as RED. For Task 5 specifically, RED must arise from intended missing or incorrect
+behaviour, and the listed setup-error classes are explicitly not acceptable RED evidence.
+
+**Disclosed deviation.** The fixture/seam inventory and the concrete `make_v3_receipt` /
+`full_v3_evidence` bodies are presented as one consolidated `Test Harness Closure` section rather than
+inlined into every consuming task body. It is not an override appendix: it defines the doubles, seams
+and fixtures the task bodies reference, and every definition appears before first use in execution
+order. The single canonical body per Task 1-20 is preserved.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_9_AWAITING_OWNER_APPROVAL`. Stage B remains
+`NEEDS_WORK`, `C12 = NOT_OBSERVED`, real App-Sandbox lifecycle/census feasibility `NOT_OBSERVED`, no
+Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate promotion.
