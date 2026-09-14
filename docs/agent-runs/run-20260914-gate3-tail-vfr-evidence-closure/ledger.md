@@ -373,3 +373,41 @@ the two caller-dict negative controls each span two source lines. The corrected 
 
 Frozen as **`G3_TAIL_VFR_EVIDENCE_CERTIFICATION_SHA`** (the commit containing this record). Plan bytes
 are immutable from this point until the certification wave reports.
+
+---
+
+## Post-verdict round — VERIFIED B2 repair design (plan deliberately untouched)
+
+The governing rule for this task forbids further repair, a second wave, binding `G3_PLAN_EXECUTION_SHA`
+and starting implementation. Nothing in the plan was modified this round; the frozen plan blob is
+unchanged. Instead, the B2 finding was converted into a **proven** design so the next authorized
+generation cannot repeat the failure.
+
+**Root cause, stated once and precisely.** Two generations failed identically because the decisive value
+remained caller-authored and was never re-derived from the named bytes: generation 1 moved `tail=` to
+`container_measurement=`; generation 2 moved `discriminating_vfr_passed` to the caller-authored strings
+`control_measurement.vfr` / `fixture_measurement.vfr`. Removing a parameter is not removing an authority
+channel. `verify_discriminating_report` compares the RECORDED value against an expected CONSTANT and
+calls `classify_container` zero times.
+
+**Prototyped and EXECUTED** in a disposable tree (`/tmp/g3v2/b2_fix.py`; the plan was not touched):
+
+| # | Probe | Result |
+| --- | --- | --- |
+| 1 | honest chain | claimable |
+| 2 | **assert the EXPECTED values over wrong bytes** — the exact attack that defeated the frozen version | **REJECTED** |
+| 3 | that asserted report cannot make the receipt claimable | **REJECTED** |
+| 4 | paths absent | fails closed (`DISCRIMINATING_MEASUREMENT_PATHS_REQUIRED`) |
+| 5 | honest report still verifies against real bytes | `(True, [])` |
+| 6 | hand-written report with invented digests | **REJECTED** |
+| 7 | the plan's real `vfr_nonuniform` fixture IS discriminating | true — the new mandatory check is satisfiable, not vacuous |
+
+The required properties, the exact code, and the six mandatory probes for the next generation are
+recorded in `B2_REPAIR_SPEC.md`, together with the six material findings (M-8-res, Task-6-block,
+§2-drift, M-A, M-B, M-6-res) and their fixes.
+
+**Process lesson recorded for the next wave:** the frozen generation's matrix reported 21/21 fail-closed
+because it tampered fields to values *deviating from* the expected constants — which the old code caught
+— and never tried asserting the expected values over wrong evidence. Any future adversarial lane must be
+instructed to attempt the *latter*, and the main controller must reproduce it directly rather than
+trusting the lane's verdict. This is the second consecutive generation defeated by the same blind spot.
