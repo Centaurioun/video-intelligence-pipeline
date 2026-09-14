@@ -186,6 +186,9 @@ def blob_sha1(repo: pathlib.Path, path: str) -> str | None:
 def check_placeholders(repo: pathlib.Path, paths: list[str]) -> tuple[bool, list[str]]:
     findings = []
     for rel in paths:
+        # The checker itself necessarily contains the token list; scanning it self-matches.
+        if rel.startswith("docs/agent-runs/") and rel.endswith("gate3_static_checks.py"):
+            continue
         p = repo / rel
         if not p.is_file() or not rel.endswith(SCANNED_SUFFIXES):
             continue
@@ -349,6 +352,56 @@ def check_suite(repo: pathlib.Path) -> tuple[bool, list[str]]:
     return ok, findings
 
 
+def check_verifier(repo: pathlib.Path) -> tuple[bool, list[str]]:
+    """R-04.a.2 — never trust the wrapper's exit code alone.
+
+    `scripts/verify-gate3.py` was measured (lane L12, reproduced by the root) returning exit 0 while
+    2 of its 3 mandatory checks report FAIL. The authoritative observation is therefore the triple:
+    process exit code, `attestation.agreement`, and every entry of `checks`. Any disagreement between
+    them is itself a finding.
+    """
+    import os
+    findings: list[str] = []
+    env = {**os.environ, "PYTHONPATH": "src"}
+    proc = subprocess.run([sys.executable, "scripts/verify-gate3.py"], cwd=str(repo), text=True,
+                          capture_output=True, env=env)
+    findings.append(f"wrapper exit code = {proc.returncode}")
+    try:
+        report = json.loads(proc.stdout)
+    except Exception as exc:  # noqa: BLE001 - report the raw failure
+        findings.append(f"wrapper stdout is not JSON: {type(exc).__name__}: {exc}")
+        findings.append(f"stdout head: {proc.stdout[:400]!r}")
+        return False, findings
+
+    checks = report.get("checks")
+    agreement = (report.get("attestation") or {}).get("agreement")
+    if not isinstance(checks, list) or not checks:
+        findings.append("report has no `checks` list")
+        return False, findings
+
+    failed = [c for c in checks if not isinstance(c, dict) or c.get("result") != "PASS"]
+    findings.append(f"agreement = {agreement!r}")
+    findings.append(f"checks: {len(checks)} total, {len(failed)} not PASS")
+    for c in checks:
+        if isinstance(c, dict):
+            findings.append(f"  {c.get('check')}: {c.get('result')}")
+
+    ok = True
+    if failed:
+        findings.append("DEFECT: at least one mandatory check is not PASS")
+        ok = False
+    if agreement != "AGREE":
+        findings.append(f"DEFECT: agreement is {agreement!r}, not 'AGREE'")
+        ok = False
+    if proc.returncode != 0 and not failed and agreement == "AGREE":
+        findings.append("DEFECT: exit code non-zero while all checks PASS and agreement is AGREE")
+        ok = False
+    if proc.returncode == 0 and (failed or agreement != "AGREE"):
+        findings.append("DEFECT (false GREEN): exit code 0 while checks/agreement do not all PASS")
+        ok = False
+    return ok, findings
+
+
 CHECKS = {
     "placeholders": lambda repo, paths, base: check_placeholders(repo, paths),
     "scope": lambda repo, paths, base: check_scope(repo, paths, base),
@@ -356,6 +409,7 @@ CHECKS = {
     "schemas": lambda repo, paths, base: check_schemas(repo),
     "inventory": lambda repo, paths, base: check_inventory(repo),
     "suite": lambda repo, paths, base: check_suite(repo),
+    "verify": lambda repo, paths, base: check_verifier(repo),
 }
 
 
