@@ -73,3 +73,43 @@ R04 reported that `schemas/gate3/mapping_artifact.json` has no `params` property
 This ruling adds no authority. Every rule above is derived from the contract's FR-04/FR-12/FR-15
 acceptance clauses, frozen invariants T4/T10/T11, and the frozen Appendix A.8 body. No T1–T11
 semantics change, and no canonical contract is touched.
+
+---
+
+## R-06.d — SOLVED: what the measured round-trip actually is (root-derived)
+
+Three attempts (W5, W5b, W5c-pre) failed to derive this, so the root solved it from the RED module and
+records it here. R-06.b.2 said "measured zero residual" without saying what is measured. The RED's
+decisive constraint is the **pair**:
+
+- `affine` + identity params + **non-uniform** `validated_sample` + `residual=0` ⇒ **NOT `exact`**
+  (`test_affine_identity_zero_residual_on_nonuniform_pts_cannot_be_exact`)
+- `identity` + identity params + **uniform** `validated_sample` + `residual=0` ⇒ **`exact`**
+  (`test_exact_rational_identity_over_uniform_enumeration_is_exact`)
+
+So status depends on how the *measured enumeration* relates to the *declared transform*. The sample is
+a sequence of source ticks; the measured residual is the **lattice-consistency deviation** of
+successive sample deltas from the affine scale:
+
+    measured = Σ |d_i · scale_den − scale_num|      over consecutive deltas d_i
+
+Identity (`sn=sd=1`) over `(0,1,2)` → deltas 1,1 → **0** (exact ✓).
+Identity over `(0,1000,1250)` → `999+249` ≠ 0 (not exact ✓).
+Scale `1/2` over `(0,1,2)` → `|1·2−1|×2 = 2` ≠ 0 (not exact ✓).
+
+Status rules:
+1. no evaluable transform (`piecewise`/`frame_list` with `params={}` or incomplete) ⇒ **`unverified`**,
+   regardless of `residual` — hence `residual=999999` there is `unverified`, **not** `quantized`.
+2. empty `validated_sample`, or `residual is None` ⇒ **`unverified`**.
+3. measured == 0 **and** declared == 0 ⇒ **`exact`**.
+4. otherwise, declared `residual is not None` and `|declared| >= |measured|` ⇒ **`quantized`**.
+5. otherwise (measured ≠ 0 but the declared bound does not admit it, e.g. scale `1/2` with
+   `residual=0`) ⇒ **`unverified`**.
+6. `may_support_binding()` ⇒ `not reconstruction and status in ("exact","quantized")`.
+
+Exact integer / `Fraction` arithmetic only — no floats. `to_record()` must include `params`.
+Caller-declared `exactness` never decides the status.
+
+This is the specification handed to W5c. It is the reason two prior delegations produced nothing: the
+missing piece was not the table but *what is measured*, and the pair of positive/negative controls is
+the only place the RED states it.
