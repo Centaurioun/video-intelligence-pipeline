@@ -254,3 +254,67 @@ Axis/synonym tuples pinned in the RED (a reported name must be in the matching t
 
 **Gate polarity trap the root hit:** the `gates` tuples are `(name, ok)`, so a blocking condition is
 `not errors`, not `bool(errors)`. Inverting it silently makes every receipt claimable.
+
+---
+
+## W13 — FR-15 render attribution + full chain: SOLVED specification (root-extracted)
+
+FR-15 is the LAST open FR (11 failures + 1 error). All its prerequisites are integrated
+(FR-01/02/04/06/07-A/11/13/14). Owned files: `src/gate3/render_adapter.py` (whole file, FR-15-only),
+plus `mapping.py`/`placement.py`/`qc.py`/`receipt.py` where the chain needs hooks.
+
+**Constants the RED pins** (`tests/gate3/test_fr15_full_chain.py`): `RENDER_KIND`, `ADAPTER_ID`
+(module constants — read their values from the RED), `artifact_type == "rendered_output"`,
+`CANDIDATE_SHA = "1ef3d1c8…"`, `SUITE_COMMAND` as given.
+
+**A. `render_adapter` public surface the RED looks for.**
+- `render_synthetic(*, source_path, out_path, placement, mapping_artifact_ref, producer_attempt_id)`
+  keeps its keyword signature.
+- An integrity re-measurement callable, resolved by trying these names **module-level first, then as a
+  method on the adapter class**: `verify_rendered_output`, `validate_rendered_output`,
+  `revalidate_rendered_output`, `re_measure_rendered_output`, `verify_output`, `validate_output`.
+  The intended canonical name is **`verify_rendered_output(artifact)`**. A tampered output must fail
+  closed with **`ValueError`** (the module's existing convention).
+- **`SyntheticRenderAdapter`** — Task 35's class; **its absence at the base SHA IS the FR-15 gap**, so it
+  must exist.
+
+**B. `render_synthetic` must record the MEASURED output bytes (R-02.g.1).** Today it hashes
+`b"G3RENDER\0" + sha256(source) + metadata` — inputs plus metadata, not the emitted bytes — so a tampered
+file is still accepted. Required: `digest` = sha256 of the bytes **actually written**,
+`digest_algorithm == "sha256"`, a `byte_count`, `artifact_type == "rendered_output"`, and the digest must
+NOT equal the old input-derived value. Also emit `render_kind == RENDER_KIND`,
+`adapter_id == ADAPTER_ID`, `production_eligible is False`, a `scope` field carrying the **checked**
+synthetic scope, and `parents` linking the consumed source so the artifact is traceable.
+
+**C. `render_synthetic` must REJECT (raise `ValueError`) — these are R-02.g.1/R-02.g.2 "checked
+production admission", not self-declared literals:**
+1. non-fixture / arbitrary bytes are not admitted as a source;
+2. an inverted interval (`start >= end`);
+3. empty provenance refs (`mapping_artifact_ref` / `producer_attempt_id`);
+4. an unrecognized placement shape;
+5. a **production-scoped** plan/placement is refused (and a `render(plan)`-shaped entry point must refuse
+   REAL scope).
+
+**D. Reverse resolution.** A rendered coordinate must resolve back to its source coordinate under T10,
+and it must **reject a mapping that contradicts the rendered output**
+(`test_a1_reverse_resolution_rejects_mapping_contradicting_rendered_output`).
+
+**E. Technical QC / attestation coupling (R-02.g.3 — the verifier subject model does NOT widen).**
+- Technical QC keyed on the rendered artifact must require a verifier attestation whose subjects
+  actually match: a mismatched subject (`test_a2`), a wrong-stream attestation (`test_a3`), and a
+  fabricated attestation (`test_a4`) must all fail to produce a technical PASS. `QCReport` now enforces
+  per-item admissibility (FR-14), and A.9 declares `render_artifact_ref` — use it.
+- `test_a5_t10_exactness_requires_sample_and_zero_residual` — reuse FR-04's computed status
+  (`MappingArtifact.computed_exactness`), never a caller-declared residual.
+- `test_c3_real_plan_cannot_pin_a_synthetic_principal` — a REAL-scoped plan cannot pin a synthetic
+  principal (FR-11's plan validation already enforces the principal/scope pairing; the chain must not
+  bypass it).
+
+**F. Full chain.** Execute source refinement → decision → plan → placement → render → mapping → reverse
+mapping → verifier → technical QC → receipt, keep rendering strictly synthetic/non-production, and
+create **no thirteenth schema** (R-02.g.2). Also author the 7 cases the RED lane recorded as
+`BLOCKED_ON` now that their prerequisites exist.
+
+**Ordering note:** `mapping.py`/`placement.py`/`qc.py`/`receipt.py` are now owned by closed FRs, so
+FR-15 may extend them, but any change there must keep every closed FR's RED module green — the root
+verifies that set on integration.
