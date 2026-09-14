@@ -4,6 +4,7 @@ from dataclasses import dataclass,field
 from types import MappingProxyType
 import copy,hashlib,json,re
 from gate3.editorial import EditorialDecision
+from gate3.placement import validate_placement_set
 from gate3.refinement import is_binding_eligible
 
 # ``supersedes`` must name a prior revision **digest** (R-09.c). A digest is lowercase hex;
@@ -32,6 +33,10 @@ class EditPlanRevision:
     plan_id:str; plan_revision:int; placements:list; pinned_refinements:dict; pinned_decisions:dict; source_revision_ids:list=field(default_factory=list); supersedes:str|None=None; derived_from_refs:list=field(default_factory=list); plan_scope:str="REAL"; policy_decision_ref:str|None=None; prior_revision:object|None=None
     def __post_init__(self):
         object.__setattr__(self,"placements",_freeze(self.placements));object.__setattr__(self,"source_revision_ids",_freeze(self.source_revision_ids));object.__setattr__(self,"derived_from_refs",_freeze(self.derived_from_refs));object.__setattr__(self,"pinned_refinements",_freeze(self.pinned_refinements));object.__setattr__(self,"pinned_decisions",_freeze(self.pinned_decisions))
+        # FR-13 construction invariant: same-track no-overlap is enforced here rather than
+        # left to an optional caller-side helper, so a plan carrying overlapping same-track
+        # placements cannot be constructed at all (new_revision routes through this too).
+        validate_placement_set(self.placements)
         if self.plan_scope not in ("REAL","SYNTHETIC_FIXTURE"):raise ValueError("invalid plan_scope")
         if not self.pinned_refinements:raise ValueError("must pin refinement")
         if self.supersedes is not None:
