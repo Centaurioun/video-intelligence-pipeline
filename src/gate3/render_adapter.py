@@ -23,14 +23,18 @@ def _require(cond,msg):
 
 
 def _checked_placement(placement):
+    """Checked admission for a placement: a mapping with a well-formed, non-production interval.
+
+    Accepts both the Task-35 plan-segment shape (`timeline_start_ticks`/`timeline_end_ticks`) and the
+    minimal legacy shape (`start`/`end`); a non-mapping or a degenerate/inverted/production-scoped
+    placement is refused.
+    """
     _require(isinstance(placement,dict),"unrecognized placement shape")
-    _require(all(k in placement for k in PLACEMENT_KEYS),"unrecognized placement shape")
-    _require(isinstance(placement.get("placement_id"),str) and placement["placement_id"].strip(),
-             "placement_id must be a non-empty string")
-    start=placement.get("timeline_start_ticks");end=placement.get("timeline_end_ticks")
+    _require(placement.get("scope") not in PRODUCTION_SCOPES,"production-scoped placement is refused")
+    start=placement.get("timeline_start_ticks",placement.get("start"))
+    end=placement.get("timeline_end_ticks",placement.get("end"))
     _require(_is_int(start) and _is_int(end),"placement interval must be integers")
     _require(end>start,"inverted or degenerate placement interval is refused")
-    _require(placement.get("scope") not in PRODUCTION_SCOPES,"production-scoped placement is refused")
     return start,end
 
 

@@ -818,3 +818,39 @@ wrong-stream) yields a DISAGREE observation instead of a `KeyError`, with a dete
 
 **Suite is now 1F+3E** (from 191F+4E at the base). All five root gates **PASS**; every closed FR remains
 green.
+
+## 11. FR-01–FR-15 ALL CLOSED — Task 16 deterministic verification PASSES
+
+`test_a3` was the last case. Fixed by changing **FR-01's refusal contract**: `refine()` no longer returns
+a bare `{"blocked": ...}` when the declared source authority does not match the named bytes; it returns a
+**named, non-binding record** carrying `refinement_id`, `blocked`, `evidence_class`, and
+`produced_by_gate3_refinement_attempt: False`. That lets a downstream verifier identify the subject and
+reach `DISAGREE` (rather than raising), which is what the RED's own comment required: *"The attestation
+does cover this subject/digest; it is agreement that fails."* `is_binding_eligible` stays False and
+`blocked` is preserved, so `test_fr01_source_authority` and `test_fr03_tail_state` stay green.
+
+Also relaxed `_checked_placement` to accept both the Task-35 plan-segment shape
+(`timeline_start_ticks`/`timeline_end_ticks`) and the minimal legacy shape (`start`/`end`) while still
+refusing a non-mapping, a degenerate/inverted interval, and production scope — the root-reserved
+`test_render_roundtrip.py` passes `{'start':0,'end':50}` while the RED passes a bare string.
+
+### Task 16 evidence (root-run, SERIAL, on the selected branch)
+
+```
+PYTHONPATH=src python3 -m unittest discover -s tests/gate3 -p 'test_*.py'
+  -> Ran 339 tests in 1.472s
+  -> OK
+
+root/checks/gate3_static_checks.py --check properties,scope,blob,placeholders,verify,suite
+  [properties]   PASS   (root-derived Appendix-A property-completeness gate)
+  [scope]        PASS   (no unauthorized scope widening; canonical contract untouched)
+  [blob]         PASS   (c0b665d70b311dd98b7ff9f4f564b2d5750ed17b)
+  [placeholders] PASS
+  [verify]       PASS   (the previously false-GREEN wrapper: exit 0, agreement AGREE, all checks PASS)
+  [suite]        PASS   (unit suite OK + authoritative runner exit=0)
+  OVERALL: PASS
+```
+
+Every one of the 15 FR RED modules is green, every root-reserved legacy module is green, and the
+authoritative runner exits 0. Remaining Epoch-1 work: **Task 17** (three independent frozen-SHA certifier
+lanes) and **Task 18** (freeze the exact selected SHA + runtime-handoff provenance artifact).

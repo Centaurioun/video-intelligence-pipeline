@@ -199,7 +199,18 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
                                        stream_index=stream_index,container_path=container_path,
                                        measurement_artifact=measurement_artifact,
                                        selected_stream_index=selected_stream_index,ordinal_space=ordinal_space)
-    if facts is None:return mode
+    if facts is None:
+        # FR-01 refusal: the declared source authority does not match the named bytes. Return a NAMED,
+        # NON-BINDING record rather than a bare blocked dict, so a downstream verifier can still identify
+        # the subject and reach DISAGREE instead of raising (FR-15 a3). `blocked` is preserved for every
+        # existing assertion that reads it.
+        _rid=hashlib.sha256(f"{attempt_id}:{source_revision_id}:{stream_index}:{start}:{end}:{time_domain}".encode()).hexdigest()
+        return {**mode,"refinement_id":f"ref_{_rid[:16]}","attempt_id":attempt_id,
+                "source_revision_id":source_revision_id,"source_content_digest":source_content_digest,
+                "stream_index":stream_index,"time_domain":time_domain,"precision":precision,
+                "start_ticks":start,"end_ticks":end,"endpoint_semantics":"half_open",
+                "end_is_stream_tail":end_tail,"evidence_class":"MEASURED",
+                "produced_by_gate3_refinement_attempt":False,"binding_eligible":False}
     tail_detail=None
     if end_tail:
         ok,tail_detail=_tail_state(table,facts,compare_end=end if not ordinal_space else None)
