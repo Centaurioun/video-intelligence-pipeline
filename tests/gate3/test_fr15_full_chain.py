@@ -117,6 +117,7 @@ class _ChainFixture:
             source_revision_id="fr15_rev",
             source_content_digest=generated["sha256"],
             stream_index=stream_index,
+            container_path=generated["path"],
         )
         return generated, measured, refinement
 

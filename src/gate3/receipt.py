@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib,json,pathlib
 from gate3.discriminating import load_discriminating_report,verify_discriminating_report
 from gate3.evidence import is_verifier_produced
+from gate3.lease import resource_consistency_errors
 NON_CLAIMS=["no real-media execution","no editorial PASS","no production renderer selection","no AI/model QC claim","no archive-scale readiness"]
 NOT_OBSERVED=["protected-media processing","provider/cloud inference","model download/change","real human editorial decisions","real-media frame accuracy","OTIO/Premiere round-trip precision"]
 def load_persisted_json(path,*,kind):
@@ -34,8 +35,9 @@ def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None
     if isinstance(meas,dict) and meas.get("duration_consistency")!="MATCH":me.append("DURATION_CONSISTENCY_NOT_MATCH")
     disc_ok,disc_errors=(False,["NO_DISCRIMINATING_VFR"])
     if isinstance(disc,dict):disc_ok,disc_errors=verify_discriminating_report(disc,expected_run_attempt=expected_verifier_attempt_id,control_path=control_container_path,fixture_path=fixture_container_path)
-    errors=re+me+rr+ae+de+disc_errors
-    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",not isinstance(res,dict) or res.get("resource_failure") is None),("NO_TESTS_PASSED",passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok)]
+    res_errors=resource_consistency_errors(res) if isinstance(res,dict) else []
+    errors=re+me+rr+ae+de+disc_errors+res_errors
+    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",isinstance(res,dict) and not rr and not res_errors and res.get("resource_failure") is None),("NO_TESTS_PASSED",passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok)]
     blocked=next((n for n,ok in gates if not ok),None)
     def dig(path):
         p=pathlib.Path(path) if path else None

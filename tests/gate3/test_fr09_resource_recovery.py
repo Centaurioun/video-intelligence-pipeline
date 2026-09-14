@@ -251,6 +251,7 @@ def _honest_chain(scratch) -> dict:
         source_revision_id="rev",
         source_content_digest=control["sha256"],
         stream_index=0,
+        container_path=control["path"],
     )
     run_verification(evidence_dir=str(work), subjects=[refinement], container_path=control["path"])
     (work / "measurement.json").write_text(json.dumps(measurement_record(measurement)))

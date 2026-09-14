@@ -52,7 +52,7 @@ class FR06VerifierAttestation(unittest.TestCase):
         t = PtsTable(TimeBase(1, m['media_timescale']), m['pts_ticks'])
         r = refine(t, (0, 50), attempt_id='a', tool_identity=TOOL, time_domain='source_pts',
                    precision='source-pts', source_revision_id='rev',
-                   source_content_digest=o['sha256'], stream_index=0)
+                   source_content_digest=o['sha256'], stream_index=0, container_path=o['path'])
         self.assertEqual(r.get('evidence_class'), 'MEASURED')
         self.assertNotIn('blocked', r)
         return o, m, r

@@ -487,3 +487,32 @@ lane to, with assertions unchanged.
 correction (`test_fr11_plan_chain.binding_ref`, `test_plan.REF`, `test_fr13_no_overlap_invariant.REFINEMENT`),
 all now fixed, and two false positives (`test_fr10`, `test_schemas`) which use real `refine()` output
 and therefore already carry genuine binding evidence.
+
+### 10e. R-14 addendum CLOSED; FR-09 integrated
+
+All five pending byte-bound `refine()` callers in OPEN-FR RED modules were fixed by the root (one-line
+`container_path=<measured path>`, assertions byte-identical): `test_fr09_resource_recovery.py`,
+`test_fr07_receipt_claimability.py`, `test_fr14_technical_qc_coverage.py`,
+`test_fr15_full_chain.py`, `test_fr06_verifier_attestation.py`.
+
+**RED-integrity proof (the reason this mattered):** each module now fails with exactly its discovery
+lane's originally-reported count, i.e. for its intended authority-derived assertion rather than a
+`KeyError` from a blocked-dict refinement: fr06 `10` (R06 reported 10), fr07 `6`, fr14 `11`
+(R14 reported 11), fr15 `11` + 1 error (R15 reported 11 + 6 controls — the 1 error is a separate
+follow-up for W13). Before the fix these were import/`KeyError` errors. This closes ledger §10d.
+
+Also adopted: W2's canonical R-14 fixture commits (`test_fr11_plan_chain.binding_ref`,
+`test_plan.REF`) in preference to the root's equivalent scratch versions, so the owning lane's
+artifact is the canonical one.
+
+**FR-09 integrated and CLOSED** with both of W7's requested hunks applied by the root:
+- `receipt.py`: `resource_consistency_errors` imported and folded into the error list, and the
+  `RESOURCE_FAILURE` gate no longer trusts `resource_failure` alone;
+- `scripts/run-gate3-suite.sh`: phase C moved INSIDE the `with lease:` block (phase/concurrency
+  accounted via `phase_enter`/`heavy_child_enter`), and the authoritative close
+  (`ev=lease.evidence();complete=...` plus the ceiling checks) kept at column 0 AFTER the `with` block,
+  because `observed_wall_clock_seconds` is only non-None after `Lease.__exit__` and now refuses to
+  report while held.
+
+FR closure is now **9/15**: FR-01, FR-02, FR-03, FR-05, FR-08, FR-09, FR-10, FR-11, FR-13.
+Open: FR-04 (W5 active), FR-06 (W8 active), FR-07 (W12), FR-12 (W9), FR-14 (W10), FR-15 (W13).

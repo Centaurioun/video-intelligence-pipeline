@@ -76,6 +76,7 @@ def _refine(t, o, interval, attempt):
         source_revision_id="rev",
         source_content_digest=o["sha256"],
         stream_index=0,
+        container_path=o["path"],
     )
 
 

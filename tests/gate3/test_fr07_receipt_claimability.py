@@ -162,6 +162,7 @@ def _build_honest_chain(work_dir):
         source_revision_id="fr07-revision",
         source_content_digest=selected["sha256"],
         stream_index=0,
+        container_path=selected["path"],
     )
     run_verification(evidence_dir=str(work), subjects=[refinement], container_path=selected["path"])
     _write_json(work / "container-measurement.json", measurement_record(measurement))

@@ -66,31 +66,32 @@ def binding_ref(refinement_id="r", source_revision_id=SOURCE_REVISION,
                 time_domain=BINDING_TIME_DOMAIN, evidence_class="MEASURED",
                 retained_enumeration=True):
     """A refinement record shape that ``gate3.refinement.is_binding_eligible`` admits."""
-    # R-14 fixture correction: FR-01 requires binding authority to derive from named bytes or a
-    # verified persisted measurement artifact, so this fixture carries a self-consistent C2
-    # named-byte binding entry. No assertion in this module changed.
-    _digest = "d" * 64
-    _pts = (0, 13, 25, 38, 50)
-    return {
+    digest = "d" * 64
+    pts = (0, 13, 25, 38, 50)
+    record = {
         "refinement_id": refinement_id,
         "produced_by_gate3_refinement_attempt": True,
         "evidence_class": evidence_class,
         "time_domain": time_domain,
         "source_revision_id": source_revision_id,
-        "source_content_digest": _digest,
-        "stream_index": 0,
-        "start_ticks": _pts[0],
-        "end_ticks": _pts[-1],
         "end_is_stream_tail": False,
-        "frame_ordinal_basis": {"ordering": "presentation", "dedupe_policy": "RETENTION"},
         "method": {"retained_enumeration": bool(retained_enumeration)},
+        # R-14: this plan-level fixture carries a self-consistent named-byte binding entry.
+        # The byte verification itself lives in `refine()` (FR-01); `is_binding_eligible` is
+        # deliberately a record-shape predicate, so a synthetic plan fixture states the entry.
+        "source_content_digest": digest,
+        "stream_index": 0,
+        "start_ticks": pts[0],
+        "end_ticks": pts[-1],
         "validation_results": [
             {"check": "C2_named_byte_binding", "derivation": "named_bytes_remeasured",
-             "source_bytes_sha256": _digest, "measured_stream_index": 0,
-             "pts_ticks": list(_pts), "nb_frames": len(_pts),
-             "dts_evidence_required": False, "dts_evidence_present": False},
+             "source_bytes_sha256": digest, "measured_stream_index": 0,
+             "pts_ticks": list(pts), "nb_frames": len(pts)},
         ],
     }
+    if time_domain == "source_frame":
+        record["frame_ordinal_basis"] = {"ordering": "presentation", "dedupe_policy": "RETENTION"}
+    return record
 
 
 def human_decision(decision_id="d", refinement_id="r", plan_revision=1,

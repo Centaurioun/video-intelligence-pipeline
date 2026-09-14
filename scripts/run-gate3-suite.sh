@@ -23,12 +23,16 @@ with lease:
   finally:lease.heavy_child_exit()
   if rr.returncode:fails.append({'module':m,'phase':'B','kind':'FAILED','stderr':rr.stderr[-1000:]})
   lease.sample_disk()
+ lease.phase_enter('C');lease.heavy_child_enter()
+ try:
+  rr=run(phase_c,120);executed.append(phase_c)
+ finally:
+  lease.heavy_child_exit();lease.phase_exit('C');lease.sample_disk()
+ if rr.returncode:fails.append({'module':phase_c,'phase':'C','kind':'FAILED','stderr':rr.stderr[-1000:]})
 ev=lease.evidence();complete=time.monotonic()-start
 if complete>WALL_CLOCK_CEILING_SECONDS:fails.append({'phase':'all','kind':'WALL_CLOCK_EXCEEDED'})
 if (ev.get('observed_peak_disk_mib') or 0)>DISK_CEILING_MIB:fails.append({'phase':'all','kind':'DISK_EXCEEDED'})
 if (ev.get('observed_max_heavy_children') or 0)>MAX_CONCURRENCY:fails.append({'phase':'all','kind':'CONCURRENCY_EXCEEDED'})
-rr=run(phase_c,120);executed.append(phase_c)
-if rr.returncode:fails.append({'module':phase_c,'phase':'C','kind':'FAILED','stderr':rr.stderr[-1000:]})
 def sha(p):return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 # FR-08: complete recursive load-bearing inventory (replaces the top-level non-recursive glob).
 outputs=load_bearing_digests(ROOT)
