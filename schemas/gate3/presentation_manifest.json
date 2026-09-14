@@ -1,46 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
+  "title": "gate3.presentation_manifest", "type": "object", "additionalProperties": false,
+  "required": ["shown","order","visible_scores","ordering_policy","tie_break_policy","scores_authority"],
   "properties": {
-    "derived_evidence_class": {
-      "const": "EDITORIAL_INFERENCE"
-    },
-    "manifest_id": {
-      "type": "string"
-    },
-    "order": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "ordering_policy": {
-      "type": "string"
-    },
-    "scores_authority": {
-      "const": "NONE"
-    },
-    "shown": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "tie_break_policy": {
-      "type": "string"
-    },
-    "visible_scores": {
-      "type": "object"
-    }
-  },
-  "required": [
-    "shown",
-    "order",
-    "visible_scores",
-    "ordering_policy",
-    "tie_break_policy",
-    "scores_authority"
-  ],
-  "title": "gate3.presentation_manifest",
-  "type": "object"
+    "manifest_id": {"type":"string"},
+    "shown": {"type":"array","items":{"type":"string"}},
+    "order": {"type":"array","items":{"type":"string"}},
+    "visible_scores": {"type":"object"},
+    "ordering_policy": {"type":"string","minLength":1},
+    "tie_break_policy": {"type":"string","minLength":1},
+    "scores_authority": {"const":"NONE"},
+    "derived_evidence_class": {"const":"EDITORIAL_INFERENCE"}
+  }
 }

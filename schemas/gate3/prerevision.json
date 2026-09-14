@@ -1,35 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
+  "title": "gate3.prerevision", "type": "object", "additionalProperties": false,
+  "required": ["record_id","occurrence_ref","revision_resolution"],
   "properties": {
-    "interval": {
-      "type": "null"
-    },
-    "occurrence_ref": {
-      "minLength": 1,
-      "type": "string"
-    },
-    "record_id": {
-      "type": "string"
-    },
-    "revision_resolution": {
-      "const": "PENDING"
-    },
-    "source_revision_id": {
-      "type": "null"
-    },
-    "superseded_by": {
-      "type": "string"
-    },
-    "supersedes": {
-      "type": "null"
-    }
-  },
-  "required": [
-    "record_id",
-    "occurrence_ref",
-    "revision_resolution"
-  ],
-  "title": "gate3.prerevision",
-  "type": "object"
+    "record_id": {"type":"string"}, "occurrence_ref": {"type":"string","minLength":1},
+    "revision_resolution": {"const":"PENDING"},
+    "interval": {"type":"null"}, "source_revision_id": {"type":"null"},
+    "supersedes": {"type":"null"}, "superseded_by": {"type":"string"}
+  }
 }

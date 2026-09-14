@@ -1,97 +1,32 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
+  "title": "gate3.refinement", "type": "object", "additionalProperties": false,
+  "required": ["refinement_id","attempt_id","source_revision_id","source_content_digest","stream_index",
+               "evidence_class","time_domain","precision","start_ticks","end_ticks",
+               "endpoint_semantics","time_base","method","method_kind","replay_availability",
+               "produced_by_gate3_refinement_attempt"],
   "properties": {
-    "attempt_id": {
-      "type": "string"
-    },
-    "end_is_stream_tail": {
-      "type": "boolean"
-    },
-    "end_ticks": {
-      "type": "integer"
-    },
-    "endpoint_semantics": {
-      "const": "half_open"
-    },
-    "evidence_class": {
-      "const": "MEASURED"
-    },
-    "frame_ordinal_basis": {
-      "type": [
-        "object",
-        "null"
-      ]
-    },
-    "method": {
-      "type": "object"
-    },
-    "method_kind": {
-      "const": "deterministic"
-    },
-    "precision": {
-      "enum": [
-        "source-pts",
-        "source-frame"
-      ]
-    },
-    "produced_by_gate3_refinement_attempt": {
-      "const": true
-    },
-    "refinement_id": {
-      "type": "string"
-    },
-    "replay_availability": {
-      "minLength": 1,
-      "type": "string"
-    },
-    "source_content_digest": {
-      "type": "string"
-    },
-    "source_revision_id": {
-      "type": "string"
-    },
-    "start_ticks": {
-      "type": "integer"
-    },
-    "stream_index": {
-      "minimum": 0,
-      "type": "integer"
-    },
-    "time_base": {
-      "type": "object"
-    },
-    "time_domain": {
-      "enum": [
-        "source_pts",
-        "source_frame"
-      ]
-    },
-    "uncertainty": {
-      "type": "array"
-    },
-    "validation_results": {
-      "type": "array"
-    }
-  },
-  "required": [
-    "refinement_id",
-    "attempt_id",
-    "source_revision_id",
-    "source_content_digest",
-    "stream_index",
-    "evidence_class",
-    "time_domain",
-    "precision",
-    "start_ticks",
-    "end_ticks",
-    "endpoint_semantics",
-    "time_base",
-    "method",
-    "method_kind",
-    "replay_availability",
-    "produced_by_gate3_refinement_attempt"
-  ],
-  "title": "gate3.refinement",
-  "type": "object"
+    "refinement_id": {"type":"string"}, "attempt_id": {"type":"string"},
+    "source_revision_id": {"type":"string"}, "source_content_digest": {"type":"string"},
+    "stream_index": {"type":"integer","minimum":0},
+    "evidence_class": {"const":"MEASURED"},
+    "time_domain": {"enum":["source_pts","source_frame"]},
+    "precision": {"enum":["source-pts","source-frame"]},
+    "start_ticks": {"type":"integer"}, "end_ticks": {"type":"integer"},
+    "endpoint_semantics": {"const":"half_open"},
+    "end_is_stream_tail": {"type":"boolean"},
+    "time_base": {"type":"object","additionalProperties":false,
+                  "properties":{"num":{"type":"integer"},"den":{"type":"integer"}},"required":["num","den"]},
+    "method": {"type":"object","additionalProperties":false,
+               "required":["tool","derivation","retained_enumeration"],
+               "properties":{"tool":{"type":"object"},"derivation":{"type":"string"},
+                             "retained_enumeration":{"type":"boolean"}}},
+    "frame_ordinal_basis": {"type":["object","null"], "additionalProperties": false,
+      "properties":{"ordering":{"const":"presentation"},"dedupe_policy":{"const":"RETENTION"}}},
+    "produced_by_gate3_refinement_attempt": {"const":true},
+    "method_kind": {"const":"deterministic"},
+    "replay_availability": {"type":"string","minLength":1},
+    "uncertainty": {"type":"array"}, "validation_results": {"type":"array"},
+    "supersedes": {"type":"string"}, "superseded_by": {"type":"string"}
+  }
 }

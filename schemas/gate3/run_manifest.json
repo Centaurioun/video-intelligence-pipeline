@@ -1,73 +1,19 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
+  "title": "gate3.run_manifest", "type": "object", "additionalProperties": false,
+  "required": ["run_id","attempt_id","idempotency_key","input_revision_refs","policy_decision_refs",
+               "profile_config_digests","tool_runtime_observations","output_artifact_digests","failures"],
   "properties": {
-    "NOT_OBSERVED": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "attempt_id": {
-      "type": "string"
-    },
-    "declared_determinism_scope": {
-      "type": "string"
-    },
-    "failures": {
-      "items": {
-        "type": "object"
-      },
-      "type": "array"
-    },
-    "idempotency_key": {
-      "type": "string"
-    },
-    "input_revision_refs": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "output_artifact_digests": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "policy_decision_refs": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "profile_config_digests": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "resource_evidence_ref": {
-      "type": "string"
-    },
-    "run_id": {
-      "type": "string"
-    },
-    "tool_runtime_observations": {
-      "type": "object"
-    }
-  },
-  "required": [
-    "run_id",
-    "attempt_id",
-    "idempotency_key",
-    "input_revision_refs",
-    "policy_decision_refs",
-    "profile_config_digests",
-    "tool_runtime_observations",
-    "output_artifact_digests",
-    "failures"
-  ],
-  "title": "gate3.run_manifest",
-  "type": "object"
+    "run_id": {"type":"string"}, "attempt_id": {"type":"string"},
+    "idempotency_key": {"type":"string"},
+    "input_revision_refs": {"type":"array","items":{"type":"string"}},
+    "policy_decision_refs": {"type":"array","items":{"type":"string"}},
+    "profile_config_digests": {"type":"array","items":{"type":"string"}},
+    "tool_runtime_observations": {"type":"object"},
+    "output_artifact_digests": {"type":"array","items":{"type":"string"}},
+    "failures": {"type":"array","items":{"type":"object"}},
+    "resource_evidence_ref": {"type":"string"},
+    "declared_determinism_scope": {"type":"string"},
+    "NOT_OBSERVED": {"type":"array","items":{"type":"string"}}
+  }
 }

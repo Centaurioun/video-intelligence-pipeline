@@ -1,91 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
+  "title": "gate3.mapping_artifact", "type": "object", "additionalProperties": false,
+  "required": ["mapping_id","artifact_type","digest","parents","producer_attempt_id","retention",
+               "availability","hop","method","mapping_form","validated_sample","residual","reconstruction"],
   "properties": {
-    "artifact_type": {
-      "const": "mapping_artifact"
-    },
-    "availability": {
-      "type": "string"
-    },
-    "digest": {
-      "type": "string"
-    },
-    "exactness": {
-      "enum": [
-        "exact",
-        "quantized",
-        "unverified"
-      ]
-    },
-    "hop": {
-      "enum": [
-        "source_pts_to_frame",
-        "frame_to_proxy",
-        "proxy_to_timeline",
-        "timeline_to_rendered"
-      ]
-    },
-    "mapping_form": {
-      "enum": [
-        "affine",
-        "piecewise_segments"
-      ]
-    },
-    "mapping_id": {
-      "type": "string"
-    },
-    "method": {
-      "enum": [
-        "identity",
-        "affine",
-        "frame_list",
-        "piecewise"
-      ]
-    },
-    "parents": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "producer_attempt_id": {
-      "type": "string"
-    },
-    "reconstruction": {
-      "type": "boolean"
-    },
-    "residual": {
-      "type": [
-        "integer",
-        "null"
-      ]
-    },
-    "retention": {
-      "type": "string"
-    },
-    "validated_sample": {
-      "items": {
-        "type": "integer"
-      },
-      "type": "array"
-    }
-  },
-  "required": [
-    "mapping_id",
-    "artifact_type",
-    "digest",
-    "parents",
-    "producer_attempt_id",
-    "retention",
-    "availability",
-    "hop",
-    "method",
-    "mapping_form",
-    "validated_sample",
-    "residual",
-    "reconstruction"
-  ],
-  "title": "gate3.mapping_artifact",
-  "type": "object"
+    "mapping_id": {"type":"string"},
+    "artifact_type": {"const":"mapping_artifact"},
+    "digest": {"type":"string","minLength":1},
+    "digest_algorithm": {"type":"string"},
+    "parents": {"type":"array","items":{"type":"string"},"minItems":1},
+    "producer_attempt_id": {"type":"string","minLength":1},
+    "retention": {"type":"string","minLength":1},
+    "availability": {"type":"string","minLength":1},
+    "hop": {"enum":["source_pts_to_frame","frame_to_proxy","proxy_to_timeline","timeline_to_rendered"]},
+    "method": {"enum":["identity","affine","frame_list","piecewise"]},
+    "mapping_form": {"enum":["affine","piecewise_segments"]},
+    "params": {"type":"object"},
+    "validated_sample": {"type":"array","items":{"type":"integer"}},
+    "residual": {"type":["integer","null"]},
+    "exactness": {"enum":["exact","quantized","unverified"]},
+    "reconstruction": {"type":"boolean"},
+    "parent_artifact_digest": {"type":"string"},
+    "from_domain": {"enum":["semantic_seconds","technical_window","matched_offset","source_pts","source_frame","proxy_time","timeline_time","rendered_output"]},
+    "to_domain": {"enum":["semantic_seconds","technical_window","matched_offset","source_pts","source_frame","proxy_time","timeline_time","rendered_output"]}
+  }
 }

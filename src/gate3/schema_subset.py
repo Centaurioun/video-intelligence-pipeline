@@ -24,6 +24,7 @@ def _validate(inst,schema,path,errors):
     if "enum" in schema and inst not in schema["enum"]: errors.append(f"{path}: {inst!r} not in enum {schema['enum']}")
     if isinstance(inst,str) and "minLength" in schema and len(inst)<schema["minLength"]: errors.append(f"{path}: shorter than minLength {schema['minLength']}")
     if isinstance(inst,int) and not isinstance(inst,bool) and "minimum" in schema and inst<schema["minimum"]: errors.append(f"{path}: below minimum {schema['minimum']}")
+    if isinstance(inst,list) and "minItems" in schema and len(inst)<schema["minItems"]: errors.append(f"{path}: shorter than minItems {schema['minItems']}")
     for clause in schema.get("allOf",[]):
         if "if" in clause:
             if not validate(inst,clause["if"],path): _validate(inst,clause.get("then",{}),path,errors)

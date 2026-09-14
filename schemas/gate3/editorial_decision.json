@@ -1,67 +1,21 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
+  "title": "gate3.editorial_decision", "type": "object", "additionalProperties": false,
+  "required": ["decision_id","principal_kind","principal_ref","decided_on_refinement",
+               "decided_on_revision","decision_class","rationale","options_considered"],
   "properties": {
-    "accepted_sub_interval_ref": {
-      "type": "string"
-    },
-    "decided_on_refinement": {
-      "type": "string"
-    },
-    "decided_on_revision": {
-      "type": "integer"
-    },
-    "decision_class": {
-      "enum": [
-        "ACCEPT",
-        "REJECT",
-        "MODIFY"
-      ]
-    },
-    "decision_id": {
-      "type": "string"
-    },
-    "fixture_scope": {
-      "enum": [
-        "SYNTHETIC_FIXTURE"
-      ]
-    },
-    "options_considered": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "presentation_manifest_ref": {
-      "type": "string"
-    },
-    "principal_kind": {
-      "enum": [
-        "human",
-        "SYNTHETIC_HUMAN"
-      ]
-    },
-    "principal_ref": {
-      "type": "string"
-    },
-    "rationale": {
-      "minLength": 1,
-      "type": "string"
-    },
-    "requested_modification": {
-      "type": "string"
-    }
-  },
-  "required": [
-    "decision_id",
-    "principal_kind",
-    "principal_ref",
-    "decided_on_refinement",
-    "decided_on_revision",
-    "decision_class",
-    "rationale",
-    "options_considered"
-  ],
-  "title": "gate3.editorial_decision",
-  "type": "object"
+    "decision_id": {"type":"string"},
+    "principal_kind": {"enum":["human","SYNTHETIC_HUMAN"]},
+    "principal_ref": {"type":"string"},
+    "decided_on_refinement": {"type":"string"}, "decided_on_revision": {"type":"integer"},
+    "decision_class": {"enum":["ACCEPT","REJECT","MODIFY"]},
+    "rationale": {"type":"string","minLength":1},
+    "options_considered": {"type":"array","items":{"type":"string"}},
+    "presentation_manifest_ref": {"type":"string"},
+    "accepted_sub_interval_ref": {"type":"string"},
+    "requested_modification": {"type":"string"},
+    "fixture_scope": {"enum":["SYNTHETIC_FIXTURE"]},
+    "decision_wall_clock_utc": {"type":"string"},
+    "supersedes": {"type":"string"}, "superseded_by": {"type":"string"}
+  }
 }

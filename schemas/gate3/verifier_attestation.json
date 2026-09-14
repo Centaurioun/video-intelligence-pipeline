@@ -1,88 +1,26 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
+  "title": "gate3.verifier_attestation", "type": "object", "additionalProperties": false,
+  "required": ["attestation_id","subject_assertion_refs","verifier_entry_point_id",
+               "verifier_attempt_id","producing_entry_point_ids","named_inputs","named_input_digest",
+               "method","configuration_digest","observed_result","agreement",
+               "independent_of_producer","NOT_OBSERVED"],
   "properties": {
-    "NOT_OBSERVED": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "agreement": {
-      "enum": [
-        "AGREE",
-        "DISAGREE",
-        "PARTIAL"
-      ]
-    },
-    "attestation_id": {
-      "type": "string"
-    },
-    "configuration_digest": {
-      "type": "string"
-    },
-    "expected_total_tests": {
-      "type": [
-        "integer",
-        "null"
-      ]
-    },
-    "independent_of_producer": {
-      "type": "boolean"
-    },
-    "method": {
-      "type": "string"
-    },
-    "named_input_digest": {
-      "type": "string"
-    },
-    "named_inputs": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "observations": {
-      "items": {
-        "type": "object"
-      },
-      "type": "array"
-    },
+    "attestation_id": {"type":"string"},
+    "subject_assertion_refs": {"type":"array","items":{"type":"string"}},
+    "verifier_entry_point_id": {"type":"string"},
+    "verifier_attempt_id": {"type":"string","minLength":1},
+    "producing_entry_point_ids": {"type":"array","items":{"type":"string"}},
+    "named_inputs": {"type":"array","items":{"type":"string"}},
+    "named_input_digest": {"type":"string"},
+    "method": {"type":"string"}, "configuration_digest": {"type":"string"},
+    "observations": {"type":"array","items":{"type":"object"}},
     "observed_result": {},
-    "producing_entry_point_ids": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "subject_assertion_refs": {
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
-    "verifier_attempt_id": {
-      "type": "string"
-    },
-    "verifier_entry_point_id": {
-      "type": "string"
-    }
-  },
-  "required": [
-    "attestation_id",
-    "subject_assertion_refs",
-    "verifier_entry_point_id",
-    "verifier_attempt_id",
-    "producing_entry_point_ids",
-    "named_inputs",
-    "named_input_digest",
-    "method",
-    "configuration_digest",
-    "observed_result",
-    "agreement",
-    "independent_of_producer",
-    "NOT_OBSERVED"
-  ],
-  "title": "gate3.verifier_attestation",
-  "type": "object"
+    "agreement": {"enum":["AGREE","DISAGREE","PARTIAL"]},
+    "independent_of_producer": {"type":"boolean"},
+    "residual": {"type":["integer","null"]},
+    "tool_and_runtime_identity": {"type":"object"},
+    "expected_total_tests": {"type":["integer","null"]},
+    "NOT_OBSERVED": {"type":"array","items":{"type":"string"}}
+  }
 }
