@@ -3,13 +3,14 @@
 **Planning branch:** `planning/gate3-sandbox-cross-audit-v1`  
 **Common authority base:** `50fa58344c77188cb240b77e49a7c974c6a5b2cc`  
 **Authoritative Gate-3 maturity:** `M1_CONTRACTED`  
-**Current experiment state:** `READY_TO_START_CANDIDATE_BUILD`
+**Current experiment state:** `READY_TO_START_CANDIDATE_BUILD`  
+**Setup verification:** independently checked against GitHub branch/file state on 2026-09-14
 
 ## Active branches
 
-| Role | Branch | Current setup SHA | State |
+| Role | Branch | Verified setup SHA | State |
 |---|---|---|---|
-| Planning / coordination | `planning/gate3-sandbox-cross-audit-v1` | updated by this dashboard commit | ACTIVE |
+| Planning / coordination | `planning/gate3-sandbox-cross-audit-v1` | pre-refresh orchestration head `99d2cf3af5d05b15bc5ba25cc0ba67bb45ae531b`; this file refresh advances it by one commit | ACTIVE |
 | Builder A | `experiment/gate3-builder-a-reuse-v1` | `b06143f6ee81177cb7a466d1f568a1e0b66900b1` | ROLE_READY |
 | Challenger B | `experiment/gate3-challenger-b-v1` | `8bd703977fe3f0d96b7fd16f0d579eeadca7c2b0` | ROLE_READY |
 | Master Auditor | `audit/gate3-master-auditor-v1` | `4ee57eaa7da6403e3554e41382bd6808b6468628` | ROLE_READY |
@@ -38,6 +39,7 @@ These are **not created yet** because their correct base SHA is not knowable unt
 - [x] Challenger B role contract committed
 - [x] Master Auditor role contract committed
 - [x] Cold Code Auditor role contract committed
+- [x] Initial branch topology independently verified
 - [ ] Builder A Candidate A frozen
 - [ ] Challenger B Candidate B frozen
 - [ ] Master A-only audit frozen
