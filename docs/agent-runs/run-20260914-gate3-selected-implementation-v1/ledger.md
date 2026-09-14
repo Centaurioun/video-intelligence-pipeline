@@ -696,3 +696,29 @@ Implemented directly in `src/gate3/relations.py` from the RED's own interface co
 legacy) **OK**; `test_fr11_plan_chain` and `test_m3_end_to_end` still **OK**.
 
 **FR closure is now 13/15:** FR-01..FR-06, FR-08..FR-14. Open: FR-07 (W12), FR-15 (W13).
+
+### 10m. Round-24 — W8c disposition (duplicate, PARKED) and a critical concurrency finding
+
+W8c-fr06-verifier reported FR06_GREEN at head `c8ed548` — but the root had **already implemented and
+integrated FR-06 itself** (`4dcb1d4`), reaching the same ten observables. Independent convergence on the
+same design is weakly corroborating, so W8c's branch is **PARKED as a duplicate**: its evidence is
+preserved on `green/W8c-fr06-verifier`, and it is **not** integrated because integrating a second
+implementation of the same FR would risk regressing the verified one for no gain. Its memo
+(`lanes/W8c-fr06-verifier.md`) remains as corroborating evidence.
+
+It also confirmed two things worth keeping: `may_consume_for_binding` stayed byte-identical (R-13
+preserved) and `src/gate3/attestation.py` was not modified (so no `UNLISTED-SCOPE` delta).
+
+**CRITICAL OPERATIONAL FINDING for Tasks 16–18 (recorded because it can produce FALSE failures):**
+W8c reports that *"concurrent test processes interfere via the runner's shared heavy-lease lock and
+`docs/gate3` artifacts (produced one spurious fr09 failure + 1 skip when discover overlapped the
+runner); serial runs are clean/identical to base."*
+
+The root hit the same class of noise directly this round: the same suite measured `17F+4E` at one point
+and `17F+1E` at another with no code change between them. **Therefore:**
+- the root's Task 16 full-suite gate and the Task 17 certifier lanes must run the unit suite and
+  `scripts/run-gate3-suite.sh` **strictly serially, never concurrently**;
+- certifier lanes must not run the suite while any other lane or the root is running it;
+- a single flaky/extra failure must be re-measured serially before it is treated as real evidence.
+This is exactly the "flaky result ⇒ systematic debugging before proposing a fix" trigger, and the cause
+is now identified rather than suspected.
