@@ -21,7 +21,16 @@ def _re_derive(refinement,container_path):
     from gate3.pts import PtsTable
     from gate3.rational import TimeBase
     from gate3.temporal import tail_end
-    m=parse_iso_bmff_timing(container_path);pts=m["pts_ticks"];start=refinement["start_ticks"];end=refinement["end_ticks"]
+    m=parse_iso_bmff_timing(container_path);pts=m["pts_ticks"]
+    if not isinstance(refinement,dict) or "start_ticks" not in refinement or "end_ticks" not in refinement:
+        # A subject that cannot even be re-derived (e.g. a non-binding/blocked refinement, or a
+        # wrong-stream record FR-01 refuses) fails closed: DISAGREE, never an exception.
+        return {"endpoints_are_pts_members":False,"source_bytes_match":False,"stream_identity_matches":False,
+                "declared_source_digest":None,"measured_source_digest":m["source_bytes_sha256"],
+                "claimed_stream_index":None,"measured_stream_index":m.get("stream_index"),
+                "derived_tail_end_ticks":None,"tail_matches_measured_tail":False,
+                "producer_entry_point_id":None,"unmeasurable_subject":True}
+    start=refinement["start_ticks"];end=refinement["end_ticks"]
     stream_ok=refinement.get("stream_index")==m.get("stream_index");digest_ok=refinement.get("source_content_digest")==m["source_bytes_sha256"]
     tail_match=None;derived_tail=None
     if refinement.get("end_is_stream_tail"):
@@ -44,8 +53,11 @@ def _declares_same_producer(r):
 
 def build_verifier_attestation_from_re_derivation(*,subjects,container_path,config_digest="gate3-default",expected_total_tests=None):
     obs=[];oks=[];same_path=False
-    for r in subjects:
-        o=_re_derive(r,container_path);o["refinement_id"]=r["refinement_id"]
+    for index,r in enumerate(subjects):
+        o=_re_derive(r,container_path)
+        # A subject FR-01 refuses (blocked/wrong-stream) has no refinement_id; name it deterministically
+        # so the attestation stays total and records DISAGREE instead of raising.
+        o["refinement_id"]=(r.get("refinement_id") if isinstance(r,dict) else None) or f"unbound_subject_{index}"
         # A.10 declares no `tolerance` property, so residual/tolerance live in the free-form observation.
         o["residual"]=0;o["tolerance"]=0
         obs.append(o)
@@ -55,7 +67,7 @@ def build_verifier_attestation_from_re_derivation(*,subjects,container_path,conf
         oks.append(ok)
     measured=hashlib.sha256(pathlib.Path(container_path).read_bytes()).hexdigest()
     agreement="DISAGREE" if (same_path or not oks or not all(oks)) else "AGREE"
-    ids=[r["refinement_id"] for r in subjects]
+    ids=[o["refinement_id"] for o in obs]
     # Unique per attempt: the attempt identity must not collide across distinct verification attempts.
     attempt="vatt_"+hashlib.sha256(f"{measured}|{VERIFIER_ID}|{'|'.join(ids)}|{time.time_ns()}".encode()).hexdigest()[:16]
     return {"attestation_id":"att_"+hashlib.sha256('|'.join(ids).encode()).hexdigest()[:16],"verifier_attempt_id":attempt,"verifier_entry_point_id":VERIFIER_ID,"producing_entry_point_ids":list(PRODUCING_IDS),"named_inputs":[container_path],"named_input_digest":measured,"method":"re-derive-source-pts-stream-tail-from-container","configuration_digest":config_digest,"tool_and_runtime_identity":{"verifier":VERIFIER_ID,"python":sys.version.split()[0],"platform":sys.platform},"observations":obs,"observed_result":obs,"subject_assertion_refs":ids,"NOT_OBSERVED":["real-media execution","provider inference","model execution","protected-media processing","real editorial decisions"],"agreement":agreement,"independent_of_producer":(not same_path) and VERIFIER_ID not in PRODUCING_IDS,"residual":0,"expected_total_tests":expected_total_tests}

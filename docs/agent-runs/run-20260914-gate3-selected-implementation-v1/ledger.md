@@ -782,3 +782,39 @@ Landed:
 `test_r7_production_scoped_plan_is_refused` (needs the exact plan entry point the RED calls), and
 `test_a5_t10_exactness_requires_sample_and_zero_residual` (`'unverified' != 'exact'` — the RED's
 artifact shape needs checking against FR-04's computed status rule).
+
+### 10p. Round-28 — FR-15 chain half partly landed; a genuine FR-04 rule ERROR corrected
+
+The root diagnosed all five remaining FR-15 cases and fixed three of them, plus **corrected an error in
+its own FR-04 implementation** that FR-15's control exposed.
+
+**FR-04 rule correction (important — this was a real defect, not a test issue).**
+`_measured_residual` originally compared consecutive sample deltas to the affine **scale**
+(`Σ|d·sd − sn|`). FR-15's `test_a5_t10_exactness_requires_sample_and_zero_residual` uses
+`identity` + `validated_sample=(0,10)` + `residual=0` and requires `exact`; the old rule gave
+`unverified`, because delta 10 ≠ scale 1. The corrected rule separates two independent non-zero sources:
+1. **integrality deviation** `Σ|(x·sn) mod sd|` — a non-integral scale (e.g. `1/2`) cannot map an integer
+   enumeration to integers, so the round-trip cannot be zero, but the amount stays **boundable** (so a
+   declared bound that admits it is `quantized` per FR-04 RED-8, while a zero bound is `unverified` per
+   FR-04 RED-3);
+2. **non-uniformity** `Σ|d_i − d_0|` — so identity/affine is `exact` over ANY uniformly spaced sample
+   (FR-15 a5's `(0,10)`) and inexact over a non-uniform one (FR-04 RED-2's `(0,1000,1250)`).
+All nine FR-04 cases and both FR-15 a5 assertions hold under this rule, and `test_mapping.py` stays green.
+
+**FR-15 fixes landed:** the adapter's `render(plan)` accepts a plan positionally, refuses production
+scope with `ValueError`, and renders a deterministic synthetic artifact for a synthetic plan;
+`SyntheticRenderAdapter.production_renderer_selected = False` is a checked class property; and
+`verify.py` now **fails closed on an unmeasurable subject** — a refinement FR-01 refuses (blocked or
+wrong-stream) yields a DISAGREE observation instead of a `KeyError`, with a deterministic
+`unbound_subject_<i>` name so the attestation stays total.
+
+**Remaining FR-15 cases (3):**
+- `test_a1_...` — needs `SyntheticRenderAdapter.resolve_output_frame(...)` (reverse resolution); its exact
+  signature was not read.
+- `test_c1_full_task36_chain_fixture_to_receipt` — `KeyError: 'mapping'`; the full chain expects a
+  `mapping` binding the rendered artifact back to source.
+- one further error (the module run shows 2 errors, the full-suite run 3 — consistent with the identified
+  shared-heavy-lease concurrency noise recorded in §10m; re-measure serially before treating it as real).
+
+**Suite is now 1F+3E** (from 191F+4E at the base). All five root gates **PASS**; every closed FR remains
+green.

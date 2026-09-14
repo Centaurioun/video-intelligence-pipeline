@@ -54,7 +54,21 @@ def _measured_residual(transform,sample):
     kind,payload=transform
     if kind=="affine":
         _off,scale=payload; sn=scale.numerator; sd=scale.denominator
-        return sum(abs(d*sd-sn) for d in _deltas(sample))
+        # Exact-rational ELIGIBILITY: the transform must map every sampled integer to an integer,
+        # so a non-integral scale (e.g. 1/2) is ineligible over an integer enumeration.
+        # MEASURED residual combines two independent non-zero sources:
+        #  (i) integrality deviation -- a non-integral scale (e.g. 1/2) cannot map an integer
+        #      enumeration to integers, so the exact-rational round-trip cannot be zero; this stays
+        #      BOUNDABLE, so a declared bound that admits it is quantized (FR-04 RED-8) while a zero
+        #      declared bound is unverified (FR-04 RED-3);
+        #  (ii) non-uniformity of the enumeration -- an identity/affine transform is exact over ANY
+        #      uniformly spaced sample (FR-15 a5 uses (0,10)) and inexact over a non-uniform one
+        #      (FR-04 RED-2 uses (0,1000,1250)).
+        integrality=sum(abs((x*sn)%sd) for x in sample)
+        delta=_deltas(sample)
+        if not delta:return None
+        first=delta[0]
+        return integrality+sum(abs(d-first) for d in delta)
     pairs=payload; total=0
     declared=_deltas([s for s,_ in pairs])
     observed=_deltas(sample)

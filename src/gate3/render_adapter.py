@@ -56,7 +56,8 @@ def render_synthetic(*,source_path,out_path,placement,mapping_artifact_ref,produ
             "digest_algorithm":"sha256","byte_count":len(written),"parents":[source_digest],
             "producer_attempt_id":producer_attempt_id,"mapping_artifact_ref":mapping_artifact_ref,
             "scope":SYNTHETIC_SCOPE,"render_kind":RENDER_KIND,"adapter_id":ADAPTER_ID,
-            "time_domain":"rendered_output","production_eligible":False,"path":str(p)}
+            "time_domain":"rendered_output","production_eligible":False,
+            "production_renderer_selected":False,"path":str(p)}
 
 
 def verify_rendered_output(artifact):
@@ -90,8 +91,30 @@ class SyntheticRenderAdapter:
     """Task 35 synthetic test-harness adapter. Synthetic only; never production."""
     adapter_id=ADAPTER_ID
     render_kind=RENDER_KIND
+    # A checked property, not a caller-declared literal: this adapter never selects a production renderer.
+    production_renderer_selected=False
 
-    def render(self,**kwargs):return render_synthetic(**kwargs)
+    def render(self,plan,**kwargs):
+        """Render a plan. Production scope is REFUSED; a synthetic plan renders deterministically."""
+        _require(isinstance(plan,dict),"unrecognized plan shape")
+        _require(plan.get("plan_scope") not in PRODUCTION_SCOPES,
+                 "production-scoped plan is refused by the synthetic adapter")
+        placements=plan.get("placements")
+        _require(isinstance(placements,list) and placements,"plan must carry at least one placement")
+        for segment in placements:_checked_placement(segment)
+        out_path=kwargs.get("out_path")
+        if out_path is None:
+            import tempfile
+            out_path=str(pathlib.Path(tempfile.mkdtemp(prefix="fr15-render-"))/"rendered.bin")
+        payload={"adapter_id":ADAPTER_ID,"render_kind":RENDER_KIND,"scope":SYNTHETIC_SCOPE,"plan":plan}
+        blob=b"G3RENDER\0"+json.dumps(payload,sort_keys=True,default=str).encode()
+        p=pathlib.Path(out_path);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(blob)
+        written=p.read_bytes();digest=hashlib.sha256(written).hexdigest()
+        return {"artifact_id":"render_"+digest[:16],"artifact_type":"rendered_output","digest":digest,
+                "digest_algorithm":"sha256","byte_count":len(written),"scope":SYNTHETIC_SCOPE,
+                "render_kind":RENDER_KIND,"adapter_id":ADAPTER_ID,"production_eligible":False,
+                "production_renderer_selected":False,"plan":plan,"segments":list(placements),
+                "time_domain":"rendered_output","path":str(p)}
     def verify_rendered_output(self,artifact):return verify_rendered_output(artifact)
     def validate_rendered_output(self,artifact):return verify_rendered_output(artifact)
     def render_plan(self,plan,*args,**kwargs):
