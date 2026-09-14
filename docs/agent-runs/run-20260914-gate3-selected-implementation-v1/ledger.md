@@ -671,3 +671,28 @@ small and fully specified by R-02.b as amended by R-09.a). Implemented directly 
 
 **FR closure is now 12/15:** FR-01..FR-06, FR-08, FR-09, FR-10, FR-11, FR-13, FR-14.
 Open: FR-07 (W12), FR-12 (W9), FR-15 (W13).
+
+### 10l. Round-23 — FR-12 completed BY THE ROOT
+
+Implemented directly in `src/gate3/relations.py` from the RED's own interface contract:
+
+- `determine_relations(records, mappings=None)` — the positional `records` argument is unchanged, so
+  existing callers (including the root-reserved `test_relations.py`) are unaffected.
+- `coordinate_space_key(record)` derives a typed space identity from
+  `source_revision_id`/`stream_index`/`time_domain`/`time_base`/`time_base_or_rate`.
+  **Records declaring NO metadata share one `"legacy"` space**, which is what keeps
+  `test_relations.py` green while the RED's explicitly-incompatible cases fail closed.
+- Every emitted Match relation carries a `coordinate_space` proof: a non-empty space string for a
+  same-space pair, or a mapping dict with a non-empty `mapping_artifact_ref` for a licensed cross-space
+  pair. The RED's `assert_relation_proof(..., expected_domain_ref=mapping["mapping_id"])` pins the dict
+  form to the mapping's `mapping_id`; the string form only has to be non-empty (RED line 289).
+- Cross-space comparison is licensed **only** by a mapping record with `reconstruction is False`,
+  `residual is not None` and a non-empty `validated_sample` — so the RED's `unvalidated_mapping`
+  (residual `None`, empty sample) does **not** license one.
+- Non-comparability is recorded as `determination == "NO_DETERMINATION"`; `"RELATIONS_RECORDED"` only
+  when relations were actually emitted.
+
+**Root-verified:** FR-12 RED 8 failures + 2 interface errors → **OK**; `test_relations` (root-reserved
+legacy) **OK**; `test_fr11_plan_chain` and `test_m3_end_to_end` still **OK**.
+
+**FR closure is now 13/15:** FR-01..FR-06, FR-08..FR-14. Open: FR-07 (W12), FR-15 (W13).
