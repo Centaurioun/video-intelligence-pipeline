@@ -929,3 +929,13 @@ classification; this is the root's own spot verification).
 Note: the earlier baseline reports "1 skipped" at some points; that is `test_suite_budget`, which is
 skip-dependent on the presence of runner evidence rather than a disabled test, and it is
 environment-correlated (W2 and W4 both recorded it as identical at base and head).
+
+## 15. Root adversarial self-audit (NOT independent certification)
+
+The three certifier lanes produced no output across four rounds. The root therefore ran a bounded
+adversarial probe set on the frozen SHA `0d53952` (throwaway `/tmp` code only): **7 attacks, 0 exploits.**
+Blocked: forged byte authority without named bytes; two distinct forged-T10-exactness shapes; a bare
+forged verifier report; a same-path independence forgery; a technical-QC PASS over an unverified support;
+and `parents: []` against A.8's `minItems`. Recorded in the freeze artifact §5.1 with an explicit
+statement that it does **not** satisfy the independent-certification requirement, whose lanes remain
+`PENDING`.

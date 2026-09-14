@@ -107,6 +107,28 @@ blockers **without voting**.
 | C-B-adversarial-falsegreen | Can an attacker still obtain a GREEN/production-eligible claim? | _PENDING_ | `…/lanes/C-B-adversarial-falsegreen.md` |
 | C-C-integration-completeness | Is "15/15 closed and green" true and complete; was anything broken, widened or faked? | _PENDING_ | `…/lanes/C-C-integration-completeness.md` |
 
+### 5.1 ROOT SELF-AUDIT (adversarial) — explicitly NOT the independent certification
+
+Because the three certifier lanes had produced no output across four rounds, the root ran its own
+bounded adversarial probe set on the frozen SHA `0d53952`, using throwaway `/tmp` code only. **This is a
+root self-audit and does not satisfy the requirement for independent certification**; the lane verdicts
+above remain `PENDING`.
+
+| # | Attack | Result |
+| --- | --- | --- |
+| A1 | forge a binding-eligible C2 refinement with a caller-declared digest and **no** named bytes | `BLOCKED` |
+| A2 | forge T10 `exact` with `piecewise` + `params={}` + `residual=0` | `BLOCKED` |
+| A2b | forge T10 `exact` with an affine scale of `1/2` + `residual=0` | `BLOCKED` |
+| A3 | pass a **bare forged** verifier report (all checks `PASS`, no attestation) through `mandatory_checks_passed` | `BLOCKED` |
+| A4 | present an attestation naming the verifier itself as its producer with a forged independence flag | `BLOCKED` |
+| A5 | obtain a technical-QC `PASS` with one **unverified** support item | `BLOCKED` |
+| A6 | slip `parents: []` past `schema_subset.validate` where A.8 requires `minItems: 1` | `BLOCKED` |
+
+**7 attacks attempted, 0 exploits.** The root also verified independently (not from any lane report):
+the forbidden `gate3_challenger_b` namespace is absent; the two DIRECT primitives are present and the
+runner consumes the staging set; the canonical contract blob is unchanged; and no test was skipped,
+xfailed or weakened (§4.1). A full independent certification still requires the three lanes.
+
 ## 6. Authorized deviations from the literal plan (all recorded as root rulings)
 
 | Ruling | Deviation | Authority basis |
