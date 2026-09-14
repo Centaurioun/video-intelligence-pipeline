@@ -106,3 +106,48 @@ lines. These four fixes are code-only so far: their **tests are not yet added**,
    matrix.
 6. Freeze `G3_TAIL_VFR_EVIDENCE_CERTIFICATION_SHA` only if every gate is GREEN; then one three-lane
    read-only certification wave; main-controller adjudication with independent re-derivation.
+
+---
+
+## Progress — patch 2: tests + count resync (M-4, M-5, M-7, M-8 CLOSED)
+
+Patch 2 (`/tmp/g3v2/patch2.py`) added the executable evidence for patch 1 and then **recomputed each
+touched task's `OK (N tests)` claim from the actual number of `def test_` methods in that task**, so a
+count can no longer drift from the code — the M-3 defect class is now mechanically prevented for these
+tasks rather than hand-maintained.
+
+`gate_guard.scan_gate_sources()` gained an injectable `root` so the guard's own tests can exercise a
+nested tree and a missing tree without leaving the repository.
+
+Rehearsal: the patched plan was materialized into a fresh disposable tree and the touched modules were
+executed (`/tmp/g3v2/verify1.py`):
+
+| Module | Result | Tests |
+| --- | --- | --- |
+| `test_mapping` | GREEN | 7 |
+| `test_ingress` | GREEN | 18 |
+| `test_plan` | GREEN | 8 |
+| `test_contract_compat` | GREEN | 9 |
+| `test_schemas` (A.13) | GREEN | 18 |
+| `test_refinement` | GREEN | 18 |
+
+`test_schemas` still passing at 18 is significant: adding `exactness` to the A.8 projection did **not**
+break the real runtime→A.8 conformance case, so the M-4 fix is schema-admissible rather than merely
+internally consistent.
+
+**Dispositions — these four are now CLOSED by executable evidence** (module fix + real test run, not a
+planned edit):
+
+| # | Finding | Disposition | Evidence |
+| --- | --- | --- | --- |
+| M-4 | A.8 method/exactness drift | **CLOSED** | `test_exactness_tokens_are_not_method_tokens`, `test_exactness_is_emitted_from_its_own_vocabulary`, `test_an_explicit_exactness_outside_its_vocabulary_is_rejected`; A.13 mapping→A.8 still 0 errors |
+| M-5 | A.6 projection not JSON-serialisable | **CLOSED** | `test_pinned_decisions_project_to_json_without_live_objects` — `json.dumps` succeeds, no live `EditorialDecision`, round-trip preserved |
+| M-7 | ownership guard non-recursive / fail-open | **CLOSED** | `test_a_nested_forbidden_import_is_detected`, `test_a_clean_nested_tree_passes`, `test_a_missing_source_tree_fails_closed_instead_of_passing_vacuously`, `test_the_real_gate3_tree_scans_recursively_and_cleanly` |
+| M-8 | ingress admits A.1-invalid enums | **CLOSED** | `test_out_of_vocabulary_canonical_enums_are_rejected_not_admitted`, `test_every_admitted_record_satisfies_the_A1_enum_vocabularies` |
+
+**Remaining OPEN:** M-1, M-2, M-3, M-6, **B1**, **B2**.
+
+Still to be accounted for before freeze: Task 29's `gate_source_files()` contract test still uses the
+non-fail-closed accessor for the real tree; the mandatory verifier self-check in Task 30 must be
+switched to `scan_gate_sources()` so a missing tree is a mandatory FAIL rather than a vacuous PASS
+(part of the M-7 closure at the verifier layer, to be done with B1's verifier rewrite).

@@ -1575,6 +1575,37 @@ class TestMapping(unittest.TestCase):
                             producer_attempt_id="att_m4")
         self.assertEqual(m.mapping_form, "piecewise_segments")
 
+    def test_exactness_tokens_are_not_method_tokens(self):
+        # M-4: A.8 keeps `method` and `exactness` in SEPARATE vocabularies. Admitting an
+        # exactness token as `method` let a real artifact emit a record A.8 rejects.
+        for token in ("exact", "quantized", "unverified"):
+            with self.assertRaises(ValueError, msg=token):
+                MappingArtifact("m", "mapping_artifact", "d1", ("ref1",), "RETAIN", "AVAILABLE",
+                                HOP_SOURCE_PTS_TO_FRAME, method=token, params={},
+                                validated_sample=(0, 1), residual=0, producer_attempt_id="a1")
+
+    def test_exactness_is_emitted_from_its_own_vocabulary(self):
+        # M-4: the projection carries `exactness` derived from the measured hop validation, so
+        # `method` never has to stand in for it.
+        m = MappingArtifact("m1", "mapping_artifact", "d1", ("ref1",), "RETAIN", "AVAILABLE",
+                            HOP_SOURCE_PTS_TO_FRAME, method="identity", params={},
+                            validated_sample=(0, 1), residual=0, producer_attempt_id="a1")
+        self.assertEqual(m.to_record()["method"], "identity")
+        self.assertEqual(m.to_record()["exactness"], "exact")
+        # a quantized hop reports quantized, NOT the method token
+        q = MappingArtifact("m2", "mapping_artifact", "d2", ("ref1",), "RETAIN", "AVAILABLE",
+                            HOP_SOURCE_PTS_TO_FRAME, method="affine", params={},
+                            validated_sample=(0, 1), residual=3, producer_attempt_id="a1")
+        self.assertEqual(q.to_record()["exactness"], "quantized")
+
+    def test_an_explicit_exactness_outside_its_vocabulary_is_rejected(self):
+        for token in ("identity", "affine", "nonsense"):
+            with self.assertRaises(ValueError, msg=token):
+                MappingArtifact("m", "mapping_artifact", "d1", ("ref1",), "RETAIN", "AVAILABLE",
+                                HOP_SOURCE_PTS_TO_FRAME, method="identity", params={},
+                                validated_sample=(0, 1), residual=0, producer_attempt_id="a1",
+                                exactness=token)
+
 if __name__ == "__main__":
     unittest.main()
 ```
@@ -1713,7 +1744,7 @@ def validate_hop(m: MappingArtifact) -> str:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_mapping -v`
-Expected: PASS — `OK` (4 tests)
+Expected: PASS — `OK` (7 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -2223,6 +2254,24 @@ class TestIngress(unittest.TestCase):
         self.assertEqual(k1, k2)
         self.assertNotEqual(k1, k3)
 
+    def test_out_of_vocabulary_canonical_enums_are_rejected_not_admitted(self):
+        # M-8: A.1 constrains these three to CLOSED vocabularies. Checking only for PRESENCE let
+        # an A.1-invalid value be emitted as ADMITTED and later fail its own schema.
+        for field, code in (("assertion_status", "ASSERTION_STATUS_OUTSIDE_CANONICAL_SET"),
+                            ("refinement_eligibility",
+                             "REFINEMENT_ELIGIBILITY_OUTSIDE_CANONICAL_SET"),
+                            ("provider_status", "PROVIDER_STATUS_OUTSIDE_CANONICAL_SET")):
+            out = validate_candidate(dict(BASE, **{field: "WAT"}))
+            self.assertEqual(out["disposition"], "REJECTED", field)
+            self.assertIn(code, out["reason_codes"])
+
+    def test_every_admitted_record_satisfies_the_A1_enum_vocabularies(self):
+        # M-8: the positive control -- an honest claim is still admitted, and the admitted record
+        # is schema-admissible rather than silently carrying a bad enum.
+        out = validate_candidate(dict(BASE))
+        self.assertEqual(out["disposition"], "ADMITTED", out["reason_codes"])
+        self.assert_a1_admissible(out["record"])
+
 if __name__ == "__main__":
     unittest.main()
 ```
@@ -2442,7 +2491,7 @@ def validate_candidate(raw: dict) -> dict:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_ingress -v`
-Expected: PASS — `OK` (16 tests)
+Expected: PASS — `OK` (18 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -3513,6 +3562,7 @@ git commit -m "feat(gate3): presentation manifest"
 
 ```python
 # tests/gate3/test_plan.py
+import json
 import unittest
 from gate3.plan import EditPlanRevision, new_revision
 from gate3.editorial import EditorialDecision
@@ -3582,6 +3632,23 @@ class TestPlanRevision(unittest.TestCase):
         with self.assertRaises(ValueError):
             EditPlanRevision("PLAN_R", 1, placements=["p1"], pinned_refinements={"ref_1": REF},
                              pinned_decisions={"ref_1": fixture_decision()}, plan_scope="REAL")
+
+    def test_pinned_decisions_project_to_json_without_live_objects(self):
+        # M-5: A.6 is a PERSISTED JSON record. Emitting live EditorialDecision objects made
+        # json.dumps raise TypeError while the schema validator still passed, because A.6 admits
+        # any object shape. Both properties are asserted here.
+        d = real_decision()
+        r = EditPlanRevision("PLAN_1", 1, placements=["p1"], pinned_refinements={"ref_1": REF},
+                             pinned_decisions={"ref_1": d})
+        rec = r.to_record()
+        text = json.dumps(rec)                      # must NOT raise TypeError
+        self.assertIsInstance(rec["pinned_decisions"]["ref_1"], dict)
+        self.assertNotIsInstance(rec["pinned_decisions"]["ref_1"], EditorialDecision)
+        self.assertEqual(rec["pinned_decisions"]["ref_1"]["decision_id"], d.decision_id)
+        round_tripped = json.loads(text)
+        self.assertEqual(round_tripped["pinned_decisions"]["ref_1"]["decision_id"],
+                         d.decision_id)
+        self.assertEqual(round_tripped["plan_id"], "PLAN_1")
 
 if __name__ == "__main__":
     unittest.main()
@@ -3729,7 +3796,7 @@ def new_revision(previous: EditPlanRevision, *, placements, pinned_refinements, 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_plan -v`
-Expected: PASS — `OK` (7 tests)
+Expected: PASS — `OK` (8 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -4847,7 +4914,7 @@ git commit -m "feat(gate3): synthetic fixture catalog (recipes and oracles, no b
 
 ```python
 # tests/gate3/test_contract_compat.py
-import unittest, subprocess, pathlib
+import unittest, subprocess, pathlib, tempfile
 
 SPEC = pathlib.Path("docs/superpowers/specs/2026-09-13-gate3-editing-qc-approved-design.md")
 PROPOSAL = pathlib.Path("docs/gates/gate3/G3_WP1_ARCHITECTURE_PROPOSAL.md")
@@ -4894,6 +4961,49 @@ class TestContractCompat(unittest.TestCase):
         self.assertEqual(
             subprocess.run(["git", "check-ignore", "-q", "media/probe.bin"]).returncode, 0,
             "media/ must be gitignored")
+
+    def test_a_nested_forbidden_import_is_detected(self):
+        # M-7: the scan is RECURSIVE. A nested subpackage is still Gate-3 source, and the old
+        # `src/gate3/*.py` glob could never see it.
+        from gate3.gate_guard import find_forbidden_gate_imports, scan_gate_sources
+        with tempfile.TemporaryDirectory() as d:
+            sub = pathlib.Path(d, "sub")
+            sub.mkdir()
+            (sub / "evil.py").write_text("import gate1\n", encoding="utf-8")
+            (pathlib.Path(d) / "ok.py").write_text("import json\n", encoding="utf-8")
+            files, problem = scan_gate_sources(d)
+            self.assertIsNone(problem)
+            self.assertEqual(len(files), 2)
+            offenders = find_forbidden_gate_imports(files)
+            self.assertTrue(any("evil.py" in o for o in offenders), offenders)
+
+    def test_a_clean_nested_tree_passes(self):
+        from gate3.gate_guard import find_forbidden_gate_imports, scan_gate_sources
+        with tempfile.TemporaryDirectory() as d:
+            sub = pathlib.Path(d, "sub")
+            sub.mkdir()
+            (sub / "fine.py").write_text("import json\n", encoding="utf-8")
+            (pathlib.Path(d) / "ok.py").write_text("from gate3 import pts\n", encoding="utf-8")
+            files, problem = scan_gate_sources(d)
+            self.assertIsNone(problem)
+            self.assertEqual(find_forbidden_gate_imports(files), [])
+
+    def test_a_missing_source_tree_fails_closed_instead_of_passing_vacuously(self):
+        # M-7: an EMPTY scan is not a clean scan. Reporting PASS from zero files was the
+        # fail-open half of the finding.
+        from gate3.gate_guard import scan_gate_sources
+        with tempfile.TemporaryDirectory() as d:
+            files, problem = scan_gate_sources(pathlib.Path(d) / "absent")
+            self.assertEqual(files, [])
+            self.assertIsNotNone(problem)
+            self.assertIn("GATE3_SOURCE_ROOT_MISSING", problem)
+
+    def test_the_real_gate3_tree_scans_recursively_and_cleanly(self):
+        from gate3.gate_guard import find_forbidden_gate_imports, scan_gate_sources
+        files, problem = scan_gate_sources()
+        self.assertIsNone(problem)
+        self.assertTrue(files)
+        self.assertEqual(find_forbidden_gate_imports(files), [])
 
 if __name__ == "__main__":
     unittest.main()
@@ -4961,28 +5071,32 @@ def find_forbidden_gate_imports(paths) -> list[str]:
 GATE_SOURCE_ROOT = "src/gate3"
 
 
-def scan_gate_sources() -> tuple[list[pathlib.Path], str | None]:
-    """M-7: (files, problem). RECURSIVE, and fail-closed rather than vacuously clean."""
-    root = pathlib.Path(GATE_SOURCE_ROOT)
-    if not root.is_dir():
-        return [], f"GATE3_SOURCE_ROOT_MISSING: {GATE_SOURCE_ROOT}"
-    files = sorted(root.rglob("*.py"))
+def scan_gate_sources(root=None) -> tuple[list[pathlib.Path], str | None]:
+    """M-7: (files, problem). RECURSIVE, and fail-closed rather than vacuously clean.
+
+    `root` is injectable so the guard's own tests can exercise a nested tree and a missing
+    tree without leaving the repository.
+    """
+    base = pathlib.Path(root) if root is not None else pathlib.Path(GATE_SOURCE_ROOT)
+    if not base.is_dir():
+        return [], f"GATE3_SOURCE_ROOT_MISSING: {base}"
+    files = sorted(base.rglob("*.py"))
     if not files:
-        return [], f"GATE3_SOURCE_SCAN_EMPTY: {GATE_SOURCE_ROOT}"
+        return [], f"GATE3_SOURCE_SCAN_EMPTY: {base}"
     return files, None
 
 
-def gate_source_files() -> list[pathlib.Path]:
+def gate_source_files(root=None) -> list[pathlib.Path]:
     """Every Gate-3 source file, recursively. Callers that must fail closed use
     `scan_gate_sources` and treat a non-None problem as a mandatory failure."""
-    files, _ = scan_gate_sources()
+    files, _ = scan_gate_sources(root)
     return files
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_contract_compat -v`
-Expected: PASS — `OK` (5 tests)
+Expected: PASS — `OK` (9 tests)
 
 - [ ] **Step 5: Commit**
 
