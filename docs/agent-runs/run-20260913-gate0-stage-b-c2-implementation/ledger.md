@@ -974,3 +974,35 @@ and the execution/review workflows for the future implementation, keep live exec
 **separate** owner gate, and not execute anything. Task 9 live v3 probe remains NOT EXECUTED; Stage B
 = `NEEDS_WORK`; `C12 = NOT_OBSERVED`; no Stage-B `CERTIFIED_CANDIDATE_SHA`; maturity
 `M3_SYNTHETIC_READY`; no Gate promotion.
+
+
+## v3 IMPLEMENTATION PLAN AUTHORIZED AND WRITTEN
+
+Under the final-approval ruling, `superpowers:writing-plans` was invoked and ONE new prospective plan
+was written: `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md`. The
+historical plan `docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md` was **not**
+rewritten; its revision-2 history remains authoritative for the work it governed.
+
+The new plan names revision 6 as its governing specification (semantic blob `2869bae5...`) and covers
+the whole approved Package 1+ architecture in **20 tasks** across the eighteen required capability
+areas (versioning/compatibility foundation; Mode-A signed runner config; worker v3 network-only
+execution; executed-source identity; environment C5/C6/C7; C4 process lineage; typed filesystem/C16;
+lifecycle; prohibited-action closure; worker/outer envelope integrity; v3 verdict/precedence/terminal
+sweep; verification-source identity; target-safety v3 and run evidence; repeatability; the full
+falsifier catalogue; legacy regression; the pre-live certification frontier; and the live-v3 owner
+gate). Every behaviour-changing task prescribes failing oracle, RED, minimal implementation, focused
+GREEN, regression slice, review and commit. The plan includes a file/interface map, a dependency
+graph, parallelizable writer groups with exclusive path ownership, a 25-falsifier catalogue, and a
+revision-6 coverage matrix mapping every normative requirement to a task, a RED oracle and an
+artifact.
+
+**Planning-only.** No implementation, no source/schema/Swift change, no build or re-sign, no
+target-safety regeneration, no live probe, no model or dependency acquisition, no entitlement or
+signing change. The plan explicitly ends at a frozen, certified **pre-live** candidate and a STOP: the
+live v3 hostname/resolver-shaped run requires a **new** explicit owner authorization, and the earlier
+v2 Task-9 authorization does not automatically extend to the materially changed v3 signed-app run.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_V3_IMPLEMENTATION_PLAN_WRITTEN_AWAITING_OWNER_APPROVAL`. Stage B remains `NEEDS_WORK`,
+`C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate
+promotion.
