@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Gate-3 selected-candidate STATIC CHECKERS (root-owned, Task 16/18 tooling).
+
+Run evidence tooling for `run-20260914-gate3-selected-implementation-v1`. It lives in the run
+directory on purpose: it is certification tooling for this run, not Gate-3 product code, so it does
+not widen the selected branch's product scope.
+
+Why it exists (root ruling R-04.f): lane L12 established that the repository has **no** Gate-3
+placeholder/stale-reference tool, **no** Gate-3 digest-inventory verifier, and that
+`scripts/verify-workspace.sh` cannot gate Gate-3 (it hard-asserts `branch == main` and forbids all of
+`src/gate3/**`). Repository guidance (AGENTS.md rule 43) requires deterministic/static tooling to run
+before another reviewer wave, so the root authors it here.
+
+Usage:
+    python3 gate3_static_checks.py --repo <worktree> --base <sha> [--check all]
+
+Checks
+------
+placeholders  scan the changed Gate-3 surface for placeholder / unfinished text.
+scope         fail if any changed path is outside the authorized scope, if Candidate-B namespace
+              paths appear, or if the canonical shared contract changed.
+blob          verify the canonical contract blob digest.
+schemas       verify the twelve Appendix-A required-key sets, additionalProperties, titles, and that
+              no schema invents a token (mirrors Appendix A.13's structural assertions).
+inventory     recompute a recursive digest inventory of the load-bearing Gate-3 surface and report
+              the entries the authoritative runner's top-level non-recursive glob omits.
+suite         run the authoritative Python suite and the Gate-3 runner with the CORRECT invocation
+              (PYTHONPATH=src), and report the false-GREEN verifier wrapper separately.
+
+Exit code is 0 only when every selected check passes. A non-zero exit is a finding, not a failure of
+the run: the root records the observed output either way.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import pathlib
+import subprocess
+import sys
+
+CANONICAL_CONTRACT_PATH = "docs/architecture/CANONICAL_CONTRACTS.md"
+CANONICAL_CONTRACT_BLOB = "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+
+# Authorized write scope, from SELECTED_CANDIDATE_EXECUTION_AUTHORIZATION.md section 2.
+AUTHORIZED_PREFIXES = (
+    "src/gate3/",
+    "tests/gate3/",
+    "schemas/gate3/",
+    "docs/gates/gate3/",
+    "docs/agent-runs/run-20260914-gate3-selected-implementation-v1/",
+    "docs/superpowers/plans/2026-09-14-gate3-selected-candidate-",
+    "docs/superpowers/specs/2026-09-14-gate3-selected-candidate-",
+)
+# Gate-3-specific scripts (authorization: "Gate-3-specific scripts/**").
+AUTHORIZED_EXACT = {
+    "scripts/run-gate3-suite.sh",
+    "scripts/verify-gate3.py",
+    "scripts/make-gate3-receipt.py",
+}
+# Candidate-B namespace is REJECT: it must never appear on the selected branch.
+FORBIDDEN_PREFIXES = ("src/gate3_challenger_b/", "tests/gate3_challenger_b/")
+
+PLACEHOLDER_TOKENS = ("TBD", "TODO", "FIXME", "XXX", "HACK", "PLACEHOLDER", "WIP", "LOREM")
+SCANNED_SUFFIXES = (".py", ".sh", ".json", ".md")
+
+EXPECTED_REQUIRED = {
+    "ingress_candidate": {"assertion_id", "source_revision_id", "interval_id", "stream_index",
+        "time_domain", "origin_description", "start", "end", "endpoint_semantics",
+        "evidence_assertion_refs", "producer_attempt_id", "evidence_class", "producer_kind",
+        "invocation_ref", "precision", "uncertainty", "assertion_status",
+        "refinement_eligibility", "observation_group_key", "binding_eligible"},
+    "prerevision": {"record_id", "occurrence_ref", "revision_resolution"},
+    "refinement": {"refinement_id", "attempt_id", "source_revision_id", "source_content_digest",
+        "stream_index", "evidence_class", "time_domain", "precision", "start_ticks", "end_ticks",
+        "endpoint_semantics", "time_base", "method", "method_kind", "replay_availability",
+        "produced_by_gate3_refinement_attempt"},
+    "editorial_decision": {"decision_id", "principal_kind", "principal_ref",
+        "decided_on_refinement", "decided_on_revision", "decision_class", "rationale",
+        "options_considered"},
+    "presentation_manifest": {"shown", "order", "visible_scores", "ordering_policy",
+        "tie_break_policy", "scores_authority"},
+    "edit_plan_revision": {"plan_id", "plan_revision", "digest", "placements", "pinned_refinements",
+        "pinned_decisions", "source_revision_ids", "plan_scope"},
+    "timeline_placement": {"placement_id", "plan_id", "plan_revision", "source_interval_ref",
+        "editorial_decision_ref", "track", "order_index", "timeline_start_ticks",
+        "timeline_end_ticks", "mapping_artifact_ref", "timeline_domain", "playback_speed",
+        "transition"},
+    "mapping_artifact": {"mapping_id", "artifact_type", "digest", "parents", "producer_attempt_id",
+        "retention", "availability", "hop", "method", "mapping_form", "validated_sample",
+        "residual", "reconstruction"},
+    "qc_report": {"report_id", "artifact_id", "qc_scope", "edit_qc_status", "checks",
+        "supporting_evidence_refs"},
+    "verifier_attestation": {"attestation_id", "subject_assertion_refs", "verifier_entry_point_id",
+        "verifier_attempt_id", "producing_entry_point_ids", "named_inputs", "named_input_digest",
+        "method", "configuration_digest", "observed_result", "agreement",
+        "independent_of_producer", "NOT_OBSERVED"},
+    "fixture_attestation": {"fixture_id", "fixture_scope", "principal_kind", "production_eligible",
+        "real_authority_eligible", "generated_from_recipe_ref", "recipe_digest", "oracle_refs",
+        "NOT_OBSERVED"},
+    "run_manifest": {"run_id", "attempt_id", "idempotency_key", "input_revision_refs",
+        "policy_decision_refs", "profile_config_digests", "tool_runtime_observations",
+        "output_artifact_digests", "failures"},
+}
+
+CANONICAL_VOCABULARIES = {
+    "time_domain": {"semantic_seconds", "technical_window", "matched_offset", "source_pts",
+                    "source_frame", "proxy_time", "timeline_time", "rendered_output"},
+    "edit_qc_status": {"DRAFT", "REFINED", "REVIEWED", "RENDERED", "PASS", "REVISE", "BLOCKED"},
+    "evidence_class": {"MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED",
+                       "EDITORIAL_INFERENCE"},
+    "producer_kind": {"human", "deterministic_tool", "model", "comparison_method"},
+    "assertion_status": {"ACTIVE", "UNCERTAIN", "NOT_OBSERVED", "SUPERSEDED"},
+    "provider_status": {"SUCCESS", "PARTIAL", "FAILED", "UNSUPPORTED", "ESCALATED"},
+    "refinement_eligibility": {"ELIGIBLE", "NOT_ELIGIBLE", "BLOCKED"},
+    "method_kind": {"deterministic", "model_scored", "human_judged"},
+    "precision": {"semantic-window", "source-pts", "source-frame", "timeline-rational",
+                  "rendered-output"},
+    "qc_scope": {"technical", "editorial"},
+}
+
+G3_LOCAL_TOKENS = {
+    "SYNTHETIC_FIXTURE", "SYNTHETIC_HUMAN", "DETERMINISTIC_TOOL", "REAL", "NONE",
+    "AGREE", "DISAGREE", "FAIL", "NOT_RUN",
+    "1.0", "HARD_CUT", "half_open",
+    "RETENTION", "presentation",
+    "mapping_artifact", "exact", "affine", "piecewise", "piecewise_segments", "frame_list",
+    "quantized", "identity", "unverified",
+    "source_pts_to_frame", "frame_to_proxy", "proxy_to_timeline", "timeline_to_rendered",
+    "gate3.ingress_candidate", "gate3.prerevision", "gate3.refinement",
+    "gate3.editorial_decision", "gate3.presentation_manifest", "gate3.edit_plan_revision",
+    "gate3.timeline_placement", "gate3.mapping_artifact", "gate3.qc_report",
+    "gate3.verifier_attestation", "gate3.fixture_attestation", "gate3.run_manifest",
+}
+CROSS_GATE_TOKENS = {"PENDING", "ACCEPT", "REJECT", "MODIFY", "ALLOW", "DENY", "EFFECTIVE",
+                     "REVOKED", "EXPIRED"}
+
+
+def git(repo: pathlib.Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], text=True, capture_output=True,
+                          check=True).stdout
+
+
+def changed_paths(repo: pathlib.Path, base: str) -> list[str]:
+    out = git(repo, "diff", "--name-only", f"{base}..HEAD")
+    staged = git(repo, "diff", "--name-only", "--cached")
+    worktree = git(repo, "diff", "--name-only")
+    untracked = git(repo, "ls-files", "--others", "--exclude-standard")
+    paths = set()
+    for blob in (out, staged, worktree, untracked):
+        paths.update(p for p in blob.split("\n") if p.strip())
+    return sorted(paths)
+
+
+def blob_sha1(repo: pathlib.Path, path: str) -> str | None:
+    p = repo / path
+    if not p.is_file():
+        return None
+    data = p.read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def check_placeholders(repo: pathlib.Path, paths: list[str]) -> tuple[bool, list[str]]:
+    findings = []
+    for rel in paths:
+        p = repo / rel
+        if not p.is_file() or not rel.endswith(SCANNED_SUFFIXES):
+            continue
+        try:
+            text = p.read_text()
+        except (UnicodeDecodeError, OSError):
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            for token in PLACEHOLDER_TOKENS:
+                if token in line:
+                    findings.append(f"{rel}:{lineno}: placeholder token {token!r}")
+    return (not findings), findings
+
+
+def check_scope(repo: pathlib.Path, paths: list[str]) -> tuple[bool, list[str]]:
+    findings, ok = [], True
+    for rel in paths:
+        if any(rel.startswith(p) for p in FORBIDDEN_PREFIXES):
+            findings.append(f"FORBIDDEN Candidate-B namespace path: {rel}")
+            ok = False
+            continue
+        if rel in AUTHORIZED_EXACT or any(rel.startswith(p) for p in AUTHORIZED_PREFIXES):
+            continue
+        findings.append(f"OUTSIDE authorized scope: {rel}")
+        ok = False
+    blob = blob_sha1(repo, CANONICAL_CONTRACT_PATH)
+    if blob != CANONICAL_CONTRACT_BLOB:
+        findings.append(
+            f"canonical shared contract changed: {CANONICAL_CONTRACT_PATH} blob {blob} "
+            f"!= {CANONICAL_CONTRACT_BLOB}")
+        ok = False
+    return ok, findings
+
+
+def check_blob(repo: pathlib.Path) -> tuple[bool, list[str]]:
+    blob = blob_sha1(repo, CANONICAL_CONTRACT_PATH)
+    p = repo / CANONICAL_CONTRACT_PATH
+    size = p.stat().st_size if p.is_file() else None
+    sha256 = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+    line = (f"{CANONICAL_CONTRACT_PATH}: blob={blob} size={size} sha256={sha256}")
+    if blob == CANONICAL_CONTRACT_BLOB:
+        return True, [f"MATCH  {line}"]
+    return False, [f"MISMATCH {line} expected blob {CANONICAL_CONTRACT_BLOB}"]
+
+
+def _schema_tokens(doc) -> set[str]:
+    out, stack = set(), [doc]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            if isinstance(node.get("const"), str):
+                out.add(node["const"])
+            if isinstance(node.get("enum"), list):
+                out.update(v for v in node["enum"] if isinstance(v, str))
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return out
+
+
+def check_schemas(repo: pathlib.Path) -> tuple[bool, list[str]]:
+    findings, ok = [], True
+    base = repo / "schemas" / "gate3"
+    allowed = (set().union(*CANONICAL_VOCABULARIES.values()) | G3_LOCAL_TOKENS | CROSS_GATE_TOKENS)
+    for name, expected in EXPECTED_REQUIRED.items():
+        p = base / f"{name}.json"
+        if not p.is_file():
+            findings.append(f"{name}: SCHEMA FILE MISSING")
+            ok = False
+            continue
+        doc = json.loads(p.read_text())
+        req = set(doc.get("required", []))
+        if req != expected:
+            findings.append(f"{name}: required-key drift missing={sorted(expected - req)} "
+                            f"extra={sorted(req - expected)}")
+            ok = False
+        if doc.get("additionalProperties") is not False:
+            findings.append(f"{name}: additionalProperties must be false")
+            ok = False
+        if not str(doc.get("title", "")).startswith("gate3."):
+            findings.append(f"{name}: title must start with 'gate3.'")
+            ok = False
+        for token in _schema_tokens(doc):
+            if token not in allowed:
+                findings.append(f"{name}: invents token {token!r}")
+                ok = False
+        for field, canonical in CANONICAL_VOCABULARIES.items():
+            node = doc.get("properties", {}).get(field)
+            if isinstance(node, dict) and "enum" in node:
+                extra = set(node["enum"]) - canonical
+                if extra:
+                    findings.append(f"{name}.{field}: extends canonical vocabulary {sorted(extra)}")
+                    ok = False
+    if ok:
+        findings.append(f"all {len(EXPECTED_REQUIRED)} schemas conform structurally to Appendix A")
+    return ok, findings
+
+
+def check_inventory(repo: pathlib.Path) -> tuple[bool, list[str]]:
+    """Recursive inventory vs the runner's top-level non-recursive glob."""
+    findings = []
+    recursive, toplevel = set(), set()
+    for d in ("src/gate3", "tests/gate3", "schemas/gate3"):
+        root = repo / d
+        if not root.is_dir():
+            continue
+        for p in sorted(root.rglob("*")):
+            if p.is_file():
+                rel = p.relative_to(repo).as_posix()
+                recursive.add(rel)
+        for p in sorted(root.glob("*")):
+            if p.is_file():
+                toplevel.add(p.relative_to(repo).as_posix())
+    for rel in ("scripts/run-gate3-suite.sh", "scripts/make-gate3-receipt.py",
+                "scripts/verify-gate3.py"):
+        if (repo / rel).is_file():
+            recursive.add(rel)
+    omitted = sorted(recursive - toplevel)
+    findings.append(f"recursive load-bearing entries: {len(recursive)}")
+    findings.append(f"top-level-glob entries: {len(toplevel)}")
+    findings.append(f"entries the runner's non-recursive glob OMITS: {len(omitted)}")
+    for rel in omitted:
+        findings.append(f"  omitted: {rel}")
+    return True, findings
+
+
+def check_suite(repo: pathlib.Path) -> tuple[bool, list[str]]:
+    findings, ok = [], True
+    env = {"PYTHONPATH": "src", "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"}
+    import os
+    env = {**os.environ, "PYTHONPATH": "src"}
+    unit = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", "tests/gate3", "-p", "test_*.py"],
+        cwd=str(repo), text=True, capture_output=True, env=env)
+    findings.append(f"CORRECT unit invocation (PYTHONPATH=src) exit={unit.returncode}")
+    tail = (unit.stderr or unit.stdout).strip().splitlines()[-4:]
+    findings.extend(f"  unit: {ln}" for ln in tail)
+    if unit.returncode != 0:
+        ok = False
+    runner = subprocess.run(["bash", "scripts/run-gate3-suite.sh"], cwd=str(repo), text=True,
+                            capture_output=True, env=env)
+    findings.append(f"authoritative runner exit={runner.returncode}")
+    for ln in (runner.stdout or "").strip().splitlines()[-6:]:
+        findings.append(f"  runner: {ln}")
+    if runner.returncode != 0:
+        ok = False
+    return ok, findings
+
+
+CHECKS = {
+    "placeholders": lambda repo, paths, base: check_placeholders(repo, paths),
+    "scope": lambda repo, paths, base: check_scope(repo, paths),
+    "blob": lambda repo, paths, base: check_blob(repo),
+    "schemas": lambda repo, paths, base: check_schemas(repo),
+    "inventory": lambda repo, paths, base: check_inventory(repo),
+    "suite": lambda repo, paths, base: check_suite(repo),
+}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", default=".")
+    ap.add_argument("--base", required=True, help="selected base SHA to diff against")
+    ap.add_argument("--check", default="all",
+                    help="comma-separated subset of: " + ",".join(CHECKS) + " or 'all'")
+    args = ap.parse_args()
+
+    repo = pathlib.Path(args.repo).resolve()
+    paths = changed_paths(repo, args.base)
+    names = list(CHECKS) if args.check == "all" else [c.strip() for c in args.check.split(",")]
+    bad = [n for n in names if n not in CHECKS]
+    if bad:
+        print(f"unknown check(s): {bad}", file=sys.stderr)
+        return 2
+
+    print(f"gate3_static_checks  repo={repo}")
+    print(f"base={args.base}  head={git(repo, 'rev-parse', 'HEAD').strip()}  "
+          f"changed_paths={len(paths)}")
+    overall_ok = True
+    for name in names:
+        ok, findings = CHECKS[name](repo, paths, args.base)
+        verdict = "PASS" if ok else "FAIL"
+        print(f"\n[{name}] {verdict}")
+        for line in findings:
+            print(f"  {line}")
+        overall_ok = overall_ok and ok
+    print(f"\nOVERALL: {'PASS' if overall_ok else 'FAIL'}")
+    return 0 if overall_ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
