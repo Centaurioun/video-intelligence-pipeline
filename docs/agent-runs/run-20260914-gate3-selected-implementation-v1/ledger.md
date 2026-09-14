@@ -425,3 +425,33 @@ git checkout HEAD -- src/gate3/ingress.py          # restore
 If it passes against the pre-fix file, the module is not RED evidence and W3's sub-task is rejected
 pending a genuine observed RED. This control applies to every lane that authors a new RED module and
 greens it in the same lane.
+
+### 10c. ROOT CORRECTION — an unverified root claim withdrawn (FR-09 runner timing)
+
+**What happened.** In the round-10 W7 steer the root stated: *"W6 (FR-08) rewrote
+`scripts/run-gate3-suite.sh` and already moved the authoritative close after the final phase."* That
+statement was the **root's own inference from W6's report**; the root did not read the script before
+sending it. Lane W7 disputed it, and the root then independently read the runner and confirmed **W7 is
+right and the root was wrong**:
+
+- `scripts/run-gate3-suite.sh:13` opens `with lease:`; lines 15-23 are its body.
+- Line 26 `ev=lease.evidence();complete=time.monotonic()-start` is outside the `with` block and runs
+  **before** line 30 `rr=run(phase_c,120)`.
+- So the authoritative wall clock **excludes the final phase**, and phase C runs **outside** the
+  lease's concurrency accounting.
+- W6 moved only the manifest build/persist (lines 39-40), which is FR-08's scope, not the lease close.
+
+**Disposition.** The claim is **withdrawn** and W7 was told so explicitly. The runner hunk is now
+**root-owned** (W6 is closed; no active lane owns the script) and **authorized** by FR-09's own affected
+list (`lease.py`, `scripts/run-gate3-suite.sh`, `receipt.py`, resource/lease/suite tests). W7 will
+deliver it as a second `ROOT_RESERVED_EDIT_REQUEST` with the `receipt.py` one.
+
+**Recorded because it is load-bearing process evidence:** this is the first case in the run where a lane
+successfully falsified the root's own claim. It worked precisely because the child verified a
+root-supplied assertion instead of deferring to it — and because the root then re-derived the fact from
+the artifact rather than defending its earlier statement. Both halves of that are the standard this run
+holds itself to.
+
+**Also recorded:** W7 reported its lease-side work as implemented and locally green (7 of the 12 FR-09
+tests passing; `test_lease` + `test_suite_budget` OK; no stray lock), with 6 receipt-side and 1
+runner-ordering item remaining — all three root-applied.
