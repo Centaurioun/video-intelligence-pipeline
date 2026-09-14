@@ -1245,3 +1245,59 @@ never the substantive candidate, the evidence-package identity, or the pre-live 
 `STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_5_AWAITING_OWNER_APPROVAL`. Stage B remains
 `NEEDS_WORK`, `C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity
 `M3_SYNTHETIC_READY`, and real App-Sandbox lifecycle/census feasibility remains `NOT_OBSERVED`.
+
+
+## v3 IMPLEMENTATION PLAN - REVISION 5 REVIEWED NEEDS_FINAL_TECHNICAL_CORRECTION; REVISION 6 WRITTEN
+
+Plan revision 5 (blob `9d7a3aaa4a986e03d0d6e382dfbb03c3af83b478`) was reviewed and returned
+**NEEDS_FINAL_TECHNICAL_CORRECTION**: five lifecycle/census implementation defects plus two cleanup
+items remained in the canonical task bodies. Revision 6 corrects them in the same single canonical
+file. Planning-only: no implementation, no source/schema/Swift change, no build or re-sign, no
+target-safety generation, no signed-app execution, no network probe, no hostname/resolver attempt, no
+model or dependency acquisition, and no implementation skill invoked. Revisions 1-5 remain preserved
+in Git history.
+
+**R6-1 - proc_listchildpids return semantics.** The helper treated the return value as a byte count and
+divided by `sizeof(int32)`. Corrected: `proc_listchildpids` returns the **number of PIDs written**;
+`count = int(result)`. The ctypes binding is explicit (`argtypes` for `(c_int32, POINTER(c_int32),
+c_int32)`, `restype = c_int`, `errno` cleared before the call). `result < 0` is an error /
+`NOT_OBSERVED`; `result == 0` is a successful zero-child observation; `result > 0` is exactly that
+many entries. A parametrized oracle covers mocked returns 0, 1, 3 and -1-with-errno, and specifically
+catches a future accidental second division.
+
+**R6-2 - recursive failure propagation.** `_collect_descendants` now checks every recursive
+`(child_pids, child_error)` result and returns `(None, child_error)` on any failure, so a failing
+descendant subtree can never yield a successful partial census. The error primitive names the PID
+whose subtree failed. Oracles cover root+child success, a nested child error, a grandchild error, and
+truncation.
+
+**R6-3 - one census producer only.** Task 3's production Swift `observeDescendants(of:)` implementation
+(and its `written <= 0` failure-to-empty behaviour) was **removed**. Responsibility split frozen: the
+**Python worker** owns the authoritative final pre-cleanup observation (OBSERVED vs NOT_OBSERVED,
+descendant PID set, observation digest, error primitive, taken after every governed spawn); the
+**signed Swift runner** does not reconstruct it, ingests and binds the retained worker observation, and
+performs post-cleanup liveness checks only against the exact OBSERVED set, retaining the worker digest.
+A `NOT_OBSERVED` worker census is never converted into `orphaned_child_pids = []`. Swift oracles now
+test ingestion/binding, liveness derivation, preservation of NOT_OBSERVED, and absence of empty-list
+synthesis.
+
+**R6-4 - capacity and truncation.** Buffer-full handling uses the returned count directly: `count <
+capacity` fits; `count == capacity` grows the buffer and retries, bounded by `MAX_CENSUS_CAPACITY` and
+`MAX_CENSUS_DEPTH`; reaching the bound while still full returns `NOT_OBSERVED` with
+`PROC_LISTCHILDPIDS_TRUNCATED`. A partial set is never returned as OBSERVED.
+
+**R6-5 - real spawn-order instrumentation.** The ordering test is no longer satisfied by two adjacent
+markers. The `spawn_log` seam is wired to the actual spawn-capable operations (hostname probe child,
+generic probe spawns, Stage-A spawn opportunities, ffprobe, any other subprocess path the mode can
+invoke), and RED asserts every recorded spawn sequence precedes the final census in **both** modes,
+plus a behavioural check that no subprocess launch is reachable after the final census.
+
+**Cleanup.** The obsolete eager `_predicate_table(...)` helper was deleted, leaving exactly one
+described v3 evaluation architecture (terminal sweep, sequential structural walk, sequential
+C4/lifecycle preconditions, sequential scientific walk, PASS). All current authority markers now read
+Revision 6: title, revision table, coverage/self-review language, and the single execution handoff.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_6_AWAITING_OWNER_APPROVAL`. Stage B remains
+`NEEDS_WORK`, `C12 = NOT_OBSERVED`, real App-Sandbox lifecycle/census feasibility `NOT_OBSERVED`,
+no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate promotion.

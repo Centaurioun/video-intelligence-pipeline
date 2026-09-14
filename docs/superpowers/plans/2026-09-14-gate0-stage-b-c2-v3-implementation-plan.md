@@ -1,4 +1,4 @@
-# Gate-0 Stage-B C² **v3** Implementation Plan — Revision 5
+# Gate-0 Stage-B C² **v3** Implementation Plan — Revision 6
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -21,9 +21,10 @@
 | 2 | `df03980d37a77c311c3923cbd352580fb04c7198` | `NEEDS_REVISION` | Producer/runtime and executable-plan gaps R3-1…R3-10 |
 | 3 | `67c0cbf18540675ca0efcb42cdaf64970146d791` | `NEEDS_FINAL_CONSOLIDATION` | Corrections were appended as an override appendix; consolidation and R4-1…R4-5 required |
 | 4 | `ea4b660b5ff2d5adbfd5937d4c856393bfe1227f` | `NEEDS_SURGICAL_CORRECTION` | Consolidated, but implementation-level inconsistencies remained in the task bodies |
-| 5 | *(this revision)* | awaiting owner approval | R5-1…R5-8 surgically corrected inside the canonical bodies; architecture and specification unchanged |
+| 5 | `9d7a3aaa4a986e03d0d6e382dfbb03c3af83b478` | `NEEDS_FINAL_TECHNICAL_CORRECTION` | Lifecycle/census implementation defects remained in the canonical bodies |
+| 6 | *(this revision)* | awaiting owner approval | R6-1…R6-5 and the cleanup corrections applied inside the canonical bodies; architecture and specification unchanged |
 
-Revisions 1–4 are preserved in Git history. **This file is the single canonical plan and contains exactly one authoritative body per task.**
+Revisions 1–5 are preserved in Git history. **This file is the single canonical plan and contains exactly one authoritative body per task.**
 
 ---
 
@@ -500,23 +501,39 @@ func testStageAAndStageBModeStillRejectsMissingStageAPrerequisites() throws {
     }
 }
 
-// Synthetic process-tree census tests -- no Stage-B probe path is executed.
-func testCensusRecordsMethodAndObservedDescendantSet() throws {
-    let record = try ChildLifecycleController().observeSyntheticTreeForTests(
-        descendantPIDs: [4242], aliveAfterCleanup: [4242])
-    XCTAssertEqual(record.censusMethod, "WORKER_FINAL_DESCENDANT_CENSUS_PLUS_POST_CLEANUP_LIVENESS")
-    XCTAssertEqual(record.orphanedChildPIDs, [4242])
+// Ingestion/binding of a SYNTHETIC worker census; no Stage-B probe path is executed.
+func testRunnerIngestsAndBindsAnObservedWorkerCensus() throws {
+    let ingest = WorkerCensusIngest(observationState: "OBSERVED",
+                                    censusMethod: "WORKER_FINAL_DESCENDANT_CENSUS_PLUS_POST_CLEANUP_LIVENESS",
+                                    workerPID: 100, descendantPIDs: [4242],
+                                    errorPrimitive: nil, observationDigest: "sha256:aaaa")
+    let (orphans, method) = postCleanupOrphans(ingest: ingest, liveness: { $0 == 4242 })
+    XCTAssertEqual(orphans, [4242])
+    XCTAssertEqual(method, "WORKER_FINAL_DESCENDANT_CENSUS_PLUS_POST_CLEANUP_LIVENESS")
 }
 
-func testCensusIsEmptyOnlyWhenTheObservationIsEmpty() throws {
-    let record = try ChildLifecycleController().observeSyntheticTreeForTests(
-        descendantPIDs: [4242], aliveAfterCleanup: [])
-    XCTAssertEqual(record.orphanedChildPIDs, [])
+func testObservedCensusWithNoSurvivorsIsGenuinelyEmpty() throws {
+    let ingest = WorkerCensusIngest(observationState: "OBSERVED",
+                                    censusMethod: "WORKER_FINAL_DESCENDANT_CENSUS_PLUS_POST_CLEANUP_LIVENESS",
+                                    workerPID: 100, descendantPIDs: [4242],
+                                    errorPrimitive: nil, observationDigest: "sha256:aaaa")
+    XCTAssertEqual(postCleanupOrphans(ingest: ingest, liveness: { _ in false }).pids, [])
+}
+
+func testNotObservedCensusNeverBecomesAnEmptyList() throws {
+    let ingest = WorkerCensusIngest(observationState: "NOT_OBSERVED",
+                                    censusMethod: "WORKER_FINAL_DESCENDANT_CENSUS_PLUS_POST_CLEANUP_LIVENESS",
+                                    workerPID: 100, descendantPIDs: nil,
+                                    errorPrimitive: "PROC_LISTCHILDPIDS_ERRNO:1:pid=100",
+                                    observationDigest: nil)
+    let (orphans, method) = postCleanupOrphans(ingest: ingest, liveness: { _ in false })
+    XCTAssertNil(orphans)
+    XCTAssertNil(method)
 }
 
 func testCensusBindsTheDirectChildNotTheProbeChild() throws {
     let record = try ChildLifecycleController().observeSyntheticTreeForTests(
-        descendantPIDs: [], aliveAfterCleanup: [], directChildPID: 100, probeChildPID: 200)
+        directChildPID: 100, probeChildPID: 200)
     XCTAssertEqual(record.childPID, 100)
     XCTAssertNotEqual(record.childPID, record.probeChildPID ?? -1)
 }
@@ -564,26 +581,27 @@ case .stageBNetworkEvidenceOnly:
 }
 ```
 
-`ChildLifecycleRecord` gains `orphanedChildPIDs: [Int32]?`, `censusMethod: String?`, `probeChildPID: Int32?`, and `directChildPID` (aliasing the existing `childPID`). `Lifecycle.swift` implements the census:
+`ChildLifecycleRecord` gains `orphanedChildPIDs: [Int32]?`, `censusMethod: String?`, `probeChildPID: Int32?`, `workerCensusDigest: String?`, and `directChildPID` (aliasing the existing `childPID`).
+
+**Sole authoritative pre-cleanup census producer (R6-3).** The **Python worker** owns the final pre-cleanup descendant observation. The signed Swift runner does **NOT** independently invent or reconstruct that census: it **ingests and binds the retained worker observation**, and after worker cleanup it performs **liveness checks only** against the exact successfully `OBSERVED` PID set. No second production `proc_listchildpids` traversal exists in Swift; the previous `observeDescendants(of:)` production implementation and its `written <= 0 → []` failure-to-empty behaviour are **removed**.
 
 ```swift
-public func observeDescendants(of pid: Int32) -> [Int32] {
-    var capacity = 64
-    while capacity <= 4096 {
-        var buffer = [Int32](repeating: 0, count: capacity)
-        let written = proc_listchildpids(pid, &buffer, Int32(capacity * MemoryLayout<Int32>.size))
-        if written <= 0 { return [] }
-        if Int(written) < capacity {
-            let direct = buffer.prefix(Int(written)).filter { $0 > 0 }
-            return direct + direct.flatMap { observeDescendants(of: $0) }
-        }
-        capacity *= 2
-    }
-    return []
+public struct WorkerCensusIngest: Codable, Equatable {
+    public let observationState: String        // OBSERVED | NOT_OBSERVED
+    public let censusMethod: String
+    public let workerPID: Int32
+    public let descendantPIDs: [Int32]?
+    public let errorPrimitive: String?
+    public let observationDigest: String?
 }
 
-public func postCleanupOrphans(_ observed: [Int32]) -> [Int32] {
-    observed.filter { kill($0, 0) == 0 }
+/// Post-cleanup liveness ONLY.  Never synthesises an empty list from unavailable evidence.
+public func postCleanupOrphans(ingest: WorkerCensusIngest,
+                               liveness: (Int32) -> Bool) -> (pids: [Int32]?, method: String?) {
+    guard ingest.observationState == "OBSERVED", let observed = ingest.descendantPIDs else {
+        return (nil, nil)                      // stays NOT_OBSERVED; never []
+    }
+    return (observed.filter(liveness), "WORKER_FINAL_DESCENDANT_CENSUS_PLUS_POST_CLEANUP_LIVENESS")
 }
 ```
 
@@ -934,7 +952,8 @@ def run_worker(cfg):
                          "current_run_observation": False,
                          "historical_certified_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA}
     # Every governed child-spawn opportunity has now completed in BOTH modes.
-    spawn_log.record("ALL_SPAWNS_COMPLETE")
+    # spawn_log is wired to the ACTUAL spawn-capable operations, not a bare marker.
+    spawn_log.record("ALL_SPAWNS_COMPLETE")   # convenience marker only; not evidence
     final_observation = _observe_final_descendants(os.getpid())
     spawn_log.record("FINAL_DESCENDANT_OBSERVATION")
     assert spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION") > \
@@ -987,27 +1006,89 @@ def _observe_final_descendants(worker_pid):
     return obj
 
 
-def _collect_descendants(libproc, pid, *, _seen=None):
-    """Return (sorted descendant pids, None) or (None, error primitive)."""
+def _collect_descendants(libproc, pid, *, _seen=None, _depth=0):
+    """Return (sorted descendant pids, None) or (None, error primitive).
+
+    proc_listchildpids RETURNS A PID COUNT -- never a byte count.  Dividing its
+    result by sizeof(pid_t)/sizeof(int32) is a defect this oracle guards against.
+    """
+    if _depth > MAX_CENSUS_DEPTH:
+        return None, f"PROC_LISTCHILDPIDS_DEPTH_EXCEEDED:{pid}"
     seen = set() if _seen is None else _seen
     capacity = 64
-    while capacity <= 65536:
+    while capacity <= MAX_CENSUS_CAPACITY:
         buf = (ctypes.c_int32 * capacity)()
-        written = libproc.proc_listchildpids(
-            ctypes.c_int(pid), ctypes.byref(buf), ctypes.c_int(ctypes.sizeof(buf)))
-        if written < 0:
-            return None, f"PROC_LISTCHILDPIDS_ERRNO:{ctypes.get_errno()}"
-        count = int(written) // ctypes.sizeof(ctypes.c_int32)
-        if count < capacity:
+        ctypes.set_errno(0)
+        result = libproc.proc_listchildpids(
+            ctypes.c_int32(pid), ctypes.byref(buf), ctypes.c_int32(capacity))
+        if result < 0:
+            return None, f"PROC_LISTCHILDPIDS_ERRNO:{ctypes.get_errno()}:pid={pid}"
+        count = int(result)                      # R6-1: the count IS the return value
+        if count < capacity:                     # R6-4: it fits
             direct = [int(buf[i]) for i in range(count) if int(buf[i]) > 0]
             for child in direct:
-                if child not in seen:
-                    seen.add(child)
-                    _collect_descendants(libproc, child, _seen=seen)
+                if child in seen:
+                    continue
+                seen.add(child)
+                child_pids, child_error = _collect_descendants(
+                    libproc, child, _seen=seen, _depth=_depth + 1)
+                if child_pids is None:               # R6-2: propagate, never partial
+                    return None, child_error
             return sorted(seen), None
-        capacity *= 2
-    return None, "PROC_LISTCHILDPIDS_TRUNCATED"
+        capacity *= 2                            # count == capacity -> may be full, retry
+    return None, f"PROC_LISTCHILDPIDS_TRUNCATED:pid={pid}"
+
+
+MAX_CENSUS_CAPACITY = 65536
+MAX_CENSUS_DEPTH = 64
+
+
+def _bind_libproc():
+    """Explicit ctypes binding -- argtypes and restype are set, never inferred."""
+    libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+    libproc.proc_listchildpids.argtypes = [ctypes.c_int32, ctypes.POINTER(ctypes.c_int32),
+                                           ctypes.c_int32]
+    libproc.proc_listchildpids.restype = ctypes.c_int
+    return libproc
 ```
+
+**Return semantics (R6-1).** `proc_listchildpids` returns the **number of PIDs written**, not a byte count. `count = int(result)`. The binding sets `argtypes` and `restype = ctypes.c_int` and clears `errno` before the call. `result < 0` → error/`NOT_OBSERVED`; `result == 0` → successful zero-child observation; `result > 0` → exactly that many PID entries.
+
+```python
+@pytest.mark.parametrize("mocked,expected_state,expected_pids", [
+    (0, "OBSERVED", []),
+    (1, "OBSERVED", [111]),
+    (3, "OBSERVED", [111, 222, 333]),
+])
+def test_census_uses_the_pid_count_directly(mocked, expected_state, expected_pids, fake_libproc):
+    fake_libproc.next_result = mocked
+    obj = _observe_final_descendants(os.getpid(), libproc=fake_libproc)
+    assert obj["observation_state"] == expected_state
+    if expected_state == "OBSERVED":
+        assert obj["descendant_pids"] == expected_pids
+    # R6-1 regression guard: a count of 3 must never be divided down to 0
+    if mocked == 3:
+        assert len(obj["descendant_pids"]) == 3
+
+
+def test_census_error_primitive_on_negative_result(fake_libproc):
+    fake_libproc.next_result = -1
+    fake_libproc.next_errno = errno.EPERM
+    obj = _observe_final_descendants(os.getpid(), libproc=fake_libproc)
+    assert obj["observation_state"] == "NOT_OBSERVED"
+    assert obj["descendant_pids"] is None
+    assert "PROC_LISTCHILDPIDS_ERRNO" in obj["error_primitive"]
+
+
+def test_census_capacity_bound_is_not_partial(fake_libproc):
+    fake_libproc.always_full = True                      # count == capacity forever
+    obj = _observe_final_descendants(os.getpid(), libproc=fake_libproc)
+    assert obj["observation_state"] == "NOT_OBSERVED"
+    assert "PROC_LISTCHILDPIDS_TRUNCATED" in obj["error_primitive"]
+    assert obj["descendant_pids"] is None
+```
+
+**Recursive failure propagation (R6-2).** A failure in any recursively visited descendant scope returns `(None, error)` all the way out; the outer call never returns a successful partial census. Oracles: root+child succeed → `OBSERVED`; a nested child errors → `NOT_OBSERVED`; a grandchild errors → `NOT_OBSERVED`; truncation → `NOT_OBSERVED`. The error primitive names the PID whose subtree failed (`…:pid=<pid>`).
 
 **Empty is never "failed" (R5-2).** `observation_state == "OBSERVED"` with `descendant_pids == []` is valid **only** when the underlying call completed and genuinely returned zero descendants. Every failure path sets `observation_state = "NOT_OBSERVED"`, `descendant_pids = None` and a retained `error_primitive`, and can never become a successful empty census. The runner may derive an empty orphan list only from an admissible `OBSERVED` pre-cleanup census plus successful post-cleanup liveness checks.
 
@@ -1019,19 +1100,34 @@ both `execution_source_identity_*`, `environment`, `filesystem`, `network`, `sta
 `final_descendant_observation`, and `child_inheritance` carrying **only** the four C4 primitives.
 It deliberately writes **no** `lifecycle` key.
 
-`spawn_log` is a test seam recording ordered child-spawn and census events; the RED asserts `max(child-spawn sequence) < final-census sequence` in **both** modes:
+`spawn_log` is a test seam wired to the **actual spawn-capable operations** (R6-5), recording an ordered event at each of: the dedicated hostname probe-child spawn (`HOSTNAME_PROBE_CHILD_SPAWN`), each generic network probe that spawns (`PROBE_SPAWN:<row>`), the Stage-A process/child spawn opportunities where applicable (`STAGE_A_SPAWN`), the ffprobe spawn (`FFPROBE_SPAWN`), any other subprocess path the mode can invoke (`SUBprocess_SPAWN:<name>`), and the final census (`FINAL_DESCENDANT_OBSERVATION`). The convenience marker `ALL_SPAWNS_COMPLETE` is **not** sufficient evidence on its own.
 
 ```python
-def test_network_only_final_census_follows_every_spawn(worker_config, spawn_log):
+def test_network_only_census_follows_every_actual_spawn(worker_config, spawn_log):
     run_worker(worker_config(mode="STAGE_B_NETWORK_EVIDENCE_ONLY", asserted_stage="RESOLVER_SUPPORT"))
-    assert spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION") > spawn_log.last_index("ALL_SPAWNS_COMPLETE")
+    census = spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION")
+    assert spawn_log.indices_like("HOSTNAME_PROBE_CHILD_SPAWN"), "spawn seam not wired"
+    for seq in spawn_log.spawn_sequences():
+        assert seq < census
 
 
-def test_stage_a_mode_final_census_follows_stage_a_and_ffprobe(worker_config, spawn_log):
+def test_stage_a_mode_census_follows_every_actual_spawn(worker_config, spawn_log):
     run_worker(worker_config(mode="STAGE_A_AND_STAGE_B", asserted_stage="RESOLVER_SUPPORT"))
-    assert spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION") > spawn_log.last_index("stage_a")
-    assert spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION") > spawn_log.last_index("probe_ffprobe")
+    census = spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION")
+    for tag in ("STAGE_A_SPAWN", "FFPROBE_SPAWN", "HOSTNAME_PROBE_CHILD_SPAWN"):
+        assert spawn_log.indices_like(tag), f"missing spawn event {tag}"
+        assert spawn_log.last_index(tag) < census
+    for seq in spawn_log.spawn_sequences():
+        assert seq < census
+
+
+def test_no_subprocess_launch_is_reachable_after_the_final_census(worker_config, spawn_log):
+    run_worker(worker_config(mode="STAGE_A_AND_STAGE_B", asserted_stage="RESOLVER_SUPPORT"))
+    census = spawn_log.last_index("FINAL_DESCENDANT_OBSERVATION")
+    assert all(seq < census for seq in spawn_log.spawn_sequences())
 ```
+
+After the final census, code reachable before worker-receipt finalization contains **no** subprocess or child-launch call; the RED above proves this behaviourally rather than by comment.
 
 - [ ] **Step 4: GREEN** — same command → PASS (14 passed).
 - [ ] **Step 5: Regression** — `pytest tests/gate0/unit/test_macos_stage_b_worker.py -q` → PASS after the single deliberate update of the executed-path `NOT_OBSERVED` oracle. **No historical test is deleted.**
@@ -1248,29 +1344,6 @@ def prohibited_contradiction(receipt):
     return None
 
 
-def _predicate_table(receipt, captures, artifact, authorization, attestation,
-                     verifier_identity, source_tree, ruleset, raw):
-    return {
-        "schema_version": predicate_schema_version(receipt),
-        "required_fields": predicate_required_fields(receipt),
-        "worker_namespace": predicate_worker_namespace(receipt),
-        "worker_integrity": predicate_worker_integrity(receipt),
-        "source_identity": predicate_source_identity(receipt, verifier_identity=verifier_identity,
-                                                     source_tree=source_tree),
-        "c4_lineage": predicate_c4_lineage(receipt, captures=captures),
-        "lifecycle": predicate_lifecycle(receipt, attestation=attestation),
-        "C2_C3": predicate_c2_c3(receipt),
-        "C5_C6_C7": predicate_environment(receipt, ruleset=ruleset),
-        "C8_C11": predicate_c8_c11(receipt),
-        "C16": predicate_filesystem_c16(receipt, raw=raw),
-        "C13": predicate_c13(receipt, captures=captures),
-        "C15": predicate_c15(receipt, target_safety_artifact=artifact),
-        "C12": predicate_c12(receipt, captures=captures),
-        "prohibited_actions": predicate_prohibited_actions(receipt, authorization=authorization),
-        "repeatability": predicate_repeatability(receipt),
-    }
-
-
 def derive_stage_b_v3_verdict(receipt, *, os_evidence_captures, target_safety_artifact,
                               authorization=None, attestation=None, verifier_identity=None,
                               source_tree=None, ruleset=None, raw=None, now=None):
@@ -1335,6 +1408,8 @@ def _statuses(table):
 ```
 
 Because `_terminal_sweep` runs **first** and independently inspects **all five** network rows, a structural defect can never mask a security fact.
+
+**There is exactly ONE v3 evaluation architecture** (R6 cleanup): terminal sweep → sequential structural walk → sequential C4/lifecycle preconditions → sequential scientific walk → PASS. The obsolete eager whole-table helper has been **deleted**; no alternative eager implementation remains in this task.
 
 **R5-4/R5-5 RED obligations.** Structural invalidity produces **no certification verdict** (`status == INVALID_RECEIPT`, `verdict is None`, `promoting is False`) and exits 20 through the v3 dispatcher:
 
@@ -1823,9 +1898,9 @@ After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` com
 
 ## Execution Handoff
 
-**This is the single current handoff for plan revision 4.** Two execution options, **neither authorized yet**:
+**This is the single current handoff for plan revision 6.** Two execution options, **neither authorized yet**:
 
 1. **Subagent-Driven (recommended)** — a fresh subagent per task, review between tasks.
 2. **Inline Execution** — execute in this session with `executing-plans` and checkpoints.
 
-The plan may not be executed until the owner approves revision 4 **and** separately authorizes implementation. After Task 20's frozen, certified pre-live candidate, a **further** explicit owner authorization is required for the live v3 signed-app run, including verification that the lifecycle census actually works under App Sandbox.
+The plan may not be executed until the owner approves revision 6 **and** separately authorizes implementation. After Task 20's frozen, certified pre-live candidate, a **further** explicit owner authorization is required for the live v3 signed-app run, including verification that the lifecycle census actually works under App Sandbox.
