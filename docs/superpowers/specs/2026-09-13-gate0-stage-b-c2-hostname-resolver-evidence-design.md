@@ -1,7 +1,7 @@
 # Gate-0 Stage-B C² Hostname / Resolver-Shaped Evidence Design
 
 **Date:** 2026-09-13
-**Status:** `C² DESIGN SPECIFICATION — REVISION 5 (PACKAGE 1+ v3 ENVELOPE); WRITTEN CANDIDATE AWAITING OWNER SPEC REVIEW; NOT IMPLEMENTATION AUTHORITY`
+**Status:** `C² DESIGN SPECIFICATION — REVISION 6 (REVISION 5 PLUS THE OWNER-REQUIRED VERSION-COMPATIBILITY CORRECTION); WRITTEN CANDIDATE AWAITING FINAL OWNER APPROVAL; NOT IMPLEMENTATION AUTHORITY`
 **Gate:** Gate 0 — Diagnostic Retrieval
 **Controller branch:** `controller/gate0/portfolio-v1`
 **Specification base (frozen):** `220aa11db2fe3eaba5fb8e8b95a2dff5b094403a`
@@ -25,8 +25,9 @@ step recorded here. The owner's subsequent spec-review decision was
 | 1 | — | Initial C² specification | Owner-approved C² architecture direction |
 | 2 | `00a537a3939b37d7d92fee1a008b2128e8286ec0` (spec blob `ca28a87c7740a277bd1cddc8fb1b09e83cd322c8`) | Owner review returned `APPROVE_WITH_REQUIRED_CHANGES`; four required spec-only corrections applied — C13/C14 primitive model replaced by the verifier-derived `network_authorization_closure`; `target_safety_state` made verifier-derived; C12 satisfaction frozen to `RESOLVER_SUPPORT` only with `TRANSPORT` non-satisfying; terminology and verdict-vocabulary corrections — plus four frozen owner rulings (backend_id, `additionalProperties`, registry, three-way tagging) | Owner spec-review decision |
 | 3 | `aba910c3f89ab5c1dc4084fb1fc59379d7c47b33` (spec blob `c6105a758d7547609cb171b366a616005df704c6`) | Owner approved revision 2 subject only to the non-architectural §8.4 wording consistency correction. §8.4 narrowed so that only an (A) observation whose **satisfying** stage is `RESOLVER_SUPPORT` may satisfy C12, with `TRANSPORT` factual but non-satisfying. No other architecture semantics altered. | Owner approval of revision 2 plus the pre-authorized consistency correction |
-| 5 | `5ba72ad05693135bf52ca262c19b5d595942dbae` (Package 1+ design blob `58f2650ff7a8f33f3746eedd473516b402ead3b9`) | Owner **approved Package 1+** as the governing architecture direction with normative amendments. v3 decision (`stage-b-app-sandbox.v3` / `stage-b-worker.v3`, v1/v2 preserved historically and never reinterpreted); **Mode A** (`RunnerConfig.execution_mode`, closed vocabulary, no default and no heuristic); a bounded Swift `RunnerConfig` change and **re-sign with unchanged signing-identity, bundle-identifier, designated-requirement and byte-identical entitlement policy** (not entitlement widening); **restoration of the retained security envelope** (C4 child inheritance, filesystem deny closure, lifecycle closure, all eight prohibited-action controls) that the v2 verifier failed to enforce; **C4 redesigned** as verifier-derived from a primitive process-lineage and OS-boundary evidence chain; **filesystem v3 frozen to the worker's typed operation primitives** with C16 deny closure, never a hand-authored `{allow, deny}` composite; **environment closure derived** by the verifier from primitives, replacing the producer-written `SATISFIED`; **Stage-A provenance discrimination** (`execution_state` PERFORMED / NOT_PERFORMED); **prohibited-action evidence ruling** (closure never requires performing the prohibited action; `protected_media` derived from authorization/configuration/path-set closure, never a live read against protected media; mode-sensitive `mps_cuda`); **C1 is NOT widened** by executed-source identity, which is a separate structural binding; **amended precedence** (structural / precondition / scientific / terminal-sweep bands); the disclosed **tamper-evidence limitation** is accepted for this Gate-0 diagnostic architecture; and `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` is maintained. | Direct owner ruling approving Package 1+ and authorizing governing specification revision 5 |
 | 4 | `71fd8dc01914c87eb87b2170fc96de5f7c0dd939` (spec blob `b2d282dd12b032d39f3da1cba9b569e57cfa9738`) | Owner-authorized **documentation-only** clarification of §7.1 item 6: the item binds the admissible **capture-level** OS-denial observation contributed by the hostname/resolver-shaped arm, and does **not** consume, imply, or require C12's row-level attribution, declared-window binding, stage-fidelity, target-safety, or eligibility decision. Item 6 restated so "C8–C12" cannot be read as "C12 predicate satisfaction is an input to C13"; new §7.2 carries the normative meaning and its consequences, including that C13 may be `SATISFIED` while C12 is `NOT_OBSERVED` or `FAILED`. Revision 3 wording preserved; no C12 semantics, `RESOLVER_SUPPORT`-only rule, C13/C15/C12 ordering, evidence class, target-safety rule, provider-neutrality statement, or shared contract altered. Authorized immediately before Task 9; see the Task-9 authorization record in the Gate-0 ledger. | Direct owner authorization for Task 9 (Gate-0 C² live-synthetic execution) |
+| 5 | `5ba72ad05693135bf52ca262c19b5d595942dbae` (Package 1+ design blob `58f2650ff7a8f33f3746eedd473516b402ead3b9`) | Owner **approved Package 1+** as the governing architecture direction with normative amendments. v3 decision (`stage-b-app-sandbox.v3` / `stage-b-worker.v3`, v1/v2 preserved historically and never reinterpreted); **Mode A** (`RunnerConfig.execution_mode`, closed vocabulary, no default and no heuristic); a bounded Swift `RunnerConfig` change and **re-sign with unchanged signing-identity, bundle-identifier, designated-requirement and byte-identical entitlement policy** (not entitlement widening); **restoration of the retained security envelope** (C4 child inheritance, filesystem deny closure, lifecycle closure, all eight prohibited-action controls) that the v2 verifier failed to enforce; **C4 redesigned** as verifier-derived from a primitive process-lineage and OS-boundary evidence chain; **filesystem v3 frozen to the worker's typed operation primitives** with C16 deny closure, never a hand-authored `{allow, deny}` composite; **environment closure derived** by the verifier from primitives, replacing the producer-written `SATISFIED`; **Stage-A provenance discrimination** (`execution_state` PERFORMED / NOT_PERFORMED); **prohibited-action evidence ruling** (closure never requires performing the prohibited action; `protected_media` derived from authorization/configuration/path-set closure, never a live read against protected media; mode-sensitive `mps_cuda`); **C1 is NOT widened** by executed-source identity, which is a separate structural binding; **amended precedence** (structural / precondition / scientific / terminal-sweep bands); the disclosed **tamper-evidence limitation** is accepted for this Gate-0 diagnostic architecture; and `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` is maintained. | Direct owner ruling approving Package 1+ and authorizing governing specification revision 5 |
+| 6 | `53b9087330949e8d2a5cc7487b9cc112fb0f0e94` (revision-5 spec blob `2311a8e7d6daf2d177381ac33c4d836640cbbdf7`) | Owner spec review returned **`APPROVE_WITH_REQUIRED_CHANGES`**: the revision-5 substantive architecture is accepted and Package 1+ remains owner-approved, but one **version-compatibility ambiguity** had to be resolved normatively before implementation planning. Revision 6 separates **version-local evaluation** (frozen, historical, unchanged) from **v3 certification eligibility** (a separate layer in which only a v3 envelope may produce a current Stage-B certification PASS), defines the historical/non-promoting wrapper vocabulary for v1 and v2 input at the v3 certification surface, adds the normative cross-version matrix, and states explicitly that a legacy version-local exit status is **not** current certification authority. No retroactive reinterpretation: historical receipts stay immutable and their version-local results stay reproducible, while their current promotion eligibility under v3 is false. Revision 6 additionally corrects the revision-history table ordering, which had rendered as 1, 2, 3, 5, 4. No other revision-5 architecture was reopened or changed. | Owner spec-review ruling on revision 5 |
 
 The C² architecture direction remains approved and is **not** reopened by this revision.
 `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` remains accepted (§18). This document is **spec-only**;
@@ -1595,3 +1596,207 @@ discovered an actual contradiction, it would be elevated separately; none was fo
 
 No unresolved architecture decision was discovered. All issues found were editorial or internal
 consistency items and were corrected before commit.
+
+
+---
+
+# PART III — REVISION 6: VERSION-LOCAL EVALUATION vs v3 CERTIFICATION ELIGIBILITY
+
+Part I (revision-4 record) and Part II (revision-5 v3 envelope) are preserved. Part III is
+normative and resolves one version-compatibility ambiguity in Part II by separating two layers that
+§26 previously conflated. **No Package 1+ architecture is reopened, and no v1 or v2 semantic is
+changed.**
+
+## 45. Revision-6 authority and scope
+
+The owner spec review returned **`APPROVE_WITH_REQUIRED_CHANGES`** on revision 5: the substantive
+architecture is accepted and Package 1+ remains owner-approved, with one required normative
+correction (this Part) and one editorial correction (§49.1). This Part authorizes nothing beyond
+governing specification revision 6; no implementation, no live probe, no model or dependency
+acquisition, no entitlement or signing change, and no implementation plan.
+
+**The ambiguity, reproduced.** Part II §26 simultaneously asserted two propositions:
+
+- **A.** the historical v1 and v2 validators, derivation rules and version-local outcomes remain
+  **frozen and unchanged** merely because v3 exists; and
+- **B.** a v1 or v2 receipt presented to a **v3-capable** verifier receives **historical,
+  non-promoting** handling and is never a v3 certification PASS.
+
+Verified against the implementation, these could not both hold under one interface convention:
+
+1. `HISTORICAL_V1_NON_PROMOTING` exists, but **no `HISTORICAL_V2_NON_PROMOTING` exists**; the v2
+   branch has no historical wrapper at all.
+2. The v1 branch returns exit status **0 unconditionally**, including for a non-promoting
+   historical result.
+3. The v2 branch returns **exit 0 when and only when its version-local verdict is `PASS`** — the
+   same exit status a promoting v3 PASS would carry, and therefore indistinguishable from
+   certification authority at the process boundary.
+
+So a frozen v2 evaluator reproducing its historical `PASS`, surfaced through one dispatcher,
+could read as a current Stage-B certification. This Part closes that gap **without rewriting v2**.
+
+## 46. Layer 1 — version-local evaluation (frozen, historical, unchanged)
+
+The historical evaluators retain their exact version-local semantics.
+
+- `stage-b-app-sandbox.v1` — its validator, derivation rules, fixtures and version-local outcomes
+  are **not rewritten** merely because v3 exists.
+- `stage-b-app-sandbox.v2` — likewise. **If the frozen v2 evaluator historically derives `PASS`
+  for a schema-valid v2 fixture or receipt, that version-local result may continue to be reproduced
+  as historical v2 behaviour.**
+- `stage-b-app-sandbox.v3` — its own version-local semantics, as defined in Part II.
+
+Normative prohibitions:
+
+- Do **not** silently modify the historical v2 algorithm merely to make it behave like v3.
+- Do **not** relabel historical v2 evidence as v3 evidence.
+- Do **not** represent a version-local evaluation as a certification decision.
+
+A version-local result is a statement about **one version's own rules applied to that version's own
+receipt**. It is not, and never becomes, a promotion decision.
+
+## 47. Layer 2 — v3 certification eligibility (separate, current)
+
+Once v3 is the active Stage-B certification semantics, **only
+`stage-b-app-sandbox.v3` together with `stage-b-worker.v3` is eligible to produce a current v3
+Stage-B certification PASS.**
+
+A v1 or v2 receipt supplied to the **v3 certification surface** must return an explicit
+historical, non-promoting disposition from a closed vocabulary:
+
+- `HISTORICAL_V1_NON_PROMOTING`
+- `HISTORICAL_V2_NON_PROMOTING`
+
+### 47.1 Subordinate historical diagnostic
+
+The historical wrapper **may** carry the version-local evaluation as subordinate diagnostic
+information, for example:
+
+```
+historical_version_local_verdict = PASS | NEEDS_WORK | ...
+```
+
+That nested historical result:
+
+- is **never** a v3 PASS;
+- is **never** a Stage-B promoting result under v3;
+- does **not** create a `CERTIFIED_CANDIDATE_SHA`;
+- does **not** advance maturity;
+- does **not** authorize Gate promotion;
+- does **not** satisfy any v3 predicate.
+
+Therefore **`historical v2 PASS`** and **`current v3 certification PASS`** are categorically
+different claims, and no field name, exit status, or report may conflate them.
+
+### 47.2 No retroactive reinterpretation
+
+The wrapper does **not** mean historical v2 semantics were changed retroactively. It means only
+that **the current certification policy requires v3 evidence for a current v3 certification
+decision.** Explicitly:
+
+- historical receipts remain **immutable**;
+- historical version-local results remain **reproducible**;
+- their **current promotion eligibility** under v3 is **separately false**.
+
+Both statements are true at once, and the specification says so in one place rather than leaving it
+to be inferred.
+
+## 48. Certification dispatch semantics
+
+The layers must be distinguishable by a later implementation plan without inventing meaning.
+
+**Version-local validation/evaluation** — exact-version-specific. v1 remains v1; v2 remains v2; v3
+remains v3. No version observes another version's rules.
+
+**Current certification dispatch** —
+
+- the **current certification version is explicitly selected/frozen**;
+- **no "highest known version" heuristic**;
+- **no field-presence inference**;
+- **no automatic upgrade** in any direction;
+- when current certification semantics are v3:
+  - **v3 input** → eligible for the v3 ordered certification walk (Part II §38);
+  - **v1 or v2 input** → the historical/non-promoting wrapper of §47 **only**;
+  - **unknown version** → invalid version/protocol, fail closed, no verdict.
+
+A future implementation **may** realize this through a compatibility dispatcher, a separate
+certification entry point, or another mechanically equivalent interface. **This specification
+freezes the semantics above; a later plan may choose mechanics but may not choose different
+meaning.**
+
+## 49. Exit status is not promotion eligibility
+
+The existing historical v2 entry point can return exit status 0 when its **version-local** verdict
+is `PASS`. The specification now states explicitly:
+
+> **Legacy / version-local exit status is NOT, by itself, current v3 certification authority.**
+
+The v3 certification surface must have its **own explicit disposition and exit semantics**, and must
+**not** promote a historical v2 receipt merely because the frozen v2 evaluator returned exit 0. In
+particular:
+
+- an exit status emitted by a version-local evaluator carries no certification meaning under v3;
+- the v3 certification disposition is derived from the v3 ordered walk over a v3 envelope;
+- a historical result surfaced at the v3 certification surface is reported through the
+  `HISTORICAL_*_NON_PROMOTING` vocabulary of §47, not through a promoting status.
+
+This closes the ambiguity **without rewriting v2**: the historical evaluator keeps its behaviour and
+its historical exit convention, and the *current* certification layer simply does not treat that
+convention as authority.
+
+### 49.1 Editorial correction — revision-history ordering
+
+The revision-history table had rendered as `1, 2, 3, 5, 4` because the revision-5 row was inserted
+before the preserved revision-4 row. Revision 6 restores **chronological order `1, 2, 3, 4, 5, 6`**
+without altering the substantive historical text of revisions 1–5.
+
+## 50. Cross-version matrix (normative)
+
+| Input | Evaluator / surface | Result |
+|---|---|---|
+| v1 receipt | v1-local evaluator | historical v1 behaviour |
+| v2 receipt | v2-local evaluator | historical v2 behaviour, **including reproducibility of its historical version-local verdict** |
+| v3 receipt | v3-local evaluator | v3 behaviour |
+| v1 receipt | **current v3 certification dispatcher** | `HISTORICAL_V1_NON_PROMOTING` |
+| v2 receipt | **current v3 certification dispatcher** | `HISTORICAL_V2_NON_PROMOTING` |
+| v3 receipt | old v1/v2-only verifier | **exact-version rejection** |
+| unknown version | any certification dispatcher | **invalid version/protocol**, fail closed |
+
+**No automatic upgrade exists in any direction.** A historical receipt is never rewritten, never
+promoted, and never silvered into a newer version; a v3 receipt is never downgraded or reinterpreted
+by an older evaluator.
+
+## 51. Current Gate-0 consequence
+
+State explicitly, as of this revision:
+
+- **No Stage-B v1 or v2 receipt currently constitutes a v3 certification candidate.**
+- **No historical fixture PASS constitutes a current Stage-B PASS.**
+- **No existing receipt is retroactively upgraded.**
+- **No Stage-B `CERTIFIED_CANDIDATE_SHA` currently exists.**
+
+Stage B therefore remains **`NEEDS_WORK`** and **`C12 = NOT_OBSERVED`** until an authorized live v3
+run produces admissible evidence and later certification succeeds. **This correction does not
+authorize such a run.** Maturity remains `M3_SYNTHETIC_READY`; no Gate promotion is implied or
+granted.
+
+## 52. Revision-6 self-review record
+
+| # | Check | Result |
+|---|---|---|
+| 1 | v2 semantics are historically frozen | PASS — §46 |
+| 2 | the historical v2 evaluator may reproduce its historical PASS behaviour | PASS — §46 (explicitly permitted) |
+| 3 | no v2 receipt can become a current v3 certification PASS | PASS — §47; the wrapper vocabulary has no promoting value |
+| 4 | current v3 certification requires a v3 receipt | PASS — §47; only `stage-b-app-sandbox.v3` + `stage-b-worker.v3` is eligible |
+| 5 | statements 1–4 hold simultaneously without contradiction | PASS — the separation of §46 and §47 is precisely what makes them compatible; the earlier contradiction came from a single undifferentiated "v3-capable verifier" concept |
+| 6 | no "exit 0 == current certification authority" implication remains | PASS — §49 states the negative normatively |
+| 7 | no automatic version upgrade | PASS — §48, §50 |
+| 8 | no historical receipt is reinterpreted | PASS — §47.2 |
+| 9 | no current v3 PASS is possible from v1/v2 input | PASS — §47 |
+| 10 | all Package-1+ revision-5 semantics remain unchanged | PASS — this Part adds a compatibility layer and an editorial ordering fix only; Part II §25–§44 are untouched |
+| 11 | no TODO/TBD/placeholder text | PASS — scanned |
+| 12 | every new closed vocabulary is defined | PASS — `HISTORICAL_V1_NON_PROMOTING`, `HISTORICAL_V2_NON_PROMOTING`, `historical_version_local_verdict` |
+| 13 | shared-contract ruling still supported | PASS — no contract surface named; `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` maintained |
+
+No unresolved architecture decision was discovered. **No `GOAL_NEEDS_ARCHITECTURE_REVIEW` stop was
+required.**

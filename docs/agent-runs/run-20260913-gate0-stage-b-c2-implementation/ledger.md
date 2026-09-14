@@ -875,3 +875,58 @@ coordinator-state correction.
 `STAGE_B_C2_SPEC_REVISION_5_WRITTEN_AWAITING_OWNER_SPEC_APPROVAL`. Stage B remains `NEEDS_WORK`,
 `C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate
 promotion. No implementation plan may be written.
+
+
+---
+
+# OWNER SPEC REVIEW - REVISION 5 APPROVE_WITH_REQUIRED_CHANGES; REVISION 6 WRITTEN
+
+The owner spec review of governing C2 specification revision 5 returned
+**`APPROVE_WITH_REQUIRED_CHANGES`**. Package 1+ remains owner-approved and no architecture redesign
+was required; the substantive revision-5 architecture is accepted except for **one
+version-compatibility ambiguity** that had to be resolved normatively before implementation
+planning, plus one purely editorial revision-history ordering defect. Only governing specification
+revision 6 was authorized. Documentation-only: `src/`, `scripts/`, `schemas/`, `tests/`, `macos/`,
+signing, entitlements, the target-safety artifacts and the implementation plan were not modified,
+and `writing-plans` was not invoked.
+
+**The ambiguity, reproduced from the implementation.** Revision 5 section 26 simultaneously required
+that the historical v1/v2 validators and version-local outcomes remain frozen and unchanged, **and**
+that a v1/v2 receipt presented to a v3-capable verifier be historical and non-promoting. Verified
+against the code, these could not both hold under one interface convention: `HISTORICAL_V1_NON_PROMOTING`
+exists but **no `HISTORICAL_V2_NON_PROMOTING` exists**; the v1 branch returns exit status **0
+unconditionally**, including for a non-promoting historical result; and the v2 branch returns
+**exit 0 when and only when its version-local verdict is `PASS`** - the same exit status a promoting
+v3 PASS would carry. A frozen v2 evaluator reproducing its historical PASS could therefore read as a
+current Stage-B certification.
+
+**Resolution (specification revision 6, Part III, sections 45-52).** Two layers are now separated
+normatively. **Layer 1 - version-local evaluation** stays frozen and historical: the v2 evaluator may
+continue to reproduce its historical PASS as version-local behaviour, and it is forbidden to rewrite
+it to behave like v3 or to relabel v2 evidence as v3. **Layer 2 - v3 certification eligibility** is
+separate: once v3 is the active certification semantics, only `stage-b-app-sandbox.v3` with
+`stage-b-worker.v3` may produce a current Stage-B certification PASS, while v1/v2 input at the v3
+certification surface returns an explicit `HISTORICAL_V1_NON_PROMOTING` / `HISTORICAL_V2_NON_PROMOTING`
+disposition from a closed vocabulary. The wrapper may carry `historical_version_local_verdict` as
+subordinate diagnostic information, which is never a v3 PASS, never promoting, never creates a
+`CERTIFIED_CANDIDATE_SHA`, never advances maturity, and satisfies no v3 predicate. This is explicitly
+**not** a retroactive reinterpretation: historical receipts remain immutable and their version-local
+results remain reproducible, while their current promotion eligibility under v3 is separately false.
+
+Also frozen: the current certification version is explicitly selected, with **no "highest known
+version" heuristic, no field-presence inference, and no automatic upgrade in any direction**; an
+unknown version is an invalid version/protocol failure; and **legacy version-local exit status is not,
+by itself, current v3 certification authority**, so the v3 surface must not promote a historical v2
+receipt merely because the frozen v2 evaluator returned exit 0. A normative cross-version matrix
+covers all seven input/evaluator combinations. The editorial correction restores the revision-history
+order to `1, 2, 3, 4, 5, 6`; the substantive historical text of revisions 1-5 is unchanged.
+
+**Current Gate-0 consequence, restated in the specification.** No Stage-B v1 or v2 receipt currently
+constitutes a v3 certification candidate; no historical fixture PASS constitutes a current Stage-B
+PASS; no existing receipt is retroactively upgraded; no Stage-B `CERTIFIED_CANDIDATE_SHA` exists.
+Stage B remains `NEEDS_WORK` and `C12 = NOT_OBSERVED`, maturity `M3_SYNTHETIC_READY`, no Gate
+promotion. The correction does not authorize a live run.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_SPEC_REVISION_6_WRITTEN_AWAITING_FINAL_OWNER_APPROVAL`. No implementation plan may be
+written.
