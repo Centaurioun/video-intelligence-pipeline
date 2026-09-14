@@ -1301,3 +1301,63 @@ Revision 6: title, revision table, coverage/self-review language, and the single
 `STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_6_AWAITING_OWNER_APPROVAL`. Stage B remains
 `NEEDS_WORK`, `C12 = NOT_OBSERVED`, real App-Sandbox lifecycle/census feasibility `NOT_OBSERVED`,
 no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate promotion.
+
+
+## v3 IMPLEMENTATION PLAN - REVISION 6 REVIEWED NEEDS_FINAL_ABI_CORRECTION; REVISION 7 WRITTEN
+
+Plan revision 6 (blob `b3d1cfa59e2db46edb5abe6946da102a797f9ece`) was reviewed and returned
+**NEEDS_FINAL_ABI_CORRECTION**: the Darwin libproc ctypes ABI was not wired consistently. The
+lifecycle/census semantics accepted in revision 6 are not reopened. Revision 7 corrects the ABI in
+the same single canonical plan. Planning-only: no implementation, no source/schema/Swift change, no
+build or re-sign, no target-safety generation, no signed-app execution, no network probe, no
+hostname/resolver attempt, no model or dependency acquisition, and no implementation skill invoked.
+Revisions 1-6 remain preserved in Git history.
+
+**R7-1 - frozen ABI.** Normative sentence added: *`proc_listchildpids` consumes a byte-count buffer
+size and returns a PID count.* The third argument is `ctypes.sizeof(buf)` (= `capacity *
+ctypes.sizeof(ctypes.c_int32)`), never `capacity`, and the return value is used directly as a count,
+never divided by `sizeof(pid_t)`/`sizeof(int32)`.
+
+**R7-2 - one bound function.** `_bind_proc_listchildpids()` is the single production binding, with
+explicit `argtypes = [c_int32, POINTER(c_int32), c_int]` and `restype = c_int`. The previous
+`_bind_libproc()` plus an untyped CDLL handle inside `_observe_final_descendants` is gone; the
+production entrypoint is `_observe_final_descendants(worker_pid, *, proc_listchildpids=None)` and the
+recursive helper takes the bound function as its first argument.
+
+**R7-3 - correct call shape.** The call passes the array as the pointer argument and
+`ctypes.c_int(ctypes.sizeof(buf))` as the size; `ctypes.set_errno(0)` precedes it; `count =
+int(result)`. New defensive invariant `count > capacity -> NOT_OBSERVED` with
+`PROC_LISTCHILDPIDS_COUNT_EXCEEDS_BUFFER`. Capacity semantics are explicit: `< capacity` fits,
+`== capacity` grows and retries, repeated full at the bound yields
+`PROC_LISTCHILDPIDS_TRUNCATED`, `> capacity` is untrustworthy and fails closed.
+
+**R7-4 - fake tests exercise the real contract.** The previous `libproc=` keyword mismatch is
+eliminated; the injectable interface is the bound function itself. `FakeProcListchildpids` implements
+the three-argument ABI, asserts the supplied size is a byte count (256 bytes at capacity 64),
+writes synthetic PIDs into the supplied buffer, and returns a PID count. Ten oracles cover the
+byte-count input (exact 256/512/512 growth), returns 0/1/3, the count-3-never-divided guard, errno
+failure, count-equals-capacity retry, count-greater-than-capacity fail-closed, bounded
+repeated-full truncation, and recursive child failure propagation.
+
+**R7-5 - recursive failure preserved.** R6-2 is unchanged: every recursively visited child's
+`(child_pids, child_error)` is checked and any failure returns `(None, child_error)`; a complete
+OBSERVED census requires every traversed subtree to have succeeded, and the error primitive names the
+failing PID.
+
+**R7-6 - undefined Swift helper removed.** `ChildLifecycleController().observeSyntheticTreeForTests`
+did not exist and is no longer defined after the production Swift census traversal was removed in
+R6-3. The test now uses only planned interfaces: a synthetic `ChildLifecycleRecord` built by an
+explicitly defined private test fixture, asserting the direct child binds to the Python worker PID and
+is not the probe child. No second Swift census producer was reintroduced.
+
+**R7-7 - authority markers.** All current markers now read Revision 7: title, revision-history
+current row, execution handoff text, self-review current-revision language, coordinator state and
+ledger.
+
+**R7-8 - coverage matrix.** Explicit rows added for R6-1, R6-2, R6-3, R6-4, R6-5, R7-1/R7-3/R7-4 and
+R7-6.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_7_AWAITING_OWNER_APPROVAL`. Stage B remains
+`NEEDS_WORK`, `C12 = NOT_OBSERVED`, real App-Sandbox lifecycle/census feasibility `NOT_OBSERVED`, no
+Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate promotion.

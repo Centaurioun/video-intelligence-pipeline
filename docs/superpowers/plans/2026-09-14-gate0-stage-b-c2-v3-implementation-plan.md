@@ -1,4 +1,4 @@
-# Gate-0 Stage-B C² **v3** Implementation Plan — Revision 6
+# Gate-0 Stage-B C² **v3** Implementation Plan — Revision 7
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -22,9 +22,10 @@
 | 3 | `67c0cbf18540675ca0efcb42cdaf64970146d791` | `NEEDS_FINAL_CONSOLIDATION` | Corrections were appended as an override appendix; consolidation and R4-1…R4-5 required |
 | 4 | `ea4b660b5ff2d5adbfd5937d4c856393bfe1227f` | `NEEDS_SURGICAL_CORRECTION` | Consolidated, but implementation-level inconsistencies remained in the task bodies |
 | 5 | `9d7a3aaa4a986e03d0d6e382dfbb03c3af83b478` | `NEEDS_FINAL_TECHNICAL_CORRECTION` | Lifecycle/census implementation defects remained in the canonical bodies |
-| 6 | *(this revision)* | awaiting owner approval | R6-1…R6-5 and the cleanup corrections applied inside the canonical bodies; architecture and specification unchanged |
+| 6 | `b3d1cfa59e2db46edb5abe6946da102a797f9ece` | `NEEDS_FINAL_ABI_CORRECTION` | Darwin libproc ctypes ABI not wired consistently |
+| 7 | *(this revision)* | awaiting owner approval | R7-1…R7-8 applied inside the canonical bodies; architecture and specification unchanged |
 
-Revisions 1–5 are preserved in Git history. **This file is the single canonical plan and contains exactly one authoritative body per task.**
+Revisions 1–6 are preserved in Git history. **This file is the single canonical plan and contains exactly one authoritative body per task.**
 
 ---
 
@@ -531,16 +532,26 @@ func testNotObservedCensusNeverBecomesAnEmptyList() throws {
     XCTAssertNil(method)
 }
 
-func testCensusBindsTheDirectChildNotTheProbeChild() throws {
-    let record = try ChildLifecycleController().observeSyntheticTreeForTests(
-        directChildPID: 100, probeChildPID: 200)
-    XCTAssertEqual(record.childPID, 100)
+// Uses ONLY the planned interfaces: a synthetic WorkerCensusIngest plus a synthetic
+// ChildLifecycleRecord.  No second Swift census producer and no undefined helper.
+private func syntheticLifecycleRecord(directChildPID: Int32, probeChildPID: Int32?) -> ChildLifecycleRecord {
+    ChildLifecycleRecord(childPID: directChildPID, exitStatus: 0, terminationReason: .completed,
+                         graceful: true, forced: false, cleanupDurationMilliseconds: 1,
+                         postCleanupAlive: false, orphanedChildPIDs: [],
+                         censusMethod: "WORKER_FINAL_DESCENDANT_CENSUS_PLUS_POST_CLEANUP_LIVENESS",
+                         probeChildPID: probeChildPID, workerCensusDigest: "sha256:aaaa")
+}
+
+func testLifecycleBindsTheDirectChildNotTheProbeChild() throws {
+    let record = syntheticLifecycleRecord(directChildPID: 100, probeChildPID: 200)
+    XCTAssertEqual(record.childPID, 100)                 // the Python worker PID
+    XCTAssertEqual(record.directChildPID, 100)
     XCTAssertNotEqual(record.childPID, record.probeChildPID ?? -1)
 }
 ```
 
 - [ ] **Step 2: RED** — `swift test --package-path macos/stage_b --filter RunnerConfigTests` and `--filter LifecycleTests`
-Expected: FAIL to compile — `executionMode`, `.invalidExecutionMode`, `censusMethod`, `orphanedChildPIDs`, `probeChildPID`, `observeSyntheticTreeForTests` do not exist.
+Expected: FAIL to compile — `executionMode`, `.invalidExecutionMode`, `censusMethod`, `orphanedChildPIDs`, `probeChildPID`, `syntheticLifecycleRecord` do not exist.
 
 - [ ] **Step 3: Implementation.**
 
@@ -975,15 +986,15 @@ The assembled receipt carries `child_inheritance` with **only** the four C4 prim
 CENSUS_OBSERVATION_SCHEMA = "stage-b-descendant-census.v1"
 
 
-def _observe_final_descendants(worker_pid):
+def _observe_final_descendants(worker_pid, *, proc_listchildpids=None):
     """Observe this worker's own live descendants via libproc.
 
     An empty list is admissible ONLY when the observation itself completed.
     Any failure yields NOT_OBSERVED -- never a successful empty census.
     """
-    libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+    fn = proc_listchildpids or _bind_proc_listchildpids()
     try:
-        pids, err = _collect_descendants(libproc, int(worker_pid))
+        pids, err = _collect_descendants(fn, int(worker_pid))
     except OSError as exc:
         return {"observation_schema": CENSUS_OBSERVATION_SCHEMA,
                 "observation_state": "NOT_OBSERVED", "census_method": CENSUS_METHOD,
@@ -1006,36 +1017,42 @@ def _observe_final_descendants(worker_pid):
     return obj
 
 
-def _collect_descendants(libproc, pid, *, _seen=None, _depth=0):
+def _collect_descendants(proc_listchildpids, pid, *, _seen=None, _depth=0):
     """Return (sorted descendant pids, None) or (None, error primitive).
 
-    proc_listchildpids RETURNS A PID COUNT -- never a byte count.  Dividing its
-    result by sizeof(pid_t)/sizeof(int32) is a defect this oracle guards against.
+    ABI (R7-1): ``proc_listchildpids`` consumes a BYTE-COUNT buffer size and
+    returns a PID COUNT.  Dividing the result by sizeof(pid_t)/sizeof(int32) is
+    a defect the R7-4 oracles guard against.
     """
     if _depth > MAX_CENSUS_DEPTH:
-        return None, f"PROC_LISTCHILDPIDS_DEPTH_EXCEEDED:{pid}"
+        return None, f"PROC_LISTCHILDPIDS_DEPTH_EXCEEDED:pid={pid}"
     seen = set() if _seen is None else _seen
     capacity = 64
     while capacity <= MAX_CENSUS_CAPACITY:
         buf = (ctypes.c_int32 * capacity)()
         ctypes.set_errno(0)
-        result = libproc.proc_listchildpids(
-            ctypes.c_int32(pid), ctypes.byref(buf), ctypes.c_int32(capacity))
+        result = proc_listchildpids(
+            ctypes.c_int32(pid),
+            buf,                                  # the array IS the pointer argument
+            ctypes.c_int(ctypes.sizeof(buf)),     # R7-1/R7-3: BYTE size, never `capacity`
+        )
         if result < 0:
             return None, f"PROC_LISTCHILDPIDS_ERRNO:{ctypes.get_errno()}:pid={pid}"
-        count = int(result)                      # R6-1: the count IS the return value
-        if count < capacity:                     # R6-4: it fits
+        count = int(result)                       # R7-1: the count IS the return value
+        if count > capacity:                      # R7-3: untrustworthy, fail closed
+            return None, f"PROC_LISTCHILDPIDS_COUNT_EXCEEDS_BUFFER:pid={pid}"
+        if count < capacity:                      # R7-3: the supplied result fits
             direct = [int(buf[i]) for i in range(count) if int(buf[i]) > 0]
             for child in direct:
                 if child in seen:
                     continue
                 seen.add(child)
-                child_pids, child_error = _collect_descendants(
-                    libproc, child, _seen=seen, _depth=_depth + 1)
-                if child_pids is None:               # R6-2: propagate, never partial
+                child_pids, child_error = _collect_descendants(   # R7-5: R6-2 preserved
+                    proc_listchildpids, child, _seen=seen, _depth=_depth + 1)
+                if child_pids is None:
                     return None, child_error
             return sorted(seen), None
-        capacity *= 2                            # count == capacity -> may be full, retry
+        capacity *= 2                             # count == capacity -> may be full, retry
     return None, f"PROC_LISTCHILDPIDS_TRUNCATED:pid={pid}"
 
 
@@ -1043,49 +1060,106 @@ MAX_CENSUS_CAPACITY = 65536
 MAX_CENSUS_DEPTH = 64
 
 
-def _bind_libproc():
-    """Explicit ctypes binding -- argtypes and restype are set, never inferred."""
+def _bind_proc_listchildpids():
+    """THE single production binding for the security-relevant libproc call.
+
+    proc_listchildpids consumes a BYTE-COUNT buffer size and returns a PID count.
+    """
     libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
-    libproc.proc_listchildpids.argtypes = [ctypes.c_int32, ctypes.POINTER(ctypes.c_int32),
-                                           ctypes.c_int32]
-    libproc.proc_listchildpids.restype = ctypes.c_int
-    return libproc
+    fn = libproc.proc_listchildpids
+    fn.argtypes = [ctypes.c_int32, ctypes.POINTER(ctypes.c_int32), ctypes.c_int]
+    fn.restype = ctypes.c_int
+    return fn
 ```
+
+**ABI (R7-1, normative).** *`proc_listchildpids` consumes a byte-count buffer size and returns a PID count.* The third argument is `ctypes.sizeof(buf)` (= `capacity * ctypes.sizeof(ctypes.c_int32)`), never `capacity`; the return value is used directly as a count and is never divided by `sizeof(pid_t)` or `sizeof(int32)`.
 
 **Return semantics (R6-1).** `proc_listchildpids` returns the **number of PIDs written**, not a byte count. `count = int(result)`. The binding sets `argtypes` and `restype = ctypes.c_int` and clears `errno` before the call. `result < 0` → error/`NOT_OBSERVED`; `result == 0` → successful zero-child observation; `result > 0` → exactly that many PID entries.
 
 ```python
-@pytest.mark.parametrize("mocked,expected_state,expected_pids", [
-    (0, "OBSERVED", []),
-    (1, "OBSERVED", [111]),
-    (3, "OBSERVED", [111, 222, 333]),
+# The fake implements the REAL three-argument ABI and proves BOTH halves:
+# byte-count INPUT and PID-count OUTPUT (R7-4).
+class FakeProcListchildpids:
+    def __init__(self, answers):
+        self.answers = list(answers)        # each: (count, pids, errno_or_None)
+        self.calls = []                     # (ppid, buffersize_bytes)
+
+    def __call__(self, ppid, buffer, buffersize_bytes):
+        self.calls.append((int(ppid), int(buffersize_bytes)))
+        # Assert the caller passed BYTES, not a capacity count.
+        assert int(buffersize_bytes) >= 64 * ctypes.sizeof(ctypes.c_int32)
+        assert int(buffersize_bytes) % ctypes.sizeof(ctypes.c_int32) == 0
+        count, pids, err = self.answers.pop(0)
+        if err is not None:
+            ctypes.set_errno(err)
+            return -1
+        for i, value in enumerate(pids):
+            buffer[i] = value
+        return count                        # PID COUNT, never bytes
+
+
+def test_census_passes_a_byte_count_buffer_size(tmp_path):
+    fake = FakeProcListchildpids([(0, [], None)])
+    _observe_final_descendants(4242, proc_listchildpids=fake)
+    ppid, buffersize_bytes = fake.calls[0]
+    assert ppid == 4242
+    assert buffersize_bytes == 64 * ctypes.sizeof(ctypes.c_int32) == 256
+
+
+@pytest.mark.parametrize("answer,expected_pids", [
+    ((0, [], None), []),
+    ((1, [111], None), [111]),
+    ((3, [111, 222, 333], None), [111, 222, 333]),
 ])
-def test_census_uses_the_pid_count_directly(mocked, expected_state, expected_pids, fake_libproc):
-    fake_libproc.next_result = mocked
-    obj = _observe_final_descendants(os.getpid(), libproc=fake_libproc)
-    assert obj["observation_state"] == expected_state
-    if expected_state == "OBSERVED":
-        assert obj["descendant_pids"] == expected_pids
-    # R6-1 regression guard: a count of 3 must never be divided down to 0
-    if mocked == 3:
+def test_census_uses_the_pid_count_directly(answer, expected_pids):
+    fake = FakeProcListchildpids([answer])
+    obj = _observe_final_descendants(4242, proc_listchildpids=fake)
+    assert obj["observation_state"] == "OBSERVED"
+    assert obj["descendant_pids"] == expected_pids
+    if answer[0] == 3:                      # R7-4 F: never divided down to zero
         assert len(obj["descendant_pids"]) == 3
 
 
-def test_census_error_primitive_on_negative_result(fake_libproc):
-    fake_libproc.next_result = -1
-    fake_libproc.next_errno = errno.EPERM
-    obj = _observe_final_descendants(os.getpid(), libproc=fake_libproc)
+def test_census_error_primitive_on_negative_result():
+    fake = FakeProcListchildpids([(-1, [], errno.EPERM)])
+    obj = _observe_final_descendants(4242, proc_listchildpids=fake)
     assert obj["observation_state"] == "NOT_OBSERVED"
     assert obj["descendant_pids"] is None
     assert "PROC_LISTCHILDPIDS_ERRNO" in obj["error_primitive"]
 
 
-def test_census_capacity_bound_is_not_partial(fake_libproc):
-    fake_libproc.always_full = True                      # count == capacity forever
-    obj = _observe_final_descendants(os.getpid(), libproc=fake_libproc)
+def test_census_full_buffer_retries_with_a_larger_byte_size():
+    fake = FakeProcListchildpids([(64, list(range(1, 65)), None), (64, list(range(1, 65)), None),
+                                  (0, [], None)])
+    _observe_final_descendants(4242, proc_listchildpids=fake)
+    sizes = [size for _ppid, size in fake.calls]
+    assert sizes[0] == 256 and sizes[1] == 512 and sizes[2] == 512
+
+
+def test_census_count_exceeding_capacity_fails_closed():
+    fake = FakeProcListchildpids([(9999, [], None)])
+    obj = _observe_final_descendants(4242, proc_listchildpids=fake)
+    assert obj["observation_state"] == "NOT_OBSERVED"
+    assert "PROC_LISTCHILDPIDS_COUNT_EXCEEDS_BUFFER" in obj["error_primitive"]
+
+
+def test_census_bounded_repeated_full_result_is_truncated():
+    full = (64, list(range(1, 65)), None)
+    fake = FakeProcListchildpids([full] * 64)
+    fake.answers = [full] * 32
+    obj = _observe_final_descendants(4242, proc_listchildpids=fake)
     assert obj["observation_state"] == "NOT_OBSERVED"
     assert "PROC_LISTCHILDPIDS_TRUNCATED" in obj["error_primitive"]
     assert obj["descendant_pids"] is None
+
+
+def test_recursive_child_failure_propagates():
+    # root returns one child; the child's own observation then errors.
+    fake = FakeProcListchildpids([(1, [500], None), (-1, [], errno.EACCES)])
+    obj = _observe_final_descendants(4242, proc_listchildpids=fake)
+    assert obj["observation_state"] == "NOT_OBSERVED"
+    assert obj["descendant_pids"] is None
+    assert "pid=500" in obj["error_primitive"]
 ```
 
 **Recursive failure propagation (R6-2).** A failure in any recursively visited descendant scope returns `(None, error)` all the way out; the outer call never returns a successful partial census. Oracles: root+child succeed → `OBSERVED`; a nested child errors → `NOT_OBSERVED`; a grandchild errors → `NOT_OBSERVED`; truncation → `NOT_OBSERVED`. The error primitive names the PID whose subtree failed (`…:pid=<pid>`).
@@ -1869,6 +1943,13 @@ After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` com
 | R5-5 lazy banded walk | 15 | predicate-spy RED | lazy band dicts |
 | R5-6 five-row terminal sweep + contradiction | 15 | 10 terminal REDs | `_terminal_sweep`, `prohibited_contradiction` |
 | R5-7/R5-8 evidence ordering + closeout identity | 20 | Step K/H/M guards | five identities |
+| R6-1 proc_listchildpids PID-count return | 5 | count-oracles | `int(result)` |
+| R6-2 recursive failure propagation | 5 | nested/grandchild error REDs | `(None, error)` |
+| R6-3 sole Python census producer; Swift post-cleanup only | 3, 5, 9 | ingest/binding REDs | `WorkerCensusIngest` |
+| R6-4 capacity/truncation | 5 | full-buffer REDs | `PROC_LISTCHILDPIDS_TRUNCATED` |
+| R6-5 actual spawn-site ordering | 5 | spawn-log REDs | `spawn_log` |
+| R7-1/R7-3/R7-4 exact libproc ABI + injectable bound function | 5 | byte-size-input + PID-count-output REDs | `_bind_proc_listchildpids` |
+| R7-6 Swift test/interface cleanup | 3 | `testLifecycleBindsTheDirectChildNotTheProbeChild` | synthetic fixture |
 
 **Coverage result: complete.**
 
@@ -1879,7 +1960,7 @@ After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` com
 | Check | Result |
 |---|---|
 | Exactly one authoritative body per task | PASS — Tasks 1–20, no override appendix |
-| No stale revision-2/3 handoff | PASS — title, history, state, graph, bodies, matrix, self-review and handoff all state revision 4 |
+| No stale revision-2/3 handoff | PASS — title, history, state, graph, bodies, matrix, self-review and handoff all state revision 7 |
 | No executable ASCII `...` or Unicode `…` | PASS — scanned inside every fenced code block; none |
 | No undefined helper | PASS — every helper is defined at or before first use |
 | No nonexistent Swift API | PASS — real `RunnerConfig(jsonData:fileManager:)`, one planned error case, one planned test seam |
@@ -1898,9 +1979,9 @@ After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` com
 
 ## Execution Handoff
 
-**This is the single current handoff for plan revision 6.** Two execution options, **neither authorized yet**:
+**This is the single current handoff for plan revision 7.** Two execution options, **neither authorized yet**:
 
 1. **Subagent-Driven (recommended)** — a fresh subagent per task, review between tasks.
 2. **Inline Execution** — execute in this session with `executing-plans` and checkpoints.
 
-The plan may not be executed until the owner approves revision 6 **and** separately authorizes implementation. After Task 20's frozen, certified pre-live candidate, a **further** explicit owner authorization is required for the live v3 signed-app run, including verification that the lifecycle census actually works under App Sandbox.
+The plan may not be executed until the owner approves revision 7 **and** separately authorizes implementation. After Task 20's frozen, certified pre-live candidate, a **further** explicit owner authorization is required for the live v3 signed-app run, including verification that the lifecycle census actually works under App Sandbox.
