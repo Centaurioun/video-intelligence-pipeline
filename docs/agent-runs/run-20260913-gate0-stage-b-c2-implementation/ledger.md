@@ -775,3 +775,50 @@ lifecycle and `prohibited_actions` security closure.
 **Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` —
 `STAGE_B_C2_B1_B2_B3_ARCHITECTURE_DESIGN_AWAITING_OWNER_APPROVAL`. No implementation plan may be
 written until the owner approves the design.
+
+
+---
+
+# PACKAGE 1+ ARCHITECTURE REVIEW - REVISION 2 (design-only)
+
+Owner/coordinator accepted the core direction of Package 1 in principle and required a design
+revision incorporating the v2 evidence-coverage gaps as **mandatory** closure. Design-only: no
+implementation, no spec edit, no live probe, no model/dependency acquisition, no signing or
+entitlement widening, and no change to `src/`, `scripts/`, `schemas/`, `tests/` or `macos/`.
+
+Deliverable: `docs/audits/2026-09-13-stage-b-c2-b1-b2-b3-architecture-review-revision-2.md`.
+
+**Three material conclusions that change the design:**
+
+1. **The v2 verifier's omissions are worse than reported.** Independently reproduced: the engine
+   reads `child_inheritance`, `filesystem`, `lifecycle` and `prohibited_actions` zero times each,
+   and a receipt with **all eight prohibited actions set `true`** is structurally valid and derives
+   **PASS** (CLI exit 0). Spec 17 R5 is therefore empirically violated on the v2 path, and the
+   shipped v2 PASS fixture carries `lifecycle {}`, `prohibited_actions {}` and an empty
+   `filesystem.deny`. These are already-normative obligations the v2 verifier fails to enforce -
+   the verifier is buggy, not the semantics insufficient.
+2. **Execution Mode B (digest-bound sidecar) is not honestly implementable.** The runner config is
+   closed by exact-set equality, the launcher passes only `--config`, and the environment is not
+   merged - so a non-config mode can only be found by convention, i.e. a forbidden hidden selector;
+   and nothing prevents in-sandbox substitution. **Mode A (explicit `RunnerConfig.execution_mode`)**
+   is adopted. This **withdraws revision 1's "Python-only, no `macos/` change" recommendation** as
+   under-specified. Mode A requires a bounded Swift change, a rebuild and a **re-sign with an
+   unchanged entitlement policy and unchanged signing identity** - not widening - and therefore a
+   plan revision and explicit owner authorization.
+3. **v3 is required.** Applying the project's own version discipline (5.3), the cumulative package
+   changes required worker surface, Stage-A execution-state provenance, execution-mode provenance
+   and executed-Python-source identity - the last of which **widens C1's claim** beyond the signed
+   identity. A receipt satisfying every v2 requirement would be rejected under the same `.v2`
+   string, so the string would no longer fix semantics. Ruling: `stage-b-app-sandbox.v3` and
+   `stage-b-worker.v3`, with the v2 surfaces frozen and preserved. Revision 1's "no schema-version
+   change" is withdrawn.
+
+Also newly specified: verifier-derived environment sanitation replacing the controller's
+`SATISFIED` string (allowlist closure, not a 10-name denylist); `execution_source_identity` and a
+separate `verification_source_identity`; deletion of the assembler's `no_orphaned_children`
+synthesis; the filesystem shape mismatch that makes the current requirement unsatisfiable; and the
+target-safety validator's hard v2 lock, which forces offline regeneration.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_PACKAGE1_PLUS_DESIGN_AWAITING_OWNER_APPROVAL`. No implementation plan may be written
+until the owner approves.
