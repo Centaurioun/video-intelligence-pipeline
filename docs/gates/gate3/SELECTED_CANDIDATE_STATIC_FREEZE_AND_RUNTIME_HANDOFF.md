@@ -95,6 +95,26 @@ surface while its own thin suite was green.
 
 No failing authority-derived test was deleted, renamed, skipped, or weakened to reach green.
 
+### 4.2 Per-file assertion classification (RED freeze `f6b4df2` → frozen)
+
+Every changed test file, with its added/removed `assert` lines. **No assertion was weakened.**
+
+| File | +assert | −assert | Classification |
+| --- | --- | --- | --- |
+| `test_schemas.py` | 40 | 4 | **strengthened** — the 3-test parse-only module was replaced by the normative 18-test Appendix A.13 module |
+| `test_fr02_presentation_ordinal.py` | 2 | 1 | **strengthened** — the single permitted RED clarification: `assertIn(span,{(0,3),(0,4)})` became `assertEqual(span,(0,3))` and an `assertFalse(end_is_stream_tail)` was **added** |
+| `test_fr05_invocation_provenance.py` | 19 | 0 | additive — new RED module for the R-09.d.3 rank/score sub-task |
+| `test_fr10_appendix_a_conformance.py` | 2 | 0 | fixture correction (R-12) re-indented two asserts; none removed |
+| `test_fr13_no_overlap_invariant.py` | 1 | 0 | fixture correction (R-14) re-indented one assert |
+| `test_refinement.py` | 1 | 1 | `test_binding` line rewritten to supply byte-bound input; `assertTrue(is_binding_eligible(r))` **preserved verbatim** |
+| `test_receipt.py` | 1 | 1 | single-line test edited to pass `run_manifest_path`; `assertTrue(rc["m3_would_be_claimable"])` preserved |
+| `test_m3_end_to_end.py` | 1 | 1 | single-line test edited to pass `container_path`; `assertFalse(p.real_authority_eligible)` preserved |
+| `test_fr06/fr07/fr09/fr11/fr14/fr15`, `test_plan.py`, `test_verify.py`, `catalog.json` | 0 | 0 | fixture/caller construction only — no assertion line touched |
+
+**Every removal is accounted for:** one `assertIn`→stricter-`assertEqual` substitution, three single-line
+tests whose assertion text is unchanged (the line changed only because a parameter was added), and four
+asserts belonging to the retired parse-only `test_schemas.py`.
+
 ## 5. Independent static certification (Task 17)
 
 Three certifier lanes were dispatched from **exactly** `0d53952`, read-only, in isolated detached
