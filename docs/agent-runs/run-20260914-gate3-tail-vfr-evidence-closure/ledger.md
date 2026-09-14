@@ -221,3 +221,84 @@ Fresh disposable tree, all touched modules GREEN: `test_refinement` 15, `test_co
 `discriminating_vfr_passed` and has not yet been given a tail/source/stream consistency check of its
 own; Task 30's `scripts/verify-gate3.py` producing block and the Task 30 test count are still
 outstanding.
+
+---
+
+## Progress — patch 4/5/6: **B2 CLOSED**, **M-1, M-2, M-3 CLOSED** — ALL 10 FINDINGS CLOSED
+
+### B2 — the discriminating-VFR gate now consumes persisted, MEASURED evidence
+
+New Gate-3-local module `src/gate3/discriminating.py` (Task 32). It MEASURES two real containers and
+persists the contrast: a CFR control must classify `vfr "false"` and the non-uniform fixture
+`vfr "true"`. `build_receipt` takes `discriminating_report_path` and OPENS and validates it — the
+`discriminating_vfr_passed` boolean **no longer exists as a parameter**, so it has no channel at all.
+
+Independent adversarial probe (`/tmp/g3v2/adv_b2.py`, main controller, attacking the RECEIPT):
+
+| Probe | Observed |
+| --- | --- |
+| A. valid persisted report | `m3_would_be_claimable = true` |
+| B. no report file | `NO_DISCRIMINATING_VFR` |
+| **C. caller passes `discriminating_vfr_passed=True`** | **`TypeError` — no channel** |
+| D. report present but measurement evidence missing | `NO_DISCRIMINATING_VFR` |
+| E. control classifies `vfr true` | `NO_DISCRIMINATING_VFR` |
+| F. fixture classifies `vfr false` | `NO_DISCRIMINATING_VFR` |
+| G. recorded evidence digest disagrees with the bytes | `NO_DISCRIMINATING_VFR` |
+| H. report from an unrelated run | `NO_DISCRIMINATING_VFR` |
+| H'. checks stripped from the report | `NO_DISCRIMINATING_VFR` |
+| measured contrast | `control_vfr="false"`, `fixture_vfr="true"` |
+| **`basis == "measured_span"` is true for BOTH** | `true` — proving the gate is NOT that test |
+
+That last row matters: `basis == measured_span` holds for the control **and** the fixture, so it
+discriminates nothing. The gate is the real measured contrast, exactly as §4.1 requires.
+
+### M-1 — `scripts/verify-gate3.py` is now produced
+
+Task 30 gained the producing fenced block for the wrapper it declares and stages. Verified in the
+rehearsal tree: the file exists (1643 B) and **runs**, exiting non-zero when the mandatory checks do
+not hold (`rc=1` against an unmeasurable container) — it is not an "always 0" stub. Reasoning kept in
+one place so `independent_of_producer` stays meaningful.
+
+### M-2 — `docs/gate3/implementation-receipt.md` is now produced
+
+The Task 37 script renders it from the OBSERVED receipt and writes the declared durable path.
+Verified present (1503 B) with the required sections: Scope and boundary, Observed checks,
+Reproducibility, NOT_OBSERVED, and an explicit statement that promotion was not performed.
+
+### M-3 — Task 30's count is real
+
+Two genuine verifier tests were added — a fabricated-tail subject must `DISAGREE` (its start is a
+legitimate PTS member while its tail is not), and a subject naming a stream the container lacks must
+`DISAGREE`. Task 30 now has **5** tests and the claim says 5; the prose enumeration that promised
+unreachable cases is gone. Counts are recomputed from the code, not hand-maintained.
+
+### Two legitimate failures found and fixed properly
+
+Patch 4 exposed two real defects, both fixed at the source rather than by weakening a check: the
+Task 32 test read the persisted report **after** `scratch_dir` had been deleted (transient
+TemporaryDirectory), and the Task 37 "complete forgery" fixture had to forge the **fourth** mandatory
+check to remain a complete forgery.
+
+### Normal system rehearsal — **GREEN**
+
+38/38 modules; M2 path green; authoritative runner rc=0 with `modules_executed=38`,
+`failures=[]`, `resource_failure=null`; ceilings 1.723 s / 0.096 MiB / max heavy children 1; receipt
+command rc=0 with `m3_would_be_claimable=true`, `m3_blocked_by=null`, `evidence_errors=[]`,
+`discriminating_vfr_verified=true`; all declared durable artifacts present including
+`docs/gate3/implementation-receipt.md`.
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| B1 | fabricated stream-tail binding | **CLOSED** |
+| B2 | discriminating-VFR caller boolean | **CLOSED** |
+| M-1 | `scripts/verify-gate3.py` orphan | **CLOSED** |
+| M-2 | `implementation-receipt.md` orphan | **CLOSED** |
+| M-3 | Task 30 test count | **CLOSED** |
+| M-4 | A.8 method/exactness drift | **CLOSED** |
+| M-5 | A.6 not JSON-serialisable | **CLOSED** |
+| M-6 | stream identity unbound | **CLOSED** |
+| M-7 | ownership guard fail-open | **CLOSED** |
+| M-8 | ingress A.1-invalid enums | **CLOSED** |
+
+**Next:** the §17 falsification-oriented adversarial matrix, structural/deterministic validation, then
+freeze `G3_TAIL_VFR_EVIDENCE_CERTIFICATION_SHA` and the single three-lane certification wave.

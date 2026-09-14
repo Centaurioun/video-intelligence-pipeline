@@ -263,7 +263,8 @@ def verify_verifier_report(report, *, subject_ref, source_content_digest)
 def build_receipt(*, candidate_sha, suite_command, passed,
                   verifier_report_path=None, container_measurement_path=None,
                   resource_evidence_path=None, subject_ref=None,
-                  discriminating_vfr_passed=None, out_dir=None,
+                  discriminating_report_path=None,
+                  expected_verifier_attempt_id=None, out_dir=None,
                   gate0_suite_executed=False) -> dict
     # Takes PATHS to PERSISTED evidence and OPENS them. A truthy path is not evidence, and a
     # nonexistent / corrupt / mismatched / wrong-subject file can never make M3 claimable. The
@@ -5161,6 +5162,52 @@ class TestVerifier(unittest.TestCase):
             rep = run_verification(evidence_dir=d)
         self.assertIn("NOT_OBSERVED", rep)
 
+    def test_a_fabricated_tail_subject_cannot_agree(self):
+        # B1: the verifier must RE-DERIVE the tail from the measured bytes. A subject claiming a
+        # stream tail at an end the container does not have must DISAGREE -- even though its start
+        # is a genuine presentation PTS member, which is exactly why PTS membership alone could
+        # never have been sufficient.
+        from gate3.container import parse_iso_bmff_timing
+        from gate3.fixturegen import generate_fixture, scratch_dir
+        from gate3.verify import mandatory_checks_passed, run_verification
+        with scratch_dir("t30_tail") as d:
+            out = generate_fixture("cfr_4s_shape", d, out_name="a.mp4")
+            m = parse_iso_bmff_timing(out["path"])
+            fake = {"refinement_id": "ref_fake", "start_ticks": 0, "end_ticks": 1000,
+                    "end_is_stream_tail": True,
+                    "source_content_digest": m["source_bytes_sha256"],
+                    "stream_index": 0, "evidence_class": "MEASURED", "time_domain": "source_pts"}
+            rep = run_verification(evidence_dir=str(d), subjects=[fake],
+                                   container_path=out["path"])
+        self.assertEqual(rep["attestation"]["agreement"], "DISAGREE")
+        ok, failures = mandatory_checks_passed(rep)
+        self.assertFalse(ok)
+        self.assertTrue(any("independent_re_derivation" in f for f in failures), failures)
+        self.assertTrue(any("source_stream_and_tail_identity" in f for f in failures), failures)
+        obs = rep["attestation"]["observations"][0]
+        self.assertTrue(obs["endpoints_are_pts_members"])      # the START is legitimate...
+        self.assertFalse(obs["tail_matches_measured_tail"])    # ...the TAIL is fabricated
+        self.assertEqual(obs["derived_tail_end_ticks"], m["duration_ts"])
+
+    def test_a_subject_naming_a_stream_the_container_lacks_cannot_agree(self):
+        # M-6: stream identity is BOUND, so a bogus index must never AGREE.
+        from gate3.container import parse_iso_bmff_timing
+        from gate3.fixturegen import generate_fixture, scratch_dir
+        from gate3.verify import run_verification
+        with scratch_dir("t30_stream") as d:
+            out = generate_fixture("cfr_4s_shape", d, out_name="a.mp4")
+            m = parse_iso_bmff_timing(out["path"])
+            subj = {"refinement_id": "ref_s99", "start_ticks": 0, "end_ticks": 50,
+                    "end_is_stream_tail": False,
+                    "source_content_digest": m["source_bytes_sha256"],
+                    "stream_index": 99, "evidence_class": "MEASURED", "time_domain": "source_pts"}
+            rep = run_verification(evidence_dir=str(d), subjects=[subj],
+                                   container_path=out["path"])
+        self.assertEqual(rep["attestation"]["agreement"], "DISAGREE")
+        obs = rep["attestation"]["observations"][0]
+        self.assertFalse(obs["stream_identity_matches"])
+        self.assertEqual(obs["measured_stream_index"], 0)
+
 if __name__ == "__main__":
     unittest.main()
 ```
@@ -5397,11 +5444,65 @@ def run_verification(*, evidence_dir: str, subjects=None, container_path: str | 
     return report
 ```
 
+The `Files:` line above declares `scripts/verify-gate3.py`, so a PRODUCING block must exist
+(M-1: a declared-and-staged path with no producer is an orphan). The wrapper adds NO verification
+logic — it parses arguments, calls the single semantic implementation, prints the machine-readable
+report, and exits non-zero when the mandatory checks did not all pass. Keeping the logic in one place
+is what makes `independent_of_producer` meaningful.
+
+```python
+# scripts/verify-gate3.py
+"""Thin CLI wrapper over `src/gate3/verify.py` (mirrors the Gate-0 verifier entry point)."""
+from __future__ import annotations
+import argparse
+import json
+import pathlib
+
+from gate3.verify import run_verification
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Independent Gate-3 verifier entry point")
+    ap.add_argument("--evidence-dir", required=True)
+    ap.add_argument("--container", required=True,
+                    help="the NAMED source container the verifier measures itself")
+    ap.add_argument("--subjects-json", default=None,
+                    help="path to a JSON list of subject refinement records")
+    ap.add_argument("--config-digest", default="gate3-default")
+    args = ap.parse_args(argv)
+
+    subjects = None
+    if args.subjects_json:
+        subjects = json.loads(pathlib.Path(args.subjects_json).read_text())
+    report = run_verification(evidence_dir=args.evidence_dir, subjects=subjects,
+                              container_path=args.container,
+                              config_digest=args.config_digest)
+    print(json.dumps({
+        "verifier_entry_point_id": report["verifier_entry_point_id"],
+        "agreement": (report.get("attestation") or {}).get("agreement"),
+        "mandatory_checks_passed": report["mandatory_checks_passed"],
+        "mandatory_check_failures": report["mandatory_check_failures"],
+        "report": str(pathlib.Path(args.evidence_dir) / "verification-report.json"),
+    }, indent=2, sort_keys=True))
+    return 0 if report["mandatory_checks_passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+```
+
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_verify -v`
-Expected: PASS — `OK` (8 tests: the three entry-point/report cases, the four re-derivation,
-disagreement, entry-point-distinctness and NOT_OBSERVED cases, and the A.10 conformance case)
+Expected: PASS — `OK` (5 tests: the three entry-point/report cases, the fabricated-tail case and the
+bogus-stream-index case)
+
+The declared wrapper is a REAL deliverable, so exercise it end-to-end rather than leaving it an
+orphan path (M-1):
+
+Run: `PYTHONPATH=src python3 scripts/verify-gate3.py --evidence-dir docs/gate3/evidence --container <fixture.mp4>`
+Expected: exit 0 and `mandatory_checks_passed: true` when the mandatory checks hold; exit 1 and
+`mandatory_checks_passed: false` when they do not. Never "always 0".
 
 - [ ] **Step 5: Commit**
 
@@ -5775,13 +5876,13 @@ git commit -m "feat(gate3): source-native container timing measurement (M3)"
 
 ### Task 32: Discriminating VFR fixture (M3)
 
-**Files:** Create `tests/gate3/test_m3_discriminating_vfr.py`
+**Files:** Create `src/gate3/discriminating.py`, `tests/gate3/test_m3_discriminating_vfr.py`
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
 # tests/gate3/test_m3_discriminating_vfr.py
-import unittest, tempfile
+import json, pathlib, unittest, tempfile
 from gate3.rational import Rational, TimeBase
 from gate3.pts import PtsTable
 from gate3.temporal import classify_vfr
@@ -5830,6 +5931,62 @@ class TestDiscriminatingVfr(unittest.TestCase):
         self.assertEqual(vfr, "true")
         self.assertEqual(basis, "measured_span")
 
+    def test_the_persisted_report_proves_the_MEASURED_contrast(self):
+        # B2: the decisive property is measured, not asserted. A caller boolean is not evidence.
+        from gate3.discriminating import (EXPECTED_CONTROL_VFR, EXPECTED_FIXTURE_VFR,
+                                          build_discriminating_report, REPORT_NAME)
+        with scratch_dir("t32_b2a") as d:
+            ctrl = generate_fixture("cfr_4s_shape", d, out_name="c.mp4")
+            fix = generate_fixture("vfr_nonuniform", d, out_name="v.mp4")
+            rep = build_discriminating_report(control_path=ctrl["path"],
+                                              fixture_path=fix["path"],
+                                              verifier_attempt_id="run-1", out_dir=str(d))
+            persisted = pathlib.Path(d, REPORT_NAME)
+            # scratch_dir is a TRANSIENT TemporaryDirectory, so the persisted report has to be
+            # read WHILE it exists -- asserting after the block would test the filesystem instead.
+            self.assertTrue(persisted.is_file())
+            self.assertEqual(json.loads(persisted.read_text())["report_id"], rep["report_id"])
+        self.assertEqual(rep["control_measurement"]["vfr"], EXPECTED_CONTROL_VFR)
+        self.assertEqual(rep["fixture_measurement"]["vfr"], EXPECTED_FIXTURE_VFR)
+        self.assertTrue(rep["discriminating_vfr_verified"])
+        self.assertTrue(rep["mandatory_checks_passed"])
+
+    def test_report_verification_fails_closed_on_every_tamper(self):
+        # B2 probes D-H: missing evidence, wrong classifications, wrong digests, wrong run, and a
+        # caller trying to assert the verdict instead of measuring it.
+        from gate3.discriminating import (build_discriminating_report,
+                                          verify_discriminating_report)
+        with scratch_dir("t32_b2b") as d:
+            ctrl = generate_fixture("cfr_4s_shape", d, out_name="c.mp4")
+            fix = generate_fixture("vfr_nonuniform", d, out_name="v.mp4")
+            rep = build_discriminating_report(control_path=ctrl["path"],
+                                              fixture_path=fix["path"],
+                                              verifier_attempt_id="run-1")
+            ok, errs = verify_discriminating_report(rep, expected_run_attempt="run-1",
+                                                    control_path=ctrl["path"],
+                                                    fixture_path=fix["path"])
+            self.assertTrue(ok, errs)
+            # D. measurement evidence missing
+            self.assertFalse(verify_discriminating_report(
+                dict(rep, control_measurement={}))[0])
+            # E. the control is not CFR
+            self.assertFalse(verify_discriminating_report(
+                dict(rep, control_measurement=dict(rep["control_measurement"], vfr="true")))[0])
+            # F. the fixture is not VFR (so nothing is discriminated)
+            self.assertFalse(verify_discriminating_report(
+                dict(rep, fixture_measurement=dict(rep["fixture_measurement"], vfr="false")))[0])
+            # G. the evidence on disk does not match the recorded digest
+            self.assertFalse(verify_discriminating_report(
+                rep, control_path=fix["path"], fixture_path=ctrl["path"])[0])
+            # H. the report belongs to another run
+            self.assertFalse(verify_discriminating_report(
+                rep, expected_run_attempt="a-different-run")[0])
+            # and a caller-supplied verdict cannot substitute for the measurement
+            self.assertFalse(verify_discriminating_report(
+                dict(rep, discriminating_vfr_verified=False))[0])
+            # a report whose checks were stripped is not acceptable evidence either
+            self.assertFalse(verify_discriminating_report(dict(rep, checks=[]))[0])
+
 if __name__ == "__main__":
     unittest.main()
 ```
@@ -5843,22 +6000,206 @@ no production code, so once Task 27 (generator) and Task 31 (measurement) exist 
 execution is the **CORRECT and EXPECTED** outcome. Record it as green; do not manufacture a failing
 production assertion.
 
-- [ ] **Step 3: Write minimal implementation**
+- [ ] **Step 3: Write minimal implementation — the PERSISTED discriminating-VFR report**
 
-No production change. This is the **mandatory discriminating fixture**: it asserts *both* that the naive
-`seconds × nominal FPS` method yields the wrong frame *and* that enumerated-PTS lookup yields the right one.
-A fixture on which the two methods agree does **not** satisfy M3.
+No change to the fixtures and no new canonical contract. This step adds the Gate-3-local module that
+turns the discriminating contrast into PERSISTED, MEASURED evidence, because **B2: a caller boolean is
+not evidence**. The decisive property is read from container bytes — the CFR control must measure
+`vfr "false"` and the non-uniform fixture `vfr "true"` — and the fixture must be independently the
+**mandatory discriminating fixture**: it asserts *both* that the naive `seconds × nominal FPS` method
+yields the wrong frame *and* that enumerated-PTS lookup yields the right one. A fixture on which the
+two methods agree does **not** satisfy M3.
+
+```python
+# src/gate3/discriminating.py
+"""Gate-3-local PERSISTED discriminating-VFR verification (B2).
+
+B2: the receipt used to gate on a CALLER-SUPPLIED BOOLEAN. A boolean is not evidence -- it is a
+claim about evidence. This module produces and verifies a persisted report whose decisive property
+is MEASURED deterministically from container bytes:
+
+    a CFR control container        -> vfr "false"
+    the non-uniform fixture        -> vfr "true"
+
+The CONTRAST is what makes the fixture discriminating. A fixture on which the naive
+`seconds x nominal FPS` method and enumerated-PTS lookup agree proves nothing, and neither does
+`basis == "measured_span"`, which is true for essentially any measured sequence with two ticks.
+
+HONEST SCOPE: this is structural, content-addressed provenance, NOT cryptographic
+non-forgeability. A party able to write arbitrary bytes into the evidence directory could forge a
+report. That limitation is recorded rather than papered over.
+"""
+from __future__ import annotations
+import hashlib
+import json
+import pathlib
+
+PRODUCER_ID = "gate3.discriminating.build_discriminating_report"
+REPORT_NAME = "discriminating-vfr-report.json"
+EXPECTED_CONTROL_VFR = "false"
+EXPECTED_FIXTURE_VFR = "true"
+REQUIRED_CHECKS = ("control_measured_from_bytes", "fixture_measured_from_bytes",
+                   "control_is_cfr", "fixture_is_vfr", "contrast_is_discriminating")
+
+
+def classify_container(container_path: str) -> dict:
+    """MEASURE one container and classify it. Nothing here is taken from a caller."""
+    from gate3.container import parse_iso_bmff_timing
+    from gate3.pts import PtsTable
+    from gate3.rational import TimeBase
+    from gate3.temporal import classify_vfr
+    m = parse_iso_bmff_timing(container_path)
+    table = PtsTable(TimeBase(m["media_timescale"], 1), m["pts_ticks"])
+    vfr, period, basis, deviation = classify_vfr(table, None)
+    return {
+        "source_bytes_sha256": m["source_bytes_sha256"],
+        "media_timescale": m["media_timescale"],
+        "nb_frames": m["nb_frames"],
+        "duration_ts": m["duration_ts"],
+        "duration_consistency": m["duration_consistency"],
+        "pts_ticks": list(m["pts_ticks"]),
+        "stream_index": m["stream_index"],
+        "stream_count": m["stream_count"],
+        "vfr": vfr,
+        "governing_basis": basis,
+        "measured_reference_period": (
+            f"{period.numerator}/{period.denominator}" if period is not None else None),
+        "declared_rate_deviation": deviation,
+        "derivation": m["derivation"],
+    }
+
+
+def build_discriminating_report(*, control_path: str, fixture_path: str,
+                                verifier_attempt_id: str,
+                                config_digest: str = "gate3-default",
+                                out_dir: str | None = None) -> dict:
+    """MEASURE both containers and persist the contrast. Takes NO caller verdict."""
+    control = classify_container(control_path)
+    fixture = classify_container(fixture_path)
+    control_vfr, fixture_vfr = control["vfr"], fixture["vfr"]
+    discriminating = (control_vfr == EXPECTED_CONTROL_VFR
+                      and fixture_vfr == EXPECTED_FIXTURE_VFR
+                      and control["source_bytes_sha256"] != fixture["source_bytes_sha256"])
+    checks = [
+        {"check": "control_measured_from_bytes",
+         "result": "PASS" if control["source_bytes_sha256"] else "FAIL"},
+        {"check": "fixture_measured_from_bytes",
+         "result": "PASS" if fixture["source_bytes_sha256"] else "FAIL"},
+        {"check": "control_is_cfr",
+         "result": "PASS" if control_vfr == EXPECTED_CONTROL_VFR else "FAIL",
+         "measured": control_vfr},
+        {"check": "fixture_is_vfr",
+         "result": "PASS" if fixture_vfr == EXPECTED_FIXTURE_VFR else "FAIL",
+         "measured": fixture_vfr},
+        {"check": "contrast_is_discriminating",
+         "result": "PASS" if discriminating else "FAIL"},
+    ]
+    report = {
+        "report_id": "dvr_" + hashlib.sha256(
+            (control["source_bytes_sha256"] + fixture["source_bytes_sha256"]
+             + verifier_attempt_id).encode()).hexdigest()[:16],
+        "producing_entry_point_id": PRODUCER_ID,
+        "verifier_attempt_id": verifier_attempt_id,
+        "configuration_digest": config_digest,
+        "control_source_sha256": control["source_bytes_sha256"],
+        "fixture_source_sha256": fixture["source_bytes_sha256"],
+        "control_measurement": control,
+        "fixture_measurement": fixture,
+        "checks": checks,
+        "mandatory_checks_passed": all(c["result"] == "PASS" for c in checks),
+        "discriminating_vfr_verified": bool(discriminating),
+        "decisive_property": "control vfr=false; discriminating fixture vfr=true",
+        "basis_is_not_sufficient": ("governing_basis==measured_span is NOT the test; the MEASURED "
+                                    "contrast is"),
+        "provenance_scope": "structural-content-addressed (NOT cryptographic non-forgeability)",
+        "NOT_OBSERVED": ["real-media execution", "provider/cloud inference", "model execution",
+                         "protected-media processing"],
+    }
+    if out_dir:
+        d = pathlib.Path(out_dir)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / REPORT_NAME).write_text(json.dumps(report, indent=2, sort_keys=True))
+    return report
+
+
+def load_discriminating_report(path):
+    """Open and parse the persisted report. Returns (report, errors)."""
+    if not path:
+        return None, ["NO_DISCRIMINATING_VFR"]
+    p = pathlib.Path(path)
+    if not p.is_file():
+        return None, ["NO_DISCRIMINATING_VFR"]
+    try:
+        return json.loads(p.read_text()), []
+    except Exception as exc:
+        return None, [f"DISCRIMINATING_REPORT_UNPARSEABLE: {type(exc).__name__}"]
+
+
+def verify_discriminating_report(report, *, expected_run_attempt: str | None = None,
+                                 control_path: str | None = None,
+                                 fixture_path: str | None = None):
+    """Structural + content-addressed validation of a PERSISTED report. Returns (ok, errors)."""
+    if not isinstance(report, dict):
+        return False, ["NO_DISCRIMINATING_VFR"]
+    checks = report.get("checks")
+    if not isinstance(checks, list):
+        return False, ["DISCRIMINATING_REPORT_HAS_NO_CHECKS"]
+    errors: list[str] = []
+    by_name = {c.get("check"): c for c in checks if isinstance(c, dict)}
+    for name in REQUIRED_CHECKS:
+        entry = by_name.get(name)
+        if entry is None:
+            errors.append(f"MISSING_DISCRIMINATING_CHECK: {name}")
+        elif entry.get("result") != "PASS":
+            errors.append(f"DISCRIMINATING_CHECK_NOT_PASS: {name}={entry.get('result')!r}")
+    if report.get("discriminating_vfr_verified") is not True:
+        errors.append("DISCRIMINATING_VFR_NOT_VERIFIED")
+    if report.get("mandatory_checks_passed") is not True:
+        errors.append("DISCRIMINATING_REPORT_MANDATORY_CHECKS_FAILED")
+    control, fixture = report.get("control_measurement"), report.get("fixture_measurement")
+    if not isinstance(control, dict) or not isinstance(fixture, dict):
+        errors.append("DISCRIMINATING_MEASUREMENT_EVIDENCE_MISSING")
+    else:
+        if control.get("vfr") != EXPECTED_CONTROL_VFR:
+            errors.append("CONTROL_IS_NOT_CFR")
+        if fixture.get("vfr") != EXPECTED_FIXTURE_VFR:
+            errors.append("FIXTURE_IS_NOT_VFR")
+        if control.get("source_bytes_sha256") != report.get("control_source_sha256"):
+            errors.append("CONTROL_DIGEST_DISAGREES_WITH_MEASUREMENT")
+        if fixture.get("source_bytes_sha256") != report.get("fixture_source_sha256"):
+            errors.append("FIXTURE_DIGEST_DISAGREES_WITH_MEASUREMENT")
+        if (control.get("source_bytes_sha256") and
+                control.get("source_bytes_sha256") == fixture.get("source_bytes_sha256")):
+            errors.append("CONTROL_AND_FIXTURE_ARE_THE_SAME_BYTES")
+        for label, meas, path_ in (("CONTROL", control, control_path),
+                                   ("FIXTURE", fixture, fixture_path)):
+            if not meas.get("source_bytes_sha256"):
+                errors.append(f"{label}_MEASUREMENT_WITHOUT_SOURCE_DIGEST")
+            if path_:
+                p = pathlib.Path(path_)
+                if not p.is_file():
+                    errors.append(f"{label}_MEASUREMENT_EVIDENCE_ABSENT")
+                elif hashlib.sha256(p.read_bytes()).hexdigest() != meas["source_bytes_sha256"]:
+                    errors.append(f"{label}_MEASUREMENT_EVIDENCE_DIGEST_MISMATCH")
+    if not report.get("verifier_attempt_id"):
+        errors.append("DISCRIMINATING_REPORT_WITHOUT_RUN_ATTEMPT")
+    elif expected_run_attempt and report["verifier_attempt_id"] != expected_run_attempt:
+        errors.append("DISCRIMINATING_REPORT_FROM_ANOTHER_RUN")
+    if report.get("producing_entry_point_id") != PRODUCER_ID:
+        errors.append("DISCRIMINATING_REPORT_WRONG_PRODUCER")
+    return (not errors), errors
+```
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_m3_discriminating_vfr -v`
-Expected: PASS — `OK` (4 tests)
+Expected: PASS — `OK` (6 tests)
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add tests/gate3/test_m3_discriminating_vfr.py
-git commit -m "test(gate3): discriminating VFR fixture (M3)"
+git add src/gate3/discriminating.py tests/gate3/test_m3_discriminating_vfr.py
+git commit -m "feat(gate3): persisted measured discriminating-VFR evidence (B2)"
 ```
 
 ---
@@ -6370,13 +6711,20 @@ class TestReceipt(unittest.TestCase):
                                               "observed_peak_disk_mib": 0.1,
                                               "observed_wall_clock_seconds": 1.0}),
         }
+        # B2: the discriminating evidence is a PERSISTED report built by MEASURING a CFR control
+        # against the non-uniform fixture. The receipt opens it; no verdict is passed by hand.
+        from gate3.discriminating import build_discriminating_report, REPORT_NAME
+        vfr = generate_fixture("vfr_nonuniform", d, out_name="vfr.mp4")
+        build_discriminating_report(control_path=out["path"], fixture_path=vfr["path"],
+                                    verifier_attempt_id="receipt-attempt", out_dir=str(d))
+        paths["discriminating_report_path"] = str(d / REPORT_NAME)
+        paths["expected_verifier_attempt_id"] = "receipt-attempt"
         return paths, refinement
 
     def _base(self, d):
         paths, refinement = self._chain(d)
         kwargs = dict(candidate_sha="x", suite_command="bash scripts/run-gate3-suite.sh",
-                      passed=41, subject_ref=refinement["refinement_id"],
-                      discriminating_vfr_passed=True, **paths)
+                      passed=41, subject_ref=refinement["refinement_id"], **paths)
         return kwargs, refinement
 
     def test_receipt_records_non_claims_and_not_observed(self):
@@ -6389,8 +6737,7 @@ class TestReceipt(unittest.TestCase):
         self.assertIn("structural-content-addressed", r["provenance_scope"])
 
     def test_no_persisted_evidence_at_all_cannot_make_m3_claimable(self):
-        r = build_receipt(candidate_sha="x", suite_command="c", passed=99,
-                          discriminating_vfr_passed=True)
+        r = build_receipt(candidate_sha="x", suite_command="c", passed=99)
         self.assertFalse(r["m3_would_be_claimable"])
         self.assertEqual(r["m3_blocked_by"], "NO_VERIFIER_REPORT")
 
@@ -6400,7 +6747,7 @@ class TestReceipt(unittest.TestCase):
                           verifier_report_path="/nonexistent/verification-report.json",
                           container_measurement_path="/nonexistent/container.json",
                           resource_evidence_path="/nonexistent/lease.json",
-                          subject_ref="ref_1", discriminating_vfr_passed=True)
+                          subject_ref="ref_1")
         self.assertFalse(r["m3_would_be_claimable"])
         self.assertEqual(r["m3_blocked_by"], "NO_VERIFIER_REPORT")
         self.assertIn("VERIFIER_REPORT_FILE_ABSENT", r["evidence_errors"])
@@ -6492,7 +6839,7 @@ class TestReceipt(unittest.TestCase):
         # so a forged in-memory attestation object cannot be handed to it at all.
         forged_checks = [{"check": n, "result": "PASS"} for n in
                          ("canonical_contract_blob_unchanged", "gate3_does_not_import_other_gates",
-                          "independent_re_derivation")]
+                          "independent_re_derivation", "source_stream_and_tail_identity")]
         forged = {
             "attestation_id": "att_forged", "subject_assertion_refs": ["ref_1"],
             "verifier_entry_point_id": "gate3.verify.run_verification",
@@ -6544,6 +6891,10 @@ The authoritative chain consumed here is:
 is not evidence: a path to a nonexistent, unparseable, mismatched or wrong-subject file can never
 make M3 claimable.
 
+B2: the discriminating-VFR gate obeys the SAME rule. It consumes a PERSISTED report produced by real
+deterministic measurement of a CFR control against the non-uniform fixture, and the receipt OPENS and
+validates it. A caller-supplied boolean is not a parameter any more, so it cannot satisfy the gate.
+
 HONEST SCOPE: this is structural, content-addressed provenance -- NOT cryptographic
 non-forgeability. A party able to write arbitrary bytes into the evidence directory could forge a
 report. That limitation is recorded rather than papered over.
@@ -6557,6 +6908,7 @@ import hashlib
 import json
 import pathlib
 
+from gate3.discriminating import load_discriminating_report, verify_discriminating_report
 from gate3.evidence import is_verifier_produced
 from gate3.schema_subset import validate as validate_schema
 
@@ -6568,7 +6920,8 @@ NOT_OBSERVED = ["protected-media processing", "provider/cloud inference", "model
 
 #: The persisted evidence the receipt must actually OPEN. None of these is satisfied by a
 #: truthy string.
-EVIDENCE_KINDS = ("VERIFIER_REPORT", "CONTAINER_MEASUREMENT", "RESOURCE_EVIDENCE")
+EVIDENCE_KINDS = ("VERIFIER_REPORT", "CONTAINER_MEASUREMENT", "RESOURCE_EVIDENCE",
+                  "DISCRIMINATING_REPORT")
 
 
 def _schema(name: str) -> dict:
@@ -6601,6 +6954,10 @@ def measurement_record(measurement: dict) -> dict:
         "duration_ts": measurement["duration_ts"],
         "duration_consistency": measurement["duration_consistency"],
         "pts_ticks": list(measurement["pts_ticks"]),
+        # M-6: stream identity travels with the persisted measurement, so a measurement that never
+        # bound a stream cannot be consumed as evidence for a stream-level claim.
+        "stream_index": measurement["stream_index"],
+        "stream_count": measurement["stream_count"],
         "derivation": measurement["derivation"],
     }
 
@@ -6654,7 +7011,10 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
                   container_measurement_path: str | None = None,
                   resource_evidence_path: str | None = None,
                   subject_ref: str | None = None,
-                  discriminating_vfr_passed: bool | None = None,
+                  discriminating_report_path: str | None = None,
+                  expected_verifier_attempt_id: str | None = None,
+                  control_container_path: str | None = None,
+                  fixture_container_path: str | None = None,
                   out_dir: str | None = None,
                   gate0_suite_executed: bool = False) -> dict:
     """Build the receipt from PERSISTED evidence files that are actually opened and checked."""
@@ -6669,11 +7029,23 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
         measurement_errors.append("CONTAINER_MEASUREMENT_WITHOUT_SOURCE_DIGEST")
     if isinstance(measurement, dict) and measurement.get("duration_consistency") == "MISMATCH":
         measurement_errors.append("CONTAINER_MEASUREMENT_DURATION_INCONSISTENT")
+    # M-6: a measurement that never bound a stream cannot support a stream-level claim.
+    if isinstance(measurement, dict) and measurement.get("stream_index") is None:
+        measurement_errors.append("CONTAINER_MEASUREMENT_WITHOUT_STREAM_IDENTITY")
 
     # The attestation is bound to the SOURCE DIGEST DERIVED FROM THE PERSISTED MEASUREMENT,
     # never to a caller-supplied scalar.
     attestation, attestation_errors = verify_verifier_report(
         report, subject_ref=subject_ref or "", source_content_digest=measured_sha)
+
+    # B2: the discriminating-VFR gate consumes PERSISTED, MEASURED evidence. There is no longer
+    # any parameter through which a caller-supplied boolean could satisfy it.
+    disc_report, disc_errors = load_discriminating_report(discriminating_report_path)
+    if not disc_errors:
+        _disc_ok, disc_errors = verify_discriminating_report(
+            disc_report, expected_run_attempt=expected_verifier_attempt_id,
+            control_path=control_container_path, fixture_path=fixture_container_path)
+    disc_verified = bool(disc_report) and not disc_errors
 
     resource_failure = resources.get("resource_failure") if isinstance(resources, dict) else None
 
@@ -6684,7 +7056,7 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
         ("RESOURCE_FAILURE", resource_failure is None),
         ("NO_TESTS_PASSED", passed > 0),
         ("VERIFIER_REPORT_INVALID", not attestation_errors),
-        ("NO_DISCRIMINATING_VFR", discriminating_vfr_passed is True),
+        ("NO_DISCRIMINATING_VFR", disc_verified),
     ]
     blocked_by = next((name for name, ok in gates if not ok), None)
     m3_ok = blocked_by is None
@@ -6715,14 +7087,16 @@ def build_receipt(*, candidate_sha: str, suite_command: str, passed: int,
         "verifier_independent": att.get("independent_of_producer") if att else None,
         "verifier_subject_refs": list(att.get("subject_assertion_refs") or []) if att else [],
         "claimed_subject_ref": subject_ref,
-        "discriminating_vfr_passed": discriminating_vfr_passed,
+        "discriminating_report_ref": discriminating_report_path,
+        "discriminating_report_digest": _digest_of(discriminating_report_path),
+        "discriminating_vfr_verified": disc_verified,
         "gate0_suite_executed": gate0_suite_executed,
         "gate0_non_regression_basis": "structural: no Gate-0 path created/modified/deleted",
         "maturity_claimed": "M1_CONTRACTED",
         "m3_would_be_claimable": m3_ok,
         "m3_blocked_by": blocked_by,
         "evidence_errors": (report_errors + measurement_errors + resource_errors
-                            + attestation_errors),
+                            + attestation_errors + disc_errors),
         "provenance_scope": "structural-content-addressed (NOT cryptographic non-forgeability)",
         "promotion_requires": "explicit owner promotion record referencing this run",
         "non_claims": NON_CLAIMS,
@@ -6812,21 +7186,14 @@ def main() -> int:
         # CFR control. `basis == "measured_span"` is true for essentially every measured sequence
         # with >=2 ticks, so it cannot discriminate anything. The property below is computed from
         # MEASURED PTS of two different fixtures and persisted.
-        control_vfr, _cp, _cb, _cd = classify_vfr(table, None)
+        # B2: persist a MEASURED discriminating-VFR report and hand the receipt its PATH. No
+        # caller boolean is passed, because the receipt no longer has a parameter for one.
+        from gate3.discriminating import build_discriminating_report, REPORT_NAME
         vfr_out = generate_fixture("vfr_nonuniform", media, out_name="vfr.mp4")
-        vfr_meas = parse_iso_bmff_timing(vfr_out["path"])
-        vfr_table = PtsTable(TimeBase(vfr_meas["media_timescale"], 1), vfr_meas["pts_ticks"])
-        vfr_vfr, vfr_period, vfr_basis, vfr_deviation = classify_vfr(vfr_table, None)
-        discriminating = (control_vfr == "false" and vfr_vfr == "true")
-        (evidence / "discriminating-vfr.json").write_text(json.dumps({
-            "control_fixture": "cfr_4s_shape", "control_vfr": control_vfr,
-            "discriminating_fixture": "vfr_nonuniform", "discriminating_vfr": vfr_vfr,
-            "measured_reference_period": (f"{vfr_period.numerator}/{vfr_period.denominator}"
-                                          if vfr_period is not None else None),
-            "governing_basis": vfr_basis,
-            "declared_rate_deviation": vfr_deviation,
-            "discriminating_vfr_passed": discriminating,
-        }, indent=2, sort_keys=True))
+        disc_report = build_discriminating_report(
+            control_path=out["path"], fixture_path=vfr_out["path"],
+            verifier_attempt_id="receipt-attempt", out_dir=str(evidence))
+        disc_report_path = evidence / REPORT_NAME
         receipt = build_receipt(
             candidate_sha=args.candidate_sha, suite_command=args.suite_command,
             passed=args.passed,
@@ -6834,9 +7201,43 @@ def main() -> int:
             container_measurement_path=str(measurement_path),
             resource_evidence_path=str(resource_path),
             subject_ref=refinement["refinement_id"],
-            discriminating_vfr_passed=discriminating,  # M6: CFR false vs VFR true, MEASURED
+            discriminating_report_path=str(disc_report_path),
+            expected_verifier_attempt_id="receipt-attempt",
             out_dir=str(evidence),
         )
+        # M-2: the plan DECLARES and `git add`s docs/gate3/implementation-receipt.md, so a
+        # producing operation must exist. It is rendered from the OBSERVED receipt, never authored
+        # by hand, and mirrors the Gate-0 receipt's shape.
+        def render_receipt_markdown(rc: dict) -> str:
+            rows = "\n".join(
+                f"| {k} | {rc.get(k)} |" for k in
+                ("verifier_agreement", "verifier_independent",
+                 "discriminating_vfr_verified", "container_source_sha256", "tests_passed",
+                 "m3_would_be_claimable", "m3_blocked_by"))
+            not_observed = "\n".join(f"- `{x}`" for x in rc["NOT_OBSERVED"])
+            return (
+                "# Gate-3 implementation receipt\n\n"
+                "## Scope and boundary\n\n"
+                "Gate 3 -- EDITING / QC, synthetic substrate only. No protected or archive media\n"
+                "was read, edited, rendered or exported. No provider, cloud or model inference ran.\n\n"
+                f"Maturity: **{rc['maturity_claimed']}**. Promotion was **not** performed:\n"
+                f"{rc['promotion_requires']}.\n\n"
+                "## Observed checks\n\n"
+                "| check | observed |\n| --- | --- |\n" + rows + "\n\n"
+                "## Reproducibility\n\n"
+                f"Suite command: `{rc['suite_command']}`\n\n"
+                f"Candidate SHA: `{rc['candidate_sha']}`\n\n"
+                f"Verifier report: `{rc['verifier_report_ref']}` "
+                f"(digest `{rc['verifier_report_digest']}`)\n\n"
+                f"Container measurement: `{rc['container_measurement_ref']}` "
+                f"(digest `{rc['container_measurement_digest']}`)\n\n"
+                f"Discriminating report: `{rc['discriminating_report_ref']}` "
+                f"(digest `{rc['discriminating_report_digest']}`)\n\n"
+                f"Provenance scope: {rc['provenance_scope']}\n\n"
+                "## NOT_OBSERVED\n\n" + not_observed + "\n")
+        receipt_md = pathlib.Path("docs/gate3/implementation-receipt.md")
+        receipt_md.parent.mkdir(parents=True, exist_ok=True)
+        receipt_md.write_text(render_receipt_markdown(receipt), encoding="utf-8")
     print(json.dumps({"m3_would_be_claimable": receipt["m3_would_be_claimable"],
                       "m3_blocked_by": receipt["m3_blocked_by"],
                       "evidence_errors": receipt["evidence_errors"],
@@ -6844,14 +7245,15 @@ def main() -> int:
                       "agreement": receipt["verifier_agreement"],
                       "independent_of_producer": receipt["verifier_independent"],
                       "claimed_subject_ref": receipt["claimed_subject_ref"],
-                      "vfr_basis": vfr_basis,
-                      "discriminating_vfr_passed": discriminating,
-                      "control_vfr": control_vfr,
-                      "discriminating_fixture_vfr": vfr_vfr,
+                      "discriminating_vfr_verified": receipt["discriminating_vfr_verified"],
+                      "control_vfr": disc_report["control_measurement"]["vfr"],
+                      "discriminating_fixture_vfr": disc_report["fixture_measurement"]["vfr"],
+                      "discriminating_report": str(disc_report_path),
                       "container_sha256": out["sha256"],
                       "verifier_report": str(report_path),
                       "container_measurement": str(measurement_path),
-                      "resource_evidence": str(resource_path)}, indent=2))
+                      "resource_evidence": str(resource_path),
+                      "implementation_receipt_md": str(receipt_md)}, indent=2))
     return 0 if receipt["m3_would_be_claimable"] else 1
 
 
