@@ -532,3 +532,35 @@ on the same fix because the root closed the R-14 addendum after the lane had lau
 SHA. The lesson for the remaining waves is to state in each packet which cross-cutting edits the root
 has ALREADY applied, so lanes do not spend cycles re-deriving them. W5's packet already benefits (its
 base `c721208` predates the R-14 caller fixes, all of which touch modules W5 does not own).
+
+### 10g. Round-16 stall observation and re-dispatch (W5)
+
+W5 (FR-04) and W8 (FR-06) both registered `running` in `list_agents` but produced **zero disk output**
+across 3–4 consecutive rounds. A lane whose registry state says `running` while its worktree stays
+byte-identical is indistinguishable from a stalled one, so the root acted on the artifact rather than
+the registry.
+
+**W5 — interrupted and re-dispatched.**
+- `interrupt_agent` on `a1b10cd4…` (stopped before finishing, as intended).
+- Fresh worktree `lanes/W5b-fr04-mapping` on branch `green/W5b-fr04-mapping` at selected head
+  `3433fc7`, so the re-dispatch starts from the CURRENT integrated state rather than W5's stale
+  two-commit-old base.
+- The re-dispatch packet is deliberately **prescriptive instead of exploratory**: it restates R-06's
+  complete status table inline (identity/affine default when `params=={}`; `piecewise`/`frame_list`
+  with empty or incomplete params ⇒ `unverified`; `residual is None` ⇒ `unverified`;
+  `reconstruction=True` never binding; bounded `quantized` stays binding-eligible with the tolerance
+  inside `params`; caller-declared `exactness` never decides the status; `to_record()` gains `params`),
+  adds the explicit requirement that an evaluable transform's sampled round-trip be actually
+  re-checked, and tells it to run two commands and read two files rather than re-derive authority.
+- It also restates the R-06.a compatibility constraint that makes FR-04 hard: `test_mapping.py:5`
+  (identity + `params={}` + `residual=0` ⇒ `exact`) and `test_fr04_mapping_authority`'s
+  `piecewise`+`params={}`+`residual=0` ⇒ NOT `exact` must hold **together**, with neither test edited.
+
+**W8 — observed, not yet re-dispatched.** W8 carries one dirty file (the `test_fr06` caller edit the
+root already applied and asked it to revert) and no production writes. Its scope is larger than W5's,
+so the root is allowing one further round; if it is still write-free next round it will be interrupted
+and re-dispatched the same way, from a worktree at the current selected head.
+
+**Rule being applied:** a lane is judged stalled by its *artifact* (worktree byte-state), not by its
+registry status, and a stalled lane is re-dispatched from the current head rather than left to
+accumulate stale context.
