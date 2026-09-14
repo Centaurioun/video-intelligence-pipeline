@@ -1780,7 +1780,7 @@ def run_worker(cfg):
     before = immutable_identity(cfg, mode=mode)
     filesystem = probe_filesystem(cfg, mode=mode)
     before_source = compute_source_identity(mode=mode)
-    ...                                            # probes (unchanged)
+    probes, terminal_success, hostname_execution = _run_all_probes(cfg, asserted_stage)
     if mode == "STAGE_A_AND_STAGE_B":
         stage_a_receipt = _stage_a_runner()(
             model_root=Path(cfg["model_root"]), synthetic_root=Path(cfg["synthetic_root"]),
@@ -1796,6 +1796,14 @@ def run_worker(cfg):
                          "current_run_observation": False,
                          "historical_certified_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA}
 ```
+
+`_run_all_probes(cfg, asserted_stage)` is the existing probe block, extracted unchanged from the
+current `run_worker`: it calls `run_generic_network_probes(loopback_port, proxy_port)`, builds the four
+generic rows, computes `terminal_success`, and — when `not terminal_success` — runs
+`_run_dedicated_hostname_attempt(cfg, attempts[HOSTNAME_PROBE_KEY_V2], hostname_literal,
+asserted_stage)`, writing the executed row's `denied_stage` from `asserted_stage` and the placeholder
+row's from the fail-closed constant `"NOT_OBSERVED"`. Returning the triple keeps the mode branch
+below free of probe logic.
 
 **GREEN:** `PYTHONPATH=src <venv>/bin/python -m pytest tests/gate0/unit/test_macos_stage_b_v3_worker.py -q` → PASS.
 **Regression:** `pytest tests/gate0/unit/test_macos_stage_b_worker.py -q` → PASS after the single deliberate update of the executed-path `NOT_OBSERVED` oracle. **No historical test is deleted.**
