@@ -1387,11 +1387,19 @@ def test_historical_fixtures_are_byte_preserved():
     assert _sha256("tests/gate0/fixtures/stage-b-v2/v1_receipt.json") == V1_FIXTURE_SHA
     assert _sha256("tests/gate0/fixtures/stage-b-v2/v2_pass_candidate.json") == V2_FIXTURE_SHA
 
+V2_RECEIPT_PATH = REPO / "tests/gate0/fixtures/stage-b-v2" / "v2_pass_candidate.json"
+NOW = "2026-09-13T22:30:00+00:00"
+
+
 def test_v2_version_local_evaluator_still_reproduces_its_local_verdict(v2_pass_candidate, v2_evidence):
-    assert verify_v2_receipt(v2_pass_candidate, receipt_path=..., now=NOW)["verdict"] == "PASS"
+    result = verify_v2_receipt(v2_pass_candidate, receipt_path=V2_RECEIPT_PATH,
+                               capture_path=v2_evidence["capture_path"], now=NOW)
+    assert result["verdict"] == "PASS"          # frozen historical version-local behaviour
 ```
 
-  In the file itself, replace `receipt_path=...` and `NOW` with concrete values: `receipt_path=REPO / "tests/gate0/fixtures/stage-b-v2/v2_pass_candidate.json"` and `NOW = "2026-09-13T22:30:00+00:00"`. The v2 local PASS is driven by the in-test `v2_evidence` fixture with a valid capture and the real target-safety artifact factory.
+  The v2 local PASS is driven by the in-test `v2_evidence` fixture, which supplies a valid
+  `capture_path` (the digest-correct capture factory) and the real target-safety artifact factory via
+  `artifact_path`; no value above is a placeholder.
 
 ```python
 def test_local_pass_is_not_a_v3_certification(v2_pass_candidate_path):
@@ -1534,7 +1542,7 @@ git commit -m "docs(stage-b): record the v3 pre-live candidate and retained-capt
 
 **1. Spec coverage.** Complete per the matrix. No governing requirement is unmapped.
 
-**2. Placeholder scan (P4).** Searched for `...`, `TBD`, `TODO`, `implementer supplies`, `same as`, `write appropriate test`, `receipt_path=...`, undefined `NOW`, `_run_full_v3_surface_over`, and unmeasured fixture digests. Results: **zero** ellipsis bodies; **zero** "implementer supplies"; `NOW` and `receipt_path` carry concrete values in Task 19's test text; `_run_full_v3_surface_over` was removed and replaced by the explicit loop in `test_no_historical_receipt_is_rewritten`; fixture digests are the **measured** values `2fcd375d…` and `33481244…`; the entitlement baseline is the measured `c6e5d058…`; the signing identity is discovered at execution time by an explicit command with a fail-closed rule, not hard-coded.
+**2. Placeholder scan (P4).** Searched for `...`, `TBD`, `TODO`, `implementer supplies`, `same as`, `write appropriate test`, `receipt_path=...`, undefined `NOW`, `_run_full_v3_surface_over`, and unmeasured fixture digests. Results: **zero** ellipsis bodies; **zero** "implementer supplies"; `NOW` and the receipt path are concrete module-level constants in Task 19's test text; `_run_full_v3_surface_over` was removed and replaced by the explicit loop in `test_no_historical_receipt_is_rewritten`; fixture digests are the **measured** values `2fcd375d…` and `33481244…`; the entitlement baseline is the measured `c6e5d058…`; the signing identity is discovered at execution time by an explicit command with a fail-closed rule, not hard-coded.
 
 **3. Test-factory dependency (P5).** `make_v3_receipt` is created in **Task 1**, before the first behavioural RED in Task 2. Every later task extends it only for its own new primitive surface. Task 18 consumes, never creates.
 
