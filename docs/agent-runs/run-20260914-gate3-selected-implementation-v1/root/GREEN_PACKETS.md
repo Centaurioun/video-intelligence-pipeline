@@ -1,0 +1,169 @@
+# GREEN wave packets — remaining frontier (W3, W5, W7–W14)
+
+**Owner:** Gate-3 root controller (Root Epoch 1)
+**Why this file exists:** the repository, not conversation memory, is this run's recovery source. If the
+root is replaced or its context is lost, these packets plus `ledger.md` and `root/R-0*.md` are enough
+to continue the frontier without reconstructing anything.
+
+**Standing rules for every wave:** the child reads
+`docs/agent-runs/run-20260914-gate3-selected-implementation-v1/CHILD_LANE_CONTRACT.md` first (standing
+rules, environment, GREEN requirements, memo format), then its listed rulings, then its RED module —
+which **is** its specification — plus that RED lane's memo for the proven-failure detail.
+All Python commands run as `cd <worktree> && PYTHONPATH=src python3 -m unittest ...`.
+
+**Universal acceptance per wave (root-verified, never taken from the lane's self-report):**
+1. the wave's RED module(s) green and the controls still green;
+2. `PYTHONPATH=src python3 -m unittest discover -s tests/gate3 -p 'test_*.py'` — report honestly;
+   other FRs' REDs may still fail until their waves land;
+3. `bash scripts/run-gate3-suite.sh` — report exit code, modules, failure count;
+4. `PYTHONPATH=src python3 docs/agent-runs/run-20260914-gate3-selected-implementation-v1/root/checks/gate3_static_checks.py --repo . --base f6b4df2638273bcf10140551573fd90b5110b0b9 --check scope,blob,schemas,inventory` → `scope` must PASS;
+5. no weakening/skipping/xfailing; commit only owned paths.
+
+---
+
+## W3 — FR-05 ingress
+- **Base:** after W1 integrates. **Branch:** `green/W3-fr05-ingress`.
+- **Owns:** `src/gate3/ingress.py`, plus ONE new RED module
+  `tests/gate3/test_fr05_invocation_provenance.py`.
+- **RED:** `tests/gate3/test_fr05_ingress_constrained.py` (35 failures at freeze).
+- **Rulings:** `R-04.d`, `R-09.d`.
+- **Required:** (a) guard `invocation_ref` as a string so no container form can reach the `join` at
+  `ingress.py:25` — 14 measured `TypeError` escape routes; (b) make `observation_group_key` total;
+  (c) add the keyword-only `stage_idempotency_key` and thread it from the single call site
+  `ingress.py:93`, NOT persisted into the A.1 record; canonical logical identity is
+  `attempt.idempotency_key`, never `producer_attempt_id`; (d) reject a non-mapping `raw`
+  deterministically; (e) **R-09.d.3 sub-task:** `_valid_provenance` must require the four mandatory
+  members and *admit* the optional `rank`/`score` (currently exact set equality rejects an
+  A.1-conformant candidate), and `_recorded_provenance` must carry them through so design §6's
+  rank/score demotion is reachable. The sub-task needs its own **new observed RED** first.
+- **Do NOT:** edit `schemas/gate3/**` (W1), or any pre-existing test.
+
+## W5 — FR-04 mapping
+- **Base:** after W2. **Branch:** `green/W5-fr04-mapping`. **Owns:** `src/gate3/mapping.py`.
+- **RED:** `tests/gate3/test_fr04_mapping_authority.py` (5 failures).
+- **Rulings:** `R-06` (binding), `R-02.f.2`.
+- **Required:** implement R-06's status table exactly — `exact` needs exact-rational eligibility **and**
+  measured zero residual; empty `params` defaults to identity for `identity`/`affine` (keeps the
+  root-reserved `test_mapping.py:5` green) but is **never** `exact` for `piecewise`/`frame_list`;
+  caller-declared `exactness` non-authoritative; residual with no evaluable transform ⇒ `unverified`;
+  bounded residual with an evaluable transform ⇒ `quantized`, still binding-eligible; `residual=None` ⇒
+  `unverified`; `reconstruction=True` never binding. **Also make `to_record()` include `params`** (A.8
+  declares it). The tolerance bound lives inside `params`; add no schema property.
+
+## W7 — FR-09 lease/resource
+- **Base:** after W6 (runner single-writer edge). **Branch:** `green/W7-fr09-resource`.
+- **Owns:** `src/gate3/lease.py`; the `receipt.py` resource-consistency hunk is **root-applied**.
+- **RED:** `tests/gate3/test_fr09_resource_recovery.py` (12 failures).
+- **Required:** `Lease(attempt_id=, run_id=)` + `phase_enter/phase_exit`; lock JSON carrying
+  `owner_pid`/`attempt_id` plus run/acquisition identity; `evidence()` gaining owner attribution,
+  `suite_completed` and `phases`, and refusing to claim completed timing while the lease is held;
+  recompute resource consistency from observed fields against policy ceilings instead of trusting the
+  written blob; wall/disk/concurrency overage as explicit negative evidence; bounded deterministic
+  recovery of a **provably dead** stale owner while a live owner still blocks (concurrency = 1).
+  New lease-evidence keys are additive-optional only.
+- **Runner side (W6 already owns the script):** raise any further ordering need to the root.
+
+## W8 — FR-06 verifier
+- **Base:** after W1 + W2. **Branch:** `green/W8-fr06-verifier`.
+- **Owns:** `src/gate3/verify.py`, `src/gate3/evidence.py` (verifier parts), `src/gate3/attestation.py`,
+  `scripts/verify-gate3.py`.
+- **RED:** `tests/gate3/test_fr06_verifier_attestation.py` (10 failures).
+- **Rulings:** `R-08` (binding), `R-04.a` (the wrapper fix is FR-06's), `R-04.e` (report
+  `UNLISTED-SCOPE-TOUCHED` for `attestation.py`).
+- **Required:** complete frozen verifier representation bound to the attestation; independence
+  **attestation-bound** (never a report-level channel — Candidate-B REJECT row); `mandatory_checks_passed`
+  must actually inspect the attestation and reject a missing/bare/contradictory report; the report's
+  top-level `verifier_entry_point_id` is **retained and cross-bound** (R-08.b); unique per-attempt
+  `verifier_attempt_id`; require `tool_and_runtime_identity`; carry `residual` and a tolerance key inside
+  `observations`; add the mandatory `canonical_contract_blob_unchanged` check against blob
+  `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`; and make `scripts/verify-gate3.py` reach a subject-bearing
+  path and **exit non-zero** when checks are not all PASS or agreement is not AGREE (fixes the confirmed
+  false GREEN — the root's `--check verify` reproduces it today).
+
+## W9 — FR-12 relations
+- **Base:** after W5. **Branch:** `green/W9-fr12-relations`. **Owns:** `src/gate3/relations.py`.
+- **RED:** `tests/gate3/test_fr12_match_comparability.py` (8 failures + 2 interface errors).
+- **Rulings:** `R-09.b` (binding), `R-06.c.4`.
+- **Required:** `determine_relations(records, mappings=None)`; a relation record carries
+  `coordinate_space` (non-empty space string, or a mapping dict with a non-empty `mapping_artifact_ref`);
+  a cross-space relation is licensed only by a mapping artifact with `reconstruction` false, `residual`
+  not `None`, non-empty `validated_sample`; non-comparability reported as `"NO_DETERMINATION"`;
+  **records with absent coordinate metadata are one legacy comparable space** so the root-reserved
+  `test_relations.py` stays green. Use A.8's `from_domain`/`to_domain` as the coordinate-space surface.
+  No schema file exists for relations and none is to be created.
+
+## W10 — FR-14 technical QC
+- **Base:** after W8. **Branch:** `green/W10-fr14-qc`. **Owns:** `src/gate3/qc.py` and the QC-consumption
+  parts of `src/gate3/evidence.py`.
+- **RED:** `tests/gate3/test_fr14_technical_qc_coverage.py` (7 failing methods).
+- **Rulings:** `R-02.b` as amended by `R-09.a` (binding).
+- **Required:** `QCReport` gains `support_records: dict[str, dict]` and `source_content_digest:
+  str | None` as **constructor inputs used only for `status` derivation**, and **`to_record()` must not
+  emit them** (A.9 does not declare them). `status` must return `BLOCKED` unless, for **every** ref in
+  `supporting_evidence_refs`, a record exists and `gate3.evidence.may_consume_for_pass(record,
+  attestation, source_content_digest=<digest>)` is `True` (explicit digest if given, else
+  `named_input_digest`; an explicit digest disagreeing with the attestation blocks). The existing
+  whole-report conditions are retained and the set-intersection coverage test is **replaced**, never kept
+  as a fallback. `may_consume_for_pass` must be **called**, not reimplemented.
+
+## W11 — FR-13 no-overlap
+- **Base:** after W4 (contract §6: FR-11 precedes FR-13). **Branch:** `green/W11-fr13-no-overlap`.
+- **Owns:** `src/gate3/placement.py`, `src/gate3/plan.py` (validation path only).
+- **RED:** `tests/gate3/test_fr13_no_overlap_invariant.py` (6 failures).
+- **Required:** same-track no-overlap enforced by **construction/validation** on both entry paths
+  (`EditPlanRevision.__post_init__` and `new_revision`), not by an optional helper; domain-awareness for
+  same-track intervals across different `TimelineDomain`s (R13's open question — resolve from authority
+  or fail closed, do not invent); half-open adjacency `[0,100)`/`[100,200)` stays valid; different tracks
+  may overlap.
+
+## W12 — FR-07-A receipt binding (source side)
+- **Base:** after W7 + W8. **Branch:** `green/W12-fr07a-receipt`. **Owns:** `src/gate3/receipt.py`,
+  `scripts/make-gate3-receipt.py`.
+- **RED:** `tests/gate3/test_fr07_receipt_claimability.py` (7 failures) = FR-07-A scope.
+- **Rulings:** `R-04.c` Cycle 1 (FR-07 split into A/B), `R-02.a` (receipt.py joint ownership).
+- **Required:** the receipt consumes the exact persisted run manifest for the exact selected
+  candidate/attempt and derives completeness/success from attributable evidence — never a caller scalar.
+  Wrong SHA, `UNBOUND`, a fake pass count with no attributable suite record, an unbound B2 attempt, and
+  self-inconsistent resource evidence must all block; the attacked binding axis must be reported in
+  `m3_blocked_by`/`evidence_errors`. Candidate-B's digest/subject/observation/stream equality checks are
+  **ADAPT**, placed behind full attestation and exact run/candidate binding; B's report-level
+  independence channel is **REJECT**. Drop `--candidate-sha`'s `UNBOUND` default.
+
+## W13 — FR-15 full synthetic chain
+- **Base:** after W5, W8, W10, W11, W12. **Branch:** `green/W13-fr15-chain`.
+- **Owns:** `src/gate3/render_adapter.py`, `mapping.py`, `placement.py`, `qc.py`, `receipt.py`.
+- **RED:** `tests/gate3/test_fr15_full_chain.py` (11 failures + 6 controls + 7 `BLOCKED_ON` items).
+- **Rulings:** `R-02.g` (binding) — **R-02.g.1** digest the emitter's **own output bytes** and make
+  `production_eligible=False` a **checked** admission condition; **R-02.g.2** create **no thirteenth
+  schema** (attribution rides the `mapping_artifact` for hop `timeline_to_rendered`, the render return
+  record, and A.9's existing `render_artifact_ref`); **R-02.g.3** the verifier subject model **does not
+  widen** — attested subjects stay refinements and the rendered artifact must be **traceable** to them
+  through the mapping artifact's `parents` chain.
+- **Required:** execute the full chain source refinement → decision → plan → placement → render →
+  mapping → reverse mapping → verifier → technical QC → receipt; keep rendering strictly
+  synthetic/non-production; wrong mapping/source/stream, incomplete verification/QC and production
+  leakage fail closed. Now also author the 7 previously `BLOCKED_ON` cases, since their prerequisites
+  exist by this point.
+
+## W14 — FR-10 tail reconciliation + FR-07-B final closure
+- **Base:** after W10 + W13. **Branch:** `green/W14-fr10tail-fr07b`.
+- **Owns:** `schemas/gate3/*.json` (reconciliation only), and the FR-07-B closure in `receipt.py`.
+- **Rulings:** `R-03.3` (tail phase), `R-04.c` (FR-07-B), `R-07.b`.
+- **Required:** (a) publish the three FR-03 tail-state properties W2 emits — `extent_state`,
+  `last_frame_extent`, `tail_measurement_ref` — as **additive optional properties with no `enum`/`const`**
+  (A.13's token vocabulary is closed, R-07.a); (b) audit every producer schema delta against A.1–A.12 and
+  the canonical vocabularies; (c) confirm A.13's `test_required_key_sets_are_exact` still holds and the
+  canonical blob is still `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`; (d) author FR-07's six
+  dependency-blocked claimability cases (manifest missing/mismatched, manifest digest recompute,
+  QC/round-trip evidence refs, receipt schema validation) and close FR-07-B.
+- **This is the last wave before Task 16.**
+
+---
+
+## Root-reserved integration work (the root does these, never a lane)
+
+Pending from W2 (`ROOT_RESERVED_EDIT_REQUEST`), W4's legacy-regression requests, and W6's runner hunks:
+`tests/gate3/test_verify.py`, `test_receipt.py`, `test_m3_end_to_end.py`, `test_refinement.py`,
+`test_container_timing.py`, `tests/gate3/test_relations.py` if needed, and script hunks not owned by a
+lane. Each is applied with the **existing assertions preserved**; a request that would require weakening
+an assertion is rejected and re-scoped.
