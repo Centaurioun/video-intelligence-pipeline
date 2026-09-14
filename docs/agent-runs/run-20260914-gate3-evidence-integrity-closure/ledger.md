@@ -194,3 +194,99 @@ new domain behaviour**, only projection plus conformance tests.
 
 Gate-3 maturity remains **`M1_CONTRACTED`**. No certification wave was run. `G3_PLAN_EXECUTION_SHA` is
 **NOT BOUND**. No implementation run ledger exists. Nothing here is a maturity promotion.
+
+---
+
+# CONTINUATION — M4 + M9 closure (owner-authorized)
+
+**Resumed HEAD:** `b0c7d9c7d6572cdeae64d56ea2bf2bb66c552ca2`
+**Starting working plan blob:** `269461360c7ee96ffd7214f663da7b078729c56b`
+**Scope:** M4 and M9 only, plus their direct consequences. No architecture change.
+
+## M4 — caller-owned tail authority REMOVED — **FIXED, verified by execution**
+
+The `tail: dict | None` parameter was **deleted** from `refine()`; `_tail_is_validated` is gone.
+In its place `refine(..., container_measurement=...)` takes the **measured container record** (the
+representation Task 31 already produces) and a new `recompute_tail()` derives the verdict itself:
+
+1. require the measured record;
+2. require `measurement["source_bytes_sha256"] == source_content_digest`;
+3. extract the already-approved container facts (`nb_frames`, `duration_ts`, `duration_consistency`);
+4. call `tail_end(table, container_facts=...)` **inside** `refine()`;
+5. require the recomputed result to be binding-eligible under T1/O-5;
+6. require its recomputed `end_ticks` to equal the requested end;
+7. only then set `end_is_stream_tail = True` with `TAIL_DERIVATION`.
+
+Caller-owned `end_ticks`, `binding_eligible`, `extent_state`, `derivation` and
+`container_source_digest` are **not consulted as tail authority** — there is no longer a channel to
+carry them. Failure returns an explicit reason
+(`TAIL_REQUIRES_MEASURED_CONTAINER_RECORD`, `TAIL_MEASUREMENT_SOURCE_DIGEST_MISMATCH`,
+`TAIL_MEASUREMENT_MISSING_CONTAINER_FACTS`, `TAIL_FACTS_INCONSISTENT`,
+`TAIL_NOT_BINDING_ELIGIBLE`, `TAIL_RECOMPUTED_END_DIFFERS`).
+
+**Trust boundary, stated without overclaiming:** this does **not** provide cryptographic
+non-forgeability; a party able to fabricate the entire measured-evidence chain remains outside the
+guarantees of this synthetic structural era. The enforced property is the narrower, mandatory one: a
+raw caller-created tail dict cannot itself become binding evidence.
+
+**Adversarial case F, executed:**
+`F_fabricated_tail_blocked = true`, `F_legacy_tail_kwarg_rejected = true` (the old kwarg now raises
+`TypeError`), `F_no_measurement_blocked = true`, `F_wrong_digest_blocked = true`,
+`F_inconsistent_duration_blocked = true`, `F_wrong_end_blocked = true`,
+`F_manufactured_with_bogus_facts_blocked = true`, and `F_measured_tail_binds = true` (the honest
+measured path still binds).
+
+**Closure:** 0 live `tail=` call sites, 0 stale `tail: dict | None` declarations,
+`_tail_is_validated` removed. Task 17's tests were rewritten to eight tail cases including the
+"old kwarg is gone" proof, and Task 17's count updated 13 → **18**.
+
+## M9 — A.2 / A.4 / A.6 runtime projections — **FIXED, verified by real conformance**
+
+Projection and conformance only; no new domain behaviour, and the normative schemas were not changed.
+
+| Producer | Projection | Constraint enforced at the producer |
+| --- | --- | --- |
+| `PreRevisionRecord` → **A.2** | `to_record()` emits exactly `record_id`, `occurrence_ref`, `revision_resolution`, `interval: null`, `source_revision_id: null`, `supersedes: null` | raises unless `revision_resolution == "PENDING"`, because A.2 is PENDING-only. Deliberately distinct from `ResolvedInterval.to_candidate_fields()` (O-9, A.1) — the two projections serve different purposes |
+| `EditorialDecision` → **A.4** | `to_record()` emits the eight required fields plus only the optional fields that are set | editorial authority unchanged: a `SYNTHETIC_HUMAN` decision stays fixture-scoped and gains no real human authority |
+| `EditPlanRevision` → **A.6** | `to_record()` emits plan id/revision, the computed `digest`, scope, derived authority flags, placements, pinned refinements/decisions, source revision ids, derived refs, and `supersedes` only when set | existing revision/version, digest, parent and pinning semantics preserved; no new editing capability |
+
+**A.13 conformance:** the representative-runtime test now constructs **real** runtime objects and
+validates their **real** projections against the **real** schema files — `prevision → A.2`,
+`editorial_decision → A.4`, `edit_plan_revision → A.6` — each with **0 errors**, alongside the
+existing ingress/refinement/mapping/placement/qc cases. A negative test proves the producer refuses to
+emit a record its own schema rejects. A.13 count updated 17 → **18**.
+
+## A.1–A.12 producer → conformance coverage (final)
+
+| Schema | Runtime producer | Owning task | Validated |
+| --- | --- | --- | --- |
+| A.1 ingress_candidate | `validate_candidate` | 15 | A.13 representative + Task 15 tests |
+| A.2 prerevision | `PreRevisionRecord.to_record()` | 13 | **A.13 (new)** |
+| A.3 refinement | `refine` | 17 | A.13 representative |
+| A.4 editorial_decision | `EditorialDecision.to_record()` | 20 | **A.13 (new)** |
+| A.5 presentation_manifest | `build_presentation_manifest` | 21 | Task 21 tests |
+| A.6 edit_plan_revision | `EditPlanRevision.to_record()` | 22 | **A.13 (new)** |
+| A.7 timeline_placement | `TimelinePlacement.to_record()` | 23 | A.13 representative |
+| A.8 mapping_artifact | `MappingArtifact.to_record()` | 12 | A.13 representative |
+| A.9 qc_report | `QCReport.to_record()` | 24 | A.13 representative |
+| A.10 verifier_attestation | `build_verifier_attestation_from_re_derivation` | 30 | Task 30 real-output conformance |
+| A.11 fixture_attestation | `build_fixture_attestation` | 19 | Task 19 tests |
+| A.12 run_manifest | `build_run_manifest` | 38 | Task 38 persisted-manifest conformance |
+
+No schema is left without a producer/projection and conformance evidence.
+
+## Both freeze gates — **GREEN**
+
+**Gate A — normal system rehearsal:** 38/38 modules GREEN; M2 rc=0; authoritative runner rc=0 with
+`modules_executed = 38` and `failures = []`; verifier green; receipt rc=0; baseline
+`m3_would_be_claimable = true`; all declared durable artifacts present; ceilings green
+(wall 1.8 s/300, disk ≪ 256 MiB, max heavy children 1); no repo-local generated-artifact residue.
+
+**Gate B — adversarial acceptance matrix:** every case PASS, including all previously-passing cases
+(A stale revision, B verifier FAIL, C digest mismatch, D missing/corrupt evidence, F′ wrong-byte tail,
+G ingress unknown field, H CFR/VFR/gap/short-gap) and now `F_fabricated_tail_blocked = true`.
+
+**Structural:** 0 malformed fences, 0 orphan table rows, all JSON blocks parse. **Closure:** 0 live
+stale references across the changed signatures. **Counts:** all task claims match their distinct
+runnable names (Task 30's apparent 3-vs-8 is the labelled two-block excerpt pattern, verified as 8 by
+execution).

@@ -183,7 +183,9 @@ def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str,
            tool_identity: dict, time_domain: str, precision: str,
            retain_enumeration: bool = True, source_revision_id: str,
            source_content_digest: str, stream_index: int,
-           declared_rate=None, tail: dict | None = None) -> dict   # C2 record or {"blocked": ...}
+           declared_rate=None, container_measurement: dict | None = None) -> dict
+    # C2 record or {"blocked": ...}. M4: the stream-tail exception is RECOMPUTED from the
+    # measured container record via tail_end; there is NO caller-owned `tail` verdict.
     # O-8: source_pts/source_frame ONLY; other domains -> {"blocked": "UNSUPPORTED_BINDING_DOMAIN"}
     # O-5: a non-PTS-member end is admitted only via validated `tail` facts
     # O-4: T7 classification/basis/deviation persisted in `validation_results`
@@ -1802,6 +1804,26 @@ class PreRevisionRecord:
     def refinement_eligible(self) -> bool:
         return self.revision_resolution == "RESOLVED"
 
+    def to_record(self) -> dict:
+        """M9: exactly the Appendix A.2 PRE-REVISION representation.
+
+        A.2 is PENDING-only and admits NO typed interval and NO source_revision_id, so those are
+        emitted as null. This is deliberately NOT the resolved-successor projection: once an
+        occurrence resolves, the successor is a `ResolvedInterval` and its interval-bearing fields
+        belong to the existing A.1 envelope (O-9) -- the two projections stay distinct.
+        """
+        if self.revision_resolution != "PENDING":
+            raise ValueError("A.2 admits only PENDING pre-revision records; a resolved occurrence "
+                             "is a ResolvedInterval, not a prerevision record")
+        return {
+            "record_id": self.record_id,
+            "occurrence_ref": self.occurrence_ref,
+            "revision_resolution": self.revision_resolution,
+            "interval": None,
+            "source_revision_id": None,
+            "supersedes": None,
+        }
+
 
 @dataclass(frozen=True)
 class ResolvedInterval:
@@ -2609,57 +2631,77 @@ class TestRefinement(unittest.TestCase):
         self.assertEqual(deviation["kind"], "DECLARED_RATE_INCONSISTENT_WITH_ENUMERATED_SEQUENCE")
         self.assertEqual(deviation["governing_basis"], "measured_span")
 
-    def test_validated_tail_end_is_admitted_as_a_stream_tail_boundary(self):
-        # O-5: a source tail may be a validated boundary even though 51 is not a PTS member.
-        tail = asdict(tail_end(self.t, container_facts={"nb_frames": 5, "duration_ts": 63,
-                                                        "duration_consistency": "MATCH"}))
-        # M6: the tail facts must name the MEASURED container bytes they came from.
-        tail["container_source_digest"] = "d1"
-        r = self._refine((0, 63), attempt_id="att9", tail=tail)
+    def _measurement(self, digest="d1", duration_ts=None, consistency="MATCH", nb_frames=None):
+        """The measured container record Task 31 produces (the ONLY tail authority under M4)."""
+        last = self.t.ticks[-1]
+        return {
+            "source_bytes_sha256": digest,
+            "nb_frames": len(self.t.ticks) if nb_frames is None else nb_frames,
+            "duration_ts": (last + 13) if duration_ts is None else duration_ts,
+            "duration_consistency": consistency,
+        }
+
+    def test_ordinary_pts_member_endpoint_needs_no_measurement(self):
+        # A normal endpoint is a PTS boundary; the tail exception is not involved at all.
+        r = self._refine((0, 50), attempt_id="attPlain")
+        self.assertNotIn("blocked", r)
+        self.assertFalse(r["end_is_stream_tail"])
+        self.assertTrue(is_binding_eligible(r))
+
+    def test_validated_measured_stream_tail_binds(self):
+        # M4: a real measured record whose digest matches, whose facts are consistent, and whose
+        # RECOMPUTED end equals the requested end -> the tail exception applies.
+        r = self._refine((0, 63), attempt_id="att9", container_measurement=self._measurement())
         self.assertNotIn("blocked", r)
         self.assertEqual(r["end_ticks"], 63)
         self.assertTrue(r["end_is_stream_tail"])
         self.assertEqual(r["method"]["derivation"], TAIL_DERIVATION)
         self.assertTrue(is_binding_eligible(r))
 
-    def test_tail_exception_cannot_admit_an_unvalidated_non_member_end(self):
-        # Without validated tail facts the non-member end is still blocked, and no fake
-        # frame is invented at the stream tail.
+    def test_no_measured_container_record_blocks_a_non_member_end(self):
+        # M4: without a measured container record there is no tail authority whatsoever, and the
+        # reason is explicit rather than a generic endpoint complaint.
         self.assertEqual(self._refine((0, 63), attempt_id="attA").get("blocked"),
-                         "ENDPOINT_NOT_A_PTS_MEMBER")
-        # ...nor with facts whose declared duration contradicts the sequence.
-        inconsistent = asdict(tail_end(self.t, container_facts={
-            "nb_frames": 5, "duration_ts": 63, "duration_consistency": "MISMATCH"}))
-        inconsistent["container_source_digest"] = "d1"
-        self.assertEqual(self._refine((0, 63), attempt_id="attB",
-                                      tail=inconsistent).get("blocked"),
-                         "ENDPOINT_NOT_A_PTS_MEMBER")
-        # ...nor when the tail facts describe a DIFFERENT end.
-        other = asdict(tail_end(self.t, container_facts={"nb_frames": 5, "duration_ts": 70,
-                                                         "duration_consistency": "MATCH"}))
-        other["container_source_digest"] = "d1"
-        self.assertEqual(self._refine((0, 63), attempt_id="attC",
-                                      tail=other).get("blocked"),
-                         "ENDPOINT_NOT_A_PTS_MEMBER")
-        # M6: a MANUFACTURED shape-only dict can no longer bind an arbitrary endpoint --
-        # there are no measured container facts behind it.
-        manufactured = {"end_ticks": 63, "end_is_stream_tail": True,
-                        "extent_state": "DERIVED_NOT_OBSERVED", "binding_eligible": True,
-                        "derivation": "duration_ts - last_pts"}
-        self.assertEqual(self._refine((0, 63), attempt_id="attM",
-                                      tail=manufactured).get("blocked"),
-                         "ENDPOINT_NOT_A_PTS_MEMBER")
-        # ...nor when the tail facts name DIFFERENT measured bytes.
-        wrong_bytes = dict(manufactured, container_source_digest="f" * 64)
-        self.assertEqual(self._refine((0, 63), attempt_id="attN",
-                                      tail=wrong_bytes).get("blocked"),
-                         "ENDPOINT_NOT_A_PTS_MEMBER")
+                         "TAIL_REQUIRES_MEASURED_CONTAINER_RECORD")
+
+    def test_a_caller_created_tail_dict_has_no_authority_at_all(self):
+        # M4: the parameter is GONE. The old-style shape must fail loudly rather than bind.
+        with self.assertRaises(TypeError):
+            self._refine((0, 63), attempt_id="attOld", tail={
+                "end_ticks": 63, "end_is_stream_tail": True,
+                "extent_state": "DERIVED_NOT_OBSERVED", "binding_eligible": True,
+                "derivation": "duration_ts - last_pts", "container_source_digest": "d1"})
+        # ...and a manufactured dict cannot be smuggled through the measurement channel either:
+        # `end_ticks`/`binding_eligible`/`extent_state`/`derivation` are not consulted at all.
+        manufactured = dict(self._measurement(), end_ticks=63, end_is_stream_tail=True,
+                            binding_eligible=True, extent_state="DERIVED_NOT_OBSERVED",
+                            derivation="duration_ts - last_pts")
+        r = self._refine((0, 63), attempt_id="attM", container_measurement=manufactured)
+        # the verdict comes from tail_end, not from those fields; the honest measurement binds
+        self.assertNotIn("blocked", r)
+        # ...but the SAME manufactured shape with bogus facts does NOT
+        bogus = dict(manufactured, nb_frames=99)
+        self.assertEqual(self._refine((0, 63), attempt_id="attM2",
+                                      container_measurement=bogus).get("blocked"),
+                         "TAIL_FACTS_INCONSISTENT")
+
+    def test_measurement_naming_other_source_bytes_is_blocked(self):
+        r = self._refine((0, 63), attempt_id="attN",
+                         container_measurement=self._measurement(digest="f" * 64))
+        self.assertEqual(r.get("blocked"), "TAIL_MEASUREMENT_SOURCE_DIGEST_MISMATCH")
+
+    def test_duration_inconsistency_blocks_the_tail(self):
+        r = self._refine((0, 63), attempt_id="attB",
+                         container_measurement=self._measurement(consistency="MISMATCH"))
+        self.assertEqual(r.get("blocked"), "TAIL_NOT_BINDING_ELIGIBLE")
+
+    def test_a_recomputed_tail_for_a_different_end_is_blocked(self):
+        r = self._refine((0, 63), attempt_id="attC",
+                         container_measurement=self._measurement(duration_ts=70))
+        self.assertEqual(r.get("blocked"), "TAIL_RECOMPUTED_END_DIFFERS")
 
     def test_stream_tail_record_without_the_tail_derivation_is_not_binding_eligible(self):
-        tail = asdict(tail_end(self.t, container_facts={"nb_frames": 5, "duration_ts": 63,
-                                                        "duration_consistency": "MATCH"}))
-        tail["container_source_digest"] = "d1"
-        r = self._refine((0, 63), attempt_id="attD", tail=tail)
+        r = self._refine((0, 63), attempt_id="attD", container_measurement=self._measurement())
         tampered = dict(r, method=dict(r["method"], derivation="pts_start_tick->pts_end_tick"))
         self.assertFalse(is_binding_eligible(tampered))
         self.assertTrue(is_binding_eligible(r))
@@ -2705,31 +2747,52 @@ TAIL_DERIVATION = "pts_start_tick->duration_ts_tail_end"
 PTS_DERIVATION = "pts_start_tick->pts_end_tick"
 
 
-TAIL_DERIVATIONS = ("duration_ts - last_pts", "last_pts + uniform_delta")
+TAIL_FACT_KEYS = ("nb_frames", "duration_ts", "duration_consistency")
 
 
-def _tail_is_validated(tail, end: int, source_content_digest: str | None) -> bool:
-    """O-5 / M6: the ONLY way a non-member end may bind.
+def recompute_tail(table: PtsTable, end: int, *, source_content_digest: str | None,
+                   container_measurement: dict | None):
+    """M4: derive the stream-tail verdict from the MEASURED container record.
 
-    A caller-shaped dict is NOT enough. The tail facts must also carry the RECORDED derivation
-    and name the MEASURED container bytes they were derived from, binding them to the same
-    source revision the refinement records. Without that, a manufactured dict could create an
-    arbitrary binding endpoint.
+    Returns (ok, detail). The tail exception is no longer a caller-authored verdict: the caller
+    supplies the measured container record (the representation Task 31 already produces), and the
+    verdict is RECOMPUTED here via `tail_end`. A caller-created tail dict therefore has no
+    authority at all.
+
+    TRUST BOUNDARY (stated, not overclaimed): this does NOT provide cryptographic
+    non-forgeability. A party able to fabricate the entire measured-evidence chain is outside the
+    guarantees of this synthetic structural era. The property enforced here is narrower and
+    mandatory: a raw caller-created tail dict cannot itself become binding evidence.
     """
-    return bool(isinstance(tail, dict)
-                and tail.get("end_is_stream_tail") is True
-                and tail.get("binding_eligible") is True
-                and tail.get("extent_state") == "DERIVED_NOT_OBSERVED"
-                and tail.get("end_ticks") == end
-                and tail.get("derivation") in TAIL_DERIVATIONS
-                and source_content_digest
-                and tail.get("container_source_digest") == source_content_digest)
+    if not isinstance(container_measurement, dict):
+        return False, {"blocked": "TAIL_REQUIRES_MEASURED_CONTAINER_RECORD"}
+    measured_digest = container_measurement.get("source_bytes_sha256")
+    if not source_content_digest or measured_digest != source_content_digest:
+        return False, {"blocked": "TAIL_MEASUREMENT_SOURCE_DIGEST_MISMATCH",
+                       "declared": source_content_digest, "measured": measured_digest}
+    facts = {k: container_measurement.get(k) for k in TAIL_FACT_KEYS}
+    if facts["nb_frames"] is None or facts["duration_ts"] is None:
+        return False, {"blocked": "TAIL_MEASUREMENT_MISSING_CONTAINER_FACTS"}
+    from gate3.temporal import tail_end
+    try:
+        computed = tail_end(table, container_facts=facts)
+    except ValueError as exc:
+        return False, {"blocked": "TAIL_FACTS_INCONSISTENT", "detail": str(exc)}
+    if not computed.binding_eligible:
+        return False, {"blocked": "TAIL_NOT_BINDING_ELIGIBLE",
+                       "extent_state": computed.extent_state}
+    if computed.end_ticks != end:
+        return False, {"blocked": "TAIL_RECOMPUTED_END_DIFFERS",
+                       "requested": end, "recomputed": computed.end_ticks}
+    return True, {"derivation": computed.derivation,
+                  "extent_state": computed.extent_state,
+                  "measured_source_digest": measured_digest}
 
 
 def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str, tool_identity: dict,
            time_domain: str, precision: str, retain_enumeration: bool = True,
            source_revision_id: str, source_content_digest: str, stream_index: int,
-           declared_rate=None, tail: dict | None = None) -> dict:
+           declared_rate=None, container_measurement: dict | None = None) -> dict:
     """Return a C2 record, or {"blocked": <reason>} when the request cannot be emitted."""
     start, end = requested
     # O-8: the runtime enforces the source-native binding domains A.3 admits.
@@ -2756,8 +2819,12 @@ def refine(table: PtsTable, requested: tuple[int, int], *, attempt_id: str, tool
         return {"blocked": "ENDPOINT_NOT_A_PTS_MEMBER"}
     end_is_stream_tail = False
     if not table.is_boundary_member(end):
-        if not _tail_is_validated(tail, end, source_content_digest):
-            return {"blocked": "ENDPOINT_NOT_A_PTS_MEMBER"}
+        # M4: recompute the tail verdict from the MEASURED container record. A caller-created
+        # tail dict has no authority because there is no longer a parameter to carry one.
+        ok, detail = recompute_tail(table, end, source_content_digest=source_content_digest,
+                                    container_measurement=container_measurement)
+        if not ok:
+            return detail
         end_is_stream_tail = True
     if detect_discontinuity(table, start, end):
         return {"blocked": "DISCONTINUITY_SPANNED"}
@@ -2824,7 +2891,7 @@ def is_binding_eligible(record: dict) -> bool:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_refinement -v`
-Expected: PASS — `OK` (13 tests)
+Expected: PASS — `OK` (18 tests)
 
 - [ ] **Step 5: Commit**
 
@@ -3284,6 +3351,29 @@ class EditorialDecision:
     def requested_modification_is_measurement(self) -> bool:
         return False       # a MODIFY is a REQUEST, never a measured value
 
+    def to_record(self) -> dict:
+        """M9: exactly the Appendix A.4 editorial-decision representation.
+
+        PROJECTION ONLY. Editorial authority is unchanged: a SYNTHETIC_HUMAN decision stays
+        fixture-scoped and never acquires real human editorial authority here.
+        """
+        record = {
+            "decision_id": self.decision_id,
+            "principal_kind": self.principal_kind,
+            "principal_ref": self.principal_ref,
+            "decided_on_refinement": self.decided_on_refinement,
+            "decided_on_revision": self.decided_on_revision,
+            "decision_class": self.decision_class,
+            "rationale": self.rationale,
+            "options_considered": list(self.options_considered),
+        }
+        for key in ("presentation_manifest_ref", "accepted_sub_interval_ref",
+                    "requested_modification", "fixture_scope"):
+            value = getattr(self, key)
+            if value is not None:
+                record[key] = value
+        return record
+
     @property
     def real_authority_eligible(self) -> bool:
         return self.principal_kind == "human" and self.fixture_scope is None
@@ -3538,6 +3628,27 @@ class EditPlanRevision:
                 raise ValueError("a REAL plan requires a real eligible human "
                                  "editorial decision; a synthetic principal cannot "
                                  "authorize real plan consumption")
+
+    def to_record(self) -> dict:
+        """M9: exactly the Appendix A.6 edit-plan-revision representation.
+
+        PROJECTION ONLY: the existing revision/version semantics, digest, parent refs and pinned
+        refinement/decision requirements are unchanged. No new editing capability.
+        """
+        return {
+            "plan_id": self.plan_id,
+            "plan_revision": self.plan_revision,
+            "digest": self.digest,
+            "plan_scope": self.plan_scope,
+            "real_authority_eligible": self.real_authority_eligible,
+            "export_eligible": self.export_eligible,
+            "placements": list(self.placements),
+            "pinned_refinements": dict(self.pinned_refinements),
+            "pinned_decisions": dict(self.pinned_decisions),
+            "source_revision_ids": list(self.source_revision_ids),
+            "derived_from_refs": list(self.derived_from_refs),
+            **({"supersedes": self.supersedes} if self.supersedes else {}),
+        }
 
     @property
     def real_authority_eligible(self) -> bool:
@@ -4273,7 +4384,7 @@ both.
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_schemas -v`
-Expected: PASS — all **17** Appendix A.13 cases green.
+Expected: PASS — all **18** Appendix A.13 cases green.
 
 - [ ] **Step 5: Commit**
 
@@ -7515,11 +7626,34 @@ class TestSchemas(unittest.TestCase):
         qc = QCReport("q1", artifact_id="a1", qc_scope="technical",
                       checks=[{"check": "T1", "result": "PASS",
                                "evidence_class": "MEASURED"}]).to_record()
+        # M9: A.2 / A.4 / A.6 now have REAL runtime producers. Validate their actual projections
+        # against the real schema files rather than a handwritten stand-in record.
+        from gate3.editorial import EditorialDecision
+        from gate3.plan import EditPlanRevision
+        from gate3.prerevision import PreRevisionRecord
+        prerevision = PreRevisionRecord("pr1", occurrence_ref="drive://x").to_record()
+        decision = EditorialDecision("d1", "SYNTHETIC_HUMAN", "fixture:editor", "ref_1", 1,
+                                     "ACCEPT", "structural conformance", ["keep"],
+                                     fixture_scope="SYNTHETIC_FIXTURE")
+        editorial = decision.to_record()
+        edit_plan = EditPlanRevision(
+            "PLAN_1", 1, placements=["p1"],
+            pinned_refinements={"ref_1": dict(refinement)},
+            pinned_decisions={"ref_1": decision},
+            source_revision_ids=["rev1"], plan_scope="SYNTHETIC_FIXTURE").to_record()
         for name, record in (("ingress_candidate", admitted), ("refinement", refinement),
                              ("mapping_artifact", mapping), ("timeline_placement", placement),
-                             ("qc_report", qc)):
+                             ("qc_report", qc), ("prerevision", prerevision),
+                             ("editorial_decision", editorial), ("edit_plan_revision", edit_plan)):
             with self.subTest(schema=name, record=record):
                 self.assertEqual(v(record, schema(name)), [])
+
+    def test_producers_refuse_to_emit_a_record_their_own_schema_rejects(self):
+        # M9 section 5.4: where a producer owns a schema-constrained value, enforce it at the
+        # producer instead of relying on a later schema test.
+        from gate3.prerevision import PreRevisionRecord
+        with self.assertRaises(ValueError):
+            PreRevisionRecord("pr1", occurrence_ref="x", revision_resolution="RESOLVED").to_record()
 
     def test_schemas_are_pure_data_no_executable_content(self):
         for name in REQUIRED:
@@ -7531,7 +7665,7 @@ if __name__ == "__main__":
 ```
 
 Run: `PYTHONPATH=src python3 -m unittest tests.gate3.test_schemas -v`
-Expected: PASS — `OK` (17 tests)
+Expected: PASS — `OK` (18 tests)
 
 ---
 
