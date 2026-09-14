@@ -94,3 +94,11 @@
 `Independent Candidate(s) -> Sealed Independent Audits -> Comparative Audit -> Reciprocal Cross-Audit -> Evidence-Based Reconciliation -> Runtime Validation -> Bounded Repair -> Integration Decision`
 
 **Status:** Experimental. Success in Gate 3 may justify proposing this pattern elsewhere, but does not automatically make it project-wide policy.
+
+## D-16 — Split Builder A publication from freeze
+
+**Decision:** After two Builder A turns produced a tested disposable full candidate but failed to attach the complete candidate tree to the owned Git branch before turn completion, split the remaining handoff into two atomic phases: (1) durable publication of the implementation commit only; (2) independent coordinator verification followed by a separate documentation-only freeze turn.
+
+**Reason:** The repeated failure is orchestration/tool-call overhead, not an unresolved Gate-3 design or implementation problem. Re-running research, tests, Six-Cycle analysis, and freeze creation in the same publication turn wastes context and increases the chance that already-created Git blobs/trees remain unreachable. Atomic publication preserves the tested bytes and makes each evidence boundary independently verifiable.
+
+**Constraint:** Builder A remains sealed from Challenger B until the documentation-only freeze is complete. Cold Auditor remains waiting; its existing fresh instance is still valid because it has not inspected either candidate or Master Auditor reports.
