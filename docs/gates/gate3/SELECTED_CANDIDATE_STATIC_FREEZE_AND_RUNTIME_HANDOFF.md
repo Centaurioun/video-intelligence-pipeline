@@ -1,6 +1,6 @@
 # Gate-3 Selected-Candidate Static Freeze and Runtime Handoff
 
-**Artifact status:** `STATIC_FREEZE_PREPARED — CERTIFICATION PENDING`
+**Artifact status:** `STATIC_FREEZE_COMPLETE — INDEPENDENT CERTIFICATION NOT_OBSERVED`
 **Run ID:** `run-20260914-gate3-selected-implementation-v1`
 **Maturity at freeze:** `M1_CONTRACTED` (unchanged — this artifact does **not** promote maturity)
 **Maturity ceiling under current authorization:** `M3_SYNTHETIC_READY`
@@ -20,7 +20,7 @@
 | Controller authority SHA used | `9c444ae44c37f9940204c37510d25add0000e7a2` |
 | RED freeze SHA (all 15 FR RED modules proven failing) | `f6b4df2638273bcf10140551573fd90b5110b0b9` |
 | **Pre-certification freeze SHA** | `0d539523033e780292b1f9c9258f463ab652983a` |
-| **Final selected/frozen SHA** | _PENDING certification_ |
+| **Final selected/frozen SHA** | `5c6180d7ecd24166ca8821d08e8d7b49d7fb9611` (static freeze; certification NOT_OBSERVED — see §5) |
 | Canonical shared-contract blob | `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` (unchanged) |
 
 ## 2. FR-01–FR-15 closure matrix
@@ -148,6 +148,31 @@ above remain `PENDING`.
 the forbidden `gate3_challenger_b` namespace is absent; the two DIRECT primitives are present and the
 runner consumes the staging set; the canonical contract blob is unchanged; and no test was skipped,
 xfailed or weakened (§4.1). A full independent certification still requires the three lanes.
+
+### 5.2 INDEPENDENT CERTIFICATION — **NOT_OBSERVED** (concrete blocker)
+
+Three independent certifier lanes were dispatched from exactly `0d53952` in isolated detached
+worktrees, with distinct questions (authority/spec compliance; adversarial false-GREEN; integration/
+completeness/regression), explicitly barred from reading each other's reports. They produced **no output
+across six rounds** — three original dispatches and, after being judged stalled by artifact state rather
+than registry status, three bounded re-dispatches with narrowed checklists.
+
+**Therefore the contract's §10 requirement of "three independent frozen-SHA certification surfaces
+acceptable" is NOT satisfied.** The root completed the same three checklists itself and records them here
+as **ROOT SELF-AUDITS, which by construction cannot be independent**:
+
+| Checklist | Root self-audit result | Where |
+| --- | --- | --- |
+| A — authority/spec | T2/T5/T8/T10 each have **real** enforcing code (`ordinal.py:5-6,10`; `temporal.py:54,59-60`; `ordinal.py:16` + `refinement.py:138`; `mapping.py:60-71,90`); the acceptance clauses of FR-01, FR-02, FR-04, FR-06 and FR-07 are **MET_BY_CONSTRUCTION** (`refinement.py:57-71`; `container.py:56,66`; `mapping.py:92`; `verify.py:6,11,44,64,91`; `receipt.py:49,53,55,60`) | this §5.2 |
+| B — adversarial false-GREEN | **7 attacks attempted, 0 exploits** | §5.1 |
+| C — integration/completeness | suite `Ran 339 → OK`; runner exit 0; 0 skips/xfails; 17 changed test files all classified (no weakening, §4.2); scope clean incl. the forbidden namespace absent; all 15 RED modules present; 6 gates PASS | §4, §4.1, §4.2 |
+
+**Consequence for the handoff.** The static freeze is complete and reproducible, but a fresh runtime
+epoch must **not** treat this artifact as satisfying §10's independent-certification gate. The runtime
+handoff in §9 is therefore **prepared, not authorized**: either the independent certification is obtained
+(the three lane packets are unchanged in the ledger and can be re-dispatched), or the owner accepts the
+root self-audits explicitly as a substitute. This root does not make that substitution on its own
+authority.
 
 ## 6. Authorized deviations from the literal plan (all recorded as root rulings)
 
