@@ -854,3 +854,29 @@ root/checks/gate3_static_checks.py --check properties,scope,blob,placeholders,ve
 Every one of the 15 FR RED modules is green, every root-reserved legacy module is green, and the
 authoritative runner exits 0. Remaining Epoch-1 work: **Task 17** (three independent frozen-SHA certifier
 lanes) and **Task 18** (freeze the exact selected SHA + runtime-handoff provenance artifact).
+
+## 12. Task 17 — pre-certification FREEZE
+
+**Frozen pre-certification SHA: `0d539523033e780292b1f9c9258f463ab652983a`**
+
+All fifteen FR RED modules green, every root-reserved legacy module green, authoritative runner exit 0,
+and all six root gates PASS (Task 16, serial). The three certifier lanes below are dispatched from
+**exactly this SHA**, read-only, and each writes only its own memo; they must not read each other's
+reports before handoff. Certifier verdicts are unioned by the root without voting.
+
+### Closed-FR evidence matrix (root-verified on this SHA)
+| FR | RED module | State |
+| --- | --- | --- |
+| FR-01/02/03 | test_fr01_source_authority, test_fr02_presentation_ordinal, test_fr03_tail_state | OK |
+| FR-04 | test_fr04_mapping_authority (+ test_mapping) | OK |
+| FR-05 | test_fr05_ingress_constrained, test_fr05_invocation_provenance | OK |
+| FR-06 | test_fr06_verifier_attestation | OK |
+| FR-07-A | test_fr07_receipt_claimability | OK |
+| FR-08 | test_fr08_run_manifest | OK |
+| FR-09 | test_fr09_resource_recovery | OK |
+| FR-10 | test_fr10_appendix_a_conformance, test_schemas (A.13) | OK |
+| FR-11 | test_fr11_plan_chain | OK |
+| FR-12 | test_fr12_match_comparability (+ test_relations) | OK |
+| FR-13 | test_fr13_no_overlap_invariant | OK |
+| FR-14 | test_fr14_technical_qc_coverage | OK |
+| FR-15 | test_fr15_full_chain | OK |
