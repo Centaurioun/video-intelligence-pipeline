@@ -71,3 +71,31 @@ then W14.
 
 No authority added. Every rule is derived from the frozen Appendix A.3/A.8/A.13 bodies, contract
 §4 FR-01/FR-02/FR-03 required results and acceptance clauses, and frozen invariants T2/T5.
+
+## R-07.f — Two schema-clarification items raised by R10
+
+1. **`stream_index.minimum: 0` vs A.1.** The current `ingress_candidate.json` declares
+   `stream_index: {"type":"integer","minimum":0}`, while the frozen Appendix A.1 body declares only
+   `{"type":"integer"}` with no `minimum`. R10 correctly refused to assert either side without a
+   ruling.
+
+   **Ruling: W1 restores A.1 verbatim, so the schema-level `minimum` is dropped.** This loses no
+   protection: `src/gate3/ingress.py`'s `reject_predicate` already rejects a negative or
+   non-integer `stream_index` at runtime with `STREAM_INDEX_NOT_A_NON_NEGATIVE_INTEGER`, and
+   `A.3`'s `refinement.json` **does** keep `minimum: 0` on its own `stream_index` (line 7874). The
+   enforceable guarantee therefore lives at the runtime guard plus A.3, which is strictly stronger
+   than an A.1-only schema bound. R10 may later assert the runtime rejection; it must not assert an
+   A.1 `minimum`.
+
+2. **Who guards "the canonical contract blob is unchanged".** R10 observed that
+   `tests/gate3/test_contract_compat.py` is root-reserved, so it could not add a guard. Ownership is
+   therefore split and recorded:
+
+   | Surface | Owner | Form |
+   | --- | --- | --- |
+   | `MANDATORY_VERIFIER_CHECKS` entry `canonical_contract_blob_unchanged` | **W8 (FR-06)** | runtime verifier check (R-08.a.2) |
+   | Task-16/17/18 static gate | **root** | `root/checks/gate3_static_checks.py --check blob` |
+   | R10's RED module | W1 | may assert the blob digest directly, read-only |
+
+   This closes R10's "residual acceptance surface" note: no single lane needed to own it, and the
+   root's checker already enforces it (observed `PASS` on the current head).
