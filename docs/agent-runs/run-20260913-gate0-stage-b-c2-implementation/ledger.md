@@ -1006,3 +1006,43 @@ v2 Task-9 authorization does not automatically extend to the materially changed 
 `STAGE_B_C2_V3_IMPLEMENTATION_PLAN_WRITTEN_AWAITING_OWNER_APPROVAL`. Stage B remains `NEEDS_WORK`,
 `C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate
 promotion.
+
+
+## v3 IMPLEMENTATION PLAN - OWNER REVIEW NEEDS_REVISION; REVISION 2 WRITTEN
+
+The owner reviewed v3 implementation plan revision 1 (blob `1dab3402b87b9eeb89daea43a04effcd42b0f7e9`) and returned
+**`STAGE_B_C2_V3_IMPLEMENTATION_PLAN_NEEDS_REVISION`** - a plan-quality/executability correction only. The governing
+specification and Package 1+ architecture remain FINAL-APPROVED and no architecture redesign was required. Thirteen
+plan-level blockers (P1-P13) were raised; revision 2 corrects all of them. Planning-only: no implementation, no source/
+schema/Swift change, no build or re-sign, no target-safety generation, no live probe, no model or dependency acquisition,
+and no implementation skill was invoked.
+
+**Corrections in revision 2.** (P1) RunnerConfig validation is now explicitly **mode-sensitive**: Stage-A-only resources
+(`model_root`, `synthetic_root`, `synthetic_media`, `ffmpeg_path`, `ffprobe_path`, weights) are required only in
+`STAGE_A_AND_STAGE_B`; in `STAGE_B_NETWORK_EVIDENCE_ONLY` they may remain inert and must never be stat'ed, read or
+opened - this is the mandatory closure of the original B3 blocker, since merely skipping `run_stage_a` in Python did not
+help while the signed runner could still reject the configuration. (P2) `lifecycle` is **removed from the worker-required
+surface**: the worker cannot observe its own exit, post-cleanup state or descendant census, so lifecycle evidence is
+located exclusively at the signed-runner/outer-attestation layer. (P3) Tasks 7-14 are now **eight fully expanded,
+independently executable tasks** with exact files, interfaces, failing test code, RED/GREEN commands and commits - no
+"implementer supplies" text remains. (P4) Every ellipsis, undefined helper and pseudo-placeholder was removed, and all
+stable repository measurements were **taken during planning**: historical fixture digests `2fcd375d...` and `33481244...`,
+the baseline rendered-entitlement digest `c6e5d058...`, the bundle identifier, the approved signing-identity discovery
+procedure and the exact workspace-verifier baseline failure set. (P5) `make_v3_receipt` is created in Task 1, before the
+first behavioural RED, so Task 2 fails for the right reason. (P6) the NOT_PERFORMED anti-fabrication rule is now an
+**allowlist** (`STAGE_A_ALLOWED_WHEN_NOT_PERFORMED`) rather than an incomplete denylist. (P7) `asserted_stage` is a
+required execution-configuration value with a closed vocabulary and **no default**; absence or an unknown value fails
+before probe execution. (P8) the source-identity plan now covers all §30 requirements, is mode-sensitive, uses an
+explicit governed-namespace policy instead of the unsound "anything outside a tiny set is unexpected" rule, and adds
+safe import-path hardening with a cwd-shadowing RED. (P9) the entitlement invariant is a genuine **before/after
+byte-for-byte** comparison against the recorded baseline, with identity discovered and bound rather than hard-coded.
+(P10) falsifier accounting is exact: **25 governing requirements**, each with at least one node, expanded into
+**39 parametrized cases over 32 distinct node identifiers**. (P11) no historical v1/v2 test may be deleted; only newly
+authored v3 oracles may be replaced. (P12) the pre-live order now freezes the substantive candidate SHA **first**, then
+builds, signs, derives the app/source/run-config identities, generates the v3 target-safety artifact, re-derives
+VALIDATED, and certifies that same SHA. (P13) the workspace-verifier expectation is the exact historical failure set,
+not a count. A bounded remediation policy (max two generations) and a plan revision history were added.
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_2_AWAITING_OWNER_APPROVAL`. Stage B remains `NEEDS_WORK`,
+`C12 = NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate promotion.
