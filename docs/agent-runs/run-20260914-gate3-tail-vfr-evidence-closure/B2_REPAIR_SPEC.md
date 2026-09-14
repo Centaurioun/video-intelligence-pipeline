@@ -231,3 +231,50 @@ The general lesson: the reason M-8 was only partially closed is that the fix enu
 instead of covering the class. The reason "just validate against the schema" is not the answer is that
 the plan's task ordering does not permit it. The fix is **exhaustive explicit enforcement at the
 producer plus schema-anchored conformance at the layer that owns the schema**.
+
+---
+
+# M-8 fix — PROTOTYPED AND PROVEN
+
+The dependency-safe M-8 fix was prototyped in a disposable tree (`/tmp/g3v2/m8_fix.py`; the plan was
+not touched) by adding explicit enforcement of the remaining constrained A.1 fields to
+`reject_predicate`, with **no** schema load:
+
+- `invocation_provenance`, when present, must be an object whose `method_kind` is in
+  `deterministic|model_scored|human_judged` and whose `tool` / `derivation` / `config_digest` are
+  non-empty strings;
+- `start` / `end` must be integers;
+- `evidence_assertion_refs` items must be strings;
+- `provider_status`, when present, must not be null;
+- top-level `config_digest`, when present, must be a string.
+
+Executed results:
+
+| Probe | Result |
+| --- | --- |
+| honest baseline (the plan's own `BASE`) | still `ADMITTED`, still A.1-valid — no false rejection |
+| `invocation_provenance.method_kind='bogus'` | no longer ADMITTED-but-A.1-invalid |
+| `provider_status=None` | no longer ADMITTED-but-A.1-invalid |
+| `invocation_provenance={}` | no longer ADMITTED-but-A.1-invalid |
+| `evidence_assertion_refs=[1,2]` | no longer ADMITTED-but-A.1-invalid |
+| `start='1'` / `end='5'` | no longer ADMITTED-but-A.1-invalid |
+| `config_digest=123` | no longer ADMITTED-but-A.1-invalid, and no longer raises `TypeError` |
+
+The baseline row matters as much as the rest: a fix that rejected honest input would relocate the defect
+rather than close it.
+
+# Package status
+
+| Item | Status |
+| --- | --- |
+| **B2** (blocking) | design **proven** against the exact defeating attack |
+| **M-8-res** | **reproduced** and fix **proven** |
+| Task-6-block | reproduced; mechanical label fix |
+| §2-drift | reproduced (both parts); mechanical fix |
+| M-A | reproduced; mechanical fix (declare the `.gitignore` step) |
+| M-B | reproduced; mechanical fix (stage `run-manifest.json`) |
+| M-6-res | reproduced; mechanical fix (cross-check measurement stream at the receipt) |
+
+**All authorized non-repair work in this task is now exhausted.** What remains requires a human
+authorization to open the next repair generation. No plan byte was modified; `G3_PLAN_EXECUTION_SHA`
+remains unbound; implementation has not begun; Gate-3 maturity remains `M1_CONTRACTED`.
