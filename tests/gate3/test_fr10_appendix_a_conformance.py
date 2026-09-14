@@ -206,6 +206,8 @@ class TestSchemas(unittest.TestCase):
         from gate3.rational import TimeBase
         from gate3.pts import PtsTable
         from gate3.timeline import TimelineDomain
+        from gate3.fixturegen import generate_fixture, scratch_dir
+        from gate3.container import parse_iso_bmff_timing
 
         def schema(name):
             return json.loads((SCHEMAS / f"{name}.json").read_text())
@@ -219,11 +221,17 @@ class TestSchemas(unittest.TestCase):
             "invocation_ref": "inv1", "precision": "source-pts", "uncertainty": "unknown",
             "assertion_status": "ACTIVE", "refinement_eligibility": "ELIGIBLE",
             "time_base_or_rate": {"num": 1, "den": 25}})["record"]
-        table = PtsTable(TimeBase(1, 25), (0, 13, 25, 38, 50))
-        refinement = refine(table, (0, 50), attempt_id="att", tool_identity={"name": "t"},
-                            time_domain="source_pts", precision="source-pts",
-                            source_revision_id="rev1", source_content_digest="d1",
-                            stream_index=0)
+        # R-12 root correction: the fixture is built from REAL named bytes so the record is a
+        # genuinely representative runtime output (FR-01/T8). No assertion in this module changed;
+        # only this construction did. See root/R-12-a13-fixture-consistency.md.
+        with scratch_dir("a13") as _a13d:
+            _a13fx = generate_fixture("cfr_4s_shape", _a13d, out_name="a13.mp4")
+            _a13m = parse_iso_bmff_timing(_a13fx["path"])
+            table = PtsTable(TimeBase(1, _a13m["media_timescale"]), _a13m["pts_ticks"])
+            refinement = refine(table, (0, 50), attempt_id="att", tool_identity={"name": "t"},
+                                time_domain="source_pts", precision="source-pts",
+                                source_revision_id="rev1", source_content_digest=_a13fx["sha256"],
+                                stream_index=0, container_path=_a13fx["path"])
         mapping = MappingArtifact(
             mapping_id="m1", artifact_type="mapping_artifact", digest="d", parents=["p1"],
             retention="RETENTION", availability="presentation", hop=HOP_TIMELINE_TO_RENDERED,
@@ -243,14 +251,18 @@ class TestSchemas(unittest.TestCase):
         from gate3.plan import EditPlanRevision
         from gate3.prerevision import PreRevisionRecord
         prerevision = PreRevisionRecord("pr1", occurrence_ref="drive://x").to_record()
-        decision = EditorialDecision("d1", "SYNTHETIC_HUMAN", "fixture:editor", "ref_1", 1,
+        # R-12 root correction: pin keys and decided_on_refinement are derived from the produced
+        # record so the fixture is link-consistent with FR-11's exact-cross-link requirement.
+        # No assertion in this module changed; only this construction did.
+        _a13rid = refinement["refinement_id"]
+        decision = EditorialDecision("d1", "SYNTHETIC_HUMAN", "fixture:editor", _a13rid, 1,
                                      "ACCEPT", "structural conformance", ["keep"],
                                      fixture_scope="SYNTHETIC_FIXTURE")
         editorial = decision.to_record()
         edit_plan = EditPlanRevision(
             "PLAN_1", 1, placements=["p1"],
-            pinned_refinements={"ref_1": dict(refinement)},
-            pinned_decisions={"ref_1": decision},
+            pinned_refinements={_a13rid: dict(refinement)},
+            pinned_decisions={_a13rid: decision},
             source_revision_ids=["rev1"], plan_scope="SYNTHETIC_FIXTURE").to_record()
         for name, record in (("ingress_candidate", admitted), ("refinement", refinement),
                              ("mapping_artifact", mapping), ("timeline_placement", placement),

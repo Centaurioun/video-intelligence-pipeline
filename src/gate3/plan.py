@@ -1,31 +1,73 @@
+from __future__ import annotations
+from collections.abc import Mapping
 from dataclasses import dataclass,field
-import hashlib,json
+from types import MappingProxyType
+import copy,hashlib,json,re
 from gate3.editorial import EditorialDecision
+from gate3.refinement import is_binding_eligible
+
+# ``supersedes`` must name a prior revision **digest** (R-09.c). A digest is lowercase hex;
+# any non-digest claim (e.g. a free-form label) is rejected before the prior-revision identity
+# is compared, and when prior-revision evidence is supplied the digest must match it exactly.
+_DIGEST_SHAPE=re.compile(r"\A[0-9a-f]+\Z")
+# Identifiers that can never authorize production export (contract §2 synthetic/fixture rule).
+_FIXTURE_REF_PREFIXES=("fixture:","fixture://","SYNTHETIC_FIXTURE")
+
+def _freeze(value):
+    """Recursively copy ``value`` into immutable containers, leaving no caller alias."""
+    if isinstance(value,Mapping):return MappingProxyType({k:_freeze(v) for k,v in dict(value).items()})
+    if isinstance(value,(list,tuple)):return tuple(_freeze(v) for v in value)
+    return copy.deepcopy(value)
+
+def _thaw(value):
+    """Return a fresh mutable deep copy so ``to_record()`` never leaks live internal state."""
+    if isinstance(value,Mapping):return {k:_thaw(v) for k,v in dict(value).items()}
+    if isinstance(value,(list,tuple)):return [_thaw(v) for v in value]
+    return copy.deepcopy(value)
+
 def _decision_projection(v):
     f=getattr(v,"to_record",None);return f() if callable(f) else v
 @dataclass(frozen=True)
 class EditPlanRevision:
-    plan_id:str; plan_revision:int; placements:list; pinned_refinements:dict; pinned_decisions:dict; source_revision_ids:list=field(default_factory=list); supersedes:str|None=None; derived_from_refs:list=field(default_factory=list); plan_scope:str="REAL"
+    plan_id:str; plan_revision:int; placements:list; pinned_refinements:dict; pinned_decisions:dict; source_revision_ids:list=field(default_factory=list); supersedes:str|None=None; derived_from_refs:list=field(default_factory=list); plan_scope:str="REAL"; policy_decision_ref:str|None=None; prior_revision:object|None=None
     def __post_init__(self):
-        object.__setattr__(self,"placements",tuple(self.placements));object.__setattr__(self,"source_revision_ids",tuple(self.source_revision_ids));object.__setattr__(self,"pinned_refinements",dict(self.pinned_refinements));object.__setattr__(self,"pinned_decisions",dict(self.pinned_decisions))
+        object.__setattr__(self,"placements",_freeze(self.placements));object.__setattr__(self,"source_revision_ids",_freeze(self.source_revision_ids));object.__setattr__(self,"derived_from_refs",_freeze(self.derived_from_refs));object.__setattr__(self,"pinned_refinements",_freeze(self.pinned_refinements));object.__setattr__(self,"pinned_decisions",_freeze(self.pinned_decisions))
         if self.plan_scope not in ("REAL","SYNTHETIC_FIXTURE"):raise ValueError("invalid plan_scope")
         if not self.pinned_refinements:raise ValueError("must pin refinement")
+        if self.supersedes is not None:
+            if not isinstance(self.supersedes,str) or not _DIGEST_SHAPE.match(self.supersedes):raise ValueError("supersedes must name a prior revision digest")
+            if self.prior_revision is not None and self.supersedes!=getattr(self.prior_revision,"digest",None):raise ValueError("supersedes must equal the prior revision digest")
         for rid,ref in self.pinned_refinements.items():
-            if not ref.get("produced_by_gate3_refinement_attempt"):raise ValueError("not gate3 refinement")
+            if not isinstance(ref,Mapping):raise ValueError("refinement record must be a mapping")
+            if not is_binding_eligible(dict(ref)):raise ValueError("not a binding-eligible gate3 refinement")
+            if ref.get("refinement_id")!=rid:raise ValueError("refinement key must equal refinement_id")
+            source_revision_id=ref.get("source_revision_id")
+            if source_revision_id and self.source_revision_ids and source_revision_id not in self.source_revision_ids:raise ValueError("refinement source revision must be listed in source_revision_ids")
             d=self.pinned_decisions.get(rid)
             if not isinstance(d,EditorialDecision):raise ValueError("must pin EditorialDecision")
+            if d.decided_on_refinement!=rid:raise ValueError("pinned decision must be decided on its pinned refinement")
+            if not 1<=d.decided_on_revision<=self.plan_revision:raise ValueError("pinned decision must name an existing plan revision")
             if self.plan_scope=="REAL" and not d.real_authority_eligible:raise ValueError("real plan requires real human")
             if self.plan_scope=="SYNTHETIC_FIXTURE" and not (d.principal_kind=="SYNTHETIC_HUMAN" and d.fixture_scope=="SYNTHETIC_FIXTURE"):raise ValueError("fixture plan requires synthetic fixture decision")
     @property
     def real_authority_eligible(self):return self.plan_scope=="REAL"
     @property
-    def export_eligible(self):return self.real_authority_eligible
+    def export_eligible(self):
+        # R-02.h / R-09.c: structural REAL scope is not production authorization. Export requires
+        # an explicit, non-fixture ``policy_decision_ref`` in addition to REAL scope.
+        if self.plan_scope!="REAL":return False
+        ref=self.policy_decision_ref
+        if not isinstance(ref,str) or not ref.strip():return False
+        pinned=self.pinned_decisions.get(ref)
+        if isinstance(pinned,EditorialDecision):return pinned.real_authority_eligible and pinned.fixture_scope is None
+        return not ref.startswith(_FIXTURE_REF_PREFIXES)
     @property
     def digest(self):
-        p=json.dumps({"plan_id":self.plan_id,"plan_revision":self.plan_revision,"placements":list(self.placements),"refs":{k:v.get("refinement_id") for k,v in self.pinned_refinements.items()},"decisions":{k:getattr(v,"decision_id",v) for k,v in self.pinned_decisions.items()},"sources":list(self.source_revision_ids)},sort_keys=True,default=str)
+        p=json.dumps({"plan_id":self.plan_id,"plan_revision":self.plan_revision,"plan_scope":self.plan_scope,"placements":_thaw(self.placements),"refs":{k:v.get("refinement_id") for k,v in self.pinned_refinements.items()},"decisions":{k:getattr(v,"decision_id",v) for k,v in self.pinned_decisions.items()},"sources":list(self.source_revision_ids),"supersedes":self.supersedes},sort_keys=True,default=str)
         return hashlib.sha256(p.encode()).hexdigest()
     def to_record(self):
-        r={"plan_id":self.plan_id,"plan_revision":self.plan_revision,"digest":self.digest,"plan_scope":self.plan_scope,"real_authority_eligible":self.real_authority_eligible,"export_eligible":self.export_eligible,"placements":list(self.placements),"pinned_refinements":dict(self.pinned_refinements),"pinned_decisions":{k:_decision_projection(v) for k,v in self.pinned_decisions.items()},"source_revision_ids":list(self.source_revision_ids),"derived_from_refs":list(self.derived_from_refs)}
+        r={"plan_id":self.plan_id,"plan_revision":self.plan_revision,"digest":self.digest,"plan_scope":self.plan_scope,"real_authority_eligible":self.real_authority_eligible,"export_eligible":self.export_eligible,"placements":_thaw(self.placements),"pinned_refinements":_thaw(self.pinned_refinements),"pinned_decisions":{k:_thaw(_decision_projection(v)) for k,v in self.pinned_decisions.items()},"source_revision_ids":list(self.source_revision_ids),"derived_from_refs":list(self.derived_from_refs)}
         if self.supersedes:r["supersedes"]=self.supersedes
+        if self.policy_decision_ref:r["policy_decision_ref"]=self.policy_decision_ref
         return r
-def new_revision(prev,*,placements,pinned_refinements,pinned_decisions,source_revision_ids=None):return EditPlanRevision(prev.plan_id,prev.plan_revision+1,placements,pinned_refinements,pinned_decisions,list(source_revision_ids if source_revision_ids is not None else prev.source_revision_ids),supersedes=prev.digest,derived_from_refs=[prev.digest],plan_scope=prev.plan_scope)
+def new_revision(prev,*,placements,pinned_refinements,pinned_decisions,source_revision_ids=None,policy_decision_ref=None):return EditPlanRevision(prev.plan_id,prev.plan_revision+1,placements,pinned_refinements,pinned_decisions,list(source_revision_ids if source_revision_ids is not None else prev.source_revision_ids),supersedes=prev.digest,derived_from_refs=[prev.digest],plan_scope=prev.plan_scope,policy_decision_ref=policy_decision_ref if policy_decision_ref is not None else prev.policy_decision_ref,prior_revision=prev)
