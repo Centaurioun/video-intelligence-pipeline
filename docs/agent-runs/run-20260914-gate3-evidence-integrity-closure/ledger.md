@@ -290,3 +290,113 @@ G ingress unknown field, H CFR/VFR/gap/short-gap) and now `F_fabricated_tail_blo
 stale references across the changed signatures. **Counts:** all task claims match their distinct
 runnable names (Task 30's apparent 3-vs-8 is the labelled two-block excerpt pattern, verified as 8 by
 execution).
+
+## Certification wave — model-policy limitation (recorded per AGENTS.md §21)
+
+AGENTS.md §21 requires every spawned lane to run as **VERIFIED EFFECTIVE `gpt-5.6-luna`, reasoning
+effort `medium`**, and instructs that where effective model/reasoning *cannot* be verified the child
+must not be spawned and the limitation recorded instead.
+
+Observed surfaces at certification time:
+
+- Repository-local policy — `.codex/config.toml` (tracked): `default_subagent_model = "gpt-5.6-luna"`,
+  `default_subagent_reasoning_effort = "medium"`, `max_concurrent_threads_per_session = 24`. This is a
+  **Codex-native** surface.
+- Harness actually driving this session — DSH. Its native default is in `~/.dsh/settings.yaml`:
+  `agent-default-model: {provider: deepseek-official, model: deepseek-v4-flash, reasoningEffort: high}`.
+- The `subagent` tool in this harness exposes **no per-call `model` or `reasoning_effort` override**
+  (`description`, `prompt`, `run_in_background` only), and `.codex/config.toml` is not read by it.
+
+**Effective model for this wave is therefore `deepseek-v4-flash` / `high`, NOT `gpt-5.6-luna` /
+`medium`.** This is recorded as a real, unresolved deviation from §21 and is stated verbatim inside
+each lane memo rather than being silently omitted.
+
+**Why the wave proceeded anyway:** §21 permits a direct later-task human instruction to override the
+repository-wide model policy, and this turn's human instruction is explicit and specific — *"Launch
+exactly ONE three-lane read-only certification wave."* Blocking the wave would leave the gate
+unadjudicated against a directive the owner gave directly. The override is recorded, not assumed.
+
+**Consequence for the verdict:** the three lanes are structurally independent and read-only, and each
+is instructed to report command plus observed output rather than assertion, so their findings remain
+auditable on their own evidence. Their reports must be read as evidence produced under a
+**lower-than-policy model tier**; the main agent therefore re-checks every claimed blocker against raw
+repository bytes and execution output before adjudicating, and does not treat lane agreement as
+sufficient on its own. If any lane's finding cannot be independently reproduced by the main agent, it
+is recorded as lane-reported rather than elevated to a verified finding.
+
+---
+
+# CERTIFICATION WAVE RESULT — **FAIL** → `PLAN_VERDICT = G3_PLAN_NEEDS_WORK`
+
+Full adjudication: `CERTIFICATION_OUTCOME.md` (this run). Lane memos: `lanes/cert-a-executability.md`,
+`lanes/cert-b-adversarial.md`, `lanes/cert-c-schema-structural.md`. All three lanes ran from frozen SHA
+`356c3a532f95bee0cdbffb2b3b121a36e23f6dfe`, read-only, and their findings were each re-checked by the
+main agent — lane verdicts were evidence, not acceptance.
+
+## CORRECTION of this run's own earlier entry
+
+The earlier entry in this ledger, **"M4 — caller-owned tail authority REMOVED — FIXED, verified by
+execution"**, together with **"GATE B GREEN"**, is **FALSE**. It is left in place as written history and
+is superseded by this record.
+
+**M4 is NOT fixed.** The `tail=` parameter was removed, but the caller's authority was merely relocated
+into another caller-built dict: `container_measurement={"duration_ts": …}`. `tail_end` computes
+`end_ticks = duration_ts`, and `recompute_tail` accepts whenever `computed.end_ticks == end`, so a
+caller who requests `end = duration_ts` always passes. The only tie to reality —
+`measured_digest == source_content_digest` — compares **two caller-supplied arguments**, and the real
+container sha256 is a public property of the bytes. Nothing ever re-measures the container.
+
+Reproduced by the main agent: real tail `duration_ts=100`, fabricated `duration_ts=1000` supplied with
+the **real** digest, request `(0, 1000)` → `1a_forged_ref_blocked=null`,
+`1a_forged_end_is_stream_tail=true`, `1a_forged_is_binding_eligible=true`,
+`1a_schema_validation_errors=[]`, `1c_verifier_agreement=AGREE`,
+`1c_verifier_mandatory_ok=true`, `1d_may_consume_for_pass=true`,
+`1e_receipt_m3_claimable=true`, `1e_receipt_evidence_errors=[]` — while the persisted measurement
+records the true tail of `100`.
+
+**Why the earlier GATE B claim was wrong:** the run's adversarial matrix exercised only fabricated
+tails that were *inconsistent* with the request (wrong digest, inconsistent duration, mismatched end).
+It never attempted the one discriminating case — a caller-chosen `duration_ts` made to *equal* the
+requested end. The matrix confirmed the repair instead of trying to falsify it, which is exactly the
+error the standing rule warns about: *"Never call M4 FIXED merely because the `tail=` parameter
+disappeared."* The defect was renamed, not closed. `1b_legacy_tail_kwarg_rejected=true` is the only
+property the repair actually established.
+
+## Union of adjudicated findings
+
+**VERIFIED BLOCKING (2) — each reproduced by the main agent:**
+
+- **B1 — M4 fabricated stream-tail binding reaches a claimable receipt.** Evidence above and in
+  `CERTIFICATION_OUTCOME.md`; plan 1070–1086, 2767–2789, 5055–5056, 6312–6350.
+- **B2 — the discriminating-VFR gate is a caller-supplied literal.** `("NO_DISCRIMINATING_VFR",
+  discriminating_vfr_passed is True)` (plan 6347) reads no evidence. Claimable with **no**
+  `discriminating-vfr.json` present, and still claimable when the persisted file records `false`.
+
+**VERIFIED MATERIAL (8):** M-1 undefined `scripts/verify-gate3.py`; M-2 unspecified
+`docs/gate3/implementation-receipt.md`; M-3 Task 30 claims 8 tests but defines 3; M-4 A.8
+producer/schema drift (`METHOD_TOKENS` vs A.8 `method` enum, falsifying the plan's own "M10 enforced at
+the producer" comment); M-5 A.6 `to_record()` not JSON-serializable; M-6 unbound `stream_index`; M-7
+non-recursive, fail-open gate-import guard; M-8 ingress admits wrong enum values into canonical fields.
+
+**Closed by this run and not reopened:** **M9** — A.2 / A.4 / A.6 real runtime projections validate
+against the real schemas with 0 errors, 8/8 negative controls rejected, A.2 PENDING-only enforced, A.2
+distinct from the A.1 subset, A.1–A.12 all have real producers.
+
+## What was NOT done, and why
+
+`G3_PLAN_EXECUTION_SHA` **NOT BOUND**. No implementation ledger. No SDD launch. No maturity promotion.
+No further wave.
+
+Two verified blocking defects survive certification. AGENTS.md §41 bounds convergence to two
+remediation generations after the first discovery wave, and the governing rule for this gate is that a
+surviving verified blocking or material defect sets `PLAN_VERDICT = G3_PLAN_NEEDS_WORK` and stops for a
+human turn. This turn's authorization was narrowed to closing **M4 and M9 only** and forbade opening
+another broad repair cycle or redesigning Gate-3 architecture; B1 in particular requires the
+verification chain to re-measure the container (or to compare the refinement's end against a
+verifier-measured `duration_ts` whenever `end_is_stream_tail` is set), and B2 requires tying the
+discriminating claim to persisted verifier-linked evidence. Both are design-level changes beyond this
+turn's authority. The run therefore stops here.
+
+**Model limitation carried forward:** certification ran on `deepseek-v4-flash`/`high` rather than the
+AGENTS.md §21 policy of `gpt-5.6-luna`/`medium`; the harness exposes no per-call override. Recorded,
+not resolved.
