@@ -191,3 +191,43 @@ The next authorized generation therefore has a fully reproduced target set:
 
 No plan byte was modified in producing any of this. `G3_PLAN_EXECUTION_SHA` remains unbound and Gate-3
 maturity remains `M1_CONTRACTED`.
+
+---
+
+# Correction: the "validate against A.1" fix is NOT implementable at Task 15
+
+The sharpened M-8 fix above said to validate the normalized record against the real A.1 schema before
+returning `ADMITTED`. **That is wrong as stated**, and it is corrected here rather than left for the next
+generation to discover mid-implementation.
+
+Verified from the plan's own ordering:
+
+- **Task 15** (`src/gate3/ingress.py`, L2055) comes **before**
+- **Task 26** (`schemas/gate3/*.json`, L4456),
+
+and the entire Task 15 section never references `schemas/gate3`. So at the moment `ingress.py` is created
+the A.1 schema file **does not exist**; a schema-loading fix would introduce exactly the kind of
+cross-task import dependency that ruling R-15 already had to special-case for `container.py` → Task 30.
+Adding a second such exception to fix a *material* finding would be a poor trade.
+
+## Dependency-safe M-8 fix
+
+Split it along the existing task boundary:
+
+1. **Task 15 (`ingress.py`) — no schema dependency.** Extend `reject_predicate` / `_downgrade_predicate`
+   to enforce the constrained fields **explicitly**, by type and closed vocabulary, in the same style as
+   the three enums that were already closed. At minimum: `invocation_provenance` must be an object
+   carrying `method_kind` (enum `deterministic|model_scored|human_judged`), `tool`, `derivation`,
+   `config_digest` (all strings); `start`/`end` integers; `evidence_assertion_refs` a list of strings;
+   `provider_status` rejected when present-but-None; and `config_digest=123` must produce a rejection or
+   downgrade, never an uncaught `TypeError`.
+2. **Task 26 (Appendix A.13) — where the schema legitimately exists.** Add conformance tests asserting
+   that `validate_candidate`'s output validates against the real A.1 schema for a battery of
+   representative inputs, **including the six negative mutations reproduced above**. This is the layer
+   that catches future drift, and it is the same "producer must not emit a record its own schema rejects"
+   discipline already applied to A.3/A.6/A.8.
+
+The general lesson: the reason M-8 was only partially closed is that the fix enumerated three fields
+instead of covering the class. The reason "just validate against the schema" is not the answer is that
+the plan's task ordering does not permit it. The fix is **exhaustive explicit enforcement at the
+producer plus schema-anchored conformance at the layer that owns the schema**.
