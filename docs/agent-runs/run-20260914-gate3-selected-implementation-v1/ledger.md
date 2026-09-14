@@ -145,23 +145,26 @@ without `PYTHONPATH=src` cannot import `gate3` and is not a valid signal.
 
 ## 6. FR status board
 
-| FR | Severity | State | RED commit | Writer lane | Candidate SHA | Review | Integrated SHA |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| FR-01 | BLOCKER | PLANNED | — | — | — | — | — |
-| FR-02 | BLOCKER | PLANNED | — | — | — | — | — |
-| FR-03 | MAJOR | PLANNED | — | — | — | — | — |
-| FR-04 | BLOCKER | PLANNED | — | — | — | — | — |
-| FR-05 | MAJOR | PLANNED | — | — | — | — | — |
-| FR-06 | BLOCKER | PLANNED | — | — | — | — | — |
-| FR-07 | BLOCKER | PLANNED | — | — | — | — | — |
-| FR-08 | MAJOR | PLANNED | — | — | — | — | — |
-| FR-09 | MAJOR | PLANNED | — | — | — | — | — |
-| FR-10 | MAJOR | PLANNED | — | — | — | — | — |
-| FR-11 | MAJOR | PLANNED | — | — | — | — | — |
-| FR-12 | MAJOR | PLANNED | — | — | — | — | — |
-| FR-13 | MAJOR | PLANNED | — | — | — | — | — |
-| FR-14 | MAJOR | PLANNED | — | — | — | — | — |
-| FR-15 | BLOCKER | PLANNED | — | — | — | — | — |
+Discovery state after the Task-1 wave. `LIVE_GAP` means an authority-derived defect was independently
+confirmed at the base SHA with an empirically observed pre-fix failure. No FR is `DONE`.
+
+| FR | Severity | State | Confirming lane | Proven RED designs | Key confirmed defect (one line) |
+| --- | --- | --- | --- | --- | --- |
+| FR-01 | BLOCKER | RED_PROVEN | L01 | yes | `refine()` emits binding-eligible `MEASURED` records from caller table/digest/stream with no byte read on the non-tail path. |
+| FR-02 | BLOCKER | RED_PROVEN | L01 | yes | `stts`-derived decode order is labelled presentation/RETENTION and verifier-`AGREE`d; `ctts` never parsed; duplicate PTS collapse; multi-track silently takes track 0; edit-list origin ignored. |
+| FR-03 | MAJOR | RED_PROVEN | L01 | yes | `DERIVED_NOT_OBSERVED` tail becomes binding-eligible with no uncertainty/derivation/measurement-ref state. |
+| FR-04 | BLOCKER | PLANNED (L02 pending) | — | — | Caller-declared `residual==0` manufactures `exact` (`mapping.py:21-24`). Root-observed. |
+| FR-05 | MAJOR | PLANNED (L03 pending) | — | — | Stage-attempt idempotency identity absent from observation grouping (`ingress.py:24-26`). |
+| FR-06 | BLOCKER | RED_PROVEN | L05 | yes | 10 of 12 acceptance rows open; independence is a module constant; `mandatory_checks_passed` never inspects the attestation; no contract-blob self-check. |
+| FR-07 | BLOCKER | RED_PROVEN | L07 | yes | `build_receipt` has no manifest interface; `--candidate-sha UNBOUND --passed 1` is claimable. |
+| FR-08 | MAJOR | RED_PROVEN | L06 | yes | Constant `attempt_id='sandbox-linux'`; top-level non-recursive digest glob; caller-forged digests accepted; non-atomic write; single staged artifact. |
+| FR-09 | MAJOR | RED_PROVEN | L06 | yes | `receipt.py:38` trusts `resource_failure` only; phase C outside authoritative timing; lock has no owner/attempt; dead stale owner never recovers. |
+| FR-10 | MAJOR | RED_PROVEN (root probe R-01) | root | yes | Base is GREEN on required-key sets but RED against normative Appendix A.13: `PreRevisionRecord` signature blocks A.13's representative-runtime test. |
+| FR-11 | MAJOR | RED_PROVEN | L08 | yes | Shallow immutability (digest mutates after construction); link mismatches accepted; `export_eligible == (plan_scope=="REAL")` violates a frozen rule (ruling R-02.h). |
+| FR-12 | MAJOR | RED_PROVEN | L08 | yes | Equal raw intervals from different revisions/streams/domains become `DUPLICATE`; relations carry no coordinate-space proof. |
+| FR-13 | MAJOR | RED_PROVEN | L08 | yes | `check_no_overlap` is an optional helper; overlapping same-track placements yield a valid REAL plan. |
+| FR-14 | MAJOR | RED_PROVEN | L09 | yes | 0 of 2 support items verified; `may_consume_for_pass` exists with zero callers; one verified + 50 unverified ⇒ `PASS`. |
+| FR-15 | BLOCKER | RED_PROVEN | L10 | yes (2 unblocked) | Chain stops after plan (~5/10 stages); render digest hashes inputs not output bytes; no reverse resolver; no traceability. |
 
 State vocabulary: `PLANNED`, `READY_RED`, `RED_PROVEN`, `READY_WRITE`, `ACTIVE_WRITE`, `READY_REVIEW`, `READY_INTEGRATE`, `BLOCKED`, `DONE`.
 
@@ -169,7 +172,36 @@ State vocabulary: `PLANNED`, `READY_RED`, `RED_PROVEN`, `READY_WRITE`, `ACTIVE_W
 
 | Lane ID | Kind | Base SHA | Head SHA | Memo | Disposition |
 | --- | --- | --- | --- | --- | --- |
-| — | — | — | — | — | — |
+| L01-temporal-source-authority | DISCOVERY | `ce420803` | `6ca63362` | `lanes/L01-temporal-source-authority.md` | ACCEPTED (integrated) |
+| L05-verifier-attestation | DISCOVERY | `ce420803` | `f5b80ea9` | `lanes/L05-verifier-attestation.md` | ACCEPTED (integrated) |
+| L06-runmanifest-resource | DISCOVERY | `ce420803` | `b72e78b4` | `lanes/L06-runmanifest-resource.md` | ACCEPTED (integrated) |
+| L07-receipt-claimability | DISCOVERY | `ce420803` | `9b7fbc48` | `lanes/L07-receipt-claimability.md` | ACCEPTED (integrated) |
+| L08-editorial-plan-relations | DISCOVERY | `ce420803` | `62e75642` | `lanes/L08-editorial-plan-relations.md` | ACCEPTED (integrated) |
+| L09-qc-verifier-coverage | DISCOVERY | `ce420803` | `c873fa4a` | `lanes/L09-qc-verifier-coverage.md` | ACCEPTED (integrated) |
+| L10-render-e2e-chain | DISCOVERY | `ce420803` | `c9dcc0c3` | `lanes/L10-render-e2e-chain.md` | ACCEPTED (integrated) |
+| L02-mapping-t10-authority | DISCOVERY | `ce420803` | — | — | RUNNING |
+| L03-ingress-hardening | DISCOVERY | `ce420803` | — | — | RUNNING |
+| L04-normative-schemas | DISCOVERY | `ce420803` | — | — | RUNNING |
+| L11-candidate-b-extraction | DISCOVERY | `ce420803` | — | — | RUNNING |
+| L12-collision-dag-verifier-mechanics | DISCOVERY | `ce420803` | — | — | RUNNING |
+
+Every discovery lane above changed **exactly one file** (its own memo). The root verified each head
+SHA and changed-path set independently before recording `ACCEPTED`; memo files were integrated onto
+the selected branch by exact-blob checkout.
+
+## 7b. Root rulings issued
+
+| Ruling | Subject |
+| --- | --- |
+| R-01 | Normative Appendix A.13 probe on the base: 17/18 pass, 1 error (`PreRevisionRecord` signature). Required-key sets already exact (0 missing / 0 extra). |
+| R-02.a | FR-08 ∥ FR-09 is **not** ownership-legal; `scripts/run-gate3-suite.sh` is single-writer. FR-06 ∥ FR-08 is legal. |
+| R-02.b | FR-14 additive QC interface: `support_records` + `source_content_digest`; wire the existing `may_consume_for_pass`; no weakened predicate. |
+| R-02.c | FR-01 owns its caller updates; legacy test modules stay root-reserved; FR-01→02→03 serial on `refinement.py`. |
+| R-02.d | FR-10 is a **trailing** schema-sync FR; its RED is early, its GREEN is late. |
+| R-02.e | Candidate-B harvest is function-level into A's files; `gate3_challenger_b/**` paths forbidden. |
+| R-02.f | Per-FR schema-file ownership; deltas additive **optional** only (A.13 pins `required` exactly); no FR-10 global barrier. |
+| R-02.g | FR-15: re-measure output bytes; no thirteenth schema; verifier subject model does **not** widen. |
+| R-02.h | FR-11 `export_eligible` must not derive from `plan_scope` alone (frozen-rule violation). |
 
 ## 8. Certification
 
