@@ -756,3 +756,29 @@ Implemented from the spec written in GREEN_PACKETS W12, in four parts:
 **OK**; suite 17F+1E → **11F+1E**; all five root gates **PASS**.
 
 **FR closure is now 14/15.** Open: **FR-15 only.**
+
+### 10o. Round-27 — FR-15 adapter half landed (root-executed); 5 cases remain
+
+`src/gate3/render_adapter.py` rewritten. **FR-15 RED went from 11 failures + 1 error to 1 failure +
+4 errors** — the whole `SyntheticAdmissionTests`/`RenderedOutputAttributionTests` surface (R9 + R7) is
+now green, and every closed FR stayed green.
+
+Landed:
+- attribution is measured over the bytes **actually written** (`digest` = sha256 of the written file,
+  `digest_algorithm`, `byte_count`), and provably not the source-bytes hash;
+- `artifact_type == "rendered_output"`, `render_kind == "SYNTHETIC_TEST_HARNESS"`,
+  `adapter_id == "gate3.synthetic-render.v0"`, checked `scope == "SYNTHETIC_FIXTURE"`,
+  `production_eligible is False`, `parents` linking the consumed source;
+- **checked admission** raising `ValueError` for: non-fixture (non-ISO-BMFF) source bytes, an inverted
+  or degenerate placement interval, empty `mapping_artifact_ref`/`producer_attempt_id` provenance refs,
+  an unrecognized placement shape, and a production-scoped placement;
+- `verify_rendered_output(artifact)` re-measures against the bytes on disk and raises `ValueError` on
+  tamper, with the five other candidate names aliased and a `SyntheticRenderAdapter` class exposing both
+  `render` and the integrity verifier (plus a `render_plan` that refuses production scope).
+
+**Remaining 5 FR-15 cases** (all in the chain/adversarial half, none previously attempted):
+`test_c1_full_task36_chain_fixture_to_receipt` (full chain), `test_a1_reverse_resolution_rejects_mapping_contradicting_rendered_output`,
+`test_a3_wrong_stream_attestation_cannot_support_a_technical_pass`,
+`test_r7_production_scoped_plan_is_refused` (needs the exact plan entry point the RED calls), and
+`test_a5_t10_exactness_requires_sample_and_zero_residual` (`'unverified' != 'exact'` — the RED's
+artifact shape needs checking against FR-04's computed status rule).
