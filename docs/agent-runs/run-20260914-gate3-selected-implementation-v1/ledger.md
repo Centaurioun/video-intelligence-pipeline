@@ -202,6 +202,67 @@ the selected branch by exact-blob checkout.
 | R-02.f | Per-FR schema-file ownership; deltas additive **optional** only (A.13 pins `required` exactly); no FR-10 global barrier. |
 | R-02.g | FR-15: re-measure output bytes; no thirteenth schema; verifier subject model does **not** widen. |
 | R-02.h | FR-11 `export_eligible` must not derive from `plan_scope` alone (frozen-rule violation). |
+| R-03 | **Corrects R-02.d.** FR-10 is TWO-PHASE: FRONT restores the twelve frozen Appendix A.1–A.12 bodies verbatim (they already declare `residual`, `tool_and_runtime_identity`, `invocation_provenance.rank/score`), TAIL reconciles producer deltas. Removes the FR-06/FR-10 mutual block. |
+| R-04 | Verification mechanics + §6 cycle breaks. `scripts/verify-gate3.py` is a confirmed false GREEN (exit 0 with 2/3 checks FAIL) — FR-06 fixes the wrapper, Task 16 parses the JSON. `verify-workspace.sh` cannot gate Gate-3 (asserts branch==main, forbids `src/gate3/**`) — Task 16 uses the offline subset plus a root-authored boundary check. Cycles {FR-07,FR-15} and {FR-10,FR-14} broken by phase-splitting FR-07 into A/B and FR-10 into front/tail. FR-05 Stage idempotency identity is a keyword-only parameter. `attestation.py`/`discriminating.py` declared in-scope with mandatory reporting. |
+
+## 7c. Discovery wave disposition (COMPLETE)
+
+All twelve Task-1 discovery lanes delivered **memo-only** changes and are **CLOSED /
+completed-inactive** (they are not reusable for new work). Each was independently verified by the
+root — exact head SHA, changed-path set (`git diff --name-status` = one memo file), and memo
+structure — before `ACCEPTED` and integration as an exact blob.
+
+| Lane | Memo commit | Memo lines | Verdict |
+| --- | --- | --- | --- |
+| L01-temporal-source-authority | `6ca63362` | 389 | FR-01/02/03 live gaps; 8/8 REDs proven failing |
+| L02-mapping-t10-authority | `43a14bd8` | 296 | FR-04 live; 3 proven forgery REDs |
+| L03-ingress-hardening | `b8e8d4c5` | 303 | FR-05 live; real REDs = `invocation_ref` guard + Stage idempotency; M-8 already closed |
+| L04-normative-schemas | `9909ee73` | 442 | FR-10 live; 37 atomic discrepancies; 7/7 positives rejected, 21/21 negatives accepted |
+| L05-verifier-attestation | `f5b80ea9` | 400 | FR-06 live; 2 of 12 acceptance rows closed; 9 RED designs |
+| L06-runmanifest-resource | `b72e78b4` | 362 | FR-08 + FR-09 live; B DIRECT primitives extracted |
+| L07-receipt-claimability | `9b7fbc48` | 375 | FR-07 live; `--candidate-sha UNBOUND --passed 1` claimable |
+| L08-editorial-plan-relations | `62e75642` | 364 | FR-11/12/13 live; 17 failures/19 tests |
+| L09-qc-verifier-coverage | `c873fa4a` | 375 | FR-14 live; 0 of 2 supports verified; `may_consume_for_pass` unwired |
+| L10-render-e2e-chain | `c9dcc0c3` | 411 | FR-15 live; chain ~5/10 stages; 9 REDs, 2 unblocked |
+| L11-candidate-b-extraction | `f8ab1618` | 1116 | 9 non-REJECT contributions extracted verbatim; 3 REJECT boundaries pinned |
+| L12-collision-dag-verifier-mechanics | `0e1d0b77` | 551 | 63 paths (29 contended / 34 free); max 4 concurrent writers; 3 blocking mechanics defects |
+
+Cross-wave corrections the root applied on the strength of later evidence (recorded because they
+changed lane instructions mid-flight):
+
+- L11's "list/dict enum cases are already deterministic" was **narrower** than L03's measurement.
+  L03 proved `invocation_ref` has **no** type guard and raises `TypeError` for 14 non-string
+  container forms. R05 was re-steered: the `invocation_ref` cases are RED, the enum-shaped cases are
+  regression guards.
+- L11's A2 warning (Candidate-B's blanket `edts` refusal would regress
+  `test_container_timing.py::T.test_origin`) was pushed to R02 before it authored its RED.
+
+## 7d. RED lane register
+
+All RED lanes are file-disjoint by construction (ledger decision D1: one new
+`tests/gate3/test_fr<NN>_<slug>.py` module per FR), so all fifteen run concurrently without write
+contention. Base SHA for the whole RED wave: `1ef3d1c81d42cb9a1600b5b77bac6c758be12331`.
+
+| Lane | FR | Branch | RED module | State |
+| --- | --- | --- | --- | --- |
+| R01-fr01-source-authority | FR-01 | `red/R01-fr01-source-authority` | `test_fr01_source_authority.py` | ACTIVE_WRITE |
+| R02-fr02-presentation-ordinal | FR-02 | `red/R02-fr02-presentation-ordinal` | `test_fr02_presentation_ordinal.py` | ACTIVE_WRITE (steered) |
+| R03-fr03-tail-state | FR-03 | `red/R03-fr03-tail-state` | `test_fr03_tail_state.py` | ACTIVE_WRITE |
+| R04-fr04-mapping-authority | FR-04 | `red/R04-fr04-mapping-authority` | `test_fr04_mapping_authority.py` | ACTIVE_WRITE |
+| R05-fr05-ingress-constrained | FR-05 | `red/R05-fr05-ingress-constrained` | `test_fr05_ingress_constrained.py` | ACTIVE_WRITE (steered twice) |
+| R06-fr06-verifier-attestation | FR-06 | `red/R06-fr06-verifier-attestation` | `test_fr06_verifier_attestation.py` | ACTIVE_WRITE |
+| R07-fr07-receipt-claimability | FR-07-A | `red/R07-fr07-receipt-claimability` | `test_fr07_receipt_claimability.py` | ACTIVE_WRITE |
+| R08-fr08-run-manifest | FR-08 | `red/R08-fr08-run-manifest` | `test_fr08_run_manifest.py` | ACTIVE_WRITE |
+| R09-fr09-resource-recovery | FR-09 | `red/R09-fr09-resource-recovery` | `test_fr09_resource_recovery.py` | ACTIVE_WRITE |
+| R10-fr10-schema-conformance | FR-10-front | `red/R10-fr10-schema-conformance` | `test_fr10_appendix_a_conformance.py` | ACTIVE_WRITE |
+| R11-fr11-plan-chain | FR-11 | `red/R11-fr11-plan-chain` | `test_fr11_plan_chain.py` | ACTIVE_WRITE |
+| R12-fr12-match-comparability | FR-12 | `red/R12-fr12-match-comparability` | `test_fr12_match_comparability.py` | ACTIVE_WRITE |
+| R13-fr13-no-overlap | FR-13 | `red/R13-fr13-no-overlap` | `test_fr13_no_overlap_invariant.py` | ACTIVE_WRITE |
+| R14-fr14-qc-coverage | FR-14 | `red/R14-fr14-qc-coverage` | `test_fr14_technical_qc_coverage.py` | ACTIVE_WRITE |
+| R15-fr15-render-attribution | FR-15 | `red/R15-fr15-render-attribution` | `test_fr15_full_chain.py` | ACTIVE_WRITE |
+
+RED is accepted only when the root independently re-runs the module on the integration SHA and
+observes the intended failure reason. A module that already passes is not RED evidence.
 
 ## 8. Certification
 
