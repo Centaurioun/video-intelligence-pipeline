@@ -516,3 +516,19 @@ artifact is the canonical one.
 
 FR closure is now **9/15**: FR-01, FR-02, FR-03, FR-05, FR-08, FR-09, FR-10, FR-11, FR-13.
 Open: FR-04 (W5 active), FR-06 (W8 active), FR-07 (W12), FR-12 (W9), FR-14 (W10), FR-15 (W13).
+
+### 10f. Round-13 lane observation — duplicate root work avoided
+
+W8 was independently applying the same one-line `container_path=` fix to
+`tests/gate3/test_fr06_verifier_attestation.py` that the root had already integrated at selected head
+`55c341e` (ledger §10e). The two edits are semantically identical. W8 was told to revert that file and
+keep it out of its commit, to re-run the RED module and confirm it now shows the **10 failures R06
+originally reported** (the integrity signal), and to read the current production files rather than
+trusting its one-commit-behind base — specifically that `src/gate3/evidence.py` now carries W2's
+byte-binding predicate `may_consume_for_binding` (Mapping-tolerant per R-13) which W8 must preserve.
+
+**Why recorded:** this is a coordination cost of the rolling frontier — the root and a lane converged
+on the same fix because the root closed the R-14 addendum after the lane had launched from an earlier
+SHA. The lesson for the remaining waves is to state in each packet which cross-cutting edits the root
+has ALREADY applied, so lanes do not spend cycles re-deriving them. W5's packet already benefits (its
+base `c721208` predates the R-14 caller fixes, all of which touch modules W5 does not own).
