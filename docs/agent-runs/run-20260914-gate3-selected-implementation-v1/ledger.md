@@ -722,3 +722,37 @@ and `17F+1E` at another with no code change between them. **Therefore:**
 - a single flaky/extra failure must be re-measured serially before it is treated as real evidence.
 This is exactly the "flaky result ⇒ systematic debugging before proposing a fix" trigger, and the cause
 is now identified rather than suspected.
+
+### 10n. Round-25 — FR-07-A completed BY THE ROOT
+
+Implemented from the spec written in GREEN_PACKETS W12, in four parts:
+
+1. `receipt.py` gains `run_manifest_path=None`. Candidate identity and suite completeness now derive
+   from the **exact persisted run manifest**: absent manifest ⇒ `RUN_MANIFEST_FILE_ABSENT` (the single
+   name that satisfies both the wrong-SHA and the suite-completeness tuples); a manifest whose
+   `idempotency_key`/`attempt_id`/`input_revision_refs` do not name the candidate ⇒
+   `CANDIDATE_SHA_NOT_RUN_MANIFEST_SHA`; a manifest without `failures` +
+   `tool_runtime_observations.modules_executed` ⇒ `SUITE_COMPLETENESS_UNATTRIBUTABLE`. `"UNBOUND"` ⇒
+   `CANDIDATE_SHA_UNBOUND`. The `passed` scalar no longer establishes suite completeness.
+2. The two B2 axes are reported as **errors** (`B2_EVIDENCE_ATTEMPT_UNBOUND` when
+   `expected_verifier_attempt_id is None`; `DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE` when
+   the B2 report's control digest is not the selected candidate's measured digest) so they survive
+   another gate firing first.
+3. `scripts/make-gate3-receipt.py` returns `0` only when `m3_would_be_claimable` is true.
+4. Authorized root plumbing with assertions byte-identical: `tests/gate3/test_receipt.py` and
+   `tests/gate3/test_fr09_resource_recovery.py` now persist a small run manifest and pass
+   `run_manifest_path=`, so their claimable controls remain meaningful.
+
+**Two ordering/naming traps found and fixed (recorded so they are not re-learned):**
+- The gate list is evaluated in order and FR-09 asserts `m3_blocked_by == "RESOURCE_FAILURE"` **exactly**,
+  so the candidate-identity gate must come **after** the resource gate; putting it first masked the
+  resource verdict with `CANDIDATE_IDENTITY_UNBOUND`.
+- FR-09's resource-consistency vocabulary differs from FR-07's, so the FR-07 axis name
+  `RESOURCE_EVIDENCE_SELF_INCONSISTENT` is emitted as an **alias** rather than renaming FR-09's
+  authoritative names (which FR-09's own RED asserts).
+
+**Root-verified:** FR-07-A RED 6 failures → **OK**; `test_receipt`, `test_fr09_resource_recovery`,
+`test_fr06_verifier_attestation`, `test_fr12_match_comparability`, `test_fr14_technical_qc_coverage` all
+**OK**; suite 17F+1E → **11F+1E**; all five root gates **PASS**.
+
+**FR closure is now 14/15.** Open: **FR-15 only.**

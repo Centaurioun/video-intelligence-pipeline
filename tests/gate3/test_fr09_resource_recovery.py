@@ -263,7 +263,13 @@ def _honest_chain(scratch) -> dict:
         out_dir=str(work),
     )
     resource = _measured_resource(work, phase="B")
+    # FR-07-A plumbing: candidate identity is bound through a persisted run manifest.
+    (work / "run-manifest.json").write_text(json.dumps({
+        "idempotency_key": "x", "failures": [],
+        "tool_runtime_observations": {"modules_executed": 1},
+    }))
     into_receipt = {
+        "run_manifest_path": str(work / "run-manifest.json"),
         "candidate_sha": "x",
         "suite_command": "suite",
         "passed": 1,

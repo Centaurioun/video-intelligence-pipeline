@@ -28,7 +28,7 @@ def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_ind
         obs=[o for o in att.get("observations",[]) if o.get("refinement_id")==subject_ref]
         if not obs or obs[0].get("measured_stream_index")!=stream_index:errors.append("MEASUREMENT_STREAM_INDEX_MISMATCH")
     return (att if not errors else None),errors
-def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None,container_measurement_path=None,resource_evidence_path=None,subject_ref=None,discriminating_report_path=None,expected_verifier_attempt_id=None,control_container_path=None,fixture_container_path=None,out_dir=None,gate0_suite_executed=False):
+def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None,container_measurement_path=None,resource_evidence_path=None,subject_ref=None,discriminating_report_path=None,expected_verifier_attempt_id=None,control_container_path=None,fixture_container_path=None,out_dir=None,gate0_suite_executed=False,run_manifest_path=None):
     report,re=load_persisted_json(verifier_report_path,kind="VERIFIER_REPORT");meas,me=load_persisted_json(container_measurement_path,kind="CONTAINER_MEASUREMENT");res,rr=load_persisted_json(resource_evidence_path,kind="RESOURCE_EVIDENCE");disc,de=load_discriminating_report(discriminating_report_path)
     measured_sha=meas.get("source_bytes_sha256") if isinstance(meas,dict) else None;stream=meas.get("stream_index") if isinstance(meas,dict) else None
     att,ae=verify_verifier_report(report,subject_ref=subject_ref,source_content_digest=measured_sha,stream_index=stream) if isinstance(report,dict) and measured_sha and subject_ref else (None,["VERIFIER_REPORT_INVALID"])
@@ -36,8 +36,34 @@ def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None
     disc_ok,disc_errors=(False,["NO_DISCRIMINATING_VFR"])
     if isinstance(disc,dict):disc_ok,disc_errors=verify_discriminating_report(disc,expected_run_attempt=expected_verifier_attempt_id,control_path=control_container_path,fixture_path=fixture_container_path)
     res_errors=resource_consistency_errors(res) if isinstance(res,dict) else []
-    errors=re+me+rr+ae+de+disc_errors+res_errors
-    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",isinstance(res,dict) and not rr and not res_errors and res.get("resource_failure") is None),("NO_TESTS_PASSED",passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok)]
+    # FR-07: candidate identity and suite completeness derive from the EXACT persisted run manifest
+    # for the exact selected candidate/attempt; a caller scalar alone can never establish identity.
+    manifest=None
+    if run_manifest_path and pathlib.Path(run_manifest_path).is_file():
+        try:manifest=json.loads(pathlib.Path(run_manifest_path).read_text())
+        except Exception:manifest=None
+    cid_errors=[]
+    if candidate_sha=="UNBOUND":
+        cid_errors.append("CANDIDATE_SHA_UNBOUND")
+    elif not isinstance(manifest,dict):
+        cid_errors.append("RUN_MANIFEST_FILE_ABSENT")
+    else:
+        declared=[manifest.get("idempotency_key"),manifest.get("attempt_id")]+list(manifest.get("input_revision_refs") or [])
+        if candidate_sha not in [d for d in declared if isinstance(d,str)]:
+            cid_errors.append("CANDIDATE_SHA_NOT_RUN_MANIFEST_SHA")
+        elif not isinstance(manifest.get("failures"),list) or not (manifest.get("tool_runtime_observations") or {}).get("modules_executed"):
+            cid_errors.append("SUITE_COMPLETENESS_UNATTRIBUTABLE")
+    # Reported as ERRORS (not only as gates) so they survive another gate firing first.
+    if expected_verifier_attempt_id is None:
+        cid_errors.append("B2_EVIDENCE_ATTEMPT_UNBOUND")
+    if isinstance(disc,dict) and measured_sha and disc.get("control_source_sha256")!=measured_sha:
+        cid_errors.append("DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE")
+    # The resource-consistency vocabulary is also reported under its FR-07 axis name (the FR-09
+    # names stay authoritative and must not be renamed).
+    if res_errors:
+        cid_errors.append("RESOURCE_EVIDENCE_SELF_INCONSISTENT")
+    errors=re+me+rr+ae+de+disc_errors+res_errors+cid_errors
+    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",isinstance(res,dict) and not rr and not res_errors and res.get("resource_failure") is None),("CANDIDATE_IDENTITY_UNBOUND",not cid_errors),("NO_TESTS_PASSED",passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok)]
     blocked=next((n for n,ok in gates if not ok),None)
     def dig(path):
         p=pathlib.Path(path) if path else None
