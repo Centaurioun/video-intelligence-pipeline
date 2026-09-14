@@ -302,3 +302,74 @@ command rc=0 with `m3_would_be_claimable=true`, `m3_blocked_by=null`, `evidence_
 
 **Next:** the §17 falsification-oriented adversarial matrix, structural/deterministic validation, then
 freeze `G3_TAIL_VFR_EVIDENCE_CERTIFICATION_SHA` and the single three-lane certification wave.
+
+---
+
+## FREEZE GATE — all conditions GREEN
+
+### §17 falsification matrix — 21/21 cases fail closed
+
+Independent main-controller matrix (`/tmp/g3v2/matrix.py`), each case an ATTEMPT TO BREAK a claim:
+
+| # | Case | Result |
+| --- | --- | --- |
+| 1 | real measured tail accepted | PASS |
+| 2 | **real digest + fabricated duration == requested end** | FAILS (`TAIL_RECOMPUTED_END_DIFFERS`) |
+| 3 | same PTS / different bytes | FAILS (digest mismatch) |
+| 4 | `stream_index=99` over 1-stream container | FAILS |
+| 5 | fabricated measurement dict | no authoritative path (`TypeError`) |
+| 6 | real container, requested end != measured tail | FAILS |
+| 6.1 | hand-crafted tail subject bypassing `refine()` | `DISAGREE`, 2 mandatory checks FAIL, while `endpoints_are_pts_members=true` |
+| 7 | valid persisted measured report | fully claimable |
+| 8 | no report file | `NO_DISCRIMINATING_VFR` |
+| 9 | caller boolean override | `TypeError` |
+| 10 | wrong control classification | `NO_DISCRIMINATING_VFR` |
+| 11 | wrong fixture classification | `NO_DISCRIMINATING_VFR` |
+| 12 | missing measurement evidence | `NO_DISCRIMINATING_VFR` |
+| 13 | unrelated run/attempt | `NO_DISCRIMINATING_VFR` |
+| 13.1 | recorded digest disagrees with on-disk bytes | `NO_DISCRIMINATING_VFR` |
+| 14 | missing source tree | mandatory failure (not vacuous PASS) |
+| 15 | nested forbidden gate import | detected |
+| 16 | invalid canonical enums | cannot produce ADMITTED A.1-invalid record |
+| 17 | MappingArtifact projection | JSON-serialises AND validates against A.8 |
+| 18 | invalid method/exactness tokens | rejected at the producer |
+| 19 | EditPlanRevision projection | JSON-serialises AND validates against A.6 |
+
+A harness bug in the matrix was found and fixed rather than worked around: cases 8–13 initially read
+`VERIFIER_REPORT_INVALID` because the matrix reused the evidence directory holding the *fabricated*
+subject's report, so an EARLIER gate blocked and the assertions were measuring gate ORDER rather than
+B2. With a fresh honest chain, case 7 asserts full claimability (`m3_would_be_claimable is True`,
+`m3_blocked_by is None`) and every B2 case blocks for the right reason.
+
+### §15 deterministic/structural validation — GREEN
+
+Fences, tables, JSON and Python AST valid; every task's `OK (N tests)` claim equals its real count;
+every declared `**Files:**` deliverable is produced; every `git add` path is declared or produced;
+changed-interface closure clean (`container_measurement: dict | None`,
+`container_measurement=container_measurement`, `discriminating_vfr_passed: bool | None`,
+`discriminating_vfr_passed is True` and `find_forbidden_gate_imports(gate_source_files())` all have
+ZERO live occurrences); the two B1 channels exist only as deliberate negative controls.
+
+The v1 checker raised five flags that were ALL checker defects, not plan defects, and each was
+investigated rather than assumed: Task 38's range ran on into Appendix A.13 (its own module has
+exactly 4 tests); the fixture catalog is deliberately written as pure JSON with no leading comment
+line; Task 37's `Files:` declaration spans two lines and its `.md` is emitted via `write_text`; and
+the two caller-dict negative controls each span two source lines. The corrected checker is
+`/tmp/g3v2/structural2.py`.
+
+### Freeze conditions
+
+| Condition | State |
+| --- | --- |
+| Normal system rehearsal | **GREEN** (38/38, runner rc=0, ceilings green, receipt claimable) |
+| Full adversarial matrix | **GREEN** (21/21 fail closed) |
+| B1 closed by executable evidence | **YES** |
+| B2 closed by executable evidence | **YES** |
+| All 8 material findings closed | **YES** |
+| Structural/deterministic validation | **GREEN** |
+| Canonical contract blob unchanged | `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` |
+| `G3_PLAN_EXECUTION_SHA` | still NOT bound |
+| Gate-3 maturity | `M1_CONTRACTED` |
+
+Frozen as **`G3_TAIL_VFR_EVIDENCE_CERTIFICATION_SHA`** (the commit containing this record). Plan bytes
+are immutable from this point until the certification wave reports.
