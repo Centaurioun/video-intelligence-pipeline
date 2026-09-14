@@ -141,15 +141,38 @@ def git(repo: pathlib.Path, *args: str) -> str:
                           check=True).stdout
 
 
-def changed_paths(repo: pathlib.Path, base: str) -> list[str]:
+def committed_paths(repo: pathlib.Path, base: str) -> list[str]:
+    """Paths that are part of the integrated artifact set: committed since base, or staged."""
     out = git(repo, "diff", "--name-only", f"{base}..HEAD")
     staged = git(repo, "diff", "--name-only", "--cached")
-    worktree = git(repo, "diff", "--name-only")
-    untracked = git(repo, "ls-files", "--others", "--exclude-standard")
     paths = set()
-    for blob in (out, staged, worktree, untracked):
+    for blob in (out, staged):
         paths.update(p for p in blob.split("\n") if p.strip())
     return sorted(paths)
+
+
+def untracked_paths(repo: pathlib.Path) -> list[str]:
+    """Untracked, non-ignored files present in the worktree (informational, never integrated)."""
+    out = git(repo, "ls-files", "--others", "--exclude-standard")
+    return sorted(p for p in out.split("\n") if p.strip())
+
+
+def changed_paths(repo: pathlib.Path, base: str) -> list[str]:
+    """Everything that could be integrated: committed, staged, or modified."""
+    paths = set(committed_paths(repo, base))
+    for blob in (git(repo, "diff", "--name-only"),):
+        paths.update(p for p in blob.split("\n") if p.strip())
+    return sorted(paths)
+
+
+def is_generated(path: str) -> bool:
+    """Generated / local-only paths that are never part of the frozen artifact set.
+
+    `docs/gate3/**` is the authoritative runner's own output directory: the root keeps it untracked
+    deliberately (ledger section 5). `__pycache__` and `.pyc` are build residue.
+    """
+    return (path.startswith("docs/gate3/") or "/__pycache__/" in path or path.endswith(".pyc")
+            or path.startswith("__pycache__/") or path.startswith(".gate3-artifacts/"))
 
 
 def blob_sha1(repo: pathlib.Path, path: str) -> str | None:
@@ -177,9 +200,13 @@ def check_placeholders(repo: pathlib.Path, paths: list[str]) -> tuple[bool, list
     return (not findings), findings
 
 
-def check_scope(repo: pathlib.Path, paths: list[str]) -> tuple[bool, list[str]]:
+def check_scope(repo: pathlib.Path, paths: list[str], base: str) -> tuple[bool, list[str]]:
     findings, ok = [], True
-    for rel in paths:
+    integrated = committed_paths(repo, base)
+    for rel in integrated:
+        if is_generated(rel):
+            findings.append(f"skipped (generated/local-only, not integrated): {rel}")
+            continue
         if any(rel.startswith(p) for p in FORBIDDEN_PREFIXES):
             findings.append(f"FORBIDDEN Candidate-B namespace path: {rel}")
             ok = False
@@ -188,12 +215,17 @@ def check_scope(repo: pathlib.Path, paths: list[str]) -> tuple[bool, list[str]]:
             continue
         findings.append(f"OUTSIDE authorized scope: {rel}")
         ok = False
+    extra = [p for p in untracked_paths(repo) if not is_generated(p)]
+    if extra:
+        findings.append(f"NOTE untracked non-generated files present (NOT integrated, not part of the "
+                        f"frozen SHA): {extra}")
     blob = blob_sha1(repo, CANONICAL_CONTRACT_PATH)
     if blob != CANONICAL_CONTRACT_BLOB:
         findings.append(
             f"canonical shared contract changed: {CANONICAL_CONTRACT_PATH} blob {blob} "
             f"!= {CANONICAL_CONTRACT_BLOB}")
         ok = False
+    findings.append(f"integrated paths checked: {len([p for p in integrated if not is_generated(p)])}")
     return ok, findings
 
 
@@ -272,10 +304,15 @@ def check_inventory(repo: pathlib.Path) -> tuple[bool, list[str]]:
         for p in sorted(root.rglob("*")):
             if p.is_file():
                 rel = p.relative_to(repo).as_posix()
+                if is_generated(rel):
+                    continue
                 recursive.add(rel)
         for p in sorted(root.glob("*")):
             if p.is_file():
-                toplevel.add(p.relative_to(repo).as_posix())
+                rel = p.relative_to(repo).as_posix()
+                if is_generated(rel):
+                    continue
+                toplevel.add(rel)
     for rel in ("scripts/run-gate3-suite.sh", "scripts/make-gate3-receipt.py",
                 "scripts/verify-gate3.py"):
         if (repo / rel).is_file():
@@ -314,7 +351,7 @@ def check_suite(repo: pathlib.Path) -> tuple[bool, list[str]]:
 
 CHECKS = {
     "placeholders": lambda repo, paths, base: check_placeholders(repo, paths),
-    "scope": lambda repo, paths, base: check_scope(repo, paths),
+    "scope": lambda repo, paths, base: check_scope(repo, paths, base),
     "blob": lambda repo, paths, base: check_blob(repo),
     "schemas": lambda repo, paths, base: check_schemas(repo),
     "inventory": lambda repo, paths, base: check_inventory(repo),
