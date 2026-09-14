@@ -3,42 +3,41 @@
 **Planning branch:** `planning/gate3-sandbox-cross-audit-v1`  
 **Common authority base:** `50fa58344c77188cb240b77e49a7c974c6a5b2cc`  
 **Authoritative Gate-3 maturity:** `M1_CONTRACTED`  
-**Current experiment state:** `SEALED_BASELINE_COMPLETE_CROSS_AUDIT_READY`  
+**Current experiment state:** `CROSS_AUDIT_COMPLETE_RECONCILIATION_READY`  
 **Latest coordinator verification:** independently checked against GitHub branch/commit state on 2026-09-14
 
-## Active/frozen branches
+## Frozen candidates
 
-| Role | Branch | Verified current/frozen SHA | State |
-|---|---|---|---|
-| Planning / coordination | `planning/gate3-sandbox-cross-audit-v1` | active durable control plane | ACTIVE |
-| Builder A | `experiment/gate3-builder-a-reuse-v1` | implementation `b8af3378da7c9b84a07573f5c71ca03ae86f1087`; freeze `762d84fbf856d847993846a62ff7901433739f62` | FROZEN |
-| Challenger B | `experiment/gate3-challenger-b-v1` | implementation `5a983d1487a879751b594fb59d53a317614d8092`; freeze `6d954fd311031939acd3047fb7a456a26bc0cd88` | FROZEN |
-| Master Auditor | `audit/gate3-master-auditor-v1` | `a564fca78f2d6084fcddc467c3a40e6b2e2a9573` | BASELINE_TRIPLE_FROZEN |
-| Cold Code Auditor | `audit/gate3-cold-code-auditor-v1` | `133c47fb14281c5c5e7ab045ddc69a4bff8ae621` | BASELINE_TRIPLE_FROZEN |
-| Historical early sandbox | `experiment/gate3-chatgpt-sandbox-v1` | `5624e1b67cddfbcc86198f15c9e86ef9dae0b4f8` | FROZEN_HISTORY |
+| Role | Branch | Implementation SHA | Freeze SHA | State |
+|---|---|---|---|---|
+| Builder A | `experiment/gate3-builder-a-reuse-v1` | `b8af3378da7c9b84a07573f5c71ca03ae86f1087` | `762d84fbf856d847993846a62ff7901433739f62` | FROZEN |
+| Challenger B | `experiment/gate3-challenger-b-v1` | `5a983d1487a879751b594fb59d53a317614d8092` | `6d954fd311031939acd3047fb7a456a26bc0cd88` | FROZEN |
 
-## Sealed baseline evidence
+## Master Auditor frozen evidence
 
-### Master Auditor
+- A-only: `f71805b4d4f4543ce544c360cc66a72aae5ac806`
+- B-only: `465f933a5c5ac0325a05a636f7905f13713a6591`
+- A-vs-B: `a564fca78f2d6084fcddc467c3a40e6b2e2a9573`
+- Review of Cold baseline: `10699bb5a9c002a1953f34205581f00a242daa70`
 
-- A-only audit: `f71805b4d4f4543ce544c360cc66a72aae5ac806`
-- B-only audit: `465f933a5c5ac0325a05a636f7905f13713a6591`
-- A-vs-B comparison: `a564fca78f2d6084fcddc467c3a40e6b2e2a9573`
+Master branch: `audit/gate3-master-auditor-v1`
 
-### Cold Code Auditor
+## Cold Auditor frozen evidence
 
-- A-only audit: `e4f99515e81b145e94ef56ca41f59714279737ed`
-- B-only audit: `84fbf79ac8caacf1b7591635a5dbe7170a5c1058`
-- A-vs-B comparison: `133c47fb14281c5c5e7ab045ddc69a4bff8ae621`
+- A-only: `e4f99515e81b145e94ef56ca41f59714279737ed`
+- B-only: `84fbf79ac8caacf1b7591635a5dbe7170a5c1058`
+- A-vs-B: `133c47fb14281c5c5e7ab045ddc69a4bff8ae621`
+- Review of Master baseline: `9eaaef24f0809499c1e9dafd4de57bb4eb6202e4`
 
-The Cold comparison commit was independently verified as exactly one commit after the Cold B-only audit with only `docs/experiments/gate3-cross-audit/COLD_A_VS_B.md` added.
+Cold branch: `audit/gate3-cold-code-auditor-v1`
+
+The Cold cross-review was independently verified as exactly one commit after `133c47fb14281c5c5e7ab045ddc69a4bff8ae621`, adding only `docs/experiments/gate3-cross-audit/COLD_REVIEW_OF_MASTER_AUDIT.md`.
+
+The Master cross-review was independently verified as exactly one commit after `a564fca78f2d6084fcddc467c3a40e6b2e2a9573`, adding only `docs/experiments/gate3-cross-audit/MASTER_REVIEW_OF_COLD_AUDIT.md`.
 
 ## Stage checklist
 
-- [x] Brainstorm architecture approved by owner
-- [x] Current Gate-3 controller authority independently verified
-- [x] Planning branch and isolated role branches created
-- [x] Role contracts and orchestration plan committed
+- [x] Orchestration architecture approved and committed
 - [x] Candidate A frozen
 - [x] Candidate B frozen
 - [x] Master A-only audit frozen
@@ -47,39 +46,42 @@ The Cold comparison commit was independently verified as exactly one commit afte
 - [x] Cold A-only audit frozen
 - [x] Cold B-only audit frozen
 - [x] Cold A-vs-B comparison frozen
-- [ ] Master review of Cold audit frozen
-- [ ] Cold review of Master audit frozen
-- [ ] Reciprocal cross-audit complete
+- [x] Master review of Cold audit frozen
+- [x] Cold review of Master audit frozen
+- [x] Reciprocal cross-audit complete
 - [ ] Final reconciliation frozen
-- [ ] Owner checkpoint selects candidate/hybrid path
+- [ ] Owner checkpoint selects exact candidate/hybrid construction
+- [ ] Selected/hybrid implementation branch created from authorized exact base
 - [ ] Selected/hybrid candidate frozen
+- [ ] DeepSeek Mac-local validation branch created from exact selected SHA
 - [ ] DeepSeek Mac-local validation complete
 - [ ] Bounded repair complete or experiment stopped `NEEDS_WORK`
 - [ ] Integration decision recorded
 
-## Current next actions
+## Current next action
 
-1. Open the one-generation reciprocal cross-audit phase.
-2. Master reads the Cold baseline triple for the first time and writes only `MASTER_REVIEW_OF_COLD_AUDIT.md` on its owned branch.
-3. Cold reads the Master baseline triple for the first time and writes only `COLD_REVIEW_OF_MASTER_AUDIT.md` on its owned branch.
-4. Cross-reviews identify agreements, disagreements, missed findings, unsupported claims, severity differences, and evidence needed to resolve disputes.
-5. No reply-to-reply recursion is allowed by default.
-6. After both cross-review commits are independently verified, Master performs final evidence-based reconciliation in a separate turn.
-7. No selected/hybrid implementation branch is created until final reconciliation and owner checkpoint.
+The only authorized next audit action is final evidence-based reconciliation by the Master Auditor:
+
+`docs/experiments/gate3-cross-audit/FINAL_RECONCILIATION.md`
+
+Final reconciliation must consume the six frozen baseline reports plus both frozen cross-reviews, resolve findings by authority and evidence rather than voting, identify the exact Candidate-A base and bounded Candidate-B/fresh repair packet, and minimize the later target-Mac runtime matrix.
+
+No second auditor-to-auditor reply generation is authorized.
+
+No selected/hybrid branch is created before the final reconciliation is frozen and the owner explicitly approves the selected construction.
 
 ## Stop conditions
 
 Stop and return to the owner if any role attempts to:
 
-- write another role's branch;
-- write Gate-3 controller or canonical main;
-- modify frozen candidate code;
-- widen authorization to protected media/provider/model/production work;
-- claim Gate maturity promotion;
-- require destructive Git operations;
-- start recursive auditor-to-auditor replies beyond the single authorized cross-review generation;
-- begin DeepSeek/runtime execution before reconciliation selects an exact candidate/hybrid target.
+- modify frozen Candidate A or B;
+- reopen reciprocal cross-audit recursion;
+- create the selected/hybrid branch before reconciliation + owner approval;
+- begin DeepSeek/runtime execution before an exact selected target exists;
+- write Gate-3 controller or canonical `main`;
+- widen authorization to protected/archive media, provider/model work, production editing/render/export, or Gate promotion;
+- use destructive Git operations.
 
 ## Evidence rule
 
-No completion checkbox is based on agent narrative alone. Exact branch/SHA/file state must be independently verified. Runtime GREEN requires fresh execution evidence tied to exact selected bytes/environment. Current target-Mac/Python 3.14.7/FFmpeg 9.0.1 evidence remains `NOT_OBSERVED` / `RUNTIME_REVALIDATION_REQUIRED`.
+Runtime GREEN requires fresh execution evidence tied to the exact selected bytes and authorized environment. Target macOS / Python 3.14.7 / FFmpeg 9.0.1 evidence remains `NOT_OBSERVED` / `RUNTIME_REVALIDATION_REQUIRED` until the later selected-candidate validation phase.
