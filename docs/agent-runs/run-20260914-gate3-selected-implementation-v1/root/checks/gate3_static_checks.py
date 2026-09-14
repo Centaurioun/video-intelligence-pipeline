@@ -103,6 +103,64 @@ EXPECTED_REQUIRED = {
         "output_artifact_digests", "failures"},
 }
 
+# Property-name sets declared by the frozen Appendix A.1-A.12 bodies (implementation plan lines
+# 7761-8128). `check_properties` compares these against each schema's `properties` keys, which is the
+# fine completeness gate for FR-10's restoration.
+EXPECTED_PROPERTIES = {
+    "ingress_candidate": {"assertion_id", "source_revision_id", "interval_id", "stream_index",
+        "time_domain", "time_base_or_rate", "mapping_artifact_ref", "origin_description",
+        "evidence_assertion_refs", "producer_attempt_id", "start", "end", "endpoint_semantics",
+        "evidence_class", "producer_kind", "invocation_ref", "config_digest", "precision",
+        "uncertainty", "input_coverage", "provider_status", "assertion_status",
+        "refinement_eligibility", "observation_group_key", "binding_eligible", "original_claim",
+        "invocation_provenance", "asserts_policy_authorization"},
+    "prerevision": {"record_id", "occurrence_ref", "revision_resolution", "interval",
+        "source_revision_id", "supersedes", "superseded_by"},
+    "refinement": {"refinement_id", "attempt_id", "source_revision_id", "source_content_digest",
+        "stream_index", "evidence_class", "time_domain", "precision", "start_ticks", "end_ticks",
+        "endpoint_semantics", "end_is_stream_tail", "time_base", "method", "frame_ordinal_basis",
+        "produced_by_gate3_refinement_attempt", "method_kind", "replay_availability", "uncertainty",
+        "validation_results", "supersedes", "superseded_by"},
+    "editorial_decision": {"decision_id", "principal_kind", "principal_ref", "decided_on_refinement",
+        "decided_on_revision", "decision_class", "rationale", "options_considered",
+        "presentation_manifest_ref", "accepted_sub_interval_ref", "requested_modification",
+        "fixture_scope", "decision_wall_clock_utc", "supersedes", "superseded_by"},
+    "presentation_manifest": {"manifest_id", "shown", "order", "visible_scores", "ordering_policy",
+        "tie_break_policy", "scores_authority", "derived_evidence_class"},
+    "edit_plan_revision": {"plan_id", "plan_revision", "digest", "plan_scope",
+        "real_authority_eligible", "export_eligible", "placements", "pinned_refinements",
+        "pinned_decisions", "source_revision_ids", "supersedes", "derived_from_refs",
+        "producer_attempt_ref", "policy_decision_ref"},
+    "timeline_placement": {"placement_id", "plan_id", "plan_revision", "source_interval_ref",
+        "editorial_decision_ref", "track", "order_index", "timeline_start_ticks",
+        "timeline_end_ticks", "mapping_artifact_ref", "timeline_domain", "playback_speed",
+        "transition", "endpoint_semantics"},
+    "mapping_artifact": {"mapping_id", "artifact_type", "digest", "digest_algorithm", "parents",
+        "producer_attempt_id", "retention", "availability", "hop", "method", "mapping_form",
+        "params", "validated_sample", "residual", "exactness", "reconstruction",
+        "parent_artifact_digest", "from_domain", "to_domain"},
+    "qc_report": {"report_id", "artifact_id", "qc_scope", "edit_qc_status", "checks",
+        "supporting_evidence_refs", "verifier_attestation_ref", "render_artifact_ref"},
+    "verifier_attestation": {"attestation_id", "subject_assertion_refs", "verifier_entry_point_id",
+        "verifier_attempt_id", "producing_entry_point_ids", "named_inputs", "named_input_digest",
+        "method", "configuration_digest", "observations", "observed_result", "agreement",
+        "independent_of_producer", "residual", "tool_and_runtime_identity", "expected_total_tests",
+        "NOT_OBSERVED"},
+    "fixture_attestation": {"fixture_id", "fixture_scope", "principal_kind", "production_eligible",
+        "real_authority_eligible", "generated_from_recipe_ref", "recipe_digest", "oracle_refs",
+        "NOT_OBSERVED"},
+    "run_manifest": {"run_id", "attempt_id", "idempotency_key", "input_revision_refs",
+        "policy_decision_refs", "profile_config_digests", "tool_runtime_observations",
+        "output_artifact_digests", "failures", "resource_evidence_ref",
+        "declared_determinism_scope", "NOT_OBSERVED"},
+}
+
+# Additive-optional properties a root ruling explicitly sanctioned (R-07.b / R-03.3). Anything outside
+# Appendix A plus this map is an unsanctioned widening and fails the check.
+SANCTIONED_ADDITIVE = {
+    "refinement": {"extent_state", "last_frame_extent", "tail_measurement_ref"},
+}
+
 CANONICAL_VOCABULARIES = {
     "time_domain": {"semantic_seconds", "technical_window", "matched_offset", "source_pts",
                     "source_frame", "proxy_time", "timeline_time", "rendered_output"},
@@ -402,11 +460,50 @@ def check_verifier(repo: pathlib.Path) -> tuple[bool, list[str]]:
     return ok, findings
 
 
+def check_properties(repo: pathlib.Path) -> tuple[bool, list[str]]:
+    """Independent gate for FR-10's restoration completeness (the fine gate).
+
+    `check_schemas` above is deliberately coarse: it verifies `required` sets, `additionalProperties`,
+    titles, tokens and canonical vocabularies — and it PASSES on the un-restored base. Lane R10 measured
+    25 authority-invalid payloads that the base still falsely accepts, precisely because the nested
+    `properties` are missing. A coarse PASS on that state would be a misleading gate, so this check
+    compares each schema's DECLARED property names against the frozen Appendix A bodies.
+    """
+    findings: list[str] = []
+    ok = True
+    base = repo / "schemas" / "gate3"
+    for name, expected in EXPECTED_PROPERTIES.items():
+        p = base / f"{name}.json"
+        if not p.is_file():
+            findings.append(f"{name}: SCHEMA FILE MISSING")
+            ok = False
+            continue
+        declared = set(json.loads(p.read_text()).get("properties", {}))
+        sanctioned = SANCTIONED_ADDITIVE.get(name, set())
+        missing = expected - declared
+        # An additive-optional delta is legal only where a root ruling sanctioned it (R-07.b/R-03.3).
+        extra = declared - expected - sanctioned
+        if missing:
+            findings.append(f"{name}: MISSING {len(missing)} Appendix-A properties: {sorted(missing)}")
+            ok = False
+        if extra:
+            findings.append(f"{name}: UNEXPECTED extra properties (no sanctioning ruling): "
+                            f"{sorted(extra)}")
+            ok = False
+    if ok:
+        findings.append(f"all {len(EXPECTED_PROPERTIES)} schemas declare exactly the Appendix-A "
+                        f"property sets (plus sanctioned additive deltas)")
+    else:
+        findings.append("FR-10 restoration is INCOMPLETE — the coarse `schemas` check cannot see this")
+    return ok, findings
+
+
 CHECKS = {
     "placeholders": lambda repo, paths, base: check_placeholders(repo, paths),
     "scope": lambda repo, paths, base: check_scope(repo, paths, base),
     "blob": lambda repo, paths, base: check_blob(repo),
     "schemas": lambda repo, paths, base: check_schemas(repo),
+    "properties": lambda repo, paths, base: check_properties(repo),
     "inventory": lambda repo, paths, base: check_inventory(repo),
     "suite": lambda repo, paths, base: check_suite(repo),
     "verify": lambda repo, paths, base: check_verifier(repo),
