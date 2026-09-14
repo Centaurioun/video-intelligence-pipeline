@@ -1,4 +1,4 @@
-# Gate-0 Stage-B C² **v3** Implementation Plan — Revision 7
+# Gate-0 Stage-B C² **v3** Implementation Plan — Revision 8
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -23,9 +23,10 @@
 | 4 | `ea4b660b5ff2d5adbfd5937d4c856393bfe1227f` | `NEEDS_SURGICAL_CORRECTION` | Consolidated, but implementation-level inconsistencies remained in the task bodies |
 | 5 | `9d7a3aaa4a986e03d0d6e382dfbb03c3af83b478` | `NEEDS_FINAL_TECHNICAL_CORRECTION` | Lifecycle/census implementation defects remained in the canonical bodies |
 | 6 | `b3d1cfa59e2db46edb5abe6946da102a797f9ece` | `NEEDS_FINAL_ABI_CORRECTION` | Darwin libproc ctypes ABI not wired consistently |
-| 7 | *(this revision)* | awaiting owner approval | R7-1…R7-8 applied inside the canonical bodies; architecture and specification unchanged |
+| 7 | `f2e021aede427586d63c28b750f509a701c6fc30` | `NEEDS_EXECUTION_READINESS_CORRECTION` | Execution-readiness defects in the test/pseudocode surface |
+| 8 | *(this revision)* | awaiting owner approval | R8-1…R8-7 applied; architecture and specification unchanged |
 
-Revisions 1–6 are preserved in Git history. **This file is the single canonical plan and contains exactly one authoritative body per task.**
+Revisions 1–7 are preserved in Git history. **This file is the single canonical plan and contains exactly one authoritative body per task.**
 
 ---
 
@@ -95,9 +96,9 @@ test "$ID" = "org.centaurioun.video-intelligence-pipeline.gate0.stageb" || { ech
 | S11 | `scripts/stage-b-signed-controller.py` | v3 assembly, Mode-A plumbing, capture, run-evidence writer, repeatability. | Modify |
 | S12 | `scripts/target-safety-validate.py` | v3-bound artifacts. | Modify |
 | S13 | `RunnerConfig.swift` | `executionMode` + mode-sensitive `validate` + `invalidExecutionMode`. | Modify |
-| S14 | `Lifecycle.swift` | Census fields + libproc census implementation. | Modify |
+| S14 | `Lifecycle.swift` | Lifecycle/census **fields**; worker-census **ingestion** support and post-cleanup liveness derivation. **No production libproc traversal** (the Python worker is the sole pre-cleanup census producer). | Modify |
 | S15 | `RunnerAttestation.swift` | Carry census + worker-PID binding. | Modify |
-| S16 | `ChildLauncher.swift` | Census capture around cleanup; safe-path (`currentDirectoryURL`, `PYTHONSAFEPATH`). | Modify |
+| S16 | `ChildLauncher.swift` | Launches the worker; **binds/ingests** the worker census; performs **post-cleanup liveness** against the exact `OBSERVED` PID set; applies safe-path rules (`currentDirectoryURL`, `PYTHONSAFEPATH`). No Swift production pre-cleanup census traversal. | Modify |
 | S17 | `RunnerConfigTests.swift` | Real-API tests incl. mode-sensitive prerequisites. | Modify |
 | S18 | `LifecycleTests.swift` | Census tests (synthetic/mocked process trees only). | Modify |
 | S19 | `schemas/gate0/stage-b-app-sandbox-receipt.v3.schema.json` | Declarative v3 schema. v2 schema untouched. | Create |
@@ -111,8 +112,8 @@ test "$ID" = "org.centaurioun.video-intelligence-pipeline.gate0.stageb" || { ech
 ## Dependency Graph
 
 ```
-1 (vocab/schema/make_v3_receipt) → 2 (validator) → 5 (worker v3) → 7 8 9 10 11 12 13 14 (predicates, ONE writer, ordered)
-3 (Swift Mode A + census producer) ─┘                                      │
+1 (vocab/schema/make_v3_receipt) → 2 (validator) → 5 (worker v3 + sole pre-cleanup census producer) → 7 8 9 10 11 12 13 14 (predicates, ONE writer, ordered)
+3 (Swift Mode A + census ingest/post-cleanup lifecycle) ─┘                                      │
 4 (source identity) ────────────────┘                    15 (verdict) → 16 (assembler/TS/run-evidence) → 17 (repeatability)
 6 (dispatcher) ─────────────────────┘                                      │
                                                           18 (falsifier sensitivity) → 19 (legacy freeze) → 20 (pre-live → STOP)
@@ -437,7 +438,7 @@ def validate_stage_b_v3_receipt(r):
 
 ---
 
-### Task 3: Mode A, mode-sensitive Swift validation, and the lifecycle census producer
+### Task 3: Mode A, mode-sensitive Swift validation, and census ingest / post-cleanup lifecycle
 
 **Files:** Modify S13, S14, S15, S16; test S17, S18.
 
@@ -551,7 +552,7 @@ func testLifecycleBindsTheDirectChildNotTheProbeChild() throws {
 ```
 
 - [ ] **Step 2: RED** — `swift test --package-path macos/stage_b --filter RunnerConfigTests` and `--filter LifecycleTests`
-Expected: FAIL to compile — `executionMode`, `.invalidExecutionMode`, `censusMethod`, `orphanedChildPIDs`, `probeChildPID`, `syntheticLifecycleRecord` do not exist.
+Expected: FAIL to compile — naming only interfaces that genuinely do not exist before implementation: `executionMode`, `RunnerConfigError.invalidExecutionMode`, `WorkerCensusIngest`, the new `ChildLifecycleRecord` fields (`orphanedChildPIDs`, `censusMethod`, `probeChildPID`, `workerCensusDigest`), `postCleanupOrphans`, and `directChildPID` support. `syntheticLifecycleRecord(...)` is defined **in this test file**, so it is NOT part of the RED reason.
 
 - [ ] **Step 3: Implementation.**
 
@@ -643,7 +644,7 @@ def test_stage_a_only_keys_are_disjoint_from_common_keys():
 Run: `PYTHONPATH=src <venv>/bin/python -m pytest tests/gate0/unit/test_stage_b_v3_execution_mode_contract.py -q` → PASS (3 passed).
 
 - [ ] **Step 6: No pre-live signed run.** Do **not** build, sign, or execute the app against the Stage-B probe path in this task. Real App-Sandbox census feasibility stays `NOT_OBSERVED` and is explicitly recorded as such by Task 20.
-- [ ] **Step 7: Commit** — `git commit -m "feat(stage-b): add Mode-A execution_mode, mode-sensitive validation and the census producer"`
+- [ ] **Step 7: Commit** — `git commit -m "feat(stage-b): add Mode-A execution_mode, mode-sensitive validation and worker-census ingestion"`
 
 ---
 
@@ -1032,9 +1033,9 @@ def _collect_descendants(proc_listchildpids, pid, *, _seen=None, _depth=0):
         buf = (ctypes.c_int32 * capacity)()
         ctypes.set_errno(0)
         result = proc_listchildpids(
-            ctypes.c_int32(pid),
+            int(pid),                             # R8-1: plain int; argtypes converts
             buf,                                  # the array IS the pointer argument
-            ctypes.c_int(ctypes.sizeof(buf)),     # R7-1/R7-3: BYTE size, never `capacity`
+            ctypes.sizeof(buf),                   # R7-1/R7-3/R8-1: BYTE size, plain int
         )
         if result < 0:
             return None, f"PROC_LISTCHILDPIDS_ERRNO:{ctypes.get_errno()}:pid={pid}"
@@ -1078,75 +1079,106 @@ def _bind_proc_listchildpids():
 
 ```python
 # The fake implements the REAL three-argument ABI and proves BOTH halves:
-# byte-count INPUT and PID-count OUTPUT (R7-4).
+# byte-count INPUT and PID-count OUTPUT (R7-4).  It is PID-keyed and callback
+# driven so it stays correct under recursive descent (R8-2/R8-3).
 class FakeProcListchildpids:
-    def __init__(self, answers):
-        self.answers = list(answers)        # each: (count, pids, errno_or_None)
-        self.calls = []                     # (ppid, buffersize_bytes)
+    """Deterministic, recursion-safe stand-in for the bound libproc function."""
+
+    def __init__(self, *, children_by_pid=None, default_callback=None,
+                 fail_pids=None, full_pids=None, full_count_floor=64):
+        self.children_by_pid = dict(children_by_pid or {})
+        self.default_callback = default_callback or (lambda pid, cap: [])
+        self.fail_pids = dict(fail_pids or {})       # pid -> errno
+        self.full_pids = set(full_pids or ())        # pids that always fill the buffer
+        self.full_count_floor = full_count_floor
+        self.calls = []                              # (pid, buffersize_bytes)
 
     def __call__(self, ppid, buffer, buffersize_bytes):
-        self.calls.append((int(ppid), int(buffersize_bytes)))
-        # Assert the caller passed BYTES, not a capacity count.
-        assert int(buffersize_bytes) >= 64 * ctypes.sizeof(ctypes.c_int32)
-        assert int(buffersize_bytes) % ctypes.sizeof(ctypes.c_int32) == 0
-        count, pids, err = self.answers.pop(0)
-        if err is not None:
-            ctypes.set_errno(err)
+        # R8-1: the production caller passes plain Python ints.
+        assert isinstance(ppid, int), type(ppid)
+        assert isinstance(buffersize_bytes, int), type(buffersize_bytes)
+        self.calls.append((ppid, buffersize_bytes))
+        item_size = ctypes.sizeof(ctypes.c_int32)
+        assert buffersize_bytes % item_size == 0
+        capacity = buffersize_bytes // item_size
+
+        if ppid in self.fail_pids:
+            ctypes.set_errno(self.fail_pids[ppid])
             return -1
-        for i, value in enumerate(pids):
-            buffer[i] = value
-        return count                        # PID COUNT, never bytes
+
+        if ppid in self.full_pids:
+            count = max(self.full_count_floor, capacity)
+        else:
+            children = self.children_by_pid.get(ppid)
+            if children is None:
+                children = self.default_callback(ppid, capacity)
+            count = len(children)
+
+        assert count <= capacity, "fake would overflow the supplied buffer"
+        if ppid not in self.full_pids:
+            for i, value in enumerate(children[:count]):
+                buffer[i] = value
+        return count                                 # PID COUNT, never bytes
 
 
-def test_census_passes_a_byte_count_buffer_size(tmp_path):
-    fake = FakeProcListchildpids([(0, [], None)])
+def test_census_passes_a_byte_count_buffer_size():
+    fake = FakeProcListchildpids()
     _observe_final_descendants(4242, proc_listchildpids=fake)
     ppid, buffersize_bytes = fake.calls[0]
     assert ppid == 4242
     assert buffersize_bytes == 64 * ctypes.sizeof(ctypes.c_int32) == 256
 
 
-@pytest.mark.parametrize("answer,expected_pids", [
-    ((0, [], None), []),
-    ((1, [111], None), [111]),
-    ((3, [111, 222, 333], None), [111, 222, 333]),
+@pytest.mark.parametrize("children,expected_pids", [
+    ([], []),
+    ([111], [111]),
+    ([111, 222, 333], [111, 222, 333]),
 ])
-def test_census_uses_the_pid_count_directly(answer, expected_pids):
-    fake = FakeProcListchildpids([answer])
+def test_census_uses_the_pid_count_directly(children, expected_pids):
+    fake = FakeProcListchildpids(children_by_pid={4242: children})
     obj = _observe_final_descendants(4242, proc_listchildpids=fake)
     assert obj["observation_state"] == "OBSERVED"
     assert obj["descendant_pids"] == expected_pids
-    if answer[0] == 3:                      # R7-4 F: never divided down to zero
+    if len(children) == 3:                      # R7-4 F: never divided down to zero
         assert len(obj["descendant_pids"]) == 3
 
 
 def test_census_error_primitive_on_negative_result():
-    fake = FakeProcListchildpids([(-1, [], errno.EPERM)])
+    fake = FakeProcListchildpids(fail_pids={4242: errno.EPERM})
     obj = _observe_final_descendants(4242, proc_listchildpids=fake)
     assert obj["observation_state"] == "NOT_OBSERVED"
     assert obj["descendant_pids"] is None
     assert "PROC_LISTCHILDPIDS_ERRNO" in obj["error_primitive"]
 
 
-def test_census_full_buffer_retries_with_a_larger_byte_size():
-    fake = FakeProcListchildpids([(64, list(range(1, 65)), None), (64, list(range(1, 65)), None),
-                                  (0, [], None)])
-    _observe_final_descendants(4242, proc_listchildpids=fake)
-    sizes = [size for _ppid, size in fake.calls]
-    assert sizes[0] == 256 and sizes[1] == 512 and sizes[2] == 512
+def test_full_buffer_grows_the_root_call_and_only_root_sizes_are_asserted():
+    # Root 4242 always fills the buffer; every child is a leaf returning zero.
+    children = list(range(1, 65))
+    fake = FakeProcListchildpids(children_by_pid={4242: children},
+                                 default_callback=lambda pid, cap: [],
+                                 full_pids={4242})
+    obj = _observe_final_descendants(4242, proc_listchildpids=fake)
+    root_sizes = [size for pid, size in fake.calls if pid == 4242]
+    assert root_sizes == [256, 512]
+    assert obj["observation_state"] == "OBSERVED"
+    assert obj["descendant_pids"] == sorted(children)
+    child_sizes = [size for pid, size in fake.calls if pid != 4242]
+    assert child_sizes and all(size == 256 for size in child_sizes)
 
 
 def test_census_count_exceeding_capacity_fails_closed():
-    fake = FakeProcListchildpids([(9999, [], None)])
-    obj = _observe_final_descendants(4242, proc_listchildpids=fake)
+    class OvercountingFake(FakeProcListchildpids):
+        def __call__(self, ppid, buffer, buffersize_bytes):
+            self.calls.append((ppid, buffersize_bytes))
+            return 9999                          # count > capacity
+
+    obj = _observe_final_descendants(4242, proc_listchildpids=OvercountingFake())
     assert obj["observation_state"] == "NOT_OBSERVED"
     assert "PROC_LISTCHILDPIDS_COUNT_EXCEEDS_BUFFER" in obj["error_primitive"]
 
 
 def test_census_bounded_repeated_full_result_is_truncated():
-    full = (64, list(range(1, 65)), None)
-    fake = FakeProcListchildpids([full] * 64)
-    fake.answers = [full] * 32
+    fake = FakeProcListchildpids(full_pids={4242})
     obj = _observe_final_descendants(4242, proc_listchildpids=fake)
     assert obj["observation_state"] == "NOT_OBSERVED"
     assert "PROC_LISTCHILDPIDS_TRUNCATED" in obj["error_primitive"]
@@ -1154,12 +1186,20 @@ def test_census_bounded_repeated_full_result_is_truncated():
 
 
 def test_recursive_child_failure_propagates():
-    # root returns one child; the child's own observation then errors.
-    fake = FakeProcListchildpids([(1, [500], None), (-1, [], errno.EACCES)])
+    fake = FakeProcListchildpids(children_by_pid={4242: [500]},
+                                 fail_pids={500: errno.EACCES})
     obj = _observe_final_descendants(4242, proc_listchildpids=fake)
     assert obj["observation_state"] == "NOT_OBSERVED"
     assert obj["descendant_pids"] is None
     assert "pid=500" in obj["error_primitive"]
+
+
+def test_recursive_grandchild_failure_propagates():
+    fake = FakeProcListchildpids(children_by_pid={4242: [500], 500: [600]},
+                                 fail_pids={600: errno.ENOENT})
+    obj = _observe_final_descendants(4242, proc_listchildpids=fake)
+    assert obj["observation_state"] == "NOT_OBSERVED"
+    assert "pid=600" in obj["error_primitive"]
 ```
 
 **Recursive failure propagation (R6-2).** A failure in any recursively visited descendant scope returns `(None, error)` all the way out; the outer call never returns a successful partial census. Oracles: root+child succeed → `OBSERVED`; a nested child errors → `NOT_OBSERVED`; a grandchild errors → `NOT_OBSERVED`; truncation → `NOT_OBSERVED`. The error primitive names the PID whose subtree failed (`…:pid=<pid>`).
@@ -1203,7 +1243,7 @@ def test_no_subprocess_launch_is_reachable_after_the_final_census(worker_config,
 
 After the final census, code reachable before worker-receipt finalization contains **no** subprocess or child-launch call; the RED above proves this behaviourally rather than by comment.
 
-- [ ] **Step 4: GREEN** — same command → PASS (14 passed).
+- [ ] **Step 4: GREEN** — same command → PASS. **The collected count is not asserted in advance**: run `PYTHONPATH=src <venv>/bin/python -m pytest tests/gate0/unit/test_macos_stage_b_v3_worker.py --collect-only -q` first and record the actual collected count in the implementation receipt **before** the GREEN claim. A stale hard-coded pass count must never be retained.
 - [ ] **Step 5: Regression** — `pytest tests/gate0/unit/test_macos_stage_b_worker.py -q` → PASS after the single deliberate update of the executed-path `NOT_OBSERVED` oracle. **No historical test is deleted.**
 - [ ] **Step 6: Commit** — `git commit -m "feat(stage-b): isolate the network-only worker from every Stage-A resource"`
 
@@ -1950,6 +1990,12 @@ After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` com
 | R6-5 actual spawn-site ordering | 5 | spawn-log REDs | `spawn_log` |
 | R7-1/R7-3/R7-4 exact libproc ABI + injectable bound function | 5 | byte-size-input + PID-count-output REDs | `_bind_proc_listchildpids` |
 | R7-6 Swift test/interface cleanup | 3 | `testLifecycleBindsTheDirectChildNotTheProbeChild` | synthetic fixture |
+| R8-1 shared high-level call shape (plain ints) | 5 | byte-size/argtype oracles | `int(pid)`, `ctypes.sizeof(buf)` |
+| R8-2/R8-3 recursion-safe PID-keyed fake | 5 | root-vs-recursion size oracle | `FakeProcListchildpids` |
+| R8-4 map ownership (no Swift production libproc) | 3 | map review | S14/S16 wording |
+| R8-5 graph/heading/commit ownership wording | 3, 5 | graph review | Task 3/5 wording |
+| R8-6 truthful Task-3 RED reason | 3 | RED description | excludes the in-file fixture |
+| R8-7 collected-count authority for Task 5 | 5 | `--collect-only` | recorded count |
 
 **Coverage result: complete.**
 
@@ -1960,7 +2006,7 @@ After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` com
 | Check | Result |
 |---|---|
 | Exactly one authoritative body per task | PASS — Tasks 1–20, no override appendix |
-| No stale revision-2/3 handoff | PASS — title, history, state, graph, bodies, matrix, self-review and handoff all state revision 7 |
+| No stale revision-2/3 handoff | PASS — title, history, state, graph, bodies, matrix, self-review and handoff all state revision 8 |
 | No executable ASCII `...` or Unicode `…` | PASS — scanned inside every fenced code block; none |
 | No undefined helper | PASS — every helper is defined at or before first use |
 | No nonexistent Swift API | PASS — real `RunnerConfig(jsonData:fileManager:)`, one planned error case, one planned test seam |
@@ -1979,9 +2025,9 @@ After certification succeeds, create a separate `DOCUMENTATION_CLOSEOUT_SHA` com
 
 ## Execution Handoff
 
-**This is the single current handoff for plan revision 7.** Two execution options, **neither authorized yet**:
+**This is the single current handoff for plan revision 8.** Two execution options, **neither authorized yet**:
 
 1. **Subagent-Driven (recommended)** — a fresh subagent per task, review between tasks.
 2. **Inline Execution** — execute in this session with `executing-plans` and checkpoints.
 
-The plan may not be executed until the owner approves revision 7 **and** separately authorizes implementation. After Task 20's frozen, certified pre-live candidate, a **further** explicit owner authorization is required for the live v3 signed-app run, including verification that the lifecycle census actually works under App Sandbox.
+The plan may not be executed until the owner approves revision 8 **and** separately authorizes implementation. After Task 20's frozen, certified pre-live candidate, a **further** explicit owner authorization is required for the live v3 signed-app run, including verification that the lifecycle census actually works under App Sandbox.

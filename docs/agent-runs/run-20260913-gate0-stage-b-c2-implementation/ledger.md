@@ -1361,3 +1361,61 @@ R7-6.
 `STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_7_AWAITING_OWNER_APPROVAL`. Stage B remains
 `NEEDS_WORK`, `C12 = NOT_OBSERVED`, real App-Sandbox lifecycle/census feasibility `NOT_OBSERVED`, no
 Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate promotion.
+
+
+## v3 IMPLEMENTATION PLAN - REVISION 7 REVIEWED NEEDS_EXECUTION_READINESS_CORRECTION; REVISION 8 WRITTEN
+
+Plan revision 7 (blob `f2e021aede427586d63c28b750f509a701c6fc30`) was reviewed and returned
+**NEEDS_EXECUTION_READINESS_CORRECTION**: the substantive design was accepted, but execution-readiness
+defects remained in the canonical plan's test/pseudocode surface. Revision 8 corrects them in the same
+single canonical file. Planning-only: no implementation, no source/schema/Swift change, no build or
+re-sign, no target-safety generation, no signed or network/hostname execution, no dependency
+acquisition, and no implementation skill invoked. Revisions 1-7 remain preserved in Git history. The
+accepted Package 1+ architecture, governing specification revision 6, the libproc
+byte-count-input/PID-count-output semantics, the single bound production function, recursive failure
+propagation, Python-worker sole-producer ownership, Swift post-cleanup-liveness-only responsibility,
+structural INVALID_RECEIPT semantics, lazy predicate evaluation, the all-five-row terminal sweep and
+the Task-20 evidence ordering are all **not reopened**.
+
+**R8-1 - shared high-level call shape.** Production now calls the bound function with ordinary Python
+ints: `proc_listchildpids(int(pid), buf, ctypes.sizeof(buf))`, letting the real function's `argtypes`
+perform conversion. The injected fake therefore sees the same high-level surface and asserts
+`isinstance(ppid, int)` and `isinstance(buffersize_bytes, int)`; no `int(ctypes_scalar)` assumption
+remains. The invariant is unchanged: byte-count input, PID-count output.
+
+**R8-2/R8-3 - recursion-safe fake and a correct full-buffer oracle.** The previous FIFO-answer fake
+could not survive recursive descent and the full-buffer test was not executable as written.
+`FakeProcListchildpids` is now PID-keyed and callback driven: it records `(pid, buffersize_bytes)`,
+selects behaviour from `children_by_pid`, a per-PID `fail_pids` errno map, a `full_pids` set, or a
+default callback; it asserts it never writes more entries than the supplied byte-size buffer holds;
+and it returns a PID count. The full-buffer oracle asserts **only the root call sizes**
+(`root_sizes == [256, 512]`) while allowing child recursive calls to use 256-byte initial buffers.
+Required ABI coverage is retained: 0/1/3 PIDs, byte-count size, full-buffer growth, negative
+result/errno, `count > capacity`, bounded truncation, and both nested-child and grandchild recursive
+failure propagation.
+
+**R8-4 - File/Interface Map ownership.** S14 `Lifecycle.swift` no longer claims a libproc census
+implementation; it is now lifecycle/census **fields** plus worker-census **ingestion** support and
+post-cleanup liveness derivation, explicitly with **no production libproc traversal**. S16
+`ChildLauncher.swift` is reconciled to launch the worker, bind/ingest the worker census, perform
+post-cleanup liveness against the exact OBSERVED set, and apply safe-path rules.
+
+**R8-5 - graph/heading/commit wording.** The dependency graph now labels Task 3 "Swift Mode A +
+census ingest/post-cleanup lifecycle" and Task 5 "worker v3 + sole pre-cleanup census producer"; the
+Task-3 heading and its commit message no longer claim that Task 3 creates the authoritative census
+producer.
+
+**R8-6 - truthful Task-3 RED reason.** The RED sentence no longer lists `syntheticLifecycleRecord`,
+which the test file itself defines. It now names only interfaces that genuinely do not exist before
+implementation.
+
+**R8-7 - Task-5 count authority.** The stale hard-coded `PASS (14 passed)` claim was removed. The
+canonical Task 5 now requires running `pytest tests/gate0/unit/test_macos_stage_b_v3_worker.py
+--collect-only -q` and recording the actual collected count in the implementation receipt before the
+GREEN claim. (A mis-targeted first pass also overwrote Task 1's GREEN line; it was restored to its
+correct short form, and the count-authority text was applied to Task 5.)
+
+**Terminal disposition:** `GOAL_BLOCKED_AUTHORIZATION` -
+`STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_8_AWAITING_OWNER_APPROVAL`. Stage B remains
+`NEEDS_WORK`, `C12 = NOT_OBSERVED`, real App-Sandbox lifecycle/census feasibility `NOT_OBSERVED`, no
+Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate promotion.
