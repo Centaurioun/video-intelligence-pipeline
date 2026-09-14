@@ -399,3 +399,29 @@ Two A.13 fixture corrections were applied by the root under R-12 (see that rulin
 stale sub-claim in W4's report that the root rejected on evidence. Two false positives in the root's
 own checker were found and fixed by the root (token-list self-match in the placeholder scan; the
 missing fine-grained property gate).
+
+### 10b. Round-10 lane observations and one new verification control
+
+| Lane | Observed state |
+| --- | --- |
+| W2 (FR-01/02/03) | Applying the R-13 frozen-record fix; 2 dirty files (`refinement.py`, `container.py`); not yet committed — integration still HELD |
+| W3 (FR-05) | Writing productively. Read-only early check: **both** FR-05 modules already green in its worktree (`test_fr05_ingress_constrained` OK from 35 failures; `test_fr05_invocation_provenance` OK), diff a tight +64/−8 in `ingress.py`. Awaiting its commit + memo |
+| W7 (FR-09) | Zero writes across six rounds. Root sent a prioritisation steer with a minimal ordered path and a status request |
+| W11 (FR-13) | CLOSED and integrated |
+
+**NEW ROOT VERIFICATION CONTROL (W3).** W3 authored AND greened its own new RED module
+`tests/gate3/test_fr05_invocation_provenance.py` (the R-09.d.3 rank/score sub-task). A RED authored and
+satisfied by the same lane is weaker evidence than an independently authored one, so at integration the
+root MUST mechanically confirm it was genuinely RED by running that module against the **pre-fix**
+`ingress.py`:
+
+```bash
+# in a scratch worktree at the post-W3 integration SHA
+git checkout <w3-base>:src/gate3/ingress.py        # pre-fix ingress
+PYTHONPATH=src python3 -m unittest tests.gate3.test_fr05_invocation_provenance   # MUST fail, for the rank/score reason
+git checkout HEAD -- src/gate3/ingress.py          # restore
+```
+
+If it passes against the pre-fix file, the module is not RED evidence and W3's sub-task is rejected
+pending a genuine observed RED. This control applies to every lane that authors a new RED module and
+greens it in the same lane.
