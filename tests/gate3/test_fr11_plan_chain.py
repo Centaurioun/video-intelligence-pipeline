@@ -36,18 +36,58 @@ Test classes in this module
 No production file is touched by this lane.
 """
 
+import atexit
 import inspect
 import json
+import shutil
+import tempfile
 import unittest
 
+from gate3.container import parse_iso_bmff_timing
 from gate3.editorial import EditorialDecision
+from gate3.fixturegen import generate_fixture
 from gate3.plan import EditPlanRevision, new_revision
 from gate3.prerevision import PreRevisionRecord, ResolvedInterval, resolve_prerevision
-from gate3.refinement import is_binding_eligible
+from gate3.pts import PtsTable
+from gate3.rational import TimeBase
+from gate3.refinement import is_binding_eligible, refine
 
 SOURCE_REVISION = "revA"
 BINDING_TIME_DOMAIN = "source_pts"
 NON_BINDING_TIME_DOMAIN = "semantic_seconds"
+
+# ---------------------------------------------------------------------------------------
+# R-14 fixture correction, superseded by the FX-2 owner ruling (ledger sec.16).
+#
+# R-14 gave this fixture a *self-consistent* C2 named-byte entry while `is_binding_eligible`
+# was a record-shape predicate.  The FX-2 ruling establishes that a shape-only declaration
+# must not create binding authority, so the fixture is now built from REAL named synthetic
+# bytes: `refine(..., container_path=...)` emits the FR-01 byte-bound entry, and the
+# authoritative predicate re-measures those bytes.  Every assertion in this module is
+# unchanged; only this construction is.  See root/R-14-fx2-binding-authority.md.
+# ---------------------------------------------------------------------------------------
+_FIXTURE_DIR = tempfile.mkdtemp(prefix="gate3-fr11-binding-")
+atexit.register(shutil.rmtree, _FIXTURE_DIR, ignore_errors=True)
+_NAMED_BYTES = generate_fixture("cfr_4s_shape", _FIXTURE_DIR, out_name="binding.mp4")
+_MEASURED = parse_iso_bmff_timing(_NAMED_BYTES["path"])
+_FIXTURE_TOOL = {"name": "gate3-fr11-fixture", "version": "0.1"}
+
+
+def _byte_bound_record(*, time_domain, retained_enumeration):
+    """A genuine FR-01 byte-bound refinement over the module's named synthetic bytes."""
+    table = PtsTable(TimeBase(1, _MEASURED["media_timescale"]), tuple(_MEASURED["pts_ticks"]))
+    requested = ((0, len(table.ticks)) if time_domain == "source_frame"
+                 else (_MEASURED["pts_ticks"][0], _MEASURED["pts_ticks"][4]))
+    record = refine(
+        table, requested, attempt_id="fr11-fixture", tool_identity=_FIXTURE_TOOL,
+        time_domain=time_domain,
+        precision="source-frame" if time_domain == "source_frame" else "source-pts",
+        retain_enumeration=retained_enumeration, source_revision_id=SOURCE_REVISION,
+        source_content_digest=_NAMED_BYTES["sha256"], stream_index=0,
+        container_path=_NAMED_BYTES["path"])
+    if "blocked" in record:
+        raise AssertionError(f"the FR-11 named-byte fixture was refused: {record!r}")
+    return record
 
 # INTERFACE_ASSUMED (memo §9): the production-authorization input does not exist in
 # the current API/schema. Appendix A.6 already declares the optional
@@ -65,32 +105,20 @@ AUTHORIZATION_INPUTS = (
 def binding_ref(refinement_id="r", source_revision_id=SOURCE_REVISION,
                 time_domain=BINDING_TIME_DOMAIN, evidence_class="MEASURED",
                 retained_enumeration=True):
-    """A refinement record shape that ``gate3.refinement.is_binding_eligible`` admits."""
-    digest = "d" * 64
-    pts = (0, 13, 25, 38, 50)
-    record = {
-        "refinement_id": refinement_id,
-        "produced_by_gate3_refinement_attempt": True,
-        "evidence_class": evidence_class,
-        "time_domain": time_domain,
-        "source_revision_id": source_revision_id,
-        "end_is_stream_tail": False,
-        "method": {"retained_enumeration": bool(retained_enumeration)},
-        # R-14: this plan-level fixture carries a self-consistent named-byte binding entry.
-        # The byte verification itself lives in `refine()` (FR-01); `is_binding_eligible` is
-        # deliberately a record-shape predicate, so a synthetic plan fixture states the entry.
-        "source_content_digest": digest,
-        "stream_index": 0,
-        "start_ticks": pts[0],
-        "end_ticks": pts[-1],
-        "validation_results": [
-            {"check": "C2_named_byte_binding", "derivation": "named_bytes_remeasured",
-             "source_bytes_sha256": digest, "measured_stream_index": 0,
-             "pts_ticks": list(pts), "nb_frames": len(pts)},
-        ],
-    }
-    if time_domain == "source_frame":
-        record["frame_ordinal_basis"] = {"ordering": "presentation", "dedupe_policy": "RETENTION"}
+    """A byte-bound refinement record that ``gate3.refinement.is_binding_eligible`` admits.
+
+    Built from the module's real named synthetic bytes (see the fixture-correction note above);
+    the record carries the FR-01 byte-bound entry, so the authoritative predicate can re-measure
+    the named bytes.  Callers may still override the identity/link fields the negative cases need,
+    exactly as before.
+    """
+    base_domain = time_domain if time_domain in ("source_pts", "source_frame") else BINDING_TIME_DOMAIN
+    record = dict(_byte_bound_record(time_domain=base_domain,
+                                     retained_enumeration=retained_enumeration))
+    record["refinement_id"] = refinement_id
+    record["source_revision_id"] = source_revision_id
+    record["evidence_class"] = evidence_class
+    record["time_domain"] = time_domain
     return record
 
 

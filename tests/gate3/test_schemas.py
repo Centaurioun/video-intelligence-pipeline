@@ -1,7 +1,21 @@
 # tests/gate3/test_schemas.py
-import unittest, json, pathlib, subprocess
+import atexit, contextlib, shutil, tempfile, unittest, json, pathlib, subprocess
 
 SCHEMAS = pathlib.Path("schemas/gate3")
+
+
+@contextlib.contextmanager
+def _durable_scratch(name="gate3"):
+    """A scratch dir that survives its `with` block.
+
+    FX-2: FR-01 binding authority is re-measured from the named bytes, and this module's A.13
+    fixture constructs its plan *after* the fixture block closes, so the fixture bytes must
+    outlive it (a `TemporaryDirectory` would already be deleted).  Assertions are unchanged.
+    """
+    d = tempfile.mkdtemp(prefix=f"gate3-{name}-")
+    atexit.register(shutil.rmtree, d, ignore_errors=True)
+    yield d
+
 REQUIRED = ("ingress_candidate","prerevision","refinement","editorial_decision",
             "presentation_manifest","edit_plan_revision","timeline_placement",
             "mapping_artifact","qc_report","verifier_attestation","fixture_attestation","run_manifest")
@@ -206,7 +220,7 @@ class TestSchemas(unittest.TestCase):
         from gate3.rational import TimeBase
         from gate3.pts import PtsTable
         from gate3.timeline import TimelineDomain
-        from gate3.fixturegen import generate_fixture, scratch_dir
+        from gate3.fixturegen import generate_fixture
         from gate3.container import parse_iso_bmff_timing
 
         def schema(name):
@@ -224,7 +238,7 @@ class TestSchemas(unittest.TestCase):
         # R-12 root correction: the fixture is built from REAL named bytes so the record is a
         # genuinely representative runtime output (FR-01/T8). No assertion in this module changed;
         # only this construction did. See root/R-12-a13-fixture-consistency.md.
-        with scratch_dir("a13") as _a13d:
+        with _durable_scratch("a13") as _a13d:
             _a13fx = generate_fixture("cfr_4s_shape", _a13d, out_name="a13.mp4")
             _a13m = parse_iso_bmff_timing(_a13fx["path"])
             table = PtsTable(TimeBase(1, _a13m["media_timescale"]), _a13m["pts_ticks"])

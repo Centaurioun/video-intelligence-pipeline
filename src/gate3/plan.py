@@ -5,6 +5,10 @@ from types import MappingProxyType
 import copy,hashlib,json,re
 from gate3.editorial import EditorialDecision
 from gate3.placement import validate_placement_set
+# FR-11 + the FX-2 owner ruling: the plan chain consumes *authoritatively* binding-eligible
+# refinements. `is_binding_eligible` requires the FR-01 byte-bound evidence and re-measures the
+# byte source the C2 entry names; a merely structural (shape-only) declaration must never be
+# pinned. `is_structurally_eligible` is deliberately not imported here.
 from gate3.refinement import is_binding_eligible
 
 # ``supersedes`` must name a prior revision **digest** (R-09.c). A digest is lowercase hex;
@@ -44,7 +48,7 @@ class EditPlanRevision:
             if self.prior_revision is not None and self.supersedes!=getattr(self.prior_revision,"digest",None):raise ValueError("supersedes must equal the prior revision digest")
         for rid,ref in self.pinned_refinements.items():
             if not isinstance(ref,Mapping):raise ValueError("refinement record must be a mapping")
-            if not is_binding_eligible(dict(ref)):raise ValueError("not a binding-eligible gate3 refinement")
+            if not is_binding_eligible(dict(ref)):raise ValueError("not an authoritatively binding-eligible gate3 refinement (FR-01 byte-bound evidence required)")
             if ref.get("refinement_id")!=rid:raise ValueError("refinement key must equal refinement_id")
             source_revision_id=ref.get("source_revision_id")
             if source_revision_id and self.source_revision_ids and source_revision_id not in self.source_revision_ids:raise ValueError("refinement source revision must be listed in source_revision_ids")
