@@ -469,3 +469,107 @@ OWNER_EXPLICITLY_AUTHORIZES_EXACT_REAL_VIDEO_OR_DIRECTORY_FOR_INDEXING
 Canonical-`main` reconciliation of this implementation branch is a separate,
 later owner-reviewed step. This branch must not be merged automatically and
 `main` must not be modified by the implementation session.
+
+---
+
+## 7. Attempt 1 — final completion verification
+
+Run after the Task 7 commit, against the frozen local model on MPS, synthetic
+media only, read-only with respect to all source media.
+
+### 7.1 §12 property matrix
+
+| # | Property | Result | How verified |
+|---|---|---|---|
+| 1 | synthetic persistent index works | **PASS** | real `index` on 2 synthetic clips; 6 committed rows, 18432 committed bytes = 6 × 3072; 6 thumbnails; 2.55 s |
+| 2 | separate query invocation can search persisted vectors | **PASS** | second process, `rc=0`, 0.81 s |
+| 3 | query invokes no video decode | **PASS** | subprocess spy: 0 `ffmpeg`/`ffprobe` invocations |
+| 4 | query invokes no image re-embedding | **PASS** | structural: `query_generation` params are `{index_root, live_spec, text_embedder, texts, top_k}` — no image dependency |
+| 5 | unchanged source skips | **PASS** | re-index: `SKIPPED_UNCHANGED`, `vectors.f32` byte-identical |
+| 6 | duplicate bytes reuse rows | **PASS** | duplicate copy indexed with `vectors.f32` byte-identical; duplicate location resolves to the original digest |
+| 7 | changed source appends and supersedes correctly | **PASS** | old digest → `SUPERSEDED`/inactive, 0 active old rows, old physical rows preserved (3), new rows active, `bytes == rows × 3072` |
+| 8 | interrupted/uncommitted vector tail recovers | **PASS** | appended 5 uncommitted rows (15360 B); next index truncated the file back to the committed length and left the row count unchanged |
+| 9 | semantic-space mismatch fails closed | **PASS** | `SEMANTIC_SPACE_MISMATCH:processor_digest:...` raised and the text embedder was **never called** |
+| 10 | inactive vectors cannot win | **PASS** | probed search with an *inactive row's own vector*: 3 rows returned for 6 physical rows, no inactive row or digest among hits |
+| 11 | missing thumbnail is reported without decode | **PASS** | all thumbnails moved aside: `thumbnail_status="MISSING"`, `thumbnail_path=null`, 0 decode calls |
+| 12 | requested unavailable MPS fails loudly | **PASS** | simulated unavailability: non-zero exit and `MPS_REQUESTED_BUT_UNAVAILABLE` on stderr |
+| 13 | synthetic source remains unchanged | **PASS** | untouched `blue.mp4` SHA-256 identical before/after (the `red.mp4` used for the change test was *intentionally* replaced by that test) |
+
+Additional integrity checks: `manifest.committed_rows` equals the SQLite committed
+row count, and `vectors.f32` physical size equals `rows × 3072` exactly (no
+uncommitted tail left behind).
+
+### 7.2 Inherited spike protections
+
+```bash
+PYTHONPATH=examples:src pytest -q \
+  experiments/single-video-semantic-spike/test_text_padding_regression.py \
+  experiments/single-video-semantic-spike/test_one_pass_sampler.py
+```
+
+(actual command uses `PYTHONPATH=src`)
+
+Result: **4 passed**. Mapping to the required protections:
+
+| Protection | Where enforced | Result |
+|---|---|---|
+| max-length-padding regression | `test_text_padding_regression.py` + `test_embedding.py::test_text_embedding_requests_max_length_padding` | **PASS** |
+| CFR measured-PTS test | `test_one_pass_sampler.py::test_cfr_sampler_uses_measured_pts` + `test_media_pts.py::test_cfr_sampler_uses_measured_pts` | **PASS** |
+| VFR measured-PTS test | `test_one_pass_sampler.py::test_vfr_sampler_uses_measured_pts_not_nominal_fps` + `test_media_pts.py` VFR test (also asserts times are not a nominal-FPS grid) | **PASS** |
+| no-full-frame-enumeration oracle | `test_one_pass_sampler.py::test_no_full_frame_enumeration_is_invoked` + two new spies on `probe_stream` and `sample_one_pass` | **PASS** |
+
+### 7.3 Finding: last-location removal without re-index is not reconciled
+
+Discovered while correcting the final verification sequence. In v1, old-digest
+activity is recomputed **inside the per-source commit path**, keyed to the source
+object currently being indexed. That means:
+
+- If a path that was the *last* location referencing digest **D** simply
+  disappears (or its association is dropped) and **no new source is indexed in
+  that same invocation**, nothing re-evaluates D's activity. D's rows can remain
+  `active=1` and therefore searchable even though no location references D.
+
+This is a genuine v1 limitation, now recorded rather than hidden. Mitigating
+facts:
+
+- The *documented* rule — "old rows become inactive for ordinary search only when
+  no currently active source location in the index refers to that old digest" — is
+  satisfied on the normal path and is **PASS** (section 7.1 #7 and the dedicated
+  re-verification below).
+- Removing a location is not a v1 user-facing operation: the CLI never deletes
+  locations, and source media is never removed or rewritten by the index.
+- Consequently this cannot be triggered through the implemented command surface;
+  it would require direct SQL manipulation of `source_locations`.
+
+Dedicated re-verification of the documented rule (both locations moved to new
+bytes, then one index invocation): old digest `COMPLETE→SUPERSEDED`, `active=0`,
+`old_active_rows=0`, `old_physical_rows=3` preserved, new rows active, rows
+3→9, locations regrouped to the two new digests. **PASS.**
+
+A future v1.x may add an explicit reconciliation pass
+(`recompute_activity(all_complete_objects)`) so a location removal is reconciled
+without requiring a new-source index. This is recorded as a candidate
+improvement, not implemented, because it is outside the approved design's
+specified lifecycle and the plan defines no such step.
+
+### 7.4 Measured cost observations (synthetic only)
+
+| Operation | Count / time |
+|---|---|
+| index 2 clips (6 samples), real SigLIP on MPS, incl. model cold load | ~2.5 s |
+| index 3 clips (9 samples), real SigLIP on MPS | 2.49 s |
+| query 2 texts, top-3, separate process incl. cold load | 0.80 s |
+| exact search over 6–9 committed rows | sub-millisecond (not a scale measurement) |
+
+These are diagnostic timings on tiny synthetic inputs and are **not** a
+throughput, latency, or scale claim.
+
+### 7.5 Scope confirmation
+
+- Changed paths are confined to `experiments/persistent_local_index/**` and
+  `docs/experiments/2026-09-15-persistent-local-semantic-index-v1-evidence.md`.
+- No controller, `main`, planning, or spike branch was modified.
+- No model, media, vector store, or index artifact is tracked: all index output
+  lives under `/tmp` in this attempt, and no large binary was added to git.
+- Real-media run status remains
+  `NOT_EXECUTED_PENDING_OWNER_AUTHORIZATION`.
