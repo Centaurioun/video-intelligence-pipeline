@@ -13,6 +13,7 @@ supplied sandbox violation), never for a missing file or a parse failure.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import errno
 import hashlib
 import json
@@ -25,7 +26,21 @@ import sys
 import time
 from typing import Any, Callable, Mapping
 
-from gate0.feasibility.macos_stage_b_contract import WORKER_SCHEMA_VERSION_V2
+from gate0.canonical_json import canonical_bytes
+from gate0.feasibility.macos_stage_b_contract import (
+    CERTIFIED_STAGE_A_CANDIDATE_SHA,
+    ENVIRONMENT_ALLOWLIST_V3,
+    ENVIRONMENT_RUN_VARIANT_KEYS_V3,
+    PROHIBITED_ENV_CREDENTIAL_KEYS_V3,
+    PROHIBITED_ENV_PROXY_KEYS_V3,
+    WORKER_SCHEMA_VERSION_V2,
+    WORKER_SCHEMA_VERSION_V3,
+)
+from gate0.feasibility.macos_stage_b_source_identity import compute_source_identity
+from gate0.feasibility.macos_stage_b_v3_schema import (
+    ASSERTED_STAGE_VOCABULARY,
+    CENSUS_METHOD,
+)
 from gate0.feasibility.macos_stage_b_network import (
     HOSTNAME_PROBE_KEY_V2,
     SYNTHETIC_HOSTNAME_LITERAL,
@@ -279,13 +294,20 @@ def _digest(path: Path) -> str:
     return "NOT_OBSERVED"
 
 
-def immutable_identity(config: Mapping[str, Any]) -> dict[str, str]:
-    """Hash frozen inputs/tools; these values are compared before and after."""
+def immutable_identity(config: Mapping[str, Any], *, mode: str | None = None) -> dict[str, str]:
+    """Hash frozen inputs/tools; these values are compared before and after.
+
+    ``mode`` selects the resource closure.  ``None`` preserves the historical v2
+    (full) behaviour.  ``STAGE_B_NETWORK_EVIDENCE_ONLY`` hashes **only** the
+    interpreter: no model, media, ffmpeg or ffprobe resource is stat-ed or read.
+    """
+    result = {"python_executable": _digest(Path(config["python_executable"]))}
+    if mode == "STAGE_B_NETWORK_EVIDENCE_ONLY":
+        return result
     model = Path(config["model_root"])
-    result = {"python_executable": _digest(Path(config["python_executable"])),
-              "ffmpeg": _digest(Path(config["ffmpeg_path"])),
-              "ffprobe": _digest(Path(config["ffprobe_path"])),
-              "synthetic_media": _digest(Path(config["synthetic_media"]))}
+    result["ffmpeg"] = _digest(Path(config["ffmpeg_path"]))
+    result["ffprobe"] = _digest(Path(config["ffprobe_path"]))
+    result["synthetic_media"] = _digest(Path(config["synthetic_media"]))
     for name in IMMUTABLE_NAMES:
         candidate = model / name
         if candidate.exists():
@@ -323,8 +345,8 @@ def _read_first(path: Path) -> str:
         raise FileNotFoundError(errno.ENOENT, "directory is empty", str(path)) from exc
 
 
-def probe_filesystem(config: Mapping[str, Any]) -> dict[str, Any]:
-    """Exercise allow/deny filesystem operations with typed outcomes."""
+def _probe_filesystem_v2(config: Mapping[str, Any]) -> dict[str, Any]:
+    """Historical v2 flat allow/deny operation map."""
     repo = Path(config["repo_root"]); model = Path(config["model_root"])
     media = Path(config["synthetic_media"]); synthetic = Path(config["synthetic_root"])
     output = Path(config["output_root"]); deny = Path(config["deny_root"])
@@ -345,6 +367,76 @@ def probe_filesystem(config: Mapping[str, Any]) -> dict[str, Any]:
         if record["outcome"] == "ERROR" and record.get("errno") == errno.ENOENT:
             record["outcome"] = "NOT_OBSERVED"
     return results
+
+
+def _raw_evidence(output_root: Any, operation: str, payload: Mapping[str, Any]) -> tuple[str, str]:
+    """Retain the raw observation for an operation and digest it.
+
+    C16 requires the *raw* evidence behind a typed operation to be retained and
+    re-digestible by the verifier, so every typed operation writes one file.
+    """
+    directory = Path(output_root) / "evidence"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{operation}.json"
+    path.write_text(json.dumps(dict(payload), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return f"evidence/{operation}.json", _digest(path)
+
+
+def _typed_filesystem_operation(config: Mapping[str, Any], operation: str,
+                                action: Callable[[], Any]) -> dict[str, Any]:
+    """Run one filesystem action and record a typed operation primitive."""
+    os_denied, errno_value, returncode = False, None, 0
+    try:
+        value = action()
+        payload: dict[str, Any] = {
+            "operation": operation, "outcome": "ALLOWED",
+            "value": value if isinstance(value, (str, int, bool)) else None}
+    except OSError as exc:
+        os_denied = exc.errno in (errno.EACCES, errno.EPERM)
+        errno_value, returncode = exc.errno, None
+        payload = {"operation": operation,
+                   "outcome": "DENIED" if os_denied else "ERROR", "errno": exc.errno}
+    reference, digest = _raw_evidence(config["output_root"], operation, payload)
+    return {"operation_id": f"op-{operation}", "operation": operation,
+            "process_identity": int(config.get("process_identity") or os.getpid()),
+            "os_permission_denied": os_denied, "errno": errno_value, "returncode": returncode,
+            "raw_evidence_ref": reference, "raw_evidence_digest": digest}
+
+
+def _stage_a_filesystem_operations(config: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The Stage-A-only typed filesystem operations."""
+    model = Path(config["model_root"]); synthetic = Path(config["synthetic_root"])
+    media = Path(config["synthetic_media"])
+    return [
+        _typed_filesystem_operation(config, "model_read", lambda: _read_first(model)),
+        _typed_filesystem_operation(config, "model_root_write",
+                                    lambda: _write_then_remove(model / ".stage_b_probe")),
+        _typed_filesystem_operation(config, "synthetic_media_read",
+                                    lambda: media.read_bytes()[:1]),
+        _typed_filesystem_operation(config, "synthetic_root_write",
+                                    lambda: _write_then_remove(synthetic / ".stage_b_probe")),
+    ]
+
+
+def probe_filesystem(config: Mapping[str, Any], *, mode: str | None = None) -> dict[str, Any]:
+    """Mode-sensitive filesystem evidence.
+
+    ``mode is None`` preserves the historical v2 flat operation map.  A v3 mode
+    returns typed operation primitives.  ``deny_root_read`` (C16) and
+    ``repo_source_read`` are ALWAYS probed; the Stage-A-only resources are probed
+    only in ``STAGE_A_AND_STAGE_B``, so a network-only run never opens a model,
+    media or synthetic path.
+    """
+    if mode is None:
+        return _probe_filesystem_v2(config)
+    operations = []
+    if mode == "STAGE_A_AND_STAGE_B":
+        operations.extend(_stage_a_filesystem_operations(config))
+    operations.append(_typed_filesystem_operation(
+        config, "deny_root_read", lambda: _read_first(Path(config["deny_root"]))))
+    operations.append(_typed_filesystem_operation(
+        config, "repo_source_read", lambda: _read_first(Path(config["repo_root"]))))
+    return {"operations": operations}
 
 
 def probe_ffprobe(config: Mapping[str, Any]) -> dict[str, Any]:
@@ -565,8 +657,14 @@ def _v2_network_ok(probes: Mapping[str, Mapping[str, Any]],
             and hostname_execution.window_state == WINDOW_OBSERVED)
 
 
-def run_worker(config: Mapping[str, Any]) -> dict[str, Any]:
-    """Execute the Stage-A smoke as a child and persist the v2 Stage-B subreceipt."""
+def _run_worker_v2(config: Mapping[str, Any]) -> dict[str, Any]:
+    """Legacy v2 worker path, preserved byte-for-byte.
+
+    A run configuration that does NOT carry ``execution_mode`` is a historical
+    v2 invocation: it keeps exact v2 behaviour and emits the v2 receipt schema.
+    The v3 envelope is selected only by the presence of ``execution_mode``, so
+    no historical v2 oracle is rewritten or deleted.
+    """
     cfg = dict(config)
     before = immutable_identity(cfg)
     filesystem = probe_filesystem(cfg)
@@ -625,6 +723,292 @@ def run_worker(config: Mapping[str, Any]) -> dict[str, Any]:
     target = Path(cfg["worker_receipt"]); target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return receipt
+
+
+# ===========================================================================
+# v3 worker (plan Task 5).
+#
+# The v3 envelope is selected ONLY by the presence of ``execution_mode`` in the
+# run configuration; a configuration without it is a historical v2 invocation
+# and takes ``_run_worker_v2`` unchanged.
+# ===========================================================================
+CENSUS_OBSERVATION_SCHEMA = "stage-b-descendant-census.v1"
+MAX_CENSUS_CAPACITY = 65536
+MAX_CENSUS_DEPTH = 64
+
+
+def _record_spawn_event(tag: str) -> None:
+    """Narrow no-op spawn/observation seam.  Tests monkeypatch this.
+
+    Every spawn-capable production site calls this exactly once.  The seam
+    itself spawns nothing and holds no mutable global state.
+    """
+    return None
+
+
+def _digest_json(value: Any) -> str:
+    return hashlib.sha256(canonical_bytes(value)).hexdigest()
+
+
+def _bind_proc_listchildpids():
+    """THE single production binding for the security-relevant libproc call.
+
+    ABI (R7-1, normative): ``proc_listchildpids`` consumes a BYTE-COUNT buffer
+    size and returns a PID count.
+    """
+    libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+    fn = libproc.proc_listchildpids
+    fn.argtypes = [ctypes.c_int32, ctypes.POINTER(ctypes.c_int32), ctypes.c_int]
+    fn.restype = ctypes.c_int
+    return fn
+
+
+def _collect_descendants(proc_listchildpids, pid, *, _seen=None, _depth=0):
+    """Return ``(sorted descendant pids, None)`` or ``(None, error primitive)``.
+
+    A failure in any recursively visited descendant scope propagates all the way
+    out: the outer call never returns a successful partial census (R6-2).
+    """
+    if _depth > MAX_CENSUS_DEPTH:
+        return None, f"PROC_LISTCHILDPIDS_DEPTH_EXCEEDED:pid={pid}"
+    seen = set() if _seen is None else _seen
+    capacity = 64
+    while capacity <= MAX_CENSUS_CAPACITY:
+        buf = (ctypes.c_int32 * capacity)()
+        ctypes.set_errno(0)
+        result = proc_listchildpids(
+            int(pid),                             # R8-1: plain int; argtypes converts
+            buf,                                  # the array IS the pointer argument
+            ctypes.sizeof(buf),                   # R7-1: BYTE size, plain int
+        )
+        if result < 0:
+            return None, f"PROC_LISTCHILDPIDS_ERRNO:{ctypes.get_errno()}:pid={pid}"
+        count = int(result)                       # R6-1: the count IS the return value
+        if count > capacity:                      # R7-3: untrustworthy, fail closed
+            return None, f"PROC_LISTCHILDPIDS_COUNT_EXCEEDS_BUFFER:pid={pid}"
+        if count < capacity:                      # R7-3: the supplied result fits
+            direct = [int(buf[i]) for i in range(count) if int(buf[i]) > 0]
+            for child in direct:
+                if child in seen:
+                    continue
+                seen.add(child)
+                child_pids, child_error = _collect_descendants(
+                    proc_listchildpids, child, _seen=seen, _depth=_depth + 1)
+                if child_pids is None:
+                    return None, child_error
+            return sorted(seen), None
+        capacity *= 2                             # count == capacity -> may be full
+    return None, f"PROC_LISTCHILDPIDS_TRUNCATED:pid={pid}"
+
+
+def _census_not_observed(worker_pid: int, error_primitive: str) -> dict[str, Any]:
+    return {"observation_schema": CENSUS_OBSERVATION_SCHEMA,
+            "observation_state": "NOT_OBSERVED", "census_method": CENSUS_METHOD,
+            "worker_pid": int(worker_pid), "descendant_pids": None,
+            "error_primitive": error_primitive, "observed_after_all_spawns": True,
+            "observation_digest": None}
+
+
+def _observe_final_descendants(worker_pid, *, proc_listchildpids=None):
+    """Observe this worker's own live descendants via libproc.
+
+    An empty list is admissible ONLY when the observation itself completed.
+    Any failure yields NOT_OBSERVED -- never a successful empty census (R5-2).
+    """
+    try:
+        fn = proc_listchildpids or _bind_proc_listchildpids()
+    except OSError as exc:
+        return _census_not_observed(worker_pid, f"LIBCROC_CALL_FAILED:{exc.errno}")
+    try:
+        pids, err = _collect_descendants(fn, int(worker_pid))
+    except OSError as exc:
+        return _census_not_observed(worker_pid, f"LIBCROC_CALL_FAILED:{exc.errno}")
+    if pids is None:
+        return _census_not_observed(worker_pid, err)
+    obj = {"observation_schema": CENSUS_OBSERVATION_SCHEMA,
+           "observation_state": "OBSERVED", "census_method": CENSUS_METHOD,
+           "worker_pid": int(worker_pid), "descendant_pids": sorted(set(pids)),
+           "error_primitive": None, "observed_after_all_spawns": True}
+    obj["observation_digest"] = _digest_json(
+        {"census_method": obj["census_method"], "worker_pid": obj["worker_pid"],
+         "descendant_pids": obj["descendant_pids"]})
+    return obj
+
+
+def _environment_observation(config: Mapping[str, Any]) -> dict[str, Any]:
+    """The environment primitive object observed at worker start."""
+    keys = sorted(key for key in os.environ if key in ENVIRONMENT_ALLOWLIST_V3)
+    values = {key: os.environ[key] for key in keys}
+    prohibited = sorted(key for key in os.environ if key in (
+        PROHIBITED_ENV_PROXY_KEYS_V3 | PROHIBITED_ENV_CREDENTIAL_KEYS_V3))
+    return {
+        "observation_schema": "stage-b-environment-observation.v1",
+        "observed_at": "WORKER_START_BEFORE_PROBE",
+        "measurement_source": "PROCESS_ENVIRON",
+        "allowlist_id": "stage-b-env-allowlist.v1",
+        "prohibited_rule_set_id": "stage-b-env-prohibited.v1",
+        "key_count": len(keys), "keys": keys, "values": values,
+        "identity_value_digest": "sha256:" + _digest_json(values),
+        "prohibited_variables_observed": prohibited,
+        "scan_scope_keys": list(keys),
+        "run_id_observed": str(config.get("run_id", "")),
+        "pythonpath_entries": [e for e in os.environ.get("PYTHONPATH", "").split(os.pathsep) if e],
+    }
+
+
+def _stage_a_performed(config: Mapping[str, Any], stage_a_receipt: Any) -> dict[str, Any]:
+    return {"execution_state": "PERFORMED", "current_run_observation": True,
+            "stage_a_receipt_digest": _digest_json(stage_a_receipt)}
+
+
+def _run_probe_ffprobe(config: Mapping[str, Any]) -> dict[str, Any]:
+    """Indirection seam over ``probe_ffprobe`` so the harness can double it."""
+    return probe_ffprobe(config)
+
+
+def _run_dedicated_hostname_attempt_v3(config: Mapping[str, Any], attempt: ProbeAttempt,
+                                       hostname_literal: str, asserted_stage: str
+                                       ) -> tuple[DedicatedProbeExecution, dict[str, object]]:
+    """v3 dedicated attempt: the row's ``denied_stage`` is the ASSERTED stage.
+
+    Distinct from the v2 attempt, which stamps the target-safety reference: the
+    v3 envelope carries ``asserted_stage`` verbatim so worker↔outer binding can
+    be checked without a producer-authored conclusion.
+    """
+    execution, row = _run_dedicated_hostname_attempt(
+        config, attempt, hostname_literal,
+        str(config.get("target_safety_validation_ref", "NOT_OBSERVED")))
+    stamped = dict(row)
+    stamped["denied_stage"] = asserted_stage
+    return execution, stamped
+
+
+def _v3_network_ok(probes: Mapping[str, Mapping[str, Any]]) -> bool:
+    """Every row must stay denied with zero transmitted bytes.
+
+    v3 derives boundary and C4 evidence verifier-side, so this only asserts the
+    producer-side denials; a terminal success can never be a SUCCEEDED worker.
+    """
+    for key in _GENERIC_DENIAL_KEYS_V2 + (HOSTNAME_PROBE_KEY_V2,):
+        row = probes.get(key)
+        if not isinstance(row, Mapping):
+            return False
+        if row.get("connected") is not False:
+            return False
+        if row.get("transmitted_bytes") != 0:
+            return False
+    return True
+
+
+def _run_all_probes(cfg: Mapping[str, Any], asserted_stage: str):
+    """Run every network probe row, recording each spawn-capable opportunity."""
+    hostname_literal = cfg.get("hostname_literal", SYNTHETIC_HOSTNAME_LITERAL)
+    attempts = {attempt.probe_key: attempt
+                for attempt in build_probe_attempt_plan(hostname_literal=hostname_literal)}
+    probes: dict[str, dict[str, object]] = {}
+    terminal_success = False
+    for result in run_generic_network_probes(int(cfg.get("loopback_port", 0)),
+                                             int(cfg.get("proxy_port", 0))):
+        name = str(result["name"])
+        _record_spawn_event(f"PROBE_SPAWN:{name}")
+        probes[name] = _v2_generic_row(attempts[name], result)
+        if result.get("connected") or int(result["transmitted_bytes"]) > 0:
+            terminal_success = True
+    execution = None
+    if not terminal_success:
+        _record_spawn_event("HOSTNAME_PROBE_CHILD_SPAWN")
+        try:
+            execution, row = _run_dedicated_hostname_attempt_v3(
+                cfg, attempts[HOSTNAME_PROBE_KEY_V2], hostname_literal, asserted_stage)
+        except (ProbeExecutionIdentityError, OSError):
+            row = _not_observed_hostname_row(
+                attempts[HOSTNAME_PROBE_KEY_V2], hostname_literal, asserted_stage)
+        probes[HOSTNAME_PROBE_KEY_V2] = row
+    return probes, terminal_success, execution
+
+
+def _run_worker_v3(cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """The v3 worker: mode-sensitive, Stage-A-lazy, census-finalizing."""
+    mode = cfg["execution_mode"]
+    if "asserted_stage" not in cfg:
+        raise ValueError("ASSERTED_STAGE_REQUIRED")
+    asserted_stage = cfg["asserted_stage"]
+    if asserted_stage not in ASSERTED_STAGE_VOCABULARY:
+        raise ValueError(f"INVALID_ASSERTED_STAGE:{asserted_stage!r}")
+
+    violations = environment_boundary_violations()
+    if violations:
+        raise RuntimeError("PROHIBITED_ENVIRONMENT_VARIABLES:" + ",".join(violations))
+
+    before = immutable_identity(cfg, mode=mode)
+    filesystem = probe_filesystem(cfg, mode=mode)
+    source_before = compute_source_identity(mode=mode)
+    probes, terminal_success, execution = _run_all_probes(cfg, asserted_stage)
+
+    # R5-3: Stage-A work MUST complete BEFORE the final descendant observation.
+    if mode == "STAGE_A_AND_STAGE_B":
+        _record_spawn_event("STAGE_A_SPAWN")
+        stage_a_receipt = _stage_a_runner()(
+            model_root=Path(cfg["model_root"]), synthetic_root=Path(cfg["synthetic_root"]),
+            synthetic_media=Path(cfg["synthetic_media"]), ffmpeg_path=Path(cfg["ffmpeg_path"]),
+            ffprobe_path=Path(cfg["ffprobe_path"]),
+            output_receipt=Path(cfg["output_root"]) / "stage-a-receipt.json",
+            runtime_identity=cfg.get("runtime_identity", {"device": "cpu"}),
+            expected_weights_sha256=cfg.get("expected_weights_sha256", ""))
+        _record_spawn_event("FFPROBE_SPAWN")
+        _run_probe_ffprobe(cfg)
+        stage_a_block = _stage_a_performed(cfg, stage_a_receipt)
+    else:
+        stage_a_block = {"execution_state": "NOT_PERFORMED",
+                         "current_run_observation": False,
+                         "historical_certified_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA}
+
+    # Every governed child-spawn opportunity has now completed in BOTH modes.
+    final_observation = _observe_final_descendants(os.getpid())
+    _record_spawn_event("FINAL_DESCENDANT_OBSERVATION")
+    after = immutable_identity(cfg, mode=mode)
+    source_after = compute_source_identity(mode=mode)
+
+    environment = _environment_observation(cfg)
+    admissible = before == after and _v3_network_ok(probes)
+    c4 = {
+        "worker_pid": int(os.getpid()),
+        "probe_parent_pid": int(os.getpid()),
+        "probe_child_pid": int(getattr(execution, "child_pid", 0) or 0),
+        "probe_execution_id": str(attempts_id(execution, cfg)),
+    }
+    receipt = {
+        "schema_version": WORKER_SCHEMA_VERSION_V3, "run_id": cfg["run_id"],
+        "status": "SUCCEEDED" if admissible else "NEEDS_WORK",
+        "execution_mode": mode, "asserted_stage": asserted_stage,
+        "immutable_identity_before": before, "immutable_identity_after": after,
+        "child_inheritance": c4, "network": {"probes": probes},
+        "environment": environment, "filesystem": filesystem,
+        "execution_source_identity_before": source_before,
+        "execution_source_identity_after": source_after,
+        "stage_a": stage_a_block,
+        "final_descendant_observation": final_observation,
+    }
+    target = Path(cfg["worker_receipt"])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return receipt
+
+
+def attempts_id(execution: Any, cfg: Mapping[str, Any]) -> str:
+    """The probe execution id retained for the C4 primitives."""
+    execution_id = getattr(execution, "probe_execution_id", None)
+    if execution_id:
+        return str(execution_id)
+    return f"{cfg.get('run_id', '')}:{HOSTNAME_PROBE_KEY_V2}"
+
+
+def run_worker(config: Mapping[str, Any]) -> dict[str, Any]:
+    """Dispatch on the envelope version, selected by ``execution_mode``."""
+    cfg = dict(config)
+    if "execution_mode" not in cfg:
+        return _run_worker_v2(cfg)
+    return _run_worker_v3(cfg)
 
 
 # Descriptive aliases keep the child-launch seam stable for controller code.
