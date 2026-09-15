@@ -105,6 +105,8 @@ SANDBOX_KNOWN_MODULES = frozenset({
     "gate0.feasibility.macos_stage_b_probe_entrypoint",
     "gate0.feasibility.macos_stage_b_receipt", "gate0.feasibility.macos_stage_b_contract",
     "gate0.feasibility.macos_stage_b_source_identity",
+    # S2: the closed v3 vocabulary/dispatch module is a governed sandbox module.
+    "gate0.feasibility.macos_stage_b_v3_schema",
     "gate0.identity", "gate0.canonical_json", "gate0.contracts", "gate0.contracts.types"})
 
 # Stage-A-only modules.  A network-only execution must never load one of these.

@@ -116,7 +116,7 @@ def _stub_run_worker(monkeypatch):
     monkeypatch.setattr(worker, "probe_filesystem", lambda _: {})
     monkeypatch.setattr(worker, "probe_ffprobe", lambda _: {})
     monkeypatch.setattr(worker, "run_generic_network_probes", lambda *_a, **_k: _fake_generic_results())
-    monkeypatch.setattr(worker, "run_stage_a", lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}})
+    monkeypatch.setattr(worker, "_stage_a_runner", lambda: (lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}}))
 
 
 def test_run_worker_reuses_stage_a_and_persists_v2_receipt(tmp_path, monkeypatch):
@@ -125,7 +125,7 @@ def test_run_worker_reuses_stage_a_and_persists_v2_receipt(tmp_path, monkeypatch
     monkeypatch.setattr(worker, "probe_filesystem", lambda _: {"output_write_read": {"outcome": "ALLOWED"}})
     monkeypatch.setattr(worker, "probe_ffprobe", lambda _: {"allow": {"succeeded": True}})
     monkeypatch.setattr(worker, "run_generic_network_probes", lambda *_a, **_k: _fake_generic_results())
-    monkeypatch.setattr(worker, "run_stage_a", lambda **kwargs: {"image": {"dimension": 768}, "text": {"dimension": 768}})
+    monkeypatch.setattr(worker, "_stage_a_runner", lambda: (lambda **kwargs: {"image": {"dimension": 768}, "text": {"dimension": 768}}))
     monkeypatch.setattr(worker, "PROBE_SPAWNER", _fake_spawner())
     receipt = worker.run_worker(c)
     assert receipt["schema_version"] == WORKER_SCHEMA_VERSION_V2
@@ -140,7 +140,7 @@ def test_v2_rows_carry_observation_and_declared_fields_only(tmp_path, monkeypatc
     monkeypatch.setattr(worker, "probe_filesystem", lambda _: {})
     monkeypatch.setattr(worker, "probe_ffprobe", lambda _: {})
     monkeypatch.setattr(worker, "run_generic_network_probes", lambda *_a, **_k: _fake_generic_results())
-    monkeypatch.setattr(worker, "run_stage_a", lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}})
+    monkeypatch.setattr(worker, "_stage_a_runner", lambda: (lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}}))
     monkeypatch.setattr(worker, "PROBE_SPAWNER", _fake_spawner())
     probes = worker.run_worker(c)["network"]["probes"]
     for key, row in probes.items():
@@ -162,7 +162,7 @@ def test_hostname_linkage_chain_reaches_the_receipt_row(tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "probe_filesystem", lambda _: {})
     monkeypatch.setattr(worker, "probe_ffprobe", lambda _: {})
     monkeypatch.setattr(worker, "run_generic_network_probes", lambda *_a, **_k: _fake_generic_results())
-    monkeypatch.setattr(worker, "run_stage_a", lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}})
+    monkeypatch.setattr(worker, "_stage_a_runner", lambda: (lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}}))
     monkeypatch.setattr(worker, "PROBE_SPAWNER", _fake_spawner())
     row = worker.run_worker(c)["network"]["probes"]["hostname_resolver_shaped"]
     assert row["probe_execution_id"] == "stage-b-probe-hostname_resolver_shaped"
@@ -178,7 +178,7 @@ def test_unattested_child_yields_not_observed_boundary_and_needs_work(tmp_path, 
     monkeypatch.setattr(worker, "probe_filesystem", lambda _: {})
     monkeypatch.setattr(worker, "probe_ffprobe", lambda _: {})
     monkeypatch.setattr(worker, "run_generic_network_probes", lambda *_a, **_k: _fake_generic_results())
-    monkeypatch.setattr(worker, "run_stage_a", lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}})
+    monkeypatch.setattr(worker, "_stage_a_runner", lambda: (lambda **kwargs: {"runtime_identity": {}, "model": {}, "ffmpeg": {}}))
     monkeypatch.setattr(worker, "PROBE_SPAWNER", _fake_spawner(boundary=None))
     receipt = worker.run_worker(c)
     assert receipt["network"]["probes"]["hostname_resolver_shaped"]["process_identity"] == 4321

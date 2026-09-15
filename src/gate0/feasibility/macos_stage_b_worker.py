@@ -25,7 +25,6 @@ import sys
 import time
 from typing import Any, Callable, Mapping
 
-from gate0.feasibility.macos_stage_a import run_stage_a
 from gate0.feasibility.macos_stage_b_contract import WORKER_SCHEMA_VERSION_V2
 from gate0.feasibility.macos_stage_b_network import (
     HOSTNAME_PROBE_KEY_V2,
@@ -35,6 +34,22 @@ from gate0.feasibility.macos_stage_b_network import (
     run_generic_network_probes,
 )
 from gate0.feasibility.macos_stage_b_probe_entrypoint import PROBE_EXECUTION_SCHEMA
+
+
+def _stage_a_runner():
+    """Resolve the Stage-A runner LAZILY.
+
+    The Stage-A module and its adapters/inventory/policy closure must never be
+    imported on a network-only execution path, so the import is deferred to the
+    moment the ``STAGE_A_AND_STAGE_B`` branch actually runs.
+    """
+    from gate0.feasibility.macos_stage_a import run_stage_a
+    return run_stage_a
+
+
+def MAIN_IMPORT_PROBE() -> None:
+    """Import-time side-effect surface for tests; intentionally does nothing."""
+    return None
 
 
 PATH_KEYS = (
@@ -592,7 +607,7 @@ def run_worker(config: Mapping[str, Any]) -> dict[str, Any]:
 
     network = {"probes": probes}
     runtime = cfg.get("runtime_identity", {"device": "cpu"})
-    stage_a_receipt = run_stage_a(
+    stage_a_receipt = _stage_a_runner()(
         model_root=Path(cfg["model_root"]), synthetic_root=Path(cfg["synthetic_root"]),
         synthetic_media=Path(cfg["synthetic_media"]), ffmpeg_path=Path(cfg["ffmpeg_path"]),
         ffprobe_path=Path(cfg["ffprobe_path"]), output_receipt=Path(cfg["output_root"]) / "stage-a-receipt.json",
