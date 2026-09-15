@@ -327,6 +327,41 @@ def v3_run_config(tmp_path):
             "target_literal": "stage-b-synthetic-resolver-probe.invalid",
             "execution_source_identity_digest": "sha256:" + "s" * 64}
 
+
+# ---------------------------------------------------------------------------
+# Task 17: run-variant perturbation for the repeatability oracle.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def vary_run_variant():
+    """Perturb ONLY the explicitly run-variant surface (PIDs and ports).
+
+    Every lineage-consistency relationship is preserved, so a clean pair must
+    remain repeatable: this is a legitimate second execution, not a divergence.
+    """
+    def _vary(receipt):
+        c4 = receipt["worker_receipt"]["child_inheritance"]
+        c4["worker_pid"] = 700
+        c4["probe_parent_pid"] = 700
+        c4["probe_child_pid"] = 800
+        receipt["lifecycle"]["child_pid"] = 700
+        for row in receipt["network"]["probes"].values():
+            row["process_identity"] = 800
+        receipt["loopback_port"] = 45999
+        receipt["proxy_port"] = 46000
+        return receipt
+    return _vary
+
+
+@pytest.fixture
+def vary_env_variant():
+    """Perturb only the allowlisted environment values that track the run root."""
+    def _vary(receipt):
+        values = receipt["worker_receipt"]["environment"]["values"]
+        values["XDG_CACHE_HOME"] = "/repo/run-2/cache"
+        return receipt
+    return _vary
+
 _RAW_RECORD_FIELD_NAMES: tuple[str, ...] = tuple(
     field.name for field in dataclass_fields(RawOsRecord)
 )
@@ -732,11 +767,12 @@ def make_v3_receipt():
                             "measurement_source": "PROCESS_ENVIRON",
                             "allowlist_id": "stage-b-env-allowlist.v1",
                             "prohibited_rule_set_id": "stage-b-env-prohibited.v1",
-                            "key_count": 1, "keys": ["PYTHONPATH"],
-                            "values": {"PYTHONPATH": "/repo/src"},
+                            "key_count": 2, "keys": ["PYTHONPATH", "XDG_CACHE_HOME"],
+                            "values": {"PYTHONPATH": "/repo/src",
+                                       "XDG_CACHE_HOME": "/repo/run-1/cache"},
                             "identity_value_digest": "sha256:" + "b" * 64,
                             "prohibited_variables_observed": [],
-                            "scan_scope_keys": ["PYTHONPATH"],
+                            "scan_scope_keys": ["PYTHONPATH", "XDG_CACHE_HOME"],
                             "run_id_observed": run_id,
                             "pythonpath_entries": ["/repo/src"]},
             "filesystem": {"operations": [
@@ -759,7 +795,7 @@ def make_v3_receipt():
         }
         receipt = {
             "schema_version": "stage-b-app-sandbox.v3", "run_id": run_id, "status": "SUCCEEDED",
-            "execution_mode": mode, "certified_stage_a_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA,
+            "execution_mode": mode, "loopback_port": 1, "proxy_port": 2, "certified_stage_a_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA,
             "signing": {"signature_status": "VALID", "identity": APPROVED_CN,
                         "designated_requirement": DR_FORM},
             "bundle": {"app_sandbox": True},

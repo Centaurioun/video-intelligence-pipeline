@@ -586,3 +586,57 @@ def validate_stage_b_v3_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
     _validate_v3_prohibited(receipt.get("prohibited_actions"))
     _validate_v3_stage_a(worker["stage_a"], worker["execution_mode"])
     return dict(receipt)
+
+
+# ---------------------------------------------------------------------------
+# v3 repeatability (plan Task 17).
+#
+# ONLY the explicitly run-variant surface is normalized: dynamic PIDs, dynamic
+# listener ports, monotonic/wall timestamps, the census observation digest (which
+# is derived from the dynamic worker PID), and the three environment keys whose
+# values legitimately track the run root.  Everything else -- execution mode,
+# source identity, the census CONTENT, typed filesystem primitives, the
+# attestation digest -- must compare exactly, so normalizing can never hide a
+# real divergence.
+# ---------------------------------------------------------------------------
+_V3_RUN_VARIANT_KEYS = frozenset({
+    "worker_pid", "probe_parent_pid", "probe_child_pid", "child_pid", "probeChildPID",
+    "process_identity", "loopback_port", "proxy_port",
+    "started_monotonic_ns", "finished_monotonic_ns",
+    "cleanup_duration_milliseconds", "started_at", "finished_at",
+    "observation_digest",
+})
+_V3_RUN_VARIANT_PLACEHOLDER = "<RUN_VARIANT>"
+
+
+def _v3_projection(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        projected: dict[Any, Any] = {}
+        for key, item in value.items():
+            if key in _V3_RUN_VARIANT_KEYS:
+                projected[key] = _V3_RUN_VARIANT_PLACEHOLDER
+            elif key == "values" and isinstance(item, Mapping):
+                projected[key] = {
+                    name: (_V3_RUN_VARIANT_PLACEHOLDER
+                           if name in ENVIRONMENT_RUN_VARIANT_KEYS_V3 else entry)
+                    for name, entry in item.items()}
+            else:
+                projected[key] = _v3_projection(item)
+        return projected
+    if isinstance(value, list):
+        return [_v3_projection(entry) for entry in value]
+    return value
+
+
+def compare_stage_b_v3_receipts(first: Mapping[str, Any],
+                               second: Mapping[str, Any]) -> tuple[bool, str | None]:
+    """Compare two v3 repeat receipts over the run-variant-normalized projection."""
+    validate_stage_b_v3_receipt(first)
+    validate_stage_b_v3_receipt(second)
+    a, b = _v3_projection(first), _v3_projection(second)
+    if a == b:
+        return True, None
+    for key in sorted(set(a) | set(b), key=str):
+        if a.get(key) != b.get(key):
+            return False, str(key)
+    return False, "receipt"
