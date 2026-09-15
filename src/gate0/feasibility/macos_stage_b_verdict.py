@@ -1385,9 +1385,6 @@ from gate0.feasibility.macos_stage_b_v3_predicates import (  # noqa: E402
     FAILED as V3_FAILED,
     NOT_OBSERVED as V3_NOT_OBSERVED,
     SATISFIED as V3_SATISFIED,
-    predicate_c12,
-    predicate_c13,
-    predicate_c15,
     predicate_c4_lineage,
     predicate_environment,
     predicate_filesystem_c16,
@@ -1473,9 +1470,91 @@ def _derive_v3(table: Mapping[str, Any], receipt: Mapping[str, Any],
     return derived
 
 
+def _v3_target_safety_state(receipt: Mapping[str, Any], artifact: Any,
+                            run_config_digest: str | None, now: str | None) -> str:
+    """C15's derivation over the hostname row's EXISTING declared surfaces.
+
+    Owner ruling §2: the verifier binds to the tracked external run-config digest
+    and the artifact reference; no producer-authored `target_literal` or
+    `run_config_digest` is added to the v3 envelope.  The hostname row's
+    `intent_label` is the literal, exactly as in v2.
+    """
+    row = _hostname_row(receipt)
+    intent_label = row.get("intent_label") if isinstance(row, Mapping) else None
+    return derive_target_safety_state(
+        artifact=artifact,
+        receipt_intent_label=intent_label if isinstance(intent_label, str) else "",
+        run_config_digest=run_config_digest if isinstance(run_config_digest, str) else None,
+        receipt_schema_version=(receipt.get("schema_version")
+                                if isinstance(receipt, Mapping) else ""),
+        now=now if isinstance(now, str) and now else _now_iso(),
+    )
+
+
+def _v3_closure_receipt(receipt: Mapping[str, Any], ruleset: Any) -> Mapping[str, Any]:
+    """A verifier-side projection carrying the DERIVED environment sanitation state.
+
+    §7.1 item 7 requires a sanitation state, but v3 structurally FORBIDS the
+    producer from authoring ``environment_sanitation_state`` (it is in
+    ``V3_FORBIDDEN_DERIVED_FIELDS`` and Task 12's predicate rejects it).  The
+    verifier therefore derives it from the measured primitives and supplies it to
+    the reused v2 closure.  Any producer-supplied value is deliberately
+    overwritten, so a producer can never assert sanitation.
+    """
+    projected = dict(receipt)
+    env_result = predicate_environment(receipt, ruleset=ruleset)
+    projected["environment_sanitation_state"] = (
+        SATISFIED if env_result[0] == SATISFIED else NOT_OBSERVED)
+    return projected
+
+
+def predicate_c13_v3(receipt: Mapping[str, Any], *, captures: Any = None,
+                     ruleset: Any = None) -> tuple[str, str | None, str | None]:
+    """v3 C13: the verifier-derived network authorization closure.
+
+    Binds the nine §7.1 inputs, consuming for the hostname arm only the
+    admissible **capture-level** OS-denial primitive.  It deliberately does NOT
+    consume C12 eligibility, C12 stage fidelity, or C15 target-safety state:
+    C13 must be capable of SATISFIED while C12 is NOT_OBSERVED or FAILED.
+    """
+    closure = derive_network_authorization_closure(
+        _v3_closure_receipt(receipt, ruleset), captures=captures)
+    return _predicate_c13(receipt, closure)
+
+
+def predicate_c15_v3(receipt: Mapping[str, Any], *, target_safety_artifact: Any = None,
+                     run_config_digest: str | None = None, now: str | None = None
+                     ) -> tuple[str, str | None, str | None]:
+    """v3 C15: satisfied ONLY when the derived target-safety state is VALIDATED.
+
+    A producer-authored "VALIDATED" string never grants truth, and the
+    validity-window behaviour introduced by the deterministic-time ruling is
+    preserved because the state is derived by the existing machinery.
+    """
+    state = _v3_target_safety_state(receipt, target_safety_artifact, run_config_digest, now)
+    return _predicate_c15(state)
+
+
+def predicate_c12_v3(receipt: Mapping[str, Any], *, captures: Any = None,
+                     target_safety_artifact: Any = None,
+                     run_config_digest: str | None = None, now: str | None = None
+                     ) -> tuple[str, str | None, str | None]:
+    """v3 C12: the hostname/resolver-shaped predicate over retained OS evidence.
+
+    Reuses the existing OS-evidence parsing/classification/selection machinery.
+    It does NOT consume C13 satisfaction: it derives its own target-safety state
+    independently, even though the walk happens to order C13 before C15 before
+    C12.  Only RESOLVER_SUPPORT satisfies; TRANSPORT stays non-satisfying.
+    """
+    state = _v3_target_safety_state(receipt, target_safety_artifact, run_config_digest, now)
+    result = derive_c12_eligibility(receipt, captures=captures, target_safety_state=state)
+    return _predicate_c12(receipt, captures, result)
+
+
 def derive_stage_b_v3_verdict(receipt: Mapping[str, Any], *,
                               os_evidence_captures: Any = None,
                               target_safety_artifact: Any = None,
+                              run_config_digest: str | None = None,
                               authorization: Any = None, attestation: Any = None,
                               verifier_identity: Any = None, source_tree: Any = None,
                               ruleset: Any = None, raw: Any = None,
@@ -1529,9 +1608,13 @@ def derive_stage_b_v3_verdict(receipt: Mapping[str, Any], *,
         # the v3 envelope carries, so the v2 predicate is reused verbatim.
         ("C8_C11", lambda: _predicate_c8_c11(receipt)),
         ("C16", lambda: predicate_filesystem_c16(receipt, raw=raw)),
-        ("C13", lambda: predicate_c13(receipt, captures=os_evidence_captures)),
-        ("C15", lambda: predicate_c15(receipt, target_safety_artifact=target_safety_artifact)),
-        ("C12", lambda: predicate_c12(receipt, captures=os_evidence_captures)),
+        ("C13", lambda: predicate_c13_v3(receipt, captures=os_evidence_captures,
+                                         ruleset=ruleset)),
+        ("C15", lambda: predicate_c15_v3(receipt, target_safety_artifact=target_safety_artifact,
+                                         run_config_digest=run_config_digest, now=now)),
+        ("C12", lambda: predicate_c12_v3(receipt, captures=os_evidence_captures,
+                                         target_safety_artifact=target_safety_artifact,
+                                         run_config_digest=run_config_digest, now=now)),
         ("prohibited_actions", lambda: predicate_prohibited_actions(
             receipt, authorization=authorization)),
         ("repeatability", lambda: predicate_repeatability(receipt)),

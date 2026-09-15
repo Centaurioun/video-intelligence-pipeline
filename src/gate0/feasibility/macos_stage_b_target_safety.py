@@ -267,6 +267,12 @@ def generate_target_safety_artifact(*, literal: str, run_config: Mapping[str, An
     host-state or protected-media operation: every value is declared input.
     """
     digest = "sha256:" + digest_bytes(canonical_bytes(dict(run_config)))
+    # The artifact binding's digest fields must be BARE 64-hex sha256, while the
+    # source identity renders its digest with a "sha256:" prefix.  Normalize the
+    # boundary here rather than loosening the artifact's digest predicate.
+    source_digest = run_config.get("execution_source_identity_digest")
+    if isinstance(source_digest, str) and source_digest.startswith("sha256:"):
+        source_digest = source_digest[len("sha256:"):]
     created = datetime.now(timezone.utc)
     expires = created + timedelta(seconds=TARGET_SAFETY_MAX_WINDOW_SECONDS)
     value = {
@@ -284,8 +290,7 @@ def generate_target_safety_artifact(*, literal: str, run_config: Mapping[str, An
                                                          STAGE_B_SCHEMA_VERSION_V3)),
             "entitlement_inventory_digest": run_config.get("entitlement_inventory_digest"),
             "execution_mode": run_config.get("execution_mode"),
-            "execution_source_identity_digest": run_config.get(
-                "execution_source_identity_digest"),
+            "execution_source_identity_digest": source_digest,
         },
         "host_state_binding": {
             "hosts_digest": run_config.get("hosts_digest"),

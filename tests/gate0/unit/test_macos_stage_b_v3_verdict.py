@@ -120,24 +120,38 @@ def test_the_terminal_sweep_performs_no_io(make_v3_receipt, full_v3_evidence, io
     assert io_spy.socket_calls == 0
 
 
-def test_the_v3_walk_cannot_pass_while_a_scientific_predicate_is_pending(
-        make_v3_receipt, full_v3_evidence):
-    """B2-22 fail-closed guard.
+def test_the_clean_synthetic_surface_reaches_pass(make_v3_receipt, full_v3_evidence):
+    """B2-22 RESOLVED: the walk is now PASS-capable on the synthetic surface.
 
-    No task body in revision 9 defines a v3 body for C2_C3, C8_C11, C13, C15 or
-    C12, so they are FAIL-CLOSED.  This node makes the consequence explicit and
-    permanent: a clean envelope must NOT reach PASS, and it must NOT be promoted,
-    while any of those predicates is pending.  If a future change makes the walk
-    return PASS without genuinely implementing them, this guard fails.
+    Under the bounded owner authorization, C13/C15/C12 are implemented by reusing
+    the v2 engine machinery over the v3 envelope's EXISTING declared surfaces plus
+    an external tracked run-config digest.  This node pins the positive result and
+    the laziness assertion is retained by its negative counterpart below.
     """
     out = derive_stage_b_v3_verdict(make_v3_receipt(), **full_v3_evidence)
+    assert out["status"] == "PASS"
+    assert out["verdict"] == "PASS"
+    assert out["promoting"] is True
+    assert out["failure_code"] is None
+    assert out["failing_predicate"] is None
+    # Every governed predicate ran and satisfied -- no fail-closed residue.
+    for name in V3_PREDICATE_ORDER:
+        assert out["predicates"][name]["status"] == "SATISFIED", name
+
+
+def test_a_withheld_capture_still_fails_closed_at_c13(make_v3_receipt, full_v3_evidence):
+    """No retained hostname capture, no closure: C13 fails closed.
+
+    Only the HOSTNAME-keyed capture is withheld: the PID-keyed record still feeds
+    the C4 boundary lookup, so this node isolates C13's §7.1 item-6 component
+    rather than tripping an earlier band.
+    """
+    evidence = dict(full_v3_evidence)
+    evidence["os_evidence_captures"] = {
+        key: value for key, value in full_v3_evidence["os_evidence_captures"].items()
+        if key != "hostname_resolver_shaped"}
+    out = derive_stage_b_v3_verdict(make_v3_receipt(), **evidence)
     assert out["promoting"] is False
-    assert out["verdict"] == "NEEDS_WORK"
-    # C2_C3 and C8_C11 are envelop-agnostic and are reused from the v2 engine, so
-    # they SATISFY on a clean v3 envelope.  The walk is LAZY and stops at the
-    # first still-pending predicate, so no later predicate ran at all.
-    assert out["predicates"]["C2_C3"]["status"] == "SATISFIED"
-    assert out["predicates"]["C8_C11"]["status"] == "SATISFIED"
     assert out["failing_predicate"] == "C13"
     assert out["predicates"]["C13"]["status"] == "NOT_OBSERVED"
     for later in ("C15", "C12", "prohibited_actions", "repeatability"):

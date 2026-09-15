@@ -57,15 +57,24 @@ def test_absent_capture_yields_boundary_evidence_absent(make_v3_receipt, os_reco
 
 
 def test_empty_capture_yields_boundary_evidence_absent(make_v3_receipt):
-    empty = {200: {"capture_id": "cap-1", "boundary": "APP_SANDBOX", "records": []}}
+    pid = make_v3_receipt()["worker_receipt"]["child_inheritance"]["probe_child_pid"]
+    empty = {pid: {"capture_id": "cap-1", "boundary": "APP_SANDBOX", "records": []}}
     status, _detail, code = predicate_c4_lineage(make_v3_receipt(), captures=empty)
     assert status == "FAILED"
     assert code == "C4_BOUNDARY_EVIDENCE_ABSENT"
 
 
 def test_a_macos_sandbox_record_is_not_app_sandbox(make_v3_receipt):
-    other = {200: {"capture_id": "cap-1", "boundary": "MACOS_SANDBOX",
-                   "records": [{"record_id": "r1", "pid": 200}]}}
+    pid = make_v3_receipt()["worker_receipt"]["child_inheritance"]["probe_child_pid"]
+    other = {pid: {"capture_id": "cap-1", "boundary": "MACOS_SANDBOX",
+                   "records": [{"record_id": "r1", "pid": pid}]}}
     status, _detail, code = predicate_c4_lineage(make_v3_receipt(), captures=other)
     assert status == "FAILED"
     assert code == "C4_BOUNDARY_NOT_APP_SANDBOX"
+
+
+def test_an_empty_capture_is_boundary_evidence_absent(make_v3_receipt):
+    pid = make_v3_receipt()["worker_receipt"]["child_inheritance"]["probe_child_pid"]
+    empty = {pid: {"capture_id": "cap-1", "boundary": "APP_SANDBOX", "records": []}}
+    _status, _detail, code = predicate_c4_lineage(make_v3_receipt(), captures=empty)
+    assert code == "C4_BOUNDARY_EVIDENCE_ABSENT"

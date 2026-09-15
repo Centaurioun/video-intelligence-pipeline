@@ -567,37 +567,16 @@ def predicate_worker_namespace(receipt: Mapping[str, Any]) -> Result:
 
 
 # ---------------------------------------------------------------------------
-# Task 15 — repeatability surface, and the C-group predicates pending a v3
-# re-expression.
+# Task 15 — the repeatability surface.
 #
-# IMPORTANT (B2-22, narrowed): C2_C3 and C8_C11 proved envelope-agnostic -- they
-# read only ``entitlements`` and the four generic rows' connected /
-# transmitted_bytes / os_permission_denied primitives, all of which the v3
-# envelope carries -- so ``derive_stage_b_v3_verdict`` reuses the v2 engine's
-# implementations verbatim.  C13, C15 and C12 are NOT envelope-agnostic: they
-# need an OS-evidence / target-safety / C12 linkage that no task body defines for
-# v3.  They are FAIL-CLOSED with a named code rather than fabricated as
-# SATISFIED, so the v3 walk cannot reach PASS and no producer can obtain a false
-# certification in the meantime.
+# C2_C3, C8_C11, C13, C15 and C12 are all implemented in S3
+# (`macos_stage_b_verdict.py`), which owns the v2 engine machinery they reuse:
+# C2_C3/C8_C11 are envelope-agnostic and used verbatim, and C13/C15/C12 are
+# verifier-derived over the v3 envelope's existing declared surfaces
+# (`intent_label`, `target_safety_validation_ref`, `os_evidence_ref`, the
+# attribution window, the retained capture) plus an EXTERNAL tracked
+# run-config digest (owner ruling, bounded C13/C15/C12 authorization).
 # ---------------------------------------------------------------------------
-V3_PENDING_SCIENTIFIC_PREDICATES = ("C13", "C15", "C12")
-
-
-def _pending(name: str) -> Result:
-    return _not_observed(f"V3_SCIENTIFIC_PREDICATE_PENDING:{name}", name)
-
-
-def predicate_c13(receipt: Mapping[str, Any], *, captures: Any = None) -> Result:
-    return _pending("C13")
-
-
-def predicate_c15(receipt: Mapping[str, Any], *, target_safety_artifact: Any = None) -> Result:
-    return _pending("C15")
-
-
-def predicate_c12(receipt: Mapping[str, Any], *, captures: Any = None) -> Result:
-    return _pending("C12")
-
 
 def predicate_repeatability(receipt: Mapping[str, Any]) -> Result:
     """The v3 receipt must carry the repeatability identity surface.

@@ -53,6 +53,7 @@ from gate0.feasibility.macos_stage_b_contract import (
     PROHIBITED_ENV_CREDENTIAL_KEYS_V3,
     PROHIBITED_ENV_PROXY_KEYS_V3,
     STAGE_B_SCHEMA_VERSION_V2,
+    STAGE_B_SCHEMA_VERSION_V3,
     WORKER_SCHEMA_VERSION_V2,
 )
 from gate0.feasibility.macos_stage_b_v3_schema import (
@@ -138,6 +139,11 @@ APPROVED_CN = "Apple Development: yiseri@gmail.com (67CW4SFWPM)"
 DR_FORM = ('identifier "org.centaurioun.video-intelligence-pipeline.gate0.stageb" '
            'and anchor apple generic and certificate leaf[subject.CN]')
 BASELINE_ENTITLEMENT_SHA = "c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4"
+
+# Task 15/C15: the externally retained, tracked v3 run-config digest.  Owner
+# ruling §2: this is a VERIFIER-side binding to an external tracked value, never
+# a producer-authored envelope field.
+V3_RUN_CONFIG_DIGEST = "d" * 64
 
 # ---------------------------------------------------------------------------
 # Task 9: the runner attestation and its canonical digest.
@@ -285,10 +291,13 @@ def io_spy(monkeypatch):
 # ---------------------------------------------------------------------------
 
 @pytest.fixture
-def full_v3_evidence(target_safety_artifact, os_records, raw_denial, authorization,
+def full_v3_evidence(os_records, raw_denial, authorization,
                      attestation, verifier_identity, source_tree, env_rules):
     return {"os_evidence_captures": os_records,
-            "target_safety_artifact": target_safety_artifact(),
+            "target_safety_artifact": make_target_safety_artifact(
+                config_digest=V3_RUN_CONFIG_DIGEST,
+                schema_version=STAGE_B_SCHEMA_VERSION_V3),
+            "run_config_digest": V3_RUN_CONFIG_DIGEST,
             "raw": raw_denial, "authorization": authorization, "attestation": attestation,
             "verifier_identity": verifier_identity, "source_tree": source_tree,
             "ruleset": env_rules, "now": "2026-09-13T22:30:00+00:00"}
@@ -325,7 +334,7 @@ def v3_run_config(tmp_path):
             "runner_attestation": str(root / "out" / "runner.json"),
             "loopback_port": 1, "proxy_port": 2,
             "target_literal": "stage-b-synthetic-resolver-probe.invalid",
-            "execution_source_identity_digest": "sha256:" + "s" * 64}
+            "execution_source_identity_digest": "sha256:" + "c" * 64}
 
 
 # ---------------------------------------------------------------------------
@@ -346,7 +355,10 @@ def vary_run_variant():
         c4["probe_child_pid"] = 800
         receipt["lifecycle"]["child_pid"] = 700
         for row in receipt["network"]["probes"].values():
-            row["process_identity"] = 800
+            # Only perturb rows that ALREADY carry the key: adding it would be a
+            # structural divergence, not a run-variant difference.
+            if "process_identity" in row:
+                row["process_identity"] = 800
         receipt["loopback_port"] = 45999
         receipt["proxy_port"] = 46000
         return receipt
@@ -554,9 +566,30 @@ def make_os_capture(*, query_status: str = "COMPLETE", loss_reported: bool = Fal
     )
 
 
+def _target_safety_binding(config_digest: str, schema_version: str) -> dict:
+    """The artifact's configuration binding.
+
+    A v3 binding additionally carries the execution mode and the
+    execution-source identity digest, which the Task-16 v3 acceptance rule makes
+    mandatory (they stay optional for v2, so v2 artifacts validate unchanged).
+    """
+    binding = {"run_config_path": "config.json",
+               "run_config_digest": config_digest,
+               "receipt_schema_version": schema_version,
+               "entitlement_inventory_digest": "b" * 64}
+    if schema_version == STAGE_B_SCHEMA_VERSION_V3:
+        binding["execution_mode"] = "STAGE_B_NETWORK_EVIDENCE_ONLY"
+        # NOTE: the target-safety module's digest predicate requires a BARE
+        # 64-hex sha256, while source identities are rendered with a "sha256:"
+        # prefix.  The generator normalizes at the boundary.
+        binding["execution_source_identity_digest"] = "c" * 64
+    return binding
+
+
 def make_target_safety_artifact(*, label: str = LITERAL,
                                 config_digest: str = RUN_CONFIG_DIGEST,
-                                status: str = "PASS") -> dict:
+                                status: str = "PASS",
+                                schema_version: str = STAGE_B_SCHEMA_VERSION_V2) -> dict:
     """A digest-valid, unexpired artifact bound to the literal and config digest.
 
     All eight pinned checks are ``status`` (``PASS`` by default), the run-config
@@ -571,10 +604,7 @@ def make_target_safety_artifact(*, label: str = LITERAL,
         "artifact_role": TARGET_SAFETY_ARTIFACT_ROLE, "target_literal": label,
         "target_class": "RFC6761_INVALID",
         "ruleset_version": TARGET_SAFETY_RULESET_VERSION, "checks": checks,
-        "configuration_binding": {"run_config_path": "config.json",
-                                  "run_config_digest": config_digest,
-                                  "receipt_schema_version": STAGE_B_SCHEMA_VERSION_V2,
-                                  "entitlement_inventory_digest": "b" * 64},
+        "configuration_binding": _target_safety_binding(config_digest, schema_version),
         "host_state_binding": {"hosts_digest": "c" * 64, "resolver_state": "ABSENT",
                                "literal_present_in_hosts": False, "read_at": NOW},
         "validity": {"created_at": NOW, "expires_at": EXPIRES,
@@ -741,8 +771,20 @@ def v2_evidence(v2_capture, target_safety_artifact):
 def make_v3_receipt():
     def _make(*, mode="STAGE_B_NETWORK_EVIDENCE_ONLY", asserted_stage="RESOLVER_SUPPORT",
               run_id="r1", **overrides):
-        c4 = {"worker_pid": 100, "probe_parent_pid": 100, "probe_child_pid": 200,
-              "probe_execution_id": "r1:hostname_resolver_shaped"}
+        # The v3 rows mirror the REAL worker's output: generic rows come from
+        # ``make_generic_row`` and the hostname row from ``make_hostname_row``, so
+        # the verifier's existing OS-evidence parsing, attribution-envelope and C12
+        # machinery apply unchanged (owner ruling §§3-5: reuse, do not create a
+        # parallel classifier).  Only ``denied_stage`` is v3-specific.
+        c4 = {"worker_pid": 100, "probe_parent_pid": 100, "probe_child_pid": CHILD_PID,
+              "probe_execution_id": EXECUTION_ID}
+        # NOTE: the hostname row's probe_execution_id must stay the capture's own
+        # EXECUTION_ID, or the A1-A6 attribution envelope cannot bind row to
+        # selected record and C12 reports ATTRIBUTION_LINKAGE_BROKEN.
+        rows = make_probes()
+        for key in GENERIC_KEYS:
+            rows[key]["denied_stage"] = asserted_stage
+        rows[HOSTNAME]["denied_stage"] = asserted_stage
         source = {"source_schema": "stage-b-execution-source.v1",
                   "module_scope_id": "stage-b-gate0-network-only-closure.v1",
                   "repo_root": "/repo",
@@ -760,24 +802,6 @@ def make_v3_receipt():
         # The aggregate digest is DERIVED, never a placeholder: the Task 14
         # predicate recomputes it (same defect class as B2-19/B2-20).
         source["source_digest"] = source_identity_digest(source)
-        # Row primitives mirror the REAL worker's `_v2_generic_row` output, which
-        # carries os_permission_denied / attempted_bytes / errno_observed.  The v3
-        # C8_C11 predicate reads os_permission_denied, so omitting it here would
-        # make that predicate unsatisfiable on an otherwise clean envelope.
-        rows = {name: {"probe_execution_id": f"r1:{name}", "process_identity": 200,
-                       "attempted": True, "connected": False, "attempted_bytes": 0,
-                       "transmitted_bytes": 0, "os_permission_denied": True,
-                       "errno_observed": 1,
-                       "denied_stage": asserted_stage} for name in
-                ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")}
-        rows["hostname_resolver_shaped"] = {"probe_execution_id": c4["probe_execution_id"],
-                                            "process_identity": c4["probe_child_pid"],
-                                            "attempted": True, "connected": False,
-                                            "attempted_bytes": 0,
-                                            "transmitted_bytes": 0,
-                                            "os_permission_denied": True,
-                                            "errno_observed": 1,
-                                            "denied_stage": asserted_stage}
         worker = {
             "schema_version": "stage-b-worker.v3", "run_id": run_id, "status": "SUCCEEDED",
             "execution_mode": mode, "asserted_stage": asserted_stage,
@@ -920,12 +944,20 @@ def wall_clock_subprocess_run():
 
 @pytest.fixture
 def os_records():
-    return {200: {"capture_id": "cap-1",
-                  "probe_execution_id": "r1:hostname_resolver_shaped",
-                  "boundary": "APP_SANDBOX",
-                  "records": [{"record_id": "r1", "pid": 200,
-                               "probe_execution_id": "r1:hostname_resolver_shaped",
-                               "denial_class": "APP_SANDBOX_DENIED"}]}}
+    """Retained OS evidence serving BOTH v3 verifier consumers.
+
+    Keyed by the dedicated probe child PID for the Task-8 C4 boundary lookup, and
+    by the hostname probe key for the C13/C12 closure machinery, which consumes
+    only the admissible **capture-level** OS-denial primitive (owner ruling §3).
+    One retained evidence set, two verifier readers — no producer envelope change.
+    """
+    return {CHILD_PID: {"capture_id": "cap-1",
+                        "probe_execution_id": EXECUTION_ID,
+                        "boundary": "APP_SANDBOX",
+                        "records": [{"record_id": "r1", "pid": CHILD_PID,
+                                     "probe_execution_id": EXECUTION_ID,
+                                     "denial_class": "APP_SANDBOX_DENIED"}]},
+            HOSTNAME: copy.deepcopy(make_capture())}
 
 
 @pytest.fixture

@@ -73,7 +73,10 @@ def test_target_safety_artifact_binds_v3_and_run_evidence(v3_run_config, tmp_pat
     b = json.loads(out.read_text())["configuration_binding"]
     assert b["receipt_schema_version"] == "stage-b-app-sandbox.v3"
     assert b["execution_mode"] == "STAGE_B_NETWORK_EVIDENCE_ONLY"
-    assert b["execution_source_identity_digest"].startswith("sha256:")
+    # The artifact module's digest predicate requires a BARE 64-hex sha256, so the
+    # generator normalizes the source identity's "sha256:"-prefixed digest at the
+    # boundary rather than loosening the artifact's own digest rule.
+    assert b["execution_source_identity_digest"] == "c" * 64
 
 
 def test_run_evidence_package_records_every_required_binding(tmp_path, v3_run_config, controller):
