@@ -31,6 +31,7 @@ the Task 5/6/7 files could migrate their local duplicates onto one source.
 from __future__ import annotations
 
 from dataclasses import fields as dataclass_fields
+import copy
 import hashlib
 import subprocess
 
@@ -518,7 +519,7 @@ def make_v3_receipt():
             "execution_mode": mode, "asserted_stage": asserted_stage,
             "immutable_identity_before": {"python_executable": "a" * 64},
             "immutable_identity_after": {"python_executable": "a" * 64},
-            "child_inheritance": c4, "network": {"probes": rows},
+            "child_inheritance": c4, "network": {"probes": copy.deepcopy(rows)},
             "environment": {"observation_schema": "stage-b-environment-observation.v1",
                             "observed_at": "WORKER_START_BEFORE_PROBE",
                             "measurement_source": "PROCESS_ENVIRON",
