@@ -49,6 +49,7 @@ experiments/persistent_local_index/
     test_storage.py
     test_source_lifecycle.py
     test_media_pts.py
+    test_embedding.py
     test_indexer.py
     test_search.py
     test_cli_e2e.py
@@ -72,15 +73,46 @@ Do not delete or rewrite `experiments/single-video-semantic-spike/`; it remains 
   - `digest_file(path: Path) -> str`
   - `digest_processor_assets(model_root: Path) -> str`
   - `semantic_space_id(space: SemanticSpace) -> str`
-  - `build_generation_spec(...) -> GenerationSpec`
+  - `assert_same_space(expected: SemanticSpace, live: SemanticSpace) -> None`
+  - `build_generation_spec(space: SemanticSpace, *, sampling_interval_seconds: float = 4.5) -> GenerationSpec`
   - `write_manifest(path: Path, spec: GenerationSpec, committed_rows: int) -> None`
   - `load_manifest(path: Path) -> dict[str, object]`
   - `validate_manifest_compatibility(manifest: Mapping[str, object], live: GenerationSpec) -> None`
 
+`SemanticSpace` fields are exactly:
+
+```python
+@dataclass(frozen=True)
+class SemanticSpace:
+    model_identity: str
+    frozen_revision: str
+    weights_sha256: str
+    processor_digest: str
+    image_preprocessing_digest: str
+    text_preprocessing_contract: str
+    embedding_dim: int
+    dtype: str
+    normalization: str
+```
+
+`GenerationSpec` fields are exactly:
+
+```python
+@dataclass(frozen=True)
+class GenerationSpec:
+    schema_version: int
+    generation_id: str
+    space: SemanticSpace
+    space_id: str
+    sampling_policy_id: str
+    sampling_policy_version: int
+    sampling_interval_seconds: float
+    selected_stream_policy: str
+```
+
 - [ ] **Step 1: Write failing tests for deterministic `space_id` and fail-closed mismatch**
 
 ```python
-# experiments/persistent_local_index/tests/test_model_space.py
 from dataclasses import replace
 import pytest
 from persistent_local_index.model_space import SemanticSpace, semantic_space_id, assert_same_space
@@ -93,7 +125,7 @@ def _space():
         weights_sha256="2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
         processor_digest="proc",
         image_preprocessing_digest="image",
-        text_preprocessing_contract='padding=max_length',
+        text_preprocessing_contract="padding=max_length",
         embedding_dim=768,
         dtype="float32",
         normalization="l2",
@@ -115,34 +147,26 @@ def test_space_mismatch_fails_closed_and_names_field():
 
 - [ ] **Step 2: Run the tests and verify RED**
 
-Run:
-
 ```bash
 PYTHONPATH=experiments pytest -q experiments/persistent_local_index/tests/test_model_space.py
 ```
 
-Expected: collection/import failure because `persistent_local_index.model_space` does not exist yet. Create only empty package/module scaffolding if necessary, rerun, and require the behavioral tests to fail because the functions are absent/unimplemented.
+Expected: first import/module failure until empty scaffolding exists, then behavioral failure because identity functions are absent. Do not count a typo/setup error as RED.
 
-- [ ] **Step 3: Implement the minimal immutable identity model**
+- [ ] **Step 3: Implement minimal immutable identity model**
 
-Use canonical JSON built by `json.dumps(..., sort_keys=True, separators=(",", ":"), ensure_ascii=False)` and SHA-256 of UTF-8 bytes. `SemanticSpace` fields are exactly those in the test. `GenerationSpec` adds:
+Use canonical JSON built by `json.dumps(..., sort_keys=True, separators=(",", ":"), ensure_ascii=False)` and SHA-256 of UTF-8 bytes. Derive `generation_id` deterministically from `space_id` plus sampling-policy fields, not wall-clock time.
+
+`build_generation_spec()` fixes v1 values:
 
 ```python
-@dataclass(frozen=True)
-class GenerationSpec:
-    schema_version: int
-    generation_id: str
-    space: SemanticSpace
-    space_id: str
-    sampling_policy_id: str
-    sampling_policy_version: int
-    sampling_interval_seconds: float
-    selected_stream_policy: str
+schema_version = 1
+sampling_policy_id = "coarse-pts-4.5s"
+sampling_policy_version = 1
+selected_stream_policy = "first-video-stream"
 ```
 
-`sampling_interval_seconds` is exactly `4.5` for v1. Derive `generation_id` deterministically from `space_id + sampling-policy fields`, not from wall-clock time.
-
-`digest_processor_assets()` hashes, in lexical filename order, the filename plus SHA-256 of every present required local processor/config asset from this allowlist:
+`digest_processor_assets()` hashes, in lexical filename order, the filename plus SHA-256 of every required local processor/config asset from this allowlist:
 
 ```python
 (
@@ -155,19 +179,17 @@ class GenerationSpec:
 )
 ```
 
-Missing required files raise `ValueError("PROCESSOR_ASSET_MISSING:<name>")`.
+Missing files raise `ValueError("PROCESSOR_ASSET_MISSING:<name>")`. `image_preprocessing_digest` is the SHA-256 of `preprocessor_config.json`. The text preprocessing contract string is exactly `padding=max_length`.
 
 - [ ] **Step 4: Add manifest round-trip and mismatch tests**
 
-Test that manifest write/load preserves all fields and that any of model identity, weights digest, processor digest, image preprocessing digest, text preprocessing contract, dimension, dtype, normalization, or sampling policy mismatch is rejected with the mismatched field named.
+Test that manifest write/load preserves all fields and that any model identity, weights digest, processor digest, image preprocessing digest, text preprocessing contract, dimension, dtype, normalization, or sampling-policy mismatch is rejected with the mismatched field named.
 
 - [ ] **Step 5: Run Task 1 tests GREEN**
 
 ```bash
 PYTHONPATH=experiments pytest -q experiments/persistent_local_index/tests/test_model_space.py
 ```
-
-Expected: all PASS.
 
 - [ ] **Step 6: Commit Task 1**
 
@@ -187,33 +209,60 @@ git commit -m "feat(index): define persistent semantic-space identity"
 **Interfaces:**
 - Consumes: `GenerationSpec` from Task 1.
 - Produces:
-  - `GenerationPaths`
-  - `WriterLock`
-  - `open_or_create_generation(index_root: Path, spec: GenerationSpec) -> GenerationPaths`
-  - `connect_db(paths: GenerationPaths, *, readonly: bool = False) -> sqlite3.Connection`
-  - `reconcile_vector_tail(paths: GenerationPaths, conn: sqlite3.Connection, row_width_bytes: int) -> None`
-  - `append_source_segment(paths, conn, source_record, samples, normalized_vectors, staged_thumbnails) -> tuple[int, int]`
-  - `read_committed_counts(conn) -> tuple[int, int]`
+
+```python
+@dataclass(frozen=True)
+class GenerationPaths:
+    root: Path
+    manifest: Path
+    database: Path
+    vectors: Path
+    thumbs: Path
+    staging: Path
+    lock: Path
+
+@dataclass(frozen=True)
+class PersistedSample:
+    pts: int
+    timebase_num: int
+    timebase_den: int
+    pts_time: float
+    timestamp_human: str
+    thumbnail_stage_path: Path
+```
+
+Functions:
+
+```python
+open_or_create_generation(index_root: Path, spec: GenerationSpec) -> GenerationPaths
+connect_db(paths: GenerationPaths, *, readonly: bool = False) -> sqlite3.Connection
+reconcile_vector_tail(paths: GenerationPaths, conn: sqlite3.Connection, row_width_bytes: int) -> None
+read_committed_counts(conn: sqlite3.Connection) -> tuple[int, int]
+append_source_segment(
+    paths: GenerationPaths,
+    conn: sqlite3.Connection,
+    *,
+    source_sha256: str,
+    source_metadata: Mapping[str, object],
+    samples: Sequence[PersistedSample],
+    normalized_vectors: np.ndarray,
+) -> tuple[int, int]
+```
+
+`WriterLock(paths.lock)` is a context manager.
 
 - [ ] **Step 1: Write failing schema/vector integrity tests**
 
-The tests must establish these exact behaviors:
+Required tests:
 
 ```python
-def test_vector_tail_beyond_sqlite_commit_is_truncated_on_writer_resume(...):
-    # commit two rows, append arbitrary extra bytes outside DB transaction,
-    # run reconcile, expect physical file length == committed_vector_bytes.
-
-
-def test_vector_file_shorter_than_committed_length_fails_closed(...):
-    # DB says two rows committed; truncate file to one row; expect
-    # ValueError("VECTOR_FILE_SHORTER_THAN_COMMITTED")
-
-
-def test_second_writer_lock_fails_closed(...):
-    # first WriterLock held; second nonblocking acquisition raises
-    # RuntimeError("CONCURRENT_WRITER")
+def test_vector_tail_beyond_sqlite_commit_is_truncated_on_writer_resume(...): ...
+def test_vector_file_shorter_than_committed_length_fails_closed(...): ...
+def test_second_writer_lock_fails_closed(...): ...
+def test_reader_memmaps_only_sqlite_committed_prefix(...): ...
 ```
+
+Also test that SQLite `generation_state` is the authority for committed row/byte counts. `manifest.json` mirrors `committed_rows` and is refreshed atomically after successful commits; a lower manifest mirror may be repaired by the next writer, but a manifest count larger than SQLite must fail closed as inconsistent state.
 
 - [ ] **Step 2: Run tests and verify intended RED**
 
@@ -222,8 +271,6 @@ PYTHONPATH=experiments pytest -q experiments/persistent_local_index/tests/test_s
 ```
 
 - [ ] **Step 3: Implement exact SQLite schema**
-
-Use stdlib SQLite and create tables with these minimum columns:
 
 ```sql
 CREATE TABLE generation_state (
@@ -282,36 +329,33 @@ CREATE INDEX samples_active_idx ON samples(active, row_id);
 CREATE INDEX source_locations_sha_idx ON source_locations(source_sha256);
 ```
 
-Set `PRAGMA foreign_keys=ON`. Do not store dense vectors as SQLite BLOBs.
+Set `PRAGMA foreign_keys=ON`. Dense vectors never enter SQLite BLOB storage.
 
 - [ ] **Step 4: Implement automatic writer lock with `fcntl.flock`**
 
-`WriterLock` opens `<generation>/writer.lock` and uses `LOCK_EX | LOCK_NB`; the OS releases the lock automatically on process exit. Never delete the lock file as a concurrency protocol.
+Open `<generation>/writer.lock`; acquire `LOCK_EX | LOCK_NB`; second writer raises `RuntimeError("CONCURRENT_WRITER")`. Keep the lock file; OS process exit releases the lock.
 
-- [ ] **Step 5: Implement fixed-width vector reconciliation and append protocol**
+- [ ] **Step 5: Implement fixed-width vector reconciliation and append**
 
-For `float32[768]`, row width is `3072` bytes. Before any append:
+For float32[768], row width is `3072` bytes. Before append:
 
-1. read SQLite committed byte length;
-2. physical file shorter -> fail closed;
-3. physical file longer -> truncate to committed length and fsync;
-4. append staged vector bytes and fsync;
-5. only then start one SQLite transaction that inserts samples/source row range and advances committed row/byte counts;
-6. if SQLite transaction fails, leave tail uncommitted; next writer reconciliation truncates it.
+1. read SQLite committed bytes;
+2. physical file shorter -> `ValueError("VECTOR_FILE_SHORTER_THAN_COMMITTED")`;
+3. physical file longer -> truncate to committed bytes and fsync;
+4. validate `normalized_vectors` is finite, shape `[N,768]`, dtype float32, each row norm close to 1;
+5. append bytes and fsync;
+6. start one SQLite transaction inserting sample provenance/source row range and advancing committed counts;
+7. after DB commit, atomically rewrite manifest mirror with the new committed row count.
 
-Validate vector array is finite, shape `[N, 768]`, dtype float32, and each row L2 norm is close to 1 before append.
+If DB commit fails, the appended bytes remain uncommitted tail and are truncated by the next writer reconciliation.
 
-- [ ] **Step 6: Add memmap committed-prefix test**
-
-Test that readers expose exactly `committed_row_count` rows even when an uncommitted tail physically exists.
-
-- [ ] **Step 7: Run Task 2 tests GREEN**
+- [ ] **Step 6: Run Task 2 tests GREEN**
 
 ```bash
 PYTHONPATH=experiments pytest -q experiments/persistent_local_index/tests/test_storage.py
 ```
 
-- [ ] **Step 8: Commit Task 2**
+- [ ] **Step 7: Commit Task 2**
 
 ```bash
 git add experiments/persistent_local_index/storage.py experiments/persistent_local_index/tests/test_storage.py
@@ -330,31 +374,18 @@ git commit -m "feat(index): add transactional local vector storage"
 
 **Interfaces:**
 - Produces:
-  - `SourceIdentity`
-  - `StreamInfo`
-  - `SampledFrame`
-  - `sha256_file(path: Path) -> str`
-  - `probe_stream(video: Path) -> StreamInfo`
-  - `sample_one_pass(video: Path, every_seconds: float, staging_dir: Path) -> list[SampledFrame]`
-  - `make_thumbnail(src_png: Path, dst_jpg: Path, *, max_side: int = 160, quality: int = 70) -> None`
-
-- [ ] **Step 1: Port the existing CFR/VFR/no-full-enumeration tests as RED against the new module**
-
-Preserve the existing oracle structure: synthetic CFR and VFR media, full enumeration used only as test ground truth, and a subprocess spy asserting the new production sampler does not invoke full-frame `-show_frames` enumeration.
-
-- [ ] **Step 2: Verify RED before implementation**
-
-```bash
-PYTHONPATH=experiments pytest -q experiments/persistent_local_index/tests/test_media_pts.py
-```
-
-- [ ] **Step 3: Implement the new experimental media module by carrying forward the proven algorithm**
-
-Use one sequential FFmpeg decode, `select` based on presentation time `t`, and `showinfo`-emitted `pts_time`. Convert observed `pts_time` to integer PTS using the probed source timebase and verify the round trip. Do not use ordinal/nominal-fps arithmetic.
-
-`SampledFrame` must include:
 
 ```python
+@dataclass(frozen=True)
+class StreamInfo:
+    stream_index: int
+    codec: str
+    width: int
+    height: int
+    timebase_num: int
+    timebase_den: int
+    duration_seconds: float | None
+
 @dataclass(frozen=True)
 class SampledFrame:
     pts: int
@@ -365,9 +396,32 @@ class SampledFrame:
     image_path: Path
 ```
 
+Functions:
+
+```python
+sha256_file(path: Path) -> str
+probe_stream(video: Path) -> StreamInfo
+sample_one_pass(video: Path, every_seconds: float, staging_dir: Path) -> list[SampledFrame]
+make_thumbnail(src_png: Path, dst_jpg: Path, *, max_side: int = 160, quality: int = 70) -> None
+```
+
+- [ ] **Step 1: Port existing CFR/VFR/no-full-enumeration tests as RED against the new module**
+
+Preserve the prior oracle: synthetic CFR and VFR media; full enumeration used only inside the test as ground truth; subprocess spy asserting production sampler never invokes full-frame `-show_frames`.
+
+- [ ] **Step 2: Verify RED**
+
+```bash
+PYTHONPATH=experiments pytest -q experiments/persistent_local_index/tests/test_media_pts.py
+```
+
+- [ ] **Step 3: Carry forward the proven one-pass algorithm**
+
+Use one sequential FFmpeg decode, `select` based on presentation time `t`, and `showinfo`-emitted `pts_time`. Convert observed `pts_time` to integer PTS with the probed source timebase and verify round trip. Never use ordinal/nominal-fps arithmetic.
+
 - [ ] **Step 4: Add thumbnail tests**
 
-Generate a known PNG and verify retained JPEG longest side <=160, nonzero file size, and RGB decodability. Thumbnail creation must not mutate the sampled PNG or source video.
+Generate a known PNG and verify retained JPEG longest side <=160, nonzero size, RGB decodability, and source/sample PNG remains byte-identical.
 
 - [ ] **Step 5: Run Task 3 tests GREEN**
 
@@ -393,17 +447,25 @@ git commit -m "feat(index): preserve measured PTS in one-pass sampler"
 
 **Interfaces:**
 - Produces:
-  - `LocalSiglipSession`
-  - `load_session(model_root: Path, expected_weights_sha256: str, *, device: Literal['cpu','mps']) -> LocalSiglipSession`
-  - `embed_images(session, image_paths: Sequence[Path], *, batch_size: int = 8) -> np.ndarray`
-  - `embed_texts(session, texts: Sequence[str]) -> np.ndarray`
-  - `l2_normalize(matrix: np.ndarray) -> np.ndarray`
+
+```python
+@dataclass
+class LocalSiglipSession:
+    adapter: LocalSiglipEmbeddingAdapter
+    device: str
+    dimension: int
+
+load_session(model_root: Path, expected_weights_sha256: str, *, device: str) -> LocalSiglipSession
+embed_images(session: LocalSiglipSession, image_paths: Sequence[Path], *, batch_size: int = 8) -> np.ndarray
+embed_texts(session: LocalSiglipSession, texts: Sequence[str]) -> np.ndarray
+l2_normalize(matrix: np.ndarray) -> np.ndarray
+```
 
 - [ ] **Step 1: Write failing tests for normalization, MPS fail-loud behavior, and max-length text padding**
 
-Use fakes for ordinary unit tests. The processor fake must record kwargs and the text test must assert `padding == "max_length"`. A requested MPS device with unavailable backend must raise `RuntimeError("MPS_REQUESTED_BUT_UNAVAILABLE")`; never silently fall back to CPU.
+Use fakes for unit tests. Processor fake records kwargs and text test asserts `padding == "max_length"`. Requested MPS with unavailable backend raises `RuntimeError("MPS_REQUESTED_BUT_UNAVAILABLE")`; never silently fall back.
 
-- [ ] **Step 2: Run tests RED**
+- [ ] **Step 2: Run RED**
 
 ```bash
 PYTHONPATH=experiments:src pytest -q experiments/persistent_local_index/tests/test_embedding.py
@@ -411,13 +473,11 @@ PYTHONPATH=experiments:src pytest -q experiments/persistent_local_index/tests/te
 
 - [ ] **Step 3: Implement minimal session wrapper**
 
-Load through the existing frozen local SigLIP adapter identity checks, then explicitly move model and processor tensors to the requested device in the experimental wrapper. Use `torch.inference_mode()`. For MPS timing/semantic use, synchronize only where required by tests/benchmarks, not after every row.
+Load through existing local SigLIP asset/digest checks, move model and processor tensors to requested device in this experimental wrapper, use `torch.inference_mode()`, return CPU `np.float32` matrices, and L2-normalize outputs before persistence/search.
 
-Image output and text output are returned as CPU `np.float32` matrices and L2-normalized before persistence/search.
+- [ ] **Step 4: Run bounded already-present real-model compatibility smoke**
 
-- [ ] **Step 4: Run a bounded real-model compatibility test using only already-present local model assets**
-
-No media is needed. Create one tiny synthetic PIL image in `/tmp`, embed it plus one text string on CPU and MPS (if available), verify finite shape `(1,768)` and same topological space via cosine agreement near 1. This is local-model execution, not archive execution.
+Create one synthetic PIL image in `/tmp`; embed it plus one text string on CPU and MPS (if available); verify finite `(1,768)` outputs and CPU/MPS corresponding-vector cosine near 1. No source video, network, download, or provider call.
 
 - [ ] **Step 5: Run Task 4 tests GREEN**
 
@@ -444,24 +504,55 @@ git commit -m "feat(index): add local SigLIP embedding session"
 **Interfaces:**
 - Consumes: Tasks 1-4.
 - Produces:
-  - `discover_inputs(input_path: Path) -> tuple[Path, ...]`
-  - `index_inputs(input_path: Path, index_root: Path, spec: GenerationSpec, embedder: ImageEmbedder, *, device: str) -> IndexSummary`
-  - `index_one_source(video: Path, generation: GenerationPaths, ...) -> SourceIndexResult`
 
-- [ ] **Step 1: Write lifecycle RED tests using tiny fake media/embedder seams**
+```python
+@dataclass(frozen=True)
+class SourceIndexResult:
+    path: str
+    source_sha256: str
+    disposition: str  # INDEXED / SKIPPED_UNCHANGED / REUSED_DUPLICATE / FAILED
+    row_start: int | None
+    row_end: int | None
+    error: str | None
+
+@dataclass(frozen=True)
+class IndexSummary:
+    generation_id: str
+    indexed: int
+    skipped: int
+    reused: int
+    failed: int
+    results: tuple[SourceIndexResult, ...]
+
+discover_inputs(input_path: Path) -> tuple[Path, ...]
+index_inputs(
+    input_path: Path,
+    index_root: Path,
+    spec: GenerationSpec,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray],
+) -> IndexSummary
+index_one_source(
+    video: Path,
+    generation: GenerationPaths,
+    spec: GenerationSpec,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray],
+) -> SourceIndexResult
+```
+
+The real CLI supplies `image_embedder` as a closure around `LocalSiglipSession`; tests inject deterministic fakes.
+
+- [ ] **Step 1: Write lifecycle RED tests**
 
 Required tests:
 
-1. `unchanged digest -> skip decode/embed`
-2. `same digest at second path -> reuse existing row range; no second image embed`
-3. `changed bytes at same path -> append new source object/rows; path moves only after new object COMPLETE`
-4. `old digest remains active if another location still points to it`
-5. `old digest becomes inactive and all its samples inactive only when no active location references it`
-6. `IN_PROGRESS source after interruption is redone; no partial rows searchable`
-7. `source failure leaves previous COMPLETE sources valid`
-8. `source SHA before/after indexing fixture remains identical`
-
-Use injected fake sampler/embedder in these tests so they run quickly.
+1. unchanged digest -> skip sampler/embedder;
+2. same digest at second path -> reuse row range, no second image embedding;
+3. changed bytes at same path -> append new source/rows, location moves only after new source COMPLETE;
+4. old digest remains active while another location references it;
+5. old digest becomes `SUPERSEDED`, and its samples inactive, only when no location references it;
+6. stale `IN_PROGRESS` source is redone and exposes no partial searchable rows;
+7. per-source failure leaves earlier COMPLETE sources valid;
+8. source bytes are unchanged before/after fixture indexing.
 
 - [ ] **Step 2: Run RED**
 
@@ -471,28 +562,34 @@ PYTHONPATH=experiments:src pytest -q \
   experiments/persistent_local_index/tests/test_indexer.py
 ```
 
-- [ ] **Step 3: Implement deterministic discovery**
+- [ ] **Step 3: Implement deterministic authorized discovery**
 
-For a file input: index only that exact file. For a directory: recursively enumerate regular files with a small explicit video suffix allowlist (`.mp4`, `.mov`, `.m4v`, `.mkv`) sorted by UTF-8 path bytes. Do not follow symlinked directories. Do not search outside the authorized input root.
+For file input, index only that exact file. For directory input, recursively enumerate regular files with allowlist `.mp4`, `.mov`, `.m4v`, `.mkv`, sorted by UTF-8 path bytes. Do not follow symlinked directories and never search outside the supplied input root.
 
-- [ ] **Step 4: Implement per-source staging and commit**
+- [ ] **Step 4: Hold one `WriterLock` for the entire indexing invocation**
 
-Each source gets `<generation>/staging/<sha256-or-random-attempt>/`. Stage PNGs/JPEGs and a temporary vector segment there. Only after sampler + thumbnails + embeddings succeed:
+This is v1's exclusive-writer contract. Within that lock, repair stale tail/state before processing sources. Expensive decoding/embedding remains serial in v1; no parallel writer or append pipeline is introduced.
 
-1. acquire `WriterLock`;
-2. reconcile vector tail;
-3. append vectors;
-4. in one SQLite transaction insert samples, set source COMPLETE/range, advance committed counts, update source location, and update activity for any previous digest at that path;
-5. publish thumbnails to `thumbs/<row_id>.jpg` with atomic `os.replace` where possible;
+- [ ] **Step 5: Implement explicit IN_PROGRESS lifecycle and per-source staging**
+
+Before expensive work, record/refresh the new source object as `IN_PROGRESS` without moving an existing path association away from its currently COMPLETE digest. Stage PNGs/JPEGs and a temporary vector segment under `<generation>/staging/<attempt>/`.
+
+Only after sampling, thumbnails, and embeddings succeed:
+
+1. reconcile vector tail;
+2. append vector bytes and fsync;
+3. in one SQLite transaction insert samples, set new source COMPLETE/range, advance committed counts, move/update the source location, and recompute activity of the old digest at that path;
+4. atomically refresh manifest committed-row mirror;
+5. publish thumbnails to `thumbs/<row_id>.jpg` using `os.replace` where possible;
 6. remove staging.
 
-If thumbnail publication fails after vector/DB commit, retain COMPLETE vector/PTS evidence and report missing thumbnail; do not roll back source evidence by rewriting vector history.
+If thumbnail publication fails after the vector/DB commit, the source remains COMPLETE; missing thumbnail is reported as cache loss, not evidence rollback.
 
-- [ ] **Step 5: Implement duplicate reuse and source-change rules**
+- [ ] **Step 6: Implement duplicate reuse and source-change rules**
 
-A COMPLETE matching source SHA reuses the existing row range. Update location association only. For path change to new digest, do not deactivate old digest until the new digest is COMPLETE and the location switch transaction succeeds. Recompute old-source activity based on remaining locations.
+A COMPLETE matching source SHA reuses existing rows and only upserts location. When a path changes to a new digest, old rows are deactivated only if no remaining source location references the old digest.
 
-- [ ] **Step 6: Run Task 5 tests GREEN**
+- [ ] **Step 7: Run Task 5 tests GREEN**
 
 ```bash
 PYTHONPATH=experiments:src pytest -q \
@@ -500,7 +597,7 @@ PYTHONPATH=experiments:src pytest -q \
   experiments/persistent_local_index/tests/test_indexer.py
 ```
 
-- [ ] **Step 7: Commit Task 5**
+- [ ] **Step 8: Commit Task 5**
 
 ```bash
 git add experiments/persistent_local_index/indexer.py \
@@ -518,35 +615,64 @@ git commit -m "feat(index): add restartable incremental video indexing"
 - Create: `experiments/persistent_local_index/tests/test_search.py`
 
 **Interfaces:**
-- Consumes: generation manifest/storage + text embedding session.
 - Produces:
-  - `SearchHit` frozen dataclass
-  - `query_generation(index_root: Path, live_spec: GenerationSpec, texts: Sequence[str], text_embedder: TextEmbedder, *, top_k: int) -> dict[str, tuple[SearchHit, ...]]`
-  - `exact_top_k(vectors: np.ndarray, query: np.ndarray, active_rows: Sequence[int], metadata: Mapping[int, SampleMeta], top_k: int) -> tuple[SearchHit, ...]`
+
+```python
+@dataclass(frozen=True)
+class SampleMeta:
+    row_id: int
+    source_sha256: str
+    source_path: str | None
+    pts: int
+    timebase_num: int
+    timebase_den: int
+    timestamp_human: str
+    thumbnail_path: str | None
+    active: bool
+
+@dataclass(frozen=True)
+class SearchHit:
+    query: str
+    rank: int
+    score: float
+    row_id: int
+    source_path: str | None
+    source_sha256: str
+    pts: int
+    timebase_num: int
+    timebase_den: int
+    timestamp_human: str
+    thumbnail_path: str | None
+    thumbnail_status: str
+
+exact_top_k(
+    vectors: np.ndarray,
+    query: np.ndarray,
+    metadata: Mapping[int, SampleMeta],
+    top_k: int,
+) -> tuple[SearchHit, ...]
+
+query_generation(
+    index_root: Path,
+    live_spec: GenerationSpec,
+    texts: Sequence[str],
+    text_embedder: Callable[[Sequence[str]], np.ndarray],
+    *,
+    top_k: int,
+) -> dict[str, tuple[SearchHit, ...]]
+```
 
 - [ ] **Step 1: Write RED tests for exact search and query non-actions**
 
-Required behaviors:
+Required tests:
 
 ```python
-def test_exact_top_k_masks_inactive_rows_and_breaks_ties_deterministically(...):
-    # Equal scores tie by source_sha256 bytes, PTS/timebase rational, then row_id.
-
-
-def test_query_rejects_semantic_space_mismatch_before_scoring(...):
-    ...
-
-
-def test_query_never_invokes_ffmpeg_or_video_decode(monkeypatch, ...):
-    monkeypatch subprocess.run to raise AssertionError if called.
-
-
-def test_query_never_calls_image_embedder(...):
-    # Provide only a text embedder seam; no image embedding object exists in query API.
-
-
-def test_missing_thumbnail_is_reported_without_source_decode(...):
-    ...
+def test_exact_top_k_masks_inactive_rows_and_breaks_ties_deterministically(...): ...
+def test_query_rejects_semantic_space_mismatch_before_scoring(...): ...
+def test_query_never_invokes_ffmpeg_or_video_decode(monkeypatch, ...): ...
+def test_query_api_has_no_image_embedder_dependency(...): ...
+def test_missing_thumbnail_is_reported_without_source_decode(...): ...
+def test_manifest_commit_count_larger_than_sqlite_fails_closed(...): ...
 ```
 
 - [ ] **Step 2: Verify RED**
@@ -557,42 +683,33 @@ PYTHONPATH=experiments:src pytest -q experiments/persistent_local_index/tests/te
 
 - [ ] **Step 3: Implement committed-prefix memmap exact cosine**
 
-Vectors are already normalized. Normalize text query once, memory-map shape `(committed_rows, 768)`, score with one `matrix @ query` operation, then mask rows whose `samples.active=0` to negative infinity. Do not load vectors row-by-row from SQLite.
+SQLite `generation_state` is authoritative for committed rows/bytes. Validate physical vector length >= committed bytes and divisible by row width. Memory-map only shape `(committed_rows, 768)`. Manifest semantic identity must match `live_spec`; if its mirrored committed row count is lower than SQLite, treat it as a stale mirror and continue read-only from SQLite while reporting status; if manifest mirror is greater than SQLite, fail closed.
 
-Deterministic tie key:
+Vectors and text are L2-normalized, so score is one `matrix @ query` operation. Inactive rows receive `-inf` and cannot win.
 
-```python
-(-score, source_sha256.encode("utf-8"), pts * timebase_num / timebase_den, row_id)
+- [ ] **Step 4: Implement deterministic total ordering without float timestamps**
+
+Primary key: descending score. Tie key after equal score:
+
+```text
+source_sha256 UTF-8 bytes
+normalized rational PTS time as (numerator, denominator)
+row_id
 ```
 
-Do not compare timestamps by floating point if avoidable: represent temporal tie component as normalized rational `(pts * num, den)` or use cross multiplication in an explicit helper. Reuse the spirit of `src/gate0/ranking.py`: score first, then stable byte/rational identities.
+Normalize rational `pts * timebase_num / timebase_den` by gcd, and compare rationals exactly by cross multiplication or `fractions.Fraction`. This follows the deterministic-ranking spirit of `src/gate0/ranking.py` without importing Gate-0 representation contracts into the experiment.
 
-- [ ] **Step 4: Return full provenance**
+- [ ] **Step 5: Return full provenance**
 
-Each `SearchHit` includes:
+`SearchHit` fields are exactly the dataclass above. Missing thumbnail returns `thumbnail_status="MISSING"`; query never decodes source to repair it.
 
-```python
-query: str
-rank: int
-score: float
-row_id: int
-source_path: str | None
-source_sha256: str
-pts: int
-timebase_num: int
-timebase_den: int
-timestamp_human: str
-thumbnail_path: str | None
-thumbnail_status: str  # PRESENT / MISSING
-```
-
-- [ ] **Step 5: Run Task 6 tests GREEN**
+- [ ] **Step 6: Run Task 6 tests GREEN**
 
 ```bash
 PYTHONPATH=experiments:src pytest -q experiments/persistent_local_index/tests/test_search.py
 ```
 
-- [ ] **Step 6: Commit Task 6**
+- [ ] **Step 7: Commit Task 6**
 
 ```bash
 git add experiments/persistent_local_index/search.py experiments/persistent_local_index/tests/test_search.py
@@ -610,7 +727,6 @@ git commit -m "feat(index): add exact read-only semantic search"
 - Create: `docs/experiments/2026-09-15-persistent-local-semantic-index-v1-evidence.md`
 
 **Interfaces:**
-- Produces executable conceptual surfaces:
 
 ```text
 python -m persistent_local_index.cli index \
@@ -629,17 +745,16 @@ python -m persistent_local_index.cli query \
   --device mps|cpu
 ```
 
-- [ ] **Step 1: Write a synthetic E2E RED test**
+- [ ] **Step 1: Write synthetic E2E RED test**
 
-Generate two tiny local videos with FFmpeg in a temporary directory (for example, clearly different solid/shape scenes). The test must:
+Generate two tiny local videos with FFmpeg in a temporary directory. With deterministic fake embedding closures, test:
 
-1. index both videos once;
-2. capture committed row count/vector SHA or length;
-3. run two text queries through a deterministic fake text/image embedding seam for mechanical E2E;
-4. run query twice and assert the second query run does not invoke FFmpeg and does not mutate vector/SQLite files;
-5. rerun `index` unchanged and assert no additional rows are appended;
-6. duplicate one source file under another path and assert row reuse;
-7. replace one path's bytes and assert new rows append while historical rows remain physically present.
+1. index both once;
+2. capture committed row count/vector length;
+3. query twice and assert neither query invokes FFmpeg or mutates vector/SQLite files;
+4. rerun index unchanged and assert no rows appended;
+5. duplicate one source under another path and assert row reuse;
+6. replace one path's bytes and assert new rows append while historical rows remain physical and old activity follows location-reference rules.
 
 - [ ] **Step 2: Verify RED**
 
@@ -649,7 +764,9 @@ PYTHONPATH=experiments:src pytest -q experiments/persistent_local_index/tests/te
 
 - [ ] **Step 3: Implement minimal argparse CLI**
 
-No daemon/server. Output machine-readable JSON summary to stdout. `query` supports repeated `--query`. `index` uses fixed v1 sampling interval 4.5 s; do not expose per-source sampling knobs.
+No daemon/server. JSON summary to stdout. `query` supports repeated `--query`. `index` uses fixed v1 interval 4.5 s; no per-source sampling knob.
+
+The CLI builds the live `GenerationSpec` from local model/config digests. `index` creates/resumes the matching generation. `query` opens only the matching generation and fails closed on identity mismatch.
 
 - [ ] **Step 4: Run full experimental test suite**
 
@@ -657,9 +774,7 @@ No daemon/server. Output machine-readable JSON summary to stdout. `query` suppor
 PYTHONPATH=experiments:src pytest -q experiments/persistent_local_index/tests
 ```
 
-Expected: all PASS.
-
-- [ ] **Step 5: Run the inherited spike regression oracles**
+- [ ] **Step 5: Run inherited spike regression oracles**
 
 ```bash
 PYTHONPATH=src pytest -q \
@@ -667,39 +782,39 @@ PYTHONPATH=src pytest -q \
   experiments/single-video-semantic-spike/test_one_pass_sampler.py
 ```
 
-Expected: all PASS. If fixture prerequisites for `/tmp/opt_media` are absent, recreate only the same tiny synthetic CFR/VFR fixtures used by the spike; do not substitute a different oracle silently.
+If `/tmp/opt_media` fixture prerequisites are absent, recreate only the same tiny synthetic CFR/VFR fixtures; do not silently weaken/change the oracle.
 
 - [ ] **Step 6: Run one local-model synthetic smoke**
 
-Using only generated synthetic media, existing frozen model assets, and the already-present historical runtime, run `index` with the real SigLIP/MPS path, then `query` that index with one or two text queries. Verify:
+Using only generated synthetic media, existing frozen model assets, and historical runtime, run real `index` with SigLIP/MPS then real `query` with one or two text strings. Verify:
 
-- no network/download;
-- index artifacts are created;
-- query runs without FFmpeg/video decode;
-- query runs without image re-embedding;
-- result rows contain source digest + measured PTS/timebase + thumbnail;
-- source media SHA remains unchanged.
+- no network/download/provider;
+- persistent artifacts created;
+- query invokes no FFmpeg/video decode;
+- query invokes no image re-embedding;
+- hits contain source digest + measured PTS/timebase + thumbnail;
+- source synthetic media SHA unchanged.
 
 Do not claim semantic quality from synthetic scenes.
 
-- [ ] **Step 7: Write the experimental evidence record**
+- [ ] **Step 7: Write experimental evidence record**
 
 `docs/experiments/2026-09-15-persistent-local-semantic-index-v1-evidence.md` must compartmentalize:
 
-- what was implemented;
-- tests run and exact counts;
-- failures encountered and fixes;
-- storage layout;
-- semantic-space identity values;
-- crash/restart behavior verified;
-- duplicate/change behavior verified;
-- synthetic local-model smoke result;
-- measured synthetic query latency if observed;
+- implementation summary;
+- exact tests/commands/counts;
+- failures and fixes;
+- storage layout and identities;
+- crash/restart evidence;
+- duplicate/change evidence;
+- synthetic local-model smoke;
+- any measured synthetic query latency;
+- advantages/disadvantages observed;
 - explicit non-claims;
-- real-media run status = `NOT_EXECUTED_PENDING_OWNER_AUTHORIZATION`;
+- real-media run status `NOT_EXECUTED_PENDING_OWNER_AUTHORIZATION`;
 - branch/head SHA.
 
-Do not rewrite the earlier single-video findings document; link to it.
+Link the earlier single-video findings document; do not rewrite it.
 
 - [ ] **Step 8: Verification-before-completion**
 
@@ -713,10 +828,10 @@ Then inspect:
 
 ```bash
 git status --short
-git diff <implementation-base-sha>...HEAD --stat
+git diff 0c14fce1fa979d466292fbd5cfd1e876bfacee92...HEAD --stat
 ```
 
-Verify no change to `controller/gate0/portfolio-v1`, no canonical-main code mutation, no model/media files added to Git, and no index artifacts accidentally tracked.
+Verify no controller/main mutation, no model/media/index artifact accidentally tracked, and all changed paths are within the experimental package/evidence record plus the inherited one-line SigLIP padding fix already present in the base spike.
 
 - [ ] **Step 9: Commit Task 7**
 
@@ -725,15 +840,13 @@ git add experiments/persistent_local_index docs/experiments/2026-09-15-persisten
 git commit -m "feat(index): complete persistent local semantic index prototype"
 ```
 
-- [ ] **Step 10: Push the experimental branch for preservation**
+- [ ] **Step 10: Push experimental branch for preservation**
 
-Push only `experiment/persistent-local-semantic-index-v1` non-force, then fresh-fetch and verify local SHA == remote SHA.
+Push only `experiment/persistent-local-semantic-index-v1` non-force; fresh-fetch and verify local SHA == remote SHA. Do not merge to `main`.
 
-Do not merge to `main`.
+- [ ] **Step 11: STOP at real-media authorization gate**
 
-- [ ] **Step 11: STOP at the real-media authorization gate**
-
-Terminal disposition after successful synthetic/local-model verification:
+Terminal disposition:
 
 ```text
 PERSISTENT_LOCAL_INDEX_READY_FOR_OWNER_REAL_MEDIA_SMOKE
@@ -745,26 +858,23 @@ Required next action:
 OWNER_EXPLICITLY_AUTHORIZES_EXACT_REAL_VIDEO_OR_DIRECTORY_FOR_INDEXING
 ```
 
-Do not index `/Users/yusuf/Movies/kolaj-1-uzun.mp4` or any archive media in this plan execution without a fresh explicit authorization after this stop.
+Do not index `/Users/yusuf/Movies/kolaj-1-uzun.mp4` or archive media without fresh authorization after this stop.
 
 ---
 
-## Plan Self-Review Checklist
+## Plan Self-Review Result
 
-Before execution begins, the executor must re-read the approved spec and confirm:
+Self-review completed before execution handoff:
 
-- Every spec requirement is mapped to one of Tasks 1-7.
-- There are no `TODO`, `TBD`, or implementation placeholders in the plan.
-- `SemanticSpace`, `GenerationSpec`, `GenerationPaths`, `SampledFrame`, and `SearchHit` names are used consistently across tasks.
-- Dense vectors never enter SQLite BLOB storage.
-- Query has no source-video decode or image-embedding dependency.
-- Mismatch handling is fail-closed.
-- Duplicate-byte reuse and changed-path behavior preserve historical rows correctly.
-- VFR correctness is proven using observed PTS, not nominal FPS.
-- The implementation branch is experimental and isolated from Gate authority.
+- **Spec coverage:** Tasks 1-7 cover generation identity, vector/SQLite persistence, writer exclusivity, measured PTS, thumbnails, local embeddings, duplicate/change lifecycle, restartability, exact query, CLI, synthetic E2E, evidence recording, and the real-media authorization stop.
+- **Placeholder scan:** no `TODO`, `TBD`, “implement later”, or undefined generic error-handling steps remain.
+- **Type consistency:** `SemanticSpace`, `GenerationSpec`, `GenerationPaths`, `PersistedSample`, `StreamInfo`, `SampledFrame`, `LocalSiglipSession`, `SourceIndexResult`, `IndexSummary`, `SampleMeta`, and `SearchHit` are each defined before downstream use; embedding seams are explicit `Callable` signatures.
+- **Authority check:** execution is isolated from `main` and Gate controllers; approved design remains on the planning branch; implementation base is the preserved working spike.
+- **Temporal check:** VFR correctness remains observed-PTS based; no nominal-FPS frame inference is introduced.
+- **Query non-action check:** query surface has text embedding only; no source-video decode or image embedding dependency.
 
 ## Execution Handoff
 
-Recommended execution mode: **Inline Execution in the existing Gate-0 DeepSeek Harness session**, because that session already owns the local historical runtime/model paths and the preserved single-video spike context. Use Superpowers `executing-plans`, task-by-task with checkpoints; do not spawn child agents unless the repository's verified model policy can be satisfied.
+Recommended execution mode: **Inline Execution in the existing Gate-0 DeepSeek Harness session**, because that session already owns the local historical runtime/model paths and the preserved single-video spike context. Use Superpowers `executing-plans` task-by-task with checkpoints. Do not spawn child agents unless the repository's verified child-model policy can be satisfied.
 
-The executor must create an isolated worktree/branch from the preserved spike head before Task 1 and must read both the approved spec and this plan from `planning/persistent-local-semantic-index-v1`.
+Before Task 1, create the isolated execution worktree/branch from `experiment/single-video-semantic-spike-v1@0c14fce1fa979d466292fbd5cfd1e876bfacee92`, then read both the approved spec and this plan from `planning/persistent-local-semantic-index-v1`.
