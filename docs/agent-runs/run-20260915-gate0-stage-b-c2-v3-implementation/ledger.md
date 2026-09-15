@@ -202,16 +202,72 @@ model that must be visible at certification:
   harness that can verify Luna Medium, or an owner-authorised alternative
   review/certification surface.
 
+### B2-5 … B2-11 — further revision-9 defects found in Tasks 3–4
+
+Each is resolved against the plan's own oracle or its stated intent, never by
+weakening an oracle.
+
+**B2-5 — Task 3's Swift test snippets are not discoverable.** The plan writes the
+new oracles as file-scope free `func testX()`. XCTest discovers only methods on
+an `XCTestCase` subclass, so the literal snippets would collect zero cases.
+**Resolution:** every new oracle is a method inside `RunnerConfigTests` /
+`LifecycleTests`; the bodies are the plan's, unchanged.
+
+**B2-6 — Task 4's stated GREEN is unreachable before Task 5.** Task 4 Step 4
+requires `7 passed`, but its own oracle
+`test_network_only_worker_path_does_not_load_stage_a` asserts that importing the
+worker does not load `macos_stage_a` — which is Task 5's change ("Delete the
+module-level Stage-A import"). **Resolution:** the minimal lazy-import step was
+applied as part of Task 4 (remove the module-level import, add
+`_stage_a_runner()` and `MAIN_IMPORT_PROBE()`, point `run_worker` at the lazy
+resolver). v2 `run_worker` behaviour is byte-identical; Task 5 completes the
+mode-sensitivity around it.
+
+**B2-7 — `SANDBOX_KNOWN_MODULES` omits S2.** The plan's Task-1 enumeration does
+not list `gate0.feasibility.macos_stage_b_v3_schema`, although S2 is a governed
+v3 source file. A clean network-only identity would therefore report it as an
+`UNEXPECTED_MODULE`. **Resolution:** added to `SANDBOX_KNOWN_MODULES`.
+
+**B2-8 — the real isolation blocker is the *package* import, not the worker's.**
+The plan's "Repository reality" section blames only
+`macos_stage_b_worker.py:28`. Measured, `src/gate0/feasibility/__init__.py` did
+`from .macos_stage_a import compare_stage_a_receipts, run_stage_a`, so **any**
+`gate0.feasibility.*` import dragged in the whole Stage-A closure
+(`gate0.adapters.*`, `gate0.inventory`, `gate0.policy`). Removing only the
+worker import cannot achieve network-only isolation. **Resolution:** the package
+re-exports are now lazy via PEP 562 `__getattr__`; no consumer used the eager
+form (verified by repository-wide search). Without this, Task 5's isolation goal
+is unachievable.
+
+**B2-9 — `gate0.contracts` is a PEP 420 namespace package.** It has no
+`__init__.py` and therefore no `__file__`, so the plan's `compute_source_identity`
+pseudocode (`raise SOURCE_MODULE_UNLOADED` when `__file__` is falsy) cannot
+resolve a module the plan itself places in `SANDBOX_KNOWN_MODULES`.
+**Resolution:** a namespace package is recorded by its package directory plus a
+tree digest, never skipped and never fabricated as a file.
+
+**B2-10 — existing worker oracles patch a symbol the plan removes.** Five sites
+in `tests/gate0/unit/test_macos_stage_b_worker.py` monkeypatch
+`worker.run_stage_a`. Task 5 Step 5 explicitly authorises "the single deliberate
+update" of this file. **Resolution:** the five sites now patch
+`worker._stage_a_runner`; no historical test was deleted and all 18 nodes pass.
+
+**B2-11 — `ChildLauncherTests.swift` is absent from the plan's file map** yet
+constructs a `RunnerConfig` payload, so the newly required `execution_mode` broke
+it. **Resolution:** the key was added to its synthetic config; the test's
+assertions are unchanged.
+
 ## Task ledger
 
 | Task | State | Base SHA | Candidate SHA | Verification |
 |---|---|---|---|---|
-| 1 v3 vocabulary/schema/scaffolding | **DONE** | `7de380f5` | `de9085b4` | RED `ImportError: STAGE_B_SCHEMA_VERSION_V3`; GREEN 8 passed; full-suite delta +8 pass / 0 new fail; no v1/v2 constant deleted |
-| 2 v3 receipt validator | **DONE** | `de9085b4` | `a8ab9bb` | RED `ImportError: validate_stage_b_v3_receipt`; GREEN 9 passed; 61-test focused regression PASS; full-suite delta +9 pass / 0 new fail |
-| 3 Swift Mode A + census ingest | READY_WRITE | `a8ab9bb` | — | not started |
-| 4 execution/verifier source identity | BLOCKED (serialized behind 3 and 5, B2-4) | — | — | not started |
-| 5 worker v3 lazy Stage-A isolation | READY_WRITE | `a8ab9bb` | — | not started |
-| 6 certification dispatcher | READY_WRITE (path-disjoint) | `a8ab9bb` | — | not started |
+| 1 v3 vocabulary/schema/scaffolding | **DONE** | `7de380f5` | `de9085b4` | RED product-symbol ImportError; GREEN 8 passed; no v1/v2 constant deleted |
+| 2 v3 receipt validator | **DONE** | `de9085b4` | `a8ab9bb` | RED ImportError; GREEN 9 passed; 61-test focused regression PASS |
+| — B1 deterministic-time seam | **DONE** | `a8ab9bb` | `8634264` | 4 dual-behaviour proofs; full suite 0 failed |
+| 3 Swift Mode A + census ingest | **DONE** | `8634264` | `fe3a646` | Swift RED compile-failure on planned-absent interfaces; Swift 17/0 (RunnerConfig 4→8, Lifecycle 3→7); parity 3 passed |
+| 4 execution/verifier source identity | **DONE** | `fe3a646` | `05202c9` | RED module-absent; GREEN 7 passed; worker regression 18 passed |
+| 5 worker v3 lazy Stage-A isolation | PARTIAL | `05202c9` | — | lazy import + `MAIN_IMPORT_PROBE` landed in Task 4; mode-sensitive identity/filesystem, `run_worker` rewrite, census/ABI, spawn seam and zero-live-I/O harness remain |
+| 6 certification dispatcher | READY_WRITE | `05202c9` | — | not started |
 | 7–14 v3 predicates (single writer) | PLANNED | — | — | depends on 5 |
 | 15 v3 verdict + terminal sweep | PLANNED | — | — | depends on 7–14 |
 | 16 assembler/controller/target-safety/run-evidence | PLANNED | — | — | depends on 15 |
@@ -222,17 +278,17 @@ model that must be visible at certification:
 
 ### Full-suite trajectory
 
-| Point | Result |
-|---|---|
-| controller head `7de380f5` (pre-run) | `25 failed, 769 passed, 2 deselected` |
-| after Task 1 `de9085b4` | `25 failed, 777 passed, 2 deselected` |
-| after Task 2 `a8ab9bb` | `25 failed, 786 passed, 2 deselected` |
-| after the B1 deterministic-time seam | **`815 passed, 2 deselected, 0 failed`** |
+| Point | Python | Swift |
+|---|---|---|
+| controller head `7de380f5` (pre-run) | `25 failed, 769 passed, 2 deselected` | 9 tests |
+| after Task 1 `de9085b4` | `25 failed, 777 passed` | — |
+| after Task 2 `a8ab9bb` | `25 failed, 786 passed` | — |
+| after the B1 seam `8634264` | `815 passed, 0 failed` | — |
+| after Task 3 `fe3a646` | `818 passed, 0 failed` | **17 tests, 0 failures** |
+| after Task 4 `05202c9` | **`825 passed, 0 failed`** | 17 tests, 0 failures |
 
-The 25 failures were the pre-existing time-rot set (Finding B1), unchanged
-throughout until the seam resolved them. Every increment in `passed` is a newly
-authored v3 oracle plus the 4 seam-evidence nodes. Task 19/20's "0 failures"
-criterion is now met by a genuine zero-failure suite, not by redefinition.
+Task 19/20's "0 failures" criterion is met by a genuine zero-failure suite.
+
 
 ## Workspace-verifier baseline (Task 20 Step N pre-validation)
 
