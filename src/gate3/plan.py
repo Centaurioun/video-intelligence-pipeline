@@ -50,9 +50,15 @@ def _placement_id_projection(entry):
     return pid
 @dataclass(frozen=True)
 class EditPlanRevision:
-    plan_id:str; plan_revision:int; placements:list; pinned_refinements:dict; pinned_decisions:dict; source_revision_ids:list=field(default_factory=list); supersedes:str|None=None; derived_from_refs:list=field(default_factory=list); plan_scope:str="REAL"; policy_decision_ref:str|None=None; prior_revision:object|None=None
+    plan_id:str; plan_revision:int; placements:list; pinned_refinements:dict; pinned_decisions:dict; source_revision_ids:list=field(default_factory=list); supersedes:str|None=None; derived_from_refs:list=field(default_factory=list); plan_scope:str="REAL"; policy_decision_ref:str|None=None; prior_revision:object|None=None; pinned_evidence_digests:dict=field(default_factory=dict)
     def __post_init__(self):
         object.__setattr__(self,"placements",_freeze(self.placements));object.__setattr__(self,"source_revision_ids",_freeze(self.source_revision_ids));object.__setattr__(self,"derived_from_refs",_freeze(self.derived_from_refs));object.__setattr__(self,"pinned_refinements",_freeze(self.pinned_refinements));object.__setattr__(self,"pinned_decisions",_freeze(self.pinned_decisions))
+        # Spec §16: the authority pin map is (refinement_id -> evidence_digest). ``None`` is the
+        # legacy/absent spelling and normalizes to the empty map so every consumer below sees a
+        # ``Mapping``; a non-mapping is refused outright rather than silently degraded.
+        if self.pinned_evidence_digests is None:object.__setattr__(self,"pinned_evidence_digests",_freeze({}))
+        elif isinstance(self.pinned_evidence_digests,Mapping):object.__setattr__(self,"pinned_evidence_digests",_freeze(self.pinned_evidence_digests))
+        else:raise ValueError("pinned_evidence_digests must be a mapping of refinement_id to evidence_digest")
         # FR-13 construction invariant: same-track no-overlap is enforced here rather than
         # left to an optional caller-side helper, so a plan carrying overlapping same-track
         # placements cannot be constructed at all (new_revision routes through this too).
@@ -88,6 +94,18 @@ class EditPlanRevision:
             if not 1<=d.decided_on_revision<=self.plan_revision:raise ValueError("pinned decision must name an existing plan revision")
             if self.plan_scope=="REAL" and not d.real_authority_eligible:raise ValueError("real plan requires real human")
             if self.plan_scope=="SYNTHETIC_FIXTURE" and not (d.principal_kind=="SYNTHETIC_HUMAN" and d.fixture_scope=="SYNTHETIC_FIXTURE"):raise ValueError("fixture plan requires synthetic fixture decision")
+            # Spec §16: an authority pin is (refinement_id, evidence_digest).  A structural id
+            # alone cannot distinguish same-ID/different-evidence substitution (ADJ-1).  ``ref``
+            # is already frozen to a ``MappingProxyType`` by ``_freeze`` above, so the evidence
+            # identity is read through the ``Mapping`` protocol rather than a concrete ``dict``.
+            declared=self.pinned_evidence_digests.get(rid)
+            actual=ref.get("evidence_digest") if isinstance(ref,Mapping) else None
+            if not isinstance(actual,str) or not actual:
+                raise ValueError("an authority-pinned refinement must carry evidence_digest")
+            if declared is None:
+                raise ValueError("an authority-pinned refinement requires a pinned evidence_digest")
+            if declared!=actual:
+                raise ValueError("pinned evidence_digest does not match the pinned refinement")
     @property
     def real_authority_eligible(self):return self.plan_scope=="REAL"
     @property
@@ -142,11 +160,11 @@ class EditPlanRevision:
         return bool(getattr(pinned,"principal_authority_evidence",None))
     @property
     def digest(self):
-        p=json.dumps({"plan_id":self.plan_id,"plan_revision":self.plan_revision,"plan_scope":self.plan_scope,"placements":_thaw(self.placements),"refs":{k:v.get("refinement_id") for k,v in self.pinned_refinements.items()},"decisions":{k:getattr(v,"decision_id",v) for k,v in self.pinned_decisions.items()},"sources":list(self.source_revision_ids),"supersedes":self.supersedes},sort_keys=True,default=str)
+        p=json.dumps({"plan_id":self.plan_id,"plan_revision":self.plan_revision,"plan_scope":self.plan_scope,"placements":_thaw(self.placements),"refs":{k:(v.get("refinement_id"),v.get("evidence_digest")) for k,v in self.pinned_refinements.items()},"decisions":{k:getattr(v,"decision_id",v) for k,v in self.pinned_decisions.items()},"sources":list(self.source_revision_ids),"supersedes":self.supersedes},sort_keys=True,default=str)
         return hashlib.sha256(p.encode()).hexdigest()
     def to_record(self):
-        r={"plan_id":self.plan_id,"plan_revision":self.plan_revision,"digest":self.digest,"plan_scope":self.plan_scope,"real_authority_eligible":self.real_authority_eligible,"export_plan_structurally_valid":self.export_plan_structurally_valid,"export_eligible":self.export_eligible,"placements":[_placement_id_projection(p) for p in self.placements],"pinned_refinements":_thaw(self.pinned_refinements),"pinned_decisions":{k:_thaw(_decision_projection(v)) for k,v in self.pinned_decisions.items()},"source_revision_ids":list(self.source_revision_ids),"derived_from_refs":list(self.derived_from_refs)}
+        r={"plan_id":self.plan_id,"plan_revision":self.plan_revision,"digest":self.digest,"plan_scope":self.plan_scope,"real_authority_eligible":self.real_authority_eligible,"export_plan_structurally_valid":self.export_plan_structurally_valid,"export_eligible":self.export_eligible,"placements":[_placement_id_projection(p) for p in self.placements],"pinned_refinements":_thaw(self.pinned_refinements),"pinned_decisions":{k:_thaw(_decision_projection(v)) for k,v in self.pinned_decisions.items()},"pinned_evidence_digests":dict(self.pinned_evidence_digests),"source_revision_ids":list(self.source_revision_ids),"derived_from_refs":list(self.derived_from_refs)}
         if self.supersedes:r["supersedes"]=self.supersedes
         if self.policy_decision_ref:r["policy_decision_ref"]=self.policy_decision_ref
         return r
-def new_revision(prev,*,placements,pinned_refinements,pinned_decisions,source_revision_ids=None,policy_decision_ref=None):return EditPlanRevision(prev.plan_id,prev.plan_revision+1,placements,pinned_refinements,pinned_decisions,list(source_revision_ids if source_revision_ids is not None else prev.source_revision_ids),supersedes=prev.digest,derived_from_refs=[prev.digest],plan_scope=prev.plan_scope,policy_decision_ref=policy_decision_ref if policy_decision_ref is not None else prev.policy_decision_ref,prior_revision=prev)
+def new_revision(prev,*,placements,pinned_refinements,pinned_decisions,source_revision_ids=None,policy_decision_ref=None,pinned_evidence_digests=None):return EditPlanRevision(prev.plan_id,prev.plan_revision+1,placements,pinned_refinements,pinned_decisions,list(source_revision_ids if source_revision_ids is not None else prev.source_revision_ids),supersedes=prev.digest,derived_from_refs=[prev.digest],plan_scope=prev.plan_scope,policy_decision_ref=policy_decision_ref if policy_decision_ref is not None else prev.policy_decision_ref,prior_revision=prev,pinned_evidence_digests=dict(pinned_evidence_digests if pinned_evidence_digests is not None else prev.pinned_evidence_digests))

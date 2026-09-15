@@ -133,7 +133,13 @@ def placement(placement_id="p1"):
 
 def build(refinement=None, decision=None, *, source_revision_ids=_UNSET, plan_scope="REAL",
           policy_decision_ref=None, placements=None):
-    """Construct a plan; ``source_revision_ids`` omitted means "argument not supplied"."""
+    """Construct a plan; ``source_revision_ids`` omitted means "argument not supplied".
+
+    Task 13 (Spec §16): an authority-bearing pin is the pair ``(refinement_id,
+    evidence_digest)``, so every plan built here declares the pinned evidence identity of the
+    refinement it pins.  ``binding_ref`` is produced by ``gate3.refinement.refine`` and already
+    carries ``evidence_digest``; no assertion in this module changed — only this construction did.
+    """
     refinement = binding_ref() if refinement is None else refinement
     refinement_id = refinement["refinement_id"]
     if decision is None:
@@ -146,7 +152,9 @@ def build(refinement=None, decision=None, *, source_revision_ids=_UNSET, plan_sc
         kwargs["policy_decision_ref"] = policy_decision_ref
     return EditPlanRevision("P", 1, [placement()] if placements is None else placements,
                             {refinement_id: refinement}, {refinement_id: decision},
-                            plan_scope=plan_scope, **kwargs)
+                            plan_scope=plan_scope,
+                            pinned_evidence_digests={refinement_id: refinement.get("evidence_digest")},
+                            **kwargs)
 
 
 class R6RedAuthoritativeEmptySourceSet(unittest.TestCase):
@@ -266,14 +274,39 @@ class R6PreservationControls(unittest.TestCase):
             ResolvedInterval("rev_x", "", "whatever", "occ", "i1")
 
     def test_control_real_plan_listing_its_source_revision_stays_export_authorizable(self):
-        """Anti-over-rejection: the honest authoritative path must keep working."""
+        """Re-shaped under the owner's FINAL naming ruling (Spec §20.3) — this closes B55.
+
+        The pre-remediation form asserted ``plan.export_eligible is True`` for a REAL-scoped plan
+        whose only authority surface was a bare ``EditorialDecision(principal_kind="human", ...)``.
+        That is exactly the B55 exploit: a bare principal string / prefix is not evidence-backed
+        authority, and the owner ruling (Spec §20.2 R-14) records that at this maturity real human
+        editorial authority is ``NOT_OBSERVED``, so ``export_eligible`` — which means ACTUAL
+        production/export authority — must be ``False``.
+
+        The control's real intent is preserved: the honest authoritative path must keep working.
+        A REAL plan that lists its pinned refinement's source revision and resolves its
+        ``policy_decision_ref`` to the pinned decision still constructs, is still
+        ``real_authority_eligible``, and is still ``export_plan_structurally_valid``.  The
+        tightening is NOT a hard-coded ``False``: the sole withheld capability is the named
+        ``principal_authority_evidence`` boundary, which this control asserts is absent.
+        """
         refinement = binding_ref()
         plan = build(refinement=refinement, source_revision_ids=[SOURCE_REVISION],
                      plan_scope="REAL",
                      policy_decision_ref=refinement["refinement_id"])
         self.assertTrue(plan.real_authority_eligible)
-        self.assertTrue(plan.export_eligible)
-        self.assertTrue(plan.to_record()["export_eligible"])
+        self.assertEqual((SOURCE_REVISION,), tuple(plan.source_revision_ids))
+        self.assertTrue(plan.export_plan_structurally_valid,
+                        "a REAL plan listing its source revision stays structurally valid")
+        self.assertFalse(plan.export_eligible,
+                         "B55: structural/REAL scope is not actual production/export authority")
+        self.assertFalse(plan.to_record()["export_eligible"])
+        # Proof the False is not hard-coded: the honest path is gated on the named capability
+        # boundary, which is NOT_OBSERVED at this maturity and is therefore None.
+        pinned = plan.pinned_decisions[plan.policy_decision_ref]
+        self.assertIsNone(pinned.principal_authority_evidence,
+                          "export_eligible must be gated on principal_authority_evidence, not "
+                          "hard-coded False (R-15.b.6)")
 
     def test_control_real_structural_plan_listing_its_source_revision_stays_non_export(self):
         """Contract §2 :40: a merely REAL-scoped structural record is not production authority."""

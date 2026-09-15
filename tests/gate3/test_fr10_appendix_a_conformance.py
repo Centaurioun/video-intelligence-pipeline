@@ -277,7 +277,8 @@ class TestSchemas(unittest.TestCase):
             "PLAN_1", 1, placements=["p1"],
             pinned_refinements={_a13rid: dict(refinement)},
             pinned_decisions={_a13rid: decision},
-            source_revision_ids=["rev1"], plan_scope="SYNTHETIC_FIXTURE").to_record()
+            source_revision_ids=["rev1"], plan_scope="SYNTHETIC_FIXTURE",
+            pinned_evidence_digests={_a13rid: refinement["evidence_digest"]}).to_record()
         for name, record in (("ingress_candidate", admitted), ("refinement", refinement),
                              ("mapping_artifact", mapping), ("timeline_placement", placement),
                              ("qc_report", qc), ("prerevision", prerevision),
