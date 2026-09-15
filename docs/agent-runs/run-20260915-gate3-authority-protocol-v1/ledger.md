@@ -755,13 +755,19 @@ promotion was made.
 | 19 | Module execution evidence | DONE | `cc996b7` | one collection; aggregates derived; 14/14 OK |
 | 20 | Receipt derivation | DONE | `780f19f` | derivation from records; R-P10/R-P11 re-shapes |
 | 21 | Receipt CLI surfaces | DONE | `58c1d02` | receipt surfaces module_execution_evidence |
-| 22 | CLI + discriminating identity | PENDING | — | CLI/discriminating typed attempt identity |
-| 23 | Runner persists collection | PENDING | — | root-reserved runner persistence |
-| 24 | Typed identity consolidation | PENDING | — | typed identity consolidation |
-| 25 | Full-chain integration | PENDING | — | root-reserved full-chain integration (fr15 still red) |
-| 26 | Historical compat + inventory | PENDING | — | historical compat + AGENTS + inventory + freeze prep |
+| 22 | CLI + discriminating identity | DONE | `8e90d3a` | CLI consumes the persisted attempt identity; MAJOR-A1 closed; module_execution_path wired; R-P25 re-shapes |
+| 23 | Runner persists collection | DONE | `d110cda` | root-reserved: runner persists the collection, aggregates derived; R-P26 inventory ordering fix |
+| 24 | Typed identity consolidation | DONE | `41015bf` | typed identity separation locked; shipped-CLI positive path |
+| 25 | Full-chain integration | DONE | `dc1b1b5` | root-reserved: fr15 plan-pin re-authoring + B55-style control strengthened; honest full chain |
+| 26 | Historical compat + inventory | DONE | `dc1b1b5` | root-reserved: historical compatibility, AGENTS record, inventory + freeze prep |
 
 ## 6. Task / commit matrix
+
+**Integration HEAD progression (all after the base `96b1ba4`):** `2e9ed53` (T0) → `e445544` (T14-T18)
+→ `2595bfd` (R-P6) → `0f25c25` (T4, T19) → `6fab56f` (T5, T10) → `ea3d342` (T6, T8, T9, T12, T20)
+→ `9cba230` (T-RS, T9b, T7, T11, T13) → `673b028` (T-FX) → `dc1b1b5` (T22/T24 + T23 + T25/T26)
+→ **`d367652` = `GEN3_CANDIDATE_SHA`** → `1883510`/`9cde643` (docs-only freeze + certification evidence).
+
 
 | Task | Lane commit(s) | Integration | Changed paths |
 | --- | --- | --- | --- |
