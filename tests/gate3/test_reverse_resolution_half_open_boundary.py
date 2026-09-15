@@ -54,6 +54,15 @@ class HalfOpenReverseResolutionTests(unittest.TestCase):
         for p in _placements([("p1", 0, 100), ("p2", 100, 200)]):
             self.assertEqual(p.endpoint_semantics, "half_open")
 
+    def test_any_non_half_open_endpoint_semantics_is_refused(self):
+        """Execute the refusal the half-open authority rests on (placement.py:12)."""
+        domain = TimelineDomain("tlA", TimeBase(1, 1000))
+        for bad in ("closed", "half_closed", "open", "HALF_OPEN"):
+            with self.subTest(endpoint_semantics=bad):
+                with self.assertRaisesRegex(ValueError, "outside initial scope"):
+                    TimelinePlacement("p1", PLAN_ID, PLAN_REVISION, "ref", "dec", "V1", 0, 0, 100,
+                                      "map1", domain, endpoint_semantics=bad)
+
     def test_interior_coordinates_resolve_to_their_own_placement(self):
         adapter, out = _render(_placements([("p1", 0, 100), ("p2", 100, 200)]))
         for frame, pid, interval in ((0, "p1", (0, 100)), (99, "p1", (0, 100)),
@@ -87,13 +96,19 @@ class HalfOpenReverseResolutionTests(unittest.TestCase):
         adapter, out = _render(_placements([("p1", 0, 100), ("p2", 300, 400)]))
         for frame in (200, 250):
             with self.subTest(frame=frame):
-                self.assertIsNone(adapter.resolve_output_frame(out, frame)["placement_id"])
+                self.assertIsNone(
+                    adapter.resolve_output_frame(out, frame)["placement_id"],
+                    f"tick {frame} lies in the gap between two placements and must not resolve",
+                )
         self.assertEqual(adapter.resolve_output_frame(out, 300)["placement_id"], "p2")
 
     def test_single_placement_excludes_its_own_end(self):
         adapter, out = _render(_placements([("p1", 0, 50)]))
         self.assertEqual(adapter.resolve_output_frame(out, 49)["placement_id"], "p1")
-        self.assertIsNone(adapter.resolve_output_frame(out, 50)["placement_id"])
+        self.assertIsNone(
+            adapter.resolve_output_frame(out, 50)["placement_id"],
+            "the exclusive end of the only placement is outside it and must not resolve",
+        )
 
 
 if __name__ == "__main__":

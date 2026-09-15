@@ -176,6 +176,19 @@ def _seconds(ticks, timescale):
     return Fraction(int(ticks), int(timescale))
 
 
+def _no_overlap_gate(placement_records, check_no_overlap):
+    """Run the PRODUCTION FR-13 invariant over the placement set and report its verdict.
+
+    The harness must not substitute its own overlap predicate: ``gate3.placement`` owns the rule
+    (track grouping plus timeline-domain identity), so the reported check is production behaviour.
+    """
+    try:
+        check_no_overlap(placement_records)
+        return True
+    except ValueError:
+        return False
+
+
 def render_media_ffmpeg(source_path, out_path, intervals, *, timescale):
     """Materialize ACTUAL decodable output media over the measured source-native intervals.
 
@@ -282,8 +295,8 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
     """Execute the honest chain once and persist its attributable evidence under ``out_dir``."""
     from gate3 import authority, render_adapter
     from gate3.editorial import EditorialDecision
-    from gate3.mapping import HOP_TIMELINE_TO_RENDERED, MappingArtifact, validate_hop
-    from gate3.placement import TimelinePlacement
+    from gate3.mapping import validate_hop
+    from gate3.placement import TimelinePlacement, check_no_overlap
     from gate3.plan import EditPlanRevision
     from gate3.pts import PtsTable
     from gate3.qc import QCReport
@@ -343,8 +356,28 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
     decision_record["real_authority_eligible"] = bool(decision.real_authority_eligible)
 
     # ---- 4. edit plan + placements ---------------------------------------------------------
-    placement_ids = [f"p{i + 1}" for i in range(len(intervals))]
-    plan = EditPlanRevision("PLAN-" + attempt, 1, list(placement_ids),
+    # The placements are built FIRST and handed to ``EditPlanRevision`` as COMPLETE records, so
+    # ``plan.py``'s FR-13 construction invariant (``validate_placement_set``) actually runs over
+    # them.  ``plan.py`` states explicitly that an id-only internal representation would make FR-13
+    # vacuous; passing bare id strings here would have validated nothing.
+    domain = TimelineDomain("tl-" + attempt, TimeBase(1, timescale))
+    timeline_cursor = 0
+    placement_records = []
+    placements = []
+    for idx, (start_ticks, end_ticks) in enumerate(intervals):
+        span = end_ticks - start_ticks
+        pl = TimelinePlacement(f"p{idx + 1}", "PLAN-" + attempt, 1, rec["refinement_id"],
+                               decision.decision_id, "V1", idx, timeline_cursor,
+                               timeline_cursor + span, "map-" + attempt, domain)
+        placements.append(pl)
+        record = dict(pl.to_record())
+        # The A.7 record cross-links the interval it pins. Carrying the measured source ticks
+        # inline is what lets reverse resolution return the SOURCE interval: the timeline hop is
+        # the identity, so without them the adapter correctly falls back to the timeline interval.
+        record["source_interval"] = [start_ticks, end_ticks]
+        placement_records.append(record)
+        timeline_cursor += span
+    plan = EditPlanRevision("PLAN-" + attempt, 1, list(placement_records),
                             {rec["refinement_id"]: rec}, {rec["refinement_id"]: decision},
                             source_revision_ids=[rec.get("source_revision_id")
                                                  or f"{rid_run}-source-rev-1"],
@@ -355,31 +388,20 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
     if not plan.export_plan_structurally_valid:
         raise PrototypeError("honest plan is not structurally valid")
 
-    domain = TimelineDomain("tl-" + attempt, TimeBase(1, timescale))
-    placements, segments, timeline_cursor = [], [], 0
-    for idx, (start_ticks, end_ticks) in enumerate(intervals):
-        span = end_ticks - start_ticks
-        pl = TimelinePlacement(placement_ids[idx], plan.plan_id, 1, rec["refinement_id"],
-                               decision.decision_id, "V1", idx, timeline_cursor,
-                               timeline_cursor + span, "map-" + attempt, domain)
-        placements.append(pl)
-        segments.append({"placement_id": pl.placement_id, "plan_id": plan.plan_id,
-                         "plan_revision": 1, "source_interval_ref": rec["refinement_id"],
-                         "editorial_decision_ref": decision.decision_id, "track": "V1",
-                         "order_index": idx, "timeline_start_ticks": pl.timeline_start_ticks,
-                         "timeline_end_ticks": pl.timeline_end_ticks,
-                         "mapping_artifact_ref": "map-" + attempt, "timeline_domain": domain,
-                         "source_interval": [start_ticks, end_ticks]})
-        timeline_cursor += span
-
     # ---- 5. render: frozen Gate-3 synthetic render + ACTUAL decodable media -----------------
-    frozen_render = render_adapter.render_synthetic(
-        source_path=source["path"], out_path=str(out / "synthetic-render-envelope.bin"),
-        placement={"placement_id": placement_ids[0],
-                   "timeline_start_ticks": segments[0]["timeline_start_ticks"],
-                   "timeline_end_ticks": segments[0]["timeline_end_ticks"]},
-        mapping_artifact_ref="map-" + attempt, producer_attempt_id=attempt)
+    # The frozen A.6/A.7 render seam produces the segments, the mapping and the attributed
+    # artifact, so reverse resolution and T10 exactness are computed over PRODUCTION output rather
+    # than over a harness-authored view of the inputs.
+    adapter = render_adapter.SyntheticRenderAdapter()
+    render_out = adapter.render(plan_record, out_path=str(out / "synthetic-render-envelope.bin"),
+                                placement_records=list(placement_records))
+    mapping = render_out["mapping"]
+    segments = render_out["segments"]
+    frozen_render = render_out["artifact"]
     render_adapter.verify_rendered_output(frozen_render)
+    exactness = validate_hop(mapping)
+    reverse = [adapter.resolve_output_frame(render_out, s["timeline_start_ticks"])
+               for s in segments]
 
     rendered_media = None
     rendered_measurement = None
@@ -388,22 +410,9 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
                                              intervals, timescale=timescale)
         rendered_measurement = measure_source(rendered_media["path"])
 
-    # ---- 6. rendered-output mapping and reverse resolution ---------------------------------
+    # ---- 6. rendered-output mapping and reverse resolution (production output) ---------------
     ticks = tuple(sorted({s["timeline_start_ticks"] for s in segments} |
                          {s["timeline_end_ticks"] for s in segments}))
-    attributed = rendered_media or frozen_render
-    mapping = MappingArtifact(mapping_id="map-" + attempt, artifact_type="mapping_artifact",
-                              digest=attributed["sha256"] if rendered_media else attributed["digest"],
-                              parents=(rec["refinement_id"],) + tuple(placement_ids),
-                              retention="RETAIN", availability="AVAILABLE",
-                              hop=HOP_TIMELINE_TO_RENDERED, method="identity", params={},
-                              validated_sample=ticks, residual=0, producer_attempt_id=attempt)
-    exactness = validate_hop(mapping)
-
-    adapter = render_adapter.SyntheticRenderAdapter()
-    out_view = {"segments": segments, "mapping": mapping}
-    reverse = [adapter.resolve_output_frame(out_view, s["timeline_start_ticks"])
-               for s in segments]
 
     # ---- 7. independent verifier and technical QC ------------------------------------------
     report = run_verification(evidence_dir=str(out), subjects=[rec],
@@ -453,11 +462,16 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
 
     # ---- 9. run evidence / manifest + fresh-process readback --------------------------------
     lease_ev = _lease_evidence(out, out, attempt, rid_run)
+    # These are the HARNESS's own chain steps, named ``harness-local:`` so they can never be
+    # mistaken for suite modules.  They record what this process actually observed, but this harness
+    # is NOT the suite runner: the receipt's suite-completeness axis is decided by the production
+    # inventory cross-check in ``receipt.module_execution_errors`` (which refuses these names), and
+    # the authoritative suite collection comes from ``scripts/run-gate3-suite.sh``.
     steps = ["source_identity", "temporal_measurement", "refinement", "editorial_decision",
              "edit_plan", "placement", "render", "rendered_mapping", "reverse_resolution",
              "verifier", "technical_qc"]
-    records = [dict(module=f"chain:{s}", phase="B", executed=True, returncode=0, outcome="PASS",
-                    stdout="", stderr="") for s in steps]
+    records = [dict(module=f"harness-local:{s}", phase="B", executed=True, returncode=0,
+                    outcome="PASS", stdout="", stderr="") for s in steps]
     collection = build_module_execution_records(run_id=rid_run, attempt_id=attempt,
                                                 idempotency_key=rid_run + "-chain",
                                                 candidate_revision=sha, records=records)
@@ -575,10 +589,9 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
             and frozen_render.get("production_renderer_selected") is False),
         "nominal_fps_reasoning_is_inadequate": bool(disc.get("discriminating_vfr_verified")),
         "placements_are_ordered": [p.order_index for p in placements] == list(range(len(placements))),
-        "same_track_overlap_absent": all(
-            a.timeline_end_ticks <= b.timeline_start_ticks
-            for a, b in zip(sorted(placements, key=lambda p: p.order_index),
-                            sorted(placements, key=lambda p: p.order_index)[1:])),
+        # The PRODUCTION FR-13 invariant, over the same complete records the plan was built from --
+        # not a harness-local re-implementation of it.
+        "same_track_overlap_absent": _no_overlap_gate(placement_records, check_no_overlap),
     }
     required = required_checks(scenario=scenario, source_kind=kind, placement_count=len(placements))
     all_ok = all(checks.get(name, False) for name in required)
@@ -599,6 +612,7 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
                     "exactness": exactness, "digest": mapping.digest,
                     "validated_sample": list(ticks)},
         "reverse_mapping": reverse,
+        "verifier_not_observed": list(report.get("NOT_OBSERVED") or ()),
         "verifier": {"agreement": attestation.get("agreement"),
                      "verdict": report.get("verification_verdict"),
                      "mandatory_checks_passed": report.get("mandatory_checks_passed")},

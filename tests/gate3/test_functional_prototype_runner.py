@@ -126,7 +126,11 @@ class FunctionalPrototypeRunnerTests(unittest.TestCase):
         self.assertFalse(summary["decision"]["real_authority_eligible"])
         self.assertIs(summary["render"]["production_eligible"], False)
         self.assertIs(summary["render"]["production_renderer_selected"], False)
-        self.assertIn("real-media execution", summary["NOT_OBSERVED"])
+        # The synthetic boundary is asserted against the VERIFIER's own production output, not
+        # against a harness constant: the independent verifier attests that no protected-media,
+        # provider or model work was observed for this chain.
+        for absent in ("protected-media processing", "provider inference", "model execution"):
+            self.assertIn(absent, summary["verifier_not_observed"])
 
     # ---- F1: run evidence/manifest and fresh-process readback ------------------------------
     def test_run_evidence_and_manifest_survive_a_fresh_process_readback(self):
@@ -172,6 +176,14 @@ class FunctionalPrototypeRunnerTests(unittest.TestCase):
         self.assertEqual([e for e in receipt["evidence_errors"] if "MANIFEST" in e], [])
         self.assertEqual(receipt["m3_blocked_by"], "SUITE_COMPLETENESS_NOT_DERIVED")
         self.assertFalse(receipt["m3_would_be_claimable"])
+        # The refusal must be decided by the PRODUCTION inventory cross-check refusing the
+        # harness-local chain-step records -- not merely by the harness's own pass count.  Each
+        # harness step is named `harness-local:` precisely so it can never be read as a suite module.
+        self.assertTrue(
+            any(e.startswith("MODULE_EXECUTION_RECORD_MISSING:")
+                for e in receipt["evidence_errors"]),
+            f"the production inventory cross-check must be what refuses: {receipt['evidence_errors']}",
+        )
         # The chain's own run evidence is nonetheless internally consistent and fully attributable.
         self.assertEqual(receipt["verifier_agreement"], "AGREE")
         self.assertTrue(receipt["verifier_independent"])
