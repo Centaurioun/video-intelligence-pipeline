@@ -170,6 +170,48 @@ are the only two other assertion-free paths in the plan; N21 is fixed by R-P1.4.
 control, not a missing-behaviour guard; it is retained but must be recorded, and the in-repo
 generator does produce an intra-only stream (verified), so the guard does not fire.
 
+### Ruling R-P4 — PLAN-EXECUTION RULING: Task 2 traversal tests contradict the Task 2 implementation
+
+`Ruling: two plan-supplied Task-2 tests are corrected to match the plan-supplied implementation's
+documented behaviour — approved spec §7.3 (bounded traversal, depth bound 2) — risk if wrong: the
+bound/indirection behaviour would be asserted by a test that cannot pass, forcing a writer to weaken
+the production predicate to obtain GREEN.`
+
+**Defect.** Task 2's `TestTraversal` uses
+`resolver=lambda k, r: D("a") if r == "/tmp/a.mp4" else None`, but its `parent`/`kinds` maps start
+at `"art1"`/`"map1"`, whose refs the resolver does **not** resolve. Traced against the plan's own
+`traverse_origins`:
+
+* `test_single_indirection_is_admitted` starts at `"art1"` → `resolver(MEASUREMENT_ARTIFACT,"art1")`
+  is `None` → returns `R_ORIGIN_RESOLUTION_FAILED`, **not** a 2-tuple. Expected `len(out)==2`.
+* `test_depth_overflow_is_refused` starts at `"map1"` → resolver returns `None` at depth 0 →
+  `R_ORIGIN_RESOLUTION_FAILED`, **not** `R_ORIGIN_DEPTH_EXCEEDED`.
+
+Neither test can pass against the plan's implementation.
+
+**Corrected tests must preserve the documented behaviour, not relax it:**
+1. *single indirection admitted* — one non-terminal intermediate (`measurement_artifact`) whose
+   parent is a terminal `named_bytes`, with a resolver that resolves **every** ref: expect a tuple of
+   length 2.
+2. *depth overflow refused* — a chain of **three** non-terminal intermediates before any terminal
+   (`x → y → z → None`, all `measurement_artifact`), resolver resolving every ref: expect
+   `R_ORIGIN_DEPTH_EXCEEDED`. (This matches the plan's own Task 14 `test_depth_overflow`, which is
+   already internally correct.)
+3. *cycle refused* — unchanged and already consistent.
+4. *`ORIGIN_DEPTH_BOUND == 2`* — unchanged.
+
+A `source_frame`-style early exit, `skipTest`, or relaxation of `ORIGIN_DEPTH_BOUND` to obtain GREEN
+is forbidden.
+
+### Ruling R-P5 — Minor plan interface-text drift (Task 2)
+
+`Ruling: where the plan's "Interfaces produced" prose block and the plan's own test/implementation
+disagree on a signature, the test + implementation govern — approved spec §7.3 — risk if wrong: an
+interface name mismatch between producer and consumer.`
+Task 2's interface block lists `traverse_origins(start_ref, *, kind_of, resolver)` while its test and
+implementation use `traverse_origins(start_ref, *, kind_of, resolver, parent_of)`. The
+test + implementation form is authoritative; it is also what Task 14 (`test_depth_overflow`) calls.
+
 ### Ruling R-P3 — Subagent model policy acknowledgement
 
 `Ruling: this repository's AGENTS.md §21 Luna-Medium child-model policy cannot be satisfiable in this

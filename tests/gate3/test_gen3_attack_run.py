@@ -63,9 +63,6 @@ class TestN34N35AggregatesAreNotAuthority(unittest.TestCase):
         self.assertTrue(errs)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class TestN36N37InventoryAndDuplicates(unittest.TestCase):
     def test_n36_record_for_module_absent_from_inventory(self):
         from gate3.receipt import module_execution_errors
@@ -132,3 +129,7 @@ class TestN42N43N44Identity(unittest.TestCase):
         errs = manifest_identity_errors(m, candidate_sha="gate3-synthetic-implementation-suite",
                                        expected_verifier_attempt_id="att-1")
         self.assertTrue(errs)
+
+
+if __name__ == "__main__":
+    unittest.main()
