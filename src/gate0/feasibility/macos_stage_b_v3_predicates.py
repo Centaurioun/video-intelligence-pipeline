@@ -23,14 +23,25 @@ from collections.abc import Mapping
 from typing import Any
 
 from gate0.canonical_json import canonical_bytes
-from gate0.feasibility.macos_stage_b_contract import WORKER_SCHEMA_VERSION_V3
+from gate0.feasibility.macos_stage_b_contract import (
+    ENVIRONMENT_ALLOWLIST_V3,
+    PROHIBITED_ENV_CREDENTIAL_KEYS_V3,
+    PROHIBITED_ENV_PROXY_KEYS_V3,
+    WORKER_SCHEMA_VERSION_V3,
+)
+from gate0.feasibility.macos_stage_b_source_identity import (
+    VERIFIER_SCOPE_ID,
+    source_identity_digest,
+)
 from gate0.feasibility.macos_stage_b_v3_schema import (
     C16_DENY_OPERATION,
     CENSUS_METHOD,
     PROTECTED_PATH_PREFIXES,
+    STAGE_A_ALLOWED_WHEN_NOT_PERFORMED,
     V3_AUTHORIZATION_CLOSED_ACTIONS,
     V3_LIFECYCLE_FIELDS,
     V3_PROHIBITED_ACTIONS,
+    VERIFIER_KNOWN_MODULES,
 )
 
 SATISFIED, FAILED, NOT_OBSERVED = "SATISFIED", "FAILED", "NOT_OBSERVED"
@@ -340,4 +351,185 @@ def predicate_prohibited_actions(receipt: Mapping[str, Any],
 
     if prohibited_contradiction(receipt) is not None:
         return _failed("PROHIBITED_ACTION_CONTRADICTS_OBSERVED")
+    return _satisfied()
+
+
+# ---------------------------------------------------------------------------
+# Task 12 — environment closure C5/C6/C7
+# ---------------------------------------------------------------------------
+ENV_OBSERVATION_SCHEMA = "stage-b-environment-observation.v1"
+ENV_ALLOWLIST_ID = "stage-b-env-allowlist.v1"
+ENV_PROHIBITED_RULE_SET_ID = "stage-b-env-prohibited.v1"
+
+#: The contract-owned default rule set.  Derived from the v2 allowlist and
+#: never mutating it.
+DEFAULT_ENV_RULESET: dict[str, Any] = {
+    "allowlist": ENVIRONMENT_ALLOWLIST_V3,
+    "allowlist_id": ENV_ALLOWLIST_ID,
+    "prohibited_rule_set_id": ENV_PROHIBITED_RULE_SET_ID,
+    "prohibited": PROHIBITED_ENV_PROXY_KEYS_V3 | PROHIBITED_ENV_CREDENTIAL_KEYS_V3,
+}
+
+
+def predicate_environment(receipt: Mapping[str, Any],
+                          *, ruleset: Mapping[str, Any] | None = None) -> Result:
+    """Close the environment by allowlist over the MEASURED key set.
+
+    A producer-authored sanitation conclusion is rejected outright; sanitation
+    is derived from the observed keys, the declared scan scope, the run-id echo
+    and the governed rule-set identifiers.
+    """
+    worker = receipt.get("worker_receipt")
+    env = worker.get("environment") if isinstance(worker, Mapping) else None
+    if not isinstance(env, Mapping):
+        return _failed("ENVIRONMENT_EVIDENCE_NOT_OBSERVED", "environment")
+    if "environment_sanitation_state" in receipt or \
+            "environment_sanitation_state" in env:
+        return _failed("PRODUCER_ENVIRONMENT_SANITATION_STATE", "environment_sanitation_state")
+
+    keys, values = env.get("keys"), env.get("values")
+    if not isinstance(keys, list) or not isinstance(values, Mapping):
+        return _failed("ENVIRONMENT_EVIDENCE_NOT_OBSERVED", "keys/values")
+    if env.get("key_count") != len(keys) or set(values) != set(keys):
+        return _failed("ENVIRONMENT_EVIDENCE_NOT_OBSERVED", "key_count")
+
+    rules = ruleset if isinstance(ruleset, Mapping) else DEFAULT_ENV_RULESET
+    allowlist = rules.get("allowlist") or ENVIRONMENT_ALLOWLIST_V3
+    for key in sorted(str(k) for k in keys):
+        if key not in allowlist:
+            return _failed(f"C5_C6_C7_ENVIRONMENT_NOT_SANITIZED:{key}", key)
+
+    scan_scope = env.get("scan_scope_keys")
+    if not isinstance(scan_scope, list) or sorted(scan_scope) != sorted(keys):
+        return _failed("C5_C6_C7_ENVIRONMENT_SCAN_SCOPE_MISMATCH", "scan_scope_keys")
+    if env.get("run_id_observed") != receipt.get("run_id"):
+        return _failed("C5_C6_C7_ENVIRONMENT_RUN_ID_MISMATCH", str(env.get("run_id_observed")))
+    if env.get("allowlist_id") != rules.get("allowlist_id"):
+        return _failed("C5_C6_C7_ENVIRONMENT_NOT_SANITIZED:allowlist_id",
+                       str(env.get("allowlist_id")))
+    if env.get("prohibited_rule_set_id") != rules.get("prohibited_rule_set_id"):
+        return _failed("C5_C6_C7_ENVIRONMENT_NOT_SANITIZED:prohibited_rule_set_id",
+                       str(env.get("prohibited_rule_set_id")))
+    if env.get("observation_schema") != ENV_OBSERVATION_SCHEMA:
+        return _failed("ENVIRONMENT_EVIDENCE_NOT_OBSERVED", "observation_schema")
+    return _satisfied()
+
+
+# ---------------------------------------------------------------------------
+# Task 13 — Stage-A provenance
+# ---------------------------------------------------------------------------
+
+def predicate_stage_a(receipt: Mapping[str, Any]) -> Result:
+    """Discriminate Stage-A provenance from a Stage-A observation.
+
+    In network-only mode the block may carry the allowlisted provenance fields
+    only, and ``current_run_observation`` must be false; a fabricated
+    ``model``/``ffmpeg``/``image``/``text``/… observation is rejected by name.  In
+    Stage-A mode the block must be ``PERFORMED`` and run-linked by a receipt
+    digest -- a historical candidate SHA is never current-run linkage.
+    """
+    worker = receipt.get("worker_receipt")
+    if not isinstance(worker, Mapping):
+        return _failed("STAGE_A_EXECUTION_STATE_INVALID", "worker_receipt")
+    mode = worker.get("execution_mode") or receipt.get("execution_mode")
+    stage_a = worker.get("stage_a")
+    if not isinstance(stage_a, Mapping):
+        return _failed("STAGE_A_EXECUTION_STATE_INVALID", "stage_a")
+    state = stage_a.get("execution_state")
+
+    if mode == "STAGE_B_NETWORK_EVIDENCE_ONLY":
+        if state != "NOT_PERFORMED":
+            return _failed("STAGE_A_EXECUTION_STATE_INVALID", str(state))
+        if stage_a.get("current_run_observation") is not False:
+            return _failed("STAGE_A_EXECUTION_STATE_INVALID", "current_run_observation")
+        for key in sorted(stage_a):
+            if key not in STAGE_A_ALLOWED_WHEN_NOT_PERFORMED:
+                return _failed(f"STAGE_A_FABRICATED_OBSERVATION:{key}", key)
+        return _satisfied()
+
+    if mode == "STAGE_A_AND_STAGE_B":
+        if state != "PERFORMED":
+            return _failed("STAGE_A_EXECUTION_STATE_INVALID", str(state))
+        if stage_a.get("current_run_observation") is not True:
+            return _failed("STAGE_A_CURRENT_RUN_LINKAGE_MISSING", "current_run_observation")
+        if not stage_a.get("stage_a_receipt_digest"):
+            return _failed("STAGE_A_CURRENT_RUN_LINKAGE_MISSING", "stage_a_receipt_digest")
+        return _satisfied()
+
+    return _failed("STAGE_A_EXECUTION_STATE_INVALID", str(mode))
+
+
+# ---------------------------------------------------------------------------
+# Task 14 — executed-source binding and the distinct verifier identity
+# ---------------------------------------------------------------------------
+VERIFIER_SOURCE_SCHEMA = "stage-b-execution-source.v1"
+
+
+def build_verifier_identity(source_tree: Mapping[str, Any]) -> dict[str, Any]:
+    """Emit the VERIFIER's own source identity.
+
+    Distinct by construction: the scope id is the verifier closure, never the
+    executed sandbox scope, and the module list names the verifier's own
+    governed modules rather than the producer's.
+    """
+    declared = source_tree.get("verifier_modules")
+    if not isinstance(declared, Mapping):
+        declared = {name: {"path": name, "sha256": "NOT_OBSERVED"}
+                    for name in sorted(VERIFIER_KNOWN_MODULES)}
+    modules = [{"module": name, "path": entry.get("path"), "sha256": entry.get("sha256")}
+               for name, entry in sorted(declared.items())]
+    identity: dict[str, Any] = {
+        "source_schema": source_tree.get("source_schema", VERIFIER_SOURCE_SCHEMA),
+        "module_scope_id": VERIFIER_SCOPE_ID,
+        "repo_root": source_tree.get("repo_root"),
+        "modules": modules,
+    }
+    identity["source_digest"] = "sha256:" + hashlib.sha256(canonical_bytes({
+        "source_schema": identity["source_schema"],
+        "module_scope_id": identity["module_scope_id"],
+        "modules": identity["modules"]})).hexdigest()
+    return identity
+
+
+def predicate_source_identity(receipt: Mapping[str, Any],
+                              *, verifier_identity: Any = None,
+                              source_tree: Any = None) -> Result:
+    """Bind every executed-source field to the verifier's own tree.
+
+    The recorded digests are RECOMPUTED rather than trusted, the before/after
+    pair must agree, dirty scope / stale bytecode / unexpected modules each fail
+    distinctly, and a distinct verifier identity is required -- an unavailable
+    one prevents PASS outright.
+    """
+    worker = receipt.get("worker_receipt")
+    before = worker.get("execution_source_identity_before") if isinstance(worker, Mapping) else None
+    after = worker.get("execution_source_identity_after") if isinstance(worker, Mapping) else None
+    if not isinstance(before, Mapping) or not isinstance(after, Mapping):
+        return _failed("EXECUTION_SOURCE_IDENTITY_MISMATCH", "absent")
+    if not isinstance(source_tree, Mapping):
+        return _failed("EXECUTION_SOURCE_IDENTITY_MISMATCH", "source_tree")
+    if not isinstance(verifier_identity, Mapping) or \
+            verifier_identity.get("module_scope_id") != VERIFIER_SCOPE_ID:
+        return _failed("VERIFIER_SOURCE_IDENTITY_UNAVAILABLE")
+    if before != after:
+        return _failed("EXECUTION_SOURCE_IDENTITY_MISMATCH", "before_after_drift")
+    if before.get("source_schema") != source_tree.get("source_schema"):
+        return _failed("EXECUTION_SOURCE_IDENTITY_MISMATCH", "source_schema")
+    if before.get("module_scope_id") != source_tree.get("module_scope_id"):
+        return _failed("EXECUTION_SOURCE_IDENTITY_MISMATCH", "module_scope_id")
+    if before.get("source_digest") != source_identity_digest(before):
+        return _failed("EXECUTION_SOURCE_IDENTITY_MISMATCH", "source_digest")
+
+    expected = source_tree.get("modules") or {}
+    actual = {entry.get("module"): {"path": entry.get("path"), "sha256": entry.get("sha256")}
+              for entry in before.get("modules") or []}
+    if actual != {name: dict(value) for name, value in expected.items()}:
+        return _failed("EXECUTION_SOURCE_IDENTITY_MISMATCH", "modules")
+
+    if before.get("git_dirty_in_scope"):
+        return _failed("EXECUTION_SOURCE_DIRTY")
+    for name in before.get("unexpected_modules") or []:
+        return _failed(f"EXECUTION_SOURCE_UNEXPECTED_MODULE:{name}", str(name))
+    if before.get("pycache_present"):
+        return _failed("EXECUTION_SOURCE_STALE_BYTECODE")
     return _satisfied()

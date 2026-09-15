@@ -39,9 +39,16 @@ import subprocess
 import pytest
 
 from gate0.canonical_json import canonical_bytes
+from gate0.feasibility.macos_stage_b_source_identity import (
+    VERIFIER_SCOPE_ID,
+    source_identity_digest,
+)
 from gate0.feasibility.macos_stage_b_contract import (
     CERTIFIED_STAGE_A_CANDIDATE_SHA,
+    ENVIRONMENT_ALLOWLIST_V3,
     HOSTNAME_PROBE_KEY_V2,
+    PROHIBITED_ENV_CREDENTIAL_KEYS_V3,
+    PROHIBITED_ENV_PROXY_KEYS_V3,
     STAGE_B_SCHEMA_VERSION_V2,
     WORKER_SCHEMA_VERSION_V2,
 )
@@ -201,6 +208,42 @@ AUTHORIZATION = {
 @pytest.fixture
 def authorization():
     return copy.deepcopy(AUTHORIZATION)
+
+
+# ---------------------------------------------------------------------------
+# Task 12: the contract-owned v3 environment rule set.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def env_rules():
+    return {"allowlist": ENVIRONMENT_ALLOWLIST_V3,
+            "allowlist_id": "stage-b-env-allowlist.v1",
+            "prohibited_rule_set_id": "stage-b-env-prohibited.v1",
+            "prohibited": PROHIBITED_ENV_PROXY_KEYS_V3 | PROHIBITED_ENV_CREDENTIAL_KEYS_V3}
+
+
+# ---------------------------------------------------------------------------
+# Task 14: the verifier's own expected source tree, and its distinct identity.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def source_tree():
+    return {"source_schema": "stage-b-execution-source.v1",
+            "module_scope_id": "stage-b-gate0-network-only-closure.v1",
+            "repo_root": "/repo", "git_commit_sha": "0" * 40,
+            "modules": {"gate0.feasibility.macos_stage_b_worker":
+                        {"path": "src/gate0/feasibility/macos_stage_b_worker.py",
+                         "sha256": "9" * 64}}}
+
+
+@pytest.fixture
+def verifier_identity():
+    return {"source_schema": "stage-b-execution-source.v1",
+            "module_scope_id": VERIFIER_SCOPE_ID,
+            "repo_root": "/repo",
+            "modules": [{"module": "scripts/verify-stage-b-sandbox.py",
+                         "path": "scripts/verify-stage-b-sandbox.py", "sha256": "1" * 64}],
+            "source_digest": "sha256:" + "1" * 64}
 
 _RAW_RECORD_FIELD_NAMES: tuple[str, ...] = tuple(
     field.name for field in dataclass_fields(RawOsRecord)
@@ -572,14 +615,21 @@ def make_v3_receipt():
               "probe_execution_id": "r1:hostname_resolver_shaped"}
         source = {"source_schema": "stage-b-execution-source.v1",
                   "module_scope_id": "stage-b-gate0-network-only-closure.v1",
-                  "repo_root": "/repo", "modules": [], "unexpected_modules": [],
-                  "source_digest": "sha256:" + "0" * 64, "git_commit_sha": "0" * 40,
+                  "repo_root": "/repo",
+                  "modules": [{"module": "gate0.feasibility.macos_stage_b_worker",
+                               "path": "src/gate0/feasibility/macos_stage_b_worker.py",
+                               "sha256": "9" * 64}],
+                  "unexpected_modules": [],
+                  "git_commit_sha": "0" * 40,
                   "git_dirty_in_scope": False, "python_implementation": "CPython",
                   "python_version": "3.11.9", "python_executable": "/repo/.venv/bin/python",
                   "sys_path": [], "pythonpath_entries": ["/repo/src"], "pycache_present": False,
                   "third_party_in_scope": False,
                   "third_party_lock": {"path": "requirements/gate0-macos-stage-a.lock",
                                        "sha256": "0" * 64}}
+        # The aggregate digest is DERIVED, never a placeholder: the Task 14
+        # predicate recomputes it (same defect class as B2-19/B2-20).
+        source["source_digest"] = source_identity_digest(source)
         rows = {name: {"probe_execution_id": f"r1:{name}", "process_identity": 200,
                        "attempted": True, "connected": False, "transmitted_bytes": 0,
                        "denied_stage": asserted_stage} for name in
