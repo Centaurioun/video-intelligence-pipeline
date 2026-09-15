@@ -201,6 +201,37 @@ and bundle unchanged — with the digest difference recorded as an
 environment-versioned value; or whether literal byte-identity is required, in
 which case the disposition is `GOAL_BLOCKED_TECHNICAL`.
 
+### Round 12 addendum — what Step D clause 1 actually tests
+
+A detail captured in the round-11 build log but under-weighted in the report:
+**before the authorized rebuild, the working-tree entitlements file DID hash to
+the baseline.** The captured pre-rebuild value was exactly
+`c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`.
+
+Therefore Step D clause 1 is **not** a check that the baseline is unreachable; it
+is a **re-render-invariance** check: "a fresh render must reproduce the recorded
+bytes". It fails because `stage-b-build-app.sh` re-runs
+`stage-b-discover-host.py`, whose `tool_dependency_roots` are re-derived from the
+live Homebrew installation, and re-runs the renderer over that fresh discovery.
+
+So the accurate statement is:
+
+* the recorded baseline was genuine and matched the repository's rendered policy;
+* the authorized rebuild replaced that file with a render of the **current**
+  environment, whose Homebrew Cellar paths differ from the ones captured when
+  the baseline was produced; and
+* consequently no render performed now can reproduce the baseline bytes.
+
+This sharpens the adjudication: the question is whether a Step-D check whose
+inputs are re-derived from a mutable host environment is intended to assert
+*byte* invariance or *policy* invariance. It cannot assert both here.
+
+**Nothing in the policy was widened.** `app-sandbox: true`; two temporary-exception
+arrays; `network.client` / `network.server` absent; approved signing leaf;
+unchanged bundle identifier. On approval I will re-freeze the environment-current
+rendered digest as the pre-live evidence value, explicitly recording the delta
+from the plan's baseline and its cause, and complete Step M.
+
 Everything needed to finish is ready: Steps F–J are done and `target_safety_state`
 is `VALIDATED`. On approval I will create the Step-M package commit as the direct
 child of the frozen substantive candidate and stop at the pre-live candidate
