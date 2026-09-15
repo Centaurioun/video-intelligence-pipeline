@@ -1421,8 +1421,12 @@ TERMINAL_CODES = frozenset({
 
 
 def _terminal(code: str) -> dict[str, Any]:
-    return {"verdict": "NEEDS_WORK", "failure_code": code, "terminal_security_failure": True,
-            "predicates": {}, "derived": {}}
+    # Shape-uniform with the other verdict objects: a terminal result is
+    # NEEDS_WORK and never promoting, and it carries no predicate table because
+    # the sweep runs before the walk.
+    return {"status": NEEDS_WORK, "verdict": "NEEDS_WORK", "failure_code": code,
+            "terminal_security_failure": True, "promoting": False,
+            "failing_predicate": "terminal_sweep", "predicates": {}, "derived": {}}
 
 
 def _terminal_sweep(receipt: Mapping[str, Any]) -> dict[str, Any] | None:
