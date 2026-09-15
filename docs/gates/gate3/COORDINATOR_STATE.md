@@ -11,7 +11,7 @@ I MAY NOT WIDEN GATE 3, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
 - Remotely-preserved functional code SHA: `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`
 - Historical accepted evidence head: `dadbcfc4be1f397e5966fd8e8d68a079d93c67b1` (docs-only commit over the functional code SHA; preserved as historical evidence, not rewritten)
 - Corrected docs preservation tip: `d02186627ddb48113b79ddd97022dfc5062200bf`
-- Independent acceptance audit ref/SHA: `audit/gate3-functional-acceptance-reconciliation-20260915` @ `30ba82a8cc7dcec0273b072f8b828c6deae086ba`
+- Independent acceptance audit ref/SHA: `audit/gate3-functional-acceptance-reconciliation-20260915` @ `9caeb3529f3051955f5d7cd53e4d28a7b8eccfc5`
 - Functional remote ref: `origin/experiment/gate3-functional-prototype-v1` @ `d02186627ddb48113b79ddd97022dfc5062200bf`
 - Functional branch / worktree: `experiment/gate3-functional-prototype-v1` at `/Users/yusuf/Repos/video-intelligence-pipeline-functional-v1`
 - Functional base / frozen candidate: `d36765212ecb34e0aa7565998b47969a2253d67e`
