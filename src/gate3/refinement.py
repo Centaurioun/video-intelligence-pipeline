@@ -331,7 +331,15 @@ def _byte_authority_covers(record,entry)->bool:
         # `temporal.tail_end` derives the tail end from the measured duration; a tail record may
         # only bind when the named bytes still recompute that end.
         if facts.get("duration_consistency")!="MATCH":return False
-        if facts.get("duration_ts")!=record.get("end_ticks"):return False
+        # FR-02/T5 (gen-2 root fix): the tail end is expressed in the RECORD'S OWN typed domain.
+        # `source_pts` is a tick domain, so the tail end is the measured duration tick. A
+        # `source_frame` record is a 0-based retained presentation ORDINAL domain, so its tail end is
+        # the retained-ordinal COUNT -- comparing a tick count against an ordinal was a unit error
+        # that made an honest `source_frame` tail structurally eligible but never binding-eligible.
+        if record.get("time_domain")=="source_frame":
+            if record.get("end_ticks")!=len(entry.get("pts_ticks") or ()):return False
+        else:
+            if facts.get("duration_ts")!=record.get("end_ticks"):return False
     return True
 
 def is_binding_eligible(record:dict)->bool:
