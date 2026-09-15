@@ -332,3 +332,28 @@ def validate_manifest_compatibility(
                 f"MANIFEST_MISMATCH:{field}:"
                 f"expected={expected_value!r}:found={space[field]!r}"
             )
+
+
+def generation_spec_from_manifest(manifest: Mapping[str, object]) -> GenerationSpec:
+    """Reconstruct the immutable spec pinned by a manifest.
+
+    Used by the writer's mirror refresh so that refreshing ``committed_rows``
+    reuses the manifest's exact recorded identity instead of re-deriving it; a
+    mirror refresh must never be able to rewrite generation identity.
+    """
+    space_payload = manifest.get("space")
+    if not isinstance(space_payload, Mapping):
+        raise ValueError("MANIFEST_SPACE_NOT_OBJECT")
+    missing = [field for field in _SPACE_FIELDS if field not in space_payload]
+    if missing:
+        raise ValueError(f"MANIFEST_FIELD_MISSING:space.{missing[0]}")
+    return GenerationSpec(
+        schema_version=int(manifest["schema_version"]),
+        generation_id=str(manifest["generation_id"]),
+        space=SemanticSpace(**{field: space_payload[field] for field in _SPACE_FIELDS}),
+        space_id=str(manifest["space_id"]),
+        sampling_policy_id=str(manifest["sampling_policy_id"]),
+        sampling_policy_version=int(manifest["sampling_policy_version"]),
+        sampling_interval_seconds=float(manifest["sampling_interval_seconds"]),
+        selected_stream_policy=str(manifest["selected_stream_policy"]),
+    )
