@@ -76,7 +76,17 @@ outputs=load_bearing_digests(ROOT)
 # FR-08 / contract §5 DIRECT: consume durable_artifact_paths; the manifest is load-bearing and first.
 staging_candidates=('docs/gate3/evidence/lease-evidence.json',COLLECTION_REL_PATH,'docs/gate3/evidence/verification-report.json','docs/gate3/evidence/container-measurement.json','docs/gate3/evidence/discriminating-vfr-report.json','docs/gate3/evidence/receipt.json','docs/gate3/implementation-receipt.md')
 staging=durable_artifact_paths(MANIFEST_REL,[rel for rel in staging_candidates if (ROOT/rel).is_file()])
-outputs=sorted(set(outputs)|{'%s:%s'%(rel,sha(ROOT/rel)) for rel in staging if rel!=MANIFEST_REL})
+# R-P26 (root ruling): the manifest's BINDING digest inventory may contain only artifacts whose
+# bytes are FIXED at manifest time. The receipt/verification chain CONSUMES this manifest and then
+# RE-DERIVES the receipt-chain artifacts (verification-report.json, container-measurement.json,
+# discriminating-vfr-report.json, receipt.json, implementation-receipt.md) before build_receipt
+# revalidates the inventory -- so binding their digests here is a self-reference cycle that can never
+# be satisfied and made the shipped CLI unreachable (`RUN_MANIFEST_INVENTORY_INCONSISTENT`). The
+# runner-owned durable artifacts remain bound; every downstream-derived artifact is still recorded,
+# with its digest, in the staging record below (`staging-set.json`). The receipt still recomputes
+# EVERY digest the manifest declares -- nothing is trusted.
+RUNNER_OWNED_STAGING=(COLLECTION_REL_PATH,'docs/gate3/evidence/lease-evidence.json')
+outputs=sorted(set(outputs)|{'%s:%s'%(rel,sha(ROOT/rel)) for rel in RUNNER_OWNED_STAGING if (ROOT/rel).is_file()})
 m=build_run_manifest(run_id='gate3-synthetic-implementation',attempt_id=m_attempt,idempotency_key='gate3-synthetic-implementation-suite',input_revision_refs=[candidate_revision],policy_decision_refs=[],profile_config_digests=[],tool_runtime_observations={'python':sys.version.split()[0],'platform':sys.platform,'modules_executed':totals['modules_executed'],'tests_passed':totals['modules_passed'],'candidate_revision':candidate_revision},output_artifact_digests=outputs,failures=fails,resource_evidence_ref=str(E/'lease-evidence.json'))
 manifest_digest=persist_run_manifest(m,MANIFEST)
 def fresh_process_readback(path,staged):
