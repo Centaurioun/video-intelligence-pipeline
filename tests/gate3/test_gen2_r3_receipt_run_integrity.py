@@ -602,16 +602,22 @@ class TestR3CCandidateAndAttemptIdentity(unittest.TestCase):
 class TestR3CShippedEntryPointIdentity(unittest.TestCase):
     """BLOCKER-7 through the SHIPPED entry point ``scripts/make-gate3-receipt.py``.
 
-    The library API alone is not sufficient evidence: the shipped CLI hardcodes the run attempt it
-    expects and consumes the persisted manifest, so the same identity confusion must be closed on
-    the production path.
+    The library API alone is not sufficient evidence: the same identity confusion must be closed on
+    the production path, where the shipped CLI now READS the run attempt from the persisted manifest
+    (Task 22 / MAJOR-A1, Spec §19.3) instead of hardcoding one.
 
-    R-P10 re-shape: the honest workspace now ALSO persists a real attempt-bound per-module execution
+    R-P10 re-shape: the honest workspace persists a real attempt-bound per-module execution
     collection through the Task 19 producer, at the canonical
     ``runmanifest.COLLECTION_REL_PATH`` the authoritative runner uses, and the honest ``--passed``
-    value is the inventory's own module count.  The CLI does not consume that artifact yet (Task 22
-    owns wiring it into the production path), so the pre-remediation "honest CLI path is claimable"
-    expectation is preserved below as an explicit NEGATIVE CONTROL that now asserts refusal.
+    value is the inventory's own module count.
+
+    R-P25 re-shape (root-authorized): the honest-chain control below was a Task-20 PLACEHOLDER whose
+    assertion was "the CLI does not consume that artifact yet (Task 22 owns the wiring)".  Task 22
+    wired ``module_execution_path`` into the production path and closed ``MAJOR-A1``, so that
+    placeholder expectation is the superseded under-specification and the control is restored to its
+    POSITIVE form.  The fail-closed coverage it could have masked is retained explicitly by the
+    refusal controls in this class: the foreign-attempt manifest control below, plus the added
+    absent-collection and absent/empty-manifest-attempt controls.
     """
 
     def _workspace(self, work, **manifest_overrides):
@@ -692,31 +698,72 @@ class TestR3CShippedEntryPointIdentity(unittest.TestCase):
         )
         _assert_not_claimable(self, receipt, expected_axes, attack=f"{attack} [argv={argv!r}]")
 
-    def test_honest_chain_through_shipped_entry_point_is_refused_pending_cli_wiring(self):
-        """NEGATIVE CONTROL (R-P10 re-shape) -- the pre-remediation expectation was the admitted
-        MAJOR-A2 residual; completeness is now DERIVED from persisted per-module records.
+    def test_honest_chain_through_shipped_entry_point_is_claimable(self):
+        """POSITIVE CONTROL (R-P25 re-shape) -- this control was a Task-20 placeholder for the
+        pending CLI wiring; Task 22 closes ``MAJOR-A1`` by passing ``module_execution_path`` into
+        ``build_receipt``, so the honest CLI chain is POSITIVELY claimable end-to-end.
 
-        The original assertion was the positive control "the honest CLI path (exact candidate
-        revision) stays claimable".  Completeness/success now derive from the persisted per-module
-        execution records, and the shipped entry point ``scripts/make-gate3-receipt.py`` does not yet
-        pass ``module_execution_path`` to ``build_receipt`` (Task 22 owns that production wiring), so
-        the same honest chain is now correctly REFUSED with
-        ``SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT`` rather than admitted on
-        an aggregate scalar.  The workspace above still constructs the real attempt-bound collection
-        at the canonical path, so the obligation is documented, not relaxed.
+        The placeholder's "REFUSED pending CLI wiring" expectation encoded the superseded
+        under-specification (completeness could only be derived once the collection was consumed).
+        Every other assertion of the original control is preserved: the workspace still constructs
+        the real attempt-bound collection at the canonical ``runmanifest.COLLECTION_REL_PATH`` and
+        ``--passed`` is the inventory's own module count.
         """
         modules = _module_inventory()
         argv = ["--candidate-sha", SELECTED_CANDIDATE_SHA, "--passed", str(len(modules))]
         with tempfile.TemporaryDirectory(prefix="gate3-r3-cli-") as d:
             self._workspace(d)
             proc, receipt = self._run(d, argv)
-        self.assertNotEqual(proc.returncode, 0, f"argv={argv!r} outcome={receipt!r}")
-        _assert_not_claimable(
-            self,
-            receipt,
-            ("MODULE_EXECUTION_EVIDENCE_ABSENT",) + SUITE_AXIS,
-            attack="honest CLI chain without the module-execution path wired into the entry point",
+        self.assertEqual(proc.returncode, 0, f"argv={argv!r} outcome={receipt!r}")
+        self.assertTrue(
+            receipt["m3_would_be_claimable"],
+            f"R-P25: the honest shipped-CLI chain must be positively claimable; outcome={receipt!r}",
         )
+        self.assertIsNone(receipt["m3_blocked_by"], receipt)
+        self.assertEqual(receipt["evidence_errors"], [], receipt)
+
+    def test_shipped_entry_point_refuses_when_the_module_execution_collection_is_absent(self):
+        """FAIL-CLOSED (R-P25): the manifest and attempt are honest, but the completeness DERIVATION
+        source is absent.  The shipped entry point must refuse, and must NAME the specific
+        module-evidence token rather than merely being non-claimable."""
+        modules = _module_inventory()
+        argv = ["--candidate-sha", SELECTED_CANDIDATE_SHA, "--passed", str(len(modules))]
+        with tempfile.TemporaryDirectory(prefix="gate3-r3-cli-") as d:
+            self._workspace(d)
+            absented = pathlib.Path(d) / COLLECTION_REL_PATH
+            absented.unlink()
+            self.assertFalse(absented.exists(), "the derivation source must really be absent")
+            proc, receipt = self._run(d, argv)
+        self.assertNotEqual(proc.returncode, 0, f"argv={argv!r} outcome={receipt!r}")
+        self.assertFalse(receipt["m3_would_be_claimable"], receipt)
+        self.assertEqual(receipt["m3_blocked_by"], "SUITE_COMPLETENESS_NOT_DERIVED", receipt)
+        self.assertIn(
+            "SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT",
+            [str(e) for e in receipt["evidence_errors"]],
+            receipt,
+        )
+
+    def test_shipped_entry_point_refuses_an_absent_or_empty_manifest_attempt(self):
+        """FAIL-CLOSED (R-P25 / Spec §19.3): the CLI never invents a run attempt.  A manifest whose
+        ``attempt_id`` is absent or empty must refuse with the specific named token, not with a
+        generic non-claimability."""
+        modules = _module_inventory()
+        argv = ["--candidate-sha", SELECTED_CANDIDATE_SHA, "--passed", str(len(modules))]
+        for override in ({"attempt_id": None}, {"attempt_id": "   "}):
+            with self.subTest(manifest_override=override):
+                with tempfile.TemporaryDirectory(prefix="gate3-r3-cli-") as d:
+                    self._workspace(d, **override)
+                    proc, receipt = self._run(d, argv)
+                self.assertNotEqual(proc.returncode, 0, f"outcome={receipt!r}")
+                self.assertFalse(receipt["m3_would_be_claimable"], receipt)
+                self.assertEqual(
+                    receipt["m3_blocked_by"], "RUN_MANIFEST_ATTEMPT_IDENTITY_ABSENT", receipt
+                )
+                self.assertIn(
+                    "RUN_MANIFEST_ATTEMPT_IDENTITY_ABSENT",
+                    [str(e) for e in receipt["evidence_errors"]],
+                    receipt,
+                )
 
     def test_shipped_entry_point_rejects_idempotency_key_as_candidate(self):
         """BLOCKER-7 exploit: ``--candidate-sha gate3-synthetic-implementation-suite``."""
