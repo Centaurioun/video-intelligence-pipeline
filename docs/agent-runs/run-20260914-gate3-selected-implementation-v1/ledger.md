@@ -939,3 +939,54 @@ forged verifier report; a same-path independence forgery; a technical-QC PASS ov
 and `parents: []` against A.8's `minItems`. Recorded in the freeze artifact §5.1 with an explicit
 statement that it does **not** satisfy the independent-certification requirement, whose lanes remain
 `PENDING`.
+
+## 16. CERTIFICATION ROUND 1 — **FAILED / BLOCKED** (owner-authorized bounded remediation generation 1)
+
+**Frozen SHA reviewed: `0d53952`** — NOT CERTIFIABLE; it must NOT be reused as a certification target.
+
+| Lane | Verdict |
+| --- | --- |
+| C-A-authority-spec | `BLOCKERS` — FR-07 `NOT_MET` (2 blockers) |
+| C-B-adversarial-falsegreen | `BLOCKERS` — 7 exploits across 5 attacks |
+| C-C-integration-completeness | `ACCEPTABLE` — 0 blockers (scope did not adjudicate FR-07 or the adversarial surface) |
+
+**FR closure at round 1: 14/15. FR-07: `NOT_MET`.** Union of justified blockers — the freeze is not
+certifiable. Evidence preserved byte-exact at
+`docs/agent-runs/run-20260914-gate3-selected-implementation-v1/certification-round-1/`
+(commit `ae91bad`): the three memos plus lane B's probe sources, with source paths and sha256 digests in
+that directory's `README.md`. Detached lane worktrees and `/tmp/certb` were left intact.
+
+### Owner rulings for this generation (binding)
+
+**FX-2 — resolved by higher authority; no new architecture decision.** FR-01 requires binding-eligible C2
+coordinates/digest/stream to derive from named source bytes or a verified persisted byte-bound
+measurement artifact; FR-11 requires the plan chain to consume binding-eligible exact refinements.
+Therefore a **shape-only predicate must not by itself establish Gate-3 binding authority**. The prior
+lower-level R-14 ruling is **superseded to the extent it permitted forged/unverified refinement
+authority**. Preferred semantic separation: keep a structural/schema eligibility surface available
+explicitly as structural; require the FR-01 byte-bound/verified evidence for authoritative binding
+eligibility; and make plan/editorial consumption use the authoritative predicate, never structural shape
+alone. If keeping the current name would make a shape-only result look authoritative, **rename or split**
+rather than preserve a misleading API. Structural fixtures may remain structural but must no longer
+demonstrate or imply binding authority. Do not weaken FR-01 to preserve historical fixtures.
+
+**FX-3 — documentation + code + regression-test consistency defect.** Governing authority is T10/FR-04:
+`exact` requires exact-rational transform eligibility AND actual sampled round-trip evidence with zero
+admissible residual; bounded non-zero residual is `quantized`; unsupported/unbounded/unproven is
+`unverified`; caller assertion alone cannot manufacture exactness. Reconcile all three of: the R-06.d
+ruling text, `mapping.py`, and the FR-15 mapping tests (including `test_fr15_full_chain.py` ~601-618).
+Do not change only the test to match the shipped permissive formula, and do not change only code while
+leaving the ruling stale. Order: RED regression reproducing the permissive T10 failure → minimal
+authority-correct logic → update the ruling to describe the actual frozen semantics → run mapping +
+FR-15 + adjacent regressions.
+
+### Remediation union (this generation)
+A. certifier-A FR-07 blockers; B. the seven certifier-B exploits, each individually reproduced first;
+C. FX-2 authority/binding repair; D. FX-3 T10 consistency repair; E. directly dependent
+regression/documentation corrections needed for internal coherence. Nothing else is reopened.
+
+### Discipline in force
+Reproduce every finding against the exact frozen code **before** patching; reject any false finding with
+technical evidence; every confirmed exploit becomes a permanent RED regression test before its fix;
+RED → observed failure → minimal GREEN → focused regression → fresh independent review;
+`systematic-debugging` for anything unexpected. RT-01–RT-04 remain **NOT AUTHORIZED**.
