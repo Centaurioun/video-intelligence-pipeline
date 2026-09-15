@@ -95,3 +95,65 @@ def canonical_json(value) -> str:
     """
     _reject_non_finite(value)
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+_ORIGIN_FIELD_CANDIDATES = ("origin", "byte_authority", "mapping_artifact_ref", "match_relation_ref",
+                            "verifier_attestation_ref", "run_evidence_ref")
+
+
+def _declared_origin(record) -> tuple[str, str] | None:
+    """The record's declared origin as ``(kind, ref)``, or ``None``."""
+    if not isinstance(record, dict):
+        return None
+    raw = record.get("origin")
+    if isinstance(raw, dict):
+        kind = raw.get("kind")
+        ref = raw.get("ref")
+        if isinstance(kind, str) and kind.strip() and isinstance(ref, str) and ref.strip():
+            return kind, ref
+    return None
+
+
+def resolve_origin(record, *, consumer: str, admitted_kinds, resolver) -> "Origin | Refusal":
+    """Resolve a record's declared origin for one consumer (Spec §5.4, §6 O-1)."""
+    declared = _declared_origin(record)
+    if declared is None:
+        return refuse(R_ORIGIN_NOT_PRESENT)
+    kind, ref = declared
+    if kind not in tuple(admitted_kinds):
+        return refuse(R_ORIGIN_KIND_NOT_ADMITTED, detail=kind)
+    resolved = resolver.get((kind, ref)) if hasattr(resolver, "get") else None
+    if not isinstance(resolved, str) or not resolved:
+        return refuse(R_ORIGIN_RESOLUTION_FAILED, detail="ORIGIN_REF_UNRESOLVED")
+    return Origin(kind=kind, ref=ref, resolved_digest=resolved)
+
+
+def traverse_origins(start_ref, *, kind_of, resolver, parent_of) -> "tuple[Origin, ...] | Refusal":
+    """Bounded, cycle-refusing origin traversal (Spec §7.3).
+
+    Depth bound is ``ORIGIN_DEPTH_BOUND``; terminal kinds are
+    ``TERMINAL_ORIGIN_KINDS``. Any revisit refuses with ``R_ORIGIN_CYCLE``.
+    """
+    out: list[Origin] = []
+    visited: set[tuple[str, str]] = set()
+    ref = start_ref
+    depth = 0
+    while ref is not None:
+        kind = kind_of(ref)
+        if not isinstance(kind, str) or not kind:
+            return refuse(R_ORIGIN_RESOLUTION_FAILED, detail="ORIGIN_KIND_UNKNOWN")
+        key = (kind, ref)
+        if key in visited:
+            return refuse(R_ORIGIN_CYCLE, detail=ref)
+        visited.add(key)
+        digest = resolver(key[0], ref) if callable(resolver) else None
+        if not isinstance(digest, str) or not digest:
+            return refuse(R_ORIGIN_RESOLUTION_FAILED, detail="ORIGIN_REF_UNRESOLVED")
+        out.append(Origin(kind=kind, ref=ref, resolved_digest=digest))
+        if kind in TERMINAL_ORIGIN_KINDS:
+            return tuple(out)
+        depth += 1
+        if depth > ORIGIN_DEPTH_BOUND:
+            return refuse(R_ORIGIN_DEPTH_EXCEEDED, detail=f"depth>{ORIGIN_DEPTH_BOUND}")
+        ref = parent_of(ref)
+    return tuple(out)
