@@ -91,27 +91,61 @@ class EditPlanRevision:
     @property
     def real_authority_eligible(self):return self.plan_scope=="REAL"
     @property
+    def export_plan_structurally_valid(self):
+        """STRUCTURAL export-plan validity ONLY (owner naming ruling, Spec §20.3).
+
+        This answers whether the plan has a structurally valid shape for an export-plan workflow
+        under the synthetic/current Gate-3 contract.  It does NOT imply real-human editorial
+        authority, production authorization, actual export permission, or maturity promotion.
+        It is a DIFFERENT property from ``export_eligible`` and must never be an alias of it.
+        """
+        if not isinstance(self.plan_id,str) or not self.plan_id.strip():return False
+        if not isinstance(self.plan_revision,int) or isinstance(self.plan_revision,bool):return False
+        if self.plan_revision<1:return False
+        if self.plan_scope not in ("REAL","SYNTHETIC_FIXTURE"):return False
+        if not isinstance(self.source_revision_ids,(list,tuple)) or not self.source_revision_ids:return False
+        # ``__post_init__`` freezes both pinned mappings into ``MappingProxyType``, so the
+        # structural predicate must test the ``Mapping`` protocol rather than the concrete
+        # ``dict`` type (a ``dict`` test is always False here and would make this property
+        # vacuously False, contradicting the owner ruling that a synthetic structural plan is
+        # ``export_plan_structurally_valid is True``).
+        if not isinstance(self.pinned_refinements,Mapping) or not self.pinned_refinements:return False
+        if not isinstance(self.pinned_decisions,Mapping) or not self.pinned_decisions:return False
+        for rid in self.pinned_refinements:
+            d=self.pinned_decisions.get(rid)
+            if not isinstance(d,EditorialDecision):return False
+            if d.decided_on_refinement!=rid:return False
+        return True
+    @property
     def export_eligible(self):
-        # R-02.h / R-09.c / R-15.b: structural REAL scope is not production authorization. Export
-        # requires a ``policy_decision_ref`` that **resolves** to a pinned, real-authority,
-        # non-fixture editorial decision. A reference that resolves to nothing cannot authorize
-        # export -- naming something non-fixture-shaped is not authority (FX-5) -- and
-        # ``pinned_decisions`` is keyed by refinement id, so key lookup is the only resolution path
-        # (R-15.f). The fixture-prefix test is retained as an additional guard, never as the
-        # authorizing condition.
-        if self.plan_scope!="REAL":return False
-        ref=self.policy_decision_ref
-        if not isinstance(ref,str) or not ref.strip():return False
-        if ref.startswith(_FIXTURE_REF_PREFIXES):return False
-        pinned=self.pinned_decisions.get(ref)
+        """ACTUAL production/export authority ONLY (owner naming ruling, Spec §20.3).
+
+        This is the authority-bearing projection.  At the current Gate-3 maturity real human
+        editorial authority is NOT_OBSERVED and no evidence-backed principal-attestation
+        capability exists, so ``real_authority_eligible`` is a caller declaration and CANNOT
+        confer authority.  Therefore this MUST be False for every synthetic, fixture, structural
+        or merely REAL-scoped record, and the bare-principal path must fail closed.
+
+        The single admitted path is an evidence-backed principal authority object supplied by a
+        separately authorized capability.  Until that capability exists, that path is UNREACHABLE
+        by construction.  Hard-coding False is forbidden (R-15.b.6): the honest path must remain
+        demonstrable the day the capability arrives.
+        """
+        if not self.export_plan_structurally_valid:return False
+        authority_surface=self.policy_decision_ref
+        if not isinstance(authority_surface,str) or not authority_surface.strip():return False
+        pinned=self.pinned_decisions.get(authority_surface)
         if not isinstance(pinned,EditorialDecision):return False
-        return pinned.real_authority_eligible and pinned.fixture_scope is None
+        # An evidence-backed principal authority capability does not exist in this epoch, so no
+        # EditorialDecision can satisfy this predicate.  This is a POSITIVE requirement, not a
+        # blanket False: `principal_authority_evidence` is the capability boundary.
+        return bool(getattr(pinned,"principal_authority_evidence",None))
     @property
     def digest(self):
         p=json.dumps({"plan_id":self.plan_id,"plan_revision":self.plan_revision,"plan_scope":self.plan_scope,"placements":_thaw(self.placements),"refs":{k:v.get("refinement_id") for k,v in self.pinned_refinements.items()},"decisions":{k:getattr(v,"decision_id",v) for k,v in self.pinned_decisions.items()},"sources":list(self.source_revision_ids),"supersedes":self.supersedes},sort_keys=True,default=str)
         return hashlib.sha256(p.encode()).hexdigest()
     def to_record(self):
-        r={"plan_id":self.plan_id,"plan_revision":self.plan_revision,"digest":self.digest,"plan_scope":self.plan_scope,"real_authority_eligible":self.real_authority_eligible,"export_eligible":self.export_eligible,"placements":[_placement_id_projection(p) for p in self.placements],"pinned_refinements":_thaw(self.pinned_refinements),"pinned_decisions":{k:_thaw(_decision_projection(v)) for k,v in self.pinned_decisions.items()},"source_revision_ids":list(self.source_revision_ids),"derived_from_refs":list(self.derived_from_refs)}
+        r={"plan_id":self.plan_id,"plan_revision":self.plan_revision,"digest":self.digest,"plan_scope":self.plan_scope,"real_authority_eligible":self.real_authority_eligible,"export_plan_structurally_valid":self.export_plan_structurally_valid,"export_eligible":self.export_eligible,"placements":[_placement_id_projection(p) for p in self.placements],"pinned_refinements":_thaw(self.pinned_refinements),"pinned_decisions":{k:_thaw(_decision_projection(v)) for k,v in self.pinned_decisions.items()},"source_revision_ids":list(self.source_revision_ids),"derived_from_refs":list(self.derived_from_refs)}
         if self.supersedes:r["supersedes"]=self.supersedes
         if self.policy_decision_ref:r["policy_decision_ref"]=self.policy_decision_ref
         return r

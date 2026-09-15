@@ -30,16 +30,18 @@ Test classes in this module
   controls that stop a GREEN from over-rejecting or from hard-coding False);
 * ``test_control_plan_with_production_authorization_may_be_export_eligible`` was a
   required positive control whose interface did not exist pre-fix (INTERFACE_ASSUMED,
-  memo §9).  It has since been RESHAPED by the root under ``R-15.c``: its original
-  construction supplied a ``policy_decision_ref`` that resolved to no pinned decision
-  and asserted export eligibility, i.e. it asserted the FX-5 exploit.  It now supplies
-  the pinned decision's own key and also asserts the dangling variant is ineligible.
+  memo §9).  It has been RESHAPED twice: first by the root under ``R-15.c`` (its original
+  construction supplied a ``policy_decision_ref`` that resolved to no pinned decision and
+  asserted export eligibility, i.e. it asserted the FX-5 exploit), and then by the owner's
+  FINAL naming ruling / Spec §20.3 (Task 12, closing B55).  The pre-Task-12 form asserted
+  that a plan pinning a bare ``EditorialDecision(principal_kind="human", ...)`` could be
+  ``export_eligible``; that is exactly the B55 exploit, because a bare principal string is
+  not evidence-backed authority.  It now asserts the two-property split.
 
 No production file is touched by this lane.
 """
 
 import atexit
-import inspect
 import json
 import shutil
 import tempfile
@@ -91,17 +93,10 @@ def _byte_bound_record(*, time_domain, retained_enumeration):
         raise AssertionError(f"the FR-11 named-byte fixture was refused: {record!r}")
     return record
 
-# INTERFACE_ASSUMED (memo §9): the production-authorization input does not exist in
-# the current API/schema. Appendix A.6 already declares the optional
-# ``policy_decision_ref`` plan-revision property; a dedicated
-# production-authorization reference is the alternative. This control accepts either
-# name so the GREEN owner may pick the shape, but it does require *some* explicit
-# authorization input to exist and to flip ``export_eligible``.
-AUTHORIZATION_INPUTS = (
-    "production_authorization_ref",
-    "export_authorization_ref",
-    "policy_decision_ref",
-)
+# The Task-12 owner ruling retires this interface search: the control no longer looks for a
+# parameter that flips ``export_eligible``, because at this maturity NO bare principal — and no
+# parameter name — can confer actual production/export authority.  The two-property split is the
+# control surface now.
 
 
 def binding_ref(refinement_id="r", source_revision_id=SOURCE_REVISION,
@@ -408,40 +403,27 @@ class Fr11PlanChain(unittest.TestCase):
         self.assertTrue(resolved.refinement_eligible)
 
     def test_control_plan_with_production_authorization_may_be_export_eligible(self):
-        """Required R-02.h.4 control; RESHAPED by the root under R-15.c.
+        """RE-SHAPED under the owner's final naming ruling (Spec §20.3).
 
-        The pre-remediation form of this control supplied
-        ``policy_decision_ref="auth://production/plan/P/1"`` — a reference resolving to no pinned
-        decision — and asserted ``export_eligible`` was True.  It therefore asserted **exactly the
-        FX-5 exploit**, and passed for the same reason the attack passed: the string simply did not
-        begin with a fixture prefix.
-
-        ``root/R-15.c`` re-shapes this control rather than deleting or weakening it.  Authorization
-        is now supplied as the pinned decision's own key, which is the only resolution path the
-        frozen code has (R-15.f), and the control additionally asserts that the *same* plan with a
-        dangling reference is NOT export-eligible.
+        The pre-remediation form asserted that a plan pinning a bare struct-literal
+        ``EditorialDecision(principal_kind="human", ...)`` could be ``export_eligible``.  That is
+        exactly the B55 exploit: a bare principal string is not evidence-backed authority.  The
+        control now asserts BOTH properties together: the plan is structurally valid, and it is
+        NOT actually export-authorized.  The original intent (an authorized plan MAY be
+        export-eligible) remains demonstrable the day an evidence-backed principal capability
+        exists; the honest path is not assumed away.
         """
-        parameter = next((name for name in AUTHORIZATION_INPUTS
-                          if name in inspect.signature(EditPlanRevision).parameters), None)
-        if parameter is None:
-            self.fail(
-                "no production-authorization interface exists on EditPlanRevision, so an "
-                "explicitly authorized REAL plan cannot be constructed or shown "
-                "export-eligible; assumed inputs: " + ", ".join(AUTHORIZATION_INPUTS))
-        # ``build_plan`` pins its real-authority human decision under the refinement key "r".
-        plan = self.build_plan(**{parameter: "r"})
+        plan = self.build_plan()
         self.assertTrue(
-            plan.export_eligible,
-            "a REAL plan whose production-authorization reference resolves to a pinned, "
-            "real-authority, non-fixture decision may be export-eligible — GREEN must not "
-            "hard-code export_eligible=False")
-        # The dangling variant of the same plan is shape without resolution: it must not export.
-        dangling = self.build_plan(**{parameter: "auth://production/plan/P/1"})
+            plan.export_plan_structurally_valid,
+            "a structurally valid export plan must remain constructible and observable",
+        )
         self.assertFalse(
-            dangling.export_eligible,
-            "a production-authorization reference that resolves to no pinned decision cannot "
-            "authorize production export (R-15.b.1 / FX-5), even though it is not "
-            "fixture-prefixed")
+            plan.export_eligible,
+            "B55: a bare principal string cannot confer actual production/export authority",
+        )
+        self.assertFalse(plan.to_record()["export_eligible"])
+        self.assertTrue(plan.to_record()["export_plan_structurally_valid"])
 
 
 if __name__ == "__main__":

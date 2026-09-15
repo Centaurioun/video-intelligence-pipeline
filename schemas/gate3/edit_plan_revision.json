@@ -8,6 +8,7 @@
     "digest": {"type":"string"},
     "plan_scope": {"enum":["REAL","SYNTHETIC_FIXTURE"]},
     "real_authority_eligible": {"type":"boolean"},
+    "export_plan_structurally_valid": {"type": "boolean"},
     "export_eligible": {"type":"boolean"},
     "placements": {"type":"array","items":{"type":"string"}},
     "pinned_refinements": {"type":"object"},

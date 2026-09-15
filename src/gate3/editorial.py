@@ -15,6 +15,15 @@ class EditorialDecision:
     @property
     def requested_modification_is_measurement(self):return False
     @property
+    def principal_authority_evidence(self):
+        """Evidence-backed real-principal authority, or None (Spec §20.4).
+
+        NOT_OBSERVED at the current Gate-3 maturity: no principal registry or attestation
+        capability is authorized.  A bare ``principal_ref`` string, a ``principal_kind``
+        declaration, or a non-fixture prefix is NOT evidence and never satisfies this.
+        """
+        return None
+    @property
     def real_authority_eligible(self):return self.principal_kind=="human" and self.fixture_scope is None and isinstance(self.principal_ref,str) and not self.principal_ref.startswith(_FIXTURE_PRINCIPAL_PREFIXES)
     def to_record(self):
         r={"decision_id":self.decision_id,"principal_kind":self.principal_kind,"principal_ref":self.principal_ref,"decided_on_refinement":self.decided_on_refinement,"decided_on_revision":self.decided_on_revision,"decision_class":self.decision_class,"rationale":self.rationale,"options_considered":list(self.options_considered)}
