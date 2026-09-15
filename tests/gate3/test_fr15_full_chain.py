@@ -31,6 +31,7 @@ import hashlib
 import pathlib
 import unittest
 
+from gate3 import authority
 from gate3.container import parse_iso_bmff_timing
 from gate3.editorial import EditorialDecision
 from gate3.evidence import attestation_covers, is_verifier_produced, may_consume_for_pass
@@ -42,7 +43,7 @@ from gate3.pts import PtsTable
 from gate3.qc import QCReport
 from gate3.rational import TimeBase
 from gate3.receipt import build_receipt
-from gate3.refinement import refine
+from gate3.refinement import is_binding_eligible, refine
 from gate3.render_adapter import render_synthetic
 from gate3.timeline import TimelineDomain
 from gate3.verify import run_verification
@@ -330,6 +331,11 @@ class FullChainTests(unittest.TestCase):
                 pinned_decisions={refinement["refinement_id"]: decision},
                 source_revision_ids=["fr15_rev"],
                 plan_scope="SYNTHETIC_FIXTURE",
+                # Task 25 / Spec §16: an authority pin is the PAIR (refinement_id, evidence_digest),
+                # so the honest chain must declare the refinement's own recomputed evidence identity.
+                pinned_evidence_digests={
+                    refinement["refinement_id"]: refinement["evidence_digest"]
+                },
             )
             self.assertFalse(plan.real_authority_eligible)
             self.assertFalse(plan.export_eligible)
@@ -447,6 +453,9 @@ class FullChainTests(unittest.TestCase):
                 pinned_refinements={refinement["refinement_id"]: refinement},
                 pinned_decisions={refinement["refinement_id"]: decision},
                 plan_scope="SYNTHETIC_FIXTURE",
+                pinned_evidence_digests={
+                    refinement["refinement_id"]: refinement["evidence_digest"]
+                },
             )
             self.assertFalse(decision.real_authority_eligible)
             self.assertFalse(plan.real_authority_eligible)
@@ -454,34 +463,49 @@ class FullChainTests(unittest.TestCase):
             self.assertEqual(plan.plan_scope, "SYNTHETIC_FIXTURE")
 
     def test_c3_real_plan_cannot_pin_a_synthetic_principal(self):
-        """Control: the synthetic admission boundary is not loosened by this lane."""
-        refinement = {
-            "refinement_id": "r1",
-            "produced_by_gate3_refinement_attempt": True,
-            "evidence_class": "MEASURED",
-            "time_domain": "source_pts",
-            "method": {"retained_enumeration": True},
-        }
-        decision = EditorialDecision(
-            "d1",
-            "SYNTHETIC_HUMAN",
-            "fixture:editor",
-            "r1",
-            1,
-            "ACCEPT",
-            "structural",
-            [],
-            fixture_scope="SYNTHETIC_FIXTURE",
-        )
-        with self.assertRaises(ValueError):
-            EditPlanRevision(
-                "PLAN_R",
+        """Control: the synthetic admission boundary is not loosened by this lane.
+
+        RE-SHAPED at Task 25 (root-reserved integration).  The pre-remediation form pinned a
+        five-field hand-built "refinement" that is not binding-eligible at all, so it raised on the
+        FR-01 byte-bound gate (``plan.py`` "not an authoritatively binding-eligible gate3
+        refinement") rather than on the synthetic-principal boundary this control is named for --
+        it passed for a reason unrelated to its title.  The control now builds a GENUINE
+        producer-derived binding-eligible refinement (so the FR-01 gate is satisfied), declares the
+        required Spec §16 ``(refinement_id, evidence_digest)`` pin, lists the refinement's source
+        revision, and asserts the SPECIFIC refusal reason: a REAL-scope plan may not pin a
+        SYNTHETIC_HUMAN principal decision.
+        """
+        with scratch_dir("fr15_c3_real_synthetic_principal") as d:
+            _, _, refinement = _ChainFixture.build(d)
+            rid = refinement["refinement_id"]
+            decision = EditorialDecision(
+                "d1",
+                "SYNTHETIC_HUMAN",
+                "fixture:editor",
+                rid,
                 1,
-                placements=["p1"],
-                pinned_refinements={"r1": refinement},
-                pinned_decisions={"r1": decision},
-                plan_scope="REAL",
+                "ACCEPT",
+                "structural",
+                [],
+                fixture_scope="SYNTHETIC_FIXTURE",
             )
+            # Pre-condition: the construction would SUCCEED were the principal admissible.  This
+            # proves the refusal below is caused by the synthetic principal, not by the pin or the
+            # byte-bound gate.
+            self.assertTrue(is_binding_eligible(refinement))
+            self.assertEqual(refinement["evidence_digest"],
+                             authority.evidence_digest(authority.RECORD_KIND_REFINEMENT, refinement))
+            with self.assertRaisesRegex(ValueError, "real plan requires real human"):
+                EditPlanRevision(
+                    "PLAN_R",
+                    1,
+                    placements=["p1"],
+                    pinned_refinements={rid: refinement},
+                    pinned_decisions={rid: decision},
+                    source_revision_ids=["fr15_rev"],
+                    plan_scope="REAL",
+                    pinned_evidence_digests={rid: refinement["evidence_digest"]},
+                )
 
 
 class AdversarialTests(unittest.TestCase):
