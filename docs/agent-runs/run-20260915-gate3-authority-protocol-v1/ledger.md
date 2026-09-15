@@ -682,6 +682,53 @@ superset of every file under `docs/gate3/evidence/`; the downstream-derived rece
 are covered by `staging-set.json` instead. This is an intentional ordering boundary, asserted here so
 it is not read as an unexplained completeness gap.
 
+## 11. Sealed A/B/C certification and root adjudication
+
+**Frozen SHA certified:** `d36765212ecb34e0aa7565998b47969a2253d67e` (three fresh sealed contexts, one
+docs-only memo commit each, none an implementation writer/reviewer, all three at the same SHA).
+
+| Certifier | Memo commit | Memo blob verified | Verdict |
+| --- | --- | --- | --- |
+| A AUTHORITY / SPEC | `fde6325` | `ab83f384ea48…` = preserved | `BLOCKERS` |
+| B ADVERSARIAL FALSE-GREEN | `628eb84` | `550ec1f6bb80…` = preserved (attack corpus pre-registered) | `BLOCKERS` |
+| C INTEGRATION / COMPLETENESS | `b9b901c` | `50a706c9b8e4…` = preserved | `BLOCKERS` |
+
+**Root adjudication: `AUTHORITY_PROTOCOL_STATIC_CERTIFICATION_BLOCKED`** — see
+`docs/agent-runs/run-20260915-gate3-authority-protocol-v1/certification/ROOT_ADJUDICATION.md`.
+
+Substantiated **load-bearing** blockers, all independently reproduced by the root from the frozen SHA:
+
+* **A-B1 = B-1 (decisive, same authority class).** `src/gate3/evidence.py:155-158` reads a MATCHED
+  record's `_origin_resolver` / `_admitted_mapping_digests` **from the record itself**, contradicting
+  design spec **§7.1** ("`resolved_digest` is computed by the consumer during resolution, **never read
+  from the record**"). Root reproduction against the real verifier-produced fixture: the exact
+  `GEN2-BLK-1` nine-scalar fabrication, with the record supplying its own resolver pointing at
+  `/nonexistent/*.mp4` subject origins that are never re-measured →
+  `admitted == True`, `may_consume_for_pass == True`, **`QCReport.status == 'PASS'`**. This is the
+  same class the approved architecture was created to close, and the plan itself specifies the
+  contradicting design, so it is an **architectural** question — §39 forbids an automatic fix.
+* **A-B4.** Plan pin identity is compared but never recomputed (`plan.py:101-108`); a mutated evidence
+  with a self-consistent recomputed digest pinned in both places constructs successfully (spec §16.2).
+* **A-B2.** Verifier coverage is presence-only (`qc.py:60-86`): the declared `observed_evidence_ref`
+  is required to be a 64-char string but is **never compared** to the recomputed identity (spec §12.1 G).
+* **B-4.** Receipt success trusts the self-declared `outcome` token; `{returncode:1, outcome:"PASS"}`
+  is counted as passed with no error (spec §17.2(2)).
+* **C-B1.** The `§28` run/receipt permanent negatives are over-determined (`assertTrue(errs)` refusing
+  for `MODULE_EXECUTION_EVIDENCE_ABSENT`); root deleted the duplicate-record **and** record-digest
+  checks from `runmanifest.py` and the whole corpus stayed green — `Ran 870 tests … OK (expected
+  failures=2)`.
+
+Substantiated observations (escalated, not auto-fixed): `B-3`/`A-Q14` mapping `sha256(mapping_id)`
+digest form (already flagged in R-P18); `A-B3`/`B-2` historical/absent-`evidence_digest` authority;
+`B-5` manifest identity collapse (R-P12 residual, needs a frozen schema change); `B-6`
+`determine_relations` `KeyError` totality; `B-7` non-total public protocol APIs.
+
+**No `NOT-SUBSTANTIATED` claims** — every blocker the root attempted was reproduced.
+
+**No production file, test or schema was modified after certification.** The branch holds the frozen
+candidate plus docs-only certification evidence. RT-01–RT-04 were not run; no Gate or maturity
+promotion was made.
+
 ## 5. Task closure matrix
 
 | # | Task | State | Commit | Notes |
