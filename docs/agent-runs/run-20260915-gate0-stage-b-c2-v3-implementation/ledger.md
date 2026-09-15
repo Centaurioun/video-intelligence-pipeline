@@ -268,12 +268,15 @@ assertions are unchanged.
 | 4 execution/verifier source identity | **DONE** | `fe3a646` | `05202c9` | RED module-absent; GREEN 7 passed; worker regression 18 passed |
 | 5 worker v3 lazy Stage-A isolation | **DONE** | `05202c9` | `5766a5c` | RED module-absent for census, then behavioural; `--collect-only` = **29** (18 worker + 11 census); GREEN 29 passed; v2 regression 18 passed; full suite 0 failed |
 | 6 certification dispatcher | **DONE** | `5766a5c` | `6be5c45` | RED argparse rc=2 (`--certification-surface` unrecognized); GREEN 4 passed; full suite 0 failed |
-| 7–14 v3 predicates (single writer) | **7–11 DONE**; 12–14 READY | `6be5c45` | see below | S4; Tasks 7/8/9/10/11 GREEN 11/11/14/10/19 |
+| 7–14 v3 predicates (single writer) | **ALL DONE** | `6be5c45` | — | S4; GREEN 11/11/14/10/19/8/15/12 |
 | ↳ Task 7 worker integrity + five-row binding | **DONE** | `6be5c45` | `2a7bb77` | RED ImportError `predicate_worker_integrity`; GREEN 11 passed |
 | ↳ Task 8 C4 lineage from primitives + OS evidence | **DONE** | `2a7bb77` | `81f85c9` | GREEN 11 passed; producer `observed`/`boundary` proven never consulted (RED not separately captured — see note) |
 | ↳ Task 9 outer lifecycle closure | **DONE** | `2a7bb77` | `81f85c9` | RED ImportError `predicate_lifecycle`; GREEN 14 passed; full suite 0 failed |
 | ↳ Task 10 typed filesystem / C16 | **DONE** | `81f85c9` | `42d64a9` | RED ImportError `predicate_filesystem_c16`; GREEN 10 passed |
 | ↳ Task 11 prohibited-action closure | **DONE** | `81f85c9` | `42d64a9` | RED ImportError `predicate_prohibited_actions`; GREEN 19 passed; `io_spy` proves closure opens no file and creates no socket |
+| ↳ Task 12 environment C5/C6/C7 | **DONE** | `42d64a9` | `eb20cda` | RED ImportError `predicate_environment`; GREEN 8 passed |
+| ↳ Task 13 Stage-A provenance | **DONE** | `42d64a9` | `eb20cda` | RED ImportError `predicate_stage_a`; GREEN 15 passed (10 fabricated-observation keys) |
+| ↳ Task 14 source identity + verifier identity | **DONE** | `42d64a9` | `eb20cda` | RED ImportError `build_verifier_identity`; GREEN 12 passed |
 | 15 v3 verdict + terminal sweep | PLANNED | — | — | depends on 7–14 |
 | 16 assembler/controller/target-safety/run-evidence | PLANNED | — | — | depends on 15 |
 | 17 v3 repeatability | PLANNED | — | — | depends on 16 |
@@ -296,8 +299,32 @@ assertions are unchanged.
 | after Task 7 `2a7bb77` | **`869 passed, 0 failed`** | 17 tests, 0 failures |
 | after Tasks 8–9 `81f85c9` | **`894 passed, 0 failed`** | 17 tests, 0 failures |
 | after Tasks 10–11 `42d64a9` | **`923 passed, 0 failed`** | 17 tests, 0 failures |
+| after Tasks 12–14 `eb20cda` | **`958 passed, 0 failed`** | 17 tests, 0 failures |
 
 Task 19/20's "0 failures" criterion is met by a genuine zero-failure suite.
+
+### B2-21 — the executed-source aggregate digest was an underivable placeholder
+
+`make_v3_receipt` recorded `execution_source_identity.source_digest =
+"sha256:" + "0" * 64`. Task 14 requires the verifier to **recompute** the
+aggregate digest, so no envelope could satisfy the check and the clean
+source-identity oracle was unsatisfiable as scaffolded. This is the **third**
+instance of the identical defect class (B2-19 attestation digest, B2-20 raw
+evidence digest). **Resolution:** the fixture's digest is now produced by
+`source_identity_digest(source)`, the same function the predicate uses.
+
+**Pattern for certifiers:** every "recorded digest" the plan scaffolded with a
+placeholder has so far been a defect. Any remaining such field should be assumed
+defective until a recomputation oracle has actually been executed against it.
+
+### Oracle correction during Task 14 (not a weakening)
+
+The first Task-14 run produced `EXECUTION_SOURCE_IDENTITY_MISMATCH` for the
+DIRTY, UNEXPECTED_MODULE and STALE_BYTECODE nodes, because each mutation changed
+only the ``before`` map and the before/after drift check fired first. Those three
+properties describe a *consistently recorded* envelope, so the oracle now applies
+them to **both** maps via ``_set_both``. The distinct failure codes are still
+asserted; no denial was removed and no expected code was relaxed.
 
 ### B2-20 — the C16 raw-evidence digest was an underivable constant
 
