@@ -57,6 +57,17 @@ def forged_record(refinement_id, digest, pts_ticks, *, stream_index=0, start_tic
         "media_timescale": 25,
         "nb_frames": nb_frames if nb_frames is not None else len(pts_ticks),
         "pts_ticks": list(pts_ticks),
+        # Owner ruling R-6 (design spec §14, Task 6): the structural T8 self-consistency predicate
+        # `_dts_evidence_ok` runs for BOTH binding domains and fails closed on absent/ill-typed
+        # reorder facts (the pre-existing BLOCKER-2 discipline: absent facts cannot establish that
+        # no DTS evidence is required).  A shape-complete forgery must therefore declare the
+        # reorder facts of the intra-only stream it claims, so that `dts_evidence_required` is
+        # honestly False and no `dts_ticks` are required.  Previously these facts were omitted,
+        # which encoded the domain-limited reading of T8 in `is_structurally_eligible` that the
+        # owner ratified as incorrect.
+        "has_b_frames": 0,
+        "pts_equals_dts": True,
+        "dts_evidence_required": False,
     }
     if container_path is not None or measurement_artifact_path is not None:
         entry["byte_authority"] = {
@@ -202,15 +213,26 @@ class AuthoritativeBindingT(unittest.TestCase):
     #    `is_structurally_eligible` did not exist at the base SHA).       #
     # ------------------------------------------------------------------ #
     def test_structural_surface_remains_available_but_never_authorizes(self):
-        """A shape-only declaration must be *reachable* as structural and never as authority."""
+        """A shape-only declaration must be *reachable* as structural and never as authority.
+
+        Re-shaped under owner ruling R-6 (design spec §14): the previous fixture omitted the
+        reorder facts, encoding the domain-limited reading of T8 in `is_structurally_eligible`
+        (`source_pts`-only), which the owner ratified as incorrect.  The forgery is now genuinely
+        shape-complete under the BOTH-domain rule and the structural surface is therefore
+        reachable — while it still confers no binding authority.
+        """
+        # re-shaped under owner ruling R-6: the previous fixture omitted the reorder facts,
+        # encoding the domain-limited reading of T8 in `is_structurally_eligible`, which the owner
+        # ratified as incorrect.
         record = forged_record("ref_nobytes", FABRICATED_DIGEST, FORGED_PTS)
         self.assertTrue(
             is_structurally_eligible(record),
             "the split requires an explicitly structural surface for shape-only consumers; the "
-            f"probe2 forgery is shape-complete and must be reported as such: {record!r}")
+            f"probe2 forgery is shape-complete under the R-6 both-domain rule: {record!r}")
         self.assertFalse(
             is_binding_eligible(record),
-            "the structural surface must never by itself establish binding authority")
+            "the structural surface must never by itself establish binding authority: this forgery "
+            "names no real bytes and its digest is fabricated")
 
     # ------------------------------------------------------------------ #
     # 4. Anti-over-rejection control (ALREADY_PASSES oracle).             #
