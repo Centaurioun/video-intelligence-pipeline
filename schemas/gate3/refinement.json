@@ -27,6 +27,9 @@
     "method_kind": {"const":"deterministic"},
     "replay_availability": {"type":"string","minLength":1},
     "uncertainty": {"type":"array"}, "validation_results": {"type":"array"},
-    "supersedes": {"type":"string"}, "superseded_by": {"type":"string"}
+    "supersedes": {"type":"string"}, "superseded_by": {"type":"string"},
+    "extent_state": {"type":"string"},
+    "last_frame_extent": {"type":["integer","null"]},
+    "tail_measurement_ref": {"type":"string"}
   }
 }
