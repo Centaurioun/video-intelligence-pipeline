@@ -58,6 +58,7 @@ from gate3.lease import (
     WALL_CLOCK_CEILING_SECONDS,
     Lease,
 )
+from gate3.runmanifest import build_run_manifest
 from gate3.receipt import build_receipt, measurement_record
 
 _DSH_INCONSISTENT = re.compile(r"RESOURCE.*(INCONSIST|CONTRADICT|CEILING)", re.IGNORECASE)
@@ -269,10 +270,17 @@ def _honest_chain(scratch) -> dict:
     )
     resource = _measured_resource(work, phase="B")
     # FR-07-A plumbing: candidate identity is bound through a persisted run manifest.
-    (work / "run-manifest.json").write_text(json.dumps({
-        "idempotency_key": "x", "attempt_id": "a", "failures": [],
-        "tool_runtime_observations": {"modules_executed": 1, "tests_passed": 1},
-    }))
+    # ROOT-AUTHORIZED FIXTURE RE-AUTHORING (gen-2, ledger D2). Assertions unchanged. The manifest is
+    # produced by the authoritative producer because FR-07/FR-08 require the run's REVISION identity
+    # (`input_revision_refs`) and a complete recompute-verified `output_artifact_digests` inventory,
+    # which `run_manifest.json` (Appendix A.12) makes REQUIRED; the hand-written shorthand omitted
+    # both, i.e. it encoded the defect BLOCKER-6/7 closed.
+    (work / "run-manifest.json").write_text(json.dumps(build_run_manifest(
+        run_id="fr09-resource-recovery", attempt_id="a", idempotency_key="x",
+        input_revision_refs=["x"], policy_decision_refs=[], profile_config_digests=[],
+        tool_runtime_observations={"modules_executed": 1, "tests_passed": 1},
+        output_artifact_digests=[], failures=[],
+        resource_evidence_ref="lease-evidence.json"), indent=2, sort_keys=True))
     into_receipt = {
         "run_manifest_path": str(work / "run-manifest.json"),
         "candidate_sha": "x",

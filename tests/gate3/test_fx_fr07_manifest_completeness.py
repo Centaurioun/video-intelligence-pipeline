@@ -60,6 +60,7 @@ from gate3.fixturegen import generate_fixture, scratch_dir
 from gate3.lease import DISK_CEILING_MIB, MAX_CONCURRENCY, WALL_CLOCK_CEILING_SECONDS
 from gate3.pts import PtsTable
 from gate3.rational import TimeBase
+from gate3.runmanifest import build_run_manifest
 from gate3.receipt import build_receipt, measurement_record
 from gate3.refinement import refine
 from gate3.verify import run_verification
@@ -162,13 +163,23 @@ def _honest_chain(work_dir, *, expected_total_tests=None, manifest=None):
         verifier_attempt_id=ATTEMPT_ID,
         out_dir=str(work),
     )
-    honest_manifest = {
-        "idempotency_key": SELECTED_CANDIDATE_SHA,
-        "attempt_id": ATTEMPT_ID,
-        "input_revision_refs": [SELECTED_CANDIDATE_SHA],
-        "failures": [],
-        "tool_runtime_observations": {"modules_executed": 47, "tests_passed": 1},
-    }
+    # ROOT-AUTHORIZED FIXTURE RE-AUTHORING (gen-2, ledger D2). Assertions unchanged. The honest
+    # manifest is produced by the authoritative producer: FR-07/FR-08 require the run's REVISION
+    # identity and a complete recompute-verified `output_artifact_digests` inventory, which
+    # `run_manifest.json` (Appendix A.12) makes REQUIRED. The hand-written shorthand omitted the
+    # inventory, i.e. it encoded exactly the defect BLOCKER-6 closed.
+    honest_manifest = build_run_manifest(
+        run_id="fx-fr07-manifest-completeness",
+        attempt_id=ATTEMPT_ID,
+        idempotency_key=SELECTED_CANDIDATE_SHA,
+        input_revision_refs=[SELECTED_CANDIDATE_SHA],
+        policy_decision_refs=[],
+        profile_config_digests=[],
+        tool_runtime_observations={"modules_executed": 47, "tests_passed": 1},
+        output_artifact_digests=[],
+        failures=[],
+        resource_evidence_ref="resource-evidence.json",
+    )
     _write_json(work / "run-manifest.json", honest_manifest if manifest is None else manifest)
     return {
         "work": work,
@@ -321,15 +332,43 @@ class TestShippedEntryPointBindsManifest(unittest.TestCase):
         # inside the repository.
         os.symlink(REPO_ROOT / "src", work / "src")
         os.symlink(REPO_ROOT / "docs" / "architecture", work / "docs" / "architecture")
+        # The FR-08 load-bearing inventory spans every `runmanifest.LOAD_BEARING_SURFACES` entry
+        # (`src/gate3`, `tests/gate3`, `schemas/gate3`, `scripts`). The authoritative runner records
+        # those paths relative to the repository root, so the scratch workspace must expose the same
+        # relative paths for the receipt's inventory re-derivation to resolve them.
+        os.symlink(REPO_ROOT / "tests", work / "tests")
+        os.symlink(REPO_ROOT / "schemas", work / "schemas")
+        os.symlink(REPO_ROOT / "scripts", work / "scripts")
         if manifest:
+            # ROOT-AUTHORIZED FIXTURE RE-AUTHORING (gen-2, ledger D2). Assertions unchanged. The
+            # manifest is produced by the authoritative producer because FR-07/FR-08 require the
+            # run's REVISION identity, a run `attempt_id` cross-bound to the verifier attempt, and a
+            # complete recompute-verified `output_artifact_digests` inventory -- all REQUIRED by
+            # `run_manifest.json` (Appendix A.12). The hand-written shorthand omitted the inventory
+            # and the attempt identity, i.e. it encoded exactly the defect BLOCKER-6/7 closed.
+            #
+            # The load-bearing paths are recorded relative to the REPOSITORY root that actually
+            # produced them (that is what `run-gate3-suite.sh` writes), while the symlinks above let
+            # the same relative paths resolve from this scratch workspace too -- so the inventory
+            # re-derivation is satisfied from either cwd rather than relying on the fixture's cwd.
             _write_json(
                 work / "docs" / "gate3" / "run-manifest.json",
-                {
-                    "idempotency_key": "gate3-synthetic-implementation-suite",
-                    "input_revision_refs": [candidate],
-                    "failures": [],
-                    "tool_runtime_observations": {"modules_executed": 47, "tests_passed": 1},
-                },
+                build_run_manifest(
+                    run_id="fx-fr07-entry-point",
+                    # `scripts/make-gate3-receipt.py` owns its verifier/B2 attempt identity
+                    # (`receipt-attempt`); BLOCKER-7 cross-binds the manifest's run attempt to the
+                    # verifier attempt the receipt expects, so the persisted manifest must carry
+                    # that same identity rather than an unrelated label.
+                    attempt_id="receipt-attempt",
+                    idempotency_key="gate3-synthetic-implementation-suite",
+                    input_revision_refs=[candidate],
+                    policy_decision_refs=[],
+                    profile_config_digests=[],
+                    tool_runtime_observations={"modules_executed": 47, "tests_passed": 1},
+                    output_artifact_digests=[],
+                    failures=[],
+                    resource_evidence_ref=str(evidence / "lease-evidence.json"),
+                ),
             )
         return work
 

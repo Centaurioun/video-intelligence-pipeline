@@ -47,6 +47,7 @@ from gate3.lease import DISK_CEILING_MIB, MAX_CONCURRENCY, WALL_CLOCK_CEILING_SE
 from gate3.pts import PtsTable
 from gate3.rational import TimeBase
 from gate3.receipt import build_receipt, measurement_record
+from gate3.runmanifest import build_run_manifest
 from gate3.refinement import refine
 from gate3.verify import run_verification
 
@@ -141,14 +142,25 @@ def _honest_chain(work_dir):
         verifier_attempt_id=ATTEMPT_ID,
         out_dir=str(work),
     )
+    # ROOT-AUTHORIZED FIXTURE RE-AUTHORING (gen-2, ledger D2). Assertion unchanged. The manifest is
+    # now produced by the authoritative producer: FR-07/FR-08 require the run's REVISION identity
+    # (`input_revision_refs`) and a complete recompute-verified `output_artifact_digests` inventory,
+    # which `run_manifest.json` (Appendix A.12) makes REQUIRED. The previous hand-written
+    # shorthand omitted both, i.e. it encoded exactly the defect BLOCKER-6/7 closed.
     _write_json(
         work / "run-manifest.json",
-        {
-            "idempotency_key": SELECTED_CANDIDATE_SHA,
-            "attempt_id": ATTEMPT_ID,
-            "failures": [],
-            "tool_runtime_observations": {"modules_executed": 1, "tests_passed": 1},
-        },
+        build_run_manifest(
+            run_id="fx01-receipt-binding",
+            attempt_id=ATTEMPT_ID,
+            idempotency_key=SELECTED_CANDIDATE_SHA,
+            input_revision_refs=[SELECTED_CANDIDATE_SHA],
+            policy_decision_refs=[],
+            profile_config_digests=[],
+            tool_runtime_observations={"modules_executed": 1, "tests_passed": 1},
+            output_artifact_digests=[],
+            failures=[],
+            resource_evidence_ref="resource-evidence.json",
+        ),
     )
     report = json.loads((work / "verification-report.json").read_text())
     return {
