@@ -31,12 +31,20 @@ Every fixture is a real synthetic in-repo container plus a real verifier attesta
 module changes no production file: it is a permanent regression that must fail on the unfixed
 base for the authority reason in each docstring, and the positive controls must stay green so
 that a blanket refusal cannot satisfy it.
+
+Re-shaped under owner ruling R-9 / design spec §10 (closing ``GEN2-BLK-1``): the positive matched
+control ``test_honest_matched_support_still_passes`` originally relabelled a byte-bound ``MEASURED``
+record as ``MATCHED`` with no match artifact, which is exactly the exploit the ruling retires.  Its
+positive arm now carries resolvable per-subject origins plus an attributable ``match_relation``
+artifact (as ``test_gen3_matched_authority.genuine_matched`` does), and the original relabel-only
+construction is retained inside the same control as an explicit NEGATIVE regression.
 """
 from __future__ import annotations
 
 import copy
 import unittest
 
+from gate3.authority import ORIGIN_MATCH_RELATION, ORIGIN_NAMED_BYTES
 from gate3.container import parse_iso_bmff_timing
 from gate3.evidence import may_consume_for_binding, may_consume_for_pass
 from gate3.fixturegen import generate_fixture, scratch_dir
@@ -57,6 +65,9 @@ RECIPE_B = "revision_reencode"
 SHARED_ATTEMPT = "gen2-r2-shared-attempt"
 SHARED_REVISION = "gen2-r2-shared-revision"
 INTERVAL = (0, 50)
+#: Digest of the attributable match/relation artifact that establishes the MATCHED relation
+#: (spec §10.2/§11).  It plays the role of ``MAPDIG`` in ``test_gen3_matched_authority.py``.
+MATCH_ARTIFACT_DIGEST = "b" * 64
 
 
 def _fixture(directory, recipe, out_name):
@@ -374,12 +385,60 @@ class TestGen2R2ByteSourceIdentity(unittest.TestCase):
             self.assertEqual(report.status, "PASS")
 
     def test_honest_matched_support_still_passes(self):
-        """FR-14 positive: a MATCHED deterministic replayable support of the SAME bytes still PASSes."""
+        """FR-14 positive: a MATCHED deterministic replayable support of the SAME bytes still PASSes.
+
+        Re-shaped under owner ruling R-9 / design spec §10 (closing ``GEN2-BLK-1`` /
+        ``src/gate3/evidence.py:matched_support_authority``): a ``MATCHED`` support item is
+        admissible only when the match itself is attributable — resolvable per-subject origins
+        (§9) AND a ``match_relation``/mapping artifact (§11).  The original arm here was a pure
+        relabel-only construction: a copy of the byte-bound ``MEASURED`` record with only
+        ``evidence_class="MATCHED"`` changed, no ``subject_origins``, no ``origin``, no
+        ``match_relation_ref``, no mapping artifact.  That is exactly the exploit the ruling
+        retires ("a byte-bound MEASURED record does not become authoritative MATCHED evidence by
+        relabelling"), so the positive arm is now a genuine match of the two real fixture byte
+        sources and the relabel-only construction is kept as a NEGATIVE control below.
+        """
         with scratch_dir("gen2-r2-green-matched") as d:
             p = _Pair(d)
-            matched_a = dict(p.r_a, evidence_class="MATCHED")
-            self.assertTrue(may_consume_for_pass(matched_a, p.att, source_content_digest=p.digest_a))
-            self.assertEqual(_report(p.att, p.ref, matched_a, digest=p.digest_a).status, "PASS")
+            resolver = {
+                (ORIGIN_NAMED_BYTES, p.o_a["path"]): p.digest_a,
+                (ORIGIN_NAMED_BYTES, p.o_b["path"]): p.digest_b,
+                (ORIGIN_MATCH_RELATION, "gen2-r2-match-a"): MATCH_ARTIFACT_DIGEST,
+            }
+            genuine_matched = dict(
+                p.r_a,
+                evidence_class="MATCHED",
+                subject_origins=[
+                    {"kind": ORIGIN_NAMED_BYTES, "ref": p.o_a["path"]},
+                    {"kind": ORIGIN_NAMED_BYTES, "ref": p.o_b["path"]},
+                ],
+                origin={"kind": ORIGIN_MATCH_RELATION, "ref": "gen2-r2-match-a"},
+                match_relation_ref="gen2-r2-match-a",
+                mapping_artifact_ref="gen2-r2-mapping-artifact",
+                mapping_evidence_digest=MATCH_ARTIFACT_DIGEST,
+                subjects=[p.r_a["refinement_id"], p.r_b["refinement_id"]],
+                relation="DUPLICATE",
+                _origin_resolver=resolver,
+                _admitted_mapping_digests={MATCH_ARTIFACT_DIGEST},
+            )
+            self.assertTrue(
+                may_consume_for_pass(genuine_matched, p.att, source_content_digest=p.digest_a),
+                "a genuinely attributable MATCHED support item over the SAME bytes must remain "
+                "admissible for a technical PASS (FR-14 positive, R-9 re-shape)",
+            )
+            self.assertEqual(_report(p.att, p.ref, genuine_matched, digest=p.digest_a).status, "PASS")
+
+            # NEGATIVE control — R-9 / spec §10, the ``GEN2-BLK-1`` exploit: relabelling the
+            # byte-bound MEASURED record as MATCHED, with no resolvable subject origins and no
+            # attributable match/relation artifact, must be REFUSED.  This is the exact
+            # construction the original control asserted as admissible.
+            relabel_only = dict(p.r_a, evidence_class="MATCHED")
+            self.assertFalse(
+                may_consume_for_pass(relabel_only, p.att, source_content_digest=p.digest_a),
+                "R-9 / spec §10 (GEN2-BLK-1): a byte-bound MEASURED record does not become "
+                "authoritative MATCHED evidence by relabelling its evidence_class",
+            )
+            self.assertEqual(_report(p.att, p.ref, relabel_only, digest=p.digest_a).status, "BLOCKED")
 
     def test_honest_chain_verifier_and_self_check_still_pass(self):
         """Anchor: the honest chain's verifier attestation and mandatory self-check are untouched."""
