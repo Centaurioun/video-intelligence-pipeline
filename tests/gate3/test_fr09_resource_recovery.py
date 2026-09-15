@@ -253,7 +253,12 @@ def _honest_chain(scratch) -> dict:
         stream_index=0,
         container_path=control["path"],
     )
-    run_verification(evidence_dir=str(work), subjects=[refinement], container_path=control["path"])
+    run_verification(
+        evidence_dir=str(work),
+        subjects=[refinement],
+        container_path=control["path"],
+        attempt_id="a",
+    )
     (work / "measurement.json").write_text(json.dumps(measurement_record(measurement)))
     fixture = generate_fixture("vfr_nonuniform", work, out_name="v.mp4")
     build_discriminating_report(
@@ -265,7 +270,7 @@ def _honest_chain(scratch) -> dict:
     resource = _measured_resource(work, phase="B")
     # FR-07-A plumbing: candidate identity is bound through a persisted run manifest.
     (work / "run-manifest.json").write_text(json.dumps({
-        "idempotency_key": "x", "failures": [],
+        "idempotency_key": "x", "attempt_id": "a", "failures": [],
         "tool_runtime_observations": {"modules_executed": 1, "tests_passed": 1},
     }))
     into_receipt = {
