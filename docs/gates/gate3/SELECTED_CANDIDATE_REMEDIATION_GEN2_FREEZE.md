@@ -19,7 +19,7 @@ re-certification evidence, both of which remain byte-exact historical record.
 | Field | Value |
 | --- | --- |
 | Branch (integration) | `gen2/integration` |
-| **GEN2_CANDIDATE_SHA** | `9f26d3cbf0be473c64f9049ae79c7087249d3a86` |
+| **GEN2_CANDIDATE_SHA** | `a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932` |
 | Gen-2 base (gen-1 certification SHA) | `6a38c5522ccac6c385bbcd567aa08633c4d94f26` |
 | Superseded production-code SHA | `32eb36438149ed307f8044425005838bf0c2c1f3` (**not reused**) |
 | Substrate base (Candidate A) | `b8af3378da7c9b84a07573f5c71ca03ae86f1087` |
