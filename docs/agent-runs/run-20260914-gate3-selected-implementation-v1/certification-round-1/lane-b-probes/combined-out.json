@@ -1,0 +1,14 @@
+{
+  "checks": {
+    "canonical_contract_blob_unchanged": "PASS",
+    "gate3_does_not_import_other_gates": "PASS",
+    "independent_re_derivation": "PASS"
+  },
+  "claimed_end": 1000,
+  "forged_persisted_measurement_blocked_by": null,
+  "forged_persisted_measurement_claimable": true,
+  "forged_persisted_measurement_errors": [],
+  "gate3_really_imports_gate1": "import gate1",
+  "mandatory_passed": true,
+  "real_tail": 100
+}

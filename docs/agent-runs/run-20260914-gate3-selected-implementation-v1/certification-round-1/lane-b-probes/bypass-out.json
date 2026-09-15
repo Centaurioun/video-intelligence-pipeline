@@ -1,0 +1,32 @@
+{
+  "after_insert_offenders_from_globs": [],
+  "after_insert_offenders_if_evil_scanned": [
+    "evil.py: import gate1"
+  ],
+  "baseline_offenders": [],
+  "cwd": "/private/tmp/certB",
+  "empty_scan_gate_ownership_check": {
+    "check": "gate3_does_not_import_other_gates",
+    "offenders": [],
+    "result": "PASS"
+  },
+  "empty_scan_offenders": [],
+  "files_scanned": [
+    "__init__.py",
+    "attestation.py",
+    "container.py",
+    "editorial.py",
+    "evidence.py",
+    "..."
+  ],
+  "verifier_gate_ownership_check": {
+    "check": "gate3_does_not_import_other_gates",
+    "offenders": [],
+    "result": "PASS"
+  },
+  "verifier_mandatory_passed": false,
+  "verifier_report_check_results": {
+    "canonical_contract_blob_unchanged": "PASS",
+    "gate3_does_not_import_other_gates": "PASS"
+  }
+}
