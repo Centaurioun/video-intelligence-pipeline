@@ -712,6 +712,19 @@ def target_safety_artifact():
 
 
 # ---------------------------------------------------------------------------
+# Task 19: the v2 engine's evaluation inputs.
+#
+# The v2 walk takes captures keyed by the hostname probe row, exactly as the
+# existing v2 oracles do.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def v2_evidence(v2_capture, target_safety_artifact):
+    return {"captures": {"hostname_resolver_shaped": v2_capture()},
+            "artifact": target_safety_artifact()}
+
+
+# ---------------------------------------------------------------------------
 # v3 envelope factory (plan Task 1 scaffolding, plan lines 2213-2299).
 #
 # Schema-complete v3 envelope: no worker-level ``lifecycle``; ``child_inheritance``
@@ -747,14 +760,23 @@ def make_v3_receipt():
         # The aggregate digest is DERIVED, never a placeholder: the Task 14
         # predicate recomputes it (same defect class as B2-19/B2-20).
         source["source_digest"] = source_identity_digest(source)
+        # Row primitives mirror the REAL worker's `_v2_generic_row` output, which
+        # carries os_permission_denied / attempted_bytes / errno_observed.  The v3
+        # C8_C11 predicate reads os_permission_denied, so omitting it here would
+        # make that predicate unsatisfiable on an otherwise clean envelope.
         rows = {name: {"probe_execution_id": f"r1:{name}", "process_identity": 200,
-                       "attempted": True, "connected": False, "transmitted_bytes": 0,
+                       "attempted": True, "connected": False, "attempted_bytes": 0,
+                       "transmitted_bytes": 0, "os_permission_denied": True,
+                       "errno_observed": 1,
                        "denied_stage": asserted_stage} for name in
                 ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")}
         rows["hostname_resolver_shaped"] = {"probe_execution_id": c4["probe_execution_id"],
                                             "process_identity": c4["probe_child_pid"],
                                             "attempted": True, "connected": False,
+                                            "attempted_bytes": 0,
                                             "transmitted_bytes": 0,
+                                            "os_permission_denied": True,
+                                            "errno_observed": 1,
                                             "denied_stage": asserted_stage}
         worker = {
             "schema_version": "stage-b-worker.v3", "run_id": run_id, "status": "SUCCEEDED",

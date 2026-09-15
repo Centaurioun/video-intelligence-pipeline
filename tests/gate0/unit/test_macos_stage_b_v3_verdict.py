@@ -133,9 +133,12 @@ def test_the_v3_walk_cannot_pass_while_a_scientific_predicate_is_pending(
     out = derive_stage_b_v3_verdict(make_v3_receipt(), **full_v3_evidence)
     assert out["promoting"] is False
     assert out["verdict"] == "NEEDS_WORK"
-    # The walk is LAZY: it stops at the first blocking predicate, so C2_C3 is the
-    # only pending entry reported and no later predicate ran at all.
-    assert out["failing_predicate"] == "C2_C3"
-    assert out["predicates"]["C2_C3"]["status"] == "NOT_OBSERVED"
-    for later in ("C8_C11", "C13", "C15", "C12", "prohibited_actions", "repeatability"):
+    # C2_C3 and C8_C11 are envelop-agnostic and are reused from the v2 engine, so
+    # they SATISFY on a clean v3 envelope.  The walk is LAZY and stops at the
+    # first still-pending predicate, so no later predicate ran at all.
+    assert out["predicates"]["C2_C3"]["status"] == "SATISFIED"
+    assert out["predicates"]["C8_C11"]["status"] == "SATISFIED"
+    assert out["failing_predicate"] == "C13"
+    assert out["predicates"]["C13"]["status"] == "NOT_OBSERVED"
+    for later in ("C15", "C12", "prohibited_actions", "repeatability"):
         assert later not in out["predicates"]

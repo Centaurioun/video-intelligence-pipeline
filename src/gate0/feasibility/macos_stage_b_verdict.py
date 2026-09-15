@@ -1388,9 +1388,7 @@ from gate0.feasibility.macos_stage_b_v3_predicates import (  # noqa: E402
     predicate_c12,
     predicate_c13,
     predicate_c15,
-    predicate_c2_c3,
     predicate_c4_lineage,
-    predicate_c8_c11,
     predicate_environment,
     predicate_filesystem_c16,
     predicate_lifecycle,
@@ -1524,9 +1522,12 @@ def derive_stage_b_v3_verdict(receipt: Mapping[str, Any], *,
     ordered = [
         ("c4_lineage", lambda: predicate_c4_lineage(receipt, captures=os_evidence_captures)),
         ("lifecycle", lambda: predicate_lifecycle(receipt, attestation=attestation)),
-        ("C2_C3", lambda: predicate_c2_c3(receipt)),
+        ("C2_C3", lambda: _predicate_c2_c3(receipt)),
         ("C5_C6_C7", lambda: predicate_environment(receipt, ruleset=ruleset)),
-        ("C8_C11", lambda: predicate_c8_c11(receipt)),
+        # C8_C11 is envelope-agnostic: it reads only the four generic rows'
+        # connected / transmitted_bytes / os_permission_denied primitives, which
+        # the v3 envelope carries, so the v2 predicate is reused verbatim.
+        ("C8_C11", lambda: _predicate_c8_c11(receipt)),
         ("C16", lambda: predicate_filesystem_c16(receipt, raw=raw)),
         ("C13", lambda: predicate_c13(receipt, captures=os_evidence_captures)),
         ("C15", lambda: predicate_c15(receipt, target_safety_artifact=target_safety_artifact)),

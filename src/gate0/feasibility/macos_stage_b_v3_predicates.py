@@ -570,26 +570,21 @@ def predicate_worker_namespace(receipt: Mapping[str, Any]) -> Result:
 # Task 15 — repeatability surface, and the C-group predicates pending a v3
 # re-expression.
 #
-# IMPORTANT (B2-22): no task body in revision 9 defines a v3 body for C2_C3,
-# C8_C11, C13, C15, C12 or repeatability, and the v2 engine's private
-# equivalents evaluate v2-shaped fields a v3 envelope does not carry.  They are
-# therefore FAIL-CLOSED with a named code rather than being fabricated as
-# SATISFIED -- the v3 walk cannot reach PASS until they are genuinely
-# implemented, and no producer can obtain a false certification in the meantime.
+# IMPORTANT (B2-22, narrowed): C2_C3 and C8_C11 proved envelope-agnostic -- they
+# read only ``entitlements`` and the four generic rows' connected /
+# transmitted_bytes / os_permission_denied primitives, all of which the v3
+# envelope carries -- so ``derive_stage_b_v3_verdict`` reuses the v2 engine's
+# implementations verbatim.  C13, C15 and C12 are NOT envelope-agnostic: they
+# need an OS-evidence / target-safety / C12 linkage that no task body defines for
+# v3.  They are FAIL-CLOSED with a named code rather than fabricated as
+# SATISFIED, so the v3 walk cannot reach PASS and no producer can obtain a false
+# certification in the meantime.
 # ---------------------------------------------------------------------------
-V3_PENDING_SCIENTIFIC_PREDICATES = ("C2_C3", "C8_C11", "C13", "C15", "C12")
+V3_PENDING_SCIENTIFIC_PREDICATES = ("C13", "C15", "C12")
 
 
 def _pending(name: str) -> Result:
     return _not_observed(f"V3_SCIENTIFIC_PREDICATE_PENDING:{name}", name)
-
-
-def predicate_c2_c3(receipt: Mapping[str, Any]) -> Result:
-    return _pending("C2_C3")
-
-
-def predicate_c8_c11(receipt: Mapping[str, Any]) -> Result:
-    return _pending("C8_C11")
 
 
 def predicate_c13(receipt: Mapping[str, Any], *, captures: Any = None) -> Result:
