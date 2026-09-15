@@ -1133,3 +1133,457 @@ Real-media indexing, persistence across separate query processes, dynamic
 no-decode confirmation, unchanged-source skipping, and source immutability all
 hold for the single authorized file. Merge to canonical `main` remains a
 separate, later owner-reviewed step; this branch must not be merged automatically.
+
+---
+
+## 9. Attempt 3 — synthetic 320k target-scale exact-search benchmark
+
+**Session:** same persistent-index DeepSeek Harness session, 2026-09-15 (UTC 20:4x).
+**Implementation branch:** `experiment/persistent-local-semantic-index-v1`.
+**Branch head at start of Attempt 3:** `01ff6a0d9238c8bf443d067d3fcd46e0bb65f70a`.
+**Implementation code changed in this attempt:** **NONE** — benchmark/evidence
+work only. No ANN, HNSW, FAISS, vector database, GPU search rewrite, caching
+daemon, server, or metadata redesign was implemented, and exact-search semantics
+were not altered.
+
+**Purpose.** Attempt 2 removed the real-media functional uncertainty but left the
+design-scale question open: *can the current exact brute-force query path remain
+practical at the intended ~400-hour sample count?* Design scale is
+`400 h × 3600 / 4.5 ≈ 320,000` samples at 768 float32 (`≈ 937.5 MiB` of raw
+vectors). This attempt measures that locally instead of assuming an ANN or vector
+database is required.
+
+**No real media was involved.** `/Users/yusuf/Movies/kolaj-1-uzun.mp4` was not read,
+hashed, decoded, or opened; only its `stat` metadata was observed (size
+`841521389`, mtime_ns `1789495404` — unchanged from Attempt 2). No user media
+directory was enumerated.
+
+### 9.1 Authority verification and benchmark root
+
+| Ref | Observed SHA | Result |
+|---|---|---|
+| implementation branch head | `01ff6a0d9238c8bf443d067d3fcd46e0bb65f70a` | **MATCH** (expected) |
+| `origin/main` | `1026a790d6b85d88f38036fee4cd6decfe31c439` | unchanged, not modified |
+| `origin/controller/gate0/portfolio-v1` | `eaf11479279eb54480d36b926a0d16f0a3c77730` | unchanged, not modified |
+| `origin/planning/persistent-local-semantic-index-v1` | `0a84753148938fccf3f786b070723dd57ca5a3fc` | unchanged, not modified |
+| `origin/experiment/single-video-semantic-spike-v1` | `0c14fce1fa979d466292fbd5cfd1e876bfacee92` | unchanged, not modified |
+
+Fresh benchmark root (outside source media and outside Git):
+
+```text
+/tmp/video-intelligence-persistent-index-scale-benchmark-320k
+```
+
+The preferred path did not exist, so no suffixed fallback was needed.
+
+Runtime: `/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv`
+(Python 3.14.7, torch 2.14.0, numpy). Device `mps`
+(`Apple M5 Pro`, 15 cores, 25,769,803,776 bytes RAM). Frozen local model
+`google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`,
+`model.safetensors` SHA-256 `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`.
+Offline only (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`); no download, no
+install, no cloud, no provider call.
+
+### 9.2 Synthetic state generation method
+
+Generated through the **current storage contract** (`persistent_local_index
+.storage.append_source_segment` plus `open_or_create_generation`), not by writing
+files by hand, so every format invariant (schema, row width, L2 normalization
+check, `generation_state` authority, manifest mirror) was enforced by the
+implementation itself:
+
+- 400 synthetic source objects × 800 samples/source = **320,000** sample rows;
+- vectors: `numpy.random.default_rng([20260915, source_index])` standard normal,
+  L2-normalized, `float32`, row-major, C-contiguous — deterministic, finite,
+  768-dimensional, unit norm (probed rows all `1.0` to float32 resolution);
+- per-source deterministic fake SHA-256 identity
+  (`sha256("synthetic-benchmark-source-%06d")`);
+- source paths in a clearly non-existent namespace
+  (`/synthetic-benchmark/nonexistent/source-%06d.mp4`) — 0 rows use any other
+  path prefix;
+- measured-looking integer PTS on a 4.5 s grid with timebase `1/600`
+  (`pts = i × 2700`, `timestamp_human` derived exactly as the real path does);
+- `state='COMPLETE'`, `active=1`, and a real `source_locations` row for each
+  source;
+- **no video files created, no FFmpeg/ffprobe call, no thumbnail images created.**
+  Every sample's synthetic `thumbnail_relpath` points at a non-existent file, so
+  the query path must report `MISSING` (it did) instead of decoding anything.
+
+### 9.3 Storage integrity checks
+
+| Requirement | Observed | Result |
+|---|---|---|
+| `committed_row_count` | `320000` | **PASS** |
+| vector physical bytes | `983040000` | **PASS** |
+| `320000 × 768 × 4` | `983040000` | **PASS** |
+| physical == committed vector bytes (no tail) | `983040000 == 983040000` | **PASS** |
+| row IDs unique / within committed prefix | `320000` distinct, min `0`, max `319999`, 0 rows `>= 320000` | **PASS** |
+| active rows | `320000` | **PASS** |
+| source objects | `400` (`COMPLETE`=400, `active`=400) | **PASS** |
+| source locations | `400`, all under `/synthetic-benchmark/`, 0 real-looking paths | **PASS** |
+| manifest mirror | `committed_rows = 320000` (equals SQLite authority) | **PASS** |
+
+Artifact sizes:
+
+| Artifact | Bytes |
+|---|---|
+| `vectors.f32` | `983,040,000` (937.5 MiB) |
+| `index.sqlite` (incl. 3 indexes, wt-checkpointed) | `71,217,152` |
+| `manifest.json` | `1,065` |
+| `writer.lock` | `0` |
+| `index.sqlite-shm` | `32,768` |
+| thumbnails | `0` files (by design) |
+| **generation directory total** | `1,054,290,985` (1005.5 MiB) |
+| **index root total** | `1,054,291,534` (1005.5 MiB) in 7 files |
+
+```text
+SYNTHETIC_INDEX_BUILD_SECONDS = 2.139
+```
+
+The build is fast because it is pure vector generation plus batched SQLite
+commits; it is **not** an indexing-throughput measurement (no media is decoded).
+
+### 9.4 Progressive exact-search sizes (measurement A: core search, B: metadata + search)
+
+Query vector: a real persisted unit vector from the index itself (row `106666`,
+one third of the largest prefix), so the same query is used at every size.
+Top-K = 5, 1 warm-up + 7 timed repetitions per size per path.
+
+| rows | core median ms | core p95 ms | metadata+search median ms | metadata+search p95 ms | of which metadata load median ms |
+|---|---|---|---|---|---|
+| 10,000 | 0.90 | 1.03 | 71.63 | 92.04 | 56.15 |
+| 80,000 | 9.31 | 9.38 | 692.70 | 725.23 | 537.53 |
+| 160,000 | 19.03 | 19.18 | 1,449.94 | 1,636.71 | 1,054.78 |
+| 320,000 | 41.99 | 44.23 | 3,043.62 | 3,179.71 | 2,117.58 |
+
+Raw 320k samples:
+
+```text
+core      [41.72, 42.30, 43.69, 41.93, 44.23, 40.78, 41.99] ms
+metadata  [3086.1, 2989.5, 3179.7, 3031.7, 3113.6, 3019.7, 3043.6] ms
+```
+
+Both paths scale linearly with committed rows. **The vector math is not the
+cost:** at 320k rows the entire float32 matvec plus a realistic
+`argsort`-based top-5 selection costs **42 ms (1.4 %)** of the **3,044 ms**
+end-to-end exact search. The remaining ~98.6 % is materializing 320,000 sample
+metadata rows from SQLite into Python objects and building/sorting 320,000
+`SearchHit` records — ~2,118 ms of it is the metadata load alone.
+
+### 9.5 Real text-embedding end-to-end query at 320k (decomposed, MPS)
+
+Decomposition by wrapping the real callables (`load_session`, `_embed_texts`,
+`search._load_committed_metadata`, `search.exact_top_k`) with `unittest.mock`
+patches — observation only, no implementation file changed. Benchmark texts are
+arbitrary benign strings; the vectors are synthetic random, so **no semantic
+conclusion of any kind is possible from these results.**
+
+7 texts in one invocation:
+
+| Phase | Seconds |
+|---|---|
+| metadata load (320k rows) | `2.095` |
+| text embedding (7 texts, MPS) | `0.103` |
+| vector search (7 × exact top-5) | `1.082` |
+| decomposed total | `8.985` |
+| model cold load (inferred total − phases) | `≈ 5.70` |
+
+1 text in one invocation: total `6.967 s` (see 9.6 for wall-time ranges).
+
+Per-phase reading at 320k: metadata **≈ 2.10 s**, vector search **≈ 0.15 s per
+query**, text embedding **≈ 15 ms per text**, model cold load **≈ 5–6 s**. The
+query path at target scale is dominated by metadata materialization plus fixed
+model cold load, not by vector math.
+
+### 9.6 Separate-process query wall time (real CLI, 320k)
+
+The real CLI (`python -m persistent_local_index.cli query`) run as an operator
+would, under a sampling memory monitor and fail-fast FFmpeg/ffprobe `PATH` traps:
+
+| Invocation | Wall seconds | Peak RSS MB | Trap invocations |
+|---|---|---|---|
+| 1 text | `6.967` | 3,506.1 | 0 |
+| 1 text (repeat) | `6.130` | 3,507.9 | 0 |
+| 1 text (repeat) | `5.770` | 3,506.1 | 0 |
+| 7 texts | `11.932` | 3,509.2 | 0 |
+| 7 texts (repeat) | `11.531` | 3,509.1 | 0 |
+| 7 texts (repeat) | `11.441` | 3,509.3 | 0 |
+| 7 texts (best-effort cache-evicted) | `11.697` | 3,509.5 | 0 |
+
+```text
+FULL_320K_ONE_QUERY_WALL_SECONDS   = 6.967 (range 5.770–6.967 over 3 runs)
+FULL_320K_SEVEN_QUERY_WALL_SECONDS = 11.932 (range 11.441–11.932 over 3 runs)
+```
+
+The incremental cost of six extra texts is only ~3.0 s, i.e. the 7-text
+invocation is *not* seven times the 1-text invocation: model cold load and the
+one-time metadata materialization are amortized across the batch.
+
+The best-effort cache-eviction run wrote 4.29 GB of unrelated fresh data before
+the query but **did not** perform a privileged `purge`; `vm_stat` "File-backed
+pages" barely moved (306,033 → 302,002), so this is **not** a verified cold
+page-cache measurement. It is recorded as a cache-pressure observation with
+wall time inside the warm range (`11.697 s`), which at least shows no dramatic
+cold-cache cliff on this machine/SSD.
+
+### 9.7 Memory behaviour: mapped vs resident
+
+Measured with an in-process `proc_pid_rusage` phys-footprint probe plus `ps`
+(no profiling software installed). The mapped vector file is `937.5 MiB`.
+
+| Point | Phys footprint / RSS |
+|---|---|
+| process start | `23.9 MB` |
+| after `open_generation_for_query` (memmap mapped **and** 320k metadata rows materialized) | `282.5 MB` |
+| after first full matvec pass (touches every mapped page once) | `1,221.0 MB` |
+| after 4 further matvec passes | `1,221.1 MB` (plateau) |
+
+```text
+MAPPED_VECTOR_MB = 937.5   (virtual/mapped mapping length)
+```
+
+Key findings, stated without conflating the two numbers:
+
+- A read-only `np.memmap` of the 937.5 MiB file does **not** by itself make the
+  file resident: after open + full metadata materialization the process sits at
+  `282.5 MB`, only ~`26 MB` above the metadata-only cost.
+- The matvec does touch every page, so resident memory rises to `1,221 MB` — the
+  mapped file becomes resident as it is read. First pass `0.118 s`, subsequent
+  passes `0.022 s`, i.e. the file stays mapped/cached after the first pass.
+- Peak RSS in the full CLI 320k query processes was `3,509 MB`, versus `1,144 MB`
+  after model load in the decomposed run — so the **dominant resident cost is the
+  per-query Python object graph** (320,000 `SearchHit`/`SampleMeta` objects plus
+  the 1.28 MB score vector and interpreter/BLAS overhead), not the vector file.
+- Swap: `vm.swapusage` was byte-identical before and after every query run
+  (`used = 1697.31M`), `swapouts_delta_bytes = 0`, and compressor size was flat
+  (`4,814 MB → 4,807 MB`). **No swap or memory-pressure event was observed at
+  320k on this 24 GiB machine** — but peak RSS of ~3.5 GiB per query process
+  leaves materially less headroom than the synthetic row count alone suggests.
+
+### 9.8 Query purity during the 320k benchmark
+
+- Fail-fast `ffmpeg`/`ffprobe` `PATH` traps (crash-on-invoke) were positively
+  controlled (exit `139` + marker line) and then used for every recorded query
+  run: **0 invocations**, marker log never created.
+- `stat`/SHA-256 of `vectors.f32`, and `index.sqlite` size+mtime, were captured
+  before and after every query run: `state_unchanged = true` in all 7 runs.
+- A PEP-578 audit hook run of the real query against a compact synthetic index
+  recorded **0 process spawns**, **0 opens** of any `.mp4`/`.mkv`/`.png`/`.jpg`,
+  **0 opens** of any `/synthetic-benchmark/...` source path, and **0 opens** of
+  any `thumbs/` path; the only index-root files opened were `manifest.json` and
+  `vectors.f32` (plus the SQLite database, which is opened by the sqlite3 C
+  library and therefore does not appear as a Python `open` audit event).
+- Missing thumbnails were reported, not repaired: every synthetic hit returned
+  `thumbnail_status = "MISSING"` and `thumbnail_path = null`, with no source
+  access. This confirms the Attempt-2 design intent on a state where *all*
+  thumbnails are missing.
+
+```text
+FFMPEG_CALLS_DURING_QUERY  = 0
+FFPROBE_CALLS_DURING_QUERY = 0
+SOURCE_MEDIA_OPENS         = 0
+IMAGE_REEMBED              = NO (structural, as Attempt 2; no image path exists)
+INDEX_MUTATED_BY_QUERY     = NO
+```
+
+### 9.9 Determinism across independent processes
+
+Five independent query processes were run at 320k (three 1-text, four 7-text
+including the cache-pressure run); results were compared on row IDs, ordering,
+and scores.
+
+| Comparison | Result |
+|---|---|
+| ranked row IDs (Top-5) | **identical** in all runs: `[73045, 198258, 267345, 193799, 262042]` |
+| ordering | **identical** |
+| `source_sha256`, PTS, timebase, timestamp, thumbnail status | **identical** |
+| full JSON output, 7-text run A vs run B vs run C | **byte-identical** |
+| full JSON output, 1-text runs (3 processes) | **byte-identical** |
+
+```text
+DETERMINISM = PASS (ranking and ordering exact; identical within each invocation shape)
+```
+
+**One honest numerical qualification, diagnosed rather than waved away.** The
+1-text runs and the 7-text runs differ in the least significant bits of the
+scores (max absolute delta `2.98e-08`; e.g. rank-1 `0.171860158443` vs
+`0.171860143542`). Root cause was isolated to the **model**, not the search:
+`embed_texts` on MPS returns a *batch-shape-dependent* float32 vector. The same
+text embedded alone gives query-vector SHA-256
+`e9d7fc3eacceca77ac8785cfa8d4dd8f312ca391b0804e2400510753ffc52a72`, while the
+same text embedded in a 7-text batch gives
+`5c5671e8ff4400fd438def74fd67b12f11b2114150aec4db159cb7b83311e036` (max element
+delta `8.2e-08`). Consequences:
+
+- scores are **reproducible bit-for-bit within one invocation shape** (same
+  batch size ⇒ byte-identical output across processes);
+- rankings are stable across shapes, because the rank-4/rank-5 score gap
+  (`1.8e-06`) is ~60× larger than the observed perturbation;
+- text-embedding output should therefore be treated as deterministic per batch
+  shape and only reproducible within normal float tolerance across shapes. No
+  rank changed because of this, and it must not be mistaken for search
+  nondeterminism.
+
+Read the exact `1-text − 7-text = 1.5e-08` difference as a **model-side**
+observation, not as evidence that `exact_top_k` varies.
+
+### 9.10 Exact-search scale classification and bottleneck
+
+```text
+EXACT_SEARCH_SCALE_STATUS = EXACT_SEARCH_USABLE_BUT_COSTLY_AT_320K
+BOTTLENECK_AT_320K        = SQLite sample-metadata materialization +
+                            Python SearchHit construction/sort (≈ 3.0 s),
+                            NOT the vector math (42 ms) and NOT the exact scan itself.
+```
+
+Evidence for the classification:
+
+- **Correctness/robustness first:** at 320k the exact path still returns exactly
+  the right answer (a query set to a persisted row returns that row at rank 1
+  with cosine `1.0`), all 320,000 rows participate, and no tail/inactive row can
+  win. Nothing about the scale breaks the contract.
+- **Latency:** ~6–7 s for one query and ~11.5 s for seven queries per fresh
+  process, of which ~5–6 s is fixed model cold load and ~3.0 s is the 320k
+  metadata/result construction. Excluding fixed cold load, the scale-dependent
+  part of a 7-text invocation is ~3.2 s.
+- **Memory:** ~3.5 GiB peak RSS per query process, of which 937.5 MiB is the
+  resident mapped vector prefix and the rest is the per-query Python object
+  graph. No swap observed on a 24 GiB machine, but the headroom is real.
+- **Why "costly" rather than "comfortable":** the cost is dominated by work that
+  is *linear in committed rows and allocated per query* (metadata rows + result
+  objects), so it grows with the archive; at 400 hours this is already
+  ~3 s/query of avoidable-if-streamed work and ~3.5 GiB of per-query RSS.
+- **Why not "needs further design":** the measured numbers are practical for
+  interactive/experimental use on one machine, the fixed cold-load dominates a
+  single query anyway, and batching amortizes the rest. Nothing measured here
+  shows the exact scan is infeasible at 320k.
+
+**This is not an ANN recommendation.** The measurement does not show an ANN is
+required, and it does not show one is unnecessary. What it does show is that if a
+future turn wants a cheaper query at this scale, the first thing to fix is
+metadata/result materialization, which is orthogonal to ANN and does not require
+changing exact-search semantics.
+
+### 9.11 Advantages and disadvantages newly observed
+
+Advantages:
+
+- Exact search is **cheap in the part people expect to be expensive**: 42 ms of
+  vector math at 320k, linear and predictable (`≈ 0.13 µs/row`).
+- The mmap design behaves as intended: opening the index does **not** page in
+  937.5 MiB; residency follows access and plateaus after the first pass.
+- The generation/storage contract held at scale without modification: 320,000
+  rows committed with zero tail, exact mirror equality, and no format bypass.
+- Query purity scales: at 320k with *all* thumbnails missing, the query still
+  performed zero decode, zero source access, and zero index mutation.
+- Batching texts is strongly amortized: 6 extra texts cost ~3.0 s, not ~6× the
+  single-query cost.
+
+Disadvantages / friction newly observed:
+
+- **Metadata materialization is the real cost**: `_load_committed_metadata`
+  builds a 320,000-entry Python dict of `SampleMeta` per invocation (~2.1 s), and
+  `exact_top_k` builds and sorts 320,000 `SearchHit` objects (~0.9 s), versus
+  42 ms of actual vector math.
+- Per-query RSS is ~3.5 GiB at 320k, dominated by those Python objects rather
+  than by the vector store.
+- The CLI pins one generation per query but re-materializes all metadata for
+  every invocation; there is no streaming or shared-state option (by design: no
+  daemon), so the per-query cost is paid in full every time.
+- A ~5–6 s frozen-model cold load is paid by every fresh query process; for
+  single-query use it is the largest single term.
+- `mps` text embeddings are batch-shape-dependent at the 1e-8 level, so
+  cross-shape bitwise score equality cannot be claimed (rankings are unaffected).
+
+### 9.12 Failures encountered in Attempt 3
+
+No implementation defect was found; no fix, no test change, and no code change
+was made. Three measurement-tooling issues were corrected:
+
+1. The first progressive benchmark's "core search" included only
+   `argpartition`, which understated realistic top-K selection work; it was
+   re-run with `argsort(-scores)[:5]` so core is a fair upper-ish bound and the
+   comparison against the engine path is honest. Both runs are recorded
+   (`argpartition` variant: 22.62 ms at 320k; `argsort` variant: 41.99 ms).
+2. The memory probe's first version could not separate footprint from RSS on
+   macOS; it was rewritten to use `proc_pid_rusage` phys-footprint, with `ps` as
+   fallback, and to report mapped bytes separately.
+3. `bench_monitor.py` used `Path.with_suffix`, which replaced `.json` rather than
+   appending, briefly hiding one stdout capture; located and handled.
+
+Separately, one genuine **observation** (not a defect) was diagnosed with
+systematic reasoning rather than accepted as noise: the 1e-8 score difference
+between invocation shapes was traced to batch-shape-dependent MPS text
+embeddings (9.9), not to the search path.
+
+### 9.13 Non-claims (Attempt 3)
+
+This attempt does **not** claim:
+
+- 400-hour real-archive retrieval quality, or that synthetic random vectors say
+  anything about semantic quality;
+- 400-hour real indexing duration or throughput (the synthetic index is not built
+  from media and decodes nothing);
+- real thumbnail storage cost, behaviour, or sizing (zero thumbnails exist here);
+- the real metadata distribution of an actual archive (paths, digests, and PTS
+  are synthetic and uniform);
+- production latency, concurrency, or multi-user behaviour;
+- ANN superiority or inferiority beyond the measured exact-search result at
+  320k synthetic rows;
+- Gate promotion, production readiness, or any shared-contract change;
+- cold-page-cache latency (the cache-pressured run was best-effort, not a
+  privileged purge);
+- that peak RSS measured here (which includes interpreter, BLAS, and MPS
+  runtime) generalizes to another machine or deployment shape.
+
+### 9.14 Safety ledger for Attempt 3
+
+- Real user media read/decoded/hashed: **NO**. Only `stat` metadata of the
+  Attempt-2 authorized file was observed; its size and mtime are unchanged.
+- User media directory enumerated: **NO**.
+- FFmpeg/ffprobe invoked for benchmark construction or query: **NO**.
+- Network used / downloads / dependency install: **NO / NO / NO**.
+- Cloud or provider inference: **NO**.
+- CUDA / VideoToolbox / ANN / vector database added: **NO**.
+- Implementation code changed: **NO** (benchmark scripts live under
+  `/tmp/vip-attempt3/`, outside the repository).
+- `controller/gate0/portfolio-v1`, `main`, planning branch, and the preserved
+  spike branch: **unmodified** (verified by fresh fetch + `rev-parse`).
+- Index/benchmark artifacts committed to git: **NO** — the 1005.5 MiB synthetic
+  index root is untracked and lives under `/tmp`.
+- Automated tests re-run: **NO** — no implementation file changed in this
+  attempt, so there is no new code to regress; the Attempt-2 run of
+  `experiments/persistent_local_index` remains the last recorded state
+  (**164 passed**).
+
+### 9.15 Attempt 3 artifacts
+
+```text
+/tmp/video-intelligence-persistent-index-scale-benchmark-320k/        (1005.5 MiB, 7 files)
+  generations/648dd739…52508/{vectors.f32, index.sqlite, manifest.json, writer.lock, …}
+  build-summary.json
+/tmp/vip-attempt3/
+  bench_build.py  bench_search.py  bench_full_query.py  bench_monitor.py
+  bench_memory.py  audit_query.py
+  search-progressive.json / .log
+  decomposed-320k-7text.json / .log
+  full-320k-{1text,1text-r1,1text-r2,7text,7text-run2,7text-run4,7text-cold}.json (+stdout/stderr)
+  memory-320k.json / .log
+  audit-compact.json, audit-compact.stdout.json
+  build-320k.log
+```
+
+The synthetic index root is disposable and was **not** deleted in this turn, so
+the measurements remain re-verifiable; nothing under it is tracked by Git.
+
+### 9.16 Attempt 3 disposition
+
+```text
+PERSISTENT_LOCAL_INDEX_TARGET_SCALE_EXACT_SEARCH_MEASURED — NO_IMPLEMENTATION_CHANGE
+```
+
+Exact search at 320,000 synthetic rows is correct, deterministic in ranking,
+memory-bounded at ~3.5 GiB peak RSS with no observed swap, and dominated by
+metadata/result materialization (~3.0 s) rather than vector math (42 ms). The
+measurement neither justifies nor rules out an ANN; it identifies the actual
+bottleneck and leaves the implementation unchanged.
