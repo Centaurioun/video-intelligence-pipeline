@@ -73,15 +73,12 @@ def verifier_observation_errors(att,*,subject_ref,stream_index=None):
     if stream_index is not None and subject_ref not in [o.get("refinement_id") for o in obs]:
         errors.append("MEASUREMENT_STREAM_INDEX_MISMATCH:SUBJECT_NOT_OBSERVED")
     return errors
-# NOT ENFORCED HERE (owner D1(c), "the attestation's verifier_attempt_id must equal the expected
-# attempt"): `gate3.verify.build_verifier_attestation_from_re_derivation` mints an independent
-# per-attempt identity, so on every honest chain the attestation's `verifier_attempt_id` differs
-# from the caller's `expected_verifier_attempt_id` (which the shipped callers pass as the B2/run
-# attempt). Requiring equality would flip the closed-FR positive controls
-# (tests/gate3/test_receipt.py, tests/gate3/test_fr09_resource_recovery.py) and
-# tests/gate3/test_fr07_receipt_claimability.py to blocked. The producer must first record a
-# caller-supplied attestation attempt; see the lane memo section 9.
-def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_index=None):
+# ENFORCED (owner D1(c)): the attestation's `verifier_attempt_id` must equal the expected run
+# attempt. `gate3.verify.build_verifier_attestation_from_re_derivation` now records a
+# caller/run-supplied `attempt_id` verbatim, so every honest caller supplies the run manifest's
+# `attempt_id`; a producer that minted its own identity instead can no longer be presented as if
+# it verified the expected attempt.
+def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_index=None,expected_verifier_attempt_id=None):
     errors=[]
     if not isinstance(report,dict):return None,["VERIFIER_REPORT_NOT_OBJECT"]
     from gate3.verify import mandatory_checks_passed
@@ -92,6 +89,10 @@ def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_ind
     if subject_ref not in att["subject_assertion_refs"]:errors.append("SUBJECT_NOT_COVERED")
     if att.get("named_input_digest")!=source_content_digest:errors.append("NAMED_INPUT_DIGEST_MISMATCH")
     if att.get("agreement")!="AGREE" or att.get("independent_of_producer") is not True:errors.append("VERIFIER_DID_NOT_AGREE")
+    if expected_verifier_attempt_id is None:
+        errors.append("VERIFIER_ATTEMPT_ID_UNBOUND")
+    elif att.get("verifier_attempt_id")!=expected_verifier_attempt_id:
+        errors.append("VERIFIER_ATTEMPT_ID_NOT_BOUND_TO_RUN_ATTEMPT")
     errors.extend(verifier_observation_errors(att,subject_ref=subject_ref,stream_index=stream_index))
     return (att if not errors else None),errors
 def suite_completeness_errors(manifest,att,passed):
@@ -128,7 +129,7 @@ def suite_completeness_errors(manifest,att,passed):
 def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None,container_measurement_path=None,resource_evidence_path=None,subject_ref=None,discriminating_report_path=None,expected_verifier_attempt_id=None,control_container_path=None,fixture_container_path=None,out_dir=None,gate0_suite_executed=False,run_manifest_path=None):
     report,re=load_persisted_json(verifier_report_path,kind="VERIFIER_REPORT");meas,me=load_persisted_json(container_measurement_path,kind="CONTAINER_MEASUREMENT");res,rr=load_persisted_json(resource_evidence_path,kind="RESOURCE_EVIDENCE");disc,de=load_discriminating_report(discriminating_report_path)
     measured_sha=meas.get("source_bytes_sha256") if isinstance(meas,dict) else None;stream=meas.get("stream_index") if isinstance(meas,dict) else None
-    att,ae=verify_verifier_report(report,subject_ref=subject_ref,source_content_digest=measured_sha,stream_index=stream) if isinstance(report,dict) and measured_sha and subject_ref else (None,["VERIFIER_REPORT_INVALID"])
+    att,ae=verify_verifier_report(report,subject_ref=subject_ref,source_content_digest=measured_sha,stream_index=stream,expected_verifier_attempt_id=expected_verifier_attempt_id) if isinstance(report,dict) and measured_sha and subject_ref else (None,["VERIFIER_REPORT_INVALID"])
     if isinstance(meas,dict) and meas.get("duration_consistency")!="MATCH":me.append("DURATION_CONSISTENCY_NOT_MATCH")
     disc_ok,disc_errors=(False,["NO_DISCRIMINATING_VFR"])
     if isinstance(disc,dict):disc_ok,disc_errors=verify_discriminating_report(disc,expected_run_attempt=expected_verifier_attempt_id,control_path=control_container_path,fixture_path=fixture_container_path)
