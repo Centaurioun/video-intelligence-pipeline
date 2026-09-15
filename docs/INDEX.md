@@ -48,17 +48,19 @@ memos over older execution summaries.
 
 ## Experimental vertical-slice evidence
 
-The following record preserves the first successful real-media semantic-retrieval spike,
-including negative results, root-cause diagnostics, Apple-MPS measurements, temporal
-sampling optimizations, single-machine scaling estimates, non-claims, and the subsequent
-persistent-local-index design brainstorm:
+The following records preserve the local semantic-retrieval vertical-slice evidence,
+including negative results, root-cause diagnostics, performance measurements, design
+choices, execution failures/non-starts, non-claims, and follow-up authority:
 
 - [Single-video semantic retrieval spike findings](experiments/2026-09-15-single-video-semantic-retrieval-spike-findings.md)
+- [Persistent local semantic index v1 execution evidence ledger](experiments/2026-09-15-persistent-local-semantic-index-v1-evidence.md)
 
-The corresponding remotely preserved throwaway implementation is
+The remotely preserved single-video throwaway implementation is
 `experiment/single-video-semantic-spike-v1@0c14fce1fa979d466292fbd5cfd1e876bfacee92`.
-This evidence does not promote a Gate, authorize protected/archive execution, or make the
-spike production architecture.
+The persistent-index approved design and plan live on
+`planning/persistent-local-semantic-index-v1`. These evidence records do not promote a
+Gate, authorize protected/archive execution, or make the experimental slices production
+architecture.
 
 ## Orchestration planning history
 
