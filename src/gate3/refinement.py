@@ -25,6 +25,8 @@ Binding authority is split (owner ruling on FX-2, ledger sec.16):
 from __future__ import annotations
 import hashlib,json,pathlib
 from collections.abc import Mapping
+from gate3 import authority
+from gate3.authority import RECORD_KIND_REFINEMENT
 from gate3.container import verified_measurement_artifact
 from gate3.ordinal import FrameOrdinalBasis, dts_evidence_required
 from gate3.pts import PtsTable
@@ -462,6 +464,11 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
                                    "measurement_artifact_path":(str(measurement_artifact_path)
                                                                 if measurement_artifact_path else None),
                                    "selected_stream_index":selected_stream_index}}
+    binding_origin={"kind":authority.ORIGIN_NAMED_BYTES if mode=="named_bytes_remeasured"
+                    else authority.ORIGIN_MEASUREMENT_ARTIFACT,
+                    "ref":str(container_path) if mode=="named_bytes_remeasured"
+                    else str(measurement_artifact_path)}
+    binding["origin"]=binding_origin
     validation=[{"check":"T7_vfr_classification","vfr":vfr,"measured_reference_period":f"{p.numerator}/{p.denominator}" if p else None,"governing_basis":vfr_basis,"declared_rate_deviation":deviation},
                 binding]
     if ordinal_space:
@@ -492,4 +499,5 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
             {"check":TAIL_REFERENCE_CHECK,"scope":"tail","boundary":"last_frame_extent","state":"UNCERTAIN",
              "derivation":"unobservable at a stream tail: no next presentation PTS"},
         ]
+    record["evidence_digest"]=authority.evidence_digest(RECORD_KIND_REFINEMENT,record)
     return record
