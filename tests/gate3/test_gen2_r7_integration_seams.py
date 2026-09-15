@@ -262,12 +262,17 @@ def _fr15_render_and_qc(chain):
     }
 
 
-def _run_shipped_cli(work):
+def _run_shipped_cli(work, *, persist_collection=True, manifest_attempt="receipt-attempt",
+                     drop_manifest_attempt=False):
     """Run ``scripts/make-gate3-receipt.py`` in a repository-shaped scratch cwd.
 
     ``gate3.verify`` resolves ``src/gate3`` and ``docs/architecture/CANONICAL_CONTRACTS.md``
     relative to the process cwd (MINOR-3), so the scratch workspace symlinks the real bytes and the
     entry point writes its receipt inside the scratch workspace, never inside the repository.
+
+    R-P25: ``persist_collection=False``, ``manifest_attempt=<foreign>`` and
+    ``drop_manifest_attempt=True`` give the fail-closed refusal controls their hostile workspaces
+    without duplicating this construction.  Defaults reproduce the honest workspace exactly.
     """
     (work / "docs" / "architecture").mkdir(parents=True, exist_ok=True)
     os.symlink(REPO_ROOT / "src", work / "src")
@@ -294,14 +299,26 @@ def _run_shipped_cli(work):
         resource_evidence_ref=str(evidence / "lease-evidence.json"),
         out_dir=str(evidence.parent),
     )
-    # Task 20 / FR-07: persist the DERIVATION source where the shipped entry point can consume it
-    # once Task 22 wires `module_execution_path` into the production path.
-    _write_json(
-        evidence / "module-execution-records.json",
-        _module_execution_collection(
-            attempt_id="receipt-attempt", idempotency_key="gate3-synthetic-implementation-suite"
-        ),
-    )
+    # R-P25: hostile-identity variants for the fail-closed refusal controls.  The honest default
+    # leaves the producer's own manifest bytes untouched.
+    if drop_manifest_attempt or manifest_attempt != "receipt-attempt":
+        manifest_path = evidence.parent / "run-manifest.json"
+        document = json.loads(manifest_path.read_text())
+        if drop_manifest_attempt:
+            document.pop("attempt_id", None)
+        else:
+            document["attempt_id"] = manifest_attempt
+        _write_json(manifest_path, document)
+    # Task 20 / FR-07: persist the DERIVATION source the shipped entry point now consumes (Task 22
+    # wired `module_execution_path` into the production path and closed MAJOR-A1).
+    if persist_collection:
+        _write_json(
+            evidence / "module-execution-records.json",
+            _module_execution_collection(
+                attempt_id="receipt-attempt",
+                idempotency_key="gate3-synthetic-implementation-suite",
+            ),
+        )
     # GEN-2 ROOT FIX. The FR-08 load-bearing inventory is recorded by the authoritative runner as
     # paths relative to the repository root (`src/gate3/...`, `tests/gate3/...`, `schemas/gate3/...`,
     # `scripts/...`), and the receipt re-derives that inventory against its cwd. The shipped entry
@@ -395,42 +412,103 @@ class Demo1Fr15ChainReachesAReceiptPositively(unittest.TestCase):
             self.assertIsNone(positive["m3_blocked_by"])
 
     def test_demo1_shipped_cli_reaches_a_positively_claimable_receipt(self):
-        """NEGATIVE CONTROL (Task 20 re-shape) — the pre-remediation expectation is the admitted
-        MAJOR-A2 residual; completeness is now DERIVED from persisted per-module records.
+        """POSITIVE CONTROL (R-P25 re-shape) — the shipped entry point is positively claimable
+        end-to-end; the pre-remediation expectation is restored now that Task 22 closes MAJOR-A1.
 
-        The original assertion was the shipped entry point positively claimable end-to-end.  The
-        workspace still persists the REAL attempt-bound collection (above), but
-        ``scripts/make-gate3-receipt.py`` does not yet pass ``module_execution_path`` to
-        ``build_receipt`` (Task 22 owns that production wiring), so the honest chain is now
-        correctly REFUSED with ``SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT``
-        rather than admitted on a self-reported aggregate scalar.
+        This control was a Task-20 PLACEHOLDER: completeness/success DERIVE from persisted per-module
+        records and ``scripts/make-gate3-receipt.py`` did not yet pass ``module_execution_path`` to
+        ``build_receipt`` (Task 22 owned that production wiring), so it asserted refusal.  Task 22 has
+        landed the wiring, so the placeholder expectation is the superseded under-specification and
+        the control is restored to its POSITIVE form.  Every other assertion of the original control
+        is preserved: the workspace still persists the REAL attempt-bound collection, the receipt
+        artifact is still written, and the run still creates nothing inside the repository.  The
+        fail-closed coverage this re-shape could have masked is retained by the three refusal controls
+        added below (absent collection, absent/empty manifest attempt, foreign-attempt manifest).
         """
         with tempfile.TemporaryDirectory(prefix="r7-cli-") as d:
             work = pathlib.Path(d)
             proc, outcome = _run_shipped_cli(work)
-            self.assertNotEqual(proc.returncode, 0, f"stdout={proc.stdout!r} stderr={proc.stderr!r}")
-            self.assertFalse(outcome["m3_would_be_claimable"], outcome)
-            self.assertEqual(outcome["m3_blocked_by"], "SUITE_COMPLETENESS_NOT_DERIVED")
-            self.assertIn(
-                "SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT",
-                outcome["evidence_errors"],
+            self.assertEqual(
+                proc.returncode, 0, f"stdout={proc.stdout!r} stderr={proc.stderr!r}"
             )
             self.assertTrue(
+                outcome["m3_would_be_claimable"],
+                f"R-P25: the honest shipped-CLI chain must be positively claimable; outcome={outcome!r}",
+            )
+            self.assertIsNone(outcome["m3_blocked_by"], outcome)
+            self.assertEqual(outcome["evidence_errors"], [], outcome)
+            self.assertTrue(
                 (work / "cli-evidence" / "module-execution-records.json").is_file(),
-                "the real DERIVATION source must be persisted even though the entry point does not "
-                "consume it yet (Task 22 wiring)",
+                "the real DERIVATION source must be persisted and consumed by the entry point",
             )
             self.assertTrue(
                 (work / "docs" / "gate3" / "implementation-receipt.md").is_file(),
                 "the shipped entry point must persist its own receipt artifact",
             )
-            # The written artifact records the same fail-closed refusal the JSON outcome reports.
+            # The written artifact records the same positively claimable outcome the JSON reports.
             self.assertIn(
-                "m3_would_be_claimable: `False`",
+                "m3_would_be_claimable: `True`",
                 (work / "docs" / "gate3" / "implementation-receipt.md").read_text(),
             )
             # The scratch cwd is outside the repository and the run created no repo artifact.
             self.assertNotEqual(work, REPO_ROOT)
+
+    def test_demo1_shipped_cli_refuses_when_the_module_execution_collection_is_absent(self):
+        """FAIL-CLOSED (R-P25): an honest manifest and attempt but no DERIVATION source must refuse
+        with the SPECIFIC module-evidence token, not merely be non-claimable."""
+        with tempfile.TemporaryDirectory(prefix="r7-cli-absent-collection-") as d:
+            work = pathlib.Path(d)
+            proc, outcome = _run_shipped_cli(work, persist_collection=False)
+            self.assertNotEqual(proc.returncode, 0, f"stdout={proc.stdout!r}")
+            self.assertFalse(outcome["m3_would_be_claimable"], outcome)
+            self.assertEqual(outcome["m3_blocked_by"], "SUITE_COMPLETENESS_NOT_DERIVED", outcome)
+            self.assertIn(
+                "SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT",
+                [str(e) for e in outcome["evidence_errors"]],
+                outcome,
+            )
+            self.assertFalse(
+                (work / "cli-evidence" / "module-execution-records.json").exists(),
+                "the derivation source must really be absent",
+            )
+
+    def test_demo1_shipped_cli_refuses_an_absent_or_empty_manifest_attempt(self):
+        """FAIL-CLOSED (R-P25 / Spec §19.3): the CLI never invents a run attempt; an absent or empty
+        ``attempt_id`` refuses with the specific named token."""
+        for mutation in ("absent", "empty"):
+            with self.subTest(mutation=mutation):
+                with tempfile.TemporaryDirectory(prefix=f"r7-cli-attempt-{mutation}-") as d:
+                    work = pathlib.Path(d)
+                    proc, outcome = _run_shipped_cli(
+                        work, drop_manifest_attempt=(mutation == "absent"),
+                        manifest_attempt=("" if mutation == "empty" else "receipt-attempt"),
+                    )
+                    self.assertNotEqual(proc.returncode, 0, f"stdout={proc.stdout!r}")
+                    self.assertFalse(outcome["m3_would_be_claimable"], outcome)
+                    self.assertEqual(
+                        outcome["m3_blocked_by"], "RUN_MANIFEST_ATTEMPT_IDENTITY_ABSENT", outcome
+                    )
+                    self.assertIn(
+                        "RUN_MANIFEST_ATTEMPT_IDENTITY_ABSENT",
+                        [str(e) for e in outcome["evidence_errors"]],
+                        outcome,
+                    )
+
+    def test_demo1_shipped_cli_refuses_a_foreign_attempt_manifest(self):
+        """FAIL-CLOSED (R-P25 / Spec §19.2): a manifest attempt that differs from the persisted
+        collection's attempt must refuse — both components must name the SAME persisted run
+        identity."""
+        with tempfile.TemporaryDirectory(prefix="r7-cli-foreign-attempt-") as d:
+            work = pathlib.Path(d)
+            proc, outcome = _run_shipped_cli(work, manifest_attempt="a-different-run-attempt")
+            self.assertNotEqual(proc.returncode, 0, f"stdout={proc.stdout!r}")
+            self.assertFalse(outcome["m3_would_be_claimable"], outcome)
+            self.assertEqual(outcome["m3_blocked_by"], "SUITE_COMPLETENESS_NOT_DERIVED", outcome)
+            self.assertIn(
+                "MODULE_EXECUTION_ATTEMPT_ID_NOT_BOUND_TO_RUN_ATTEMPT",
+                [str(e) for e in outcome["evidence_errors"]],
+                outcome,
+            )
 
 
 class Minor1ReorderedPresentationEnumeration(unittest.TestCase):

@@ -431,29 +431,25 @@ class TestShippedEntryPointBindsManifest(unittest.TestCase):
         return exit_code, json.loads(captured.getvalue())
 
     def test_entry_point_consumes_the_persisted_run_manifest_by_default(self):
-        """NEGATIVE CONTROL (Task 20 re-shape) — the manifest-binding half is PRESERVED and still
-        asserted; the pre-remediation half expected claimability without module records.
+        """POSITIVE CONTROL (R-P25 re-shape) — the manifest-binding half is PRESERVED and asserted
+        positively, and the pre-remediation half (claimability without module records) is restored
+        now that Task 22 closes MAJOR-A1.
 
-        The original assertion was that the shipped entry point bound the persisted run manifest and
-        could therefore reach M3.  Completeness/success now DERIVE from the persisted per-module
-        execution records, and ``scripts/make-gate3-receipt.py`` does not yet pass
-        ``module_execution_path`` (Task 22 owns that production wiring).  The workspace above still
-        persists the real attempt-bound collection, and the manifest-binding evidence is still
-        checked positively: the receipt must NOT report a binding-axis failure (the original defect,
-        ``RUN_MANIFEST_FILE_ABSENT``) and must now refuse ONLY on the module-evidence axis.
+        This control was a Task-20 PLACEHOLDER: completeness/success DERIVE from the persisted
+        per-module execution records and ``scripts/make-gate3-receipt.py`` did not yet pass
+        ``module_execution_path`` (Task 22 owned that production wiring), so it asserted refusal on
+        the module-evidence axis.  Task 22 has landed that wiring, so the placeholder expectation is
+        the superseded under-specification and the control is restored to its POSITIVE form: the
+        shipped entry point binds the persisted run manifest AND derives completeness from the
+        persisted derivation source, reaching a positively claimable M3 receipt.  The manifest-binding
+        evidence is still checked positively — no binding-axis failure may be reported (the original
+        defect, ``RUN_MANIFEST_FILE_ABSENT``).  The fail-closed coverage this re-shape could have
+        masked is retained by the three refusal controls added below (absent manifest, absent
+        collection, absent/empty or foreign-attempt manifest).
         """
         with scratch_dir("fxfr07-entry-point") as d:
             work = self._production_workspace(d)
-            exit_code, outcome = self._run_entry_point(
-                work,
-                [
-                    "make-gate3-receipt.py",
-                    "--candidate-sha",
-                    SELECTED_CANDIDATE_SHA,
-                    "--passed",
-                    str(len(_EXECUTED_MODULES)),
-                ],
-            )
+            exit_code, outcome = self._run_entry_point(work, self._entry_point_argv())
             errors = [str(e) for e in (outcome.get("evidence_errors") or [])]
             # The manifest IS bound (the original defect stays closed) ...
             self.assertFalse(
@@ -461,18 +457,86 @@ class TestShippedEntryPointBindsManifest(unittest.TestCase):
                 f"the entry point reported a manifest-binding failure despite the persisted "
                 f"manifest being present: {errors}",
             )
-            # ... and the ONLY remaining refusal is the module-evidence derivation.
-            self.assertNotEqual(exit_code, 0, f"outcome={outcome!r}")
-            self.assertFalse(outcome["m3_would_be_claimable"], outcome)
-            self.assertEqual(outcome["m3_blocked_by"], "SUITE_COMPLETENESS_NOT_DERIVED")
-            self.assertIn(
-                "SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT", errors
-            )
+            # ... and the honest chain is now POSITIVELY claimable end-to-end.
+            self.assertEqual(exit_code, 0, f"outcome={outcome!r}")
+            self.assertTrue(outcome["m3_would_be_claimable"], outcome)
+            self.assertIsNone(outcome["m3_blocked_by"], outcome)
+            self.assertEqual(errors, [], outcome)
             self.assertTrue(
                 (work / "docs" / "gate3" / "evidence" / "module-execution-records.json").is_file(),
-                "the real DERIVATION source must be persisted even though the entry point does not "
-                "consume it yet (Task 22 wiring)",
+                "the real DERIVATION source must be persisted and consumed by the entry point",
             )
+
+    @staticmethod
+    def _entry_point_argv():
+        """The honest shipped-entry-point invocation (default evidence dir and manifest path)."""
+        return [
+            "make-gate3-receipt.py",
+            "--candidate-sha",
+            SELECTED_CANDIDATE_SHA,
+            "--passed",
+            str(len(_EXECUTED_MODULES)),
+        ]
+
+    def test_entry_point_refuses_when_the_module_execution_collection_is_absent(self):
+        """FAIL-CLOSED (R-P25): manifest and attempt are honest, the DERIVATION source is absent.
+        The entry point must refuse and name the SPECIFIC module-evidence token."""
+        with scratch_dir("fxfr07-entry-point-absent-collection") as d:
+            work = self._production_workspace(d)
+            absented = work / "docs" / "gate3" / "evidence" / "module-execution-records.json"
+            absented.unlink()
+            self.assertFalse(absented.exists(), "the derivation source must really be absent")
+            exit_code, outcome = self._run_entry_point(work, self._entry_point_argv())
+            errors = [str(e) for e in (outcome.get("evidence_errors") or [])]
+            self.assertNotEqual(exit_code, 0, f"outcome={outcome!r}")
+            self.assertFalse(outcome["m3_would_be_claimable"], outcome)
+            self.assertEqual(outcome["m3_blocked_by"], "SUITE_COMPLETENESS_NOT_DERIVED", outcome)
+            self.assertIn(
+                "SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT", errors, outcome
+            )
+
+    def test_entry_point_refuses_an_absent_or_empty_manifest_attempt(self):
+        """FAIL-CLOSED (R-P25 / Spec §19.3): an absent or empty ``attempt_id`` must refuse with the
+        specific named token — the entry point never invents a run attempt."""
+        for mutation in ("absent", "empty"):
+            with self.subTest(mutation=mutation):
+                with scratch_dir(f"fxfr07-entry-point-attempt-{mutation}") as d:
+                    work = self._production_workspace(d)
+                    target = work / "docs" / "gate3" / "run-manifest.json"
+                    document = json.loads(target.read_text())
+                    if mutation == "absent":
+                        document.pop("attempt_id", None)
+                    else:
+                        document["attempt_id"] = ""
+                    _write_json(target, document)
+                    exit_code, outcome = self._run_entry_point(work, self._entry_point_argv())
+                    self.assertNotEqual(exit_code, 0, f"outcome={outcome!r}")
+                    self.assertFalse(outcome["m3_would_be_claimable"], outcome)
+                    self.assertEqual(
+                        outcome["m3_blocked_by"], "RUN_MANIFEST_ATTEMPT_IDENTITY_ABSENT", outcome
+                    )
+                    self.assertIn(
+                        "RUN_MANIFEST_ATTEMPT_IDENTITY_ABSENT",
+                        [str(e) for e in (outcome.get("evidence_errors") or [])],
+                        outcome,
+                    )
+
+    def test_entry_point_refuses_a_foreign_attempt_manifest(self):
+        """FAIL-CLOSED (R-P25 / Spec §19.2): a manifest attempt that does not match the persisted
+        collection's attempt must refuse — the two components must name the SAME persisted run
+        identity."""
+        with scratch_dir("fxfr07-entry-point-foreign-attempt") as d:
+            work = self._production_workspace(d)
+            manifest_path = work / "docs" / "gate3" / "run-manifest.json"
+            document = json.loads(manifest_path.read_text())
+            document["attempt_id"] = "foreign-run-attempt"
+            _write_json(manifest_path, document)
+            exit_code, outcome = self._run_entry_point(work, self._entry_point_argv())
+            errors = [str(e) for e in (outcome.get("evidence_errors") or [])]
+            self.assertNotEqual(exit_code, 0, f"outcome={outcome!r}")
+            self.assertFalse(outcome["m3_would_be_claimable"], outcome)
+            self.assertEqual(outcome["m3_blocked_by"], "SUITE_COMPLETENESS_NOT_DERIVED", outcome)
+            self.assertIn("MODULE_EXECUTION_ATTEMPT_ID_NOT_BOUND_TO_RUN_ATTEMPT", errors, outcome)
 
     def test_entry_point_stays_fail_closed_without_a_persisted_manifest(self):
         """Lock: with no persisted manifest the shipped path must still block."""
