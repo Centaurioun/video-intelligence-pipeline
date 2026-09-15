@@ -46,6 +46,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from collections.abc import Mapping
 
 from gate3.container import parse_iso_bmff_timing
 from gate3.editorial import EditorialDecision
@@ -154,9 +155,18 @@ class Fr11PlanChain(unittest.TestCase):
         decisions = {"r": decision}
         if placements is None:
             placements = [placement()]
+        # Task 13 (Spec §16): the authority pin is the pair (refinement_id, evidence_digest).
+        # ``binding_ref`` is produced through ``gate3.refinement.refine`` and already carries
+        # ``evidence_digest``; a refinement that does not (or that fails the authoritative
+        # binding predicate) still fails closed inside ``EditPlanRevision.__post_init__``.
+        # No assertion in this module changed — only this construction did.
+        pinned_evidence_digests = {rid: (ref.get("evidence_digest")
+                                         if isinstance(ref, Mapping) else None)
+                                   for rid, ref in refinements.items()}
         return EditPlanRevision(plan_id, plan_revision, placements, refinements,
                                 decisions, list(source_revision_ids), supersedes, [],
-                                plan_scope, **extra)
+                                plan_scope, pinned_evidence_digests=pinned_evidence_digests,
+                                **extra)
 
     # ------------------------------------------------------------------ #
     # 1. Deep immutability: post-construction mutation cannot alter a     #
