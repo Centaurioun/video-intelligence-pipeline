@@ -58,8 +58,16 @@ from gate3.lease import (
     WALL_CLOCK_CEILING_SECONDS,
     Lease,
 )
-from gate3.runmanifest import build_run_manifest
+from gate3.runmanifest import build_module_execution_records, build_run_manifest
 from gate3.receipt import build_receipt, measurement_record
+
+#: The executed-module inventory the authoritative runner persists (`scripts/run-gate3-suite.sh:8`
+#: runs exactly `p.stem for p in tests/gate3/test_*.py`).  Task 20 / FR-07 derives completeness and
+#: success from the persisted per-module execution records, so an honest chain must carry them.
+_EXECUTED_MODULES = sorted(
+    p.stem
+    for p in (pathlib.Path(__file__).resolve().parents[2] / "tests" / "gate3").glob("test_*.py")
+)
 
 _DSH_INCONSISTENT = re.compile(r"RESOURCE.*(INCONSIST|CONTRADICT|CEILING)", re.IGNORECASE)
 _DSH_WALL = re.compile(r"WALL.*(EXCEED|CEIL|VIOLAT)", re.IGNORECASE)
@@ -276,16 +284,29 @@ def _honest_chain(scratch) -> dict:
     # which `run_manifest.json` (Appendix A.12) makes REQUIRED; the hand-written shorthand omitted
     # both, i.e. it encoded the defect BLOCKER-6/7 closed.
     (work / "run-manifest.json").write_text(json.dumps(build_run_manifest(
-        run_id="fr09-resource-recovery", attempt_id="a", idempotency_key="x",
+        run_id="fr09-resource-recovery", attempt_id="a",
+        idempotency_key="fr09-resource-recovery-suite",
         input_revision_refs=["x"], policy_decision_refs=[], profile_config_digests=[],
-        tool_runtime_observations={"modules_executed": 1, "tests_passed": 1},
+        tool_runtime_observations={"modules_executed": len(_EXECUTED_MODULES),
+                                   "tests_passed": len(_EXECUTED_MODULES)},
         output_artifact_digests=[], failures=[],
         resource_evidence_ref="lease-evidence.json"), indent=2, sort_keys=True))
+    # Task 20 / FR-07: persist the DERIVATION source (the per-module execution records) at the
+    # canonical relative path and pass it into the receipt.  Assertions are UNCHANGED; the honest
+    # control now exercises the new authority path instead of bypassing it.
+    (work / "module-execution-records.json").write_text(json.dumps(
+        build_module_execution_records(
+            run_id="fr09-resource-recovery", attempt_id="a",
+        idempotency_key="fr09-resource-recovery-suite",
+            candidate_revision="x",
+            records=[{"module": module, "phase": "B", "executed": True,
+                      "returncode": 0, "outcome": "PASS"} for module in _EXECUTED_MODULES],
+        ), indent=2, sort_keys=True))
     into_receipt = {
         "run_manifest_path": str(work / "run-manifest.json"),
         "candidate_sha": "x",
         "suite_command": "suite",
-        "passed": 1,
+        "passed": len(_EXECUTED_MODULES),
         "verifier_report_path": str(work / "verification-report.json"),
         "container_measurement_path": str(work / "measurement.json"),
         "resource_evidence_path": str(work / "lease-evidence.json"),
@@ -294,6 +315,7 @@ def _honest_chain(scratch) -> dict:
         "expected_verifier_attempt_id": "a",
         "control_container_path": control["path"],
         "fixture_container_path": fixture["path"],
+        "module_execution_path": str(work / "module-execution-records.json"),
     }
     return into_receipt, measurement, resource
 
