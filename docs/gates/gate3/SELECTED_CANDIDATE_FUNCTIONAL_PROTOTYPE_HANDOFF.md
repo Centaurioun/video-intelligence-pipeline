@@ -78,7 +78,7 @@ regression). R1 is a frozen-module bug; R2/R3 are defects in the new harness.
   `TimelinePlacement` to `endpoint_semantics == "half_open"` (any other value raises
   `ValueError("outside initial scope")`). A placement therefore owns `[lo, hi)`.
 * **Corroborating authority (independently found in review).** The authorized implementation plan
-  `docs/superpowers/plans/2026-09-13-gate3-editing-qc-implementation.md:6484-6486` itself specifies
+  `docs/superpowers/plans/2026-09-13-gate3-editing-qc-implementation.md:6484-6487` itself specifies
   `if lo <= output_tick < hi:` for `resolve_output_frame`; `placement.py:33-45` documents
   "[0,100)/[100,200) are adjacent"; `SELECTED_CANDIDATE_EXECUTION_CONTRACT.md:21` lists
   "T1 half-open interval/tail rule" among the frozen rules that are **not** reopened. R1 therefore
@@ -206,13 +206,23 @@ canonical contract blob remains `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`.
 | 4 | `gate3_static_checks.py --base d367652 --check placeholders,scope,blob,schemas,properties,inventory` | 0 | `OVERALL: PASS` (all six sub-checks `PASS`; canonical contract blob `c0b665d7…`; 5 integrated paths, none outside authorized scope) |
 | 5 | `python3 scripts/make-gate3-receipt.py --candidate-sha 1eddef9… --passed 97` | 0 | `m3_would_be_claimable: true`, `m3_blocked_by: null`, `evidence_errors: []` |
 
+**Reproducibility precondition (rows 2 and 5).** `scripts/run-gate3-suite.sh:61-62` records
+`candidate_revision = git rev-parse HEAD` in the run manifest, and `scripts/make-gate3-receipt.py`
+binds `--candidate-sha` against that persisted value (`manifest_identity_errors`). Rows 2 and 5 are
+therefore reproducible only with the worktree HEAD at `FINAL_FUNCTIONAL_CODE_SHA` `1eddef9…` (for
+example a detached `1eddef9` worktree). At the docs-only evidence head `dadbcfc`, the identical
+step-5 command returns `m3_would_be_claimable: false`,
+`m3_blocked_by: CANDIDATE_IDENTITY_UNBOUND`, `evidence_errors: ["CANDIDATE_SHA_NOT_RUN_MANIFEST_SHA"]`.
+The `true`/`null`/`[]` result reported in row 5 is unchanged; it is the result obtained at `1eddef9`.
+
 Skip-count note: the pre-existing conditional control
 `test_suite_budget.T.test_persisted_evidence_if_present` skips only while
 `docs/gate3/evidence/lease-evidence.json` is absent, i.e. before step 2 has run in a workspace. After
 step 2 it executes and asserts the persisted resource record is sound. The value above is therefore
 the post-runner, strictly stronger state.
 
-Authoritative durable evidence (local-only by frozen convention; digests recorded here):
+Authoritative durable evidence (local-only by frozen convention; the digests below are the
+handoff-run (`1eddef9`) snapshot `sha256` values of the untracked `docs/gate3/**` files):
 `docs/gate3/run-manifest.json` `4efcc576…`;
 `docs/gate3/evidence/receipt.json` `14331157…`;
 `docs/gate3/evidence/module-execution-records.json` `2a468e30…`;
@@ -221,6 +231,21 @@ Authoritative durable evidence (local-only by frozen convention; digests recorde
 `docs/gate3/evidence/container-measurement.json` `86dd06c5…`;
 `docs/gate3/evidence/discriminating-vfr-report.json` `5b644810…`;
 `docs/gate3/implementation-receipt.md` `221389e2…`.
+
+**Digest stability.** Of the eight, only `container-measurement.json` `86dd06c5…` is deterministic
+(`receipt.measurement_record` emits structural fields only) and was independently reproduced
+byte-for-byte. The other seven are run-scoped and overwritten in place by every suite/verifier/receipt
+execution: `run-manifest.json` (generated `attempt_id` plus `git rev-parse HEAD`),
+`module-execution-records.json` (attempt-bound record digests and stdout hashes),
+`lease-evidence.json` (observed wall clock/disk), `verification-report.json` (verifier attempt
+identity; also rewritten by `scripts/verify-gate3.py` and by the receipt CLI), `receipt.json` (bound
+attempt/attestation digests), `discriminating-vfr-report.json` (`verifier_attempt_id`) and
+`implementation-receipt.md` (renders the receipt outcome). `verification-report.json` `3716a3e3…` is
+the handoff-run digest the handoff-run receipt `14331157…` binds as `verifier_report_digest`; it is a
+**distinct** value from `container-measurement.json` `86dd06c5…`, which the same receipt binds
+separately as `container_measurement_digest`. Both remain correct values of the handoff run; neither
+is recoverable from the current working tree because these untracked files were overwritten after the
+handoff run.
 
 ## 7. Generated media
 
