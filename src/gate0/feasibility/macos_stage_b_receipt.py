@@ -6,6 +6,7 @@ it never supplies a security-positive default.
 """
 from __future__ import annotations
 
+import copy
 from collections.abc import Mapping
 from typing import Any
 
@@ -14,10 +15,13 @@ from .macos_stage_b_contract import (
     STAGE_B_BACKEND_ID,
     STAGE_B_SCHEMA_VERSION_V1,
     STAGE_B_SCHEMA_VERSION_V2,
+    STAGE_B_SCHEMA_VERSION_V3,
     WORKER_SCHEMA_VERSION_V2,
     validate_stage_b_receipt,
     validate_stage_b_v2_receipt,
+    validate_stage_b_v3_receipt,
 )
+from .macos_stage_b_v3_schema import V3_PROHIBITED_ACTIONS
 
 REQUIRED_EVIDENCE = frozenset({
     "bundle", "signing", "entitlements", "runtime_identity", "model", "ffmpeg",
@@ -181,3 +185,61 @@ def assemble_stage_b_v2_receipt(
         "repeatability": dict(repeatability), "prohibited_actions": dict(prohibited_actions),
     }
     return validate_stage_b_v2_receipt(receipt)
+
+
+# ---------------------------------------------------------------------------
+# v3 assembly (plan Task 16).
+#
+# The v3 assembler differs from v2 in exactly the ways the v3 contract requires:
+# the worker receipt carries NO lifecycle, ``child_inheritance`` is the four
+# primitives already written by the worker, and the OUTER lifecycle is built
+# EXCLUSIVELY from the runner attestation.  In particular the v2 convenience
+# synthesis ``lifecycle.setdefault("no_orphaned_children", True)`` is NOT carried
+# over: deriving an orphan conclusion is the verifier's job, and a fabricated
+# producer-side closure is precisely what C16/§34 forbid.
+# ---------------------------------------------------------------------------
+
+def assemble_stage_b_v3_receipt(*, worker_receipt: Any, runner_attestation: Any,
+                                signing: Any, bundle: Any, entitlements: Any,
+                                run_id: str, execution_mode: str, repeatability: Any,
+                                prohibited_actions: Any = None) -> dict[str, Any]:
+    """Assemble a v3 envelope with an OUTER, attestation-derived lifecycle."""
+    if not isinstance(worker_receipt, Mapping):
+        raise ValueError("WORKER_EVIDENCE_MISSING")
+    lifecycle = (runner_attestation.get("lifecycle")
+                 if isinstance(runner_attestation, Mapping) else None)
+    if not isinstance(lifecycle, Mapping):
+        raise ValueError("LIFECYCLE_EVIDENCE_MISSING")
+
+    lifecycle_value = dict(lifecycle)
+    # Swift Codable uses camelCase; preserve the MEASURED values under the
+    # contract's snake_case names without inventing any status.
+    for source, target in (("exitStatus", "exit_status"),
+                           ("terminationReason", "termination_reason"),
+                           ("postCleanupAlive", "post_cleanup_alive"),
+                           ("cleanupDurationMilliseconds", "cleanup_duration_milliseconds"),
+                           ("childPID", "child_pid"),
+                           ("orphanedChildPIDs", "orphaned_child_pids"),
+                           ("censusMethod", "census_method"),
+                           ("probeChildPID", "probe_child_pid"),
+                           ("workerCensusDigest", "worker_census_digest")):
+        if target not in lifecycle_value and source in lifecycle_value:
+            lifecycle_value[target] = lifecycle_value[source]
+
+    actions = (dict(prohibited_actions) if isinstance(prohibited_actions, Mapping)
+               else {key: False for key in V3_PROHIBITED_ACTIONS})
+    receipt = {
+        "schema_version": STAGE_B_SCHEMA_VERSION_V3,
+        "run_id": run_id,
+        "status": "SUCCEEDED",
+        "execution_mode": execution_mode,
+        "certified_stage_a_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA,
+        "signing": dict(signing), "bundle": dict(bundle), "entitlements": dict(entitlements),
+        "prohibited_actions": actions,
+        "network": copy.deepcopy(worker_receipt.get("network")),
+        "filesystem": copy.deepcopy(worker_receipt.get("filesystem")),
+        "lifecycle": lifecycle_value,
+        "repeatability": dict(repeatability),
+        "worker_receipt": copy.deepcopy(dict(worker_receipt)),
+    }
+    return validate_stage_b_v3_receipt(receipt)

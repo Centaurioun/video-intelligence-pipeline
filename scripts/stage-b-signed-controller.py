@@ -633,5 +633,56 @@ def main(argv: list[str] | None = None) -> int:
         return 20
 
 
+RUN_EVIDENCE_SCHEMA = "stage-b-run-evidence.v1"
+
+
+def write_run_evidence(directory: Path, *, run_id: str, run_config: Mapping[str, Any],
+                       app_digest: str, entitlement_digest: str,
+                       source_identity_digest: str, target_safety_artifact: Path) -> dict[str, Any]:
+    """Persist the v3 run-evidence package for one prospective run.
+
+    The package binds the run configuration, the signed app, the entitlement
+    inventory and the execution-source identity to the target-safety artifact.
+    Real App-Sandbox lifecycle/census feasibility is ``NOT_OBSERVED`` pre-live and
+    is stamped as such: no pre-live package may claim a runtime observation, and
+    the package explicitly records that the live probe was NOT executed.
+    """
+    from gate0.canonical_json import canonical_bytes
+    from gate0.feasibility.macos_stage_b_contract import (
+        CERTIFIED_STAGE_A_CANDIDATE_SHA,
+        STAGE_B_SCHEMA_VERSION_V3,
+        WORKER_SCHEMA_VERSION_V3,
+    )
+
+    directory = Path(directory)
+    run_dir = directory / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    config_bytes = canonical_bytes(dict(run_config))
+    artifact_path = Path(target_safety_artifact)
+    package = {
+        "schema_version": RUN_EVIDENCE_SCHEMA,
+        "run_id": run_id,
+        "execution_mode": run_config.get("execution_mode"),
+        "target_literal": run_config.get("target_literal"),
+        "receipt_schema_version": STAGE_B_SCHEMA_VERSION_V3,
+        "worker_schema_version": WORKER_SCHEMA_VERSION_V3,
+        "ruleset_version": run_config.get("ruleset_version", 1),
+        "entitlement_inventory_digest": entitlement_digest,
+        "run_config_digest": "sha256:" + hashlib.sha256(config_bytes).hexdigest(),
+        "app_digest": app_digest,
+        "execution_source_identity_digest": source_identity_digest,
+        "historical_stage_a_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA,
+        "target_safety_artifact": str(artifact_path),
+        "target_safety_artifact_digest": (
+            hashlib.sha256(artifact_path.read_bytes()).hexdigest()
+            if artifact_path.is_file() else "NOT_OBSERVED"),
+        "lifecycle_runtime_feasibility": "NOT_OBSERVED",
+        "live_v3_probe_executed": False,
+    }
+    (run_dir / "run-evidence.json").write_text(
+        json.dumps(package, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return package
+
+
 if __name__ == "__main__":
     raise SystemExit(main())

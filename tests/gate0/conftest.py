@@ -37,6 +37,7 @@ import hashlib
 import json
 import socket
 import subprocess
+import sys
 
 import pytest
 
@@ -291,6 +292,40 @@ def full_v3_evidence(target_safety_artifact, os_records, raw_denial, authorizati
             "raw": raw_denial, "authorization": authorization, "attestation": attestation,
             "verifier_identity": verifier_identity, "source_tree": source_tree,
             "ruleset": env_rules, "now": "2026-09-13T22:30:00+00:00"}
+
+
+# ---------------------------------------------------------------------------
+# Task 16: v3 assembler inputs and the prospective run configuration.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def v3_worker_receipt(make_v3_receipt):
+    return make_v3_receipt()["worker_receipt"]
+
+
+@pytest.fixture
+def runner_attestation(attestation):
+    """The runner attestation carrying the OUTER lifecycle observation."""
+    value = copy.deepcopy(attestation)
+    value["lifecycle"] = {"exit_status": 0, "termination_reason": "completed",
+                          "post_cleanup_alive": False, "child_pid": 100,
+                          "orphaned_child_pids": [], "census_method": CENSUS_METHOD,
+                          "attestation_ref": "r1"}
+    return value
+
+
+@pytest.fixture
+def v3_run_config(tmp_path):
+    root = tmp_path / "v3run"
+    return {"run_id": "r1", "execution_mode": "STAGE_B_NETWORK_EVIDENCE_ONLY",
+            "asserted_stage": "RESOLVER_SUPPORT",
+            "repo_root": str(root / "repo"), "python_executable": sys.executable,
+            "output_root": str(root / "out"), "deny_root": str(root / "deny"),
+            "worker_receipt": str(root / "out" / "worker.json"),
+            "runner_attestation": str(root / "out" / "runner.json"),
+            "loopback_port": 1, "proxy_port": 2,
+            "target_literal": "stage-b-synthetic-resolver-probe.invalid",
+            "execution_source_identity_digest": "sha256:" + "s" * 64}
 
 _RAW_RECORD_FIELD_NAMES: tuple[str, ...] = tuple(
     field.name for field in dataclass_fields(RawOsRecord)

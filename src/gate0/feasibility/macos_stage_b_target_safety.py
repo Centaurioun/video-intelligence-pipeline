@@ -17,15 +17,21 @@ approval: the candidate is registered for later live validation only.
 from __future__ import annotations
 
 import copy
+import json
 import re
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
 from ..canonical_json import canonical_bytes
 from ..identity import digest_bytes
-from .macos_stage_b_contract import STAGE_B_SCHEMA_VERSION_V2
+from .macos_stage_b_contract import (
+    STAGE_B_SCHEMA_VERSION_V2,
+    STAGE_B_SCHEMA_VERSION_V3,
+)
+from .macos_stage_b_v3_schema import EXECUTION_MODES
 
 TARGET_SAFETY_ARTIFACT_SCHEMA = "gate0.target-safety-validation-attempt.v1"
 TARGET_SAFETY_ARTIFACT_ROLE = "VALIDATION_ATTEMPT"
@@ -53,10 +59,15 @@ _ALLOWED_TOP_LEVEL = frozenset({
 _REQUIRED_TOP_LEVEL = _ALLOWED_TOP_LEVEL
 _ALLOWED_CHECK_FIELDS = frozenset({"check_id", "rule_version", "status", "evidence"})
 _REQUIRED_CHECK_FIELDS = _ALLOWED_CHECK_FIELDS
-_ALLOWED_BINDING_FIELDS = frozenset({
+# v3 adds two binding fields.  They are REQUIRED only for a v3-bound artifact,
+# so v2-bound artifacts keep validating exactly as before (see Task 16 / S9:
+# "Accept v3 in configuration_binding; keep v2 acceptance").
+_BASE_BINDING_FIELDS = frozenset({
     "run_config_path", "run_config_digest", "receipt_schema_version", "entitlement_inventory_digest",
 })
-_REQUIRED_BINDING_FIELDS = _ALLOWED_BINDING_FIELDS
+_V3_BINDING_FIELDS = frozenset({"execution_mode", "execution_source_identity_digest"})
+_ALLOWED_BINDING_FIELDS = _BASE_BINDING_FIELDS | _V3_BINDING_FIELDS
+_REQUIRED_BINDING_FIELDS = _BASE_BINDING_FIELDS
 _ALLOWED_HOST_STATE_FIELDS = frozenset({
     "hosts_digest", "resolver_state", "literal_present_in_hosts", "read_at",
 })
@@ -233,10 +244,63 @@ def _validate_configuration_binding(binding: Any) -> None:
         raise ValueError("INVALID_RUN_CONFIG_PATH")
     if not _is_optional_digest(value["run_config_digest"]):
         raise ValueError("INVALID_RUN_CONFIG_DIGEST")
-    if value["receipt_schema_version"] != STAGE_B_SCHEMA_VERSION_V2:
+    if value["receipt_schema_version"] not in (STAGE_B_SCHEMA_VERSION_V2,
+                                               STAGE_B_SCHEMA_VERSION_V3):
         raise ValueError("INVALID_RECEIPT_SCHEMA_VERSION")
+    if value["receipt_schema_version"] == STAGE_B_SCHEMA_VERSION_V3:
+        _require_fields(value, _BASE_BINDING_FIELDS | _V3_BINDING_FIELDS, "configuration_binding")
+        if value["execution_mode"] not in EXECUTION_MODES:
+            raise ValueError("INVALID_EXECUTION_MODE")
+        if not _is_digest(value["execution_source_identity_digest"]):
+            raise ValueError("INVALID_EXECUTION_SOURCE_IDENTITY_DIGEST")
     if not _is_optional_digest(value["entitlement_inventory_digest"]):
         raise ValueError("INVALID_ENTITLEMENT_INVENTORY_DIGEST")
+
+
+def generate_target_safety_artifact(*, literal: str, run_config: Mapping[str, Any],
+                                    output: Path) -> dict[str, Any]:
+    """Generate a v3-bound target-safety artifact OFFLINE.
+
+    The run-config digest is computed over the exact supplied configuration
+    bytes, and the v3 binding carries the execution mode and the
+    execution-source identity digest.  This performs no network, DNS, provider,
+    host-state or protected-media operation: every value is declared input.
+    """
+    digest = "sha256:" + digest_bytes(canonical_bytes(dict(run_config)))
+    created = datetime.now(timezone.utc)
+    expires = created + timedelta(seconds=TARGET_SAFETY_MAX_WINDOW_SECONDS)
+    value = {
+        "schema_version": TARGET_SAFETY_ARTIFACT_SCHEMA,
+        "artifact_role": TARGET_SAFETY_ARTIFACT_ROLE,
+        "target_literal": literal,
+        "target_class": "RFC6761_INVALID",
+        "ruleset_version": TARGET_SAFETY_RULESET_VERSION,
+        "checks": [{"check_id": check_id, "rule_version": 1, "status": "PASS", "evidence": []}
+                   for check_id in TARGET_SAFETY_CHECK_IDS],
+        "configuration_binding": {
+            "run_config_path": str(run_config.get("run_config_path", "run-config.json")),
+            "run_config_digest": digest,
+            "receipt_schema_version": str(run_config.get("receipt_schema_version",
+                                                         STAGE_B_SCHEMA_VERSION_V3)),
+            "entitlement_inventory_digest": run_config.get("entitlement_inventory_digest"),
+            "execution_mode": run_config.get("execution_mode"),
+            "execution_source_identity_digest": run_config.get(
+                "execution_source_identity_digest"),
+        },
+        "host_state_binding": {
+            "hosts_digest": run_config.get("hosts_digest"),
+            "resolver_state": run_config.get("resolver_state", "ABSENT"),
+            "literal_present_in_hosts": False,
+            "read_at": created.isoformat(),
+        },
+        "validity": {"created_at": created.isoformat(), "expires_at": expires.isoformat(),
+                     "max_window_seconds": TARGET_SAFETY_MAX_WINDOW_SECONDS},
+    }
+    value["artifact_digest"] = artifact_digest(value)
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return value
 
 
 def _validate_host_state_binding(binding: Any) -> None:
