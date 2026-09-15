@@ -138,7 +138,7 @@ governs**.
 | **OD-3** authority amendment | Approve bounded protocol under design §10 | **APPROVED** under bounds A–E | **CLOSED** (§4, §6) |
 | **OD-4** identity strategy | Separate `evidence_digest`, do not move `refinement_id` | **APPROVED** as stated | **CLOSED** (§15, §16) |
 | **OD-5** per-module run evidence | Not currently required by frozen text; owner to decide | **OWNER CHOICE: authorize a bounded per-module execution evidence surface** — no residual | **CLOSED** (§17, §18) |
-| **OD-6** B55 principal authority | Accept as documented boundary; record M4 prerequisite | **Refined:** structural export-plan validity must be distinguished from real production/export authority; bare principal strings are **not** evidence-backed; actual export authority must **fail closed or remain unavailable**; frozen positive tests requiring a bare struct literal to become production-authorized are **re-shaped under owner authority**; real-human principal attestation is a later capability | **CLOSED** (§20) |
+| **OD-6** B55 principal authority | Accept as documented boundary; record M4 prerequisite | **Refined + naming FINAL:** `export_eligible` is the **authority-bearing** actual production/export authority; `export_plan_structurally_valid` is the **separate** structural property; `export_plan_structurally_valid ≠ export_eligible` and the former may be `true` while the latter is `false`. Bare principal strings are **not** evidence-backed; actual export authority **fails closed / is unreachable**; frozen positive tests requiring a bare struct literal to become production-authorized are **re-shaped under owner authority**; real-human principal attestation is a later capability | **CLOSED** (§20.3) |
 | **OD-7** tail extent | `last_frame_extent` non-binding; leave as-is | **APPROVED** as stated; no FR-03 reopening | **CLOSED** (§21) |
 
 ---
@@ -181,7 +181,9 @@ future implementer must recover it from chat history.
 * **R-11 QC / FR-14.** As §13.
 * **R-12 FR-07 run evidence.** As §17/§18.
 * **R-13 FR-07 CLI / attempt identity.** As §19.
-* **R-14 B55 / real authority.** As §20.
+* **R-14 B55 / real authority (naming FINAL).** As §20.3: `export_eligible` is the authority-bearing
+  actual production/export authority; `export_plan_structurally_valid` is the separate structural
+  property; the former may be `false` while the latter is `true`.
 * **R-15 Tail extent.** As §21.
 * **R-16 Candidate-A.** Retained. **Reconsideration trigger:** if the design or later implementation
   proves the protocol cannot be expressed without changing canonical contracts, T1–T11, the evidence
@@ -223,7 +225,7 @@ The protocol introduces a strict separation that must be mechanically enforced (
 | --- | --- | --- |
 | **Shape** | The record declares a well-typed, internally consistent structure. | Schema validation, producer/schema-agreement checks, diagnostics. **Never** binding, Match, QC-PASS, or receipt authority. |
 | **Admissibility** | Origin resolution + subject binding + attribution + replay + evidence identity all succeed for the consuming context. | The specific consumer that requested it, for the specific subject, in the specific domain. |
-| **Structural export-plan validity** | A plan's chain is internally valid and syntactically export-shaped. | Structure/diagnostic consumers only. **Distinct from** production authority (§20). |
+| **Structural export-plan validity** (`export_plan_structurally_valid`) | A plan's chain is internally valid and syntactically export-shaped. | Structure/diagnostic consumers only. **Distinct from** — and never a substitute for — `export_eligible` (§20.3). |
 
 ### 5.2 Absolute rules
 
@@ -1007,30 +1009,54 @@ here; it was previously judged fail-closed. It is recorded as an observation and
    are **RE-SHAPED under owner authority — not deleted and not weakened**.
 6. **Do not build** a real-human principal registry or attestation subsystem in this amendment.
 
-### 20.3 O — Preserving structural export-plan testing while real authority stays unreachable
+### 20.3 Final naming ruling — two separately named properties
 
-The design separates **two distinct properties** and does not rename one into the other:
+**Owner ruling (final).** The two concepts must remain separate, and their identifiers are now fixed.
+This closes the naming question previously left open.
 
-| Property | Meaning | Behaviour at this maturity |
+| Identifier | Concept | Semantics |
 | --- | --- | --- |
-| **Structural export-plan validity** | The plan chain is internally valid, immutable, versioned, supersession-correct, placement-consistent, and carries the correct *shape* for export. | **Testable and preserved.** Synthetic structural tests continue to exercise the whole plan/placement/projection chain. |
-| **Real production / export authority** | An evidence-backed real human principal authorized this specific export. | **Unreachable. Fails closed.** No evidence-backed principal surface exists. |
+| **`export_eligible`** | **Actual production / export authority** | `export_eligible == true` means the plan is **actually authorized** for the real production/export authority surface. |
+| **`export_plan_structurally_valid`** | **Structural export-plan validity** | Answers **only** whether the plan has a structurally valid shape for an export-plan workflow under the synthetic/current Gate-3 contract. |
 
-**Required interface shape.** The design requires the two to be **separately named and separately
-observable** — for example a structural-validity projection that synthetic tests assert, and a
-production-authority projection that is `False`/unavailable at this maturity. The **name** is an
-implementation-planning decision (an obvious candidate is to keep `export_eligible` for *structural*
-validity and introduce a distinctly named production-authority projection, but the design does not
-prescribe the identifier); what the design **does** prescribe is that:
+**`export_plan_structurally_valid` ≠ `export_eligible`.** They are different properties, separately
+named and separately observable, and the design requires explicitly that
+**`export_plan_structurally_valid == true` may hold while `export_eligible == false` holds.**
 
-* the two properties are never represented by one identifier;
-* a synthetic or `REAL`-scoped structural record can **never** satisfy the production-authority
-  property;
-* structural tests never assert production authority.
+`export_plan_structurally_valid` does **NOT** imply:
 
-**Re-shaped controls.** The two frozen positive tests above are re-shaped to assert **structural
-export-plan validity**, and gain **negative** regressions asserting that a bare struct-literal
-principal does **not** yield production/export authority.
+* real-human editorial authority;
+* production authorization;
+* actual export permission;
+* maturity promotion.
+
+`export_eligible` retains the **authority-bearing** meaning and must **not** be reused for structural
+validity. No sentence in this specification permits `export_eligible` to mean structural validity.
+
+**Behaviour at the current Gate-3 maturity.**
+
+* Real human editorial authority is `NOT_OBSERVED` and no evidence-backed principal-attestation
+  capability exists.
+* Therefore ordinary synthetic, fixture, structural or merely `REAL`-scoped records **MUST NOT** make
+  `export_eligible == true`.
+* Actual production/export authority remains **fail-closed / unreachable** absent a separately
+  authorized evidence-backed principal authority capability (§20.4).
+* At the same time, a structurally valid plan may—and for positive controls, should—produce
+  `export_plan_structurally_valid == true` while `export_eligible` remains `false`.
+
+**Synthetic structural tests may therefore assert both, together:**
+
+```
+plan.export_plan_structurally_valid is True
+plan.export_eligible is False
+```
+
+**Re-shaped controls.** The two frozen positive tests named in §20.1 are re-shaped to assert
+`export_plan_structurally_valid == true` **together with** `export_eligible == false`, and gain
+**negative** regressions asserting that a bare struct-literal principal yields
+`export_eligible == false`. The superseded behaviour — a frozen fixture equating structural validity
+with actual production authority — is **not** preserved; it becomes a negative control. Tests below
+governing authority are re-shaped, **not deleted and not weakened**.
 
 ### 20.4 M4 / production prerequisite (recorded, not built)
 
@@ -1088,8 +1114,8 @@ principal does **not** yield production/export authority.
 | `src/gate3/qc.py` | Enumerate and per-item admit; keep `status` a derived projection | Low structural / Medium behavioural |
 | `src/gate3/receipt.py` | Derive module completeness/success from records; cross-check aggregates; one run identity | Medium |
 | `src/gate3/runmanifest.py` | Persist and inventory the module-execution collection; derive aggregates | Medium |
-| `src/gate3/plan.py` | Evidence-accurate pinning; plan revision digest covers `evidence_digest`; structural vs production authority separation | Medium |
-| `src/gate3/editorial.py` | Structural vs real authority separation; bare principal string is not real authority | Medium |
+| `src/gate3/plan.py` | Evidence-accurate pinning; plan revision digest covers `evidence_digest`; `export_plan_structurally_valid` introduced as the structural property while `export_eligible` retains authority-bearing meaning | Medium |
+| `src/gate3/editorial.py` | Structural vs real authority separation; a bare principal string never confers `export_eligible` | Medium |
 | `scripts/run-gate3-suite.sh` | Persist the per-module collection; derive aggregates from it | **Root-reserved integration path** |
 | `scripts/make-gate3-receipt.py` | Read `manifest.attempt_id`; stop hardcoding | Low |
 | `src/gate3/container.py` | **Unchanged** (origin replay is consumed, not modified) | — |
@@ -1144,7 +1170,7 @@ authoritative producer shape **preserving every assertion**.
 | **`MATCHED` positive control** | Re-shape per R-9: two subjects with resolvable origins **plus** a `match_relation` artifact. The old relabel-only construction is **retained as a negative control**. |
 | **Provenance-free negative controls** | Adopt the historical record form as the negative control. Fail-closed expectation must be explicit. |
 | **`expectedFailure`-marked tests (Gen-2 MINOR-1 / MINOR-3)** | **Out of scope.** They stay as-is; their removal conditions are unchanged (an XPASS forces removal). |
-| **Export-authority positive controls** | Re-shape to assert **structural export-plan validity**; add negative regressions that real/production/export authority is unreachable at this maturity (§20.3). |
+| **Export-authority positive controls** | Re-shape to assert `export_plan_structurally_valid is True` **together with** `export_eligible is False`; add negative regressions that a bare struct-literal principal yields `export_eligible is False` and that real/production/export authority is unreachable at this maturity (§20.3). |
 | **Forbidden** | Deleting a frozen control; inverting an assertion to match defective behaviour; weakening a control to make it pass; adding `skip` where a refusal is required; adding `expectedFailure` to a genuine defect. |
 
 ---
@@ -1186,8 +1212,8 @@ These must stay green under the new architecture.
 15. Honest evidence chain where `refinement_id` + `evidence_digest` are consistent → plan pins.
 16. Authentic run → per-module collection → derived aggregates → manifest inventory → **claimable
     receipt through the shipped CLI** (`make-gate3-receipt.py`), reading `manifest.attempt_id`.
-17. Genuine `EditorialDecision` **structure** with a synthetic principal → structural export-plan
-    validity is testable; production authority remains unavailable.
+17. Genuine `EditorialDecision` **structure** with a synthetic principal → `export_plan_structurally_valid
+    is True` **and** `export_eligible is False` in the same assertion block.
 
 ---
 
@@ -1268,10 +1294,11 @@ Each becomes a permanent regression. Each must fail closed with the reason given
 
 | # | Attack | Expected |
 | --- | --- | --- |
-| N45 | Bare struct-literal `EditorialDecision(principal_kind="human", principal_ref="real-editor-01", fixture_scope=None)` | **not** production/export authority |
-| N46 | `principal_ref` with a non-fixture string prefix but no evidence | **not** production/export authority |
-| N47 | `REAL`-scoped structural plan with no evidence-backed principal | structural validity only; production authority unavailable |
-| N48 | Attempt to make a synthetic principal satisfy production authority | refused |
+| N45 | Bare struct-literal `EditorialDecision(principal_kind="human", principal_ref="real-editor-01", fixture_scope=None)` | `export_eligible is False` (regardless of `export_plan_structurally_valid`) |
+| N46 | `principal_ref` with a non-fixture string prefix but no evidence | `export_eligible is False` |
+| N47 | `REAL`-scoped structural plan with no evidence-backed principal | `export_plan_structurally_valid is True` **and** `export_eligible is False` |
+| N48 | Attempt to make a synthetic principal satisfy production authority | `export_eligible is False`; refused |
+| N48b | Any code path that equates `export_eligible` with `export_plan_structurally_valid` | static/structural check fails (the two identifiers must not be aliases) |
 
 **Process**
 
@@ -1380,8 +1407,9 @@ Preserved, not erased. Each with why rejected now and what would make us reconsi
 7. **A stored `authoritative` flag.** Rejected by bound B: it recreates the defect in a new field
    (self-asserted authority) and cannot be recomputed.
 8. **Hard-coding `export_eligible = False`.** Rejected: R-15.b.6 forbids it; the honest path must
-   remain demonstrable and falsifiable. The design instead separates structural validity from
-   production authority.
+   remain demonstrable and falsifiable. The design instead introduces the separately named structural
+   property `export_plan_structurally_valid`, so `export_eligible` can remain honestly `true` the day
+   an evidence-backed principal capability exists (§20.3).
 9. **Per-module records as 73 separately persisted files plus an index.** Rejected: more atomic
    writes, a partial-write failure mode, 73 more inventory entries per run, no additional authority
    over one attempt-bound collection whose entries are individually digested.
@@ -1428,8 +1456,9 @@ Preserved, not erased. Each with why rejected now and what would make us reconsi
    guarantee; that limitation is disclosed (§12.2), not closed.
 6. It does **not** claim to close the same-trust-domain run-evidence problem; the honest limitation is
    stated (§17.4).
-7. It does **not** claim real-human / production export authority is reachable; it is
-   `NOT_OBSERVED` at this maturity (§20).
+7. It does **not** claim real-human / production export authority is reachable; `export_eligible`
+   remains `false` at this maturity, real human editorial authority is `NOT_OBSERVED`, and
+   `export_plan_structurally_valid` is **not** a substitute for `export_eligible` (§20.3).
 8. It does **not** claim that `last_frame_extent` carries authority; it is non-binding (§21).
 9. It does **not** reinterpret `refinement_id` semantics, and no existing `refinement_id` value
    changes.
@@ -1458,7 +1487,7 @@ Preserved, not erased. Each with why rejected now and what would make us reconsi
 | L | How are authority APIs prevented from falling back to structural checks? | §5.4 (AST static check; explicit consumer context; typed origins; refusal default) |
 | M | How do per-module records bind to one run attempt and derive aggregates? | §17.2, §17.3 |
 | N | How does the shipped CLI obtain the runner's persisted attempt identity? | §19.3 (read `manifest.attempt_id`; never a literal or a generated value) |
-| O | How is structural export-plan testing preserved while real authority is unreachable? | §20.3 (two separately named properties; synthetic tests assert structural validity; production authority unavailable; controls re-shaped with negative regressions) |
+| O | How is structural export-plan testing preserved while real authority is unreachable? | §20.3 (`export_plan_structurally_valid` is the structural property; `export_eligible` is the authority property; the former may be `true` while the latter is `false`; controls re-shaped with negative regressions) |
 
 ## Appendix B — Obligation-to-Failure Traceability
 
