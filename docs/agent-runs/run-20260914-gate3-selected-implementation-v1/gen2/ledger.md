@@ -166,3 +166,32 @@ root-reserved compatibility edit replacing that subTest with an emitted-list ali
 | G-E | BLOCKER-9 relations | `gen2/G-E` @ `143c48b`/`f69c484` | **ACCEPTED-PENDING-INTEGRATION** — RED module byte-identical to baseline; predicate recomputes FR-04 status via `validate_hop` and requires domain connectivity, fully fail-closed; full suite 507 OK (skipped=1); 0 pre-existing breakage |
 
 Sections 7+ are appended as the frontier advances.
+
+## 8. Terminal settlement
+
+**Root Epoch 1 terminal state: `STATIC_RE_CERTIFICATION_BLOCKED_AFTER_GEN2`.**
+
+`GEN2_CANDIDATE_SHA = a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932`.
+Certifier B returned `CERT_B_VERDICT: BLOCKERS` (62 attacks: 11 EXPLOIT, 51 REJECTED).
+The root independently reproduced three load-bearing defects at that exact SHA; the full
+adjudication is `docs/gates/gate3/SELECTED_CANDIDATE_STATIC_RECERTIFICATION_2_OUTCOME.md`.
+
+**No generation 3 was begun. No blocker was patched. Authority was not reinterpreted.**
+
+Certifier A (`44e8daf6`, authority/spec) and Certifier C (`940dea4e`,
+integration/completeness) were still running when the three blockers were root-confirmed.
+Their verdicts are additive and cannot cure a substantiated load-bearing blocker; their
+memos land under `.../gen2-certification-2/lane-A/**` and `lane-C/**` and a continuation
+should integrate them with:
+
+```
+cd <selected-worktree>
+git checkout gen2cert/A-authority-spec -- docs/agent-runs/run-20260914-gate3-selected-implementation-v1/gen2-certification-2/lane-A
+git checkout gen2cert/C-integration-completeness -- docs/agent-runs/run-20260914-gate3-selected-implementation-v1/gen2-certification-2/lane-C
+```
+
+Sealed lanes preserved (docs-only tips vs the certified SHA): `gen2cert/A-authority-spec`,
+`gen2cert/B-adversarial-falsegreen` (`1068c8903ecc46b58af80d682685ec2a5e749072`),
+`gen2cert/C-integration-completeness`. Gen-2 writer lanes preserved under
+`gen2/R1..R8` (RED) and `gen2/G-A..G-E` (GREEN), worktrees under
+`/Users/yusuf/Repos/video-intelligence-pipeline-lanes/gate3-gen2-v1/`.
