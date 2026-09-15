@@ -14,13 +14,14 @@
     "named_inputs": {"type":"array","items":{"type":"string"}},
     "named_input_digest": {"type":"string"},
     "method": {"type":"string"}, "configuration_digest": {"type":"string"},
-    "observations": {"type":"array","items":{"type":"object"}},
+    "observations": {"type":"array","items":{"type":"object","properties":{"observed_evidence_ref":{"type":"string"}}}},
     "observed_result": {},
     "agreement": {"enum":["AGREE","DISAGREE","PARTIAL"]},
     "independent_of_producer": {"type":"boolean"},
     "residual": {"type":["integer","null"]},
     "tool_and_runtime_identity": {"type":"object"},
     "expected_total_tests": {"type":["integer","null"]},
-    "NOT_OBSERVED": {"type":"array","items":{"type":"string"}}
+    "NOT_OBSERVED": {"type":"array","items":{"type":"string"}},
+    "evidence_digest": {"type":"string"}
   }
 }
