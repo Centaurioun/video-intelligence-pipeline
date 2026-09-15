@@ -245,7 +245,10 @@ def is_structurally_eligible(record:dict)->bool:
     if domain=="source_frame":
         if not record.get("method",{}).get("retained_enumeration"):return False
         if not isinstance(record.get("frame_ordinal_basis"),Mapping):return False
-        if not _dts_evidence_ok(record):return False
+    # Owner ruling R-6 (Spec §14): the reorder-evidence self-consistency requirement applies in
+    # BOTH binding domains.  `_dts_evidence_ok` re-derives the requirement from the entry's own
+    # declared facts and refuses absent/ill-typed facts, so it is domain-independent.
+    if not _dts_evidence_ok(record):return False
     return True
 
 def _named_byte_source(entry):
@@ -326,9 +329,12 @@ def _byte_authority_covers(record,entry)->bool:
         if entry.get("dts_evidence_required") is False:return False
         if entry.get("has_b_frames")!=has_b_frames:return False
         if entry.get("pts_equals_dts")!=pts_equals_dts:return False
-        if record.get("time_domain")=="source_frame":
-            if not declared_dts:return False
-            if tuple(declared_dts)!=tuple(facts.get("dts_ticks") or ()):return False
+        # Owner ruling R-6 (Spec §14): T8 is a property of the MEASURED SELECTED STREAM, so the
+        # required DTS/reorder evidence must be PRESENT in BOTH binding coordinate domains.
+        # This does NOT import source_frame's retained-enumeration requirement into source_pts:
+        # only the reorder evidence presence is unified, not the enumeration rule.
+        if not declared_dts:return False
+        if tuple(declared_dts)!=tuple(facts.get("dts_ticks") or ()):return False
     if record.get("end_is_stream_tail"):
         # `temporal.tail_end` derives the tail end from the measured duration; a tail record may
         # only bind when the named bytes still recompute that end.
