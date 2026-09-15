@@ -10,9 +10,20 @@ stream is explicit; unsupported ``ctts``/``elst``/ambiguous-track shapes fail cl
 the T8 DTS/reorder predicate is enforced on presentation-ordinal claims.
 FR-03: a derived tail carries its ``extent_state``, derivation and measurement reference,
 and cannot bind without admissible measured end-boundary evidence.
+
+Binding authority is split (owner ruling on FX-2, ledger sec.16):
+
+* ``is_structurally_eligible`` is a **shape-only** predicate.  A record that satisfies it
+  has declared a self-consistent C2 evidence shape; that is **not** Gate-3 binding
+  authority and no consumer may grant binding from it.
+* ``is_binding_eligible`` is the **authoritative** predicate.  It additionally requires the
+  FR-01 evidence: the C2 entry must name the source bytes (a container path) or a persisted
+  byte-bound measurement artifact, and the declaration is re-measured and matched against
+  the named bytes.  A hand-written record whose digest, stream or enumeration the named
+  bytes contradict is refused.
 """
 from __future__ import annotations
-import hashlib
+import hashlib,json,pathlib
 from collections.abc import Mapping
 from gate3.container import verified_measurement_artifact
 from gate3.ordinal import FrameOrdinalBasis, dts_evidence_required
@@ -29,13 +40,16 @@ T8_CHECK="T8_dts_reorder_evidence"
 TAIL_REFERENCE_CHECK="C2_tail_measurement_reference"
 BYTE_BINDING_DERIVATIONS=("named_bytes_remeasured","persisted_measurement_artifact")
 TAIL_EXTENT_STATES=("DERIVED_NOT_OBSERVED",)
+# Inside the C2 entry: the byte source that entry's declaration must be re-measured against.
+BYTE_AUTHORITY_FIELD="byte_authority"
 
 def _container_facts_binding(facts):
     return {"nb_frames":facts.get("nb_frames"),"duration_ts":facts.get("duration_ts"),
             "duration_consistency":facts.get("duration_consistency")}
 
 def _resolve_byte_authority(*,table,source_content_digest,stream_index,container_path,
-                            measurement_artifact,selected_stream_index,ordinal_space=False):
+                            measurement_artifact,selected_stream_index,ordinal_space=False,
+                            measurement_artifact_path=None):
     """Return ``(facts, mode)`` bound to named bytes, or ``(None, blocked_record)``.
 
     ``facts`` always names the measured bytes by digest and enumerates the retained
@@ -49,6 +63,14 @@ def _resolve_byte_authority(*,table,source_content_digest,stream_index,container
         except (OSError,ValueError) as exc:
             return None,{"blocked":"CONTAINER_UNMEASURABLE","detail":str(exc)}
         facts=measured;mode="named_bytes_remeasured"
+    elif measurement_artifact_path:
+        try:
+            artifact=json.loads(pathlib.Path(measurement_artifact_path).read_text())
+        except (OSError,ValueError) as exc:
+            return None,{"blocked":"PERSISTED_MEASUREMENT_ARTIFACT_UNREADABLE","detail":str(exc)}
+        facts,reason=verified_measurement_artifact(artifact)
+        if facts is None:return None,{"blocked":reason}
+        mode="persisted_measurement_artifact"
     elif measurement_artifact is not None:
         facts,reason=verified_measurement_artifact(measurement_artifact)
         if facts is None:return None,{"blocked":reason}
@@ -97,12 +119,13 @@ def _tail_state(table,facts,*,compare_end):
 
 def recompute_tail(table:PtsTable,end:int|None,*,source_content_digest:str|None,stream_index:int,
                    container_path:str|None=None,measurement_artifact:dict|None=None,
-                   selected_stream_index:int|None=None):
+                   selected_stream_index:int|None=None,measurement_artifact_path:str|None=None):
     """Public tail recomputation: named-bytes-bound or verified-artifact-bound only."""
     facts,_mode=_resolve_byte_authority(table=table,source_content_digest=source_content_digest,
                                         stream_index=stream_index,container_path=container_path,
                                         measurement_artifact=measurement_artifact,
-                                        selected_stream_index=selected_stream_index)
+                                        selected_stream_index=selected_stream_index,
+                                        measurement_artifact_path=measurement_artifact_path)
     if facts is None:
         return False,_mode
     return _tail_state(table,facts,compare_end=end)
@@ -156,7 +179,15 @@ def _tail_evidence_ok(record):
             return True
     return False
 
-def is_binding_eligible(record:dict)->bool:
+def is_structurally_eligible(record:dict)->bool:
+    """SHAPE ONLY: the record is a self-consistent MEASURED source-native C2 *declaration*.
+
+    This predicate never reads bytes and therefore never establishes Gate-3 binding
+    authority: a hand-written record that asserts a digest, stream and enumeration the
+    named bytes contradict satisfies it.  It exists so structural/schema consumers can ask
+    "is this the right shape?" without implying authority.  Binding decisions must use
+    :func:`is_binding_eligible`.
+    """
     if not isinstance(record,Mapping):return False
     if not record.get("produced_by_gate3_refinement_attempt"):return False
     if record.get("evidence_class")!="MEASURED":return False
@@ -170,10 +201,87 @@ def is_binding_eligible(record:dict)->bool:
         if not _dts_evidence_ok(record):return False
     return True
 
+def _named_byte_source(entry):
+    """Return the C2 entry's byte-source reference, or ``None`` when it names no bytes."""
+    authority=entry.get(BYTE_AUTHORITY_FIELD)
+    return authority if isinstance(authority,Mapping) else None
+
+def _remeasured_facts(entry):
+    """Re-measure the byte source the C2 entry names. Returns ``(facts, None)`` or ``(None, reason)``.
+
+    This is the FR-01 authority step that ``is_structurally_eligible`` deliberately omits: an
+    entry that merely *declares* a digest cannot bind, because the declared digest, stream and
+    enumeration are checked against bytes read from disk (or a persisted, verified
+    measurement artifact) at predicate time.
+    """
+    authority=_named_byte_source(entry)
+    if authority is None:return None,"BINDING_ENTRY_NAMES_NO_BYTE_SOURCE"
+    derivation=entry.get("derivation")
+    if derivation not in BYTE_BINDING_DERIVATIONS:return None,"BINDING_DERIVATION_NOT_BYTE_BOUND"
+    if derivation=="named_bytes_remeasured":
+        path=authority.get("container_path")
+        if not isinstance(path,str) or not path:return None,"BINDING_ENTRY_NAMES_NO_CONTAINER_PATH"
+        if not pathlib.Path(path).is_file():return None,"NAMED_BYTES_NOT_PRESENT"
+        from gate3.container import parse_iso_bmff_timing
+        try:
+            facts=parse_iso_bmff_timing(path,selected_stream_index=authority.get("selected_stream_index"))
+        except (OSError,ValueError) as exc:
+            return None,f"NAMED_BYTES_UNMEASURABLE:{exc}"
+        return facts,None
+    path=authority.get("measurement_artifact_path")
+    if not isinstance(path,str) or not path:return None,"BINDING_ENTRY_NAMES_NO_PERSISTED_ARTIFACT_PATH"
+    if not pathlib.Path(path).is_file():return None,"PERSISTED_MEASUREMENT_ARTIFACT_NOT_PRESENT"
+    try:
+        artifact=json.loads(pathlib.Path(path).read_text())
+    except (OSError,ValueError) as exc:
+        return None,f"PERSISTED_MEASUREMENT_ARTIFACT_UNREADABLE:{exc}"
+    facts,reason=verified_measurement_artifact(artifact)
+    if facts is None:return None,reason
+    return facts,None
+
+def _byte_authority_covers(record,entry)->bool:
+    """True only when the entry's declaration survives re-measurement of its named byte source."""
+    facts,_reason=_remeasured_facts(entry)
+    if facts is None:return False
+    digest=record.get("source_content_digest")
+    if not isinstance(digest,str) or not digest:return False
+    if facts["source_bytes_sha256"]!=digest:return False
+    if entry.get("source_bytes_sha256")!=digest:return False
+    stream=record.get("stream_index")
+    if facts["stream_index"]!=stream:return False
+    if entry.get("measured_stream_index")!=stream:return False
+    # The declared enumeration must BE the enumeration the named bytes retain (FR-01/FR-02).
+    if tuple(entry.get("pts_ticks") or ())!=tuple(facts["pts_ticks"]):return False
+    declared_timescale=entry.get("media_timescale")
+    if declared_timescale is not None and declared_timescale!=facts["media_timescale"]:return False
+    time_base=record.get("time_base")
+    if isinstance(time_base,Mapping) and time_base.get("den")!=facts["media_timescale"]:return False
+    if record.get("time_domain")=="source_frame" and entry.get("dts_evidence_required") is True:
+        if tuple(entry.get("dts_ticks") or ())!=tuple(facts.get("dts_ticks") or ()):return False
+    if record.get("end_is_stream_tail"):
+        # `temporal.tail_end` derives the tail end from the measured duration; a tail record may
+        # only bind when the named bytes still recompute that end.
+        if facts.get("duration_consistency")!="MATCH":return False
+        if facts.get("duration_ts")!=record.get("end_ticks"):return False
+    return True
+
+def is_binding_eligible(record:dict)->bool:
+    """AUTHORITATIVE binding eligibility (FR-01/FR-11).
+
+    Structurally eligible **and** byte-bound: the C2 entry must name the source bytes (or a
+    persisted measurement artifact) and the declaration is re-measured against them.  This is
+    the predicate the plan chain consumes; :func:`is_structurally_eligible` must never be used
+    to grant binding.
+    """
+    if not is_structurally_eligible(record):return False
+    entry=_binding_entry(record)
+    if entry is None:return False
+    return _byte_authority_covers(record,entry)
+
 def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identity:dict,time_domain:str,precision:str,
            retain_enumeration:bool=True,source_revision_id:str,source_content_digest:str,stream_index:int,
            declared_rate=None,container_path:str|None=None,measurement_artifact:dict|None=None,
-           selected_stream_index:int|None=None)->dict:
+           selected_stream_index:int|None=None,measurement_artifact_path:str|None=None)->dict:
     start,end=requested
     if time_domain not in BINDING_DOMAINS:return {"blocked":"UNSUPPORTED_BINDING_DOMAIN","time_domain":time_domain}
     if not isinstance(stream_index,int) or isinstance(stream_index,bool) or stream_index<0:return {"blocked":"STREAM_INDEX_NOT_A_NON_NEGATIVE_INTEGER"}
@@ -198,7 +306,9 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
     facts,mode=_resolve_byte_authority(table=table,source_content_digest=source_content_digest,
                                        stream_index=stream_index,container_path=container_path,
                                        measurement_artifact=measurement_artifact,
-                                       selected_stream_index=selected_stream_index,ordinal_space=ordinal_space)
+                                       selected_stream_index=selected_stream_index,
+                                       measurement_artifact_path=measurement_artifact_path,
+                                       ordinal_space=ordinal_space)
     if facts is None:
         # FR-01 refusal: the declared source authority does not match the named bytes. Return a NAMED,
         # NON-BINDING record rather than a bare blocked dict, so a downstream verifier can still identify
@@ -232,7 +342,14 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
              "nb_frames":facts["nb_frames"],"pts_ticks":list(facts["pts_ticks"]),
              "ordinal_space":ordinal_space,"has_b_frames":has_b_frames,"pts_equals_dts":pts_equals_dts,
              "dts_evidence_required":reorder_required,"composition_offsets":composition_offsets,
-             "dts_ticks":dts_ticks}
+             "dts_ticks":dts_ticks,
+             # FR-01 authority reference: the byte source this declaration was measured from. A
+             # consumer must be able to re-measure it (see `is_binding_eligible`); a record whose
+             # entry names no byte source is structural only and can never bind.
+             BYTE_AUTHORITY_FIELD:{"container_path":str(container_path) if container_path else None,
+                                   "measurement_artifact_path":(str(measurement_artifact_path)
+                                                                if measurement_artifact_path else None),
+                                   "selected_stream_index":selected_stream_index}}
     validation=[{"check":"T7_vfr_classification","vfr":vfr,"measured_reference_period":f"{p.numerator}/{p.denominator}" if p else None,"governing_basis":vfr_basis,"declared_rate_deviation":deviation},
                 binding]
     if ordinal_space:

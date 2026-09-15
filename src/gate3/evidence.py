@@ -32,8 +32,11 @@ def subject_identity(r):return r.get("refinement_id") or r.get("assertion_id")
 def attestation_covers(a,r,source_content_digest):
     return bool(is_verifier_produced(a) and subject_identity(r) in a["subject_assertion_refs"] and source_content_digest and a["named_input_digest"]==source_content_digest)
 def may_consume_for_binding(r):
-    # FR-01: consuming a record for binding requires the same named-byte-bound authority
-    # that made it binding-eligible; a self-declared MEASURED/source_* shape is not enough.
+    # FR-01 + the FX-2 owner ruling: consuming a record for binding requires the *authoritative*
+    # predicate, which re-measures the named source bytes (or the persisted byte-bound measurement
+    # artifact) the C2 entry names. A self-declared MEASURED/source_* shape — even one carrying a
+    # self-consistent C2 entry — is not enough, and `is_structurally_eligible` must never be
+    # substituted here.
     from gate3.refinement import is_binding_eligible
     return bool(is_binding_eligible(r))
 def _observation_for(a,r):
