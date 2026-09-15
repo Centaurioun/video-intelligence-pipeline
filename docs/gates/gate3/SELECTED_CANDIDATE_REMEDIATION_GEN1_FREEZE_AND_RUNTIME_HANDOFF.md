@@ -1,3 +1,13 @@
+> **CERTIFICATION ANSWERED (2026-09-15).** The fresh three-lane A/B/C re-certification this artifact's
+> §6 required has now been run from `32eb36438149ed307f8044425005838bf0c2c1f3`. All three sealed lanes
+> returned `BLOCKERS` and the root confirmed nine BLOCKER-class findings, so the result is
+> **`STATIC_RE_CERTIFICATION_BLOCKED`**: this frozen state is **not** statically certified, no runtime
+> handoff is issued, `FR-07` remains `NOT_MET`, and `FR-01`–`FR-15` is **4/15 MET**. The
+> `REMEDIATION_GENERATION_1_COMPLETE — FRESH CERTIFICATION NOT_OBSERVED` status line below is
+> historical; the answered outcome is recorded additively in
+> `SELECTED_CANDIDATE_STATIC_RECERTIFICATION_1_OUTCOME.md`. Nothing below this banner has been
+> altered; this freeze remains historically accurate as a description of the remediated state.
+
 # Gate-3 Selected-Candidate — Remediation Generation 1 Freeze and Runtime Handoff
 
 **Artifact status:** `REMEDIATION_GENERATION_1_COMPLETE — FRESH CERTIFICATION NOT_OBSERVED`

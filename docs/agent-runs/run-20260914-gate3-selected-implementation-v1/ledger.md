@@ -1317,3 +1317,93 @@ proven by `git diff --name-only 32eb364..<tip>` touching only `docs/`.
 * Superseding artifact: `docs/gates/gate3/SELECTED_CANDIDATE_REMEDIATION_GEN1_FREEZE_AND_RUNTIME_HANDOFF.md`;
   the stale pre-remediation artifact carries a supersession banner.
 * `RT-01`–`RT-04` **not** executed. Maturity unchanged `M1_CONTRACTED`; ceiling `M3_SYNTHETIC_READY`.
+
+## 25. Root Epoch 1 static-certification continuation — three fresh sealed lanes, BLOCKED
+
+Controller: a fresh DeepSeek Harness instance, certification-only (no remediation authority), resuming
+from durable Git state only. `RT-01`–`RT-04` were not executed and are still not authorized.
+
+### 25.a Certification subject resolved
+
+The prior artifact set distinguishes a production-code state from a later documentation-only tip.
+Resolution from durable authority: the current, non-superseded
+`docs/gates/gate3/SELECTED_CANDIDATE_REMEDIATION_GEN1_FREEZE_AND_RUNTIME_HANDOFF.md` names
+`32eb36438149ed307f8044425005838bf0c2c1f3` as the frozen selected SHA and requires re-certification
+"from `32eb364`"; the earlier static-freeze artifact is banner-superseded and names a different
+historical target. Therefore:
+
+* `CERTIFICATION_SHA` = `32eb36438149ed307f8044425005838bf0c2c1f3`
+* `PRODUCTION_CODE_SHA` = `32eb36438149ed307f8044425005838bf0c2c1f3`
+* documentation tip at dispatch = `f7f809ddf243f7fd1a0538848acd74b5b5bf3e8f`
+
+Documentation-only proof: `git diff --name-only 32eb364..f7f809d -- . ':(exclude)docs/'` is empty, and
+the `src` / `tests` / `schemas` / `scripts` subtree objects are byte-identical across the two refs
+(`c6f62a48…`, `9231ca23…`, `664886d8…`, `b6507318…`). No new production SHA was created.
+
+### 25.b Root re-verification (green, at both refs)
+
+At `32eb364`: discovery `Ran 486 tests … OK` exit 0 (65 modules / 486 `def test_` methods, enumerated
+independently); authoritative runner exit 0 with `modules_executed = 65/65`, `failures = []`,
+`candidate_revision = 32eb364…`; `scripts/verify-gate3.py` exit 0 with `verdict PASS`,
+`mandatory_checks_passed true`, 4/4 PASS, `agreement AGREE`; `gate3_static_checks.py`
+(`placeholders,scope,blob,schemas,properties,inventory,suite,verify`) `OVERALL: PASS`,
+`changed_paths = 110`; canonical contract blob unchanged; Candidate-B namespace absent. Full transcript:
+`static-recertification-1/root/ROOT_VERIFICATION_EVIDENCE.md`.
+
+### 25.c Three fresh sealed certifier lanes (all from `32eb364`, all docs-only tips)
+
+| Lane | Branch | Memo commit | Lane tip | Verdict |
+| --- | --- | --- | --- | --- |
+| RC1-A authority/spec | `recert1/A-authority-spec` | `fda3fcb6c33a0e1e77db22230b1fac4ca7ee2397` | `b065b5e43c9ccfb12f615f9683a1cf5fbe8c16c6` | `BLOCKERS` (2) |
+| RC1-B adversarial | `recert1/B-adversarial-falsegreen` | `0cfc6413efdcf37e2444e005fef658d6bc1d7763` | `aef820006d3ec9725b5b6ec711919eda72acc4ad` | `BLOCKERS` (12 exploits, 7 rejected) |
+| RC1-C integration | `recert1/C-integration-completeness` | `887452d5bb49eb4a6e1748cd29db256fe4ca5351` | `83684bad91fc3e40f52ae842f006ebd836f4b1e8` | `BLOCKERS` (1) |
+
+Memos and supporting evidence live under `static-recertification-1/memos/**` and
+`static-recertification-1/lane-{A,B,C}/**`, integrated on the selected branch at
+`eb3176f27eccf6dd593fea56d8a91e7160fa6b15` (documentation-only; zero non-docs changed paths vs
+`32eb364`; all eight static gates still `OVERALL: PASS` with `changed_paths = 158`). Independence was
+preserved: no lane read the round-1 memos or a sibling lane before handoff, and no lane was reused from
+round 1. All three lanes were required to stay inside the certified authorized write scope and to keep
+memos clear of the frozen gate's single-occurrence unfinished-work markers; all three complied.
+
+### 25.d Adjudicated blocker union — nine root-confirmed BLOCKERs
+
+The root re-executed certifier evidence rather than accepting it: RC1-C's schema-chain probe verbatim,
+RC1-B's full 19-attack harness (`{"EXPLOIT": 12, "REJECTED": 7}` exactly as reported), and RC1-A's
+identity overload through the shipped `scripts/make-gate3-receipt.py`.
+
+| # | FR | Blocker (file:line) |
+| --- | --- | --- |
+| BLOCKER-1 | FR-01 | `container.py:141-183` `verified_measurement_artifact` never resolves the declared digest to bytes; `refinement.py:66-77,231-240` accept it → a caller-authored artifact grants binding authority |
+| BLOCKER-2 | FR-02 / T8 | `refinement.py:158-164` and `:259-260` trust the record's own `dts_evidence_required` instead of re-deriving it from measured bytes |
+| BLOCKER-3 | FR-02 / T2 | `refinement.py:153-155` bounds endpoints only for `source_pts`; `source_frame` ordinals are unbounded in the authoritative predicate (`refine()` does enforce) |
+| BLOCKER-4 | FR-06 / FR-14 | `evidence.py:55-56` `may_consume_for_pass` never checks byte binding or the record digest; `refinement.py:317,334` makes `refinement_id` non-content-addressed → QC `PASS` over unbound/different-byte support |
+| BLOCKER-5 | FR-07 | `receipt.py:98-128` adopts the manifest's own `tests_passed` with no `tests_passed <= modules_executed` check |
+| BLOCKER-6 | FR-07 / FR-08 | `receipt.py:139-151` never recomputes `output_artifact_digests`; `reconcile_output_artifact_digests` is never called by the receipt |
+| BLOCKER-7 | FR-07 | `receipt.py:149` admits `idempotency_key` / `attempt_id` as candidate-SHA spellings, and the manifest `attempt_id` is never cross-bound to `expected_verifier_attempt_id` |
+| BLOCKER-8 | FR-03 / FR-10 | `schemas/gate3/refinement.json` (`additionalProperties: false`) omits `extent_state`, `last_frame_extent`, `tail_measurement_ref`, which `refinement.py:371-374` emits for every stream-tail interval — recorded deferred residual `R-07.b`, FR-10 TAIL phase never published it |
+| BLOCKER-9 | FR-12 | `relations.py:26-44` licenses a cross-space `DUPLICATE` from a mapping whose `computed_exactness` is `unverified` (or an unrelated hop), breaking the §6 FR-04 → FR-12 ordering |
+
+Four MAJOR-class findings (FR-09 empty resource evidence; FR-02/FR-10 bool/float stream seam;
+FR-11 empty `source_revision_ids`; FR-10/FR-15 `placements` type incoherence) and four MINOR
+observations are recorded in the root adjudication. One RC1-A BLOCKER (FR-15 chain never demonstrates a
+positive receipt) was **downgraded to a demonstration gap** after the root and RC1-C both reproduced a
+positively claimable honest receipt; FR-15 remains uncertified on the `placements` incoherence. No
+finding was dismissed as speculative and no decision was made by vote.
+
+### 25.e FR board and disposition
+
+* **Final static closure: `FR-01`–`FR-15 = 4/15 MET`** (`FR-04`, `FR-05`, `FR-08`, `FR-13`). Nine FRs
+  carry a BLOCKER-class finding, two carry MAJOR-class findings only.
+* **`FR-07` = `NOT_MET`**, now for a substantiated reason rather than non-observation.
+* Section 24's "14/15 with FR-07 remediated-but-un-re-certified" is **superseded and cannot be
+  sustained**: it rested on certification not having been attempted.
+* Outcome artifact: `docs/gates/gate3/SELECTED_CANDIDATE_STATIC_RECERTIFICATION_1_OUTCOME.md`
+  (`STATIC_RE_CERTIFICATION_BLOCKED`).
+* **No remediation was performed.** No production code, test, schema or script was modified; writer
+  authority was not exercised. Remediation generation 2 was **not** entered — that decision belongs to
+  the controller/owner after this result.
+* `RT-01`–`RT-04` **not** executed; the runtime authorization precondition in
+  `SELECTED_CANDIDATE_EXECUTION_AUTHORIZATION.md` §4 is not triggered. Maturity unchanged
+  `M1_CONTRACTED`; ceiling `M3_SYNTHETIC_READY`. Round-1 evidence preserved byte-exact and not
+  overwritten.
