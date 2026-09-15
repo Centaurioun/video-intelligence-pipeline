@@ -1,5 +1,5 @@
 from dataclasses import dataclass,field
-from gate3.evidence import is_verifier_produced,may_consume_for_pass,subject_identity
+from gate3.evidence import _exact_int,is_verifier_produced,may_consume_for_pass,subject_identity
 from gate3.verify import observation_identity_errors
 
 def _named_bytes_stream_index(att):
@@ -17,19 +17,27 @@ def _named_bytes_stream_index(att):
     try:measured=parse_iso_bmff_timing(inputs[0])
     except (OSError,ValueError):return None,"QC_NAMED_BYTES_UNMEASURABLE"
     stream=measured.get("stream_index")
-    if not isinstance(stream,int) or isinstance(stream,bool):return None,"QC_NAMED_BYTES_STREAM_UNMEASURED"
+    if not _exact_int(stream):return None,"QC_NAMED_BYTES_STREAM_UNMEASURED"
     return stream,None
 
 def _consumed_subject_identity_ok(att,record,*,digest,named_stream):
-    """The consumed subject's OWN observation must record identity against the named bytes."""
+    """The consumed subject's OWN observation must record identity against the named bytes.
+
+    MAJOR-B: stream identity is compared TYPE-AWARE. A bare ``==``/``!=`` coerces, so ``0 == 0.0``
+    and ``0 == False`` are ``True`` and a record/observation carrying a float or boolean "stream"
+    would be accepted as identical to the named stream. Both sides must be EXACT integers.
+    """
     sid=subject_identity(record)
     if not sid:return False
     matching=[o for o in (att.get("observations") or []) if isinstance(o,dict) and o.get("refinement_id")==sid]
     if len(matching)!=1:return False
     observation=matching[0]
     if observation.get("measured_source_digest")!=digest:return False
-    if observation.get("measured_stream_index")!=named_stream:return False
-    if record.get("stream_index")!=named_stream:return False
+    observed_stream=observation.get("measured_stream_index");record_stream=record.get("stream_index")
+    if not _exact_int(observed_stream) or not _exact_int(record_stream):return False
+    if not _exact_int(named_stream):return False
+    if observed_stream!=named_stream:return False
+    if record_stream!=named_stream:return False
     return True
 
 @dataclass(frozen=True)

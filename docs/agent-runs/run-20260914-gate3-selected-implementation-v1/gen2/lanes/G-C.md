@@ -361,8 +361,186 @@ gen2(G-C): GREEN FR-06/FR-14 byte-bound technical QC support consumption
 `tests/gate3/test_gen2_r2_evidence_qc_identity.py`, this memo.
 Head SHA is recorded in the handoff message and by `git rev-parse HEAD` on branch `gen2/G-C`.
 
-## 13. Verdict
+## 13. Verdict (BLOCKER-4 generation)
 
 `GREEN` — BLOCKER-4 closed for variants (a)(b)(c)(d): all nine adversarial paths BLOCK, all honest
 paths still PASS, 500/500 with zero pre-existing breakage, and the MATCHED-vs-unconditional
 tradeoff is measured and reported rather than assumed.
+
+---
+
+# ADDENDUM — follow-up turn: MAJOR-B typed stream identity (FR-06)
+
+**Honest process note:** this change was applied on a **follow-up turn**, after the BLOCKER-4 commit
+`c422fcf` and after the memo above was written. The ROOT steering directive that assigned it crossed
+with this lane's handoff message, so it was not part of the first commit. The addendum records the
+second commit rather than rewriting the first commit's narrative — the BLOCKER-4 RED/GREEN evidence
+above stands unaltered and un-reinterpreted.
+
+## 14. What MAJOR-B is
+
+`evidence.py::_stream_binding_ok` compared stream identity with a bare `!=`. Python coerces, so
+`False != 0.0` is `False` — i.e. the predicate read a `float`/`bool` "stream" as **equal** to the
+integer `0` and returned `True`. A type-confused identity therefore passed the FR-06 stream gate and
+`may_consume_for_pass` could consume a record whose stream identity is not an exact integer. The
+same bare comparisons sat in `qc.py`'s stream sites.
+
+## 15. The guard added — file:line before → after
+
+### `src/gate3/evidence.py`
+
+**Before** (`:48-53`):
+
+```python
+def _stream_binding_ok(a,r):
+    """A subject's stream must match the stream the verifier actually measured (FR-06)."""
+    o=_observation_for(a,r)
+    if o is None:return False
+    if o.get("measured_stream_index")!=r.get("stream_index"):return False
+    return True
+```
+
+**After** (new helper `:48-56`, rewritten `_stream_binding_ok` `:58-70`):
+
+```python
+def _exact_int(v):                                                    # :48
+    """An EXACT Python integer, never a ``bool`` (``bool`` is an ``int`` subclass)."""
+    return isinstance(v,int) and not isinstance(v,bool)               # :56
+
+def _stream_binding_ok(a,r):                                          # :58
+    o=_observation_for(a,r)
+    if o is None:return False
+    measured=o.get("measured_stream_index");declared=r.get("stream_index")
+    if not _exact_int(measured) or not _exact_int(declared):return False
+    return measured==declared
+```
+
+`_exact_int` follows the in-repo normative pattern already used at `container.py:93-94` (selected
+stream index) and `ordinal.py:14` (retained ordinal). `bool`, `float`, `str`, `None` or a missing
+key on **either** side now returns `False` (fail closed).
+
+### `src/gate3/qc.py`
+
+* `:2` — `_exact_int` imported from `gate3.evidence` (no duplicated predicate).
+* `:20` — `_named_bytes_stream_index`: `isinstance(stream,int) and not isinstance(stream,bool)`
+  replaced by `not _exact_int(stream)` (behaviour-preserving; single normative form).
+* `:36-40` — `_consumed_subject_identity_ok` now checks **both** the observation's
+  `measured_stream_index` and the record's `stream_index` against the re-measured `named_stream`
+  with `_exact_int` on all three sides before the `!=` comparisons. Previously
+  `observation.get("measured_stream_index")!=named_stream` and
+  `record.get("stream_index")!=named_stream` coerced identically.
+
+`verify.py` and `receipt.py` were **not** touched (outside this lane's write paths) — routed
+residuals in §18.
+
+## 16. Before/after probe (independently executed)
+
+`_stream_binding_ok` and `QCReport.status`, base SHA `6a38c55` vs fixed working tree, real synthetic
+fixture with a genuine `run_verification` attestation:
+
+| Input | `_stream_binding_ok` base → after | `QCReport.status` base → after |
+|---|---|---|
+| honest `int 0` / `int 0` | `True` → `True` | `PASS` → `PASS` |
+| `float 0.0` / `int 0` | `True` → **`False`** | `PASS` → **`BLOCKED`** |
+| `int 0` / `float 0.0` | `True` → **`False`** | `PASS` → **`BLOCKED`** |
+| `bool False` / `int 0` | `True` → **`False`** | `PASS` → **`BLOCKED`** |
+| `int 0` / `bool False` | `True` → **`False`** | `PASS` → **`BLOCKED`** |
+| `float 0.0` / `float 0.0` | `True` → **`False`** | n/a |
+| `str "0"` / `int 0` | `False` → `False` | n/a |
+| `None` / `int 0` | `False` → `False` | n/a |
+| genuine mismatch `int 1` / `int 0` | `False` → `False` | `BLOCKED` → `BLOCKED` |
+
+Five coercion paths that reached `PASS` at base are now `BLOCKED`; the honest integer path and the
+pre-existing genuine-mismatch behaviour are unchanged.
+
+## 17. R8 module result — exact observed counts
+
+The R8 module was imported as an untracked file for local verification, byte-identical to lane R8's
+source (`sha256 ed29f7f9cfa30aacada540d6071af9739412d426d900c46c25e20b446cf37c43`, `diff` empty):
+
+```
+git show gen2/R8-schema-conformance:tests/gate3/test_gen2_r8_stream_index_type_authority.py \
+  > tests/gate3/test_gen2_r8_stream_index_type_authority.py
+```
+
+| Command | Observed |
+|---|---|
+| `PYTHONPATH=src python3 -m unittest tests.gate3.test_gen2_r8_stream_index_type_authority` **before my change** | `Ran 43 tests` / `FAILED (failures=31)`, exit 1 |
+| same **after my change** | `Ran 43 tests` / `FAILED (failures=29)`, exit 1 |
+| `…TestVerifierStreamIdentitySeamIsTypeAware` (my surface, 3 tests) **before** | `Ran 3` / `FAILED (failures=2)` |
+| same **after** | `Ran 3 tests` / `OK`, exit 0 |
+
+I am **not** claiming module-level `OK`: it is **not** observed. My change closed exactly the 2
+`evidence.py` seam tests named in the directive, taking the module from 31 to 29 failures. The
+remaining **29** failures are producer-side assertions over
+`refinement.py` / `container.py` / schema (G-A's write scope) and this worktree does not contain
+G-A's production change. Verified mechanically: a scan of the 29 residual failure texts for
+`evidence.py` / `qc.py` returns **NONE**.
+
+Residual failing test names (29), all G-A-scope:
+
+```
+test_binding_predicate_refuses_{boolean_false_on_stream_zero,boolean_true_on_stream_one,
+  float_one_on_stream_one,float_zero_on_stream_zero}
+test_{boolean,float}_{binding_entry_nb_frames,binding_entry_media_timescale,
+  binding_entry_dts_ticks,end_ticks_is_not_admitted_as_authority,start_ticks_is_not_admitted_as_authority,
+  time_base_den_is_not_binding_eligible}
+test_{boolean,float}_ordinal_is_not_admitted_as_authority
+test_boolean_ordinal_tail_is_not_admitted_as_authority
+test_{boolean,float}_end_ticks_on_the_one_tick_enumeration_is_not_admitted
+test_float_facts_duration_ts_versus_tail_end_is_not_admitted
+test_float_ordinal_refuses_deterministically_and_never_raises_typeerror
+test_hand_authored_{boolean_start_ticks,float_start_ticks,float_end_ticks}_is_not_binding_eligible
+test_no_binding_eligible_producer_record_is_schema_invalid
+test_one_source_interval_does_not_mint_two_binding_identities
+test_recompute_tail_refuses_{boolean_false_on_stream_zero,boolean_true_on_stream_one,
+  float_one_on_stream_one,float_zero_on_stream_zero}
+test_verified_measurement_artifact_refuses_float_nb_frames
+```
+
+Expected to reach `Ran 43 / OK` once G-A's `refinement.py`/`container.py` change is present in the
+integration tree; the directive's stated baseline was `Ran 43 / failures=31`, consistent with this
+observation.
+
+## 18. Routed residuals (NOT mine — outside write paths, not touched)
+
+Lane R8 identified the same bare `==`/`!=` stream-identity coercion at sites this lane does **not**
+own. Reported, not edited, per the directive:
+
+* `src/gate3/verify.py:34` — bare `==` stream identity.
+* `src/gate3/verify.py:75` — bare `==` stream identity.
+* `src/gate3/receipt.py:64` — bare `==`/`!=` stream identity.
+* `src/gate3/receipt.py:71` — bare `==`/`!=` stream identity.
+
+These belong to the verify/receipt owners and should be routed there (G-A's report and R8's module
+are the evidence surface). Until they are fixed, a type-confused stream identity can still be
+accepted on the verifier/receipt side even though `evidence.py` and `qc.py` now refuse it.
+
+## 19. Verification after the MAJOR-B change
+
+| Command | Result |
+|---|---|
+| `PYTHONPATH=src python3 -m unittest tests.gate3.test_gen2_r2_evidence_qc_identity` | `Ran 14 tests` / `OK`, exit 0 (`sha256 571b070e…` unchanged, **not edited**) |
+| `PYTHONPATH=src python3 -m unittest discover -s tests/gate3 -p 'test_*.py'` | `Ran 543 tests` / `FAILED (failures=29, skipped=1)`, exit 1 |
+| Pre-existing test failures outside the R8 module | **NONE** (mechanical scan of all failure lines) |
+| Anti-over-rejection re-run (honest MEASURED explicit/default, MATCHED, multi-subject, full chain) | all `PASS` / `mandatory_checks_passed=True`, verdict `PASS` |
+
+543 = 486 pre-existing + 14 R2 + 43 R8. The 29 failures are exactly the R8 G-A-scope residuals in
+§17; every pre-existing module stays green.
+
+### Broken pre-existing test list with (a)/(b) judgement
+
+**Empty — no pre-existing test breaks.** There is therefore no (a) "encoded the closed defect" and
+no (b) "genuine over-rejection" item. The 29 R8 failures are **not** pre-existing-test breaks: they
+are new RED tests owned by lane R8 asserting producer-side behaviour in `refinement.py`/
+`container.py`, absent from this worktree by design (§17).
+
+## 20. Addendum verdict
+
+`GREEN (scoped)` — the `MAJOR-B` consumer/evidence seam assigned to this lane is closed:
+`evidence.py::_stream_binding_ok` and the `qc.py` stream sites are type-aware and fail closed, the
+two named R8 tests pass for the intended authority reason, BLOCKER-4 stays closed, and zero
+pre-existing tests break. The R8 module as a whole is **not** `OK` in this worktree; 29 producer-side
+residuals remain with G-A, and 4 `verify.py`/`receipt.py` sites are routed as residuals. Neither is
+a defect of this lane's change.
+

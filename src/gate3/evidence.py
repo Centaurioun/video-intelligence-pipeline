@@ -45,12 +45,29 @@ def _observation_for(a,r):
         if isinstance(o,dict) and o.get("refinement_id")==sid:return o
     return None
 
+def _exact_int(v):
+    """An EXACT Python integer, never a ``bool`` (``bool`` is an ``int`` subclass).
+
+    MAJOR-B (gen-2 G-C): stream identity is a typed domain, so a declared identity must be the
+    same *kind* of thing on both sides before it is compared.  The in-repo normative pattern is
+    ``container.py:93-94`` and ``ordinal.py:14``; ``True``/``False``/``0.0``/``"0"``/``None`` are
+    not stream indices.
+    """
+    return isinstance(v,int) and not isinstance(v,bool)
+
 def _stream_binding_ok(a,r):
-    """A subject's stream must match the stream the verifier actually measured (FR-06)."""
+    """A subject's stream must match the stream the verifier actually measured (FR-06).
+
+    MAJOR-B: the previous bare ``!=`` let Python coercion admit a foreign identity --
+    ``False != 0.0`` is ``False`` (i.e. "equal"), so ``stream_index=0.0``/``False`` and
+    ``measured_stream_index=0`` were treated as the same stream.  Both sides must now be EXACT
+    integers; anything else (bool, float, str, None, missing) fails closed.
+    """
     o=_observation_for(a,r)
     if o is None:return False
-    if o.get("measured_stream_index")!=r.get("stream_index"):return False
-    return True
+    measured=o.get("measured_stream_index");declared=r.get("stream_index")
+    if not _exact_int(measured) or not _exact_int(declared):return False
+    return measured==declared
 
 def may_consume_for_pass(r,a,*,source_content_digest=None):
     # FR-14 / FR-06 (BLOCKER-4, gen-2 G-C): a technical PASS may consume a support item only when
