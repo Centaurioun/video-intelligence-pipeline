@@ -990,3 +990,26 @@ Reproduce every finding against the exact frozen code **before** patching; rejec
 technical evidence; every confirmed exploit becomes a permanent RED regression test before its fix;
 RED → observed failure → minimal GREEN → focused regression → fresh independent review;
 `systematic-debugging` for anything unexpected. RT-01–RT-04 remain **NOT AUTHORIZED**.
+
+## 17. Exploit verification (receiving-code-review discipline) — each finding REPRODUCED
+
+The root re-ran lane B's preserved probes against the frozen code (`PYTHONPATH=src`,
+`GATE3_ARTIFACT_ROOT=/tmp/certb/artroot`). **No finding was accepted on review alone.**
+
+| ID | Observed on the frozen code | Status |
+| --- | --- | --- |
+| FX-1 | `probe1_receipt.py` → `D_declared_stream_not_in_named_bytes`: declared stream 1 for stream-0 bytes → **`m3_would_be_claimable: true`, `m3_blocked_by: null`** | **CONFIRMED** |
+| FX-2 | `probe2_binding.py` → `plan_pins_fabricated_refinement`: `plan_constructed: true` with a pinned digest whose file **does not exist** | **CONFIRMED** |
+| FX-3 | `probe3_t10.py` → `computed_exactness: "exact"`, `may_support_binding: true`, `validate_hop: "exact"` while R-06.d's formula gives measured 6 with declared 0 → `FALSE_GREEN: true` | **CONFIRMED** |
+| FX-4 | `probe4_qc_verify.py` → `observation_source_bytes_match: false` yet technical **`status: "PASS"`** | **CONFIRMED** |
+| FX-5 | `probe5_plan.py` (dangling `policy_decision_ref`) | **CONFIRMED** (reported region) |
+| FX-6 | `probe5_plan.py` → `f_real_plan_fixture_principal_ref`: `principal_ref: "fixture://principal/1"` → **`real_authority_eligible: true`** | **CONFIRMED** |
+| FX-7 | `probe6_schema.py` → `d_binding_eligible_int_0: []` — `binding_eligible: 0` validates with **zero errors** (`const: false` admits `0`) | **CONFIRMED** |
+| — | `probe6_schema.py` → `c_parents_tuple_of_ints`: `parents` as a tuple correctly rejected | BLOCKED (as lane B reported) |
+
+**Zero false findings.** Certifier A's FR-07 blockers are likewise consistent with the root's own
+observation that `passed` is only checked `> 0` and that `scripts/make-gate3-receipt.py` never passes
+`run_manifest_path`.
+
+All seven exploits are therefore remediation candidates and each must gain a **permanent RED regression
+test** before its production fix.
