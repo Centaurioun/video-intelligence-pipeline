@@ -42,18 +42,32 @@ def _enumerable_transform(params):
 def _deltas(sample):
     return [b-a for a,b in zip(sample,sample[1:])]
 
-def _measured_residual(transform,sample):
-    """Lattice-consistency residual of the sampled enumeration against the transform.
+def _measured_residual(transform,sample,hop=None):
+    """Sampled round-trip residual of the declared transform over the enumerated sample.
 
-    R-06.d: for an affine scale sn/sd the residual is sum|d_i*sd - sn| over consecutive sample
-    deltas. Identity over a uniform step-1 enumeration is zero; over (0,1000,1250) it is not.
     Returns None when there is no evaluable transform or the sample cannot be measured.
+
+    Two hop classes, both in exact-rational (Fraction) arithmetic:
+
+    * ``source_pts_to_frame``: the enumerated sample is the source-PTS tick sequence and the true
+      source-frame of the i-th sampled tick is its presentation ordinal ``i`` (FR-02/T4; stated in
+      ``tests/gate3/test_fr04_mapping_authority.py``). The sampled round trip is therefore the
+      declared transform applied to each sampled tick against that ordinal:
+      ``sum_i |offset + scale*sample_i - i|``. A non-unit affine scale, a non-zero offset, or a
+      non-uniform enumeration is measurably non-zero -- FX-3: ``2/1`` over ``(0,1,2)`` measures 3.
+    * every other hop: the enumerated sample is already a lattice in the transform's own domain, so
+      the residual is the integrality deviation of the transform over the enumerated ticks plus the
+      non-uniformity of that enumeration. Identity over ANY uniformly spaced enumeration measures
+      zero there, which is what FR-15 a5's ``(0,10)`` and the render chain's ``(0,50)`` require.
     """
     if transform is None: return None
     if len(sample)<2: return None
     kind,payload=transform
     if kind=="affine":
-        _off,scale=payload; sn=scale.numerator; sd=scale.denominator
+        off,scale=payload; sn=scale.numerator; sd=scale.denominator
+        if hop==HOP_SOURCE_PTS_TO_FRAME:
+            # FR-04 data model: the i-th enumerated source tick's true frame is ordinal i.
+            return sum(abs(off+scale*p-i) for i,p in enumerate(sample))
         # Exact-rational ELIGIBILITY: the transform must map every sampled integer to an integer,
         # so a non-integral scale (e.g. 1/2) is ineligible over an integer enumeration.
         # MEASURED residual combines two independent non-zero sources:
@@ -87,14 +101,34 @@ def _parse(params,method):
         return None if t is None else ("enumerable",t)
     return None
 
+def _exact_eligible(transform):
+    """T10 first clause: exact-rational transform eligibility for `exact`.
+
+    An affine transform is eligible only when its scale is an integer, so every integer enumerated
+    tick maps to an integer target tick. A non-integral scale (e.g. 1/2) stays EVALUABLE and
+    BOUNDABLE -- so a declared bound that admits its measured round trip is still `quantized`
+    (FR-04 RED-8) -- but it can never be `exact` over an integer enumeration, even when that
+    particular enumeration happens to land on integers (FX-3: 1/2 over (0,2,4)).
+    """
+    if transform is None: return False
+    kind,payload=transform
+    if kind=="affine":
+        _off,scale=payload
+        return scale.denominator==1
+    return True
+
 def _computed_status(m):
     """T10: exactness is computed from transform eligibility AND a measured zero residual."""
     if m.residual is None: return "unverified"
     if not m.validated_sample: return "unverified"
     transform=_parse(m.params,m.method)
-    measured=_measured_residual(transform,m.validated_sample)
+    measured=_measured_residual(transform,m.validated_sample,m.hop)
     if measured is None: return "unverified"
-    if measured==0 and m.residual==0: return "exact"
+    if measured==0 and m.residual==0:
+        # A caller-declared zero residual cannot manufacture `exact` unless the transform is itself
+        # exact-rational eligible (T10). An ineligible transform with no measurable non-zero
+        # residual has nothing admissible to quantize, so it is `unverified`, never binding.
+        return "exact" if _exact_eligible(transform) else "unverified"
     if abs(m.residual)>=abs(measured): return "quantized"
     return "unverified"
 

@@ -1057,3 +1057,34 @@ No legitimate record is newly rejected; every real producer emits genuine Python
    recorded so it is a conscious residual rather than an oversight.
 3. Housekeeping: untracked `docs/gate3/` is the mandated runner's standard byproduct. It is absent at the
    selected base and present in sibling worktrees; it stays uncommitted and out of scope checks.
+
+## 20. Remediation wave 1 — R2 (FX-3) INTEGRATED
+
+**R2 — FX-3 T10 permissiveness + R-06.d consistency.** Root-verified on the selected branch:
+`test_fx03_t10_exactness` OK, `test_fr04_mapping_authority` OK, `test_mapping` OK,
+`test_fr15_full_chain` OK, `test_fr11_plan_chain` OK, `test_fr13_no_overlap_invariant` OK; full suite
+**OK** (350 tests at R2's HEAD); root gates properties/scope/blob/placeholders/verify all **PASS**.
+
+R2 first observed **10 genuine RED failures** ("declared zero residual manufactured `exact` for a 2/1
+affine scale whose sampled round trip over (0,1,2) is non-zero", plus 8 subTest shapes), then implemented
+an authority-correct formula that is materially better than the root's superseded one:
+
+```
+measured = hop == "source_pts_to_frame"
+             ? Σ_i |offset + scale·sample_i − i|          # actual PTS→ordinal round trip
+             : Σ_i |(sample_i·sn) mod sd| + Σ_i |d_i − d_0|
+_exact_eligible = affine scale is integral (sd | sn)
+exact      iff measured == 0 AND residual == 0 AND eligible
+quantized  iff |residual| >= |measured|
+else unverified
+may_support_binding = not reconstruction and status in ("exact","quantized")
+```
+
+Why this is the right shape: for the `source_pts_to_frame` hop the transform must actually reproduce the
+**ordinal** correspondence, so a non-uniform or non-integral case cannot be `exact`; whereas FR-15's
+`timeline_to_rendered` control (`identity`, sample `(0,10)`, residual 0) is a zero round-trip and stays
+`exact`. **FR-15's control and FR-04's negatives are simultaneously satisfied — no STOP conflict.**
+
+R-06.d's ruling text was updated in the same change (the stale lattice formula is quoted as superseded),
+which is precisely the "reconcile ruling + code + tests together" requirement. The pre-existing duplicate
+`R-06.d` heading was renumbered by the root to `R-06.e` so the corrected section is unique.
