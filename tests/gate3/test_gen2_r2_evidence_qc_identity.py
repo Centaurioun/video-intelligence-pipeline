@@ -151,23 +151,33 @@ class TestGen2R2ByteSourceIdentity(unittest.TestCase):
 
     # ------------------------------------------------------- R2-A(a): cross-source collision
     def test_cross_source_support_with_colliding_refinement_id_cannot_pass(self):
-        """BLOCKER-4(a): a record bound to a DIFFERENT byte source sharing one ``refinement_id``.
+        """BLOCKER-4(a): a record bound to a DIFFERENT byte source cannot ride a coverage key.
 
-        Pre-fix (OBSERVED): the record is fully ``is_binding_eligible`` against its OWN bytes and
-        the attestation covers the shared ``refinement_id``, so the shared key lets the foreign
-        record ride through ``may_consume_for_pass`` (``evidence.py:55-56``) and
-        ``QCReport.status`` (``qc.py:79-83``) — neither ever compares the record's
-        ``source_content_digest`` with the attestation digest.  FR-06 acceptance: a wrong
-        subject/digest must fail closed.
+        Originally the two sources COLLIDED on one ``refinement_id`` because the pre-fix preimage
+        (``refinement.py:317,334``) omitted the source digest.  Gen-2 closed that collision at the
+        producer (lane G-A content-addressed the preimage), so this test now asserts the closure
+        itself and then exercises the equivalence requirement on the strongest remaining form: the
+        foreign record is structurally IDENTICAL to the attested subject and is honestly bound to
+        its OWN bytes, differing only in byte source.
+
+        The authority being tested is unchanged (contract §4 FR-06/FR-14): a support item consumed
+        for a technical PASS must be bound to the SAME bytes the attestation was resolved against.
         """
         with scratch_dir("gen2-r2-colls") as d:
             p = _Pair(d)
             self.assertNotEqual(p.digest_a, p.digest_b, "setup: the two sources must differ in bytes")
-            self.assertEqual(
+            # Gen-2 BLOCKER-4 closure: identity is now content-addressed, so two byte sources can no
+            # longer share one coverage key.
+            self.assertNotEqual(
                 p.r_a["refinement_id"],
                 p.r_b["refinement_id"],
-                "setup: the two byte sources must collide on one coverage key (BLOCKER-4)",
+                "the coverage key must be content-addressed: records over different byte sources "
+                "must not collide on one refinement_id (BLOCKER-4)",
             )
+            # Equivalence axis: the foreign record is the same subject shape refined over its own
+            # bytes, and is honestly binding-eligible against those bytes.
+            self.assertEqual(p.r_a["start_ticks"], p.r_b["start_ticks"], "setup: identical start")
+            self.assertEqual(p.r_a["end_ticks"], p.r_b["end_ticks"], "setup: identical end")
             self.assertTrue(
                 is_binding_eligible(p.r_b),
                 "setup: the foreign record is itself honestly bound to its OWN bytes",
@@ -206,7 +216,14 @@ class TestGen2R2ByteSourceIdentity(unittest.TestCase):
         with scratch_dir("gen2-r2-colls-matched") as d:
             p = _Pair(d)
             matched_b = dict(p.r_b, evidence_class="MATCHED")
-            self.assertEqual(matched_b["refinement_id"], p.ref)
+            # Gen-2 BLOCKER-4 closure: the MATCHED foreign record is content-addressed to its OWN
+            # bytes, so it cannot share the attested subject's coverage key either.
+            self.assertNotEqual(
+                matched_b["refinement_id"],
+                p.ref,
+                "content-addressed identity: a MATCHED record over different bytes must not share "
+                "the attested subject's refinement_id",
+            )
             self.assertFalse(
                 may_consume_for_pass(matched_b, p.att, source_content_digest=p.digest_a),
                 "a MATCHED support bound to a different byte source must not be consumable",

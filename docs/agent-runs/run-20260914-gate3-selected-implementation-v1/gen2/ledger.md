@@ -101,4 +101,68 @@ the harness must expose verifiable model identity.
 
 ## 6. Rolling frontier
 
+### 6.1 RED wave — integrated additively
+
+All eight RED lanes handed off and were re-executed by the root at the exact base SHA. Integration
+is **additive only**: 8 new test modules + 8 lane memos, with **zero** non-`docs`/`tests` paths
+changed. Recorded RED at base: R1 18/15, R2 14/9, R3 25/17, R4 17/6, R5 21/14, R6 18/7, R7 15/3,
+R8 43/31.
+
+RED-module SHA-256 baselines (used to prove no writer altered a RED assertion):
+
+```
+0f57140964ce81a4ef5bc4f96d1573bc443773827c12a5831789e8ec0334a1ac  test_gen2_r1_source_temporal_authority.py
+571b070ea57a11b6c2b9f1b476af81381863941dd4c0c3c9e6cf6f3617d06852  test_gen2_r2_evidence_qc_identity.py
+c21db85d9becf67b48c6db1190383fc811ec36d0c831ed6c4723c6c187b0de1b  test_gen2_r3_receipt_run_integrity.py
+f7d264054c4f014ec3afa622d4e3804e7a84ab9aba2b9915ad34b59f6f8b6d0b  test_gen2_r4_tail_schema_conformance.py
+499158c7546b1778d31545c352dc9dad353a64f5a06d1d1bf578457744bc7fb7  test_gen2_r5_relation_mapping_authority.py
+5288d92b47c234f5e0392610ba03c87175f3f5fe4f0569e34ea353efc8f6c681  test_gen2_r6_plan_chain_provenance.py
+43776d2b1083fe1f18eb759a3e1cba318f9d0c3ba2975f1741af782327d17e3f  test_gen2_r7_integration_seams.py
+ed29f7f9cfa30aacada540d6071af9739412d426d900c46c25e20b446cf37c43  test_gen2_r8_stream_index_type_authority.py
+```
+
+### 6.2 Root adjudications issued during the RED wave
+
+* **BLOCKER-1** — the certifier's literal claim ("inline `measurement_artifact` dict binds") is
+  **REFUTED** by root reproduction: that form is structurally refused
+  (`BINDING_ENTRY_NAMES_NO_PERSISTED_ARTIFACT_PATH`). The load-bearing defect is the
+  **persisted-artifact path** seam, which the root reproduced (`"b"*64` binds with no file hashing to
+  it). The permanent regression is anchored on the reproduced behaviour, not the refuted phrasing.
+* **BLOCKER-8** — binding ruling `R-07.b` makes the **schema** the wrong side; the three tail fields
+  are added properties-only, typed with no `enum`/`const` per `R-07.a`.
+* **MAJOR-D** — **A.6 is correct** (`docs/superpowers/plans/2026-09-13-gate3-editing-qc-implementation.md:7957`,
+  `placements: items: string`); no ruling authorizes changing it. The repair is producer + consumer,
+  and `schemas/gate3/edit_plan_revision.json` is left byte-identical. Root initially leaned toward
+  loosening the schema and corrected this against primary text.
+* **MAJOR-C** — a `plan_scope == "REAL"`-conditioned reject is required: an unconditional one breaks
+  three frozen synthetic tests (`test_plan.py:21`, `test_m3_end_to_end.py:14`,
+  `test_fr15_full_chain.py::test_c2`).
+* **BLOCKER-6/7 fixture tension** — the frozen fixtures that hand-write inventory-less /
+  `attempt_id`-less manifests encode the closed defect. They are ROOT-RESERVED (ledger D2); writers
+  must report and not edit them. The root re-authors them to the authoritative
+  `runmanifest.build_run_manifest` shape **preserving every assertion**.
+* **BLOCKER-5 residual** — `scripts/run-gate3-suite.sh` is ROOT-RESERVED-INTEGRATION (ledger D5), so a
+  wholly fabricated but internally consistent manifest cannot be defeated inside `receipt.py` alone.
+  This is recorded as a **characterised, not-closed** residual; no claim of closure is permitted.
+
+### 6.3 MAJOR-D alias collision — ruled and steered
+
+G-D raised a genuine authority collision: a `to_record()`-only placement-id projection breaks
+root-reserved `tests/gate3/test_fr11_plan_chain.py:231`
+(`record["placements"][0]["placement_id"] = "TAMPERED"` becomes a `str` index). Root verified that
+`placement_interval` returns `None` for BOTH a bare id string AND the FR-11 minimal
+`{"placement_id","track"}` dict — so FR-13 is already vacuous for that fixture and the alias
+assertion does not depend on the interval shape. **Ruling:** implement the A.6 projection, keep
+`self.placements` as the full records, keep `digest` over full state, and apply ONE authorized
+root-reserved compatibility edit replacing that subTest with an emitted-list aliasing assertion
+(unweakened, and strengthened to prove the emitted list is a copy). Steered into G-B, which owns
+`plan.py`.
+
+### 6.4 Writer-wave dispositions
+
+| Lane | Scope | Memo/commit | Root disposition |
+| --- | --- | --- | --- |
+| G-D | BLOCKER-8 schema + MAJOR-D consumer | `gen2/G-D` @ `171d8fa` | **ACCEPTED-PENDING-INTEGRATION** — RED module byte-identical to baseline; schema delta exactly `R-07.b`; `edit_plan_revision.json` untouched; static checks `schemas,blob,properties` PASS; 0 pre-existing breakage |
+| G-E | BLOCKER-9 relations | `gen2/G-E` @ `143c48b`/`f69c484` | **ACCEPTED-PENDING-INTEGRATION** — RED module byte-identical to baseline; predicate recomputes FR-04 status via `validate_hop` and requires domain connectivity, fully fail-closed; full suite 507 OK (skipped=1); 0 pre-existing breakage |
+
 Sections 7+ are appended as the frontier advances.
