@@ -195,3 +195,31 @@ Sealed lanes preserved (docs-only tips vs the certified SHA): `gen2cert/A-author
 `gen2cert/C-integration-completeness`. Gen-2 writer lanes preserved under
 `gen2/R1..R8` (RED) and `gen2/G-A..G-E` (GREEN), worktrees under
 `/Users/yusuf/Repos/video-intelligence-pipeline-lanes/gate3-gen2-v1/`.
+
+## 9. Complete three-lane union
+
+Certifier A `ACCEPTABLE` (291 probes, 291 PASS) · Certifier B `BLOCKERS` (62 attacks: 11 EXPLOIT,
+51 REJECTED) · Certifier C `ACCEPTABLE` (7 probes; inventory 73 modules / 667 tests reconciled
+exactly). All three tips are documentation-only vs `a4fb19f4…` (0 non-doc/test/schema/script paths).
+
+Union adjudicated by evidence, not vote: **BLOCKED**. Three root-confirmed load-bearing blockers
+(GEN2-BLK-1 fabricated MATCHED QC support; GEN2-BLK-2 T8 DTS evidence unenforced for `source_pts`;
+GEN2-BLK-3 provenance-free bare-dict mapping licenses an FR-12 Match). Shared root cause: a
+provenance-free caller-authored record is admitted because shape/internal consistency was validated
+but artifact-borne provenance was not — the same class the root fixed in `render_adapter.py` during
+this generation.
+
+Additional union findings: MAJOR-A1 (shipped receipt CLI hardcodes its verifier attempt, so it can
+never be claimable against the shipped runner's persisted manifest — root-confirmed by code fact,
+fail-closed), MAJOR-A2 (admitted BLOCKER-5 residual, root-confirmed), F-C1 (`last_frame_extent` is
+inert in `_tail_evidence_ok` — root-confirmed: dropping it or setting it to 12 still binds, while
+dropping `extent_state` does not), MINOR-1/MINOR-3 (re-confirmed real, fail-safe, not load-bearing),
+and a docs-only 183-vs-184 path count in the freeze artifact.
+
+FR union board: **11/15 MET**; `NOT_MET` = FR-02, FR-12, FR-14 (load-bearing blockers) and FR-07
+(two MAJOR caveats).
+
+Full adjudication:
+`docs/gates/gate3/SELECTED_CANDIDATE_STATIC_RECERTIFICATION_2_FINAL_UNION.md`.
+
+**No generation 3 begun. No blocker patched. RT-01–RT-04 not run.**
