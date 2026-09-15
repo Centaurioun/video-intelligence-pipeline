@@ -12,7 +12,9 @@
 * Branch: `rem/R9-receipt-attempt-binding`
 * Worktree: `/Users/yusuf/Repos/video-intelligence-pipeline-lanes/gate3-selected-v1/lanes/R9-receipt-attempt-binding`
 * Head SHA after the implementation commits: `8bfb17c724ad12bc6e6d1209008a0cabd849d65a`
-* Memo commit: the final commit on this branch (recorded in the R9 handoff message)
+* Memo commit: `6eb53a9e7523c0fd6229b3574ecf7d21affb4aa9` (this file's first commit; the commit
+  carrying this line is the follow-up memo-only record commit, which is the branch tip reported in
+  the R9 handoff message)
 
 ## 2. Scope and question answered
 
@@ -316,7 +318,8 @@ authorized-path boundary.
   axes), and all five assigned honest call sites plus the shipped entry point bind the one canonical
   run attempt. RR-6's divergence test is inverted to the binding assertion.
 * Base SHA: `db571626ebcac09d55406a2d79c329840880acc2`. Head: `8bfb17c724ad12bc6e6d1209008a0cabd849d65a`
-  (plus this memo commit).
+  (implementation commits) + `6eb53a9` (this memo) + the follow-up memo-record commit (branch tip).
+* Memo commit: `6eb53a9e7523c0fd6229b3574ecf7d21affb4aa9` (see §1).
 * Changed paths: exactly the seven assigned code paths (§7) + this memo.
 * Blockers: **one** — the R6-module honest call site (§9.1) needs RR-8; until then the packet's
   "all OK" acceptance cannot be reached (suite exit 1: 480 tests, failures=3, errors=2 vs base's
