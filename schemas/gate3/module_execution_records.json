@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gate3.module_execution_records", "type": "object", "additionalProperties": false,
+  "required": ["run_id","attempt_id","idempotency_key","candidate_revision","records","evidence_digest"],
+  "properties": {
+    "run_id": {"type":"string","minLength":1},
+    "attempt_id": {"type":"string","minLength":1},
+    "idempotency_key": {"type":"string","minLength":1},
+    "candidate_revision": {"type":"string","minLength":1},
+    "evidence_digest": {"type":"string","minLength":64,"maxLength":64},
+    "records": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["module","phase","executed","returncode","outcome","stdout_sha256","stderr_sha256","record_digest"],
+        "properties": {
+          "module": {"type":"string","minLength":1},
+          "phase": {"type":"string","minLength":1},
+          "executed": {"type":"boolean"},
+          "returncode": {"type":"integer"},
+          "outcome": {"enum":["PASS","FAILED","TIMEOUT","SKIPPED","WALL_CLOCK_EXCEEDED"]},
+          "stdout_sha256": {"type":"string","minLength":64,"maxLength":64},
+          "stderr_sha256": {"type":"string","minLength":64,"maxLength":64},
+          "record_digest": {"type":"string","minLength":64,"maxLength":64}
+        }
+      }
+    }
+  }
+}

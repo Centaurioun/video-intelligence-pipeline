@@ -160,3 +160,111 @@ def build_run_manifest(*,run_id,attempt_id=None,idempotency_key,input_revision_r
     if out_dir:
         persist_run_manifest(m,pathlib.Path(out_dir)/"run-manifest.json")
     return m
+
+
+#: FR-07/FR-08 authority-protocol run evidence (Spec §17).  ONE attempt-bound collection.
+COLLECTION_REL_PATH="docs/gate3/evidence/module-execution-records.json"
+MODULE_OUTCOMES=("PASS","FAILED","TIMEOUT","SKIPPED","WALL_CLOCK_EXCEEDED")
+_RECORD_DIGEST_FIELDS=("module","phase","executed","returncode","outcome",
+                       "stdout_sha256","stderr_sha256")
+
+def record_digest(*,attempt_id,record):
+    """Per-record digest bound to the run attempt (Spec §17.2 item 3)."""
+    from gate3 import authority
+    payload={k:record.get(k) for k in _RECORD_DIGEST_FIELDS}
+    payload["attempt_id"]=attempt_id
+    return hashlib.sha256(authority.canonical_json(payload).encode("utf-8")).hexdigest()
+
+def build_module_execution_record(*,attempt_id,module,phase,executed,returncode,outcome,
+                                  stdout="",stderr=""):
+    """One module's execution record, derived from the runner's own subprocess result."""
+    if outcome not in MODULE_OUTCOMES:
+        raise ValueError(f"unknown module outcome: {outcome!r}")
+    if not isinstance(module,str) or not module.strip():
+        raise ValueError("module must be a non-empty string")
+    if not isinstance(executed,bool):
+        raise ValueError("executed must be a bool")
+    if not isinstance(returncode,int) or isinstance(returncode,bool):
+        raise ValueError("returncode must be an exact integer")
+    rec={"module":module,"phase":phase,"executed":executed,"returncode":returncode,
+         "outcome":outcome,
+         "stdout_sha256":hashlib.sha256((stdout or "").encode("utf-8")).hexdigest(),
+         "stderr_sha256":hashlib.sha256((stderr or "").encode("utf-8")).hexdigest()}
+    rec["record_digest"]=record_digest(attempt_id=attempt_id,record=rec)
+    return rec
+
+def build_module_execution_records(*,run_id,attempt_id,idempotency_key,candidate_revision,records):
+    """Build the single persisted collection artifact (Spec §17.1)."""
+    from gate3 import authority
+    built=[]
+    for raw in records:
+        built.append(build_module_execution_record(attempt_id=attempt_id,**raw))
+    doc={"run_id":run_id,"attempt_id":attempt_id,"idempotency_key":idempotency_key,
+         "candidate_revision":candidate_revision,"records":built}
+    doc["evidence_digest"]=authority.evidence_digest(authority.RECORD_KIND_RUN_EVIDENCE,doc)
+    return doc
+
+def derive_module_totals(collection):
+    """Aggregates are DERIVED PROJECTIONS of the records, never the authority source."""
+    records=(collection or {}).get("records") if isinstance(collection,dict) else None
+    if not isinstance(records,list):return {"modules_executed":0,"modules_passed":0,"failures":[]}
+    executed=[r for r in records if isinstance(r,dict) and r.get("executed") is True]
+    passed=[r for r in executed if r.get("outcome")=="PASS"]
+    failures=[r.get("module") for r in executed if r.get("outcome")!="PASS"]
+    return {"modules_executed":len(executed),"modules_passed":len(passed),"failures":failures}
+
+def module_execution_errors(collection,manifest,*,expected_modules):
+    """Fail-closed consistency of the per-module execution evidence (Spec §17.2 item 7)."""
+    from gate3 import authority
+    errors=[]
+    if not isinstance(collection,dict):
+        return ["MODULE_EXECUTION_EVIDENCE_ABSENT"]
+    records=collection.get("records")
+    if not isinstance(records,list) or not records:
+        return ["MODULE_EXECUTION_EVIDENCE_EMPTY"]
+    attempt=collection.get("attempt_id")
+    if not isinstance(attempt,str) or not attempt.strip():
+        errors.append("MODULE_EXECUTION_ATTEMPT_IDENTITY_ABSENT")
+    if isinstance(manifest,dict) and isinstance(manifest.get("attempt_id"),str):
+        if attempt!=manifest["attempt_id"]:
+            errors.append("MODULE_EXECUTION_ATTEMPT_ID_NOT_BOUND_TO_RUN_ATTEMPT")
+    declared=collection.get("evidence_digest")
+    if not isinstance(declared,str) or not declared:
+        errors.append("MODULE_EXECUTION_EVIDENCE_DIGEST_ABSENT")
+    else:
+        recomputed=authority.evidence_digest(authority.RECORD_KIND_RUN_EVIDENCE,collection)
+        if recomputed!=declared:
+            errors.append("MODULE_EXECUTION_EVIDENCE_DIGEST_MISMATCH")
+    seen=[]
+    for rec in records:
+        if not isinstance(rec,dict):
+            errors.append("MODULE_EXECUTION_RECORD_NOT_AN_OBJECT");continue
+        module=rec.get("module")
+        if not isinstance(module,str) or not module.strip():
+            errors.append("MODULE_EXECUTION_RECORD_MODULE_IDENTITY_ABSENT");continue
+        if module in seen:
+            errors.append(f"MODULE_EXECUTION_DUPLICATE_RECORD:{module}")
+        seen.append(module)
+        expected=record_digest(attempt_id=attempt,record=rec)
+        if rec.get("record_digest")!=expected:
+            errors.append(f"MODULE_EXECUTION_RECORD_DIGEST_MISMATCH:{module}")
+        if rec.get("outcome") not in MODULE_OUTCOMES:
+            errors.append(f"MODULE_EXECUTION_OUTCOME_INVALID:{module}")
+    if isinstance(expected_modules,(set,frozenset,list,tuple)):
+        expected_set=set(expected_modules)
+        for module in sorted(expected_set-set(seen)):
+            errors.append(f"MODULE_EXECUTION_RECORD_MISSING:{module}")
+        for module in sorted(set(seen)-expected_set):
+            errors.append(f"MODULE_EXECUTION_RECORD_NOT_IN_INVENTORY:{module}")
+    totals=derive_module_totals(collection)
+    observations=(manifest or {}).get("tool_runtime_observations") if isinstance(manifest,dict) else None
+    if isinstance(observations,dict):
+        declared_executed=observations.get("modules_executed")
+        if isinstance(declared_executed,int) and not isinstance(declared_executed,bool):
+            if declared_executed!=totals["modules_executed"]:
+                errors.append(f"MODULE_EXECUTION_MODULES_EXECUTED_NOT_ATTRIBUTABLE:{declared_executed}!={totals['modules_executed']}")
+        declared_passed=observations.get("tests_passed")
+        if isinstance(declared_passed,int) and not isinstance(declared_passed,bool):
+            if declared_passed!=totals["modules_passed"]:
+                errors.append(f"SUITE_COMPLETENESS_NOT_DERIVED:PASS_COUNT_NOT_ATTRIBUTABLE:{declared_passed}!={totals['modules_passed']}")
+    return errors
