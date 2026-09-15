@@ -9,7 +9,7 @@
 | Base `CERTIFICATION_SHA` | `32eb36438149ed307f8044425005838bf0c2c1f3` |
 | `PRODUCTION_CODE_SHA` | `32eb36438149ed307f8044425005838bf0c2c1f3` (identical) |
 | Output root | `docs/agent-runs/run-20260914-gate3-selected-implementation-v1/static-recertification-1/` |
-| Memo commit | recorded as the lane branch tip (see §7 handoff) |
+| Memo commit | `fda3fcb6c33a0e1e77db22230b1fac4ca7ee2397` (lane branch tip, see §7) |
 
 Topology verified before any work:
 
@@ -419,6 +419,8 @@ PYTHONPATH=src /opt/homebrew/bin/python3 -m unittest discover -s tests/gate3 -p 
 - Base `CERTIFICATION_SHA`: `32eb36438149ed307f8044425005838bf0c2c1f3`
 - Memo path: `docs/agent-runs/run-20260914-gate3-selected-implementation-v1/static-recertification-1/memos/C-A-authority-spec.md`
 - Lane-A evidence: `docs/agent-runs/run-20260914-gate3-selected-implementation-v1/static-recertification-1/lane-A/{README.md,probe_fr02_ctts_reorder.py,probe_fr02_reorder_refine.py,probe_fr07_candidate_identity.py}`
-- Lane tip commit SHA: reported in the final handoff message (`git rev-parse HEAD` after commit).
+- Lane tip commit SHA: `fda3fcb6c33a0e1e77db22230b1fac4ca7ee2397` is the commit that first carried this memo;
+  the memo text itself records that same SHA as its header `Memo commit`, so the header is authoritative
+  for the content commit and the true branch tip is reported by the final handoff message.
 - Verdict: `CERT_A_VERDICT: BLOCKERS`; blocker count 2.
 - No path under `docs/agent-runs/run-20260915-gate3-static-recert-v1/` exists in this lane's tip tree.
