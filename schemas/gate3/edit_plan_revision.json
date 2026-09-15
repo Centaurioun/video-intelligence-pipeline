@@ -13,6 +13,7 @@
     "placements": {"type":"array","items":{"type":"string"}},
     "pinned_refinements": {"type":"object"},
     "pinned_decisions": {"type":"object"},
+    "pinned_evidence_digests": {"type": "object"},
     "source_revision_ids": {"type":"array","items":{"type":"string"}},
     "supersedes": {"type":"string"}, "derived_from_refs": {"type":"array","items":{"type":"string"}},
     "producer_attempt_ref": {"type":"string"}, "policy_decision_ref": {"type":"string"}
