@@ -164,7 +164,12 @@ def _build_honest_chain(work_dir):
         stream_index=0,
         container_path=selected["path"],
     )
-    run_verification(evidence_dir=str(work), subjects=[refinement], container_path=selected["path"])
+    run_verification(
+        evidence_dir=str(work),
+        subjects=[refinement],
+        container_path=selected["path"],
+        attempt_id=ATTEMPT_ID,
+    )
     _write_json(work / "container-measurement.json", measurement_record(measurement))
     _write_json(work / "resource-evidence.json", _resource_evidence())
 
@@ -175,7 +180,7 @@ def _build_honest_chain(work_dir):
     _write_json(work / "run-manifest.json", {
         "run_id": "fr07-run",
         "idempotency_key": SELECTED_CANDIDATE_SHA,
-        "attempt_id": "fr07-run-attempt",
+        "attempt_id": ATTEMPT_ID,
         "input_revision_refs": [SELECTED_CANDIDATE_SHA],
         "failures": [],
         "tool_runtime_observations": {"modules_executed": 7, "tests_passed": 1},

@@ -142,7 +142,12 @@ def _honest_chain(work_dir, *, expected_total_tests=None, manifest=None):
         container_path=selected["path"],
     )
     assert "blocked" not in refinement, f"setup failed: honest refinement blocked: {refinement}"
-    run_verification(evidence_dir=str(work), subjects=[refinement], container_path=selected["path"])
+    run_verification(
+        evidence_dir=str(work),
+        subjects=[refinement],
+        container_path=selected["path"],
+        attempt_id=ATTEMPT_ID,
+    )
     report_path = work / "verification-report.json"
     if expected_total_tests is not None:
         document = json.loads(report_path.read_text())
@@ -159,6 +164,7 @@ def _honest_chain(work_dir, *, expected_total_tests=None, manifest=None):
     )
     honest_manifest = {
         "idempotency_key": SELECTED_CANDIDATE_SHA,
+        "attempt_id": ATTEMPT_ID,
         "input_revision_refs": [SELECTED_CANDIDATE_SHA],
         "failures": [],
         "tool_runtime_observations": {"modules_executed": 47, "tests_passed": 1},
