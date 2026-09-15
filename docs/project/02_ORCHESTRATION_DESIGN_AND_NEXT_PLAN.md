@@ -2,11 +2,11 @@
 
 **Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
 **Update frequency:** only after material orchestration/design changes  
-**Last refreshed:** 2026-09-13  
+**Last refreshed:** 2026-09-15  
 **Execution authority:** none created by this document; current explicit user authorization controls  
-**Latest reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
-**Prior reconciliation:** `docs/audits/2026-09-13-deepseek-harness-four-gate-executor-reconciliation.md`  
-**Ref snapshot:** dated 2026-09-13; re-fetch the Gate controller refs before treating any SHA below as current.
+**Latest reconciliation:** `docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md`  
+**Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
+**Ref snapshot:** dated 2026-09-15; re-fetch the Gate controller refs before treating any SHA below as current.
 
 ---
 
@@ -96,12 +96,12 @@ A Goal records durable objective/completion state; it does not itself guarantee 
 
 ## 5. Controller Ownership / Current Refs
 
-Current Gate controller refs (2026-09-13 reconciliation snapshot):
+Current Gate controller refs (2026-09-15 reconciliation snapshot; Gate-0/1/2 unchanged from 2026-09-13):
 
 - Gate 0: `controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
 - Gate 1: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
 - Gate 2: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
-- Gate 3: `controller/gate3/portfolio-v1@369f41e57216fad2dc1ded08a7a3c566b28b6002`
+- Gate 3: `controller/gate3/portfolio-v1@3ba8bc1f8975fca77f206e7089d65c794201ebee`
 
 Each `COORDINATOR_STATE.md` now declares DeepSeek Harness the preferred active executor and Codex the non-co-writer admin/fallback executor.
 
@@ -155,14 +155,24 @@ unexecuted, and is not authorized by the current reconciliation.
 
 ### Gate 3 — Editing / QC
 
-Maturity: `M1_CONTRACTED`.
+Maturity: `M1_CONTRACTED` (`M3_SYNTHETIC_READY` = `EVIDENCE_SUPPORTED`; `M3_PROMOTION = OWNER_RULING_PENDING`).
 
-Protected-media editing/export and production QC remain `NOT_OBSERVED` and unauthorized.
+A Gate-3 local synthetic functional prototype now exists and is independently accepted: accepted functional
+code SHA `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`, accepted evidence head
+`dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`, functional disposition
+`GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`. Historical static-security status remains
+`AUTHORITY_PROTOCOL_STATIC_CERTIFICATION_BLOCKED`; deferred hardening remains
+`DEFERRED_BY_OWNER_FOR_PROTOTYPE_COMPLETION`.
 
-Frontier: implementation-plan remediation after the plan certification returned `G3_PLAN_NEEDS_WORK`
-(frozen SHA `7d39003b87b908704b3da5422f01761850c809ac`, plan blob
-`c2f9d937a2cdbd7375871f02c88b3cb3c8e52608`), or hold at `M1_CONTRACTED` pending owner direction. A plan
-verdict is not a Gate promotion. Do not execute the plan or write Gate-3 implementation.
+Protected-media editing/export, real-media validation and production QC remain `NOT_OBSERVED` and
+unauthorized.
+
+Frontier: `FUNCTIONAL_PROTOTYPE_COMPLETE — PARKED FOR OWNER PORTFOLIO DIRECTION`
+(`STOPPED_AT_OWNER_FUNCTIONAL_FINISH_LINE`). The earlier plan-remediation frontier after the
+`G3_PLAN_NEEDS_WORK` plan certification (frozen SHA `7d39003b87b908704b3da5422f01761850c809ac`, plan blob
+`c2f9d937a2cdbd7375871f02c88b3cb3c8e52608`) is historical. Do not start another Gate-3 audit/repair
+campaign, do not promote `M3`, and do not execute against protected/real media; continuation requires new
+explicit owner direction. A plan verdict is not a Gate promotion.
 
 ---
 
@@ -205,7 +215,9 @@ before implementation.
 
 Each Gate frontier is independent. There is no single serial portfolio workflow: Gate 1 and Gate 2 are
 parked at `M3_SYNTHETIC_READY` before real outcome work, Gate 0 is at a plan-approval frontier before
-Phase A, and Gate 3 is at plan remediation under `M1_CONTRACTED`.
+Phase A, and Gate 3 is `FUNCTIONAL_PROTOTYPE_COMPLETE — PARKED FOR OWNER PORTFOLIO DIRECTION` under
+`M1_CONTRACTED` (local synthetic functional prototype independently accepted; `M3` promotion
+owner-ruling-pending).
 
 Current per-Gate next action:
 
@@ -214,7 +226,7 @@ Current per-Gate next action:
 | Gate 0 | `M3_SYNTHETIC_READY` | Owner review/approval of revised C² implementation plan | Owner approval of the plan; later, separate authorization for Task 9 live signed probe | Implementation Phase A, broad Stage-B remediation, PASS-contract change |
 | Gate 1 | `M3_SYNTHETIC_READY` | `PARKED_UPSTREAM_DEPENDENCY` before real benchmark outcome | Exact validity-bearing Gate-0 terminal milestone/receipt SHA, then new authorization | Real benchmark execution, winner selection |
 | Gate 2 | `M3_SYNTHETIC_READY` | `PARKED_UPSTREAM_DEPENDENCY` before real reliability/scale outcome | `DEP-1`, `DEP-5`, `DEP-6`, `DEP-9` closure, then new authorization | Real workload measurement, infrastructure adoption, `C-1`…`C-10` hardening |
-| Gate 3 | `M1_CONTRACTED` | Implementation-plan remediation after `G3_PLAN_NEEDS_WORK` | Plan remediation or explicit owner direction | Plan execution, Gate-3 implementation, protected media |
+| Gate 3 | `M1_CONTRACTED` | `FUNCTIONAL_PROTOTYPE_COMPLETE — PARKED FOR OWNER PORTFOLIO DIRECTION` | New explicit owner direction (portfolio) | Gate-3 functional expansion, further audit/repair, `M3`/Gate promotion, protected/real media |
 
 Historical note (completed, not current work): the one bounded admin Codex synchronization task, the
 verification of the DeepSeek amendment/profile/resource-policy/activation-plan files from canonical
@@ -229,6 +241,6 @@ No new permanent worktrees are required.
 
 Preservation refs and scientific invariants remain unchanged.
 
-Still prohibited without separate explicit authority: protected/archive media; held-out/scored Gate-0; Issue #17; Gate promotion; MPS/CUDA; provider/cloud inference or provider transport; model download/change; Linux preservation mutation; Network Extension/system filtering; entitlement widening merely to force PASS; destructive cleanup; force push; hard reset; `git clean`; reflog destruction; private-key export or Apple-account/certificate mutation.
+Still prohibited without separate explicit authority: protected/archive media; held-out/scored Gate-0; Issue #17; Gate promotion; MPS/CUDA; provider/cloud inference or provider transport; real-media Gate-3 validation; further Gate-3 audit/repair or functional-scope expansion; model download/change; Linux preservation mutation; Network Extension/system filtering; entitlement widening merely to force PASS; destructive cleanup; force push; hard reset; `git clean`; reflog destruction; private-key export or Apple-account/certificate mutation.
 
 For exact current SHAs and state, read `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` first.

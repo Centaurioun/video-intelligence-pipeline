@@ -2,16 +2,25 @@
 
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/DeepSeek Harness/Codex sessions  
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
-**Last reconciled:** 2026-09-13  
-**Canonical anchor before this reconciliation refresh:** `main@b7ded2ee6408fcf3d59ed25f8812139dc5e7f5f4`  
-**Latest reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
-**Prior reconciliation:** `docs/audits/2026-09-13-deepseek-harness-four-gate-executor-reconciliation.md`  
-**Reconciliation snapshot (remote Gate refs, 2026-09-13):**
+**Last reconciled:** 2026-09-15  
+**Canonical anchor before this reconciliation refresh:** `main@bcdffb5cdd70abe65b4e53034b0fed623e98d6b1`  
+**Latest reconciliation:** `docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md`  
+**Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
+**Reconciliation snapshot (remote Gate refs, 2026-09-15; Gate-0/1/2 refs below are unchanged from the 2026-09-13 snapshot, Gate 3 was re-fetched):**
 
 - Gate 0: `controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
 - Gate 1: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
 - Gate 2: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
-- Gate 3: `controller/gate3/portfolio-v1@369f41e57216fad2dc1ded08a7a3c566b28b6002`
+- Gate 3: `controller/gate3/portfolio-v1@3ba8bc1f8975fca77f206e7089d65c794201ebee`
+
+**Gate-3 accepted functional code SHA:** `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`  
+**Gate-3 accepted evidence head (docs-only over the code SHA):** `dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`  
+**Gate-3 corrected docs preservation tip:** `d02186627ddb48113b79ddd97022dfc5062200bf`  
+**Gate-3 independent acceptance audit:** `audit/gate3-functional-acceptance-reconciliation-20260915@30ba82a8cc7dcec0273b072f8b828c6deae086ba`  
+**Gate-3 preserved remote authority / plan refs:** `experiment/gate3-authority-protocol-v1@edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`, `planning/gate3-authority-protocol-v1@c926195b19edea00171f1824299dbb9d4cbdde02`  
+**Gate-3 functional disposition:** `GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`  
+**Gate-3 historical static-security disposition (unchanged):** `AUTHORITY_PROTOCOL_STATIC_CERTIFICATION_BLOCKED`  
+**Gate-3 deferred hardening (unchanged):** `DEFERRED_BY_OWNER_FOR_PROTOTYPE_COMPLETION`  
 
 **Four-Gate bootstrap branch:** `portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`  
 **DeepSeek executor amendment:** `docs/superpowers/specs/2026-09-13-deepseek-harness-four-gate-executor-amendment.md`  
@@ -21,7 +30,7 @@
 
 ## 1. Current Global State
 
-**Material event reconciled by this refresh:** Gate 2 transitioned `M1_CONTRACTED` → `M3_SYNTHETIC_READY` at its certified synthetic frontier. Gate 1's already-material `M3_SYNTHETIC_READY` transition was also recovered here from durable Gate-local evidence after the handoff had remained at stale `M1`.
+**Material event reconciled by this refresh:** the Gate-3 local synthetic functional prototype epoch completed and was independently accepted (`GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`) at accepted functional code SHA `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab` / accepted evidence head `dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`, with the historical static-security disposition and the owner's deferred-hardening marker preserved unchanged. Gate-3 development is now `STOPPED_AT_OWNER_FUNCTIONAL_FINISH_LINE`; Gate-3 maturity remains `M1_CONTRACTED`. (The previous refresh recorded the Gate-2 `M1_CONTRACTED` → `M3_SYNTHETIC_READY` transition and the recovery of Gate 1's already-material `M3_SYNTHETIC_READY` state.)
 
 Gate-0 synthetic implementation: `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_COMPLETE`.
 
@@ -202,17 +211,48 @@ require a newly authorized recertification cycle, which does not exist.
 
 Controller:
 
-`controller/gate3/portfolio-v1@369f41e57216fad2dc1ded08a7a3c566b28b6002`
+`controller/gate3/portfolio-v1@3ba8bc1f8975fca77f206e7089d65c794201ebee`
 
-Maturity remains `M1_CONTRACTED`. Protected-media editing/export and production QC remain `NOT_OBSERVED`
-and unauthorized. No Gate-3 implementation exists.
+Maturity remains `M1_CONTRACTED`. Protected-media editing/export, real-media validation and production QC
+remain `NOT_OBSERVED` and unauthorized. A **Gate-3 local synthetic functional prototype implementation now
+exists** on an isolated functional worktree/branch and is independently accepted; the earlier statement
+that "no Gate-3 implementation exists" is superseded.
 
-Current substantive frontier: implementation-plan remediation after a plan certification. The plan
-`docs/superpowers/plans/2026-09-13-gate3-editing-qc-implementation.md` was certified at frozen SHA
-`7d39003b87b908704b3da5422f01761850c809ac` (plan blob `c2f9d937a2cdbd7375871f02c88b3cb3c8e52608`) and
-returned `G3_PLAN_NEEDS_WORK` (7 verified blocking + 26 verified material defects).
-`G3_PLAN_EXECUTION_SHA` is deliberately `NOT BOUND` and no implementation run ledger exists. A plan verdict
-is not a Gate promotion and is not treated as one.
+Accepted functional epoch:
+
+- accepted functional code SHA: `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`;
+- accepted evidence head (docs-only over the code SHA): `dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`;
+- base / frozen candidate: `d36765212ecb34e0aa7565998b47969a2253d67e`;
+- functional branch: `experiment/gate3-functional-prototype-v1` (worktree
+  `/Users/yusuf/Repos/video-intelligence-pipeline-functional-v1`), remotely preserved at
+  `d02186627ddb48113b79ddd97022dfc5062200bf`;
+- functional disposition: `GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`;
+- independent acceptance audit: `audit/gate3-functional-acceptance-reconciliation-20260915@30ba82a8cc7dcec0273b072f8b828c6deae086ba`;
+- corrected docs preservation tip: `d02186627ddb48113b79ddd97022dfc5062200bf`;
+- preserved remote authority / plan refs: `experiment/gate3-authority-protocol-v1@edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`,
+  `planning/gate3-authority-protocol-v1@c926195b19edea00171f1824299dbb9d4cbdde02`.
+
+Historical static-security disposition is unchanged: `AUTHORITY_PROTOCOL_STATIC_CERTIFICATION_BLOCKED`.
+Deferred hardening remains `DEFERRED_BY_OWNER_FOR_PROTOTYPE_COMPLETION` and is not repaired here.
+
+Maturity ruling: `M1_CONTRACTED` remains the current authorized maturity; `M3_SYNTHETIC_READY` is
+`EVIDENCE_SUPPORTED` by the authoritative receipt but is **not self-promoted** — `M3_PROMOTION =
+OWNER_RULING_PENDING`.
+
+Current substantive frontier: `FUNCTIONAL_PROTOTYPE_COMPLETE — PARKED FOR OWNER PORTFOLIO DIRECTION`.
+Gate-3 functional development is `STOPPED_AT_OWNER_FUNCTIONAL_FINISH_LINE`. No further Gate-3
+audit/repair campaign is authorized; the next movement requires new explicit owner direction. The prior
+plan-remediation frontier after the `G3_PLAN_NEEDS_WORK` plan certification (frozen SHA
+`7d39003b87b908704b3da5422f01761850c809ac`, plan blob `c2f9d937a2cdbd7375871f02c88b3cb3c8e52608`) is
+historical, not current; `G3_PLAN_EXECUTION_SHA` remains deliberately `NOT BOUND`. A plan verdict is not a
+Gate promotion and is not treated as one.
+
+Non-claims: production `NOT_CLAIMED`; protected/archive media `NOT_AUTHORIZED` / `NOT_OBSERVED`;
+real-media validation `NOT_OBSERVED`; provider/cloud/model `NOT_AUTHORIZED` / `NOT_EXECUTED`; Gate
+promotion `NOT_AUTHORIZED`. Known non-blocking functional limitations `F-1`–`F-5` and `F-7` are recorded
+in `docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md` (`F-6` was a
+documentation-only defect corrected by the docs-only handoff tip `d021866…`). None blocks end-to-end local
+synthetic operation at the accepted SHA from the repository root.
 
 ### Common Gate-local invariants
 
@@ -281,6 +321,8 @@ Still prohibited without separate explicit authority:
 - Linux preservation mutation;
 - Network Extension/system filtering;
 - broad entitlement widening merely to force PASS;
+- Gate-3 real-media / protected-media validation;
+- further Gate-3 audit, repair, or functional-scope expansion without new explicit owner direction;
 - Gate-2 hardening `C-1`…`C-10`;
 - destructive cleanup;
 - force push, hard reset, `git clean`, reflog destruction;
@@ -303,11 +345,14 @@ Each Gate's frontier is independent. Do not run a single serial portfolio workfl
 - **Gate 2:** remain `PARKED_UPSTREAM_DEPENDENCY` at `M3_SYNTHETIC_READY`. Enabling events are `DEP-1`,
   `DEP-5`, `DEP-6` and `DEP-9` above; then new authorization for an exact real workload. Do not measure
   real reliability/scale, adopt infrastructure, or implement `C-1`…`C-10`.
-- **Gate 3:** remediate the implementation plan against the 7 blocking and 26 material findings from
-  `G3_PLAN_NEEDS_WORK`, or hold at `M1_CONTRACTED` pending owner direction. Do not execute the plan, write
-  implementation, or touch protected media.
+- **Gate 3:** hold at `FUNCTIONAL_PROTOTYPE_COMPLETE — PARKED FOR OWNER PORTFOLIO DIRECTION` /
+  `STOPPED_AT_OWNER_FUNCTIONAL_FINISH_LINE`. The local synthetic functional prototype is independently
+  accepted at `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab` (evidence head `dadbcfc4…`). Do not start a
+  further Gate-3 audit/repair campaign, do not expand Gate-3 functional scope, do not promote `M3`, and do
+  not touch protected/real media. The next movement requires new explicit owner direction.
 
-No Gate implementation was started by this reconciliation.
+This reconciliation started no Gate implementation; the Gate-3 local synthetic functional prototype it
+records was produced earlier under a separate, separately authorized epoch.
 
 ---
 
