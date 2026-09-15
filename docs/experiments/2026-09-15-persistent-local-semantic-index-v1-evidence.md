@@ -502,7 +502,7 @@ uncommitted tail left behind).
 ### 7.2 Inherited spike protections
 
 ```bash
-PYTHONPATH=examples:src pytest -q \
+PYTHONPATH=src pytest -q \
   experiments/single-video-semantic-spike/test_text_padding_regression.py \
   experiments/single-video-semantic-spike/test_one_pass_sampler.py
 ```
