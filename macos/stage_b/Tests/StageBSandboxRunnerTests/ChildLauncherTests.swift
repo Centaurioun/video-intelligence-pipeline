@@ -15,7 +15,8 @@ final class ChildLauncherTests: XCTestCase {
             "ffmpeg_path": "/bin/sh", "ffprobe_path": "/bin/sh", "output_root": root.path,
             "deny_root": "/", "worker_receipt": root.appendingPathComponent("worker.json").path,
             "runner_attestation": root.appendingPathComponent("attestation.json").path,
-            "loopback_port": 39001, "proxy_port": 39002, "expected_weights_sha256": NSNull()
+            "loopback_port": 39001, "proxy_port": 39002, "expected_weights_sha256": NSNull(),
+            "execution_mode": "STAGE_A_AND_STAGE_B"
         ]
         let configData = try JSONSerialization.data(withJSONObject: configJSON)
         try configData.write(to: configPath)

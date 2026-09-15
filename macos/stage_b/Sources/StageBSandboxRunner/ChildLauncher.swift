@@ -29,6 +29,11 @@ public enum ChildLauncher {
                 executableURL: config.pythonExecutable,
                 arguments: ["-m", "gate0.feasibility.macos_stage_b_worker", "--config", configPath.path],
                 environment: config.sanitizedEnvironment,
+                // Safe-path rule: the worker's CWD is the run's output root, never
+                // the repository, so a CWD-relative module can never shadow a
+                // governed `gate0.*` module.  Combined with PYTHONSAFEPATH=1 in
+                // `sanitizedEnvironment`, the executed source is the declared one.
+                currentDirectoryURL: config.outputRoot,
                 standardOutput: stdout,
                 standardError: stderr)
         } catch let error as ChildLifecycleError {

@@ -21,10 +21,26 @@ public struct ChildLifecycleRecord: Codable, Equatable, Sendable {
     public let forced: Bool
     public let cleanupDurationMilliseconds: Int64
     public let postCleanupAlive: Bool
+    /// Post-cleanup liveness result over the worker's OBSERVED pre-cleanup PID
+    /// set.  `nil` means the census was never observed -- it is never `[]`, which
+    /// would assert a successful empty census.
+    public let orphanedChildPIDs: [Int32]?
+    /// The census method retained from the worker's ingest, or `nil` when the
+    /// observation was unavailable.
+    public let censusMethod: String?
+    /// The dedicated probe child, retained for C4 lineage.  Distinct from
+    /// `childPID`, which is the runner's direct child (the Python worker).
+    public let probeChildPID: Int32?
+    public let workerCensusDigest: String?
+
+    /// The runner's direct child -- the Python worker -- never the probe child.
+    public var directChildPID: Int32? { childPID }
 
     public init(childPID: Int32?, exitStatus: Int32?, terminationReason: ChildTerminationReason,
                 graceful: Bool, forced: Bool, cleanupDurationMilliseconds: Int64,
-                postCleanupAlive: Bool) {
+                postCleanupAlive: Bool, orphanedChildPIDs: [Int32]? = nil,
+                censusMethod: String? = nil, probeChildPID: Int32? = nil,
+                workerCensusDigest: String? = nil) {
         self.childPID = childPID
         self.exitStatus = exitStatus
         self.terminationReason = terminationReason
@@ -32,8 +48,39 @@ public struct ChildLifecycleRecord: Codable, Equatable, Sendable {
         self.forced = forced
         self.cleanupDurationMilliseconds = cleanupDurationMilliseconds
         self.postCleanupAlive = postCleanupAlive
+        self.orphanedChildPIDs = orphanedChildPIDs
+        self.censusMethod = censusMethod
+        self.probeChildPID = probeChildPID
+        self.workerCensusDigest = workerCensusDigest
     }
 }
+
+/// The worker's retained final pre-cleanup descendant observation, ingested by
+/// the runner.  The Python worker is the SOLE pre-cleanup census producer; the
+/// signed runner never independently reconstructs this observation.
+public struct WorkerCensusIngest: Codable, Equatable, Sendable {
+    public let observationState: String        // OBSERVED | NOT_OBSERVED
+    public let censusMethod: String
+    public let workerPID: Int32
+    public let descendantPIDs: [Int32]?
+    public let errorPrimitive: String?
+    public let observationDigest: String?
+}
+
+/// The single census-method string; identical to the Python worker's
+/// `CENSUS_METHOD` and to `V3_LIFECYCLE_FIELDS`'s required value.
+public let stageBWorkerCensusMethod = "WORKER_FINAL_DESCENDANT_CENSUS_PLUS_POST_CLEANUP_LIVENESS"
+
+/// Post-cleanup liveness ONLY.  Never synthesises an empty list from
+/// unavailable evidence: an unavailable census stays `NOT_OBSERVED`.
+public func postCleanupOrphans(ingest: WorkerCensusIngest,
+                               liveness: (Int32) -> Bool) -> (pids: [Int32]?, method: String?) {
+    guard ingest.observationState == "OBSERVED", let observed = ingest.descendantPIDs else {
+        return (nil, nil)                      // stays NOT_OBSERVED; never []
+    }
+    return (observed.filter(liveness), stageBWorkerCensusMethod)
+}
+
 
 public enum ChildLifecycleError: Error, Equatable, CustomStringConvertible {
     case alreadyRunning
