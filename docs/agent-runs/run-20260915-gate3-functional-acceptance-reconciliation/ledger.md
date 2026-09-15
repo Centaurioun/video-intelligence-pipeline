@@ -80,5 +80,32 @@
 ## Artifacts
 
 * Lane memos: `lanes/{A-git-lineage-scope,B-media-generation-path,C-temporal-vfr,D-placement-mapping-reverse,E-verifier-technical-qc,F-receipt-terminal-artifact,G-rerun-durability-suite,H-finish-line-adjudication}.md`
+* Preparation lanes: `lanes/{P1-preservation-graph,P2-handoff-corrections,P3-controller-state-draft,P4-canonical-handoff-draft}.md`
 * Root replay: `lanes/ROOT-replay.md`
 * Root scratch: `/tmp/g3recon/**`
+
+## Durable preservation + global reconciliation (2026-09-15, owner-authorized follow-up epoch)
+
+Terminal local state after preservation, controller update and canonical reconciliation (recorded inline
+because a commit cannot cite its own SHA):
+
+| Ref | Tip SHA |
+| --- | --- |
+| `origin/main` | `6dd2022363576ae8132c5a8cefe291f1388709ac` |
+| `origin/controller/gate3/portfolio-v1` | `3ba8bc1f8975fca77f206e7089d65c794201ebee` |
+| `origin/experiment/gate3-functional-prototype-v1` | `d02186627ddb48113b79ddd97022dfc5062200bf` |
+| `origin/experiment/gate3-authority-protocol-v1` | `edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7` |
+| `origin/planning/gate3-authority-protocol-v1` | `c926195b19edea00171f1824299dbb9d4cbdde02` |
+| `origin/audit/gate3-functional-acceptance-reconciliation-20260915` | `30ba82a8cc7dcec0273b072f8b828c6deae086ba` |
+
+* `ACCEPTED_EVIDENCE_HEAD = dadbcfc4be1f397e5966fd8e8d68a079d93c67b1` (preserved as historical; not rewritten).
+* `CORRECTED_DOCS_PRESERVATION_TIP = d02186627ddb48113b79ddd97022dfc5062200bf` (docs-only handoff correction:
+  §3 plan-citation range, §6 reproducibility precondition, §6 digest-stability note).
+* `FUNCTIONAL_CODE_SHA = 1eddef9e31c705f3e07bf55b3de95f8807d1a1ab` (byte-identical inside `d021866`).
+* Fixed a first-pass ledger error: the F-6a "missing `3716a3e3`" finding was **withdrawn** after lane P2's
+  cross-check against lane F's receipt binding record; `3716a3e3…` is the handoff-run `verifier_report_digest`
+  (distinct from `container_measurement_digest` `86dd06c5…`).
+* Known unresolved and reported, NOT repaired: `bash scripts/verify-workspace.sh` in the canonical repo fails
+  on one pre-existing, unrelated item — `src/.DS_Store`, an untracked, git-ignored macOS artifact dated
+  2026-09-13, outside the verifier's authorized `src/` paths. No source file was added or changed by this
+  reconciliation; deleting it was outside the authorized scope.
