@@ -15,6 +15,10 @@ STAGE_B_SCHEMA_VERSION_V1 = "stage-b-app-sandbox.v1"
 STAGE_B_SCHEMA_VERSION_V2 = "stage-b-app-sandbox.v2"
 WORKER_SCHEMA_VERSION_V1 = "stage-b-worker.v1"
 WORKER_SCHEMA_VERSION_V2 = "stage-b-worker.v2"
+# v3 discriminators.  Additive only: v1/v2 strings above are byte-identical and
+# no alias may select between versions.
+STAGE_B_SCHEMA_VERSION_V3 = "stage-b-app-sandbox.v3"
+WORKER_SCHEMA_VERSION_V3 = "stage-b-worker.v3"
 STAGE_B_BACKEND_ID = "macos_app_sandbox_v1"
 CERTIFIED_STAGE_A_CANDIDATE_SHA = "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428"
 
@@ -84,6 +88,28 @@ V2_FORBIDDEN_DERIVED_FIELDS = frozenset({
     "provider_identity_specific_transport_observed", "provider_identity_claim",
     "verdict",
 })
+
+# ---------------------------------------------------------------------------
+# v3 environment rule sets (plan Task 1 / R3-6).
+#
+# The v2 allowlist is the frozen historical baseline.  The v3 rule sets are
+# *derived from* it and never mutate it: ``ENVIRONMENT_ALLOWLIST_V3`` is
+# ``ALLOWED_ENVIRONMENT_KEYS_V2 | {"PYTHONSAFEPATH"}`` and
+# ``ALLOWED_ENVIRONMENT_KEYS_V2`` itself is unchanged by any v3 addition.
+# ---------------------------------------------------------------------------
+ALLOWED_ENVIRONMENT_KEYS_V2 = frozenset({
+    "PATH", "VIRTUAL_ENV", "PYTHONNOUSERSITE", "PYTHONPATH", "HF_HUB_OFFLINE",
+    "TRANSFORMERS_OFFLINE", "PYTHONDONTWRITEBYTECODE", "TOKENIZERS_PARALLELISM",
+    "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
+    "XDG_CACHE_HOME", "HF_HOME", "TMPDIR", "VIP_STAGE_B_RUN_ID"})
+ENVIRONMENT_ALLOWLIST_V3 = ALLOWED_ENVIRONMENT_KEYS_V2 | {"PYTHONSAFEPATH"}
+PROHIBITED_ENV_PROXY_KEYS_V3 = frozenset({
+    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy",
+    "NO_PROXY", "no_proxy", "FTP_PROXY", "ftp_proxy", "SOCKS_PROXY", "socks_proxy"})
+PROHIBITED_ENV_CREDENTIAL_KEYS_V3 = frozenset({
+    "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY",
+    "TWELVELABS_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AZURE_OPENAI_API_KEY"})
+ENVIRONMENT_RUN_VARIANT_KEYS_V3 = frozenset({"XDG_CACHE_HOME", "HF_HOME", "TMPDIR"})
 
 _VARIANT_KEYS = frozenset({"wall_seconds", "pid", "process_id", "child_pid",
                            "cleanup_duration_milliseconds", "started_at", "finished_at"})

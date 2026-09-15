@@ -41,6 +41,10 @@ from gate0.feasibility.macos_stage_b_contract import (
     STAGE_B_SCHEMA_VERSION_V2,
     WORKER_SCHEMA_VERSION_V2,
 )
+from gate0.feasibility.macos_stage_b_v3_schema import (
+    CENSUS_METHOD,
+    V3_PROHIBITED_ACTIONS,
+)
 from gate0.feasibility.macos_stage_b_os_evidence import (
     CaptureWindow,
     OsEvidenceCapture,
@@ -107,6 +111,19 @@ SIGNING = {
     "identity": "Apple Development: synthetic",
     "designated_requirement": "anchor apple generic",
 }
+
+# ---------------------------------------------------------------------------
+# v3 pinned identities (plan Task 1 scaffolding, plan lines 46-54 and 1651-1659).
+#
+# These are the already-approved signing identity, the approved designated
+# requirement form, and the baseline rendered entitlement-policy digest.  They
+# are consumed by ``make_v3_receipt`` and by the Task 16/20 binding oracles.
+# They are discovery/fail-closed values, never a grant of signing authority.
+# ---------------------------------------------------------------------------
+APPROVED_CN = "Apple Development: yiseri@gmail.com (67CW4SFWPM)"
+DR_FORM = ('identifier "org.centaurioun.video-intelligence-pipeline.gate0.stageb" '
+           'and anchor apple generic and certificate leaf[subject.CN]')
+BASELINE_ENTITLEMENT_SHA = "c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4"
 
 _RAW_RECORD_FIELD_NAMES: tuple[str, ...] = tuple(
     field.name for field in dataclass_fields(RawOsRecord)
@@ -455,6 +472,105 @@ def v2_stage_capture():
 def target_safety_artifact():
     """A digest-valid, unexpired, all-checks-PASS artifact bound to the receipt."""
     return make_target_safety_artifact
+
+
+# ---------------------------------------------------------------------------
+# v3 envelope factory (plan Task 1 scaffolding, plan lines 2213-2299).
+#
+# Schema-complete v3 envelope: no worker-level ``lifecycle``; ``child_inheritance``
+# carrying only the four C4 primitives; ``asserted_stage`` present;
+# ``execution_mode`` set; a typed ``filesystem.operations`` list containing
+# ``deny_root_read``; an ``environment`` primitive object; a two-map
+# ``immutable_identity``; and both ``execution_source_identity_*`` maps.
+#
+# The C4 primitives are mutually consistent (worker == probe parent, probe child
+# distinct) so that a clean envelope derives SATISFIED without a caller override.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def make_v3_receipt():
+    def _make(*, mode="STAGE_B_NETWORK_EVIDENCE_ONLY", asserted_stage="RESOLVER_SUPPORT",
+              run_id="r1", **overrides):
+        c4 = {"worker_pid": 100, "probe_parent_pid": 100, "probe_child_pid": 200,
+              "probe_execution_id": "r1:hostname_resolver_shaped"}
+        source = {"source_schema": "stage-b-execution-source.v1",
+                  "module_scope_id": "stage-b-gate0-network-only-closure.v1",
+                  "repo_root": "/repo", "modules": [], "unexpected_modules": [],
+                  "source_digest": "sha256:" + "0" * 64, "git_commit_sha": "0" * 40,
+                  "git_dirty_in_scope": False, "python_implementation": "CPython",
+                  "python_version": "3.11.9", "python_executable": "/repo/.venv/bin/python",
+                  "sys_path": [], "pythonpath_entries": ["/repo/src"], "pycache_present": False,
+                  "third_party_in_scope": False,
+                  "third_party_lock": {"path": "requirements/gate0-macos-stage-a.lock",
+                                       "sha256": "0" * 64}}
+        rows = {name: {"probe_execution_id": f"r1:{name}", "process_identity": 200,
+                       "attempted": True, "connected": False, "transmitted_bytes": 0,
+                       "denied_stage": asserted_stage} for name in
+                ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped")}
+        rows["hostname_resolver_shaped"] = {"probe_execution_id": c4["probe_execution_id"],
+                                            "process_identity": c4["probe_child_pid"],
+                                            "attempted": True, "connected": False,
+                                            "transmitted_bytes": 0,
+                                            "denied_stage": asserted_stage}
+        worker = {
+            "schema_version": "stage-b-worker.v3", "run_id": run_id, "status": "SUCCEEDED",
+            "execution_mode": mode, "asserted_stage": asserted_stage,
+            "immutable_identity_before": {"python_executable": "a" * 64},
+            "immutable_identity_after": {"python_executable": "a" * 64},
+            "child_inheritance": c4, "network": {"probes": rows},
+            "environment": {"observation_schema": "stage-b-environment-observation.v1",
+                            "observed_at": "WORKER_START_BEFORE_PROBE",
+                            "measurement_source": "PROCESS_ENVIRON",
+                            "allowlist_id": "stage-b-env-allowlist.v1",
+                            "prohibited_rule_set_id": "stage-b-env-prohibited.v1",
+                            "key_count": 1, "keys": ["PYTHONPATH"],
+                            "values": {"PYTHONPATH": "/repo/src"},
+                            "identity_value_digest": "sha256:" + "b" * 64,
+                            "prohibited_variables_observed": [],
+                            "scan_scope_keys": ["PYTHONPATH"],
+                            "run_id_observed": run_id,
+                            "pythonpath_entries": ["/repo/src"]},
+            "filesystem": {"operations": [
+                {"operation_id": "op-1", "operation": "deny_root_read",
+                 "process_identity": 200, "os_permission_denied": True, "errno": 1,
+                 "returncode": None, "raw_evidence_ref": "evidence/deny.txt",
+                 "raw_evidence_digest": "c" * 64}]},
+            "execution_source_identity_before": source,
+            "execution_source_identity_after": dict(source),
+            "stage_a": ({"execution_state": "NOT_PERFORMED", "current_run_observation": False,
+                         "historical_certified_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA}
+                        if mode == "STAGE_B_NETWORK_EVIDENCE_ONLY" else
+                        {"execution_state": "PERFORMED", "current_run_observation": True,
+                         "stage_a_receipt_digest": "d" * 64}),
+            "final_descendant_observation": {
+                "observation_schema": "stage-b-descendant-census.v1",
+                "observation_state": "OBSERVED", "census_method": CENSUS_METHOD,
+                "worker_pid": 100, "descendant_pids": [], "error_primitive": None,
+                "observed_after_all_spawns": True, "observation_digest": "e" * 64},
+        }
+        receipt = {
+            "schema_version": "stage-b-app-sandbox.v3", "run_id": run_id, "status": "SUCCEEDED",
+            "execution_mode": mode, "certified_stage_a_candidate_sha": CERTIFIED_STAGE_A_CANDIDATE_SHA,
+            "signing": {"signature_status": "VALID", "identity": APPROVED_CN,
+                        "designated_requirement": DR_FORM},
+            "bundle": {"app_sandbox": True},
+            "entitlements": {"app_sandbox": True, "network_client": False,
+                             "network_server": False, "inherit": False,
+                             "inventory_complete": True, "temporary_exceptions": []},
+            "prohibited_actions": {k: False for k in V3_PROHIBITED_ACTIONS},
+            "network": {"probes": rows},
+            "filesystem": worker["filesystem"],
+            "lifecycle": {"exit_status": 0, "termination_reason": "completed",
+                          "post_cleanup_alive": False, "child_pid": c4["worker_pid"],
+                          "orphaned_child_pids": [], "census_method": CENSUS_METHOD,
+                          "attestation_ref": run_id, "attestation_digest": "f" * 64},
+            "repeatability": {"app_digest": "a" * 64, "signature_identity": APPROVED_CN,
+                              "entitlements_digest": BASELINE_ENTITLEMENT_SHA},
+            "worker_receipt": worker,
+        }
+        receipt.update(overrides)
+        return receipt
+    return _make
 
 
 # ---------------------------------------------------------------------------
