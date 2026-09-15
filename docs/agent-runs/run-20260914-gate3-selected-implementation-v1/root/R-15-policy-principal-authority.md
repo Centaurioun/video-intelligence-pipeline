@@ -139,3 +139,35 @@ Out of scope and not authorized by this ruling: creating a policy-decision store
 `EditorialDecision` field set; changing `principal_kind` enumerations; promoting maturity; any
 runtime execution. `plan.py` is owned by lane L-A (FX-2) until it hands off, so the FX-5 change is
 serialized behind that lane and may not run concurrently with it.
+
+---
+
+## §R-15.f — What "resolves" means, precisely (root reading of the frozen helpers)
+
+`pinned_decisions` is **keyed by refinement id**, not by `decision_id`. In
+`tests/gate3/test_fr11_plan_chain.py`:
+
+```python
+decisions = {"r": decision}          # key = refinement id
+def human_decision(decision_id="d", refinement_id="r", ...)   # decision_id = "d"
+```
+
+and `plan.py`'s own construction loop reads `d=self.pinned_decisions.get(rid)` where `rid` is the
+refinement id. Therefore the frozen code's first branch — `pinned=self.pinned_decisions.get(ref)` —
+already means "the ref names a **pinned refinement key**".
+
+**Binding resolution rule (do not widen):** `policy_decision_ref` resolves **iff** it is a key of
+`pinned_decisions` **and** the value at that key is an `EditorialDecision` that is
+`real_authority_eligible` with `fixture_scope is None`.
+
+Do **not** additionally accept a match on `EditorialDecision.decision_id`, and do not scan
+`pinned_decisions.values()`. Key lookup is the frozen code's own semantics; adding a second
+resolution path would be scope widening invented by remediation. Consequence to record openly in the
+lane memo: a re-shaped positive control will read `policy_decision_ref="r"` (a refinement key), which
+looks unusual, but it is precisely what the frozen first branch resolves, and it is the **only**
+honest path to `export_eligible` in this substrate — which is exactly why R-15.b.6 forbids
+hard-coding the property to `False`.
+
+If a lane concludes that this makes `export_eligible` unreachable for any *realistic* production
+reference, that is a **finding to report**, not a licence to invent an external policy-decision
+registry (R-15.b.2, §R-15.e).
