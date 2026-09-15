@@ -1162,3 +1162,86 @@ L-B's `receipt.py` hunk after L-C integrates. No two writers ever share a writab
 
 FX-2 remains a dependency for plan-authority downstream work, so it is launched in this first batch and
 FX-5/FX-6 are held behind it rather than run against soon-to-change consumption semantics.
+
+---
+
+## 23. Round-39 continuation — wave-2/3 dispatch and root-independent defect-class audit
+
+Owner instruction resumed this epoch ("RESUME ROOT EPOCH 1"); goal
+`goal-cc8e42ec-9ccf-46e8-98c8-429c23e91ddd` revision 3, round 39.
+
+### 23.a Lanes in flight (all created from `ec59280`, code substrate `e14ec17`)
+
+| Lane | Defect | Owned paths | State |
+| --- | --- | --- | --- |
+| R4 (L-A) | FX-2 binding-authority split | `refinement.py`, `evidence.py`, `plan.py`, `R-14-*.md` | running |
+| R5 (L-B) | FX-4 QC identity seam + FR-07 D1(c) | `qc.py`, `verify.py` | running |
+| R6 (L-C) | FX-1 absent-typed-field residual | `receipt.py` | running |
+| R7 (L-D) | `ingress.py:123` truthiness | `ingress.py` | running |
+| R8 (L-E) | FX-6 fixture principal authority | `editorial.py`, `R-15` (read-only, abs path) | running |
+
+R8 was added after the frontier was recomputed: FX-6 lives entirely in `editorial.py`, which no other
+lane owns, and `plan.py:55` merely *consumes* the property — so FX-6 parallelises with wave 2 and
+does **not** need to wait behind L-A. The failure of my first `head`-based progress check (all four
+wave-2 worktrees showed `head=ec59280 dirty=0`, which I initially misread as "lanes never started")
+was resolved by `list_agents`, which showed all four `running`. **Lane liveness must be read from the
+registry, and lane progress from artifact state; neither alone is sufficient.** Lanes had simply not
+committed yet.
+
+### 23.b R-15 ruling and the second false positive control (root's own independent finding)
+
+`root/R-15-policy-principal-authority.md`, committed this round at **`6ad9d22`** (docs-only; code
+state remains `e14ec17`). It closes FX-5 and FX-6 as instances of the **same class as FX-2**: a
+predicate that inspects the *shape* of a reference and then grants authority that only a *resolved*
+object may grant.
+
+Independently of certifier B, the root read `tests/gate3/test_fr11_plan_chain.py:373` and found that
+`test_control_plan_with_production_authorization_may_be_export_eligible` asserts
+`plan.export_eligible is True` for `policy_decision_ref="auth://production/plan/P/1"` — a reference
+that resolves to no pinned decision and therefore passes for exactly the reason the FX-5 attack
+passes. **A positive control in the frozen suite asserts the exploit.** Disposition per R-15.c: the
+control is *re-shaped* (pin a genuine real-authority `EditorialDecision` and use its `decision_id` as
+the ref, plus assert the dangling variant is NOT export-eligible), never deleted and never weakened.
+This is the second time this run that a suite-level "covered" claim was disproved by reading the code
+rather than trusting test names — consistent with the round-1 finding that root's own 7-attack
+self-audit was weaker than certifier B's.
+
+### 23.c Root-independent defect-class audit — NEGATIVE result (no fifth seam)
+
+Both seams named by R-15 are instances of two general classes. The root enumerated the classes across
+all of `src/gate3/` to test whether the certifier findings plus the fixed set were *complete*:
+
+**Class 1 — shape/heuristic predicate grants authority.** Every `startswith`/`endswith` in `src/gate3`
+is `plan.py:68` alone (FX-5). The complete set of eligibility-shaped predicates is exactly:
+`refinement.py:159 is_binding_eligible` (FX-2 → L-A), `editorial.py:13 real_authority_eligible`
+(FX-6 → R8), `plan.py:60 export_eligible` (FX-5), `mapping.py:104 _exact_eligible` (FX-3, already
+remediated by R2), `prerevision.py:11/19 refinement_eligible` (structural subclass constants,
+non-authorizing), `plan.py:58 real_authority_eligible` (documented structural scope marker; R-02.h
+establishes that REAL scope is not authorization, and `export_eligible` is the stricter admission).
+
+**Class 2 — authority read from a caller-declared flag.** Every occurrence of
+`real_authority_eligible` / `production_eligible` / `export_eligible` / `binding_eligible` /
+`may_consume` in `src/gate3/*.py` is one of: forced `False` at the producer (`attestation.py:4`,
+`render_adapter.py:64,81,120`, `ingress.py:146`); produced by `render_adapter`/`attestation` and then
+*asserted* `is False` rather than trusted; or gated through one of the predicates above; or a derived
+record projection (`plan.py:74`).
+
+**Conclusion: no fifth hidden authority seam exists.** The defect class is fully enumerated and every
+member is either already remediated (FX-3), under active remediation (FX-1 residual, FX-2, FX-4,
+FX-5, FX-6), or structurally non-authorizing by frozen design. This bounds remediation generation 1 —
+it is evidence that the union of certifier findings plus the root audit *closes* the class rather than
+sampling it.
+
+**Residual deliberately NOT widened** (carried from R3): `schema_subset.py`'s `enum` branch uses
+Python `in`, the same latent identity defect as FX-7. All 25 frozen enums are string-only, so it is
+not exploitable. It stays a documented residual; fixing it would widen scope beyond the authorized
+generation.
+
+### 23.d Wave-3 composition after this round
+
+* **FX-6** → lane R8, already in flight (parallel-safe).
+* **FX-5** → `plan.py ~export_eligible` + the re-shaped `test_fr11_plan_chain.py:373` control + new
+  regression module. **Serialised behind L-A**, because L-A owns `plan.py`; two concurrent writers may
+  never share a writable path.
+* **L-B's `receipt.py` hunk** → applied by the root as the sole integrator after L-C integrates, since
+  `receipt.py` is L-C's exclusive path.
