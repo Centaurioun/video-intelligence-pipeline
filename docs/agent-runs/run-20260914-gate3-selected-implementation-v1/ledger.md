@@ -1013,3 +1013,18 @@ observation that `passed` is only checked `> 0` and that `scripts/make-gate3-rec
 
 All seven exploits are therefore remediation candidates and each must gain a **permanent RED regression
 test** before its production fix.
+
+## 18. Remediation write-collision map (generation 1)
+
+| Surface | Findings | Lane |
+| --- | --- | --- |
+| `receipt.py`, `scripts/make-gate3-receipt.py`, `scripts/run-gate3-suite.sh` | FX-1 (receipt half), FR-07 A-blockers 1 & 2 | **R1** |
+| `mapping.py`, R-06.d ruling text, `tests/gate3/test_fr15_full_chain.py` (~601-618) | FX-3 | **R2** |
+| `src/gate3/schema_subset.py` (+ test) | FX-7 | **R3** |
+| `refinement.py`, `evidence.py`, `plan.py` | FX-2 predicate split (owner ruling) | **R4** (wave 2 — must precede R5/R6) |
+| `qc.py`, `evidence.py`, `verify.py` | FX-4 + FX-1 (verifier half) | **R5** (wave 2, after R4 — collides on `evidence.py`) |
+| `plan.py`, `editorial.py` | FX-5, FX-6 | **R6** (wave 2, after R4 — collides on `plan.py`) |
+
+Wave 1 = R1 ∥ R2 ∥ R3 (fully file-disjoint). Wave 2 = R4, then R5 ∥ R6. No two lanes ever hold the same
+writable path. Every lane: RED regression first (one per confirmed exploit), then minimal GREEN, then
+focused + adjacent regressions; `run_manifest_path`/`input_revision_refs` wiring stays root-reviewed.
