@@ -234,6 +234,23 @@ throughout until the seam resolved them. Every increment in `passed` is a newly
 authored v3 oracle plus the 4 seam-evidence nodes. Task 19/20's "0 failures"
 criterion is now met by a genuine zero-failure suite, not by redefinition.
 
+## Workspace-verifier baseline (Task 20 Step N pre-validation)
+
+`bash scripts/verify-workspace.sh` at `8634264` exits 1 with **exactly** the three
+historical `FAIL` lines the plan records at line 44, and no others:
+
+```
+FAIL  local branch is not main
+FAIL  reference-pack source/map integrity check failed
+FAIL  prototype .env.local is absent or not ignored
+PASS  high-confidence secret scan has no tracked-file matches
+```
+
+This confirms the plan's Task-20 Step N expectation ("exactly the three recorded
+FAIL lines and no others, plus `PASS high-confidence secret scan`") is accurate
+at the controller head, and that Tasks 1–2 plus the B1 seam introduced **no new**
+workspace-verifier failure.
+
 ## Not-yet-executed (unchanged authority)
 
 `LIVE_V3_PROBE = NOT_EXECUTED`; `C12 = NOT_OBSERVED`; real App-Sandbox
