@@ -31,7 +31,14 @@ def _re_derive(refinement,container_path):
                 "derived_tail_end_ticks":None,"tail_matches_measured_tail":False,
                 "producer_entry_point_id":None,"unmeasurable_subject":True}
     start=refinement["start_ticks"];end=refinement["end_ticks"]
-    stream_ok=refinement.get("stream_index")==m.get("stream_index");digest_ok=refinement.get("source_content_digest")==m["source_bytes_sha256"]
+    # FR-10/FR-02 (gen-2 MAJOR-B): stream identity is an EXACT INTEGER identity. A bare `==` admits
+    # Python coercion (`False == 0`, `True == 1`, `1.0 == 1`), so the declared and measured stream
+    # indices must both be genuine integers before they may be reported as matching.
+    declared_stream=refinement.get("stream_index");measured_stream=m.get("stream_index")
+    stream_ok=(isinstance(declared_stream,int) and not isinstance(declared_stream,bool)
+               and isinstance(measured_stream,int) and not isinstance(measured_stream,bool)
+               and declared_stream==measured_stream)
+    digest_ok=refinement.get("source_content_digest")==m["source_bytes_sha256"]
     tail_match=None;derived_tail=None
     if refinement.get("end_is_stream_tail"):
         t=PtsTable(TimeBase(1,m["media_timescale"]),tuple(pts));facts={k:m.get(k) for k in ("nb_frames","duration_ts","duration_consistency")}
@@ -72,7 +79,13 @@ def observation_identity_errors(att):
         ref=o.get("refinement_id") or f"index_{index}"
         if o.get("source_bytes_match") is not True or o.get("declared_source_digest")!=o.get("measured_source_digest"):
             errors.append(f"attestation.observations[{ref}].source_bytes_match: NOT_VERIFIED")
-        if o.get("stream_identity_matches") is not True or o.get("claimed_stream_index")!=o.get("measured_stream_index"):
+        # FR-10/FR-02 (gen-2 MAJOR-B): the claimed and measured stream indices must both be exact
+        # integers AND equal; a coerced bool/float pair (`False`/`0`, `1.0`/`1`) is NOT verified.
+        claimed_stream=o.get("claimed_stream_index");measured_stream=o.get("measured_stream_index")
+        if (o.get("stream_identity_matches") is not True
+                or not (isinstance(claimed_stream,int) and not isinstance(claimed_stream,bool))
+                or not (isinstance(measured_stream,int) and not isinstance(measured_stream,bool))
+                or claimed_stream!=measured_stream):
             errors.append(f"attestation.observations[{ref}].stream_identity_matches: NOT_VERIFIED")
         if o.get("endpoints_are_pts_members") is not True:
             errors.append(f"attestation.observations[{ref}].endpoints_are_pts_members: NOT_TRUE")

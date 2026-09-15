@@ -62,13 +62,24 @@ def verifier_observation_errors(att,*,subject_ref,stream_index=None):
         if o.get("source_bytes_match") is not True or declared is None or measured is None or declared!=measured:
             errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:SOURCE_BYTES_NOT_VERIFIED:{ref}")
         claimed,observed_stream=o.get("claimed_stream_index"),o.get("measured_stream_index")
-        if o.get("stream_identity_matches") is not True or claimed is None or observed_stream is None or claimed!=observed_stream:
+        # FR-10/FR-02 (gen-2 MAJOR-B): stream identity is an EXACT INTEGER identity. A bare `!=`
+        # admits Python coercion (`False == 0`, `True == 1`, `1.0 == 1`), so both indices must be
+        # genuine integers before the observation may agree.
+        if (o.get("stream_identity_matches") is not True
+                or not (isinstance(claimed,int) and not isinstance(claimed,bool))
+                or not (isinstance(observed_stream,int) and not isinstance(observed_stream,bool))
+                or claimed!=observed_stream):
             errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:{ref}")
         if o.get("endpoints_are_pts_members") is not True:
             errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:ENDPOINTS_NOT_PTS_MEMBERS:{ref}")
         if o.get("tail_matches_measured_tail") is False:
             errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:TAIL_NOT_MATCHED:{ref}")
-        if stream_index is not None and o.get("measured_stream_index")!=stream_index:
+        # FR-10/FR-02 (gen-2 MAJOR-B): the persisted measurement's stream is compared as an exact
+        # integer too, so a coerced bool/float observation cannot satisfy it.
+        if stream_index is not None and (
+                not (isinstance(stream_index,int) and not isinstance(stream_index,bool))
+                or not (isinstance(observed_stream,int) and not isinstance(observed_stream,bool))
+                or observed_stream!=stream_index):
             errors.append(f"MEASUREMENT_STREAM_INDEX_MISMATCH:{ref}")
     if stream_index is not None and subject_ref not in [o.get("refinement_id") for o in obs]:
         errors.append("MEASUREMENT_STREAM_INDEX_MISMATCH:SUBJECT_NOT_OBSERVED")
