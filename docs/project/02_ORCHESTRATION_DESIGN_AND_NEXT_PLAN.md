@@ -101,7 +101,7 @@ Current Gate controller refs (2026-09-15 reconciliation snapshot; Gate-0/1/2 unc
 - Gate 0: `controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
 - Gate 1: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
 - Gate 2: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
-- Gate 3: `controller/gate3/portfolio-v1@48d398290b7549479515c9ebb75b03a79d21e0d6`
+- Gate 3: `controller/gate3/portfolio-v1@af60ab8d42c481dbbd2ecb141f3d130ab16accc1`
 
 Each `COORDINATOR_STATE.md` now declares DeepSeek Harness the preferred active executor and Codex the non-co-writer admin/fallback executor.
 
