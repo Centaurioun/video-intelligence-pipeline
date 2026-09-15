@@ -130,3 +130,60 @@ def two_synth_videos(tmp_path: Path) -> tuple[Path, Path]:
     a = synth_video(tmp_path / "media" / "a.mp4", colour="red", seconds=10.0)
     b = synth_video(tmp_path / "media" / "b.mp4", colour="blue", seconds=10.0)
     return a, b
+
+
+PROCESSOR_ASSET_NAMES = (
+    "config.json",
+    "preprocessor_config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "spiece.model",
+)
+
+
+def make_model_root(root: Path) -> Path:
+    """Create a local model root with the required processor assets.
+
+    Only the small text/config assets are needed to derive semantic-space
+    identity; the large weights file is never fabricated or downloaded.  Tests
+    that exercise real loading pass an explicit weights digest instead.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    for name in PROCESSOR_ASSET_NAMES:
+        (root / name).write_bytes(f"synthetic-asset::{name}".encode("utf-8"))
+    return root
+
+
+def canonical_cli_identity(model_root: Path) -> dict:
+    """The exact space identity the CLI derives from ``model_root``.
+
+    Tests index with this identity so the query CLI resolves the same
+    generation instead of asserting a self-inconsistent space.
+    """
+    import hashlib
+
+    from persistent_local_index.model_space import digest_processor_assets
+
+    weights_sha = hashlib.sha256((Path(model_root) / "model.safetensors").read_bytes()).hexdigest()
+    return {
+        "processor_digest": digest_processor_assets(Path(model_root)),
+        "image_preprocessing_digest": hashlib.sha256(
+            (Path(model_root) / "preprocessor_config.json").read_bytes()
+        ).hexdigest(),
+        "weights_sha256": weights_sha,
+        "model_identity": "google/siglip-base-patch16-224",
+        "frozen_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+        "text_preprocessing_contract": "padding=max_length",
+        "embedding_dim": 768,
+        "dtype": "float32",
+        "normalization": "l2",
+    }
+
+
+@pytest.fixture()
+def synthetic_model_root(tmp_path: Path) -> Path:
+    root = make_model_root(tmp_path / "model")
+    # A synthetic weights blob so the CLI's digest check has a stable target.
+    (root / "model.safetensors").write_bytes(b"synthetic-weights-blob")
+    return root
