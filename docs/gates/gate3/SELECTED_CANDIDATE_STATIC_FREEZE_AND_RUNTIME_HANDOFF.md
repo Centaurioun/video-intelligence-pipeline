@@ -1,3 +1,11 @@
+> **SUPERSEDED (2026-09-14).** This artifact records the **pre-remediation** static freeze at
+> certification target `0d539523033e780292b1f9c9258f463ab652983a` / tip `6292915`.  Certification
+> round 1 subsequently returned `FAILED/BLOCKED` (certifier A `BLOCKERS`, certifier B 7 reproduced
+> exploits, certifier C `ACCEPTABLE`), so this freeze is **not** a certifiable state and must not be
+> cited as one.  The current post-remediation-generation-1 state is recorded in
+> `SELECTED_CANDIDATE_REMEDIATION_GEN1_FREEZE_AND_RUNTIME_HANDOFF.md`, which supersedes this file.
+> Nothing below this banner has been altered; it is preserved byte-exact as historical evidence.
+
 # Gate-3 Selected-Candidate Static Freeze and Runtime Handoff
 
 **Artifact status:** `STATIC_FREEZE_COMPLETE — INDEPENDENT CERTIFICATION NOT_OBSERVED`

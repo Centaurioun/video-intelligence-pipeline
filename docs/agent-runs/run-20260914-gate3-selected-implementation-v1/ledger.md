@@ -1245,3 +1245,75 @@ generation.
   never share a writable path.
 * **L-B's `receipt.py` hunk** → applied by the root as the sole integrator after L-C integrates, since
   `receipt.py` is L-C's exclusive path.
+
+---
+
+## 24. Round-40 continuation — wave 2/3 integration, remediation generation 1 verified and frozen
+
+### 24.a Lanes integrated (all merged with `--no-ff`, no reset/rebase/force anywhere)
+
+| Lane | Tip | Closed |
+| --- | --- | --- |
+| R4 (L-A) | `108cdaf` | FX-2 — `is_structurally_eligible` split from authoritative `is_binding_eligible` |
+| R5 (L-B) | `cf0280f` | FX-4 QC identity seam + FR-07 D1(c) producer half |
+| R6 (L-C) | `fd94dfe` | FX-1 absent-typed-field residual (6 `…_ABSENT` axes) |
+| R7 (L-D) | `eaf73e4` | FX-8 `asserts_policy_authorization` boolean identity |
+| R8 (L-E) | `b07e79a` | FX-6 fixture-addressed principal is not real authority |
+| R9 | `1fdea7e` | RR-1…RR-7 — FR-07 D1(c) consumer half + honest call sites |
+
+### 24.b Root-performed work
+
+* **FX-5** (`plan.py` `export_eligible`): the prefix-heuristic fallback that authorized export from an
+  **unresolvable** `policy_decision_ref` is deleted; resolution is now a key lookup in
+  `pinned_decisions` with `real_authority_eligible and fixture_scope is None`, and the fixture-prefix
+  test is retained only as an additional guard. RED observed first: new
+  `test_fx05_policy_decision_authority` → `Ran 6 tests … FAILED (failures=6)`, all appeal cases
+  (3 dangling refs, 2 non-prefixed fixture refs, 1 `decision_id`-as-resolution-key), positive controls
+  passing. GREEN: focused 143 tests OK.
+* **The false positive control** `test_fr11_plan_chain.py:373`, which asserted `export_eligible is True`
+  for `auth://production/plan/P/1` — i.e. it asserted the FX-5 exploit — re-shaped under R-15.c to
+  supply the pinned decision's key and to assert the dangling variant is *not* eligible. Not deleted,
+  not weakened.
+* **RR-8**: R9 correctly found that RR-1…RR-7 were authored at `ec59280`, before R6's wave-2 module
+  existed, so applying RR-1 flipped two honest controls in `test_fx01_absent_typed_fields.py`.
+  Applied by the root (R6's lane is closed; the path was outside R9's writable set): `attempt_id` to
+  `run_verification` and to the run manifest. No assertion changed.
+* **Cross-lane integration defect** (found by the root, by neither lane): merging R4 with R8 broke
+  three tests in `test_fx06_principal_authority.py`, because R8's plan fixtures were declaration-only
+  and R4 made the pin authoritative, so the fixture was refused *before* the principal check was
+  reached. Repaired by building the fixture from real named synthetic bytes; **every assertion is
+  byte-identical**. This is precisely the class of defect only whole-frontier integration exposes.
+* **Independent audit of R4's disclosed scope deviation**: `2a4d003` re-shaped 5 root-reserved test
+  modules. Root verification: **zero removed diff lines containing `assert`** (the sole match was a
+  comment) and `def test_` counts identical in all five (58/23/10/2/18). Accepted.
+
+### 24.c Verified frozen state
+
+**Code-state SHA `32eb36438149ed307f8044425005838bf0c2c1f3`** (branch
+`experiment/gate3-selected-candidate-v1`), verified serially:
+
+* `PYTHONPATH=src python3 -m unittest discover -s tests/gate3 -p 'test_*.py'` → exit 0, **`Ran 486 tests … OK`**, 0 skipped
+* `bash scripts/run-gate3-suite.sh` → exit 0, `"failures": []`
+* `python3 scripts/verify-gate3.py` → exit 0, `verification_verdict: PASS`, `mandatory_checks_passed: true`, `agreement AGREE`, 4/4 checks PASS
+* static checks `properties,scope,blob,placeholders,inventory,suite,verify` → **`OVERALL: PASS`**, exit 0, `changed_paths=110`
+* canonical contract blob `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` unchanged; `src/gate3_challenger_b/**` and `tests/gate3_challenger_b/**` absent
+* inventory 65 modules / 486 `def test_` methods / 486 executed — method count equals executed count
+
+Test-count reconciliation (closes the 379/359 class of doubt at the integration level):
+433 (R5's tree) + 9 (R4) + 15 (R6) + 17 (R7) + 6 (R8) + 6 (FX-5) = **486**. Exact.
+
+Subsequent commits (R9 final memo, this ledger section, the freeze artifact) are **documentation-only**,
+proven by `git diff --name-only 32eb364..<tip>` touching only `docs/`.
+
+### 24.d Status and remaining work — NOT complete
+
+* All **seven** certification-round-1 exploits are remediated (FX-1…FX-7), plus two further defects
+  the root found rather than a certifier (FR-07 pass-count attribution hole; the false positive
+  control).
+* **FR-07 is still not claimed met.** Its named defects are closed, but this run has consistently
+  refused self-certification, so FR closure is **14/15 with FR-07 remediated-but-unre-certified**.
+* **Fresh three-lane A/B/C re-certification from `32eb364` has NOT been run.** Round 1 remains
+  `FAILED/BLOCKED` and is preserved byte-exact (`ae91bad`). No final static closure claim is made.
+* Superseding artifact: `docs/gates/gate3/SELECTED_CANDIDATE_REMEDIATION_GEN1_FREEZE_AND_RUNTIME_HANDOFF.md`;
+  the stale pre-remediation artifact carries a supersession banner.
+* `RT-01`–`RT-04` **not** executed. Maturity unchanged `M1_CONTRACTED`; ceiling `M3_SYNTHETIC_READY`.
