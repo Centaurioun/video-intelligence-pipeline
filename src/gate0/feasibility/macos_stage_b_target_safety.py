@@ -258,18 +258,24 @@ def _validate_configuration_binding(binding: Any) -> None:
 
 
 def generate_target_safety_artifact(*, literal: str, run_config: Mapping[str, Any],
-                                    output: Path) -> dict[str, Any]:
+                                    output: Path, run_config_digest: str | None = None,
+                                    run_config_path: str | None = None) -> dict[str, Any]:
     """Generate a v3-bound target-safety artifact OFFLINE.
 
     The run-config digest is computed over the exact supplied configuration
     bytes, and the v3 binding carries the execution mode and the
     execution-source identity digest.  This performs no network, DNS, provider,
     host-state or protected-media operation: every value is declared input.
+
+    ``run_config_digest`` / ``run_config_path`` let the caller bind the artifact
+    to the TRACKED run-config artifact's own file digest and path (plan Task 20
+    Steps G/H/I), which is exactly what C15 later compares against.
     """
-    digest = "sha256:" + digest_bytes(canonical_bytes(dict(run_config)))
-    # The artifact binding's digest fields must be BARE 64-hex sha256, while the
-    # source identity renders its digest with a "sha256:" prefix.  Normalize the
-    # boundary here rather than loosening the artifact's digest predicate.
+    # The binding always carries BARE 64-hex, the artifact module's digest
+    # convention, while the source identity renders its digest with a "sha256:"
+    # prefix.  Normalize at the boundary rather than loosening the predicate.
+    supplied = run_config_digest or ("sha256:" + digest_bytes(canonical_bytes(dict(run_config))))
+    digest = supplied[len("sha256:"):] if supplied.startswith("sha256:") else supplied
     source_digest = run_config.get("execution_source_identity_digest")
     if isinstance(source_digest, str) and source_digest.startswith("sha256:"):
         source_digest = source_digest[len("sha256:"):]
@@ -284,7 +290,8 @@ def generate_target_safety_artifact(*, literal: str, run_config: Mapping[str, An
         "checks": [{"check_id": check_id, "rule_version": 1, "status": "PASS", "evidence": []}
                    for check_id in TARGET_SAFETY_CHECK_IDS],
         "configuration_binding": {
-            "run_config_path": str(run_config.get("run_config_path", "run-config.json")),
+            "run_config_path": str(run_config_path
+                                   or run_config.get("run_config_path", "run-config.json")),
             "run_config_digest": digest,
             "receipt_schema_version": str(run_config.get("receipt_schema_version",
                                                          STAGE_B_SCHEMA_VERSION_V3)),

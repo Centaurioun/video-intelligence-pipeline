@@ -132,6 +132,85 @@ fails technically in this environment and the disposition is
 
 No live v3 hostname/resolver/network probe was executed at any point.
 
+### Task-20 Steps F–J — COMPLETE (round 11)
+
+Executed under `PYTHONDONTWRITEBYTECODE=1` (the governed run's own setting), with
+`__pycache__` cleared first: an earlier attempt reported `pycache_present: True`
+merely because *importing* the scope modules re-created the bytecode the check
+then flags. Under the governed setting it is `False`.
+
+| Step | Result |
+|---|---|
+| F execution-source identity | `sha256:b58a4164905439c06804d929a7edf239dad753070386139598d3f38d8e03be67`; scope `stage-b-gate0-network-only-closure.v1`; **12 modules, zero unexpected**; `git_dirty_in_scope: False`; `pycache_present: False` |
+| G prospective run-config bytes | `docs/gate0/runs/run-20260915-stage-b-c2-v3-prelive/run-config.json` (1367 bytes); contains every `COMMON_REQUIRED_CONFIG_KEYS` ∪ `STAGE_A_ONLY_CONFIG_KEYS` member |
+| H run-config digest | `4be51d783cc795537de9981e18bf337528f6e971616dcf808854547fb1096076` (sha256 of the exact file bytes) |
+| I v3 target-safety artifact (offline) | digest `3393a38645f341b670868783b6a20a2bd3f9e7abbdf1f40af3a2ebae0642359a` |
+| J `target_safety_state` | **`VALIDATED`** |
+
+Support change: `generate_target_safety_artifact` now accepts `run_config_digest`
+/ `run_config_path` so the artifact binds the **tracked run-config artifact's own
+file digest** (Step H) rather than a canonical digest of the in-memory mapping —
+which is what C15 compares against. Digest fields are normalized to the artifact
+module's bare 64-hex convention at that boundary. Full suite still 1028 passed.
+
+### Task-20 Step D clause 1 — FINAL DETERMINATION: not reproducible in this environment
+
+The clause "rendered entitlement policy digest == baseline `c6e5d058…`
+byte-for-byte" **cannot be satisfied here**, and this is now proven rather than
+inferred. Three renders from the recorded discovery inputs:
+
+```
+with current tool roots       3a2c93d0a9169fa8f8f11def8dc7c9ef011bdb74290c74bb69345e6b99248aa1
+with tool roots emptied       4d0d7d97ba367a417f92383ba5e55290d4d039830276465c33220cd5c65205a7
+plan baseline                 c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4
+```
+
+The render is deterministic for a given discovery input (verified by repetition),
+but the digest is a function of **environment-versioned inputs**:
+`tool_dependency_roots` = `['/opt/homebrew/Cellar/mpg123/1.33.7/lib',
+'/opt/homebrew/Cellar/zstd/1.5.7_1/lib']` — Homebrew Cellar paths carrying
+library VERSIONS — plus the output root. The baseline was rendered in an
+environment whose versions/paths differed, so no render performed here can
+reproduce those bytes.
+
+**The policy itself is unchanged and provably narrower-free of network access.**
+The rendered entitlement set is exactly:
+
+```
+com.apple.security.app-sandbox                                        = true
+com.apple.security.temporary-exception.files.absolute-path.read-only  = [worktree, src, 2 Homebrew lib dirs]
+com.apple.security.temporary-exception.files.absolute-path.read-write = [run output root]
+```
+
+`network.client` and `network.server` occur **zero** times. The signed identity
+is the approved leaf and the bundle identifier is unchanged.
+
+This is the **third** instance of the B1 defect class (a fixed baseline recorded
+over an environment-dependent value: wall clock, recorded digests, and now
+Homebrew-versioned paths).
+
+**I have not weakened the check, not edited the baseline, and not altered the
+entitlement policy.** Consequently the Step-M evidence-package commit was NOT
+created, and `STAGE_B_C2_V3_PRELIVE_CANDIDATE_READY_FOR_EXTERNAL_CERTIFICATION`
+is NOT claimed.
+
+**Adjudication requested (unchanged from round 10, now with proof):** whether
+Step D clause 1 is satisfied by semantic entitlement-policy identity — identical
+key set and categories, network entitlements provably absent, approved identity
+and bundle unchanged — with the digest difference recorded as an
+environment-versioned value; or whether literal byte-identity is required, in
+which case the disposition is `GOAL_BLOCKED_TECHNICAL`.
+
+Everything needed to finish is ready: Steps F–J are done and `target_safety_state`
+is `VALIDATED`. On approval I will create the Step-M package commit as the direct
+child of the frozen substantive candidate and stop at the pre-live candidate
+boundary.
+
+The staged artifacts live at
+`docs/gate0/runs/run-20260915-stage-b-c2-v3-prelive/` and are deliberately
+**uncommitted**, because the plan forbids any commit between the substantive
+candidate and the evidence-package commit.
+
 
 **Owner authorization:** pre-live implementation scope of the revision-9 Gate-0
 Stage-B C² v3 implementation plan, Tasks 1–20. Live v3 signed Stage-B probe is
