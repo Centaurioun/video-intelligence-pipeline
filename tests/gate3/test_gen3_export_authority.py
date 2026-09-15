@@ -65,9 +65,11 @@ def decision(principal_kind="human", principal_ref="real-editor-01", fixture_sco
 
 def plan(*, decision_obj=None, scope="REAL", policy_decision_ref=None):
     dec = decision_obj or decision()
-    return EditPlanRevision("P", 1, [placement()], {"r": binding_ref()}, {"r": dec},
+    ref = binding_ref()
+    return EditPlanRevision("P", 1, [placement()], {"r": ref}, {"r": dec},
                             source_revision_ids=["rev"], plan_scope=scope,
-                            policy_decision_ref=policy_decision_ref or "r")
+                            policy_decision_ref=policy_decision_ref or "r",
+                            pinned_evidence_digests={"r": ref["evidence_digest"]})
 
 
 class TestTwoPropertiesAreSeparate(unittest.TestCase):
