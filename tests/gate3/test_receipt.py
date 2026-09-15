@@ -25,12 +25,31 @@ from gate3.pts import PtsTable
 from gate3.rational import TimeBase
 from gate3.receipt import build_receipt, measurement_record
 from gate3.refinement import refine
-from gate3.runmanifest import build_run_manifest
+from gate3.runmanifest import build_module_execution_records, build_run_manifest
 from gate3.verify import run_verification
 
 TOOL = {'name': 'g3', 'version': '0.1'}
 ATTEMPT = 'a'
 CANDIDATE = 'x'
+
+#: The executed-module inventory the authoritative runner persists (`scripts/run-gate3-suite.sh:8`
+#: runs exactly `p.stem for p in tests/gate3/test_*.py`).  Task 20 derives completeness and success
+#: from the persisted per-module execution records, so an honest chain must carry them.
+_EXECUTED_MODULES = sorted(
+    p.stem for p in (pathlib.Path(__file__).resolve().parents[2] / 'tests' / 'gate3').glob('test_*.py')
+)
+
+
+def _module_execution_collection():
+    """REAL attempt-bound per-module execution collection, via the shipped Task 19 producer."""
+    return build_module_execution_records(
+        run_id='gate3-receipt-suite',
+        attempt_id=ATTEMPT,
+        idempotency_key='gate3-synthetic-implementation-suite',
+        candidate_revision=CANDIDATE,
+        records=[{'module': module, 'phase': 'B', 'executed': True,
+                  'returncode': 0, 'outcome': 'PASS'} for module in _EXECUTED_MODULES],
+    )
 
 
 def _authoritative_manifest():
@@ -47,7 +66,8 @@ def _authoritative_manifest():
         input_revision_refs=[CANDIDATE],
         policy_decision_refs=[],
         profile_config_digests=[],
-        tool_runtime_observations={'modules_executed': 1, 'tests_passed': 1},
+        tool_runtime_observations={'modules_executed': len(_EXECUTED_MODULES),
+                                   'tests_passed': len(_EXECUTED_MODULES)},
         output_artifact_digests=[],
         failures=[],
         resource_evidence_ref='resource.json',
@@ -89,9 +109,15 @@ class T(unittest.TestCase):
                                         verifier_attempt_id=ATTEMPT, out_dir=str(d))
             (d / 'run-manifest.json').write_text(json.dumps(_authoritative_manifest(),
                                                             indent=2, sort_keys=True))
+            # Task 20 / FR-07: completeness and success are DERIVED from the persisted per-module
+            # execution records, so the honest chain persists them through the shipped producer
+            # instead of bypassing the new authority path.  Assertion below is UNCHANGED.
+            (d / 'module-execution-records.json').write_text(
+                json.dumps(_module_execution_collection(), indent=2, sort_keys=True))
             rc = build_receipt(candidate_sha=CANDIDATE,
                                run_manifest_path=str(d / 'run-manifest.json'),
-                               suite_command='suite', passed=1,
+                               module_execution_path=str(d / 'module-execution-records.json'),
+                               suite_command='suite', passed=len(_EXECUTED_MODULES),
                                verifier_report_path=str(d / 'verification-report.json'),
                                container_measurement_path=str(d / 'measurement.json'),
                                resource_evidence_path=str(d / 'resource.json'),
