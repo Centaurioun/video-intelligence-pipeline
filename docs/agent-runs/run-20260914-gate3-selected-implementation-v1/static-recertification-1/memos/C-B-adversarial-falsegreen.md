@@ -8,7 +8,7 @@
 - **Lane branch:** `recert1/B-adversarial-falsegreen`
 - **Isolated worktree / CWD for all work:** `/Users/yusuf/Repos/video-intelligence-pipeline-lanes/gate3-static-recert-v1/lanes/RC1-B-adversarial-falsegreen`
 - **Certification question:** can malformed, forged, mismatched, incomplete, synthetic-as-real or caller-authored inputs still produce a false binding / PASS / claimable state?
-- **Memo commit and lane tip:** recorded in §7 after the commits (the header of this memo is updated to name the memo commit as soon as it exists)
+- **Memo commit:** `0cfc6413efdcf37e2444e005fef658d6bc1d7763` (memo + all lane-B evidence); lane tip is the follow-up header-backfill commit on `recert1/B-adversarial-falsegreen`
 - **Result:** `CERT_B_VERDICT: BLOCKERS` — **12 reproduced exploits across 11 findings** (7 BLOCKER-class, 4 MAJOR-class), 7 rejected attacks, 0 unobserved
 
 ---
@@ -345,4 +345,4 @@ already-caught regressions.
 - Raw per-attack evidence: `.../lane-B/raw/attack-B-01.json` … `attack-C-07.json`
 - Roll-up: `.../lane-B/summary.json`
 - Suite controls: `.../lane-B/raw/full-discover.txt`, `.../lane-B/raw/focused-unittest.txt`, `.../lane-B/raw/run-console.txt`
-- Memo commit: recorded in the lane handoff (this memo is committed on branch `recert1/B-adversarial-falsegreen`).
+- Memo commit: `0cfc6413efdcf37e2444e005fef658d6bc1d7763`; lane tip commit is the header-backfill commit that follows it on branch `recert1/B-adversarial-falsegreen`.
