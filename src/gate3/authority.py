@@ -157,3 +157,131 @@ def traverse_origins(start_ref, *, kind_of, resolver, parent_of) -> "tuple[Origi
             return refuse(R_ORIGIN_DEPTH_EXCEEDED, detail=f"depth>{ORIGIN_DEPTH_BOUND}")
         ref = parent_of(ref)
     return tuple(out)
+
+
+import hashlib
+
+RECORD_KIND_REFINEMENT = "refinement"
+RECORD_KIND_MAPPING = "mapping_artifact"
+RECORD_KIND_MATCHED = "matched_support"
+RECORD_KIND_ATTESTATION = "verifier_attestation"
+RECORD_KIND_RUN_EVIDENCE = "module_execution_collection"
+
+_REFINEMENT_EVIDENCE_FIELDS = ("evidence_class", "time_domain", "precision",
+                               "source_content_digest", "stream_index", "start_ticks",
+                               "end_ticks", "endpoint_semantics", "end_is_stream_tail",
+                               "time_base", "frame_ordinal_basis")
+_C2_CHECK = "C2_named_byte_binding"
+_NON_EVIDENCE_VALIDATION_CHECKS = ("T7_vfr_classification", "T8_dts_reorder_evidence")
+_MAPPING_EVIDENCE_FIELDS = ("mapping_id", "from_domain", "to_domain", "hop", "method",
+                            "mapping_form", "params", "validated_sample", "residual",
+                            "reconstruction")
+_MATCHED_EVIDENCE_FIELDS = ("match_relation_ref", "mapping_artifact_ref",
+                            "mapping_evidence_digest", "subjects", "relation",
+                            "coordinate_space_key")
+_ATTESTATION_EVIDENCE_FIELDS = ("subject_assertion_refs", "named_inputs", "named_input_digest",
+                                "method", "configuration_digest", "observed_result", "agreement",
+                                "independent_of_producer", "tool_and_runtime_identity",
+                                "observations")
+_COLLECTION_EVIDENCE_FIELDS = ("run_id", "attempt_id", "idempotency_key", "candidate_revision",
+                               "records")
+_COLLECTION_RECORD_FIELDS = ("module", "phase", "executed", "returncode", "outcome",
+                             "stdout_sha256", "stderr_sha256", "record_digest")
+
+_HEX64 = set("0123456789abcdef")
+
+
+def _is_hex64(value) -> bool:
+    return isinstance(value, str) and len(value) == 64 and set(value) <= _HEX64
+
+
+def _pick(record, fields) -> dict:
+    if not isinstance(record, dict):
+        return {}
+    return {f: record[f] for f in fields if f in record}
+
+
+def refinement_evidence_projection(record) -> dict:
+    """Evidence-only projection of a C2 refinement (Spec §15.2).
+
+    Includes the evidence-bearing fields and the FULL C2 binding entry; excludes the
+    digest field, derived/status validation entries, and tool display metadata.
+    """
+    proj = _pick(record, _REFINEMENT_EVIDENCE_FIELDS)
+    method = record.get("method") if isinstance(record, dict) else None
+    if isinstance(method, dict):
+        proj["method"] = _pick(method, ("derivation", "retained_enumeration"))
+    c2 = None
+    for entry in (record.get("validation_results") or []) if isinstance(record, dict) else []:
+        if isinstance(entry, dict) and entry.get("check") == _C2_CHECK:
+            c2 = {k: v for k, v in entry.items() if k not in ("check",)}
+            c2["check"] = _C2_CHECK
+            break
+    if c2 is not None:
+        proj["c2_binding_entry"] = c2
+    return proj
+
+
+def mapping_artifact_evidence_projection(record) -> dict:
+    """Transform evidence only; custody fields and recomputed ``exactness`` excluded."""
+    return _pick(record, _MAPPING_EVIDENCE_FIELDS)
+
+
+def matched_support_evidence_projection(record) -> dict:
+    """The MATCHED assertion's own evidence: subjects, relation and the mapping identity."""
+    return _pick(record, _MATCHED_EVIDENCE_FIELDS)
+
+
+def verifier_attestation_evidence_projection(record) -> dict:
+    """What the verifier observed, including each observation's evidence reference."""
+    proj = _pick(record, _ATTESTATION_EVIDENCE_FIELDS)
+    obs = record.get("observations") if isinstance(record, dict) else None
+    if isinstance(obs, list):
+        proj["observations"] = [
+            {k: o[k] for k in sorted(o)} if isinstance(o, dict) else o for o in obs
+        ]
+    return proj
+
+
+def module_execution_collection_evidence_projection(record) -> dict:
+    """Run identity plus the ORDERED per-module records (Spec §17.3).
+
+    Writer wall-clock timestamps are excluded: a run's identity is its attempt.
+    """
+    proj = _pick(record, _COLLECTION_EVIDENCE_FIELDS)
+    records = record.get("records") if isinstance(record, dict) else None
+    if isinstance(records, list):
+        proj["records"] = [ _pick(r, _COLLECTION_RECORD_FIELDS) for r in records ]
+    return proj
+
+
+_PROJECTIONS = {
+    RECORD_KIND_REFINEMENT: refinement_evidence_projection,
+    RECORD_KIND_MAPPING: mapping_artifact_evidence_projection,
+    RECORD_KIND_MATCHED: matched_support_evidence_projection,
+    RECORD_KIND_ATTESTATION: verifier_attestation_evidence_projection,
+    RECORD_KIND_RUN_EVIDENCE: module_execution_collection_evidence_projection,
+}
+
+
+def evidence_projection(kind: str, record) -> dict:
+    fn = _PROJECTIONS.get(kind)
+    if fn is None:
+        raise ValueError(f"unknown authority record kind: {kind!r}")
+    return fn(record)
+
+
+def evidence_digest(kind: str, record) -> str:
+    """``sha256`` over ``canonical_json(evidence_projection(kind, record))``."""
+    return hashlib.sha256(canonical_json(evidence_projection(kind, record)).encode("utf-8")).hexdigest()
+
+
+def assert_evidence_digest(kind: str, record) -> "str | Refusal":
+    """Recompute the evidence identity and compare it to the declared value."""
+    declared = record.get("evidence_digest") if isinstance(record, dict) else None
+    if not _is_hex64(declared):
+        return refuse(R_EVIDENCE_DIGEST_ABSENT)
+    computed = evidence_digest(kind, record)
+    if computed != declared:
+        return refuse(R_EVIDENCE_DIGEST_MISMATCH, detail=computed)
+    return declared
