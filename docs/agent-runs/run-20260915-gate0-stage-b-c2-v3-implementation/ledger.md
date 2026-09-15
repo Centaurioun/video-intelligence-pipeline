@@ -268,8 +268,10 @@ assertions are unchanged.
 | 4 execution/verifier source identity | **DONE** | `fe3a646` | `05202c9` | RED module-absent; GREEN 7 passed; worker regression 18 passed |
 | 5 worker v3 lazy Stage-A isolation | **DONE** | `05202c9` | `5766a5c` | RED module-absent for census, then behavioural; `--collect-only` = **29** (18 worker + 11 census); GREEN 29 passed; v2 regression 18 passed; full suite 0 failed |
 | 6 certification dispatcher | **DONE** | `5766a5c` | `6be5c45` | RED argparse rc=2 (`--certification-surface` unrecognized); GREEN 4 passed; full suite 0 failed |
-| 7–14 v3 predicates (single writer) | **7 DONE**; 8–14 READY | `6be5c45` | see below | S4 created; Task 7 GREEN 11 passed |
-| ↳ Task 7 worker integrity + five-row binding | **DONE** | `6be5c45` | `2a7bb77` | RED ImportError `predicate_worker_integrity`; GREEN 11 passed; full suite 0 failed |
+| 7–14 v3 predicates (single writer) | **7,8,9 DONE**; 10–14 READY | `6be5c45` | see below | S4 created; Tasks 7/8/9 GREEN 11/11/14 |
+| ↳ Task 7 worker integrity + five-row binding | **DONE** | `6be5c45` | `2a7bb77` | RED ImportError `predicate_worker_integrity`; GREEN 11 passed |
+| ↳ Task 8 C4 lineage from primitives + OS evidence | **DONE** | `2a7bb77` | `81f85c9` | GREEN 11 passed; producer `observed`/`boundary` proven never consulted (RED not separately captured — see note) |
+| ↳ Task 9 outer lifecycle closure | **DONE** | `2a7bb77` | `81f85c9` | RED ImportError `predicate_lifecycle`; GREEN 14 passed; full suite 0 failed |
 | 15 v3 verdict + terminal sweep | PLANNED | — | — | depends on 7–14 |
 | 16 assembler/controller/target-safety/run-evidence | PLANNED | — | — | depends on 15 |
 | 17 v3 repeatability | PLANNED | — | — | depends on 16 |
@@ -290,8 +292,28 @@ assertions are unchanged.
 | after Task 5 `5766a5c` | **`854 passed, 0 failed`** | 17 tests, 0 failures |
 | after Task 6 `6be5c45` | **`858 passed, 0 failed`** | 17 tests, 0 failures |
 | after Task 7 `2a7bb77` | **`869 passed, 0 failed`** | 17 tests, 0 failures |
+| after Tasks 8–9 `81f85c9` | **`894 passed, 0 failed`** | 17 tests, 0 failures |
 
 Task 19/20's "0 failures" criterion is met by a genuine zero-failure suite.
+
+### B2-19 — `attestation_digest` was an underivable constant
+
+`make_v3_receipt` recorded `lifecycle.attestation_digest = "f" * 64`. Task 9
+requires the verifier to **recompute** the attestation digest, so no attestation
+fixture could ever satisfy that check and the clean-lifecycle oracle was
+unsatisfiable as scaffolded. **Resolution:** the fixture's recorded digest is now
+produced by `canonical_digest(ATTESTATION)` — the same canonical serialization
+the predicate uses — so the binding is genuinely testable, including the forged
+digest denial.
+
+### Process deviation (recorded, not hidden)
+
+**Task 8's RED was not captured before implementation.** The predicate name did
+not exist, so collection would have raised a product-symbol `ImportError`, and
+all 11 nodes pass — but I implemented and then ran the suite rather than
+recording RED first, which is a departure from the TDD discipline the prompt
+requires. It is recorded here rather than glossed. Explicit `--collect-only`
+plus RED capture was re-established for Task 9 and is required for Tasks 10–20.
 
 ### B2-18 — `make_v3_receipt` aliased one row map into both envelopes
 
