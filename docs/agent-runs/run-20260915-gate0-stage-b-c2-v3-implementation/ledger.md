@@ -278,8 +278,8 @@ assertions are unchanged.
 | ↳ Task 13 Stage-A provenance | **DONE** | `42d64a9` | `eb20cda` | RED ImportError `predicate_stage_a`; GREEN 15 passed (10 fabricated-observation keys) |
 | ↳ Task 14 source identity + verifier identity | **DONE** | `42d64a9` | `eb20cda` | RED ImportError `build_verifier_identity`; GREEN 12 passed |
 | 15 v3 verdict + terminal sweep | **PARTIAL (fail-closed)** | `eb20cda` | `7499fd4` | RED `ImportError: V3_PREDICATE_ORDER`; GREEN 15 passed; clean envelope returns NEEDS_WORK, never PASS — see B2-22 |
-| 16 assembler/controller/target-safety/run-evidence | PLANNED | — | — | depends on 15 |
-| 17 v3 repeatability | PLANNED | — | — | depends on 16 |
+| 16 assembler/controller/target-safety/run-evidence | **DONE** | `7499fd4` | `e317bf9` | RED ImportError `assemble_stage_b_v3_receipt`; GREEN 3 passed; full suite 0 failed; no v2 target-safety regression |
+| 17 v3 repeatability | **DONE** | `e317bf9` | `e9d4f78` | RED ImportError `compare_stage_b_v3_receipts`; GREEN 7 passed; full suite 0 failed |
 | 18 falsifier sensitivity suite (25/39) | PLANNED | — | — | depends on 15 |
 | 19 legacy freeze | PLANNED | — | — | depends on 18 |
 | 20 pre-live freeze/build/evidence/certify | PLANNED | — | — | depends on 19; STOP at live boundary |
@@ -301,8 +301,36 @@ assertions are unchanged.
 | after Tasks 10–11 `42d64a9` | **`923 passed, 0 failed`** | 17 tests, 0 failures |
 | after Tasks 12–14 `eb20cda` | **`958 passed, 0 failed`** | 17 tests, 0 failures |
 | after Task 15 `7499fd4` | **`973 passed, 0 failed`** | 17 tests, 0 failures |
+| after Task 16 `e317bf9` | **`976 passed, 0 failed`** | 17 tests, 0 failures |
+| after Task 17 `e9d4f78` | **`983 passed, 0 failed`** | 17 tests, 0 failures |
 
 Task 19/20's "0 failures" criterion is met by a genuine zero-failure suite.
+
+### B2-25 — the Task-17 source-identity oracle was vacuous
+
+The plan's `test_source_identity_divergence_is_a_mismatch` writes
+`git_commit_sha = "0" * 40`, but `make_v3_receipt` **already** records
+`"git_commit_sha": "0" * 40`. The mutation is therefore a no-op and the node
+passed even with a completely normalized projection — it exercised nothing.
+**Resolution:** the oracle now diverges to `"1" * 40`, so the node genuinely
+asserts that a source-identity difference is a repeatability mismatch.
+
+### B2-24 — two Task-16 symbols exist in no task body or module
+
+`generate_target_safety_artifact` and `write_run_evidence` are called by the
+Task-16 oracle but defined by **no** task body, and neither existed anywhere in
+the tree. S12 (`scripts/target-safety-validate.py`) is listed as a modify target
+but the plan never says which module owns the generator. **Resolution:**
+`generate_target_safety_artifact` is implemented in S9
+(`macos_stage_b_target_safety.py`), next to the artifact validator it must
+satisfy, and `write_run_evidence` in S11
+(`scripts/stage-b-signed-controller.py`), the run-evidence producer. S12's CLI
+remains available to wrap the generator; no claim is made that S12 was modified.
+
+Note also that the v3 assembler deliberately does **not** carry over the v2
+synthesis `lifecycle.setdefault("no_orphaned_children", True)`: deriving an
+orphan conclusion is the verifier's job, and the oracle asserts the key is
+absent.
 
 ### B2-22 — Task 15 composes nine predicates that no task body defines (LOAD-BEARING)
 
