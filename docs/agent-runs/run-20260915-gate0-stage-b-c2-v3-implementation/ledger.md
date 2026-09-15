@@ -277,7 +277,7 @@ assertions are unchanged.
 | ↳ Task 12 environment C5/C6/C7 | **DONE** | `42d64a9` | `eb20cda` | RED ImportError `predicate_environment`; GREEN 8 passed |
 | ↳ Task 13 Stage-A provenance | **DONE** | `42d64a9` | `eb20cda` | RED ImportError `predicate_stage_a`; GREEN 15 passed (10 fabricated-observation keys) |
 | ↳ Task 14 source identity + verifier identity | **DONE** | `42d64a9` | `eb20cda` | RED ImportError `build_verifier_identity`; GREEN 12 passed |
-| 15 v3 verdict + terminal sweep | PLANNED | — | — | depends on 7–14 |
+| 15 v3 verdict + terminal sweep | **PARTIAL (fail-closed)** | `eb20cda` | `7499fd4` | RED `ImportError: V3_PREDICATE_ORDER`; GREEN 15 passed; clean envelope returns NEEDS_WORK, never PASS — see B2-22 |
 | 16 assembler/controller/target-safety/run-evidence | PLANNED | — | — | depends on 15 |
 | 17 v3 repeatability | PLANNED | — | — | depends on 16 |
 | 18 falsifier sensitivity suite (25/39) | PLANNED | — | — | depends on 15 |
@@ -300,8 +300,55 @@ assertions are unchanged.
 | after Tasks 8–9 `81f85c9` | **`894 passed, 0 failed`** | 17 tests, 0 failures |
 | after Tasks 10–11 `42d64a9` | **`923 passed, 0 failed`** | 17 tests, 0 failures |
 | after Tasks 12–14 `eb20cda` | **`958 passed, 0 failed`** | 17 tests, 0 failures |
+| after Task 15 `7499fd4` | **`973 passed, 0 failed`** | 17 tests, 0 failures |
 
 Task 19/20's "0 failures" criterion is met by a genuine zero-failure suite.
+
+### B2-22 — Task 15 composes nine predicates that no task body defines (LOAD-BEARING)
+
+Task 15's `derive_stage_b_v3_verdict` references sixteen predicates, but Tasks
+7–14 define only seven of them (`worker_integrity`, `source_identity`,
+`c4_lineage`, `lifecycle`, `C5_C6_C7`, `C16`, `prohibited_actions`). No task body
+in revision 9 defines a **v3** body for:
+
+`schema_version`, `required_fields`, `worker_namespace`, `C2_C3`, `C8_C11`,
+`C13`, `C15`, `C12`, `repeatability`.
+
+The v2 engine does carry private `_predicate_c2_c3` / `_c8_c11` / `_c13` /
+`_c15` / `_c12` helpers, but they evaluate **v2-shaped** fields (`model`,
+`ffmpeg`, `runtime_identity`, `scope`, …) that a v3 envelope does not carry, so
+delegating to them would report FAILED for every v3 receipt.
+
+**Resolution taken (fail-closed, no fabrication):**
+
+* `schema_version`, `required_fields`, `worker_namespace` are fully implemented —
+  they are structural and unambiguous.
+* `C2_C3`, `C8_C11`, `C13`, `C15`, `C12` are **FAIL-CLOSED** as
+  `NOT_OBSERVED` / `V3_SCIENTIFIC_PREDICATE_PENDING:<name>`.
+* `repeatability` requires the v3 repeatability identity surface (full two-receipt
+  comparison is Task 17).
+* Task 13's `predicate_stage_a` has **no slot in the governed 16-tuple**, so as
+  written it would never execute in the v3 walk. It is evaluated as a documented
+  **additional** structural member reported as `stage_a`.
+
+**Consequence, stated plainly:** the v3 walk **cannot reach PASS**. A clean
+envelope returns `NEEDS_WORK` at `C2_C3`. This is the safe direction — no
+producer can obtain a false v3 certification — and it is pinned by a permanent
+guard oracle,
+`test_the_v3_walk_cannot_pass_while_a_scientific_predicate_is_pending`, which
+also asserts the walk's laziness (no later predicate runs). **Tasks 18 and 20
+cannot be completed until those five predicates are genuinely implemented**, and
+that requires an owner decision on scope, because the bodies do not exist in the
+approved plan.
+
+### B2-23 — `full_v3_evidence` names a fixture that does not exist
+
+The plan's Task-1 scaffolding gives
+`full_v3_evidence(make_target_safety_artifact, ...)`. The repository's fixture is
+named `target_safety_artifact` (it returns the `make_target_safety_artifact`
+factory), so the literal scaffolding raises `fixture 'make_target_safety_artifact'
+not found` and every Task-15 node errors at setup. **Resolution:** the fixture
+dependency is `target_safety_artifact` and it is called to build the artifact.
 
 ### B2-21 — the executed-source aggregate digest was an underivable placeholder
 
