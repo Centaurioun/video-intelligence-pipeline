@@ -13,12 +13,19 @@ whose sole in-repo caller is tests/gate3/test_placement.py. Every test here exer
 production construction paths (TimelinePlacement / EditPlanRevision / new_revision) WITHOUT
 calling that helper, then asserts that each path enforces the invariant independently.
 """
+import atexit
+import shutil
+import tempfile
 import unittest
 
+from gate3.container import parse_iso_bmff_timing
 from gate3.editorial import EditorialDecision
+from gate3.fixturegen import generate_fixture
 from gate3.placement import TimelinePlacement, check_no_overlap
 from gate3.plan import EditPlanRevision, new_revision
+from gate3.pts import PtsTable
 from gate3.rational import TimeBase
+from gate3.refinement import refine
 from gate3.timeline import TimelineDomain
 
 # Same time base, two distinct timeline domains. ("different timeline domain" is a declared
@@ -28,29 +35,23 @@ DOMAIN_MILLI_OTHER = TimelineDomain("tl_ms_other", TimeBase(1, 1000))
 # A genuinely different time base: 1/90000 (e.g. an MPEG-style source clock) vs 1/1000.
 DOMAIN_TICKS_90K = TimelineDomain("tl_90k", TimeBase(1, 90000))
 
-# R-14 fixture correction: FR-01 requires binding authority to derive from named bytes or a verified
-# persisted measurement artifact, so this fixture carries a self-consistent C2 named-byte binding
-# entry. No assertion in this module changed.
-_BIND_DIGEST = "d" * 64
-_BIND_PTS = (0, 13, 25, 38, 50)
-REFINEMENT = {
-    "refinement_id": "r",
-    "produced_by_gate3_refinement_attempt": True,
-    "evidence_class": "MEASURED",
-    "time_domain": "source_pts",
-    "source_revision_id": "revA",
-    "source_content_digest": _BIND_DIGEST,
-    "stream_index": 0,
-    "start_ticks": _BIND_PTS[0],
-    "end_ticks": _BIND_PTS[-1],
-    "end_is_stream_tail": False,
-    "method": {"retained_enumeration": True},
-    "validation_results": [
-        {"check": "C2_named_byte_binding", "derivation": "named_bytes_remeasured",
-         "source_bytes_sha256": _BIND_DIGEST, "measured_stream_index": 0,
-         "pts_ticks": list(_BIND_PTS), "nb_frames": len(_BIND_PTS)},
-    ],
-}
+# R-14 fixture correction, superseded by the FX-2 owner ruling (ledger sec.16).  R-14 gave this
+# fixture a *self-consistent* C2 named-byte entry while `is_binding_eligible` was a record-shape
+# predicate; the FX-2 ruling requires genuine FR-01 byte-bound evidence instead, so the pinned
+# refinement is now produced by `refine()` from real named synthetic bytes.  No assertion in this
+# module changed; only this construction did.  See root/R-14-fx2-binding-authority.md.
+_FIXTURE_DIR = tempfile.mkdtemp(prefix="gate3-fr13-binding-")
+atexit.register(shutil.rmtree, _FIXTURE_DIR, ignore_errors=True)
+_NAMED_BYTES = generate_fixture("cfr_4s_shape", _FIXTURE_DIR, out_name="binding.mp4")
+_MEASURED = parse_iso_bmff_timing(_NAMED_BYTES["path"])
+_TABLE = PtsTable(TimeBase(1, _MEASURED["media_timescale"]), tuple(_MEASURED["pts_ticks"]))
+REFINEMENT = refine(
+    _TABLE, (0, 50), attempt_id="fr13-fixture",
+    tool_identity={"name": "gate3-fr13-fixture", "version": "0.1"},
+    time_domain="source_pts", precision="source-pts", source_revision_id="revA",
+    source_content_digest=_NAMED_BYTES["sha256"], stream_index=0,
+    container_path=_NAMED_BYTES["path"])
+REFINEMENT["refinement_id"] = "r"
 
 
 def human_decision():
