@@ -16,6 +16,17 @@ def canonical_contract_blob_digest(path=None):
     data=p.read_bytes()
     return hashlib.sha1(b"blob %d\0"%len(data)+data).hexdigest()
 
+def _evidence_ref(refinement):
+    """The record's own evidence identity, so an attestation can name WHAT it verified."""
+    try:
+        from gate3 import authority
+        if not isinstance(refinement,dict):return None
+        declared=refinement.get("evidence_digest")
+        if isinstance(declared,str) and declared:return declared
+        return authority.evidence_digest(authority.RECORD_KIND_REFINEMENT,refinement)
+    except Exception:
+        return None
+
 def _re_derive(refinement,container_path):
     from gate3.container import parse_iso_bmff_timing
     from gate3.pts import PtsTable
@@ -29,7 +40,8 @@ def _re_derive(refinement,container_path):
                 "declared_source_digest":None,"measured_source_digest":m["source_bytes_sha256"],
                 "claimed_stream_index":None,"measured_stream_index":m.get("stream_index"),
                 "derived_tail_end_ticks":None,"tail_matches_measured_tail":False,
-                "producer_entry_point_id":None,"unmeasurable_subject":True}
+                "producer_entry_point_id":None,"unmeasurable_subject":True,
+                "observed_evidence_ref":None,}
     start=refinement["start_ticks"];end=refinement["end_ticks"]
     # FR-10/FR-02 (gen-2 MAJOR-B): stream identity is an EXACT INTEGER identity. A bare `==` admits
     # Python coercion (`False == 0`, `True == 1`, `1.0 == 1`), so the declared and measured stream
@@ -46,7 +58,7 @@ def _re_derive(refinement,container_path):
         except ValueError:derived_tail=None
         tail_match=derived_tail==end and derived_tail is not None;endpoints=start in pts
     else:endpoints=start in pts and end in pts
-    return {"endpoints_are_pts_members":endpoints,"source_bytes_match":digest_ok,"stream_identity_matches":stream_ok,"declared_source_digest":refinement.get("source_content_digest"),"measured_source_digest":m["source_bytes_sha256"],"claimed_stream_index":refinement.get("stream_index"),"measured_stream_index":m.get("stream_index"),"derived_tail_end_ticks":derived_tail,"tail_matches_measured_tail":tail_match,"producer_entry_point_id":refinement.get("producer_entry_point_id")}
+    return {"endpoints_are_pts_members":endpoints,"source_bytes_match":digest_ok,"stream_identity_matches":stream_ok,"declared_source_digest":refinement.get("source_content_digest"),"measured_source_digest":m["source_bytes_sha256"],"claimed_stream_index":refinement.get("stream_index"),"measured_stream_index":m.get("stream_index"),"derived_tail_end_ticks":derived_tail,"tail_matches_measured_tail":tail_match,"producer_entry_point_id":refinement.get("producer_entry_point_id"),"observed_evidence_ref":_evidence_ref(refinement)}
 
 def _declares_same_producer(r):
     """A subject that names the verifier itself as its producer is not independently verified."""
@@ -118,7 +130,10 @@ def build_verifier_attestation_from_re_derivation(*,subjects,container_path,conf
     # must then block rather than be handed the expectation it cannot verify.
     supplied=attempt_id if isinstance(attempt_id,str) and attempt_id.strip() else None
     attempt=supplied or ("vatt_"+hashlib.sha256(f"{measured}|{VERIFIER_ID}|{'|'.join(ids)}|{time.time_ns()}".encode()).hexdigest()[:16])
-    return {"attestation_id":"att_"+hashlib.sha256('|'.join(ids).encode()).hexdigest()[:16],"verifier_attempt_id":attempt,"verifier_entry_point_id":VERIFIER_ID,"producing_entry_point_ids":list(PRODUCING_IDS),"named_inputs":[container_path],"named_input_digest":measured,"method":"re-derive-source-pts-stream-tail-from-container","configuration_digest":config_digest,"tool_and_runtime_identity":{"verifier":VERIFIER_ID,"python":sys.version.split()[0],"platform":sys.platform},"observations":obs,"observed_result":obs,"subject_assertion_refs":ids,"NOT_OBSERVED":["real-media execution","provider inference","model execution","protected-media processing","real editorial decisions"],"agreement":agreement,"independent_of_producer":(not same_path) and VERIFIER_ID not in PRODUCING_IDS,"residual":0,"expected_total_tests":expected_total_tests}
+    att={"attestation_id":"att_"+hashlib.sha256('|'.join(ids).encode()).hexdigest()[:16],"verifier_attempt_id":attempt,"verifier_entry_point_id":VERIFIER_ID,"producing_entry_point_ids":list(PRODUCING_IDS),"named_inputs":[container_path],"named_input_digest":measured,"method":"re-derive-source-pts-stream-tail-from-container","configuration_digest":config_digest,"tool_and_runtime_identity":{"verifier":VERIFIER_ID,"python":sys.version.split()[0],"platform":sys.platform},"observations":obs,"observed_result":obs,"subject_assertion_refs":ids,"NOT_OBSERVED":["real-media execution","provider inference","model execution","protected-media processing","real editorial decisions"],"agreement":agreement,"independent_of_producer":(not same_path) and VERIFIER_ID not in PRODUCING_IDS,"residual":0,"expected_total_tests":expected_total_tests}
+    from gate3 import authority as _authority
+    att["evidence_digest"]=_authority.evidence_digest(_authority.RECORD_KIND_ATTESTATION,att)
+    return att
 
 def mandatory_checks_passed(report):
     """The self-check must INSPECT the attestation, not merely read the top-level check list."""
