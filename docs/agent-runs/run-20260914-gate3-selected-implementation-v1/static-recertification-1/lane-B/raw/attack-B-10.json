@@ -1,0 +1,13 @@
+{
+  "attack": "B-10",
+  "contract_clause": "FR-09",
+  "observed": {
+    "empty_object_evidence_errors": [],
+    "empty_object_m3_blocked_by": null,
+    "empty_object_m3_would_be_claimable": true,
+    "empty_object_resource_evidence": {},
+    "null_failure_only_m3_would_be_claimable": true
+  },
+  "title": "resource evidence observing nothing is admitted for a claimable receipt",
+  "verdict": "EXPLOIT"
+}

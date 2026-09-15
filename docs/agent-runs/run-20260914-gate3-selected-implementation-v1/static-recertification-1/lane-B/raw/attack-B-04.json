@@ -1,0 +1,18 @@
+{
+  "attack": "B-04",
+  "contract_clause": "FR-06 / FR-14 / FR-15",
+  "observed": {
+    "attestation_named_input_digest": "56ab06f32f6975e7d2a2776b6fdf8c300377a63deea9fc87f66a336977fef88a",
+    "container1_digest": "56ab06f32f6975e7d2a2776b6fdf8c300377a63deea9fc87f66a336977fef88a",
+    "container2_digest": "92f3cf18f0925f8facb0b53235697603eaff77aad0658bd0d9980eaa516f7666",
+    "qc_status_different_bytes_record": "PASS",
+    "qc_status_matching_record": "PASS",
+    "r1_binding_eligible": true,
+    "r2_binding_eligible": true,
+    "r2_source_content_digest": "92f3cf18f0925f8facb0b53235697603eaff77aad0658bd0d9980eaa516f7666",
+    "refinement_ids_collide": true,
+    "same_pts_enumeration": true
+  },
+  "title": "technical-QC PASS over a support record bound to different source bytes",
+  "verdict": "EXPLOIT"
+}

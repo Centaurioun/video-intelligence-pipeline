@@ -1,0 +1,128 @@
+{
+  "attack": "B-03",
+  "contract_clause": "FR-12 / FR-04",
+  "observed": {
+    "artifact_computed_exactness": "unverified",
+    "artifact_may_support_binding": false,
+    "different_stream_with_unrelated_mapping": {
+      "candidates": [
+        {
+          "assertion_id": "c",
+          "end": 10,
+          "source_revision_id": "rev",
+          "start": 0,
+          "stream_index": 0,
+          "time_base": {
+            "den": 1000,
+            "num": 1
+          },
+          "time_domain": "source_pts"
+        },
+        {
+          "assertion_id": "d",
+          "end": 10,
+          "source_revision_id": "rev",
+          "start": 0,
+          "stream_index": 7,
+          "time_base": {
+            "den": 1000,
+            "num": 1
+          },
+          "time_domain": "source_pts"
+        }
+      ],
+      "determination": "RELATIONS_RECORDED",
+      "relations": [
+        {
+          "carrier": "match_relation",
+          "coordinate_space": {
+            "mapping_artifact_ref": "map_unrelated",
+            "mapping_id": "map_unrelated"
+          },
+          "relation": "DUPLICATE",
+          "subjects": [
+            "c",
+            "d"
+          ]
+        }
+      ]
+    },
+    "unrelated_mapping_licensed_match": true,
+    "unverifiable_mapping_licensed_match": true,
+    "with_unverifiable_mapping": {
+      "candidates": [
+        {
+          "assertion_id": "a",
+          "end": 10,
+          "source_revision_id": "rev",
+          "start": 0,
+          "stream_index": 0,
+          "time_base": {
+            "den": 1000,
+            "num": 1
+          },
+          "time_domain": "proxy_time"
+        },
+        {
+          "assertion_id": "b",
+          "end": 10,
+          "source_revision_id": "rev",
+          "start": 0,
+          "stream_index": 0,
+          "time_base": {
+            "den": 1000,
+            "num": 1
+          },
+          "time_domain": "timeline_time"
+        }
+      ],
+      "determination": "RELATIONS_RECORDED",
+      "relations": [
+        {
+          "carrier": "match_relation",
+          "coordinate_space": {
+            "mapping_artifact_ref": "map_rc1b",
+            "mapping_id": "map_rc1b"
+          },
+          "relation": "DUPLICATE",
+          "subjects": [
+            "a",
+            "b"
+          ]
+        }
+      ]
+    },
+    "without_mapping": {
+      "candidates": [
+        {
+          "assertion_id": "a",
+          "end": 10,
+          "source_revision_id": "rev",
+          "start": 0,
+          "stream_index": 0,
+          "time_base": {
+            "den": 1000,
+            "num": 1
+          },
+          "time_domain": "proxy_time"
+        },
+        {
+          "assertion_id": "b",
+          "end": 10,
+          "source_revision_id": "rev",
+          "start": 0,
+          "stream_index": 0,
+          "time_base": {
+            "den": 1000,
+            "num": 1
+          },
+          "time_domain": "timeline_time"
+        }
+      ],
+      "determination": "NO_DETERMINATION",
+      "relations": []
+    }
+  },
+  "title": "unverifiable/unrelated mapping artifact licenses a cross-space Match",
+  "verdict": "EXPLOIT"
+}

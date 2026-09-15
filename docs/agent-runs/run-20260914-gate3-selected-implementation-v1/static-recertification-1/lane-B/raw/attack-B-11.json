@@ -1,0 +1,14 @@
+{
+  "attack": "B-11",
+  "contract_clause": "FR-02 / FR-10 type seam",
+  "observed": {
+    "bool_declared_stream_repr": "True",
+    "bool_stream_index_binding_eligible": true,
+    "float_declared_stream_repr": "1.0",
+    "float_stream_index_binding_eligible": true,
+    "honest_stream_index": 1,
+    "measured_selected_stream_index": 1
+  },
+  "title": "boolean/float admitted where an integer stream index is required",
+  "verdict": "EXPLOIT"
+}

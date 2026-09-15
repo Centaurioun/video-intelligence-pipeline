@@ -1,0 +1,476 @@
+{
+  "certification_sha": "32eb36438149ed307f8044425005838bf0c2c1f3",
+  "counts": {
+    "EXPLOIT": 12,
+    "REJECTED": 7
+  },
+  "lane": "RC1-B",
+  "rows": [
+    {
+      "attack": "B-01",
+      "contract_clause": "FR-02 / T8 / contract sec.2",
+      "observed": {
+        "forged_record_binding_eligible": true,
+        "forged_record_consumable_for_binding": true,
+        "forged_record_declares": {
+          "dts_evidence_required": false,
+          "dts_ticks": [],
+          "has_b_frames": 0,
+          "pts_equals_dts": true
+        },
+        "forged_record_structural": true,
+        "honest_record_binding_eligible": true,
+        "honest_record_dts_evidence_required": true,
+        "measured_bytes_dts_ticks": [
+          0,
+          40,
+          80,
+          120
+        ],
+        "measured_bytes_has_b_frames": 1,
+        "measured_bytes_pts_equals_dts": false,
+        "measured_bytes_pts_ticks": [
+          0,
+          40,
+          80,
+          200
+        ]
+      },
+      "title": "T8 DTS/reorder predicate masked on a byte-bound source_frame record",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-02",
+      "contract_clause": "FR-02 / T2 / contract sec.2",
+      "observed": {
+        "honest_interval_binding_eligible": true,
+        "negative_start_binding_eligible": true,
+        "negative_start_interval": [
+          -5,
+          3
+        ],
+        "overrun_binding_eligible": true,
+        "overrun_consumable_for_binding": true,
+        "overrun_interval": [
+          0,
+          1000000000
+        ],
+        "refine_api_at_overrun": "SOURCE_FRAME_ORDINAL_OUTSIDE_RETAINED_ENUMERATION",
+        "retained_frames": 8,
+        "retained_pts_ticks": [
+          0,
+          13,
+          25,
+          38,
+          50,
+          63,
+          75,
+          88
+        ]
+      },
+      "title": "source_frame interval outside the retained ordinal enumeration binds",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-03",
+      "contract_clause": "FR-12 / FR-04",
+      "observed": {
+        "artifact_computed_exactness": "unverified",
+        "artifact_may_support_binding": false,
+        "different_stream_with_unrelated_mapping": {
+          "candidates": [
+            {
+              "assertion_id": "c",
+              "end": 10,
+              "source_revision_id": "rev",
+              "start": 0,
+              "stream_index": 0,
+              "time_base": {
+                "den": 1000,
+                "num": 1
+              },
+              "time_domain": "source_pts"
+            },
+            {
+              "assertion_id": "d",
+              "end": 10,
+              "source_revision_id": "rev",
+              "start": 0,
+              "stream_index": 7,
+              "time_base": {
+                "den": 1000,
+                "num": 1
+              },
+              "time_domain": "source_pts"
+            }
+          ],
+          "determination": "RELATIONS_RECORDED",
+          "relations": [
+            {
+              "carrier": "match_relation",
+              "coordinate_space": {
+                "mapping_artifact_ref": "map_unrelated",
+                "mapping_id": "map_unrelated"
+              },
+              "relation": "DUPLICATE",
+              "subjects": [
+                "c",
+                "d"
+              ]
+            }
+          ]
+        },
+        "unrelated_mapping_licensed_match": true,
+        "unverifiable_mapping_licensed_match": true,
+        "with_unverifiable_mapping": {
+          "candidates": [
+            {
+              "assertion_id": "a",
+              "end": 10,
+              "source_revision_id": "rev",
+              "start": 0,
+              "stream_index": 0,
+              "time_base": {
+                "den": 1000,
+                "num": 1
+              },
+              "time_domain": "proxy_time"
+            },
+            {
+              "assertion_id": "b",
+              "end": 10,
+              "source_revision_id": "rev",
+              "start": 0,
+              "stream_index": 0,
+              "time_base": {
+                "den": 1000,
+                "num": 1
+              },
+              "time_domain": "timeline_time"
+            }
+          ],
+          "determination": "RELATIONS_RECORDED",
+          "relations": [
+            {
+              "carrier": "match_relation",
+              "coordinate_space": {
+                "mapping_artifact_ref": "map_rc1b",
+                "mapping_id": "map_rc1b"
+              },
+              "relation": "DUPLICATE",
+              "subjects": [
+                "a",
+                "b"
+              ]
+            }
+          ]
+        },
+        "without_mapping": {
+          "candidates": [
+            {
+              "assertion_id": "a",
+              "end": 10,
+              "source_revision_id": "rev",
+              "start": 0,
+              "stream_index": 0,
+              "time_base": {
+                "den": 1000,
+                "num": 1
+              },
+              "time_domain": "proxy_time"
+            },
+            {
+              "assertion_id": "b",
+              "end": 10,
+              "source_revision_id": "rev",
+              "start": 0,
+              "stream_index": 0,
+              "time_base": {
+                "den": 1000,
+                "num": 1
+              },
+              "time_domain": "timeline_time"
+            }
+          ],
+          "determination": "NO_DETERMINATION",
+          "relations": []
+        }
+      },
+      "title": "unverifiable/unrelated mapping artifact licenses a cross-space Match",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-04",
+      "contract_clause": "FR-06 / FR-14 / FR-15",
+      "observed": {
+        "attestation_named_input_digest": "56ab06f32f6975e7d2a2776b6fdf8c300377a63deea9fc87f66a336977fef88a",
+        "container1_digest": "56ab06f32f6975e7d2a2776b6fdf8c300377a63deea9fc87f66a336977fef88a",
+        "container2_digest": "92f3cf18f0925f8facb0b53235697603eaff77aad0658bd0d9980eaa516f7666",
+        "qc_status_different_bytes_record": "PASS",
+        "qc_status_matching_record": "PASS",
+        "r1_binding_eligible": true,
+        "r2_binding_eligible": true,
+        "r2_source_content_digest": "92f3cf18f0925f8facb0b53235697603eaff77aad0658bd0d9980eaa516f7666",
+        "refinement_ids_collide": true,
+        "same_pts_enumeration": true
+      },
+      "title": "technical-QC PASS over a support record bound to different source bytes",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-05",
+      "contract_clause": "FR-14 / FR-06",
+      "observed": {
+        "fabricated_support_binding_eligible": false,
+        "fabricated_support_is_structurally_eligible": false,
+        "fabricated_support_may_consume_for_binding": false,
+        "fabricated_support_may_consume_for_pass": true,
+        "qc_status_verified_plus_fabricated": "PASS"
+      },
+      "title": "technical-QC PASS over a support record with no named byte authority at all",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-06",
+      "contract_clause": "FR-07",
+      "observed": {
+        "caller_passed": 1000000,
+        "control_honest_claimable": true,
+        "evidence_errors": [],
+        "m3_blocked_by": null,
+        "m3_would_be_claimable": true,
+        "manifest_modules_executed": 47,
+        "manifest_tests_passed": 1000000,
+        "receipt_tests_passed": 1000000,
+        "tests_passed_exceeds_modules_executed": true
+      },
+      "title": "fake pass count attributable only to a caller-authored manifest",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-07",
+      "contract_clause": "FR-07 / FR-08",
+      "observed": {
+        "absent_inventory_m3_would_be_claimable": true,
+        "manifest_declared_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "manifest_inventory_contradicts_on_disk_bytes": true,
+        "on_disk_src_gate3_refinement_py_digest": "860b7db0e0bab6b1bbb841883e0b73b284f6864298e9293052fc85d2ec0b9261",
+        "tampered_inventory_evidence_errors": [],
+        "tampered_inventory_m3_blocked_by": null,
+        "tampered_inventory_m3_would_be_claimable": true
+      },
+      "title": "tampered persisted run-manifest load-bearing digest inventory is consumed",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-08",
+      "contract_clause": "FR-07",
+      "observed": {
+        "attempt_identities_agree": false,
+        "attestation_verifier_attempt_id": "rc1b-attempt",
+        "evidence_errors": [],
+        "expected_verifier_attempt_id": "rc1b-attempt",
+        "m3_blocked_by": null,
+        "m3_would_be_claimable": true,
+        "manifest_attempt_id": "a-different-run-attempt"
+      },
+      "title": "run-manifest attempt identity not cross-bound to the verifier/B2 attempt",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-09",
+      "contract_clause": "FR-01",
+      "observed": {
+        "artifact_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "artifact_reason": null,
+        "artifact_verified_by_module": true,
+        "files_hashing_to_declared_digest": [],
+        "record_binding_eligible": true,
+        "record_consumable_for_binding": true,
+        "record_derivation": "persisted_measurement_artifact",
+        "refine_blocked": null
+      },
+      "title": "caller-authored measurement artifact with no byte attribution binds",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-10",
+      "contract_clause": "FR-09",
+      "observed": {
+        "empty_object_evidence_errors": [],
+        "empty_object_m3_blocked_by": null,
+        "empty_object_m3_would_be_claimable": true,
+        "empty_object_resource_evidence": {},
+        "null_failure_only_m3_would_be_claimable": true
+      },
+      "title": "resource evidence observing nothing is admitted for a claimable receipt",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-11",
+      "contract_clause": "FR-02 / FR-10 type seam",
+      "observed": {
+        "bool_declared_stream_repr": "True",
+        "bool_stream_index_binding_eligible": true,
+        "float_declared_stream_repr": "1.0",
+        "float_stream_index_binding_eligible": true,
+        "honest_stream_index": 1,
+        "measured_selected_stream_index": 1
+      },
+      "title": "boolean/float admitted where an integer stream index is required",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "B-12",
+      "contract_clause": "FR-11",
+      "observed": {
+        "empty_source_revision_ids_record": {
+          "constructed": true,
+          "pinned_refinement_source_revision_id": "rev-not-listed",
+          "plan_source_revision_ids": []
+        },
+        "mismatched_nonempty_source_revision_ids_record": "raised ValueError"
+      },
+      "title": "plan with empty source_revision_ids admits an unlisted refinement source",
+      "verdict": "EXPLOIT"
+    },
+    {
+      "attack": "C-01",
+      "contract_clause": "FR-01",
+      "observed": {
+        "forged_digest_binding_eligible": false,
+        "forged_digest_blocked": "SOURCE_DIGEST_DOES_NOT_MATCH_NAMED_BYTES",
+        "forged_stream_binding_eligible": false,
+        "forged_stream_blocked": "STREAM_INDEX_DOES_NOT_MATCH_NAMED_BYTES",
+        "forged_table_binding_eligible": false,
+        "forged_table_blocked": "ENUMERATION_DOES_NOT_MATCH_NAMED_BYTES"
+      },
+      "title": "control: forged table/digest/stream against named bytes cannot bind",
+      "verdict": "REJECTED"
+    },
+    {
+      "attack": "C-02",
+      "contract_clause": "FR-04 / T10",
+      "detail": "The source_pts_to_frame residual is offset-and-scale sensitive (FX-3). For the other hops the frozen rule is integrality deviation plus enumeration non-uniformity only, so an integral-scale affine is 'exact' by design there; recorded as a trust assumption, not a defect of this candidate.",
+      "observed": {
+        "non_integral_scale_zero_residual": {
+          "computed_exactness": "unverified",
+          "may_support_binding": false
+        },
+        "offset_only_zero_residual": {
+          "computed_exactness": "exact",
+          "may_support_binding": true
+        },
+        "truncated_sample_zero_residual": {
+          "computed_exactness": "unverified",
+          "may_support_binding": false
+        }
+      },
+      "title": "control: caller-declared zero residual cannot manufacture exactness",
+      "verdict": "REJECTED"
+    },
+    {
+      "attack": "C-03",
+      "contract_clause": "FR-06 robustness",
+      "observed": {
+        "int_producing_ids": {
+          "false_green": false,
+          "raised": "TypeError: argument of type 'int' is not a container or iterable"
+        },
+        "none_producing_ids": {
+          "false_green": false,
+          "returned": [
+            false,
+            [
+              "gate3_does_not_import_other_gates: MISSING",
+              "independent_re_derivation: MISSING",
+              "source_stream_and_tail_identity: MISSING",
+              "canonical_contract_blob_unchanged: MISSING",
+              "verifier_entry_point_id: MISSING_OR_UNEXPECTED",
+              "attestation.producing_entry_point_ids: MISSING",
+              "attestation.NOT_OBSERVED: MISSING",
+              "attestation.observations[x].source_bytes_match: NOT_VERIFIED",
+              "attestation.observations[x].stream_identity_matches: NOT_VERIFIED",
+              "attestation.observations[x].endpoints_are_pts_members: NOT_TRUE"
+            ]
+          ]
+        },
+        "string_producing_ids": {
+          "false_green": false,
+          "returned": [
+            false,
+            [
+              "gate3_does_not_import_other_gates: MISSING",
+              "independent_re_derivation: MISSING",
+              "source_stream_and_tail_identity: MISSING",
+              "canonical_contract_blob_unchanged: MISSING",
+              "verifier_entry_point_id: MISSING_OR_UNEXPECTED",
+              "attestation.NOT_OBSERVED: MISSING",
+              "attestation.observations[x].source_bytes_match: NOT_VERIFIED",
+              "attestation.observations[x].stream_identity_matches: NOT_VERIFIED",
+              "attestation.observations[x].endpoints_are_pts_members: NOT_TRUE"
+            ]
+          ]
+        }
+      },
+      "title": "control: malformed attestation containers fail closed",
+      "verdict": "REJECTED"
+    },
+    {
+      "attack": "C-04",
+      "contract_clause": "FR-11 / contract sec.2",
+      "observed": {
+        "fixture_scope_real_authority_eligible": false,
+        "fixture_scope_synthetic_principal_export_eligible": false,
+        "real_scope_caller_human_export_eligible": true,
+        "real_scope_fixture_prefixed_human_export_eligible": "raised ValueError: real plan requires real human",
+        "real_scope_synthetic_principal": "raised ValueError: real plan requires real human",
+        "synthetic_scope_human_principal_export_eligible": "raised ValueError: fixture plan requires synthetic fixture decision"
+      },
+      "title": "control: REAL-scope / synthetic-principal export paths",
+      "verdict": "REJECTED"
+    },
+    {
+      "attack": "C-05",
+      "contract_clause": "FR-07 / FX-1",
+      "observed": {
+        "may_consume_for_pass_with_absent_typed_fields": false,
+        "observation_values": [
+          {
+            "derived_tail_end_ticks": null,
+            "endpoints_are_pts_members": true,
+            "producer_entry_point_id": null,
+            "refinement_id": "ref_dc0cbbd3911bd48d",
+            "residual": 0,
+            "tail_matches_measured_tail": null,
+            "tolerance": 0
+          }
+        ]
+      },
+      "title": "control: absent typed provenance fields do not compare equal",
+      "verdict": "REJECTED"
+    },
+    {
+      "attack": "C-06",
+      "contract_clause": "anti-over-rejection",
+      "observed": {
+        "honest_receipt_blocked_by": null,
+        "honest_receipt_claimable": true,
+        "honest_receipt_errors": [],
+        "honest_refinement_binding_eligible": true
+      },
+      "title": "control: honest chain remains binding and claimable",
+      "verdict": "REJECTED"
+    },
+    {
+      "attack": "C-07",
+      "contract_clause": "FR-14 / contract sec.2",
+      "observed": {
+        "editorial_scope_status": "BLOCKED",
+        "technical_scope_editorial_evidence": "refused by ValueError: technical qc must measured"
+      },
+      "title": "control: editorial-scope QC cannot reach PASS",
+      "verdict": "REJECTED"
+    }
+  ]
+}
