@@ -1028,3 +1028,32 @@ test** before its production fix.
 Wave 1 = R1 ∥ R2 ∥ R3 (fully file-disjoint). Wave 2 = R4, then R5 ∥ R6. No two lanes ever hold the same
 writable path. Every lane: RED regression first (one per confirmed exploit), then minimal GREEN, then
 focused + adjacent regressions; `run_manifest_path`/`input_revision_refs` wiring stays root-reviewed.
+
+## 19. Remediation wave 1 — R3 (FX-7) INTEGRATED
+
+**R3 — FX-7 `const` identity.** Root-verified on the selected branch: `test_fx07_const_identity` OK,
+`test_schemas` OK, `test_fr10_appendix_a_conformance` OK, `test_fr12_match_comparability` OK,
+`test_fr06_verifier_attestation` OK, `test_fr14_technical_qc_coverage` OK; full suite `OK` (379 tests,
+up from 339 — R3 added 40); root gates properties/scope/blob/placeholders/verify all **PASS**.
+
+Fix: a new `_const_match` helper — if **either** side is a `bool`, both must be `bool` and match by
+identity; otherwise `==`, so `1`↔`1.0` JSON numeric identity is preserved. 17 RED cases were observed
+failing first (`binding_eligible: 0`/`0.0`, `asserts_policy_authorization: 0`, A.11
+`production_eligible`/`real_authority_eligible: 0`, A.3 `1`/`1.0` — note `refinement.json:26` genuinely
+declares a live `true` const), with 23 positive controls already passing.
+
+No legitimate record is newly rejected; every real producer emits genuine Python bools
+(`ingress.py:146`, `attestation.py:4`, `refinement.py:253`); no schema was edited and no test relaxed.
+
+### Residuals R3 routed to the root (not fixed in R3)
+1. **`src/gate3/ingress.py:123`** uses truthiness (`if raw.get("asserts_policy_authorization"):`) rather
+   than identity, so a caller sending `asserts_policy_authorization: 0` is **not** rejected with
+   `CANDIDATE_MAY_NOT_ASSERT_POLICY`, and the `0` lands in the emitted record. R3's schema fix now
+   catches it at the schema layer, but the producer layer still admits it. **Route to the wave-2 lane that
+   owns `ingress.py`** (see R4 below — `ingress.py` is otherwise unowned this generation).
+2. **`schema_subset.py` `enum` branch** still uses Python `in`, the same identity defect. **Latent only**:
+   R3 enumerated all 25 enums in `schemas/gate3/*.json` and every one is a string list, so no current
+   schema is exploitable. Left unchanged deliberately (the packet said keep other keywords unchanged);
+   recorded so it is a conscious residual rather than an oversight.
+3. Housekeeping: untracked `docs/gate3/` is the mandated runner's standard byproduct. It is absent at the
+   selected base and present in sibling worktrees; it stays uncommitted and out of scope checks.

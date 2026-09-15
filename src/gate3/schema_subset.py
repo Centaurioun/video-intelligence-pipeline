@@ -14,13 +14,22 @@ def _type_ok(value,t):
         "boolean":isinstance(value,bool),"null":value is None,
     }[t]
 
+def _const_match(inst,const):
+    """Strict JSON identity for `const`. JSON (and JSON Schema) keep booleans and
+    numbers distinct, but Python equates False==0 and True==1. A bool on EITHER
+    side therefore requires a bool on both; numbers still compare mathematically
+    so 1 and 1.0 remain the same JSON value."""
+    if isinstance(inst,bool) or isinstance(const,bool):
+        return isinstance(inst,bool) and isinstance(const,bool) and inst is const
+    return inst==const
+
 def _validate(inst,schema,path,errors):
     if not isinstance(schema,dict): return
     if "type" in schema:
         types=schema["type"] if isinstance(schema["type"],list) else [schema["type"]]
         if not any(_type_ok(inst,t) for t in types):
             errors.append(f"{path}: expected {types}, got {type(inst).__name__}"); return
-    if "const" in schema and inst != schema["const"]: errors.append(f"{path}: expected const {schema['const']!r}, got {inst!r}")
+    if "const" in schema and not _const_match(inst,schema["const"]): errors.append(f"{path}: expected const {schema['const']!r}, got {inst!r}")
     if "enum" in schema and inst not in schema["enum"]: errors.append(f"{path}: {inst!r} not in enum {schema['enum']}")
     if isinstance(inst,str) and "minLength" in schema and len(inst)<schema["minLength"]: errors.append(f"{path}: shorter than minLength {schema['minLength']}")
     if isinstance(inst,int) and not isinstance(inst,bool) and "minimum" in schema and inst<schema["minimum"]: errors.append(f"{path}: below minimum {schema['minimum']}")
