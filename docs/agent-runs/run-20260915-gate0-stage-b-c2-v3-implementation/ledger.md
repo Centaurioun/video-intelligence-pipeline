@@ -87,6 +87,38 @@ clock, so no new v3 oracle inherits this defect.
 deviation so that Task 19/20's "0 failures" criterion is replaced by
 "0 failures excluding the 25 known pre-existing time-rot nodes".
 
+### B1 — OWNER RULING (received) and RESOLUTION
+
+The owner ruled: **do not** refresh or rewrite the frozen v1/v2 expiry constants
+or historical fixtures/tests, and **do not** waive the 25 failures as an accepted
+certification deviation. The condition is a **test-harness deterministic-time
+defect**, and a test-only/non-historical correction was authorised using the
+verifier's already-supported explicit `--now` mechanism.
+
+**Resolution — `tests/gate0/conftest.py` deterministic-time seam.** All 25
+failing nodes invoke `scripts/verify-stage-b-sandbox.py` through
+`subprocess.run` without `--now`. The seam is an autouse harness fixture that
+supplies `--now 2026-09-13T12:00:00+00:00` (the fixtures' own pinned `NOW`) when,
+and only when, a subprocess targets that exact script and the caller did not
+already choose an instant. It is narrow by construction: non-verifier subprocess
+calls — including the v1 driver and every worker/probe child — pass through
+verbatim.
+
+Owner requirements, each met and evidenced:
+
+| Requirement | Evidence |
+|---|---|
+| frozen v1/v2 fixture/test bytes unchanged | `git diff --name-only` shows neither `test_macos_stage_b_v2_attribution_binding.py`, `test_macos_stage_b_v2_verdict.py`, `test_macos_stage_b_v2_cross_version.py`, `test_macos_stage_b_v2_target_safety.py`, nor any `tests/gate0/fixtures/stage-b-v2/` file |
+| production evaluator semantics unchanged | no `src/`, `scripts/` or `schemas/` change in the seam commit; `verify_v2_receipt(now=None)` still means wall clock |
+| wall clock still derives `STALE` | `test_wall_clock_evaluation_of_the_expired_artifact_is_stale` — real `subprocess.run`, rc 20, `C15` = `TARGET_SAFETY_STATE:STALE` |
+| pinned replay derives the original PASS | `test_pinned_replay_restores_the_original_pass` — rc 0, `verdict == PASS` |
+| both behaviours have regression evidence | `tests/gate0/unit/test_stage_b_historical_time_replay.py` (4 nodes, all passing) |
+| conftest change is additive only | `git diff <base> -- tests/gate0/conftest.py \| grep -E "^-"` is empty |
+| Task 19/20 keep a real zero-failure criterion | full suite is `815 passed, 2 deselected`, **0 failed** — "zero failures" is not redefined |
+
+The anti-masking guard is deliberate: the STALE oracle fails if anyone ever
+neuters the validity check instead of pinning the evaluation instant.
+
 ## FINDING B2 — defects inside the approved revision-9 plan text
 
 Revision 9 is owner-approved and is being executed as the governing authority.
@@ -136,27 +168,39 @@ also lists S16 as a modify target. Tasks 4 and 5 additionally share
 serialized behind Task 3 (Swift) and Task 5 (worker); Task 3 || Task 5 is the
 only genuinely disjoint concurrency available on the early spine.
 
-## Model-policy deviation (recorded, not silent)
+## Model-policy ruling (owner) — concurrency limitation, not a blocker
 
 `AGENTS.md` rule 21 and `docs/architecture/SUBAGENT_LANE_PROTOCOL.md` §2 require
 every delegated child to have a **verified effective** model of `gpt-5.6-luna`
-with reasoning effort `medium`; the repository-local `.codex/config.toml` sets
-that default, and both documents state that an unverifiable effective child
-model must stop the lane.
+with reasoning effort `medium`.
 
-This session runs on the DeepSeek Harness, whose effective child model is
-`deepseek-flash` with reasoning effort `high`
-(`~/.dsh/settings.yaml` → `agent-default-model`), and whose `subagent` tool
-exposes **no** `provider`/`model`/`reasoning_effort` override. Luna Medium is
-therefore **not** verifiable for any child spawned here.
+This session runs on the DeepSeek Harness. The supported runtime surface
+(`~/.dsh/settings.yaml` → `agent-default-model`) resolves the effective child
+model to **`deepseek-flash` with reasoning effort `high`**, and the harness's
+`subagent` tool exposes **no** `provider` / `model` / `reasoning_effort`
+override. There is therefore **no supported surface that positively verifies an
+effective child model of `gpt-5.6-luna` / `medium`**, and no Luna Medium lane can
+be established.
 
-The owner prompt §7 is a direct, explicit instruction to use "the maximum useful
-separate-context concurrency supported by the Harness", which AGENTS.md rule 21
-expressly contemplates as the escape hatch ("A direct user instruction in a later
-task may explicitly override this repository-wide model policy"). This run
-therefore treats the prompt as that explicit override and records the effective
-child model as a **limitation on the admissibility of lane evidence**, to be
-adjudicated at certification.
+**Owner ruling:** prompt §7 does **not** override rule 21. Because Luna Medium is
+unverifiable, **no child lanes are spawned** — not DeepSeek Flash, not any
+unknown-model child. Implementation proceeds **in-root**, preserving every TDD,
+verification and evidence requirement.
+
+**Recorded consequence:** this is a **concurrency limitation**, not a blocker to
+Tasks 3–20. It has one substantive effect on the owner prompt's orchestration
+model that must be visible at certification:
+
+* The prompt's `CONTROLLER → SCHEDULER → OWNERSHIP MANAGER → INTEGRATOR →
+  VERIFIER` topology and its ~8–16 concurrent lanes **cannot be instantiated** in
+  this session.
+* Consequently **no writer task in this run can receive independent child
+  review** as prompt §15 requires ("Every meaningful writer task receives fresh
+  review before root integration"), and no independent certifier lanes can be
+  spawned for prompt §20 / plan Task 20 Step N.
+* Tasks integrated in-root are therefore **provisional** pending either a
+  harness that can verify Luna Medium, or an owner-authorised alternative
+  review/certification surface.
 
 ## Task ledger
 
@@ -183,9 +227,12 @@ adjudicated at certification.
 | controller head `7de380f5` (pre-run) | `25 failed, 769 passed, 2 deselected` |
 | after Task 1 `de9085b4` | `25 failed, 777 passed, 2 deselected` |
 | after Task 2 `a8ab9bb` | `25 failed, 786 passed, 2 deselected` |
+| after the B1 deterministic-time seam | **`815 passed, 2 deselected, 0 failed`** |
 
-The 25 failures are the pre-existing time-rot set (Finding B1) and are unchanged
-throughout. Every increment in `passed` is a newly authored v3 oracle.
+The 25 failures were the pre-existing time-rot set (Finding B1), unchanged
+throughout until the seam resolved them. Every increment in `passed` is a newly
+authored v3 oracle plus the 4 seam-evidence nodes. Task 19/20's "0 failures"
+criterion is now met by a genuine zero-failure suite, not by redefinition.
 
 ## Not-yet-executed (unchanged authority)
 

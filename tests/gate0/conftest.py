@@ -32,6 +32,7 @@ from __future__ import annotations
 
 from dataclasses import fields as dataclass_fields
 import hashlib
+import subprocess
 
 import pytest
 
@@ -571,6 +572,76 @@ def make_v3_receipt():
         receipt.update(overrides)
         return receipt
     return _make
+
+
+# ---------------------------------------------------------------------------
+# Deterministic historical-time seam (owner ruling, 2026-09-15).
+#
+# The frozen v1/v2 fixtures pin a target-safety validity window of
+# ``[2026-09-13T12:00:00Z, 2026-09-14T12:00:00Z]`` with a 86400 s cap.  Those
+# bytes are frozen by Global Constraint 3 and by the owner prompt §11, so once
+# the wall clock passed ``expires_at`` the historical v2 CLI oracles derived
+# ``TARGET_SAFETY_STATE:STALE`` and 25 nodes failed.  That is a **harness
+# determinism defect, not a product regression**: no code changed between the
+# plan's measured-baseline commit and the controller head.
+#
+# This seam is TEST-ONLY and lives only in this non-frozen harness file.  It
+# supplies the verifier's ALREADY-SUPPORTED explicit ``--now`` argument when a
+# subprocess invocation targets ``scripts/verify-stage-b-sandbox.py`` and the
+# caller did not supply one, so historical evidence is replayed at its original
+# evaluation instant.
+#
+# It changes no frozen byte and no production semantics:
+# ``verify_v2_receipt`` still treats ``now=None`` as the wall clock, and
+# ``tests/gate0/unit/test_stage_b_historical_time_replay.py`` proves BOTH the
+# deterministic replay PASS and the wall-clock STALE behaviour.
+# ---------------------------------------------------------------------------
+
+PINNED_HISTORICAL_NOW = "2026-09-13T12:00:00+00:00"
+_VERIFIER_SCRIPT_NAME = "verify-stage-b-sandbox.py"
+
+# Captured at import, before any patching, so a test can deliberately exercise
+# the unmodified wall-clock path.
+REAL_SUBPROCESS_RUN = subprocess.run
+
+
+def _argv_with_pinned_now(argv):
+    """Return ``argv`` with a deterministic ``--now`` appended, or unchanged.
+
+    Narrow by construction: only a ``verify-stage-b-sandbox.py`` invocation that
+    did not already choose its own evaluation instant is affected.  Every other
+    subprocess call, including the v1 driver and any worker/probe child, passes
+    through completely untouched.
+    """
+    if not isinstance(argv, (list, tuple)) or not argv:
+        return argv
+    if "--now" in argv:
+        return argv
+    if not any(str(part).endswith(_VERIFIER_SCRIPT_NAME) for part in argv):
+        return argv
+    return [*argv, "--now", PINNED_HISTORICAL_NOW]
+
+
+@pytest.fixture(autouse=True)
+def _deterministic_historical_time(monkeypatch):
+    """Replay historical verifier evidence at its pinned evaluation instant."""
+    def pinned_run(*args, **kwargs):
+        if args:
+            args = (_argv_with_pinned_now(args[0]), *args[1:])
+        return REAL_SUBPROCESS_RUN(*args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", pinned_run)
+    return pinned_run
+
+
+@pytest.fixture
+def wall_clock_subprocess_run():
+    """The real ``subprocess.run``, bypassing the deterministic-time seam.
+
+    Used only to prove that wall-clock evaluation of an expired artifact still
+    derives ``TARGET_SAFETY_STATE:STALE``.
+    """
+    return REAL_SUBPROCESS_RUN
 
 
 # ---------------------------------------------------------------------------
