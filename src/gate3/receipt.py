@@ -13,6 +13,21 @@ def load_persisted_json(path,*,kind):
     try:return json.loads(p.read_text()),[]
     except Exception as e:return None,[f"{kind}_UNPARSEABLE:{type(e).__name__}"]
 def measurement_record(m):return {"source_bytes_sha256":m["source_bytes_sha256"],"media_timescale":m["media_timescale"],"nb_frames":m["nb_frames"],"duration_ts":m["duration_ts"],"duration_consistency":m["duration_consistency"],"pts_ticks":list(m["pts_ticks"]),"stream_index":m["stream_index"],"stream_count":m["stream_count"]}
+# FX-1 residual (lane R6): an authority-required typed provenance field that is ABSENT must never be
+# treated as agreement -- `None == None` is not a match.  Absence gets its own distinct axis per
+# field so it is diagnosable as absence, rather than being reported as a generic mismatch or (worse)
+# silently passing the derivation term.  A key present with a `None` value counts as absent.
+ABSENT_TYPED_FIELD_AXES={
+    "source_bytes_match":"ATTESTATION_OBSERVATION_SOURCE_BYTES_MATCH_ABSENT",
+    "stream_identity_matches":"ATTESTATION_OBSERVATION_STREAM_IDENTITY_MATCHES_ABSENT",
+    "declared_source_digest":"ATTESTATION_OBSERVATION_DECLARED_SOURCE_DIGEST_ABSENT",
+    "measured_source_digest":"ATTESTATION_OBSERVATION_MEASURED_SOURCE_DIGEST_ABSENT",
+    "claimed_stream_index":"ATTESTATION_OBSERVATION_CLAIMED_STREAM_INDEX_ABSENT",
+    "measured_stream_index":"ATTESTATION_OBSERVATION_MEASURED_STREAM_INDEX_ABSENT",
+}
+def absent_typed_field_names(o):
+    """Authority-required typed provenance fields the observation does not actually carry."""
+    return [f for f in ABSENT_TYPED_FIELD_AXES if o.get(f) is None]
 def verifier_observation_errors(att,*,subject_ref,stream_index=None):
     """FX-1: `agreement == "AGREE"` is a label, not evidence.
 
@@ -28,16 +43,26 @@ def verifier_observation_errors(att,*,subject_ref,stream_index=None):
     * `tail_matches_measured_tail`, where the producer recorded one, must not be false;
     * every observation's `measured_stream_index` must equal the persisted measurement's stream.
 
+    FX-1 residual (lane R6): each authority-required typed field has exactly three states --
+    present-and-equal (accepted), present-and-unequal (fails the derivation term), and ABSENT
+    (fails closed under its own `..._ABSENT` axis, and can never satisfy the derivation term via
+    `None == None`).
+
     Each finding carries the stable `ATTESTATION_OBSERVATION_INCONSISTENT` axis (with a per-finding
-    detail suffix) or the pre-existing `MEASUREMENT_STREAM_INDEX_MISMATCH` axis.
+    detail suffix), a per-field `ABSENT_TYPED_FIELD_AXES` axis, or the pre-existing
+    `MEASUREMENT_STREAM_INDEX_MISMATCH` axis.
     """
     errors=[];obs=[o for o in (att.get("observations") or []) if isinstance(o,dict)]
     if not obs:errors.append("ATTESTATION_OBSERVATION_INCONSISTENT:NO_OBSERVATIONS")
     for o in obs:
         ref=o.get("refinement_id")
-        if o.get("source_bytes_match") is not True or o.get("declared_source_digest")!=o.get("measured_source_digest"):
+        for field in absent_typed_field_names(o):
+            errors.append(f"{ABSENT_TYPED_FIELD_AXES[field]}:{ref}")
+        declared,measured=o.get("declared_source_digest"),o.get("measured_source_digest")
+        if o.get("source_bytes_match") is not True or declared is None or measured is None or declared!=measured:
             errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:SOURCE_BYTES_NOT_VERIFIED:{ref}")
-        if o.get("stream_identity_matches") is not True or o.get("claimed_stream_index")!=o.get("measured_stream_index"):
+        claimed,observed_stream=o.get("claimed_stream_index"),o.get("measured_stream_index")
+        if o.get("stream_identity_matches") is not True or claimed is None or observed_stream is None or claimed!=observed_stream:
             errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:{ref}")
         if o.get("endpoints_are_pts_members") is not True:
             errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:ENDPOINTS_NOT_PTS_MEMBERS:{ref}")
