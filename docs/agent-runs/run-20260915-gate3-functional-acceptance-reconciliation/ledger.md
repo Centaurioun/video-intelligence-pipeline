@@ -109,3 +109,26 @@ because a commit cannot cite its own SHA):
   on one pre-existing, unrelated item — `src/.DS_Store`, an untracked, git-ignored macOS artifact dated
   2026-09-13, outside the verifier's authorized `src/` paths. No source file was added or changed by this
   reconciliation; deleting it was outside the authorized scope.
+
+## Post-write independent verification wave
+
+Two fresh read-only lanes verified the pushed state from remote refs (memos `lanes/V1-remote-durability.md`,
+`lanes/V2-state-consistency.md`):
+
+* `V1 — REMOTE_DURABLE`: fresh `fetch --prune` (exit 0), 6/6 remote-tracking refs proven byte-equal to
+  `ls-remote` before any tree read. 10/10 required SHAs remotely reachable; 15 acceptance-artifact paths on
+  `origin/audit/gate3-functional-acceptance-reconciliation-20260915` (ledger, proposal, ROOT-replay,
+  A–H, P1–P4). Functional branch carries all three handoff correction markers and
+  `1eddef9…..origin/experiment/gate3-functional-prototype-v1` lists exactly one path (the handoff markdown).
+  No non-docs path in the main reconciliation diff; `origin/main` has no `src/gate3/` at all; canonical
+  contract blob `c0b665d7…` unchanged.
+* `V2 — CONSISTENT`: all 20 required state fields agree wherever stated across the five pushed documents;
+  zero unreachable SHAs among the 35 cited tokens; no surviving "No Gate-3 implementation exists" claim in
+  `docs/project/`; no promotion implied anywhere. Differences are absences in the condensed documents, not
+  conflicts.
+* Non-blocking residual reported by V2 and recorded, NOT repaired: the functional handoff's
+  `EVIDENCE_HEAD_SHA` row is deliberately self-resolving (`git log -1 --format=%H -- <handoff>`), so after
+  the docs-only correction tip `d021866…` it resolves to the correction rather than to the historical
+  accepted evidence head `dadbcfc4…`. The canonical `01`/`03`-controller/audit documents disambiguate the
+  two identities; the accepted-evidence-head semantics in this epoch remain `dadbcfc4…`.
+* V2 observed no drift: the audit branch tip was exactly the cited `9caeb352…` at verification time.
