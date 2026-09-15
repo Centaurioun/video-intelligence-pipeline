@@ -12,9 +12,9 @@
 * Branch: `rem/R9-receipt-attempt-binding`
 * Worktree: `/Users/yusuf/Repos/video-intelligence-pipeline-lanes/gate3-selected-v1/lanes/R9-receipt-attempt-binding`
 * Head SHA after the implementation commits: `8bfb17c724ad12bc6e6d1209008a0cabd849d65a`
-* Memo commit: `6eb53a9e7523c0fd6229b3574ecf7d21affb4aa9` (this file's first commit; the commit
-  carrying this line is the follow-up memo-only record commit, which is the branch tip reported in
-  the R9 handoff message)
+* Memo commit: `6eb53a9e7523c0fd6229b3574ecf7d21affb4aa9` (this file's first commit; every later
+  commit on this branch touches only this memo, and the branch tip is reported in the R9 handoff
+  message)
 
 ## 2. Scope and question answered
 
