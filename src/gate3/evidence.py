@@ -53,4 +53,33 @@ def _stream_binding_ok(a,r):
     return True
 
 def may_consume_for_pass(r,a,*,source_content_digest=None):
-    return bool(r.get("evidence_class") in ("MEASURED","MATCHED") and method_kind_of(r)=="deterministic" and r.get("replay_availability")=="replayable" and attestation_covers(a,r,source_content_digest) and a["agreement"]=="AGREE" and a["independent_of_producer"] is True and _stream_binding_ok(a,r))
+    # FR-14 / FR-06 (BLOCKER-4, gen-2 G-C): a technical PASS may consume a support item only when
+    # the item is (1) the right class/method/replay shape, (2) covered by the attestation for THIS
+    # subject, and (3) bound to the SAME bytes the attestation was resolved against.
+    #
+    # The pre-repair predicate stopped after (2): it never compared the record's own
+    # `source_content_digest` with the resolved report digest and never consulted the record's own
+    # byte authority, so a record bound to a different byte source (or stripped of byte authority)
+    # could ride a shared `refinement_id` to PASS. Identity equality is not evidence equivalence:
+    # a matching coverage key is NOT a substitute for matching, re-measurable bytes.
+    if not (r.get("evidence_class") in ("MEASURED","MATCHED")
+            and method_kind_of(r)=="deterministic"
+            and r.get("replay_availability")=="replayable"
+            and attestation_covers(a,r,source_content_digest)
+            and a["agreement"]=="AGREE"
+            and a["independent_of_producer"] is True
+            and _stream_binding_ok(a,r)):return False
+    # Fail-closed byte-source identity: the record's own declared digest must be present and
+    # EQUAL to the digest resolved for the report. A missing/None/empty/non-string digest is
+    # blocking, never "pass by omission"; a mismatching digest is the cross-byte-source case.
+    declared=r.get("source_content_digest")
+    if not isinstance(declared,str) or not declared or declared!=source_content_digest:return False
+    # Authoritative byte authority for MEASURED support: the record's C2 declaration must survive
+    # re-measurement of the bytes it names (FR-01). This is deliberately NOT applied to MATCHED
+    # support, because `is_binding_eligible`/`is_structurally_eligible` are MEASURED-only shapes
+    # and `is_structurally_eligible` must never be substituted here; forcing MATCHED through them
+    # over-rejects the authoritative FR-14 MATCHED positive control
+    # (`tests/gate3/test_fr14_technical_qc_coverage.py:277-294`). MATCHED support is still held to
+    # the digest-identity guard above and to the attestation coverage/stream guards.
+    if r.get("evidence_class")=="MEASURED" and not may_consume_for_binding(r):return False
+    return True

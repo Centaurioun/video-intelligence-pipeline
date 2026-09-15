@@ -79,6 +79,11 @@ class QCReport:
         for ref in refs:
             record=self.support_records.get(ref)
             if not isinstance(record,dict):return "BLOCKED"
+            # BLOCKER-4/G-C: the per-item predicate now also enforces the record's OWN
+            # `source_content_digest` against this resolved `digest` and, for MEASURED support,
+            # the record's own re-measurable byte authority (FR-01). The observation-side identity
+            # check below is NOT a substitute: it validates the attestation's claim about the
+            # subject, never the byte source the consumed record itself was derived from.
             if not may_consume_for_pass(record,self.verifier_attestation,source_content_digest=digest):return "BLOCKED"
             if not _consumed_subject_identity_ok(self.verifier_attestation,record,digest=digest,named_stream=named_stream):return "BLOCKED"
         return "PASS"
