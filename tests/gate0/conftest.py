@@ -31,9 +31,11 @@ the Task 5/6/7 files could migrate their local duplicates onto one source.
 from __future__ import annotations
 
 from dataclasses import fields as dataclass_fields
+import builtins
 import copy
 import hashlib
 import json
+import socket
 import subprocess
 
 import pytest
@@ -244,6 +246,51 @@ def verifier_identity():
             "modules": [{"module": "scripts/verify-stage-b-sandbox.py",
                          "path": "scripts/verify-stage-b-sandbox.py", "sha256": "1" * 64}],
             "source_digest": "sha256:" + "1" * 64}
+
+
+# ---------------------------------------------------------------------------
+# Task 11/15: an I/O spy proving a pure predicate performs no operation.
+# ---------------------------------------------------------------------------
+
+class IoSpy:
+    def __init__(self):
+        self.opened: list[str] = []
+        self.socket_calls = 0
+
+
+@pytest.fixture
+def io_spy(monkeypatch):
+    """Records filesystem/network activity; performs none of its own."""
+    spy = IoSpy()
+    real_open = builtins.open
+
+    def recording_open(*args, **kwargs):
+        spy.opened.append(str(args[0]) if args else "")
+        return real_open(*args, **kwargs)
+
+    real_socket = socket.socket
+
+    def recording_socket(*args, **kwargs):
+        spy.socket_calls += 1
+        return real_socket(*args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", recording_open)
+    monkeypatch.setattr(socket, "socket", recording_socket)
+    return spy
+
+
+# ---------------------------------------------------------------------------
+# Task 15: the complete evidence bundle for the v3 verdict walk.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def full_v3_evidence(target_safety_artifact, os_records, raw_denial, authorization,
+                     attestation, verifier_identity, source_tree, env_rules):
+    return {"os_evidence_captures": os_records,
+            "target_safety_artifact": target_safety_artifact(),
+            "raw": raw_denial, "authorization": authorization, "attestation": attestation,
+            "verifier_identity": verifier_identity, "source_tree": source_tree,
+            "ruleset": env_rules, "now": "2026-09-13T22:30:00+00:00"}
 
 _RAW_RECORD_FIELD_NAMES: tuple[str, ...] = tuple(
     field.name for field in dataclass_fields(RawOsRecord)

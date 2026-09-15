@@ -13,40 +13,11 @@ and creates no socket, which ``io_spy`` proves rather than assumes.
 """
 from __future__ import annotations
 
-import builtins
 import copy
-import socket as _socket
 
 import pytest
 
 from gate0.feasibility.macos_stage_b_v3_predicates import predicate_prohibited_actions
-
-
-class IoSpy:
-    def __init__(self):
-        self.opened: list[str] = []
-        self.socket_calls = 0
-
-
-@pytest.fixture
-def io_spy(monkeypatch):
-    """Records filesystem/network activity; performs none of its own."""
-    spy = IoSpy()
-    real_open = builtins.open
-
-    def recording_open(*args, **kwargs):
-        spy.opened.append(str(args[0]) if args else "")
-        return real_open(*args, **kwargs)
-
-    real_socket = _socket.socket
-
-    def recording_socket(*args, **kwargs):
-        spy.socket_calls += 1
-        return real_socket(*args, **kwargs)
-
-    monkeypatch.setattr(builtins, "open", recording_open)
-    monkeypatch.setattr(_socket, "socket", recording_socket)
-    return spy
 
 
 def test_resolvable_authorization_is_satisfied(make_v3_receipt, authorization):

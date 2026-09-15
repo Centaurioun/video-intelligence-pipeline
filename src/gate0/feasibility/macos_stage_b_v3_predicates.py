@@ -27,6 +27,7 @@ from gate0.feasibility.macos_stage_b_contract import (
     ENVIRONMENT_ALLOWLIST_V3,
     PROHIBITED_ENV_CREDENTIAL_KEYS_V3,
     PROHIBITED_ENV_PROXY_KEYS_V3,
+    STAGE_B_SCHEMA_VERSION_V3,
     WORKER_SCHEMA_VERSION_V3,
 )
 from gate0.feasibility.macos_stage_b_source_identity import (
@@ -41,6 +42,7 @@ from gate0.feasibility.macos_stage_b_v3_schema import (
     V3_AUTHORIZATION_CLOSED_ACTIONS,
     V3_LIFECYCLE_FIELDS,
     V3_PROHIBITED_ACTIONS,
+    V3_WORKER_REQUIRED_FIELDS,
     VERIFIER_KNOWN_MODULES,
 )
 
@@ -532,4 +534,86 @@ def predicate_source_identity(receipt: Mapping[str, Any],
         return _failed(f"EXECUTION_SOURCE_UNEXPECTED_MODULE:{name}", str(name))
     if before.get("pycache_present"):
         return _failed("EXECUTION_SOURCE_STALE_BYTECODE")
+    return _satisfied()
+
+
+# ---------------------------------------------------------------------------
+# Task 15 — structural band predicates
+# ---------------------------------------------------------------------------
+
+def predicate_schema_version(receipt: Mapping[str, Any]) -> Result:
+    if receipt.get("schema_version") != STAGE_B_SCHEMA_VERSION_V3:
+        return _failed("INVALID_SCHEMA_VERSION", str(receipt.get("schema_version")))
+    return _satisfied()
+
+
+def predicate_required_fields(receipt: Mapping[str, Any]) -> Result:
+    worker = receipt.get("worker_receipt")
+    if not isinstance(worker, Mapping):
+        return _failed("MISSING_REQUIRED_FIELDS", "worker_receipt")
+    for field in sorted(V3_WORKER_REQUIRED_FIELDS):
+        if field not in worker:
+            return _failed(f"WORKER_REQUIRED_FIELD_MISSING:{field}", field)
+    return _satisfied()
+
+
+def predicate_worker_namespace(receipt: Mapping[str, Any]) -> Result:
+    worker = receipt.get("worker_receipt")
+    if not isinstance(worker, Mapping):
+        return _failed("INVALID_WORKER_SCHEMA_VERSION", "worker_receipt")
+    if worker.get("schema_version") != WORKER_SCHEMA_VERSION_V3:
+        return _failed("INVALID_WORKER_SCHEMA_VERSION", str(worker.get("schema_version")))
+    return _satisfied()
+
+
+# ---------------------------------------------------------------------------
+# Task 15 — repeatability surface, and the C-group predicates pending a v3
+# re-expression.
+#
+# IMPORTANT (B2-22): no task body in revision 9 defines a v3 body for C2_C3,
+# C8_C11, C13, C15, C12 or repeatability, and the v2 engine's private
+# equivalents evaluate v2-shaped fields a v3 envelope does not carry.  They are
+# therefore FAIL-CLOSED with a named code rather than being fabricated as
+# SATISFIED -- the v3 walk cannot reach PASS until they are genuinely
+# implemented, and no producer can obtain a false certification in the meantime.
+# ---------------------------------------------------------------------------
+V3_PENDING_SCIENTIFIC_PREDICATES = ("C2_C3", "C8_C11", "C13", "C15", "C12")
+
+
+def _pending(name: str) -> Result:
+    return _not_observed(f"V3_SCIENTIFIC_PREDICATE_PENDING:{name}", name)
+
+
+def predicate_c2_c3(receipt: Mapping[str, Any]) -> Result:
+    return _pending("C2_C3")
+
+
+def predicate_c8_c11(receipt: Mapping[str, Any]) -> Result:
+    return _pending("C8_C11")
+
+
+def predicate_c13(receipt: Mapping[str, Any], *, captures: Any = None) -> Result:
+    return _pending("C13")
+
+
+def predicate_c15(receipt: Mapping[str, Any], *, target_safety_artifact: Any = None) -> Result:
+    return _pending("C15")
+
+
+def predicate_c12(receipt: Mapping[str, Any], *, captures: Any = None) -> Result:
+    return _pending("C12")
+
+
+def predicate_repeatability(receipt: Mapping[str, Any]) -> Result:
+    """The v3 receipt must carry the repeatability identity surface.
+
+    Full two-receipt comparison is Task 17; a missing or empty identity surface
+    is NOT_OBSERVED rather than satisfied.
+    """
+    identity = receipt.get("repeatability")
+    if not isinstance(identity, Mapping) or not identity:
+        return _not_observed("REPEATABILITY_EVIDENCE_NOT_OBSERVED", "repeatability")
+    for field in ("app_digest", "signature_identity", "entitlements_digest"):
+        if not identity.get(field):
+            return _not_observed("REPEATABILITY_EVIDENCE_NOT_OBSERVED", field)
     return _satisfied()

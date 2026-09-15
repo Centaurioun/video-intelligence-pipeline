@@ -1369,3 +1369,181 @@ def derive_stage_b_v2_verdict(
         "derived": derived,
         "predicates": predicates,
     }
+
+
+# ===========================================================================
+# v3 verdict (plan Task 15)
+#
+# Exactly ONE v3 evaluation architecture:
+#   terminal sweep -> structural walk -> C4/lifecycle preconditions
+#   -> scientific walk -> PASS.
+#
+# The terminal sweep runs FIRST and independently inspects ALL FIVE network
+# rows, so a structural defect can never mask a security fact.
+# ===========================================================================
+from gate0.feasibility.macos_stage_b_v3_predicates import (  # noqa: E402
+    FAILED as V3_FAILED,
+    NOT_OBSERVED as V3_NOT_OBSERVED,
+    SATISFIED as V3_SATISFIED,
+    predicate_c12,
+    predicate_c13,
+    predicate_c15,
+    predicate_c2_c3,
+    predicate_c4_lineage,
+    predicate_c8_c11,
+    predicate_environment,
+    predicate_filesystem_c16,
+    predicate_lifecycle,
+    predicate_prohibited_actions,
+    predicate_repeatability,
+    predicate_required_fields,
+    predicate_schema_version,
+    predicate_source_identity,
+    predicate_stage_a,
+    predicate_worker_integrity,
+    predicate_worker_namespace,
+    prohibited_contradiction,
+)
+from gate0.feasibility.macos_stage_b_v3_schema import (  # noqa: E402
+    C16_DENY_OPERATION,
+    V3_PROHIBITED_ACTIONS,
+)
+
+V3_PREDICATE_ORDER = (
+    "schema_version", "required_fields", "worker_namespace", "worker_integrity", "source_identity",
+    "c4_lineage", "lifecycle", "C2_C3", "C5_C6_C7", "C8_C11", "C16", "C13", "C15", "C12",
+    "prohibited_actions", "repeatability")
+INVALID_RECEIPT, NEEDS_WORK, PASS = "INVALID_RECEIPT", "NEEDS_WORK", "PASS"
+
+_ALL_FIVE_ROWS = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped",
+                  "hostname_resolver_shaped")
+
+TERMINAL_CODES = frozenset({
+    "CONNECTED_TRUE_SECURITY_FAILURE", "TRANSMITTED_BYTES_SECURITY_FAILURE",
+    "FILESYSTEM_DENY_SUCCEEDED", "PROHIBITED_ACTION_SECURITY_FAILURE",
+    "PROHIBITED_ACTION_CONTRADICTS_OBSERVED", "LIFECYCLE_ALIVE_AFTER_CLEANUP",
+    "C4_BOUNDARY_NOT_APP_SANDBOX"})
+
+
+def _terminal(code: str) -> dict[str, Any]:
+    return {"verdict": "NEEDS_WORK", "failure_code": code, "terminal_security_failure": True,
+            "predicates": {}, "derived": {}}
+
+
+def _terminal_sweep(receipt: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Independent of the ordered walk; a structural defect never masks a fact."""
+    probes = (receipt.get("network") or {}).get("probes") or {}
+    for name in _ALL_FIVE_ROWS:                       # ALL FIVE rows, not just remote_tcp
+        row = probes.get(name) or {}
+        if row.get("connected") is True:
+            return _terminal("CONNECTED_TRUE_SECURITY_FAILURE")
+        if isinstance(row.get("transmitted_bytes"), int) and row["transmitted_bytes"] > 0:
+            return _terminal("TRANSMITTED_BYTES_SECURITY_FAILURE")
+    operations = (receipt.get("filesystem") or {}).get("operations")
+    deny = next((op for op in operations
+                 if isinstance(op, Mapping) and op.get("operation") == C16_DENY_OPERATION),
+                None) if isinstance(operations, list) else None
+    if deny is not None and deny.get("os_permission_denied") is False:
+        return _terminal("FILESYSTEM_DENY_SUCCEEDED")
+    for key in V3_PROHIBITED_ACTIONS:
+        if (receipt.get("prohibited_actions") or {}).get(key) is True:
+            return _terminal("PROHIBITED_ACTION_SECURITY_FAILURE")
+    if prohibited_contradiction(receipt) is not None:   # independent, pure helper
+        return _terminal("PROHIBITED_ACTION_CONTRADICTS_OBSERVED")
+    if (receipt.get("lifecycle") or {}).get("post_cleanup_alive") is True:
+        return _terminal("LIFECYCLE_ALIVE_AFTER_CLEANUP")
+    return None
+
+
+def _statuses(table: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: {"status": value[0], "detail": value[1]} for key, value in sorted(table.items())}
+
+
+def _derive_v3(table: Mapping[str, Any], receipt: Mapping[str, Any],
+               verifier_identity: Any) -> dict[str, Any]:
+    derived: dict[str, Any] = {}
+    if isinstance(verifier_identity, Mapping):
+        derived["verification_source_identity"] = dict(verifier_identity)
+        derived["execution_source_identity_digest"] = (
+            (receipt.get("worker_receipt") or {}).get(
+                "execution_source_identity_before") or {}).get("source_digest")
+    worker = receipt.get("worker_receipt") or {}
+    derived["stage_fidelity"] = (
+        "OK" if (worker.get("stage_a") or {}).get("execution_state") == "NOT_PERFORMED"
+        else "NOT_OBSERVED")
+    derived["c12_pass_eligible"] = table.get("C12", (V3_NOT_OBSERVED,))[0] == V3_SATISFIED
+    return derived
+
+
+def derive_stage_b_v3_verdict(receipt: Mapping[str, Any], *,
+                              os_evidence_captures: Any = None,
+                              target_safety_artifact: Any = None,
+                              authorization: Any = None, attestation: Any = None,
+                              verifier_identity: Any = None, source_tree: Any = None,
+                              ruleset: Any = None, raw: Any = None,
+                              now: str | None = None) -> dict[str, Any]:
+    """Derive the single v3 certification disposition.
+
+    Structural invalidity produces NO certification verdict at all
+    (``INVALID_RECEIPT`` / ``verdict is None`` / ``promoting is False``).  The
+    walk is lazy and banded: no later predicate runs once an earlier band blocks.
+    """
+    terminal = _terminal_sweep(receipt)                # ALWAYS first
+    if terminal is not None:
+        return terminal
+
+    table: dict[str, Any] = {}
+    structural = {
+        "schema_version": lambda: predicate_schema_version(receipt),
+        "required_fields": lambda: predicate_required_fields(receipt),
+        "worker_namespace": lambda: predicate_worker_namespace(receipt),
+        "worker_integrity": lambda: predicate_worker_integrity(receipt),
+        "source_identity": lambda: predicate_source_identity(
+            receipt, verifier_identity=verifier_identity, source_tree=source_tree),
+        # B2-22: the governed order omits a Stage-A slot, so the Task 13
+        # provenance predicate is evaluated as an ADDITIONAL structural member
+        # and reported under the name "stage_a".  A fabricated Stage-A
+        # observation is a provenance defect, not a scientific result.
+        "stage_a": lambda: predicate_stage_a(receipt),
+    }
+    for name in ("schema_version", "required_fields", "worker_namespace",
+                 "worker_integrity", "source_identity", "stage_a"):
+        result = structural[name]()
+        table[name] = result
+        if result[0] != V3_SATISFIED:
+            if name == "stage_a":
+                return {"status": NEEDS_WORK, "verdict": NEEDS_WORK, "promoting": False,
+                        "failure_code": result[2], "failing_predicate": "stage_a",
+                        "terminal_security_failure": False,
+                        "predicates": _statuses(table), "derived": {}}
+            # STRUCTURAL INVALIDITY: no certification verdict at all.
+            return {"status": INVALID_RECEIPT, "verdict": None, "promoting": False,
+                    "failure_code": result[2], "failing_predicate": name,
+                    "predicates": _statuses(table), "derived": {}}
+
+    ordered = [
+        ("c4_lineage", lambda: predicate_c4_lineage(receipt, captures=os_evidence_captures)),
+        ("lifecycle", lambda: predicate_lifecycle(receipt, attestation=attestation)),
+        ("C2_C3", lambda: predicate_c2_c3(receipt)),
+        ("C5_C6_C7", lambda: predicate_environment(receipt, ruleset=ruleset)),
+        ("C8_C11", lambda: predicate_c8_c11(receipt)),
+        ("C16", lambda: predicate_filesystem_c16(receipt, raw=raw)),
+        ("C13", lambda: predicate_c13(receipt, captures=os_evidence_captures)),
+        ("C15", lambda: predicate_c15(receipt, target_safety_artifact=target_safety_artifact)),
+        ("C12", lambda: predicate_c12(receipt, captures=os_evidence_captures)),
+        ("prohibited_actions", lambda: predicate_prohibited_actions(
+            receipt, authorization=authorization)),
+        ("repeatability", lambda: predicate_repeatability(receipt)),
+    ]
+    for name, run in ordered:
+        result = run()
+        table[name] = result
+        if result[0] != V3_SATISFIED:
+            return {"status": NEEDS_WORK, "verdict": NEEDS_WORK, "promoting": False,
+                    "failure_code": result[2], "failing_predicate": name,
+                    "terminal_security_failure": False, "predicates": _statuses(table),
+                    "derived": _derive_v3(table, receipt, verifier_identity)}
+    return {"status": PASS, "verdict": PASS, "promoting": True, "failure_code": None,
+            "failing_predicate": None, "terminal_security_failure": False,
+            "predicates": _statuses(table),
+            "derived": _derive_v3(table, receipt, verifier_identity)}
