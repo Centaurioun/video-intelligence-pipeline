@@ -1587,3 +1587,409 @@ memory-bounded at ~3.5 GiB peak RSS with no observed swap, and dominated by
 metadata/result materialization (~3.0 s) rather than vector math (42 ms). The
 measurement neither justifies nor rules out an ANN; it identifies the actual
 bottleneck and leaves the implementation unchanged.
+
+---
+
+## 10. Attempt 4 — exact-search metadata/result materialization optimization
+
+**Session:** same persistent-index DeepSeek Harness session, 2026-09-15 (UTC 21:0x).
+**Implementation branch:** `experiment/persistent-local-semantic-index-v1`.
+**Branch head at start of Attempt 4:** `1f00bcde74fa9c94fc0243393bf9c7c2fb329e73`.
+**Authority re-verified:** `origin/main` advanced from `1026a790…` to
+`6d9818b7025ba2dd8f40dc357d195ff8ca7b8b7d` (documentation/evidence reconciliation
+commits only, as the turn brief stated); `origin/controller/gate0/portfolio-v1`
+`eaf11479279eb54480d36b926a0d16f0a3c77730`, planning branch `0a847531…`, and the
+preserved spike branch `0c14fce1…` are unchanged. Nothing was implemented on
+`main`.
+
+**Scope.** A bounded performance refactor of the existing exact-search path,
+driven by Attempt 3's measured root cause. **Not** an ANN experiment, not a
+vector-database experiment, not a new retrieval architecture, not a model change,
+and not a real-media run.
+
+**No real user media involved.** `/Users/yusuf/Movies/kolaj-1-uzun.mp4` was not
+read, hashed, decoded, or opened (only `stat` metadata observed, unchanged);
+no user media directory was enumerated; no FFmpeg/ffprobe call was made.
+
+### 10.1 Baseline being improved (Attempt 3, frozen)
+
+| Quantity | Baseline |
+|---|---|
+| 320k core vector math + realistic Top-K | `41.99 ms` median |
+| 320k full metadata + search path | `3,043.62 ms` median |
+| of which full committed-metadata load | `2,117.58 ms` median |
+| 1-text fresh process, 320k | `6.967 s` |
+| 7-text fresh process, 320k | `11.932 s` |
+| peak RSS per query process | `3,509 MB` |
+| RSS after index open (320k metadata materialized) | `282.5 MB` |
+| RSS after first full matvec | `1,221.1 MB` |
+
+Root cause: one `SampleMeta` per committed row plus one `SearchHit` per **active**
+row were materialized on every query, then nearly all were discarded by Top-K.
+
+### 10.2 RED evidence (frozen before the production change)
+
+New test module
+`experiments/persistent_local_index/tests/test_search_materialization.py`
+(16 tests). First run, before the production change:
+
+```text
+$ PYTHONPATH=experiments:src python -m pytest \
+    experiments/persistent_local_index/tests/test_search_materialization.py -q
+E   ImportError: cannot import name 'exact_top_k_indexed' from 'persistent_local_index.search'
+!!! Interrupted: 1 error during collection !!!
+1 error in 0.06s
+```
+
+That is the intended failure for a not-yet-existing API. The *behavioural* RED
+then appeared while the new path existed but still selected candidates
+incorrectly: the "bounded materialization" tests failed with counts proportional
+to committed rows rather than results —
+
+```text
+E   AssertionError: built 76 SampleMeta objects for 5 hits over 80 committed rows
+E   assert 76 <= (2 * 5)
+E   AssertionError: constructed 9 SearchHit objects for 2 returned hits over 5 committed rows
+```
+
+Those failures were **not** test flakiness: they exposed a real off-by-semantics
+defect in the new candidate selection (`np.argpartition(scores, top_k - 1)`
+selects the *k-th smallest*, because a negative `kth` counts from the end). Fixed
+by using the non-negative k-th-largest index `size - top_k`; see 10.4.
+
+### 10.3 Implementation shape
+
+`search.py` now has two explicit entry points:
+
+* `exact_top_k(vectors, query, metadata, top_k)` — **unchanged reference
+  semantics**, kept exported as the equivalence oracle for tests. It still builds
+  one `SearchHit` per active row.
+* `exact_top_k_indexed(vectors, query, active_mask, fetch_metadata, top_k, *, scores=None)`
+  — the production query path:
+
+  1. validate generation, semantic space, committed prefix (unchanged);
+  2. mmap the committed vector prefix (unchanged);
+  3. load a compact boolean **activity mask** (`load_active_row_mask`: one
+     `SELECT row_id … WHERE active=1`, no joins, no metadata objects);
+  4. exact-score all committed vectors with the *same* arithmetic as the
+     reference (`_scores_for`, one float32 matvec promoted to float64);
+  5. select winning + boundary-tied row ids from scores and the mask only
+     (`_select_candidate_rows`);
+  6. fetch full metadata **once per invocation** for the union of candidate row
+     ids (`fetch_sample_metadata`, a single `row_id IN (…)` query);
+  7. build `SearchHit` objects only for returned results.
+
+`query_generation` now embeds all queries in one batch (unchanged), scores each
+query **once** and reuses those scores for both selection and result building, and
+opens/closes one SQLite connection per invocation for the metadata fetch.
+
+`_load_committed_metadata` (the all-rows loader) was **removed** rather than kept
+as dead code; no duplicate legacy implementation is retained for testing. The
+observable public surface (`query_generation`) is unchanged, and the CLI is
+untouched. **No schema change, no migration, no `vectors.f32` format change, no
+model/sampling/calibration change, and no query-wording change.**
+
+### 10.4 Failures encountered, root causes, rejected approaches
+
+1. **RED collection failure** — `exact_top_k_indexed` did not exist yet. Expected;
+   resolved by the implementation.
+2. **Genuine defect: candidate selection covered the whole active set.** Root
+   cause: `np.argpartition(active_scores, top_k - 1)`. NumPy treats a negative
+   `kth` as an offset from the end of the array, so `top_k - 1` selected the
+   *k-th smallest* score; the threshold comparison then selected ~all active rows.
+   Consequence: correct results (the oracle tests passed) but the optimisation
+   silently did nothing. Diagnosed by direct reproduction
+   (`selected count: 76` of 80 vs `true top5: [66, 52, 65, 7, 5]`), fixed with the
+   non-negative index `active_scores.size - top_k`, and locked in by the bounded
+   materialization tests that had failed.
+3. **Test-harness issue: monkeypatching a frozen dataclass.** `SampleMeta` /
+   `SearchHit` are `@dataclass(frozen=True)` with `slots=True` and reject
+   subclassing, so a counting subclass is impossible; the tests instead patch the
+   module attribute with a wrapper function and delegate to the captured real
+   class.
+4. **Test-harness issue: the first bound was too tight.** The original
+   `SearchHit` count was compared against `4 × hits` on a 5-row index; the real
+   count is `(candidates + hits)` per scan pass plus final hits, so the bound was
+   re-derived and the fixture enlarged to 80 committed rows, which also makes
+   "bounded by results" genuinely distinguishable from "bounded by committed
+   rows".
+5. **Rejected: passing `np.argpartition` candidates without tie expansion.** A
+   tie straddling the Top-K cut must be resolved by the existing tie-break order
+   (source bytes → exact rational PTS → row id), so all rows at the threshold
+   score are fetched. Without this, the boundary tie test failed.
+6. **Rejected: changing the reference `exact_top_k` in place.** Keeping it as the
+   frozen oracle is what makes the equivalence evidence meaningful.
+7. **Rejected: streaming/`LIMIT`-based metadata paging** — unnecessary; fetching
+   ~5–K rows by primary key is already ~0.5 ms at 320k.
+
+### 10.5 Test results
+
+Targeted (new module, after fix):
+
+```text
+$ PYTHONPATH=experiments:src python -m pytest \
+    experiments/persistent_local_index/tests/test_search_materialization.py -q
+16 passed in 0.10s
+```
+
+Complete persistent-index suite, after the refactor:
+
+```text
+$ PYTHONPATH=experiments:src python -m pytest -q experiments/persistent_local_index/tests
+180 passed in 7.35s
+```
+
+(The suite was `164 passed` before this attempt; the new module adds 16.)
+
+Inherited spike regressions:
+
+```text
+$ PYTHONPATH=src python -m pytest -q \
+    experiments/single-video-semantic-spike/test_text_padding_regression.py \
+    experiments/single-video-semantic-spike/test_one_pass_sampler.py
+4 passed in 0.61s
+```
+
+Frozen behaviour covered by the new module: all-active ordering; an inactive row
+holding the *exact* query vector must not win (both on hand-built fixtures and on
+a real generation with the top three rows deactivated); mixed active/inactive;
+missing thumbnail reporting; the existing tie order and boundary ties (including a
+12-way tie cut at five); Top-K larger and smaller than the active set; input
+validation; real-generation equivalence against the reference over full metadata
+for Top-K of 1/3/5/40/200; and bounded `SampleMeta`/`SearchHit` construction.
+
+### 10.6 Before/after — progressive exact search (same 320k synthetic state)
+
+Benchmark identical to Attempt 3: 1 warm-up + 7 timed repetitions per size per
+path, query vector taken from the index itself (row `106666`), Top-K = 5.
+
+| rows | OLD metadata+search median | NEW metadata+search median | speedup | NEW p95 | NEW core (vector math, median) | NEW scoring | NEW select | NEW Top-K fetch | NEW result build | candidates |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 10,000 | 71.63 ms | **2.18 ms** | 32.8× | 2.31 ms | 0.91 ms | 0.65 ms | 0.07 ms | 0.52 ms | 0.80 ms | 5 |
+| 80,000 | 692.70 ms | **12.33 ms** | 56.2× | 12.61 ms | 9.36 ms | 5.58 ms | 0.29 ms | 0.55 ms | 5.90 ms | 5 |
+| 160,000 | 1,449.94 ms | **23.77 ms** | 61.0× | 24.47 ms | 19.17 ms | 11.05 ms | 0.51 ms | 0.51 ms | 11.58 ms | 5 |
+| 320,000 | 3,043.62 ms | **47.69 ms** | **63.8×** | 48.52 ms | 39.28 ms | 22.71 ms | 0.93 ms | 0.56 ms | 23.42 ms | 5 |
+
+Raw 320k NEW metadata+search samples:
+`[46.99, 46.65, 46.64, 48.52, 47.99, 47.69, 48.41] ms`.
+Top-1 at 320k is still the query's own row `106666` with score
+`0.9999999403953552`, identical to Attempt 3.
+
+Phase reading: scoring (22.7 ms) + candidate selection (0.9 ms) + Top-K metadata
+fetch (0.6 ms) + result construction (23.4 ms) ≈ 47.7 ms. The former
+`2,117.58 ms` committed-metadata load is gone entirely; the remaining cost is the
+one unavoidable full-prefix matvec plus the result-object construction for the
+five returned hits (the "build" phase re-scores in the benchmark's
+`exact_top_k_indexed` call, which is why it mirrors the scoring cost).
+
+### 10.7 Before/after — 320k real-model end-to-end (frozen SigLIP, MPS, fresh processes)
+
+| Measurement | Attempt 3 baseline | Attempt 4 optimized |
+|---|---|---|
+| 1 text, fresh process | `6.967 s` | **`3.126 s`** |
+| 7 texts, fresh process | `11.932 s` | **`3.036 s`** (median of 3.055 / 3.018) |
+| peak RSS (1 text) | `3,506.1 MB` | **`3,141.1 MB`** |
+| peak RSS (7 texts) | `3,509.2 MB` | **`3,154.2 / 3,164.6 MB`** |
+
+End-to-end speedup: **2.23×** for one text and **3.93×** for seven texts; peak RSS
+reduced by **~10 %** (~365 MB / ~350 MB).
+
+Decomposed 7-text run over the 320k state (model loaded before the measured
+invocation, so cold load is excluded here):
+
+| Phase | Seconds |
+|---|---|
+| text embedding (7 texts, MPS) | `0.095` |
+| activity-state load (320k rows) | `0.075` |
+| exact vector scoring, 7 queries × 320k | `0.275` |
+| candidate selection | `0.026` |
+| winning-row metadata fetch (union of candidates) | `0.0009` |
+| result construction | `0.013` |
+| total measured invocation | `0.459` |
+| model cold load (fresh-process run, inferred: 3.126 − 0.459) | `≈ 2.67` |
+
+Attempt 3's same-shape decomposed run was `8.985 s` with `2.095 s` metadata load;
+the metadata term is now sub-millisecond and the whole measured invocation is
+`0.459 s`.
+
+### 10.8 Memory at 320k (optimized)
+
+| Point | Attempt 3 baseline | Attempt 4 optimized |
+|---|---|---|
+| mapped vector bytes | 937.5 MiB | 937.5 MiB (unchanged) |
+| RSS after index open | `282.5 MB` (320k `SampleMeta` objects) | **`33.6 MB`** (activity mask only) |
+| open seconds | `2.061 s` | **`0.077 s`** |
+| RSS after first full matvec | `1,221.1 MB` | `973.3 MB` |
+| RSS after 4 further matvecs | 1,221.1 MB | 973.6 MB (plateau) |
+| peak RSS (full CLI query) | `3,509 MB` | `3,164.9 MB` |
+
+Mapped bytes are still reported separately from resident bytes and are **not**
+inferred from one another: the 937.5 MiB mapping is not resident at open
+(`33.6 MB`), becomes resident as the scan touches it, and plateaus.
+
+Swap/compressor: `swapouts_delta_bytes = 0`, `vm.swapusage` identical before and
+after every query run, compressor unchanged (`4,556,668,928` bytes before and
+after the memory probe). **No memory-pressure event observed.**
+
+Peak RSS is now dominated by the fixed model/MPS runtime (~2.16 GB after model
+load) plus the resident vector prefix; the per-query Python object graph that
+previously pushed peak to 3.5 GB is gone.
+
+### 10.9 Semantic equivalence (old vs new)
+
+Compared on the frozen 320k state, same invocation shape (never across different
+MPS batch shapes):
+
+| Comparison | Hits compared | Field mismatches | Result |
+|---|---|---|---|
+| Attempt-3 baseline vs optimized, 1 text | 5 | 0 | **PASS** |
+| Attempt-3 baseline vs optimized, 7 texts | 35 | 0 | **PASS** |
+| optimized run 1 vs optimized run 2 (fresh processes) | 35 | 0 | **PASS** |
+
+All compared fields: `rank`, `score` (exact float equality), `row_id`,
+`source_sha256`, `source_path`, `pts`, `timebase_num`, `timebase_den`,
+`timestamp_human`, `thumbnail_path`, `thumbnail_status`. The 7-text stdout of the
+two optimized processes was **byte-identical**, and per-query Top-1 rows/scores
+match Attempt 3 exactly (Q1 `73045` / `0.171860143542`, Q2 `251294` /
+`0.159658163786`, Q3 `174760` / `0.176009088755`, Q4 `11876` / `0.161759272218`,
+Q5 `136320` / `0.167207673192`, Q6 `170014` / `0.154789417982`, Q7 `189895` /
+`0.158949494362`).
+
+```text
+OUTPUT_EQUIVALENCE = PASS
+INACTIVE_ROW_EXCLUSION = PASS
+TIE_BEHAVIOR_PRESERVED = PASS
+```
+
+### 10.10 Query purity (optimized path)
+
+- Fail-fast `ffmpeg`/`ffprobe` `PATH` traps (positive-controlled at exit 139) used
+  for every fresh-process run: **0 invocations**, marker file never created.
+- Vectors/SQLite state compared before and after every run:
+  `state_unchanged = true` in all runs (`vectors.f32` SHA-256
+  `479ad3ae8f2d482c2d4e3654ebc1dc4360ea76367d21ff10356b2b52b1b10e3b`, same size,
+  same SQLite size/mtime).
+- PEP-578 audit hook over the optimized query path: **0 process spawns**,
+  **0 opens** of any media/image file, **0 opens** of any synthetic source path,
+  **0 opens** of any `thumbs/` path. Only `manifest.json` and `vectors.f32` were
+  opened under the index root (plus the SQLite database, opened by the sqlite3 C
+  library, which does not raise a Python `open` audit event).
+- Missing thumbnails are still reported (`thumbnail_status = "MISSING"`) and never
+  repaired by decoding.
+
+```text
+FFMPEG_CALLS = 0   FFPROBE_CALLS = 0   SOURCE_MEDIA_OPENS = 0
+IMAGE_REEMBED = NO   INDEX_MUTATED_BY_QUERY = NO
+```
+
+### 10.11 New bottleneck
+
+With metadata out of the way, the 320k query path is now:
+
+1. **fixed frozen-model cold load (~2.6–2.7 s)** — the dominant term for a
+   one-shot text query; explicitly **not** optimized in this turn (no daemon,
+   cache service, or shared model process was introduced);
+2. the unavoidable full-prefix float32 matvec (~23 ms per query at 320k, ~0.07 µs
+   per row) plus ~23 ms of result-object construction per query in the benchmark's
+   re-scoring call;
+3. text embedding (~14 ms per text) and the one-time activity-mask load (~75 ms
+   per invocation at 320k).
+
+Query cost is now dominated by constants (model load) and by the one linear term
+(vector math) that exact search genuinely requires.
+
+### 10.12 Performance classification
+
+```text
+EXACT_METADATA_OPTIMIZATION_MATERIAL_SUCCESS
+```
+
+Substantial reduction in both the 320k scale-dependent latency
+(`3,043.62 ms → 47.69 ms`, **63.8×**; end-to-end `11.93 s → 3.04 s`, **3.93×** for
+seven texts) and per-query peak RSS (`3,509 MB → 3,165 MB`, **~10 %**, with the
+index-open footprint down `282.5 MB → 33.6 MB`, **88 %**), while every compared
+output field is exactly equal and determinism is byte-identical across fresh
+processes. No ANN, vector database, daemon, server, or model-lifetime work was
+introduced.
+
+### 10.13 Advantages and disadvantages newly observed
+
+Advantages:
+
+- The measured bottleneck was removable exactly where the measurement said it
+  was: metadata materialization is now sub-millisecond and the exact scan is the
+  main linear cost, as an exact search should be.
+- Memory now scales with the resident vector prefix rather than with a per-query
+  object graph: opening the index costs `33.6 MB` instead of `282.5 MB`.
+- The reference semantics are still executable and are the equivalence oracle, so
+  the optimization is provably behaviour-preserving rather than asserted.
+- Multi-text invocations improved more than single-text ones (`3.93×` vs `2.23×`)
+  because the removed work was paid per query.
+
+Disadvantages / friction newly observed:
+
+- Peak RSS is now dominated by the frozen model + MPS runtime (~2.16 GB), so
+  further memory work at 320k would have to attack model residency, which this
+  turn deliberately does not.
+- A 7-text query is now essentially the same wall time as a 1-text query: the
+  fixed cold load dominates, and the marginal text cost is tiny. Any further UX
+  gain requires the model-lifetime question that a later turn may address.
+- Result-object construction (~23 ms per query at 320k) now peers with the
+  matvec (~23 ms) in the benchmark's conservative inner loop; it is small in
+  absolute terms but is the largest remaining code-level term.
+- The candidate selection uses `argpartition`, which allocates a full-length
+  index array (~2.6 MB at 320k) per query; negligible here but a real allocation.
+
+### 10.14 Non-claims (Attempt 4)
+
+This attempt does **not** claim: archive-wide or real-media retrieval quality (no
+real media was touched); real 400-hour indexing duration; production latency;
+ANN superiority or inferiority; Gate promotion or production readiness; that the
+~63.8× improvement generalizes to other hardware, other Top-K, or other row
+counts; that model cold load can or should be optimized; or any change to
+semantic-space identity, sampling, score calibration, or the persistent schema
+(none changed).
+
+### 10.15 Safety ledger for Attempt 4
+
+- Real user media read/decoded/hashed: **NO** (only `stat` of the Attempt-2 file).
+- User media directory enumerated: **NO**.
+- FFmpeg/ffprobe invoked: **NO** (only as positive-control traps, which are not
+  the system binaries).
+- Network / downloads / dependency install / cloud: **NO / NO / NO / NO**.
+- CUDA / VideoToolbox / ANN / vector DB / daemon / server added: **NO**.
+- Persistent schema changed or migrated: **NO**.
+- `controller/gate0/portfolio-v1`, `main`, planning branch, preserved spike
+  branch: **unmodified** (verified by fresh fetch + `rev-parse`).
+- Files changed: `experiments/persistent_local_index/search.py` (implementation)
+  and `experiments/persistent_local_index/tests/test_search_materialization.py`
+  (new tests), plus this ledger section. No index artifacts are tracked.
+
+### 10.16 Attempt 4 artifacts
+
+```text
+Implementation:  experiments/persistent_local_index/search.py
+Tests:           experiments/persistent_local_index/tests/test_search_materialization.py
+Benchmarks:      /tmp/vip-attempt3/bench_search.py  bench_full_query.py
+                 bench_monitor.py  bench_memory.py  bench_build.py  audit_query.py
+Results:         /tmp/vip-attempt3/search-progressive-OLD-attempt3.json (baseline)
+                 /tmp/vip-attempt3/search-progressive-NEW.json      (optimized)
+                 /tmp/vip-attempt3/final-320k-{1text,7text-r1,7text-r2}.json (+stdout)
+                 /tmp/vip-attempt3/final-decomposed-320k-7text.json
+                 /tmp/vip-attempt3/final-memory-320k.json
+                 /tmp/vip-attempt3/audit-new-compact.json
+Synthetic state: /tmp/video-intelligence-persistent-index-scale-benchmark-320k
+                 (320,000 rows, 983,040,000 vector bytes, no tail; untracked)
+```
+
+### 10.17 Attempt 4 disposition
+
+```text
+EXACT_METADATA_OPTIMIZATION_MATERIAL_SUCCESS — EXACT_OUTPUTS_PRESERVED
+```
+
+The bounded refactor removes the measured bottleneck (full sample-metadata and
+per-row `SearchHit` materialization) without changing exact-search semantics,
+ranking, tie behaviour, provenance, error behaviour, or the persistent format.
+The next measured frontier is frozen-model cold load, which this turn explicitly
+left untouched.

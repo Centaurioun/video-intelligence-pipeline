@@ -16,6 +16,17 @@ Ordering is a deterministic total order:
 
 Rational comparison is exact so that ``1/3 s`` and ``2/6 s`` order as the same
 instant rather than by accumulated float error.
+
+Two entry points exist by design:
+
+* :func:`exact_top_k` is the *reference* semantics.  It takes a complete
+  ``row_id -> SampleMeta`` map and is kept as the frozen oracle for equivalence
+  testing; it materializes one ``SearchHit`` per active row.
+* :func:`exact_top_k_indexed` is the *production* query path.  It keeps only a
+  compact boolean activity mask, scores all committed vectors, selects the
+  winning row ids first, and materializes ``SampleMeta``/``SearchHit`` objects
+  only for rows that can actually be returned.  Ordering, scores, masking, and
+  the returned provenance are required to be identical to the reference.
 """
 from __future__ import annotations
 
@@ -99,9 +110,11 @@ def exact_top_k(
     metadata: Mapping[int, SampleMeta],
     top_k: int,
 ) -> tuple[SearchHit, ...]:
-    """Exact brute-force cosine top-K over a committed vector prefix.
+    """Frozen reference exact top-K over a committed vector prefix.
 
     Inactive or unknown rows are masked to ``-inf`` and can never be returned.
+    Kept as the equivalence oracle for the production indexed path; it is not
+    used by ``query_generation``.
     """
     if top_k < 1:
         raise ValueError(f"INVALID_TOP_K:{top_k}")
@@ -118,7 +131,7 @@ def exact_top_k(
         return ()
 
     # Vectors and query are already L2-normalized, so cosine is one matvec.
-    scores = (matrix.astype(np.float32) @ query_vector.astype(np.float32)).astype(np.float64)
+    scores = _scores_for(matrix, query_vector)
 
     candidates: list[SearchHit] = []
     for row_id in range(row_count):
@@ -164,55 +177,248 @@ def exact_top_k(
     )
 
 
+def _validate_query_arguments(
+    vectors: np.ndarray, query: np.ndarray, top_k: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Shared validation for both exact-search entry points."""
+    if top_k < 1:
+        raise ValueError(f"INVALID_TOP_K:{top_k}")
+    matrix = np.asarray(vectors)
+    query_vector = np.asarray(query).reshape(-1)
+    if matrix.ndim != 2:
+        raise ValueError(f"VECTOR_SHAPE:{matrix.shape}")
+    if query_vector.shape[0] != matrix.shape[1]:
+        raise ValueError(
+            f"QUERY_SHAPE:{query_vector.shape[0]}!={matrix.shape[1]}"
+        )
+    return matrix, query_vector
+
+
+def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
+    """Exact cosine scores for a committed vector prefix.
+
+    Vectors and query are already L2-normalized before persistence, so cosine is
+    one float32 matvec promoted to float64 — the same arithmetic the reference
+    ``exact_top_k`` performs, so both paths agree bit-for-bit.
+    """
+    return (matrix.astype(np.float32) @ query_vector.astype(np.float32)).astype(np.float64)
+
+
+def exact_top_k_indexed(
+    vectors: np.ndarray,
+    query: np.ndarray,
+    active_mask: np.ndarray,
+    fetch_metadata: Callable[[Sequence[int]], Mapping[int, SampleMeta]],
+    top_k: int,
+    *,
+    scores: np.ndarray | None = None,
+) -> tuple[SearchHit, ...]:
+    """Exact top-K that materializes metadata/hits only for returnable rows.
+
+    Behavioural contract (must equal :func:`exact_top_k`):
+
+    * identical scores and identical deterministic ordering;
+    * inactive rows can never be returned and are not even considered;
+    * rows whose metadata the fetcher does not return are treated as unsearchable,
+      exactly like unknown rows in the reference implementation;
+    * row ids outside the committed prefix never participate.
+
+    Materialization contract: the winning row ids are selected from scores
+    alone, then ``fetch_metadata`` is called once for at most
+    ``top_k + (number of boundary ties)`` row ids, and ``SearchHit`` objects are
+    built only for the returned hits.
+
+    ``scores`` may be supplied by a caller that already computed them (the
+    multi-query path scores once and reuses), and must then be the exact output
+    of :func:`_scores_for` for the same matrix and query.
+    """
+    matrix, query_vector = _validate_query_arguments(vectors, query, top_k)
+    row_count = matrix.shape[0]
+    active = np.asarray(active_mask)
+    if active.shape[0] != row_count:
+        raise ValueError(f"ACTIVE_MASK_SHAPE:{active.shape[0]}!={row_count}")
+    if row_count == 0:
+        return ()
+
+    if scores is None:
+        scores = _scores_for(matrix, query_vector)
+    candidate_rows = _select_candidate_rows(scores, np.asarray(active, dtype=bool), top_k)
+    if not candidate_rows:
+        return ()
+
+    metadata = fetch_metadata(candidate_rows)
+    candidates: list[SearchHit] = []
+    for row_id in candidate_rows:
+        meta = metadata.get(row_id)
+        if meta is None or not meta.active:
+            # unknown metadata is unsearchable, exactly as in the reference path
+            continue
+        candidates.append(
+            SearchHit(
+                query="",
+                rank=0,
+                score=float(scores[row_id]),
+                row_id=row_id,
+                source_path=meta.source_path,
+                source_sha256=meta.source_sha256,
+                pts=meta.pts,
+                timebase_num=meta.timebase_num,
+                timebase_den=meta.timebase_den,
+                timestamp_human=meta.timestamp_human,
+                thumbnail_path=meta.thumbnail_path,
+                thumbnail_status=meta.thumbnail_status,
+            )
+        )
+
+    candidates.sort(key=_sort_key)
+    ordered = candidates[:top_k]
+    return tuple(
+        SearchHit(
+            query=hit.query,
+            rank=index,
+            score=hit.score,
+            row_id=hit.row_id,
+            source_path=hit.source_path,
+            source_sha256=hit.source_sha256,
+            pts=hit.pts,
+            timebase_num=hit.timebase_num,
+            timebase_den=hit.timebase_den,
+            timestamp_human=hit.timestamp_human,
+            thumbnail_path=hit.thumbnail_path,
+            thumbnail_status=hit.thumbnail_status,
+        )
+        for index, hit in enumerate(ordered, start=1)
+    )
+
+
+def _select_candidate_rows(
+    scores: np.ndarray, active: np.ndarray, top_k: int
+) -> list[int]:
+    """Winning (and boundary-tied) row ids, from scores and the activity mask alone.
+
+    Raises nothing and materializes no metadata.  When fewer than ``top_k``
+    active rows carry a finite score the full active set is returned, because
+    non-finite/non-returnable scores must be filtered with their metadata in
+    hand to reproduce the reference ordering exactly.
+    """
+    active_rows = np.flatnonzero(active)
+    if active_rows.size == 0:
+        return []
+    if active_rows.size <= top_k:
+        return [int(row) for row in active_rows]
+
+    active_scores = scores[active_rows]
+    # Select the k-th largest value.  ``np.argpartition`` accepts a *non-negative*
+    # kth index, so the k-th largest lives at ``size - top_k`` (``top_k - 1`` is a
+    # valid kth only from the front, and a negative value means "from the end").
+    kth = active_scores.size - top_k
+    if kth < 0:
+        return [int(row) for row in active_rows]
+    order = np.argpartition(active_scores, kth)
+    threshold = active_scores[order[kth]]
+    if not np.isfinite(threshold):
+        return [int(row) for row in active_rows]
+    selected = active_rows[active_scores >= threshold]
+    return sorted(int(row) for row in selected)
+
+
 # --------------------------------------------------------------------------
 # generation loading
 # --------------------------------------------------------------------------
 
 
-def _load_committed_metadata(
-    generation: GenerationPaths, vector: np.ndarray, committed_rows: int
+_ROW_METADATA_SQL = (
+    "SELECT s.row_id, s.source_sha256, s.pts, s.timebase_num, s.timebase_den,"
+    " s.timestamp_human, s.thumbnail_relpath, s.active,"
+    " (SELECT path FROM source_locations WHERE source_sha256=s.source_sha256"
+    "  ORDER BY path LIMIT 1) AS source_path"
+    " FROM samples s WHERE s.row_id < ? AND s.row_id IN ({placeholders})"
+)
+
+
+def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
+    """Build one SampleMeta, including the on-disk thumbnail presence check."""
+    relpath = row["thumbnail_relpath"]
+    thumbnail = generation.root / relpath if relpath else None
+    status = (
+        THUMBNAIL_PRESENT
+        if thumbnail is not None and thumbnail.is_file()
+        else THUMBNAIL_MISSING
+    )
+    return SampleMeta(
+        row_id=int(row["row_id"]),
+        source_sha256=str(row["source_sha256"]),
+        source_path=row["source_path"],
+        pts=int(row["pts"]),
+        timebase_num=int(row["timebase_num"]),
+        timebase_den=int(row["timebase_den"]),
+        timestamp_human=str(row["timestamp_human"]),
+        thumbnail_path=relpath if status == THUMBNAIL_PRESENT else None,
+        active=bool(row["active"]),
+        thumbnail_status=status,
+    )
+
+
+def fetch_sample_metadata(
+    generation: GenerationPaths, committed_rows: int, row_ids: Sequence[int]
 ) -> dict[int, SampleMeta]:
+    """Fetch full metadata for an explicit, bounded set of committed row ids.
+
+    This is the only metadata reader on the query path.  Rows that are not
+    requested are never selected, never deserialized, and never turned into
+    Python objects.  Row ids outside the committed prefix are ignored, matching
+    the reference path's "unknown rows are unsearchable" rule.
+    """
+    wanted = sorted(
+        {int(row_id) for row_id in row_ids if 0 <= int(row_id) < committed_rows}
+    )
+    if not wanted:
+        return {}
+    placeholders = ",".join("?" * len(wanted))
     conn = connect_db(generation, readonly=True)
     try:
         rows = conn.execute(
-            "SELECT s.row_id, s.source_sha256, s.pts, s.timebase_num, s.timebase_den,"
-            " s.timestamp_human, s.thumbnail_relpath, s.active,"
-            " (SELECT path FROM source_locations WHERE source_sha256=s.source_sha256"
-            "  ORDER BY path LIMIT 1) AS source_path"
-            " FROM samples s WHERE s.row_id < ? ORDER BY s.row_id",
+            _ROW_METADATA_SQL.format(placeholders=placeholders),
+            (committed_rows, *wanted),
+        ).fetchall()
+    finally:
+        conn.close()
+    return {int(row["row_id"]): _sample_meta_from_row(generation, row) for row in rows}
+
+
+def load_active_row_mask(
+    generation: GenerationPaths, committed_rows: int
+) -> np.ndarray:
+    """Compact boolean activity mask for the committed prefix.
+
+    One integer column and no joins: this is the only per-row state the exact
+    scan needs, so the query path never has to build a full metadata map to know
+    which vectors may win.
+    """
+    mask = np.zeros(committed_rows, dtype=bool)
+    if committed_rows == 0:
+        return mask
+    conn = connect_db(generation, readonly=True)
+    try:
+        rows = conn.execute(
+            "SELECT row_id FROM samples WHERE row_id < ? AND active=1",
             (committed_rows,),
         ).fetchall()
     finally:
         conn.close()
-
-    metadata: dict[int, SampleMeta] = {}
-    for row in rows:
-        relpath = row["thumbnail_relpath"]
-        thumbnail = generation.root / relpath if relpath else None
-        status = (
-            THUMBNAIL_PRESENT
-            if thumbnail is not None and thumbnail.is_file()
-            else THUMBNAIL_MISSING
-        )
-        metadata[int(row["row_id"])] = SampleMeta(
-            row_id=int(row["row_id"]),
-            source_sha256=str(row["source_sha256"]),
-            source_path=row["source_path"],
-            pts=int(row["pts"]),
-            timebase_num=int(row["timebase_num"]),
-            timebase_den=int(row["timebase_den"]),
-            timestamp_human=str(row["timestamp_human"]),
-            thumbnail_path=relpath if status == THUMBNAIL_PRESENT else None,
-            active=bool(row["active"]),
-            thumbnail_status=status,
-        )
-    return metadata
+    if rows:
+        mask[np.fromiter((int(row[0]) for row in rows), dtype=np.int64, count=len(rows))] = True
+    return mask
 
 
 def open_generation_for_query(
     index_root: Path, live_spec: GenerationSpec
-) -> tuple[GenerationPaths, np.ndarray, dict[int, SampleMeta], Callable[[], None]]:
+) -> tuple[GenerationPaths, np.ndarray, np.ndarray, Callable[[], None]]:
     """Validate and open a generation read-only, returning the committed prefix.
+
+    Returns ``(paths, matrix, active_mask, close)``.  The third element is the
+    compact activity mask rather than a full metadata map, so opening an index
+    does not materialize one object per committed row.
 
     Fails closed on semantic-space mismatch, unaligned committed bytes, a vector
     file shorter than the committed length, and a manifest mirror *ahead* of
@@ -261,7 +467,12 @@ def open_generation_for_query(
     row_width = live_spec.space.embedding_dim * 4
     columns = live_spec.space.embedding_dim
     if committed_rows == 0:
-        return generation, np.zeros((0, columns), dtype=np.float32), {}, lambda: None
+        return (
+            generation,
+            np.zeros((0, columns), dtype=np.float32),
+            np.zeros(0, dtype=bool),
+            lambda: None,
+        )
 
     handle = generation.vectors.open("rb")
     try:
@@ -276,13 +487,30 @@ def open_generation_for_query(
         holder.clear()
         handle.close()
 
-    metadata = _load_committed_metadata(generation, matrix, committed_rows)
-    return generation, matrix, metadata, _close
+    active_mask = load_active_row_mask(generation, committed_rows)
+    return generation, matrix, active_mask, _close
 
 
 # --------------------------------------------------------------------------
 # query
 # --------------------------------------------------------------------------
+
+
+def _metadata_lookup(
+    metadata: Mapping[int, SampleMeta],
+) -> Callable[[Sequence[int]], Mapping[int, SampleMeta]]:
+    """Adapt a pre-fetched metadata map to the ``fetch_metadata`` contract.
+
+    Used by the multi-query path so provenance is fetched once for the union of
+    candidate rows while each query still selects its own Top-K.
+    """
+
+    def lookup(row_ids: Sequence[int]) -> Mapping[int, SampleMeta]:
+        return {
+            row_id: metadata[row_id] for row_id in row_ids if row_id in metadata
+        }
+
+    return lookup
 
 
 def _raise_if_sibling_space_conflicts(
@@ -334,7 +562,7 @@ def query_generation(
     if not queries:
         raise ValueError("NO_QUERIES")
 
-    generation, matrix, metadata, close = open_generation_for_query(index_root, live_spec)
+    generation, matrix, active_mask, close = open_generation_for_query(index_root, live_spec)
     try:
         # One embedding batch for all queries: model cold-load is amortized
         # without introducing a daemon.
@@ -346,9 +574,33 @@ def query_generation(
                 f"QUERY_EMBED_COUNT_MISMATCH:{query_matrix.shape[0]}!={len(queries)}"
             )
 
+        committed_rows = int(matrix.shape[0])
+        # Pass 1: score each query ONCE and keep only the row ids that could be
+        # returned (winning rows plus any tie straddling the Top-K cut).
+        scores_per_query = [
+            _scores_for(matrix, query_matrix[index]) for index in range(len(queries))
+        ]
+        selected_per_query = [
+            _select_candidate_rows(scores_per_query[index], active_mask, top_k)
+            for index in range(len(queries))
+        ]
+        union: set[int] = set()
+        for row_ids in selected_per_query:
+            union.update(row_ids)
+
+        # Pass 2: fetch full provenance once, for the union of candidates only.
+        metadata = fetch_sample_metadata(generation, committed_rows, sorted(union))
+
         results: dict[str, tuple[SearchHit, ...]] = {}
         for index, query_text in enumerate(queries):
-            hits = exact_top_k(matrix, query_matrix[index], metadata, top_k)
+            hits = exact_top_k_indexed(
+                matrix,
+                query_matrix[index],
+                active_mask,
+                _metadata_lookup(metadata),
+                top_k,
+                scores=scores_per_query[index],
+            )
             results[query_text] = tuple(
                 SearchHit(
                     query=query_text,
