@@ -1127,3 +1127,38 @@ root-owned positive controls `test_receipt.py` and `test_fr09_resource_recovery.
 R1's residual also stands: the observation-derivation term tolerates ABSENT typed fields (`None==None`),
 so a forger who omits `claimed_stream_index`/`declared_source_digest` entirely is not caught by that term
 alone — to be addressed in the FX-1 follow-up.
+
+## 22. RESUME — administrative transition, resolved discrepancy, recomputed frontier
+
+**Administrative transition (recorded, no scope change).** The goal-tool phase had been set to `blocked`
+*before* the owner authorized bounded remediation generation 1, so that marker was stale. On the owner's
+explicit instruction the root resumed it: `update_goal action=resume` (goal
+`goal-cc8e42ec-9ccf-46e8-98c8-429c23e91ddd`, revision 2 → active). Authoritative **work** state is
+`PAUSED_WITH_READY_WORK` → now `ACTIVE`. No authority was widened by this transition; it is an internal
+phase marker only.
+
+**379 / 359 test-count discrepancy — RESOLVED, no tests lost.** Both figures were **per-lane worktrees**,
+each containing only that lane's own new tests; neither was the integration tree:
+- pre-wave-1 tree `0596a79`: **339** tests
+- R3's tree = 339 + 40 (`test_fx07_const_identity`, 40 methods) = **379** ✓ matches R3's report
+- R1's tree = 339 + 20 (`test_fx01_receipt_binding` 8 + `test_fx_fr07_manifest_completeness` 12) = **359** ✓ matches R1's report
+- integration tree `e14ec17` = 339 + 40 + 20 + 11 (`test_fx03_t10_exactness`) = **410** ✓ measured: `Ran 410 tests … OK`
+Cause: different trees, **not** different commands and **not** lost tests. Evidence: 58 test modules,
+410 `def test_` methods by grep, and an actual run of `Ran 410 tests … OK`. All three lanes' modules are
+present in HEAD.
+
+### Recomputed write-collision frontier at `e14ec17` (owner-verified against current code)
+
+| Lane | Open items | Exclusive writable paths |
+| --- | --- | --- |
+| **L-A (R4)** | FX-2 authoritative binding predicate split | `refinement.py`, `evidence.py`, `plan.py` |
+| **L-B (R5)** | FX-4 technical-QC identity seam + FR-07 D1(c) verifier-attestation-attempt binding | `qc.py`, `verify.py` (+ `receipt.py` hunk delivered as a ROOT-RESERVED EDIT REQUEST) |
+| **L-C (R6)** | FX-1 absent-typed-field residual | `receipt.py` |
+| **L-D (R7)** | `ingress.py:123` producer truthiness | `ingress.py` |
+
+All four are mutually file-disjoint, so they run concurrently. **Wave 3** = FX-5 + FX-6
+(`plan.py`, `editorial.py`) after L-A, because FX-2 changes plan-consumption authority; plus applying
+L-B's `receipt.py` hunk after L-C integrates. No two writers ever share a writable path.
+
+FX-2 remains a dependency for plan-authority downstream work, so it is launched in this first batch and
+FX-5/FX-6 are held behind it rather than run against soon-to-change consumption semantics.
