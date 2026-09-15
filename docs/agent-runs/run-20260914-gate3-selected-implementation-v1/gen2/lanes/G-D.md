@@ -404,6 +404,138 @@ decision, reported, not worked around.**
 | Path | Change |
 | --- | --- |
 | `schemas/gate3/refinement.json` | +3 additive optional properties (R-07.b) |
-| `src/gate3/render_adapter.py` | A.6 placement-id resolution; `_checked_placement` untouched |
-| `tests/gate3/test_gen2_r4_tail_schema_conformance.py` | restored verbatim from `97df8c9` (RED module; unmodified) |
+| `src/gate3/render_adapter.py` | A.6 placement-id resolution (v1) + adversarial-review repair (v2) |
+| `tests/gate3/test_gen2_r4_tail_schema_conformance.py` | restored verbatim from `97df8c9`, then +143 lines of new regression tests (nothing removed/altered) |
 | `docs/agent-runs/run-20260914-gate3-selected-implementation-v1/gen2/lanes/G-D.md` | this memo |
+
+---
+
+# FOLLOW-UP: adversarial review repair
+
+An independent adversarial review of the committed `render_adapter.py` (SHA `171d8fa`) found a **real
+gap** in the v1 resolver. **I reproduced all three findings before changing anything**, confirmed them
+as valid, and repaired them. Full admission control now gates the A.6 id seam.
+
+## F-1. Reproduced findings (verbatim against `171d8fa`, before the repair)
+
+```
+PLACEMENT_RECORD_KWARGS = ('placement_records','resolved_placements','timeline_placements','placements')
+
+=== FINDING 1: 'placements' kwarg aliases the id list -> id resolves to itself ===
+  REFUSED: unrecognized placement shape
+  _placement_record_id('p1') -> p1
+  _timeline_segment('p1')    -> None
+
+=== FINDING 2: A.7-INCOMPLETE fabricated record resolves and RENDERS ===
+  *** RENDERED from a non-A.7 object ***
+  segments: [{'placement_id': 'p1', 'timeline_start_ticks': 0, 'timeline_end_ticks': 1}]
+  resolve_output_frame(0): {... 'timeline_interval': (0, 1), 'source_interval_ref': None ...}
+
+=== FINDING 3: no plan cross-bind ===
+  *** RENDERED with plan_id='SOME_OTHER_PLAN' plan_revision=99 contradicting plan PL/1 ***
+  resolve_output_frame(0): {... 'timeline_interval': (0, 50), 'source_interval_ref': 'ref' ...}
+```
+
+**Verdict: CONFIRMED, all three.** Findings 2 and 3 are the serious ones — a caller could manufacture
+a rendered timeline interval for an A.6 id the plan never pinned to it, and could render a record
+belonging to a *different* plan. That is false render authority through the A.6 seam and it defeated
+FR-15's attributable reverse mapping. The v1 resolver was a convenience projection, not admission.
+
+## F-2. Repair (`src/gate3/render_adapter.py`)
+
+1. **Keyword narrowed** — `PLACEMENT_RECORD_KWARGS=("placement_records","resolved_placements","timeline_placements")`.
+   The ambiguous `"placements"` (the plan's own A.6 id list) is **removed**.
+   **→ FINAL SUPPORTED KEYWORDS: `placement_records`, `resolved_placements`, `timeline_placements`.**
+   This is the G-B handshake surface; all three were exercised in the positive controls.
+2. **A.7 admission on resolution** — new `_a7_placement_record(record)` (with `_a7_field` for key/attribute
+   symmetry) admits a record only when it carries the full A.7 identity: `placement_id`, `plan_id`,
+   `source_interval_ref`, `editorial_decision_ref`, `track`, `mapping_artifact_ref` as **non-empty
+   strings**; `plan_revision` and `order_index` as **exact ints via `isinstance(v,int) and not
+   isinstance(v,bool)`**; exact-int ticks with `end > start`; and an **identifiable `timeline_domain`**
+   (checked through `placement.py::timeline_domain_identity`, so an unidentifiable domain is refused).
+   `_timeline_segment` now derives from that admission and returns `None` — hence the canonical
+   `unrecognized placement shape` refusal — for anything else. A `TimelinePlacement` instance is
+   accepted on the same terms via its attributes.
+   New constants: `A7_STRING_REFS`, `A7_REQUIRED_FIELDS`.
+3. **Plan cross-bind** — new `_plan_cross_bind(plan,identity)` requires the resolved record's `plan_id`
+   and `plan_revision` to equal the plan record's, refusing contradictions
+   (`resolved placement belongs to a different plan` / `... different plan revision`).
+   **"Only when present" handling:** the comparison is applied **only when the plan record declares the
+   key** (`plan.get("plan_id") is not None`). This is not a guess: the production record
+   (`EditPlanRevision.to_record()`, plan.py:84) **always** emits `plan_id`/`plan_revision`, so the
+   cross-bind is *always* active on the real chain. It is conditional purely so a partial plan record is
+   not over-rejected on a key it legitimately omits; a *present* key with a wrong type is still refused
+   (`plan record's plan_id must be a non-empty string` / `plan_revision must be an integer`).
+   Pinned by `test_plan_identity_is_compared_only_when_the_plan_record_declares_it` and reported here
+   as the instruction required.
+4. **Import added:** `from gate3.placement import timeline_domain_identity` (FR-13/R-13 §9.1 domain identity).
+   Nothing else in the module changed; `_checked_placement` (the inline dict-segment admission) is
+   still untouched, so the frozen inline form behaves exactly as before.
+
+### Repair evidence (direct probes)
+
+| Probe | Result |
+| --- | --- |
+| `placements=<id list>` (F-1) | **REFUSED** `unrecognized placement shape` |
+| minimal `{pid,start,end}` (F-2) | **REFUSED** `unrecognized placement shape` |
+| each of 8 A.7 fields deleted in turn | **all REFUSED** `unrecognized placement shape` |
+| `plan_id='OTHER'` vs plan `PL` (F-3) | **REFUSED** `resolved placement belongs to a different plan` |
+| `plan_revision=99` vs plan `1` (F-3) | **REFUSED** `resolved placement belongs to a different plan revision` |
+| `plan_revision=True` (bool trap) | **REFUSED** `unrecognized placement shape` |
+| full A.7 mapping | **RENDERS** → `timeline_interval (0,50)`, `source_interval_ref 'ref'` |
+| `TimelinePlacement` instance | **RENDERS** → same |
+| `resolved_placements=` / `timeline_placements=` | **RENDER** → same (all 3 keywords work) |
+| no records / unknown id / duplicate id | **REFUSED** (unchanged) |
+| production scope / empty placements | **REFUSED** (unchanged) |
+| inline dict-segment form | **RENDERS** (unchanged) |
+
+## F-3. New permanent regressions (additive only)
+
+Added `class R4BResolverAuthorityTests` (5 tests) to `tests/gate3/test_gen2_r4_tail_schema_conformance.py`,
+plus module-level helper `_a7_mapping(...)` and `_RECORD_KWARGS`:
+
+- `test_ambiguous_placements_keyword_is_refused_as_a_record_source` — F-1.
+- `test_A7_incomplete_record_cannot_be_resolved_into_a_rendered_interval` — F-2, including the exact
+  minimal object from the review **and** a sub-test deleting each of the 8 A.7 identity fields in turn.
+- `test_record_contradicting_the_plan_identity_is_refused` — F-3, for both `plan_id` and `plan_revision`.
+- `test_genuine_A7_record_and_placement_model_still_resolve` — **positive control** (full A.7 mapping
+  *and* a real `TimelinePlacement`), so the repair cannot be gamed by blanket refusal.
+- `test_plan_identity_is_compared_only_when_the_plan_record_declares_it` — documents the "only when
+  present" cross-bind semantics above.
+
+**Baseline integrity proven mechanically:** `diff` of the committed module against the frozen RED
+baseline `97df8c9` (sha256 `f7d264054c4f014ec3afa622d4e3804e7a84ab9aba2b9915ad34b59f6f8b6d0b`) shows
+**0 removed/changed lines** and 143 added lines — every existing assertion is intact, none weakened,
+deleted or rewritten.
+
+## F-4. Re-measurement after the repair
+
+| Check | Result |
+| --- | --- |
+| gen2 module | `Ran 22 / FAILED (failures=1)` — 17 → 22 tests (5 new), same single residual |
+| full suite | `Ran 508 / FAILED (failures=1, skipped=1)` (`503` → `508`, failures unchanged at 1) |
+| static `--check schemas,blob,properties` | `[schemas] PASS / [blob] PASS / [properties] PASS / OVERALL: PASS` |
+
+**Residual failure (unchanged, G-B-owned):** `test_real_chain_plan_with_L4_placement_records_conforms_to_A6`
+asserts on `src/gate3/plan.py:84 to_record()` — forbidden to me. BLOCKED_ON(G-B).
+
+**Broken pre-existing tests: NONE — proven.** All pinned modules re-run green after the repair:
+`test_fr10_appendix_a_conformance` 58 OK, `test_schemas` 18 OK, `test_fr03_tail_state` 8 OK,
+`test_fr15_full_chain` 17 OK, `test_render_roundtrip` 1 OK, `test_m3_end_to_end` 1 OK,
+`test_fr11_plan_chain` 23 OK, `test_fr13_no_overlap_invariant` 10 OK. No (a)/(b) judgement needed.
+
+**`schemas/gate3/edit_plan_revision.json` byte-identical** — sha256
+`91b805a4939ef8d83910ba60c22ad33dc78855e6488b4f3942d8703108fc71fe` on both this head and the base
+commit. `schemas/gate3/refinement.json` is unchanged by this follow-up.
+
+## F-5. Updated NOT_OBSERVED / limits
+
+- The v1 resolver's weakness was real and is now closed; I do **not** claim the resolver is proven
+  complete against arbitrary adversarial input beyond the three reviewed findings and the controls
+  recorded above. No fuzzing or exhaustive input-space enumeration was performed.
+- `effective child model/reasoning identity` remains **NOT_OBSERVED** (no runtime/config/metadata
+  surface exposed it to me).
+- The §8 G-B interface is **amended** by F-2: pass records under `placement_records`,
+  `resolved_placements`, or `timeline_placements` — **not** `placements` — and each record must be a
+  full A.7 `timeline_placement` (mapping or `TimelinePlacement`) whose `plan_id`/`plan_revision` match
+  the plan record. The §8 adjudication request on `test_fr11_plan_chain.py:231` still stands unchanged.

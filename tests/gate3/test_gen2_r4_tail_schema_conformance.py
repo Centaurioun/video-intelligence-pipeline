@@ -93,6 +93,29 @@ START_TICK = 13
 
 # Candidate keyword names a repaired render consumer may use to receive the resolved L4 records.
 _CONSUMER_KWARGS = ("placement_records", "resolved_placements", "timeline_placements", "placements")
+# FOLLOW-UP (adversarial review repair): the names a resolver may accept as a RECORD source once the
+# ambiguous ``placements`` alias -- the plan's OWN A.6 id list -- is removed. See
+# ``R4BResolverAuthorityTests``.
+_RECORD_KWARGS = ("placement_records", "resolved_placements", "timeline_placements")
+
+
+def _a7_mapping(placement_id="p1", plan_id="PL", plan_revision=1, start=0, end=50, **override):
+    """A genuine, A.7-COMPLETE ``timeline_placement`` mapping (never a partial probe object).
+
+    A minimal ``{placement_id, timeline_start_ticks, timeline_end_ticks}`` object is deliberately NOT
+    produced here: it is not a timeline placement, and resolving an A.6 id from one would manufacture
+    a rendered interval for an id the plan pinned elsewhere.
+    """
+    record = {
+        "placement_id": placement_id, "plan_id": plan_id, "plan_revision": plan_revision,
+        "source_interval_ref": "ref", "editorial_decision_ref": "dec", "track": "V1",
+        "order_index": 1, "timeline_start_ticks": start, "timeline_end_ticks": end,
+        "mapping_artifact_ref": "map1",
+        "timeline_domain": {"domain_id": "tlA", "time_base": {"num": 1, "den": 1000}},
+        "playback_speed": "1.0", "transition": "HARD_CUT", "endpoint_semantics": "half_open",
+    }
+    record.update(override)
+    return record
 
 
 def _schema(name):
@@ -593,6 +616,126 @@ class R4BPlanPlacementConformance(unittest.TestCase):
             # ...and the helper must still detect the same overlap for the L4 record set.
             with self.assertRaises(ValueError):
                 validate_placement_set(overlapping)
+
+
+class R4BResolverAuthorityTests(unittest.TestCase):
+    """FOLLOW-UP — adversarial review repair: the A.6 id resolver must not be a false-authority seam.
+
+    The first repair resolved an A.6 placement-id string from ANY object carrying a
+    ``placement_id``/``timeline_start_ticks``/``timeline_end_ticks`` triple, and never cross-bound the
+    supplied records to the plan. Three defects followed:
+
+    (1) ``PLACEMENT_RECORD_KWARGS`` also accepted ``placements``, which is the plan's OWN A.6 id list,
+        so ``render(record, placements=record["placements"])`` aliased the id list as the record set
+        and made an id "resolve" to itself (refused, but for a reason with no authority meaning).
+    (2) An A.7-INCOMPLETE object (missing ``plan_id``/``track``/``order_index``/``timeline_domain``/
+        ``mapping_artifact_ref``/the ``*_ref`` fields) still resolved and RENDERED, so a caller could
+        manufacture a rendered timeline interval for an id the plan pinned to a different interval.
+    (3) Nothing cross-bound a supplied record to the plan, so a record whose ``plan_id``/
+        ``plan_revision`` contradicted the plan being rendered was silently accepted.
+
+    FR-15 requires an ATTRIBUTABLE reverse mapping, so each of the three is now a permanent regression
+    below, together with positive controls proving the repair cannot be gamed by blanket refusal.
+    """
+
+    PLAN_ID = "PL"
+    PLAN_REVISION = 1
+
+    @staticmethod
+    def _plan(placements=("p1",), **override):
+        """A minimal synthetic plan record carrying the A.6 id list and its own plan identity."""
+        record = {
+            "plan_id": R4BResolverAuthorityTests.PLAN_ID,
+            "plan_revision": R4BResolverAuthorityTests.PLAN_REVISION,
+            "plan_scope": "SYNTHETIC_FIXTURE",
+            "placements": list(placements),
+        }
+        record.update(override)
+        return record
+
+    def test_ambiguous_placements_keyword_is_refused_as_a_record_source(self):
+        """Finding 1: the plan's own id list must never be usable as the record set."""
+        record = self._plan()
+        adapter = SyntheticRenderAdapter()
+        for name in _RECORD_KWARGS:
+            with self.subTest(keyword=name):
+                self.assertNotEqual(
+                    name,
+                    "placements",
+                    msg=(
+                        "finding 1 regression: ``placements`` is the plan's OWN A.6 id list; accepting "
+                        "it as a record source lets an id resolve to itself and is ambiguous by name"
+                    ),
+                )
+        # The concrete exploit: passing the id list AS the record source must not render.
+        with self.assertRaises(ValueError):
+            adapter.render(record, placements=record["placements"])
+
+    def test_A7_incomplete_record_cannot_be_resolved_into_a_rendered_interval(self):
+        """Finding 2: only a well-formed A.7 placement may back an A.6 id."""
+        adapter = SyntheticRenderAdapter()
+        # The exact minimal object the review used: it carries ticks but is not an A.7 placement.
+        minimal = {"placement_id": "p1", "timeline_start_ticks": 0, "timeline_end_ticks": 1}
+        with self.assertRaises(
+            ValueError,
+            msg=(
+                "finding 2 regression: an A.7-incomplete object resolved and rendered, manufacturing a "
+                "timeline interval (0,1) for an id the plan never pinned to it"
+            ),
+        ):
+            adapter.render(self._plan(), placement_records=[minimal])
+        # ...and it is specifically each missing A.7 identity field that must be load-bearing.
+        for missing in ("plan_id", "plan_revision", "source_interval_ref", "editorial_decision_ref",
+                        "track", "order_index", "mapping_artifact_ref", "timeline_domain"):
+            with self.subTest(missing=missing):
+                incomplete = _a7_mapping()
+                del incomplete[missing]
+                with self.assertRaises(
+                    ValueError,
+                    msg=f"an A.7 record missing {missing!r} must not resolve an A.6 id",
+                ):
+                    adapter.render(self._plan(), placement_records=[incomplete])
+
+    def test_record_contradicting_the_plan_identity_is_refused(self):
+        """Finding 3: a resolved record must be one THIS plan pinned."""
+        adapter = SyntheticRenderAdapter()
+        for override in ({"plan_id": "SOME_OTHER_PLAN"},
+                         {"plan_revision": self.PLAN_REVISION + 1}):
+            with self.subTest(override=override):
+                with self.assertRaises(
+                    ValueError,
+                    msg=(
+                        "finding 3 regression: a placement whose plan identity contradicts the plan "
+                        "being rendered was silently accepted, so the reverse mapping was unattributable"
+                    ),
+                ):
+                    adapter.render(self._plan(), placement_records=[_a7_mapping(**override)])
+
+    def test_genuine_A7_record_and_placement_model_still_resolve(self):
+        """Positive control: the repair must not be gameable by refusing everything."""
+        adapter = SyntheticRenderAdapter()
+        for label, record in (
+            ("A.7 mapping", _a7_mapping()),
+            ("TimelinePlacement", TimelinePlacement(
+                "p1", self.PLAN_ID, self.PLAN_REVISION, "ref", "dec", "V1", 1, 0, 50, "map1",
+                TimelineDomain("tlA", TimeBase(1, 1000)),
+            )),
+        ):
+            with self.subTest(form=label):
+                out = adapter.render(self._plan(), placement_records=[record])
+                self.assertEqual(out["mapping"].hop, HOP_TIMELINE_TO_RENDERED)
+                resolved = adapter.resolve_output_frame(out, 10)
+                self.assertEqual(resolved["timeline_interval"], (0, 50))
+                self.assertEqual(resolved["placement_id"], "p1")
+                # FR-15 attributable reverse mapping: the pinned refinement stays cross-linked.
+                self.assertEqual(resolved["source_interval_ref"], "ref")
+
+    def test_plan_identity_is_compared_only_when_the_plan_record_declares_it(self):
+        """A partial plan record must not be over-rejected on a key it legitimately omits."""
+        adapter = SyntheticRenderAdapter()
+        partial = {"plan_scope": "SYNTHETIC_FIXTURE", "placements": ["p1"]}
+        out = adapter.render(partial, placement_records=[_a7_mapping(plan_id="ANY", plan_revision=7)])
+        self.assertEqual(adapter.resolve_output_frame(out, 10)["placement_id"], "p1")
 
 
 if __name__ == "__main__":

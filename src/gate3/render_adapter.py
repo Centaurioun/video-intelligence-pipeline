@@ -6,6 +6,9 @@ provenance, non-production scope) rather than a self-declared flag.
 """
 from __future__ import annotations
 import hashlib,json,pathlib
+# FR-13/R-13 §9.1 domain identity: an interval is only comparable/attributable inside an identified
+# timeline domain, so resolving an A.6 id requires an identifiable one.
+from gate3.placement import timeline_domain_identity
 
 ADAPTER_ID="gate3.synthetic-render.v0"
 RENDER_KIND="SYNTHETIC_TEST_HARNESS"
@@ -16,9 +19,21 @@ PLACEMENT_KEYS=("placement_id","timeline_start_ticks","timeline_end_ticks","sour
 # FR-10/A.6 (normative Appendix A.6 body, implementation plan line 7957) types a plan's
 # ``placements`` as an array of placement-id STRINGS -- ``{"type":"array","items":{"type":"string"}}``
 # -- while A.7 ``timeline_placement`` owns the timeline interval. The plan record therefore carries
-# ids only, and the L4 records are supplied alongside so this consumer can RESOLVE each id. Candidate
-# keyword names a resolver may receive the records under.
-PLACEMENT_RECORD_KWARGS=("placement_records","resolved_placements","timeline_placements","placements")
+# ids only, and the L4 records are supplied alongside so this consumer can RESOLVE each id.
+#
+# These are the ONLY accepted names for that record source. ``placements`` is deliberately NOT one: it
+# is the plan's own A.6 id list, so accepting it would alias the id list as the record set and let an
+# id "resolve" to itself.
+PLACEMENT_RECORD_KWARGS=("placement_records","resolved_placements","timeline_placements")
+# A.7 identity/interval fields. An id may only be RESOLVED from a record carrying all of them: a
+# minimal ``{placement_id, timeline_start_ticks, timeline_end_ticks}`` object is not a timeline
+# placement, and resolving an id from one would manufacture a rendered interval for an id the plan
+# pinned elsewhere (false render authority through the A.6 seam). Enforced on RESOLUTION only; the
+# inline checked dict-segment form is unchanged.
+A7_STRING_REFS=("source_interval_ref","editorial_decision_ref","mapping_artifact_ref")
+A7_REQUIRED_FIELDS=("placement_id","plan_id","plan_revision","source_interval_ref",
+                    "editorial_decision_ref","track","order_index","timeline_start_ticks",
+                    "timeline_end_ticks","mapping_artifact_ref","timeline_domain")
 
 
 def _is_int(v):return isinstance(v,int) and not isinstance(v,bool)
@@ -71,33 +86,87 @@ def _placement_records_index(records):
     return index
 
 
-def _timeline_segment(record):
-    """Project an L4 placement record onto the renderer's checked timeline-segment shape.
+def _a7_field(record,name):
+    """One A.7 field, from an A.7 mapping (key form) or the ``TimelinePlacement`` record (attribute)."""
+    if isinstance(record,dict):return record.get(name)
+    return getattr(record,name,None)
 
-    A.7 owns ``timeline_start_ticks``/``timeline_end_ticks``; ``source_interval`` is carried only when
-    the record declares one (an A.7 record does not: its interval is referenced by
-    ``source_interval_ref``), and ``source_interval_ref`` is carried as the cross-link to the
-    refinement the placement pins. Returns ``None`` when the record is not an identifiable placement,
-    so ``_checked_placement`` raises the canonical shape error.
+
+def _a7_placement_record(record):
+    """The A.7 identity of a record resolvable by placement id, or ``None`` when it is not one.
+
+    ADMISSION, not a convenience projection: an id may only be resolved from a record that actually
+    IS an A.7 ``timeline_placement`` -- ``placement_id``/``plan_id``/``source_interval_ref``/
+    ``editorial_decision_ref``/``track``/``mapping_artifact_ref`` present as non-empty strings,
+    ``plan_revision``/``order_index`` exact integers (never bool), an identifiable
+    ``timeline_domain``, and exact-integer ticks with ``end > start``. A ``TimelinePlacement``
+    instance is accepted on the same terms via its attributes. Anything else returns ``None`` and the
+    caller fails closed: a partial object must never be able to manufacture a rendered interval.
     """
-    if isinstance(record,dict):
-        pid=record.get("placement_id");start=record.get("timeline_start_ticks")
-        end=record.get("timeline_end_ticks");source_interval=record.get("source_interval")
-        source_interval_ref=record.get("source_interval_ref")
-    else:
-        pid=getattr(record,"placement_id",None)
-        start=getattr(record,"timeline_start_ticks",None)
-        end=getattr(record,"timeline_end_ticks",None)
-        source_interval=getattr(record,"source_interval",None)
-        source_interval_ref=getattr(record,"source_interval_ref",None)
+    pid=_a7_field(record,"placement_id")
     if not isinstance(pid,str) or not pid:return None
-    if not (_is_int(start) and _is_int(end)):return None
-    segment={"placement_id":pid,"timeline_start_ticks":start,"timeline_end_ticks":end}
+    for name in ("plan_id","track")+A7_STRING_REFS:
+        value=_a7_field(record,name)
+        if not isinstance(value,str) or not value:return None
+    plan_revision=_a7_field(record,"plan_revision")
+    order_index=_a7_field(record,"order_index")
+    if not _is_int(plan_revision) or not _is_int(order_index):return None
+    start=_a7_field(record,"timeline_start_ticks");end=_a7_field(record,"timeline_end_ticks")
+    if not _is_int(start) or not _is_int(end):return None
+    if end<=start:return None
+    domain=_a7_field(record,"timeline_domain")
+    # FR-13/R-13 §9.1: a timeline domain is identified by its name plus exact time base; an
+    # unidentifiable domain makes the interval non-comparable and must not be resolved.
+    try:timeline_domain_identity(domain)
+    except ValueError:return None
+    return {"placement_id":pid,"plan_id":_a7_field(record,"plan_id"),"plan_revision":plan_revision,
+            "source_interval_ref":_a7_field(record,"source_interval_ref"),
+            "editorial_decision_ref":_a7_field(record,"editorial_decision_ref"),
+            "track":_a7_field(record,"track"),"order_index":order_index,
+            "mapping_artifact_ref":_a7_field(record,"mapping_artifact_ref"),
+            "timeline_start_ticks":start,"timeline_end_ticks":end}
+
+
+def _timeline_segment(record):
+    """Project a WELL-FORMED A.7 placement record onto the renderer's checked segment shape.
+
+    Returns ``None`` when the record is not an admissible A.7 placement, so the caller fails closed
+    with the canonical shape error rather than rendering an interval the plan never pinned.
+    """
+    identity=_a7_placement_record(record)
+    if identity is None:return None
+    segment={"placement_id":identity["placement_id"],
+             "timeline_start_ticks":identity["timeline_start_ticks"],
+             "timeline_end_ticks":identity["timeline_end_ticks"],
+             "source_interval_ref":identity["source_interval_ref"],
+             "track":identity["track"],
+             "mapping_artifact_ref":identity["mapping_artifact_ref"]}
+    source_interval=_a7_field(record,"source_interval")
     if isinstance(source_interval,(tuple,list)) and len(source_interval)==2:
         segment["source_interval"]=tuple(source_interval)
-    if isinstance(source_interval_ref,str) and source_interval_ref:
-        segment["source_interval_ref"]=source_interval_ref
     return segment
+
+
+def _plan_cross_bind(plan,identity):
+    """Refuse a record whose plan identity contradicts the plan record being rendered.
+
+    FR-15 requires an attributable reverse mapping, so the resolved record must be the one THIS plan
+    pinned. ``plan_id``/``plan_revision`` are compared only when the plan record declares them: the
+    production record always does (``EditPlanRevision.to_record()``), but a partial plan record must
+    not be over-rejected on a key it legitimately omits (noted in the lane memo).
+    """
+    plan_id=plan.get("plan_id")
+    if plan_id is not None:
+        _require(isinstance(plan_id,str) and plan_id,
+                 "plan record's plan_id must be a non-empty string")
+        _require(identity["plan_id"]==plan_id,
+                 "resolved placement belongs to a different plan")
+    plan_revision=plan.get("plan_revision")
+    if plan_revision is not None:
+        _require(_is_int(plan_revision),
+                 "plan record's plan_revision must be an integer")
+        _require(identity["plan_revision"]==plan_revision,
+                 "resolved placement belongs to a different plan revision")
 
 
 def render_synthetic(*,source_path,out_path,placement,mapping_artifact_ref,producer_attempt_id):
@@ -212,16 +281,19 @@ class SyntheticRenderAdapter:
         return list(raw) if isinstance(raw,(list,tuple)) else []
 
     @staticmethod
-    def _resolve_placement_ref(ref,index):
+    def _resolve_placement_ref(ref,plan,index):
         """Resolve one A.6 placement-id STRING to its checked segment.
 
-        An id the caller supplied no record for cannot own a timeline interval, so it is refused with
-        the canonical shape error -- exactly as a non-mapping placement was refused before.
+        An id the caller supplied no record for cannot own a timeline interval, and a record that is
+        not a well-formed A.7 placement (or whose plan identity contradicts this plan) must not be
+        allowed to manufacture one. All of these are refused with the canonical shape error -- exactly
+        as a non-mapping placement was refused before.
         """
         record=index.get(ref)
         if record is None:raise ValueError("unrecognized placement shape")
         segment=_timeline_segment(record)
         if segment is None:raise ValueError("unrecognized placement shape")
+        _plan_cross_bind(plan,_a7_placement_record(record))
         return segment
 
     @classmethod
@@ -242,7 +314,7 @@ class SyntheticRenderAdapter:
         segments=[]
         for segment in placements:
             if isinstance(segment,str):
-                segment=cls._resolve_placement_ref(segment,index)
+                segment=cls._resolve_placement_ref(segment,plan,index)
             else:
                 _checked_placement(segment)
             segments.append(segment)
