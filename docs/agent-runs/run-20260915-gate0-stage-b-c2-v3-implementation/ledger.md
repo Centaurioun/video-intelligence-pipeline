@@ -1,5 +1,138 @@
 # Run ledger — `run-20260915-gate0-stage-b-c2-v3-implementation`
 
+## OWNER EXECUTION AMENDMENT — bounded C13/C15/C12 authorization
+
+**Recorded verbatim in substance.** The owner ruled that the missing v3 `C13`,
+`C15` and `C12` predicate bodies are an **implementation-plan decomposition
+omission**, not a new architecture choice: the governing revision-6 C²
+specification already freezes their semantics, evidence basis, independence,
+ordering and fail-closed behaviour.
+
+Consequently, and explicitly:
+
+* **No revision 10 was created.** Revision 9 is unwritten and remains the single
+  canonical plan.
+* **C² architecture was not reopened.**
+* The continuation baseline was `04efc34e2dbc5774cc1c4e3a661e192cbafa8c90`.
+* Authorized: replacing the fail-closed pending stubs for `predicate_c13`,
+  `predicate_c15`, `predicate_c12`, plus the **minimum verifier-side plumbing and
+  test/fixture changes** needed to implement the already-approved revision-6
+  semantics, under TDD.
+* **No default v3 envelope expansion**: no new producer-authored top-level
+  `target_literal` or `run_config_digest`. Verifier-side binding to the existing
+  authoritative surfaces (hostname-row `intent_label`,
+  `target_safety_validation_ref`, `os_evidence_ref`, process identity,
+  attribution window, `denied_stage`) plus an **external tracked** run-config
+  digest is what is authorized.
+* C13 must not consume C12 or C15; C12 must not consume C13 or C15. Order stays
+  `C13 → C15 → C12` with separate authority bases.
+
+**How the amendment was discharged (commit `90501ce`):**
+
+| Predicate | Implementation |
+|---|---|
+| **C13** | `predicate_c13_v3` reuses `derive_network_authorization_closure` + `_predicate_c13`. The closure's §7.1 item-7 `environment_sanitation_state` is **DERIVED** by the verifier from the measured primitives via `_v3_closure_receipt` (v3 structurally forbids the producer from authoring it), overwriting any producer value. Item 6 consumes only the admissible capture-level OS-denial primitive. |
+| **C15** | `predicate_c15_v3` reuses `derive_target_safety_state` unchanged, bound to the hostname row's existing `intent_label` and to the external tracked run-config digest; satisfied only on `VALIDATED`, so `STALE`/`NOT_OBSERVED` fail closed. A producer string never grants truth. |
+| **C12** | `predicate_c12_v3` reuses `derive_c12_eligibility` + `_predicate_c12`, deriving its **own** target-safety state rather than consuming C15's or C13's. |
+
+**No producer envelope field was added.** The verifier-side additions are: the
+derived sanitation projection, the `run_config_digest` verifier argument, and
+keying the one retained OS-evidence set by both the probe-child PID (C4 boundary)
+and the hostname probe key (C13/C12 capture component).
+
+**Result:** the v3 walk is **PASS-capable** on the clean synthetic surface
+(`TEST_the_clean_synthetic_surface_reaches_pass`), with a negative counterpart
+(`test_a_withheld_capture_still_fails_closed_at_c13`) pinning fail-closed
+behaviour and lazy-walk ordering. B2-22 is CLOSED.
+
+| Area | Verified result |
+|---|---|
+| Full Python suite | **989 passed, 2 deselected, 0 failed** |
+| v3 verdict nodes | 16 passed (clean→PASS, terminal sweep, structural invalidity, laziness) |
+
+---
+
+## Task 18 — COMPLETE
+
+`tests/gate0/unit/test_macos_stage_b_v3_falsifiers.py`: **25 governing
+requirements / 25 function names / 39 collected cases — 39 passed**, exactly the
+plan's R4-4 accounting. Full suite **1028 passed, 2 deselected, 0 failed**;
+Swift **17 tests / 0 failures**.
+
+Three findings from executing it rather than transcribing it:
+
+* **f8** originally mutated `transmitted_bytes`, which the *terminal sweep*
+  catches first (`TRANSMITTED_BYTES_SECURITY_FAILURE`). The row-*binding*
+  requirement is only exercised by a NON-terminal field, so the node now mutates
+  `attempted`. The two requirements are genuinely distinct and both are covered.
+* **f4/f5** (identity maps absent / drifted) are caught by the sweep's pure
+  `prohibited_contradiction` helper as `PROHIBITED_ACTION_CONTRADICTS_OBSERVED`,
+  because `model_mutation` is declared `False` and the identity pair
+  contradicts it. That is the **stronger** terminal outcome, and the nodes assert
+  it explicitly rather than asserting an unreachable structural code.
+* **`_terminal()` omitted `promoting`**, so terminal results had a different
+  object shape from walk results. Fixed: terminal results are now shape-uniform
+  (`status`, `verdict`, `promoting: False`, `failing_predicate`).
+
+## Task 20 — PARTIAL, with one adjudication required
+
+Executed under the owner's §7 authorization (PRE-LIVE only):
+
+| Step | Result |
+|---|---|
+| A full suite green | **PASS** — 1028 passed, 0 failed |
+| D local rebuild + re-sign | **PASS** — `scripts/stage-b-build-app.sh` with the approved identity |
+| D signing identity | **MATCH** — `Apple Development: yiseri@gmail.com (67CW4SFWPM)` |
+| D bundle identifier | **MATCH** — `org.centaurioun.video-intelligence-pipeline.gate0.stageb` |
+| D `network.client` / `network.server` absent | **PASS** — zero occurrences in the signed entitlements |
+| D rendered entitlement digest == baseline `c6e5d058…` | **FAIL — see below** |
+| E app digest | `e175b8fb9e2319f3cadc18f6c98fac0658d97d59dd903abc44887bca9ab4fe9b` (sha256 over the sorted per-file digests of the signed bundle) |
+
+### Task-20 Step D adjudication required — entitlement digest is not byte-stable
+
+The rendered entitlement digest after the authorized rebuild is
+`3a2c93d0a9169fa8f8f11def8dc7c9ef011bdb74290c74bb69345e6b99248aa1`, versus the
+plan's recorded baseline `c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`.
+
+**It is not entitlement widening.** The rendered policy contains exactly
+`com.apple.security.app-sandbox: true`, a read-only temporary-exception array,
+and a read-write temporary-exception array for the run output root — no network
+entitlement of any kind. The digest differs because the rendered plist embeds
+**absolute environment-versioned path strings**:
+
+```
+/Users/yusuf/Repos/video-intelligence-pipeline-gate0/
+/Users/yusuf/Repos/video-intelligence-pipeline-gate0/src/
+/opt/homebrew/Cellar/mpg123/1.33.7/lib/
+/opt/homebrew/Cellar/zstd/1.5.7_1/lib/
+/Users/yusuf/Repos/video-intelligence-pipeline-gate0/.stage-b-build/output/
+```
+
+The Homebrew Cellar paths carry library **versions**; the baseline in the plan
+was measured in an environment whose versions/paths differed.
+
+The render is otherwise deterministic: re-rendering from the same discovery
+input reproduces `3a2c93d0…` exactly (verified twice).
+
+This is the same defect class as Finding B1 (a fixed baseline recorded over an
+environment-dependent value), and it is **not** repairable by me without either
+editing the recorded baseline (which would weaken the plan's frozen check) or
+altering the entitlement policy (forbidden).
+
+Per the owner's §9 instruction not to weaken a frozen requirement, I **stopped
+before generating the target-safety artifact and the pre-live evidence package**,
+and I am **not** claiming `STAGE_B_C2_V3_PRELIVE_CANDIDATE_READY_FOR_EXTERNAL_CERTIFICATION`.
+
+**Adjudication requested:** whether Step D's "byte-for-byte" is satisfied by
+semantic entitlement-policy identity (identical key set and values modulo
+environment-versioned path strings, with the network entitlements provably
+absent), or whether literal byte-identity is required — in which case Step D
+fails technically in this environment and the disposition is
+`GOAL_BLOCKED_TECHNICAL`.
+
+No live v3 hostname/resolver/network probe was executed at any point.
+
+
 **Owner authorization:** pre-live implementation scope of the revision-9 Gate-0
 Stage-B C² v3 implementation plan, Tasks 1–20. Live v3 signed Stage-B probe is
 **NOT** authorized.
