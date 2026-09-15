@@ -118,7 +118,12 @@ def _honest_chain(work_dir):
         container_path=selected["path"],
     )
     assert "blocked" not in refinement, f"setup failed: honest refinement blocked: {refinement}"
-    run_verification(evidence_dir=str(work), subjects=[refinement], container_path=selected["path"])
+    run_verification(
+        evidence_dir=str(work),
+        subjects=[refinement],
+        container_path=selected["path"],
+        attempt_id=ATTEMPT_ID,
+    )
     _write_json(work / "container-measurement.json", measurement_record(measurement))
     _write_json(work / "resource-evidence.json", _resource_evidence())
     fixture = generate_fixture("vfr_nonuniform", work, out_name="fixture.mp4")
@@ -132,6 +137,7 @@ def _honest_chain(work_dir):
         work / "run-manifest.json",
         {
             "idempotency_key": SELECTED_CANDIDATE_SHA,
+            "attempt_id": ATTEMPT_ID,
             "failures": [],
             "tool_runtime_observations": {"modules_executed": 1, "tests_passed": 1},
         },
