@@ -185,11 +185,6 @@ def validate_hop(m):
 # the FR-12 consumer read none of it).
 _MAPPING_PROVENANCE_HEADER=("mapping_id","artifact_type","digest","parents","producer_attempt_id",
                             "retention","availability")
-_HEX64=frozenset("0123456789abcdef")
-
-
-def _is_hex64(value):
-    return isinstance(value,str) and len(value)==64 and set(value)<=_HEX64
 
 
 def _as_artifact_record(m):
@@ -269,21 +264,35 @@ def _declared_status_agrees(record,artifact) -> bool:
 def _digest_names_the_artifact(record,declared) -> bool:
     """The declared digest must be a re-derivable identity of THIS artifact.
 
-    Three accepted forms, all re-derived here rather than trusted:
+    Exactly two forms are accepted, and both are RE-DERIVED here rather than trusted:
 
-    1. the recomputed evidence identity (Spec §15.2/§15.4 — "one digest, not two");
-    2. the artifact's identity address ``sha256(mapping_id)`` (§11.1 "Artifact identity") — a
-       64-hex content-address claim that does not recompute to (1) is not accepted as an evidence
-       identity, it must at least be the address of the artifact it labels;
-    3. a legacy opaque label that names the artifact (pre-evidence-identity records, e.g. the
-       frozen Gen-2 ``digest-<mapping_id>`` records).  Such a label is never used AS the evidence
-       identity: the consumer always emits the recomputed evidence digest.
+    1. the recomputed evidence identity ``mapping_evidence_digest(record)`` — the canonical
+       projection of this artifact's own transform evidence (Spec §15.2/§15.3; "one digest, not
+       two"), which excludes the declared ``digest`` field and the recomputed ``exactness`` token;
+       or
+    2. the artifact's identity address ``mapping_identity_address(mapping_id)`` =
+       ``sha256(mapping_id)`` (Spec §11.1 "Artifact identity").
+
+    Nothing else is accepted.  In particular a declared value that merely CONTAINS the
+    ``mapping_id`` — e.g. the pre-evidence-identity ``digest-<mapping_id>`` label — is a
+    string-shape heuristic, not an identity, and is refused; so is any 64-hex value that is
+    neither form (a forged digest) and any absent/ill-typed value.
+
+    Residual (recorded deliberately, not overclaimed).  Form (2) is an identity ADDRESS, not an
+    evidence commitment: an artifact can declare ``sha256(mapping_id)`` and still carry arbitrary
+    transform evidence, so this predicate alone does not bind the evidence a consumer relies on.
+    The residual is mitigated where the predicate is actually consumed: the FR-12 consumer
+    ``_mapping_proof`` independently recomputes the T10/exactness status from the record's own
+    transform evidence and always EMITS the recomputed evidence digest (Spec §11.3), so a form-(2)
+    artifact cannot license a relation it has not evidenced.  Separately, the frozen production
+    producer ``src/gate3/render_adapter.py`` stores the rendered-output BYTE digest in this field,
+    which satisfies NEITHER accepted form; that is not a production regression because the render
+    chain's mapping is never passed to this consumer (verified by grep), and a later authorized
+    epoch may align the producer to emit the evidence projection.
     """
     evidence=mapping_evidence_digest(record)
     if isinstance(evidence,str) and evidence and declared==evidence:return True
-    if _is_hex64(declared):return declared==mapping_identity_address(record.get("mapping_id"))
-    mapping_id=record.get("mapping_id")
-    return bool(isinstance(mapping_id,str) and mapping_id.strip() and mapping_id in declared)
+    return declared==mapping_identity_address(record.get("mapping_id"))
 
 
 def mapping_is_attributable(m) -> bool:

@@ -67,6 +67,7 @@ from gate3.mapping import (
     HOP_SOURCE_PTS_TO_FRAME,
     HOP_TIMELINE_TO_RENDERED,
     MappingArtifact,
+    mapping_identity_address,
     validate_hop,
 )
 from gate3.relations import determine_relations
@@ -130,11 +131,16 @@ def mapping_artifact(
     residual=0,
     reconstruction=False,
 ):
-    """A real ``MappingArtifact`` with complete provenance (always passes ``__post_init__``)."""
+    """A real ``MappingArtifact`` with complete provenance (always passes ``__post_init__``).
+
+    The declared ``digest`` is the artifact's re-derivable identity ADDRESS
+    ``sha256(mapping_id)`` (Spec §11.1 / R-P18 form 2) rather than the opaque
+    ``digest-<mapping_id>`` label the Gen-2 fixtures used to declare.
+    """
     return MappingArtifact(
         mapping_id,
         "mapping_artifact",
-        "digest-{}".format(mapping_id),
+        mapping_identity_address(mapping_id),
         ("parent-digest",),
         "RETAIN",
         "AVAILABLE",
