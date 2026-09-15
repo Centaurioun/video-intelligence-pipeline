@@ -267,8 +267,9 @@ assertions are unchanged.
 | 3 Swift Mode A + census ingest | **DONE** | `8634264` | `fe3a646` | Swift RED compile-failure on planned-absent interfaces; Swift 17/0 (RunnerConfig 4→8, Lifecycle 3→7); parity 3 passed |
 | 4 execution/verifier source identity | **DONE** | `fe3a646` | `05202c9` | RED module-absent; GREEN 7 passed; worker regression 18 passed |
 | 5 worker v3 lazy Stage-A isolation | **DONE** | `05202c9` | `5766a5c` | RED module-absent for census, then behavioural; `--collect-only` = **29** (18 worker + 11 census); GREEN 29 passed; v2 regression 18 passed; full suite 0 failed |
-| 6 certification dispatcher | READY_WRITE | `05202c9` | — | not started |
-| 7–14 v3 predicates (single writer) | PLANNED | — | — | depends on 5 |
+| 6 certification dispatcher | **DONE** | `5766a5c` | `6be5c45` | RED argparse rc=2 (`--certification-surface` unrecognized); GREEN 4 passed; full suite 0 failed |
+| 7–14 v3 predicates (single writer) | **7 DONE**; 8–14 READY | `6be5c45` | see below | S4 created; Task 7 GREEN 11 passed |
+| ↳ Task 7 worker integrity + five-row binding | **DONE** | `6be5c45` | `2a7bb77` | RED ImportError `predicate_worker_integrity`; GREEN 11 passed; full suite 0 failed |
 | 15 v3 verdict + terminal sweep | PLANNED | — | — | depends on 7–14 |
 | 16 assembler/controller/target-safety/run-evidence | PLANNED | — | — | depends on 15 |
 | 17 v3 repeatability | PLANNED | — | — | depends on 16 |
@@ -287,8 +288,41 @@ assertions are unchanged.
 | after Task 3 `fe3a646` | `818 passed, 0 failed` | **17 tests, 0 failures** |
 | after Task 4 `05202c9` | `825 passed, 0 failed` | 17 tests, 0 failures |
 | after Task 5 `5766a5c` | **`854 passed, 0 failed`** | 17 tests, 0 failures |
+| after Task 6 `6be5c45` | **`858 passed, 0 failed`** | 17 tests, 0 failures |
+| after Task 7 `2a7bb77` | **`869 passed, 0 failed`** | 17 tests, 0 failures |
 
 Task 19/20's "0 failures" criterion is met by a genuine zero-failure suite.
+
+### B2-18 — `make_v3_receipt` aliased one row map into both envelopes
+
+The plan's normative `make_v3_receipt` places the **same** `rows` dict object at
+`receipt["network"]["probes"]` *and* `worker_receipt["network"]["probes"]`.
+Mutating an outer row therefore also mutated the worker row, so outer↔worker
+divergence — the exact condition the Task 7 predicate exists to detect — was
+**unrepresentable**, and `test_worker_integrity_denials[NETWORK_ROW_BINDING_*]`
+could never fail. **Resolution:** the worker envelope now receives
+`copy.deepcopy(rows)`, matching reality (the worker writes its own receipt and
+the outer envelope assembles independently). Equality for clean envelopes is
+preserved, so every other consumer is unaffected.
+
+### B2-17 — Task 6's literal pseudocode cannot emit its own required payload
+
+Two defects in the Task-6 body:
+
+1. It calls `verify_v3_receipt(...)`, which **no task body defines**. The ordered
+   walk that decides PASS is Tasks 7–16, which the dependency graph places
+   *after* Task 6. **Resolution:** `verify_v3_receipt` is defined at the
+   dispatcher as a structural surface that **fails closed**
+   (`NEEDS_WORK` / `promoting: False` / `V3_CERTIFICATION_WALK_NOT_YET_WIRED`)
+   until Tasks 15–16 wire the real derivation. It can never manufacture a PASS.
+2. Its V1 branch reads `local.get("status")` from a successful
+   `verify_receipt(...)`. On the shipped v1 fixture that call actually raises
+   `FILESYSTEM_DENIAL_NOT_OS_BOUNDARY`, so the literal pseudocode emits **no**
+   JSON payload and the oracle fails on `json.loads`. **Resolution:** both
+   historical wrappers are defensive — they always emit the `NON_PROMOTING`
+   payload, recording `LOCAL_EVALUATION_FAILED:<code>` as the local outcome when
+   the version-local evaluator rejects the envelope. The security-relevant
+   property (a legacy receipt never promotes) holds unconditionally.
 
 ### B2-12 … B2-16 — Task 5 defects and harness corrections
 
