@@ -136,10 +136,12 @@ base-equal, not epoch-induced. Recorded, not waived.
 Two registries in the Gen-2 checker were extended, with authority recorded inline:
 
 * `SANCTIONED_ADDITIVE` — registered this epoch's **approved** additive-optional properties
-  (`refinement.evidence_digest`; `verifier_attestation.evidence_digest`,
-  `verifier_attestation.observed_evidence_ref`; `edit_plan_revision.export_plan_structurally_valid`,
-  `edit_plan_revision.pinned_evidence_digests`) per the approved plan's Schema Plan table
-  (`c926195`) and design spec `b974582` §22.
+  (`refinement.evidence_digest`; `verifier_attestation.evidence_digest`;
+  `edit_plan_revision.export_plan_structurally_valid`, `edit_plan_revision.pinned_evidence_digests`)
+  per the approved plan's Schema Plan table (`c926195`) and design spec `b974582` §22.
+  `verifier_attestation.observed_evidence_ref` is an `observations` **item** property (not a
+  top-level one); it is additionally listed in the registry defensively so that a future move to the
+  top level cannot pass unregistered, and registering it affects no current check.
 * `AUTHORIZED_PREFIXES` — registered this epoch's mandated durable-evidence surface
   (`docs/agent-runs/run-20260915-gate3-authority-protocol-v1/`) per repository `AGENTS.md` §24 and
   plan Task 26.
