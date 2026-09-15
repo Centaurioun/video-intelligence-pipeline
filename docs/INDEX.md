@@ -46,6 +46,20 @@ For the current Gate-0 implementation state, always prefer the current-state han
 `docs/gate0/implementation-receipt.md`, and the Issue #12 whole-branch recertification
 memos over older execution summaries.
 
+## Experimental vertical-slice evidence
+
+The following record preserves the first successful real-media semantic-retrieval spike,
+including negative results, root-cause diagnostics, Apple-MPS measurements, temporal
+sampling optimizations, single-machine scaling estimates, non-claims, and the subsequent
+persistent-local-index design brainstorm:
+
+- [Single-video semantic retrieval spike findings](experiments/2026-09-15-single-video-semantic-retrieval-spike-findings.md)
+
+The corresponding remotely preserved throwaway implementation is
+`experiment/single-video-semantic-spike-v1@0c14fce1fa979d466292fbd5cfd1e876bfacee92`.
+This evidence does not promote a Gate, authorize protected/archive execution, or make the
+spike production architecture.
+
 ## Orchestration planning history
 
 The preferred orchestration planning lineage is preserved on
