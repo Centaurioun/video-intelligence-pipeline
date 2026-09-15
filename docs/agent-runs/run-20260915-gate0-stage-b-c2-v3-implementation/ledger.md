@@ -329,6 +329,49 @@ undefined for v3: they need an OS-evidence / target-safety / C12 linkage that no
 task body specifies. The owner decision is therefore smaller than first
 reported, but still needed for Tasks 18 and 20.
 
+### B2-22 FINAL DETERMINATION (round 10) — plan-internal contradiction, proven
+
+Three independent lines of evidence now establish that C13/C15/C12 are a
+**contradiction inside the approved plan**, not an implementation oversight:
+
+1. **S4's own scope says eight predicates.** Plan line 90: *"S4 |
+   `src/gate0/feasibility/macos_stage_b_v3_predicates.py` | The eight v3
+   predicates."* Tasks 7–14 create exactly eight. C13/C15/C12 are therefore
+   excluded from the module the walk calls them from.
+2. **The plan names them only at the call sites.** A whole-plan search finds
+   `C13`/`C15`/`C12` at lines 1432 (the order tuple), 1534–1536 (the walk's
+   lambdas) and 1543 (the ordered list). **No task body defines them.**
+3. **They cannot be reused from the v2 engine.** Measured against a v3-shaped
+   envelope with a conforming four-generic-row denial set:
+
+   ```
+   C13 closure : NOT_OBSERVED     (v3 rows carry no os_evidence_ref / attribution_window)
+   C15 state   : NOT_OBSERVED     (v3 envelope carries no target_literal / run_config_digest)
+   C12 eligible: False            (observed_stage NOT_OBSERVED)
+   ```
+
+   The C-group predicates are only reusable where they are envelope-agnostic;
+   C2_C3 and C8_C11 are, C13/C15/C12 are not.
+
+**Consequence:** the v3 walk **cannot reach PASS**, and Tasks 18 and 20 — which
+the plan's ordering places after Task 15 — cannot be completed as written. This
+condition has now persisted for **four consecutive goal rounds** (7, 8, 9, 10).
+
+**Required owner decision (bounded):** authorise, or decline, the definition of
+three v3 predicate bodies requiring these envelope additions:
+
+* **C15** — a `target_literal` and a `run_config_digest` on the v3 envelope (or a
+  supplied run-evidence binding), then `derive_target_safety_state(...)` with
+  `receipt_schema_version = "stage-b-app-sandbox.v3"`, requiring `VALIDATED`.
+* **C13** — a v3 network-authorization closure derived from the hostname row's
+  denial plus the retained OS record already keyed by `probe_child_pid`
+  (the evidence the Task-8 C4 predicate uses).
+* **C12** — a v3 C12 eligibility derivation over that same closure and the
+  target-safety state.
+
+Until that ruling, the correct state is a fail-closed walk: no producer can
+obtain a false v3 certification.
+
 ### B2-26 — `make_v3_receipt` rows omitted a primitive the real worker emits
 
 The fixture's probe rows carried only
