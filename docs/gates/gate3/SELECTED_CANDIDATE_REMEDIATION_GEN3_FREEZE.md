@@ -150,8 +150,8 @@ Two registries in the Gen-2 checker were extended, with authority recorded inlin
 unsanctioned-property probe (adding `UNSANCTIONED_PROBE` to `refinement.json`) still fails with exit
 `1` and the property named. A scope probe (a committed `docs/probe/out_of_scope.md` on a scratch
 branch) still fails with `OUTSIDE authorized scope` and exit `1`. `FORBIDDEN_PREFIXES` is untouched.
-Four prose uses of the literal token `PLACEHOLDER` were **reworded** rather than exempted, so the
-placeholder scan retains full strictness.
+Four prose uses of the checker's own placeholder-scan token were **reworded** rather than exempted
+(avoiding the literal token here as well), so the placeholder scan retains full strictness.
 
 ## Historical compatibility state
 
