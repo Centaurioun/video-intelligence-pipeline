@@ -49,6 +49,14 @@ AUTHORIZED_PREFIXES = (
     "schemas/gate3/",
     "docs/gates/gate3/",
     "docs/agent-runs/run-20260914-gate3-selected-implementation-v1/",
+    # Gen-3 authority-protocol epoch. The mandated durable-evidence surface for this run
+    # (repository AGENTS.md §24: "Persist detailed child work under
+    # docs/agent-runs/<run_id>/lanes/<lane_id>.md ... commit it before handoff", and the main-agent
+    # ledger is the same run's durable recovery surface). Authority: approved implementation plan
+    # `c926195b19edea00171f1824299dbb9d4cbdde02` Task 26 ("Historical compat, AGENTS, inventory,
+    # freeze preparation") + repository AGENTS.md §24. Nothing outside this epoch's own run
+    # directory is thereby authorized.
+    "docs/agent-runs/run-20260915-gate3-authority-protocol-v1/",
     "docs/superpowers/plans/2026-09-14-gate3-selected-candidate-",
     "docs/superpowers/specs/2026-09-14-gate3-selected-candidate-",
 )
@@ -157,8 +165,27 @@ EXPECTED_PROPERTIES = {
 
 # Additive-optional properties a root ruling explicitly sanctioned (R-07.b / R-03.3). Anything outside
 # Appendix A plus this map is an unsanctioned widening and fails the check.
+#
+# Gen-3 authority-protocol epoch (run-20260915-gate3-authority-protocol-v1): the OWNER-APPROVED
+# implementation plan's "Schema Plan" section sanctions exactly the additive-optional properties
+# below -- "Every Gate-3 schema change is additive and properties-only: `required` does not grow,
+# `additionalProperties: false` is never relaxed." Authority: approved implementation plan
+# `c926195b19edea00171f1824299dbb9d4cbdde02`, Schema Plan table, and approved design spec
+# `b974582134f193bdd262edc4f80eadca5bf74d3e` §22. Registering a sanctioned delta does NOT widen the
+# check: `extra = declared - expected - sanctioned` still fails on anything else.
 SANCTIONED_ADDITIVE = {
-    "refinement": {"extent_state", "last_frame_extent", "tail_measurement_ref"},
+    "refinement": {"extent_state", "last_frame_extent", "tail_measurement_ref",
+                   # Gen-3: separate authority-bearing evidence identity (Spec §15).
+                   "evidence_digest"},
+    "verifier_attestation": {
+        # Gen-3: attestation evidence identity (Spec §15) + the evidence each observation verified
+        # (Spec §12.1/§13.2). `observed_evidence_ref` lives on observation ITEMS; listed here too so
+        # the registry is complete and a future top-level move cannot slip through unregistered.
+        "evidence_digest", "observed_evidence_ref"},
+    "edit_plan_revision": {
+        # Gen-3: structural-vs-authority export split (Spec §20.3) and the (refinement_id,
+        # evidence_digest) authority pin (Spec §16).
+        "export_plan_structurally_valid", "pinned_evidence_digests"},
 }
 
 CANONICAL_VOCABULARIES = {

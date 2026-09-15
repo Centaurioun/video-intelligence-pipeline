@@ -415,7 +415,7 @@ class Demo1Fr15ChainReachesAReceiptPositively(unittest.TestCase):
         """POSITIVE CONTROL (R-P25 re-shape) — the shipped entry point is positively claimable
         end-to-end; the pre-remediation expectation is restored now that Task 22 closes MAJOR-A1.
 
-        This control was a Task-20 PLACEHOLDER: completeness/success DERIVE from persisted per-module
+        This control was a Task-20 interim stand-in control: completeness/success DERIVE from persisted per-module
         records and ``scripts/make-gate3-receipt.py`` did not yet pass ``module_execution_path`` to
         ``build_receipt`` (Task 22 owned that production wiring), so it asserted refusal.  Task 22 has
         landed the wiring, so the placeholder expectation is the superseded under-specification and

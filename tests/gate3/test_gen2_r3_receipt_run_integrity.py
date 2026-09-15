@@ -611,7 +611,7 @@ class TestR3CShippedEntryPointIdentity(unittest.TestCase):
     ``runmanifest.COLLECTION_REL_PATH`` the authoritative runner uses, and the honest ``--passed``
     value is the inventory's own module count.
 
-    R-P25 re-shape (root-authorized): the honest-chain control below was a Task-20 PLACEHOLDER whose
+    R-P25 re-shape (root-authorized): the honest-chain control below was a Task-20 interim stand-in control whose
     assertion was "the CLI does not consume that artifact yet (Task 22 owns the wiring)".  Task 22
     wired ``module_execution_path`` into the production path and closed ``MAJOR-A1``, so that
     placeholder expectation is the superseded under-specification and the control is restored to its

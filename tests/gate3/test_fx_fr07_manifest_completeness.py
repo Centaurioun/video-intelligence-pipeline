@@ -435,7 +435,7 @@ class TestShippedEntryPointBindsManifest(unittest.TestCase):
         positively, and the pre-remediation half (claimability without module records) is restored
         now that Task 22 closes MAJOR-A1.
 
-        This control was a Task-20 PLACEHOLDER: completeness/success DERIVE from the persisted
+        This control was a Task-20 interim stand-in control: completeness/success DERIVE from the persisted
         per-module execution records and ``scripts/make-gate3-receipt.py`` did not yet pass
         ``module_execution_path`` (Task 22 owned that production wiring), so it asserted refusal on
         the module-evidence axis.  Task 22 has landed that wiring, so the placeholder expectation is
