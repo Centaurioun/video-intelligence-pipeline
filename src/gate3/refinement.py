@@ -43,6 +43,10 @@ TAIL_EXTENT_STATES=("DERIVED_NOT_OBSERVED",)
 # Inside the C2 entry: the byte source that entry's declaration must be re-measured against.
 BYTE_AUTHORITY_FIELD="byte_authority"
 
+def _exact_int(value):
+    """Type-aware integer identity (MAJOR-B/FR-10); ``bool`` is never an integer here."""
+    return isinstance(value,int) and not isinstance(value,bool)
+
 def _container_facts_binding(facts):
     return {"nb_frames":facts.get("nb_frames"),"duration_ts":facts.get("duration_ts"),
             "duration_consistency":facts.get("duration_consistency")}
@@ -68,11 +72,12 @@ def _resolve_byte_authority(*,table,source_content_digest,stream_index,container
             artifact=json.loads(pathlib.Path(measurement_artifact_path).read_text())
         except (OSError,ValueError) as exc:
             return None,{"blocked":"PERSISTED_MEASUREMENT_ARTIFACT_UNREADABLE","detail":str(exc)}
-        facts,reason=verified_measurement_artifact(artifact)
+        # FR-01: admissibility requires that the artifact resolves its declared bytes.
+        facts,reason=verified_measurement_artifact(artifact,require_resolved_bytes=True)
         if facts is None:return None,{"blocked":reason}
         mode="persisted_measurement_artifact"
     elif measurement_artifact is not None:
-        facts,reason=verified_measurement_artifact(measurement_artifact)
+        facts,reason=verified_measurement_artifact(measurement_artifact,require_resolved_bytes=True)
         if facts is None:return None,{"blocked":reason}
         mode="persisted_measurement_artifact"
     else:
@@ -81,8 +86,14 @@ def _resolve_byte_authority(*,table,source_content_digest,stream_index,container
         return None,{"blocked":"SOURCE_DIGEST_DOES_NOT_MATCH_NAMED_BYTES",
                      "declared":source_content_digest,"measured":facts["source_bytes_sha256"]}
     if facts["stream_index"]!=stream_index:
+        # Ordered before the type guard on purpose: a coercion that names a DIFFERENT stream is
+        # reported as the mismatch it is, so the permanent cross-stream guards in
+        # tests/gate3/test_gen2_r8_stream_index_type_authority.py keep their named reason.
         return None,{"blocked":"STREAM_INDEX_DOES_NOT_MATCH_NAMED_BYTES",
                      "declared":stream_index,"measured":facts["stream_index"]}
+    # MAJOR-B: a numerically-coincident bool/float is not an exact integer stream identity.
+    if not _exact_int(stream_index) or stream_index<0:
+        return None,{"blocked":"STREAM_INDEX_NOT_A_NON_NEGATIVE_INTEGER","declared":stream_index}
     if tuple(table.ticks)!=tuple(facts["pts_ticks"]):
         # A source_pts table may name a contiguous sub-sequence of the measured presentation
         # enumeration (still byte-derived); a source_frame ordinal basis must cover the whole
@@ -92,12 +103,15 @@ def _resolve_byte_authority(*,table,source_content_digest,stream_index,container
         if ordinal_space or not contiguous:
             return None,{"blocked":"ENUMERATION_DOES_NOT_MATCH_NAMED_BYTES",
                          "declared":tuple(table.ticks),"measured":tuple(facts["pts_ticks"])}
-    if getattr(table.time_base,"den",None)!=facts["media_timescale"]:
+    declared_den=getattr(table.time_base,"den",None)
+    if (not _exact_int(declared_den) or not _exact_int(facts["media_timescale"])
+            or declared_den!=facts["media_timescale"]):
         return None,{"blocked":"TIME_BASE_DOES_NOT_MATCH_NAMED_BYTES",
-                     "declared":getattr(table.time_base,"den",None),"measured":facts["media_timescale"]}
-    if int(facts.get("presentation_origin_ticks") or 0)!=0:
+                     "declared":declared_den,"measured":facts["media_timescale"]}
+    origin=facts.get("presentation_origin_ticks")
+    if origin is not None and (not _exact_int(origin) or origin!=0):
         return None,{"blocked":"EDIT_LIST_ORIGIN_NOT_APPLIED",
-                     "presentation_origin_ticks":facts.get("presentation_origin_ticks")}
+                     "presentation_origin_ticks":origin}
     return facts,mode
 
 def _tail_state(table,facts,*,compare_end):
@@ -144,23 +158,54 @@ def _binding_covers(record):
     if entry is None:return False
     if entry.get("derivation") not in BYTE_BINDING_DERIVATIONS:return False
     if entry.get("source_bytes_sha256")!=record.get("source_content_digest"):return False
+    # MAJOR-B: the selected stream identity is an exact integer on both sides (fx08 discipline:
+    # whatever the producer admits with binding authority must satisfy the frozen schema).
+    if not _exact_int(record.get("stream_index")) or not _exact_int(entry.get("measured_stream_index")):
+        return False
     if entry.get("measured_stream_index")!=record.get("stream_index"):return False
     enumerated=entry.get("pts_ticks")
     if not isinstance(enumerated,(list,tuple)) or not enumerated:return False
-    if any(not isinstance(t,int) or isinstance(t,bool) for t in enumerated):return False
+    if any(not _exact_int(t) for t in enumerated):return False
     if any(b<a for a,b in zip(enumerated,enumerated[1:])):return False
-    if entry.get("nb_frames")!=len(enumerated):return False
-    if record.get("time_domain")=="source_pts":
-        if record.get("start_ticks") not in enumerated:return False
-        if not record.get("end_is_stream_tail") and record.get("end_ticks") not in enumerated:return False
+    if not _exact_int(entry.get("nb_frames")) or entry.get("nb_frames")!=len(enumerated):return False
+    # FR-02/MAJOR-B: endpoints are exact integers in every domain; a bool/float is not a
+    # coordinate, even when it compares numerically equal to a retained tick or ordinal.
+    start=record.get("start_ticks");end=record.get("end_ticks")
+    if not _exact_int(start) or not _exact_int(end):return False
+    domain=record.get("time_domain")
+    if domain=="source_pts":
+        if start not in enumerated:return False
+        if not record.get("end_is_stream_tail") and end not in enumerated:return False
+    elif domain=="source_frame":
+        # BLOCKER-3 / T2: a source_frame endpoint is a 0-based RETAINED presentation ordinal, so
+        # the interval is bounded by the retained enumeration the named bytes measured -- not by
+        # the record's own claim.  `refine()` enforces this at production time; a record can be
+        # rewritten afterwards, so the authoritative predicate must re-derive it here.
+        retained=len(enumerated)
+        if not (0<=start<end<=retained):return False
+        if record.get("end_is_stream_tail") and end!=retained:return False
+    else:
+        return False
     return True
 
 def _dts_evidence_ok(record):
+    """STRUCTURAL T8 self-consistency: re-derive the requirement from the entry's declared facts.
+
+    The record's own ``dts_evidence_required`` flag is never the trigger (BLOCKER-2).  Absent or
+    ill-typed reorder facts cannot establish that no DTS evidence is required, so they fail
+    closed rather than defaulting to "not required".
+    """
     entry=_binding_entry(record)
     if entry is None:return False
-    if entry.get("dts_evidence_required") is True:
+    has_b_frames=entry.get("has_b_frames");pts_equals_dts=entry.get("pts_equals_dts")
+    if not _exact_int(has_b_frames) or not isinstance(pts_equals_dts,bool):
+        required=True
+    else:
+        required=dts_evidence_required(has_b_frames=has_b_frames,pts_equals_dts=pts_equals_dts)
+    if required:
         dts=entry.get("dts_ticks")
         if not isinstance(dts,(list,tuple)) or not dts:return False
+        if any(not _exact_int(t) for t in dts):return False
     return True
 
 def _tail_evidence_ok(record):
@@ -235,7 +280,9 @@ def _remeasured_facts(entry):
         artifact=json.loads(pathlib.Path(path).read_text())
     except (OSError,ValueError) as exc:
         return None,f"PERSISTED_MEASUREMENT_ARTIFACT_UNREADABLE:{exc}"
-    facts,reason=verified_measurement_artifact(artifact)
+    # FR-01: the persisted artifact must resolve its declared bytes; a digest naming no bytes is
+    # a caller-provided table and can never create binding authority.
+    facts,reason=verified_measurement_artifact(artifact,require_resolved_bytes=True)
     if facts is None:return None,reason
     return facts,None
 
@@ -248,16 +295,38 @@ def _byte_authority_covers(record,entry)->bool:
     if facts["source_bytes_sha256"]!=digest:return False
     if entry.get("source_bytes_sha256")!=digest:return False
     stream=record.get("stream_index")
+    if not _exact_int(stream) or not _exact_int(facts.get("stream_index")):return False
     if facts["stream_index"]!=stream:return False
+    if not _exact_int(entry.get("measured_stream_index")):return False
     if entry.get("measured_stream_index")!=stream:return False
     # The declared enumeration must BE the enumeration the named bytes retain (FR-01/FR-02).
     if tuple(entry.get("pts_ticks") or ())!=tuple(facts["pts_ticks"]):return False
     declared_timescale=entry.get("media_timescale")
-    if declared_timescale is not None and declared_timescale!=facts["media_timescale"]:return False
+    if declared_timescale is not None:
+        if not _exact_int(declared_timescale):return False
+        if declared_timescale!=facts["media_timescale"]:return False
     time_base=record.get("time_base")
-    if isinstance(time_base,Mapping) and time_base.get("den")!=facts["media_timescale"]:return False
-    if record.get("time_domain")=="source_frame" and entry.get("dts_evidence_required") is True:
-        if tuple(entry.get("dts_ticks") or ())!=tuple(facts.get("dts_ticks") or ()):return False
+    if isinstance(time_base,Mapping):
+        num=time_base.get("num");den=time_base.get("den")
+        if not _exact_int(num) or not _exact_int(den):return False
+        if den!=facts["media_timescale"]:return False
+    # BLOCKER-2 / frozen T8: re-derive the DTS requirement from the MEASURED bytes, never from
+    # the record's or the entry's own `dts_evidence_required` declaration.  A record may not mask
+    # a requirement the bytes establish, and decode timestamps are exact integers.
+    has_b_frames=facts.get("has_b_frames");pts_equals_dts=facts.get("pts_equals_dts")
+    if not _exact_int(has_b_frames) or not isinstance(pts_equals_dts,bool):return False
+    measured_required=dts_evidence_required(has_b_frames=has_b_frames,pts_equals_dts=pts_equals_dts)
+    declared_dts=entry.get("dts_ticks")
+    if declared_dts is not None and (not isinstance(declared_dts,(list,tuple))
+                                     or any(not _exact_int(t) for t in declared_dts)):
+        return False
+    if measured_required:
+        if entry.get("dts_evidence_required") is False:return False
+        if entry.get("has_b_frames")!=has_b_frames:return False
+        if entry.get("pts_equals_dts")!=pts_equals_dts:return False
+        if record.get("time_domain")=="source_frame":
+            if not declared_dts:return False
+            if tuple(declared_dts)!=tuple(facts.get("dts_ticks") or ()):return False
     if record.get("end_is_stream_tail"):
         # `temporal.tail_end` derives the tail end from the measured duration; a tail record may
         # only bind when the named bytes still recompute that end.
@@ -278,6 +347,28 @@ def is_binding_eligible(record:dict)->bool:
     if entry is None:return False
     return _byte_authority_covers(record,entry)
 
+def _non_binding_record(*,blocked,attempt_id,source_revision_id,source_content_digest,
+                        stream_index,time_domain,precision,start,end,extras=None,
+                        end_is_stream_tail=False):
+    """FR-15 a3 refusal shape: a NAMED, NON-BINDING record rather than a bare blocked dict.
+
+    A downstream verifier must still be able to identify the subject and reach DISAGREE instead
+    of raising.  The identity is content-addressed on the declared source digest exactly like the
+    binding path, and ``produced_by_gate3_refinement_attempt`` stays false so no predicate can
+    mistake a refusal for authority.
+    """
+    preimage=(f"{attempt_id}:{source_revision_id}:{stream_index}:{start}:{end}:{time_domain}"
+              f":{source_content_digest}")
+    record={**(extras or {}),"blocked":blocked,
+            "refinement_id":f"ref_{hashlib.sha256(preimage.encode()).hexdigest()[:16]}",
+            "attempt_id":attempt_id,"source_revision_id":source_revision_id,
+            "source_content_digest":source_content_digest,"stream_index":stream_index,
+            "time_domain":time_domain,"precision":precision,"start_ticks":start,"end_ticks":end,
+            "endpoint_semantics":"half_open","end_is_stream_tail":end_is_stream_tail,
+            "evidence_class":"MEASURED","produced_by_gate3_refinement_attempt":False,
+            "binding_eligible":False}
+    return record
+
 def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identity:dict,time_domain:str,precision:str,
            retain_enumeration:bool=True,source_revision_id:str,source_content_digest:str,stream_index:int,
            declared_rate=None,container_path:str|None=None,measurement_artifact:dict|None=None,
@@ -288,6 +379,17 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
     if not isinstance(tool_identity,Mapping) or not tool_identity:return {"blocked":"TOOL_IDENTITY_REQUIRED"}
     if precision not in PRECISION_TOKENS:return {"blocked":"UNRECOGNISED_PRECISION"}
     if precision!=A3_PRECISION_FOR_DOMAIN[time_domain]:return {"blocked":"PRECISION_NOT_ADMITTED_FOR_DOMAIN"}
+    # MAJOR-B: a requested endpoint is an exact integer in both domains.  Checked before any
+    # comparison/slice so a float ordinal fails closed deterministically instead of raising
+    # `TypeError: slice indices must be integers`, and so two numeric spellings of one source
+    # interval cannot mint two binding identities.
+    if not _exact_int(start) or not _exact_int(end):
+        return _non_binding_record(blocked="REQUESTED_ENDPOINTS_NOT_EXACT_INTEGERS",
+                                   attempt_id=attempt_id,source_revision_id=source_revision_id,
+                                   source_content_digest=source_content_digest,
+                                   stream_index=stream_index,time_domain=time_domain,
+                                   precision=precision,start=start,end=end,
+                                   extras={"declared_start_ticks":start,"declared_end_ticks":end})
     if end<=start:return {"blocked":"DEGENERATE_INTERVAL"}
     basis=None;ordinal_space=time_domain=="source_frame"
     if ordinal_space:
@@ -314,13 +416,12 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
         # NON-BINDING record rather than a bare blocked dict, so a downstream verifier can still identify
         # the subject and reach DISAGREE instead of raising (FR-15 a3). `blocked` is preserved for every
         # existing assertion that reads it.
-        _rid=hashlib.sha256(f"{attempt_id}:{source_revision_id}:{stream_index}:{start}:{end}:{time_domain}".encode()).hexdigest()
-        return {**mode,"refinement_id":f"ref_{_rid[:16]}","attempt_id":attempt_id,
-                "source_revision_id":source_revision_id,"source_content_digest":source_content_digest,
-                "stream_index":stream_index,"time_domain":time_domain,"precision":precision,
-                "start_ticks":start,"end_ticks":end,"endpoint_semantics":"half_open",
-                "end_is_stream_tail":end_tail,"evidence_class":"MEASURED",
-                "produced_by_gate3_refinement_attempt":False,"binding_eligible":False}
+        return _non_binding_record(blocked=mode["blocked"],extras=mode,attempt_id=attempt_id,
+                                   source_revision_id=source_revision_id,
+                                   source_content_digest=source_content_digest,
+                                   stream_index=stream_index,time_domain=time_domain,
+                                   precision=precision,start=start,end=end,
+                                   end_is_stream_tail=end_tail)
     tail_detail=None
     if end_tail:
         ok,tail_detail=_tail_state(table,facts,compare_end=end if not ordinal_space else None)
@@ -331,7 +432,10 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
     elif detect_discontinuity(table,start,end):
         return {"blocked":"DISCONTINUITY_SPANNED"}
     vfr,p,vfr_basis,deviation=classify_vfr(table,declared_rate)
-    digest=hashlib.sha256(f"{attempt_id}:{source_revision_id}:{stream_index}:{start}:{end}:{time_domain}".encode()).hexdigest()
+    # BLOCKER-4: the refinement identity is content-addressed on the RESOLVED source digest, so
+    # records derived over different byte sources with otherwise identical interval spelling can
+    # never collide on the FR-11 cross-link identity.
+    digest=hashlib.sha256(f"{attempt_id}:{source_revision_id}:{stream_index}:{start}:{end}:{time_domain}:{facts['source_bytes_sha256']}".encode()).hexdigest()
     dts_ticks=list(facts.get("dts_ticks") or ())
     composition_offsets=list(facts.get("composition_offsets") or ())
     pts_equals_dts=bool(facts.get("pts_equals_dts",True))
