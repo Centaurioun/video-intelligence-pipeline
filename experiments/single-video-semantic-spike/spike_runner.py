@@ -4,7 +4,7 @@
 Not production Gate-0 implementation. No network, no downloads.
 """
 from __future__ import annotations
-import argparse, hashlib, json, subprocess, sys
+import argparse, hashlib, json, re, subprocess, sys, time
 import torch
 from PIL import Image
 from pathlib import Path
@@ -110,6 +110,40 @@ def extract_frames_batch(video: Path, ordinals: list[int], out_dir: Path) -> dic
     return mapping
 
 
+SHOWINFO_PTS_TIME = re.compile(r"pts_time:([0-9]+(?:\.[0-9]+)?)")
+
+
+def sample_one_pass(video: Path, every_s: float, out_dir: Path) -> list[dict]:
+    """ONE sequential decode: select ~one real frame per slot and capture its MEASURED PTS.
+
+    Replaces full per-frame ffprobe enumeration.  Selection uses the filter's
+    source-native presentation time ``t`` (never N/nominal_fps), and the actual
+    decoded frame's PTS is read back from the filter chain via showinfo, so the
+    emitted pixels and the emitted PTS come from the SAME decoded frame.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for stale in out_dir.glob("s_*.png"):
+        stale.unlink()
+    expr = ("select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,%s)',showinfo" % every_s)
+    proc = subprocess.run(
+        ["ffmpeg", "-v", "info", "-i", str(video), "-vf", expr,
+         "-fps_mode", "passthrough", "-y", str(out_dir / "s_%06d.png")],
+        capture_output=True, text=True, check=True)
+    times = [float(m) for m in SHOWINFO_PTS_TIME.findall(proc.stderr)]
+    files = sorted(out_dir.glob("s_*.png"))
+    if len(times) != len(files) or not files:
+        raise RuntimeError(f"SAMPLE_PTS_MISMATCH:{len(files)}!={len(times)}")
+    st = probe_stream(video)
+    num, den = st["timebase_num"], st["timebase_den"]
+    rows = []
+    for i, (pts_time, path) in enumerate(zip(times, files)):
+        pts = int(round(pts_time * den))
+        rows.append({"index": i, "pts": pts, "pts_time": pts_time,
+                     "timebase": f"{num}/{den}", "timestamp": readable(pts, num, den),
+                     "file": path.name})
+    return rows
+
+
 def to_vector(result) -> list[float]:
     for attr in ("vector", "embedding", "values", "data"):
         v = getattr(result, attr, None)
@@ -142,28 +176,37 @@ def main(argv=None) -> int:
     ap.add_argument("--batch-size", type=int, default=8)
     a = ap.parse_args(argv)
 
+    t_start = time.perf_counter()
+    timing = {}
     video, out = Path(a.video).resolve(), Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     thumbs = out / "thumbnails"
     thumbs.mkdir(exist_ok=True)
 
     src_sha = sha256_file(video)
+
+    t0 = time.perf_counter()
     stream = probe_stream(video)
+    timing["metadata_probe_seconds"] = round(time.perf_counter() - t0, 3)
     num, den = stream["timebase_num"], stream["timebase_den"]
-    frames = enumerate_frames(video)
-    selected = select_coarse(frames, num, den, a.every_seconds)
+
+    t0 = time.perf_counter()
+    rows = sample_one_pass(video, a.every_seconds, thumbs)
+    timing["sample_extraction_seconds"] = round(time.perf_counter() - t0, 3)
+    pngs = [thumbs / r["file"] for r in rows]
 
     if a.device == "mps" and not (torch.backends.mps.is_built()
-                                   and torch.backends.mps.is_available()):
+                                  and torch.backends.mps.is_available()):
         raise SystemExit("MPS_REQUESTED_BUT_UNAVAILABLE")
+    t0 = time.perf_counter()
     adapter = LocalSiglipEmbeddingAdapter.load_cpu(
         Path(a.model_root), expected_weights_sha256=a.weights_sha256)
+    timing["model_cold_load_seconds"] = round(time.perf_counter() - t0, 3)
     dev = torch.device(a.device)
     adapter.model.to(dev).eval()
 
+    t0 = time.perf_counter()
     image_vectors = []
-    batch = extract_frames_batch(video, [r["frame_ordinal"] for r in selected], thumbs)
-    pngs = [batch[r["frame_ordinal"]] for r in selected]
     with torch.inference_mode():
         for i in range(0, len(pngs), a.batch_size):
             chunk = pngs[i:i + a.batch_size]
@@ -173,18 +216,12 @@ def main(argv=None) -> int:
             feats = adapter.model.get_image_features(**inp).pooler_output.detach().to("cpu")
             if a.device == "mps":
                 torch.mps.synchronize()
-            for row, png, f in zip(selected[i:i + a.batch_size], chunk, feats):
+            for row, png, f in zip(rows[i:i + a.batch_size], chunk, feats):
                 image_vectors.append({"row": row, "png": png.name,
                                       "vector": [float(x) for x in f]})
+    timing["image_embed_seconds"] = round(time.perf_counter() - t0, 3)
 
-    results = {"source_video": str(video), "source_sha256": src_sha,
-               "stream": stream, "enumerated_frame_count": len(frames),
-               "sampled_frame_count": len(selected), "every_seconds": a.every_seconds,
-               "queries": []}
-    report = [f"# Single-video semantic spike", "",
-              f"- source: `{video}`", f"- sha256: `{src_sha}`",
-              f"- timebase: `{num}/{den}`", f"- enumerated frames: {len(frames)}",
-              f"- sampled frames: {len(selected)}", ""]
+    t0 = time.perf_counter()
     text_vecs = {}
     with torch.inference_mode():
         ti = adapter.processor(text=list(a.query), padding="max_length", return_tensors="pt")
@@ -194,11 +231,22 @@ def main(argv=None) -> int:
             torch.mps.synchronize()
         for q, f in zip(a.query, tf):
             text_vecs[q] = [float(x) for x in f]
+    timing["text_embed_seconds"] = round(time.perf_counter() - t0, 3)
+
+    t0 = time.perf_counter()
+    results = {"source_video": str(video), "source_sha256": src_sha, "stream": stream,
+               "device": a.device, "batch_size": a.batch_size,
+               "sampled_frame_count": len(rows), "every_seconds": a.every_seconds,
+               "sampled_pts": [r["pts"] for r in rows], "queries": []}
+    report = [f"# Single-video semantic spike (one-pass sampler)", "",
+              f"- source: `{video}`", f"- sha256: `{src_sha}`",
+              f"- timebase: `{num}/{den}`", f"- sampled frames: {len(rows)}", ""]
     for q in a.query:
         qv = text_vecs[q]
         ranked = sorted(
-            ({"rank": 0, "score": cosine(qv, e["vector"]), "frame_ordinal": e["row"]["frame_ordinal"],
-              "pts": e["row"]["pts"], "timebase": e["row"]["timebase"],
+            ({"rank": 0, "score": cosine(qv, e["vector"]),
+              "frame_ordinal": e["row"]["index"], "pts": e["row"]["pts"],
+              "pts_time": e["row"]["pts_time"], "timebase": e["row"]["timebase"],
               "timestamp": e["row"]["timestamp"], "thumbnail": e["png"]}
              for e in image_vectors), key=lambda r: -r["score"])[:a.top_k]
         for i, r in enumerate(ranked, 1):
@@ -210,11 +258,14 @@ def main(argv=None) -> int:
             report.append(f"| {r['rank']} | {r['score']:.4f} | {r['timestamp']} | "
                           f"{r['pts']} | {r['timebase']} | `{r['thumbnail']}` |")
         report.append("")
+    timing["rank_report_seconds"] = round(time.perf_counter() - t0, 3)
+    timing["total_wall_seconds"] = round(time.perf_counter() - t_start, 3)
 
+    results["timing"] = timing
     (out / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     (out / "report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
-    print(json.dumps({"ok": True, "sampled": len(selected), "enumerated": len(frames),
-                      "queries": len(a.query), "out": str(out)}, indent=2))
+    print(json.dumps({"ok": True, "sampled": len(rows), "queries": len(a.query),
+                      "device": a.device, "out": str(out), "timing": timing}, indent=2))
     return 0
 
 
