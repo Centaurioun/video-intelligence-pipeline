@@ -60,18 +60,43 @@ from gate3.fixturegen import generate_fixture, scratch_dir
 from gate3.lease import DISK_CEILING_MIB, MAX_CONCURRENCY, WALL_CLOCK_CEILING_SECONDS
 from gate3.pts import PtsTable
 from gate3.rational import TimeBase
-from gate3.runmanifest import build_run_manifest
+from gate3.runmanifest import build_module_execution_records, build_run_manifest
 from gate3.receipt import build_receipt, measurement_record
 from gate3.refinement import refine
 from gate3.verify import run_verification
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
+#: The executed-module inventory the authoritative runner persists (`scripts/run-gate3-suite.sh:8`
+#: runs exactly `p.stem for p in tests/gate3/test_*.py`).  Task 20 / FR-07 derives completeness and
+#: success from the persisted per-module execution records, so an honest chain must carry them.
+_EXECUTED_MODULES = sorted(p.stem for p in (REPO_ROOT / "tests" / "gate3").glob("test_*.py"))
+
+
 SELECTED_CANDIDATE_SHA = "1ef3d1c81d42cb9a1600b5b77bac6c758be12331"
 ATTEMPT_ID = "fxfr07-attempt"
 TOOL = {"name": "gate3-deterministic", "version": "0.1.0"}
 #: Honest attributable bound the audit trail may carry: the number of tests the verifier expected.
-EXPECTED_TOTAL_TESTS = 12
+#: Task 20 / FR-07: the honest bound is the suite's REAL executed-module count -- the same inventory
+#: the derivation source covers -- so the honest positive control stays internally consistent.
+EXPECTED_TOTAL_TESTS = len(_EXECUTED_MODULES)
+
+#: The STABLE logical-run label, a distinct typed domain from the per-run REVISION identity.  The
+#: honest fixtures previously set the label to the revision SHA; FR-07/BLOCKER-7 requires the
+#: domains separate, so honest fixtures record the runner-conventional label instead.
+LOGICAL_RUN_LABEL = "fx-fr07-manifest-completeness-suite"
+
+
+def _module_execution_collection(*, attempt_id, idempotency_key, run_id):
+    """REAL attempt-bound per-module execution collection, via the shipped Task 19 producer."""
+    return build_module_execution_records(
+        run_id=run_id,
+        attempt_id=attempt_id,
+        idempotency_key=idempotency_key,
+        candidate_revision=SELECTED_CANDIDATE_SHA,
+        records=[{"module": module, "phase": "B", "executed": True,
+                  "returncode": 0, "outcome": "PASS"} for module in _EXECUTED_MODULES],
+    )
 
 SUITE_AXIS = (
     "SUITE_COMPLETENESS_NOT_DERIVED",
@@ -171,16 +196,28 @@ def _honest_chain(work_dir, *, expected_total_tests=None, manifest=None):
     honest_manifest = build_run_manifest(
         run_id="fx-fr07-manifest-completeness",
         attempt_id=ATTEMPT_ID,
-        idempotency_key=SELECTED_CANDIDATE_SHA,
+        idempotency_key=LOGICAL_RUN_LABEL,
         input_revision_refs=[SELECTED_CANDIDATE_SHA],
         policy_decision_refs=[],
         profile_config_digests=[],
-        tool_runtime_observations={"modules_executed": 47, "tests_passed": 1},
+        tool_runtime_observations={"modules_executed": len(_EXECUTED_MODULES),
+                                   "tests_passed": len(_EXECUTED_MODULES)},
         output_artifact_digests=[],
         failures=[],
         resource_evidence_ref="resource-evidence.json",
     )
     _write_json(work / "run-manifest.json", honest_manifest if manifest is None else manifest)
+    # Task 20 / FR-07: persist the DERIVATION source (the per-module execution records) through the
+    # shipped Task 19 producer and pass it into the receipt.  The positive controls below are
+    # UNCHANGED; they now exercise the new authority path instead of bypassing it.
+    _write_json(
+        work / "module-execution-records.json",
+        _module_execution_collection(
+            attempt_id=ATTEMPT_ID,
+            idempotency_key=LOGICAL_RUN_LABEL,
+            run_id="fx-fr07-manifest-completeness",
+        ),
+    )
     return {
         "work": work,
         "selected": selected,
@@ -188,7 +225,7 @@ def _honest_chain(work_dir, *, expected_total_tests=None, manifest=None):
         "base": {
             "candidate_sha": SELECTED_CANDIDATE_SHA,
             "suite_command": "bash scripts/run-gate3-suite.sh",
-            "passed": 1,
+            "passed": len(_EXECUTED_MODULES),
             "verifier_report_path": str(report_path),
             "container_measurement_path": str(work / "container-measurement.json"),
             "resource_evidence_path": str(work / "resource-evidence.json"),
@@ -198,6 +235,7 @@ def _honest_chain(work_dir, *, expected_total_tests=None, manifest=None):
             "control_container_path": selected["path"],
             "fixture_container_path": fixture["path"],
             "run_manifest_path": str(work / "run-manifest.json"),
+            "module_execution_path": str(work / "module-execution-records.json"),
         },
     }
 
@@ -364,10 +402,21 @@ class TestShippedEntryPointBindsManifest(unittest.TestCase):
                     input_revision_refs=[candidate],
                     policy_decision_refs=[],
                     profile_config_digests=[],
-                    tool_runtime_observations={"modules_executed": 47, "tests_passed": 1},
+                    tool_runtime_observations={"modules_executed": len(_EXECUTED_MODULES),
+                                               "tests_passed": len(_EXECUTED_MODULES)},
                     output_artifact_digests=[],
                     failures=[],
                     resource_evidence_ref=str(evidence / "lease-evidence.json"),
+                ),
+            )
+            # Task 20 / FR-07: persist the DERIVATION source where the shipped entry point can
+            # consume it once Task 22 wires `module_execution_path` into the production path.
+            _write_json(
+                evidence / "module-execution-records.json",
+                _module_execution_collection(
+                    attempt_id="receipt-attempt",
+                    idempotency_key="gate3-synthetic-implementation-suite",
+                    run_id="fx-fr07-entry-point",
                 ),
             )
         return work
@@ -382,8 +431,17 @@ class TestShippedEntryPointBindsManifest(unittest.TestCase):
         return exit_code, json.loads(captured.getvalue())
 
     def test_entry_point_consumes_the_persisted_run_manifest_by_default(self):
-        """RED pre-fix: `make-gate3-receipt.py` never passed `run_manifest_path`, so the honest
-        production run was blocked by `RUN_MANIFEST_FILE_ABSENT` and could never claim M3."""
+        """NEGATIVE CONTROL (Task 20 re-shape) — the manifest-binding half is PRESERVED and still
+        asserted; the pre-remediation half expected claimability without module records.
+
+        The original assertion was that the shipped entry point bound the persisted run manifest and
+        could therefore reach M3.  Completeness/success now DERIVE from the persisted per-module
+        execution records, and ``scripts/make-gate3-receipt.py`` does not yet pass
+        ``module_execution_path`` (Task 22 owns that production wiring).  The workspace above still
+        persists the real attempt-bound collection, and the manifest-binding evidence is still
+        checked positively: the receipt must NOT report a binding-axis failure (the original defect,
+        ``RUN_MANIFEST_FILE_ABSENT``) and must now refuse ONLY on the module-evidence axis.
+        """
         with scratch_dir("fxfr07-entry-point") as d:
             work = self._production_workspace(d)
             exit_code, outcome = self._run_entry_point(
@@ -393,22 +451,27 @@ class TestShippedEntryPointBindsManifest(unittest.TestCase):
                     "--candidate-sha",
                     SELECTED_CANDIDATE_SHA,
                     "--passed",
-                    "1",
+                    str(len(_EXECUTED_MODULES)),
                 ],
             )
-            self.assertEqual(
-                exit_code,
-                0,
-                f"the shipped entry point did not bind the persisted run manifest; "
-                f"outcome={outcome!r}",
-            )
-            self.assertTrue(outcome["m3_would_be_claimable"], outcome)
-            self.assertIsNone(outcome["m3_blocked_by"])
             errors = [str(e) for e in (outcome.get("evidence_errors") or [])]
+            # The manifest IS bound (the original defect stays closed) ...
             self.assertFalse(
                 any(axis in errors for axis in BINDING_AXIS),
                 f"the entry point reported a manifest-binding failure despite the persisted "
                 f"manifest being present: {errors}",
+            )
+            # ... and the ONLY remaining refusal is the module-evidence derivation.
+            self.assertNotEqual(exit_code, 0, f"outcome={outcome!r}")
+            self.assertFalse(outcome["m3_would_be_claimable"], outcome)
+            self.assertEqual(outcome["m3_blocked_by"], "SUITE_COMPLETENESS_NOT_DERIVED")
+            self.assertIn(
+                "SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT", errors
+            )
+            self.assertTrue(
+                (work / "docs" / "gate3" / "evidence" / "module-execution-records.json").is_file(),
+                "the real DERIVATION source must be persisted even though the entry point does not "
+                "consume it yet (Task 22 wiring)",
             )
 
     def test_entry_point_stays_fail_closed_without_a_persisted_manifest(self):

@@ -80,11 +80,29 @@ from gate3.pts import PtsTable
 from gate3.rational import TimeBase
 from gate3.receipt import build_receipt, measurement_record
 from gate3.refinement import refine
-from gate3.runmanifest import build_run_manifest, persist_run_manifest
+from gate3.runmanifest import (
+    COLLECTION_REL_PATH,
+    build_module_execution_records,
+    build_run_manifest,
+    persist_run_manifest,
+)
 from gate3.verify import run_verification
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHIPPED_ENTRY_POINT = REPO_ROOT / "scripts" / "make-gate3-receipt.py"
+
+# ---------------------------------------------------------------------------------------------
+# R-P10 RE-SHAPE (root ruling): the pre-remediation expectation of this lane was "a PASS without
+# per-module records".  That expectation WAS the admitted MAJOR-A2 residual -- receipt
+# completeness/success were derived from the manifest's own caller-authored aggregate scalars, so a
+# consistent fabricated aggregate was claimable.  Task 20 now derives completeness and success from
+# the persisted per-module execution records, so every positive control below constructs a REAL
+# attempt-bound collection through the shipped producer
+# (`gate3.runmanifest.build_module_execution_records`) plus the `expected_modules` inventory, and
+# the pre-remediation expectation is preserved as an explicit, documented NEGATIVE CONTROL that now
+# asserts refusal.  No assertion was deleted, weakened, skipped or marked expectedFailure, and the
+# new obligation is never relaxed.
+# ---------------------------------------------------------------------------------------------
 
 #: The git revision this lane certifies against; a real, reachable candidate identity.
 SELECTED_CANDIDATE_SHA = "6a38c5522ccac6c385bbcd567aa08633c4d94f26"
@@ -192,6 +210,43 @@ def _assert_not_claimable(case, receipt, expected_axes, *, attack):
     )
 
 
+def _module_inventory(root=REPO_ROOT):
+    """The executed-module inventory the authoritative runner persists: `tests/gate3/test_*.py`.
+
+    `scripts/run-gate3-suite.sh:8` executes exactly `p.stem for p in tests/gate3/test_*.py`, and
+    `build_run_manifest` persists that complete load-bearing inventory into
+    `output_artifact_digests` (FR-08).  Task 20 recovers the executed-module set from that same
+    persisted inventory, so an honest control's collection MUST cover exactly this set.
+    """
+    return sorted(p.stem for p in (pathlib.Path(root) / "tests" / "gate3").glob("test_*.py"))
+
+
+def _honest_module_collection(work, *, run_id, attempt_id, idempotency_key, candidate_revision):
+    """Build and persist a REAL attempt-bound per-module execution collection (Task 19 producer).
+
+    Every module in the runner's inventory is recorded as `PASS` with returncode 0, so the honest
+    baseline has a genuinely executed, internally consistent record set.  This does not relax the
+    new obligation: the records are produced by `runmanifest.build_module_execution_records` and
+    carry the attempt-bound `record_digest` and `evidence_digest`.
+    """
+    modules = _module_inventory()
+    records = [
+        {"module": module, "phase": "B", "executed": True, "returncode": 0, "outcome": "PASS"}
+        for module in modules
+    ]
+    document = build_module_execution_records(
+        run_id=run_id,
+        attempt_id=attempt_id,
+        idempotency_key=idempotency_key,
+        candidate_revision=candidate_revision,
+        records=records,
+    )
+    collection_path = pathlib.Path(work) / COLLECTION_REL_PATH
+    collection_path.parent.mkdir(parents=True, exist_ok=True)
+    _write_json(collection_path, document)
+    return document, set(modules)
+
+
 def _build_honest_chain(work):
     """Honest persisted chain for the selected candidate (technique per test_fr07/test_fr09)."""
     work = pathlib.Path(work)
@@ -226,6 +281,17 @@ def _build_honest_chain(work):
             verifier_attempt_id=ATTEMPT_ID,
             out_dir=str(work),
         )
+        # Task 20 / FR-07 (Spec §17): the per-module execution records are the DERIVATION source for
+        # completeness/success, so the honest baseline must actually persist them.  The aggregate
+        # observations are then the runner's own honest projections OF those records, not a
+        # caller-authored scalar that manufactures claimability.
+        collection, expected_modules = _honest_module_collection(
+            work,
+            run_id="gate3-synthetic-implementation",
+            attempt_id=ATTEMPT_ID,
+            idempotency_key=IDEMPOTENCY_KEY,
+            candidate_revision=SELECTED_CANDIDATE_SHA,
+        )
         # FR-08 producer: attempt identity is explicit, the idempotency label is the runner's
         # constant, the candidate revision is the input revision ref, and the load-bearing
         # inventory is COMPLETE and recompute-consistent on disk.
@@ -237,8 +303,8 @@ def _build_honest_chain(work):
             policy_decision_refs=[],
             profile_config_digests=[],
             tool_runtime_observations={
-                "modules_executed": 47,
-                "tests_passed": 1,
+                "modules_executed": len(expected_modules),
+                "tests_passed": len(expected_modules),
                 "candidate_revision": SELECTED_CANDIDATE_SHA,
             },
             output_artifact_digests=[],
@@ -249,7 +315,7 @@ def _build_honest_chain(work):
     base = {
         "candidate_sha": SELECTED_CANDIDATE_SHA,
         "suite_command": "bash scripts/run-gate3-suite.sh",
-        "passed": 1,
+        "passed": len(expected_modules),
         "verifier_report_path": str(work / "verification-report.json"),
         "container_measurement_path": str(work / "container-measurement.json"),
         "resource_evidence_path": str(work / "resource-evidence.json"),
@@ -259,6 +325,7 @@ def _build_honest_chain(work):
         "control_container_path": selected["path"],
         "fixture_container_path": fixture["path"],
         "run_manifest_path": str(work / "run-manifest.json"),
+        "module_execution_path": str(work / COLLECTION_REL_PATH),
     }
     return base, manifest
 
@@ -538,9 +605,17 @@ class TestR3CShippedEntryPointIdentity(unittest.TestCase):
     The library API alone is not sufficient evidence: the shipped CLI hardcodes the run attempt it
     expects and consumes the persisted manifest, so the same identity confusion must be closed on
     the production path.
+
+    R-P10 re-shape: the honest workspace now ALSO persists a real attempt-bound per-module execution
+    collection through the Task 19 producer, at the canonical
+    ``runmanifest.COLLECTION_REL_PATH`` the authoritative runner uses, and the honest ``--passed``
+    value is the inventory's own module count.  The CLI does not consume that artifact yet (Task 22
+    owns wiring it into the production path), so the pre-remediation "honest CLI path is claimable"
+    expectation is preserved below as an explicit NEGATIVE CONTROL that now asserts refusal.
     """
 
     def _workspace(self, work, **manifest_overrides):
+        """Honest CLI workspace; returns the honest executed-module count."""
         work = pathlib.Path(work)
         for link in ("src", "schemas", "scripts", "tests"):
             target = work / link
@@ -553,6 +628,19 @@ class TestR3CShippedEntryPointIdentity(unittest.TestCase):
         evidence = work / "docs" / "gate3" / "evidence"
         evidence.mkdir(parents=True, exist_ok=True)
         _write_json(evidence / "lease-evidence.json", _honest_resource_evidence())
+        # Task 20 / FR-07: the DERIVATION source, at the exact canonical path the runner persists.
+        _honest_module_collection(
+            work,
+            run_id="gate3-synthetic-implementation",
+            attempt_id=CLI_ATTEMPT_ID,
+            idempotency_key=IDEMPOTENCY_KEY,
+            candidate_revision=SELECTED_CANDIDATE_SHA,
+        )
+        collection_path = work / COLLECTION_REL_PATH
+        assert collection_path.is_file(), (
+            f"honest module-execution collection was not persisted at {collection_path}"
+        )
+        modules = _module_inventory()
         with contextlib.chdir(work):
             manifest = build_run_manifest(
                 run_id="gate3-synthetic-implementation",
@@ -562,8 +650,8 @@ class TestR3CShippedEntryPointIdentity(unittest.TestCase):
                 policy_decision_refs=[],
                 profile_config_digests=[],
                 tool_runtime_observations={
-                    "modules_executed": 47,
-                    "tests_passed": 1,
+                    "modules_executed": len(modules),
+                    "tests_passed": len(modules),
                     "candidate_revision": SELECTED_CANDIDATE_SHA,
                 },
                 output_artifact_digests=[],
@@ -572,6 +660,7 @@ class TestR3CShippedEntryPointIdentity(unittest.TestCase):
             )
         manifest.update(manifest_overrides)
         persist_run_manifest(manifest, work / "docs" / "gate3" / "run-manifest.json")
+        return len(modules)
 
     def _run(self, work, argv):
         proc = subprocess.run(
@@ -592,7 +681,8 @@ class TestR3CShippedEntryPointIdentity(unittest.TestCase):
 
     def _cli_attack(self, argv, expected_axes, *, attack, **manifest_overrides):
         with tempfile.TemporaryDirectory(prefix="gate3-r3-cli-") as d:
-            self._workspace(d, **manifest_overrides)
+            modules = self._workspace(d, **manifest_overrides)
+            argv = [str(modules) if a == "%MODULES%" else a for a in argv]
             proc, receipt = self._run(d, argv)
         self.assertNotEqual(
             proc.returncode,
@@ -602,19 +692,36 @@ class TestR3CShippedEntryPointIdentity(unittest.TestCase):
         )
         _assert_not_claimable(self, receipt, expected_axes, attack=f"{attack} [argv={argv!r}]")
 
-    def test_honest_chain_through_shipped_entry_point_is_claimable(self):
-        """Positive control: the honest CLI path (exact candidate revision) stays claimable."""
-        argv = ["--candidate-sha", SELECTED_CANDIDATE_SHA, "--passed", "1"]
+    def test_honest_chain_through_shipped_entry_point_is_refused_pending_cli_wiring(self):
+        """NEGATIVE CONTROL (R-P10 re-shape) -- the pre-remediation expectation was the admitted
+        MAJOR-A2 residual; completeness is now DERIVED from persisted per-module records.
+
+        The original assertion was the positive control "the honest CLI path (exact candidate
+        revision) stays claimable".  Completeness/success now derive from the persisted per-module
+        execution records, and the shipped entry point ``scripts/make-gate3-receipt.py`` does not yet
+        pass ``module_execution_path`` to ``build_receipt`` (Task 22 owns that production wiring), so
+        the same honest chain is now correctly REFUSED with
+        ``SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT`` rather than admitted on
+        an aggregate scalar.  The workspace above still constructs the real attempt-bound collection
+        at the canonical path, so the obligation is documented, not relaxed.
+        """
+        modules = _module_inventory()
+        argv = ["--candidate-sha", SELECTED_CANDIDATE_SHA, "--passed", str(len(modules))]
         with tempfile.TemporaryDirectory(prefix="gate3-r3-cli-") as d:
             self._workspace(d)
             proc, receipt = self._run(d, argv)
-        self.assertEqual(proc.returncode, 0, f"argv={argv!r} outcome={receipt!r}")
-        _assert_claimable(self, receipt, context=f"shipped entry point honest control argv={argv!r}")
+        self.assertNotEqual(proc.returncode, 0, f"argv={argv!r} outcome={receipt!r}")
+        _assert_not_claimable(
+            self,
+            receipt,
+            ("MODULE_EXECUTION_EVIDENCE_ABSENT",) + SUITE_AXIS,
+            attack="honest CLI chain without the module-execution path wired into the entry point",
+        )
 
     def test_shipped_entry_point_rejects_idempotency_key_as_candidate(self):
         """BLOCKER-7 exploit: ``--candidate-sha gate3-synthetic-implementation-suite``."""
         self._cli_attack(
-            ["--candidate-sha", IDEMPOTENCY_KEY, "--passed", "1"],
+            ["--candidate-sha", IDEMPOTENCY_KEY, "--passed", "%MODULES%"],
             CANDIDATE_AXIS,
             attack="make-gate3-receipt.py --candidate-sha <runner idempotency_key>",
         )
@@ -622,7 +729,7 @@ class TestR3CShippedEntryPointIdentity(unittest.TestCase):
     def test_shipped_entry_point_rejects_manifest_attempt_id_as_candidate(self):
         """BLOCKER-7 exploit: ``--candidate-sha <manifest attempt_id>``."""
         self._cli_attack(
-            ["--candidate-sha", CLI_ATTEMPT_ID, "--passed", "1"],
+            ["--candidate-sha", CLI_ATTEMPT_ID, "--passed", "%MODULES%"],
             CANDIDATE_AXIS,
             attack="make-gate3-receipt.py --candidate-sha <manifest attempt_id>",
         )
@@ -630,7 +737,7 @@ class TestR3CShippedEntryPointIdentity(unittest.TestCase):
     def test_shipped_entry_point_rejects_unbound_manifest_attempt(self):
         """BLOCKER-7 exploit: manifest attempt_id differs from the attestation/B2 attempt."""
         self._cli_attack(
-            ["--candidate-sha", SELECTED_CANDIDATE_SHA, "--passed", "1"],
+            ["--candidate-sha", SELECTED_CANDIDATE_SHA, "--passed", "%MODULES%"],
             ATTEMPT_AXIS,
             attack="make-gate3-receipt.py with manifest attempt_id != attestation attempt",
             attempt_id=OTHER_ATTEMPT_ID,

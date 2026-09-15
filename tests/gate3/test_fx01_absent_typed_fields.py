@@ -56,11 +56,21 @@ from gate3.lease import DISK_CEILING_MIB, MAX_CONCURRENCY, WALL_CLOCK_CEILING_SE
 from gate3.pts import PtsTable
 from gate3.rational import TimeBase
 from gate3.receipt import build_receipt, measurement_record, verifier_observation_errors
-from gate3.runmanifest import build_run_manifest
+from gate3.runmanifest import build_module_execution_records, build_run_manifest
 from gate3.refinement import refine
 from gate3.verify import run_verification
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+#: The executed-module inventory the authoritative runner persists (`scripts/run-gate3-suite.sh:8`
+#: runs exactly `p.stem for p in tests/gate3/test_*.py`).  Task 20 / FR-07 derives completeness and
+#: success from the persisted per-module execution records, so an honest chain must carry them.
+_EXECUTED_MODULES = sorted(p.stem for p in (REPO_ROOT / "tests" / "gate3").glob("test_*.py"))
+
+#: The STABLE logical-run label, a distinct typed domain from the per-run REVISION identity.  The
+#: fixture previously set the label to the revision SHA; FR-07/BLOCKER-7 requires the domains
+#: separate, so the honest fixture records the runner-conventional label instead.
+LOGICAL_RUN_LABEL = "fx01-absent-typed-fields-suite"
 
 SELECTED_CANDIDATE_SHA = "1ef3d1c81d42cb9a1600b5b77bac6c758be12331"
 ATTEMPT_ID = "r6-absent-attempt"
@@ -144,14 +154,29 @@ def _honest_chain(work_dir):
         build_run_manifest(
             run_id="fx01-absent-typed-fields",
             attempt_id=ATTEMPT_ID,
-            idempotency_key=SELECTED_CANDIDATE_SHA,
+            idempotency_key=LOGICAL_RUN_LABEL,
             input_revision_refs=[SELECTED_CANDIDATE_SHA],
             policy_decision_refs=[],
             profile_config_digests=[],
-            tool_runtime_observations={"modules_executed": 1, "tests_passed": 1},
+            tool_runtime_observations={"modules_executed": len(_EXECUTED_MODULES),
+                                       "tests_passed": len(_EXECUTED_MODULES)},
             output_artifact_digests=[],
             failures=[],
             resource_evidence_ref="resource-evidence.json",
+        ),
+    )
+    # Task 20 / FR-07: persist the DERIVATION source (the per-module execution records) through the
+    # shipped Task 19 producer and pass it into the receipt.  The positive control is UNCHANGED; it
+    # now exercises the new authority path instead of bypassing it.
+    _write_json(
+        work / "module-execution-records.json",
+        build_module_execution_records(
+            run_id="fx01-absent-typed-fields",
+            attempt_id=ATTEMPT_ID,
+            idempotency_key=LOGICAL_RUN_LABEL,
+            candidate_revision=SELECTED_CANDIDATE_SHA,
+            records=[{"module": module, "phase": "B", "executed": True,
+                      "returncode": 0, "outcome": "PASS"} for module in _EXECUTED_MODULES],
         ),
     )
     report = json.loads((work / "verification-report.json").read_text())
@@ -164,7 +189,7 @@ def _honest_chain(work_dir):
         "base": {
             "candidate_sha": SELECTED_CANDIDATE_SHA,
             "suite_command": "bash scripts/run-gate3-suite.sh",
-            "passed": 1,
+            "passed": len(_EXECUTED_MODULES),
             "verifier_report_path": str(work / "verification-report.json"),
             "container_measurement_path": str(work / "container-measurement.json"),
             "resource_evidence_path": str(work / "resource-evidence.json"),
@@ -174,6 +199,7 @@ def _honest_chain(work_dir):
             "control_container_path": selected["path"],
             "fixture_container_path": fixture["path"],
             "run_manifest_path": str(work / "run-manifest.json"),
+            "module_execution_path": str(work / "module-execution-records.json"),
         },
     }
 

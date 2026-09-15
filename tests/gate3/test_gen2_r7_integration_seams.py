@@ -43,7 +43,7 @@ from gate3.rational import TimeBase
 from gate3.receipt import build_receipt, measurement_record
 from gate3.refinement import is_binding_eligible, refine
 from gate3.render_adapter import SyntheticRenderAdapter
-from gate3.runmanifest import build_run_manifest
+from gate3.runmanifest import build_module_execution_records, build_run_manifest
 from gate3.verify import VERIFIER_ID, run_verification
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -51,7 +51,26 @@ TOOL = {"name": "gate3-deterministic", "version": "0.1.0"}
 CANDIDATE_SHA = "6a38c5522ccac6c385bbcd567aa08633c4d94f26"
 SUITE_COMMAND = "bash scripts/run-gate3-suite.sh"
 ATTEMPT_ID = "gen2-r7-attempt"
-TESTS_PASSED = 7
+#: The executed-module inventory the authoritative runner persists (`scripts/run-gate3-suite.sh:8`
+#: runs exactly `p.stem for p in tests/gate3/test_*.py`).  Task 20 / FR-07 DERIVES completeness and
+#: success from the persisted per-module execution records, so the honest positive controls below
+#: must persist a REAL attempt-bound collection instead of self-reporting aggregate scalars.
+_EXECUTED_MODULES = sorted(
+    p.stem for p in (REPO_ROOT / "tests" / "gate3").glob("test_*.py")
+)
+TESTS_PASSED = len(_EXECUTED_MODULES)
+
+
+def _module_execution_collection(*, attempt_id, idempotency_key):
+    """REAL attempt-bound per-module execution collection, via the shipped Task 19 producer."""
+    return build_module_execution_records(
+        run_id="gen2-r7",
+        attempt_id=attempt_id,
+        idempotency_key=idempotency_key,
+        candidate_revision=CANDIDATE_SHA,
+        records=[{"module": module, "phase": "B", "executed": True,
+                  "returncode": 0, "outcome": "PASS"} for module in _EXECUTED_MODULES],
+    )
 #: The 0-based retained-ordinal span used by the frozen FR-15 chain (0,50) over cfr_4s_shape.
 PLAN_SEGMENT = {
     "placement_id": "p1",
@@ -130,11 +149,21 @@ def _honest_chain(directory):
         input_revision_refs=[CANDIDATE_SHA],
         policy_decision_refs=[],
         profile_config_digests=[],
-        tool_runtime_observations={"modules_executed": 65, "tests_passed": TESTS_PASSED},
+        tool_runtime_observations={"modules_executed": len(_EXECUTED_MODULES),
+                                   "tests_passed": TESTS_PASSED},
         output_artifact_digests=[],
         failures=[],
         resource_evidence_ref=str(evidence / "lease-evidence.json"),
         out_dir=str(evidence),
+    )
+    # Task 20 / FR-07: persist the DERIVATION source (the per-module execution records) and pass it
+    # into the receipt.  Assertions are UNCHANGED; the honest control now exercises the new
+    # authority path rather than bypassing it.
+    _write_json(
+        pathlib.Path(evidence.parent / "collection.json"),
+        _module_execution_collection(
+            attempt_id=ATTEMPT_ID, idempotency_key="gate3-synthetic-implementation-suite"
+        ),
     )
     return {
         "work": work,
@@ -156,6 +185,7 @@ def _honest_chain(directory):
             "control_container_path": selected["path"],
             "fixture_container_path": fixture["path"],
             "run_manifest_path": str(evidence / "run-manifest.json"),
+            "module_execution_path": str(evidence.parent / "collection.json"),
         },
     }
 
@@ -252,11 +282,20 @@ def _run_shipped_cli(work):
         input_revision_refs=[CANDIDATE_SHA],
         policy_decision_refs=[],
         profile_config_digests=[],
-        tool_runtime_observations={"modules_executed": 65, "tests_passed": TESTS_PASSED},
+        tool_runtime_observations={"modules_executed": len(_EXECUTED_MODULES),
+                                   "tests_passed": TESTS_PASSED},
         output_artifact_digests=[],
         failures=[],
         resource_evidence_ref=str(evidence / "lease-evidence.json"),
         out_dir=str(evidence.parent),
+    )
+    # Task 20 / FR-07: persist the DERIVATION source where the shipped entry point can consume it
+    # once Task 22 wires `module_execution_path` into the production path.
+    _write_json(
+        evidence / "module-execution-records.json",
+        _module_execution_collection(
+            attempt_id="receipt-attempt", idempotency_key="gate3-synthetic-implementation-suite"
+        ),
     )
     # GEN-2 ROOT FIX. The FR-08 load-bearing inventory is recorded by the authoritative runner as
     # paths relative to the repository root (`src/gate3/...`, `tests/gate3/...`, `schemas/gate3/...`,
@@ -351,23 +390,39 @@ class Demo1Fr15ChainReachesAReceiptPositively(unittest.TestCase):
             self.assertIsNone(positive["m3_blocked_by"])
 
     def test_demo1_shipped_cli_reaches_a_positively_claimable_receipt(self):
-        """CONTROL: the shipped ``scripts/make-gate3-receipt.py`` entry point is positively
-        claimable end-to-end in a repository-shaped cwd."""
+        """NEGATIVE CONTROL (Task 20 re-shape) — the pre-remediation expectation is the admitted
+        MAJOR-A2 residual; completeness is now DERIVED from persisted per-module records.
+
+        The original assertion was the shipped entry point positively claimable end-to-end.  The
+        workspace still persists the REAL attempt-bound collection (above), but
+        ``scripts/make-gate3-receipt.py`` does not yet pass ``module_execution_path`` to
+        ``build_receipt`` (Task 22 owns that production wiring), so the honest chain is now
+        correctly REFUSED with ``SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT``
+        rather than admitted on a self-reported aggregate scalar.
+        """
         with tempfile.TemporaryDirectory(prefix="r7-cli-") as d:
             work = pathlib.Path(d)
             proc, outcome = _run_shipped_cli(work)
-            self.assertEqual(
-                proc.returncode,
-                0,
-                f"shipped entry point did not reach claimability: stdout={proc.stdout!r} "
-                f"stderr={proc.stderr!r}",
+            self.assertNotEqual(proc.returncode, 0, f"stdout={proc.stdout!r} stderr={proc.stderr!r}")
+            self.assertFalse(outcome["m3_would_be_claimable"], outcome)
+            self.assertEqual(outcome["m3_blocked_by"], "SUITE_COMPLETENESS_NOT_DERIVED")
+            self.assertIn(
+                "SUITE_COMPLETENESS_NOT_DERIVED:MODULE_EXECUTION_EVIDENCE_ABSENT",
+                outcome["evidence_errors"],
             )
-            self.assertTrue(outcome["m3_would_be_claimable"], outcome)
-            self.assertIsNone(outcome["m3_blocked_by"])
-            self.assertEqual(outcome["evidence_errors"], [])
+            self.assertTrue(
+                (work / "cli-evidence" / "module-execution-records.json").is_file(),
+                "the real DERIVATION source must be persisted even though the entry point does not "
+                "consume it yet (Task 22 wiring)",
+            )
             self.assertTrue(
                 (work / "docs" / "gate3" / "implementation-receipt.md").is_file(),
                 "the shipped entry point must persist its own receipt artifact",
+            )
+            # The written artifact records the same fail-closed refusal the JSON outcome reports.
+            self.assertIn(
+                "m3_would_be_claimable: `False`",
+                (work / "docs" / "gate3" / "implementation-receipt.md").read_text(),
             )
             # The scratch cwd is outside the repository and the run created no repo artifact.
             self.assertNotEqual(work, REPO_ROOT)
