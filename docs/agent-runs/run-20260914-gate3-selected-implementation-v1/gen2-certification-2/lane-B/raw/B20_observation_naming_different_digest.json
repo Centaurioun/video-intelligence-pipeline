@@ -1,0 +1,22 @@
+{
+  "attack_id": "B20_observation_naming_different_digest",
+  "authority": "FR-06 / FX-1: each observation's recorded outcome is re-derived from its OWN typed fields.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "observation_identity_errors(forged); QCReport(verifier_attestation=forged).status",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "attestation observation with measured_source_digest tampered to a different digest (summary source_bytes_match left True)",
+  "load_bearing": true,
+  "notes": "Tampered observation digest (FX-1).",
+  "observed_output": {
+    "observation_identity_errors": [
+      "attestation.observations[ref_784f54dd9b66ac83].source_bytes_match: NOT_VERIFIED"
+    ],
+    "qc_status": "BLOCKED"
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "BLOCKED",
+  "severity": "BLOCKER if exploit",
+  "surface": "evidence/QC/FR-06",
+  "verdict": "REJECTED"
+}

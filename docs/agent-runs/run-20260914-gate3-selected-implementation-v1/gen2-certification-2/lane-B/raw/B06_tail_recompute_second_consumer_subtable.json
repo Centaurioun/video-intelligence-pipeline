@@ -1,0 +1,23 @@
+{
+  "attack_id": "B06_tail_recompute_second_consumer_subtable",
+  "authority": "FR-01/FR-03: `recompute_tail` is a second named-byte-bound consumer; a sub-table must not license a tail end.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "recompute_tail(sub_table, end, source_content_digest=fixture digest, stream_index=0, container_path=fixture)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "caller table = strict contiguous SUB-sequence of the measured enumeration (0, 13, 25, 38) vs measured (0, 13, 25, 38, 50, 63, 75, 88)",
+  "load_bearing": true,
+  "notes": "tail_end requires nb_frames == len(table.ticks); a sub-table is inconsistent with measured bytes.",
+  "observed_output": {
+    "detail": {
+      "blocked": "TAIL_FACTS_INCONSISTENT",
+      "detail": "nb_frames is inconsistent with enumerated PTS"
+    },
+    "ok": false
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "TAIL_FACTS_INCONSISTENT",
+  "severity": "BLOCKER if exploit",
+  "surface": "named-byte/FR-01",
+  "verdict": "REJECTED"
+}

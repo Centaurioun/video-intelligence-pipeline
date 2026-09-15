@@ -1,0 +1,26 @@
+{
+  "attack_id": "B29_inventory_unresolvable_path",
+  "authority": "BLOCKER-6: an unresolvable declared path blocks (DIGEST_UNVERIFIABLE).",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "build_receipt(...)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "inventory entry naming a non-existent load-bearing path plus the real inventory",
+  "load_bearing": true,
+  "notes": "Unresolvable inventory path.",
+  "observed_output": {
+    "evidence_errors": [
+      "RUN_MANIFEST_INVENTORY_INCONSISTENT:DIGEST_UNVERIFIABLE"
+    ],
+    "m3_blocked_by": "CANDIDATE_IDENTITY_UNBOUND",
+    "m3_would_be_claimable": false,
+    "modules_executed": 47,
+    "suite_errors": [],
+    "tests_passed": 47
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "CANDIDATE_IDENTITY_UNBOUND",
+  "severity": "BLOCKER if exploit",
+  "surface": "receipt/run/FR-08",
+  "verdict": "REJECTED"
+}

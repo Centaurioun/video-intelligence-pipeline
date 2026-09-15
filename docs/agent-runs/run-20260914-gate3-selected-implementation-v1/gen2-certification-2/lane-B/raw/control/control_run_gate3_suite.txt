@@ -1,0 +1,44 @@
+### CMD: bash scripts/run-gate3-suite.sh
+{
+  "modules_executed": 73,
+  "modules_expected": 73,
+  "complete_suite_wall_clock_seconds": 7.037899582996033,
+  "attempt_id": "attempt-20260915T131400Z-39087-7fd6240ebd7edf53",
+  "idempotency_key": "gate3-synthetic-implementation-suite",
+  "candidate_revision": "5cb60cf80b4b99ebb75c333f6b50359d1587b494",
+  "manifest_path": "docs/gate3/run-manifest.json",
+  "manifest_sha256": "914640cb0ea8b6930b84839b5e664b64479b8974b84502e1f1c5b34c1a4f9acc",
+  "staging": [
+    "docs/gate3/run-manifest.json",
+    "docs/gate3/evidence/lease-evidence.json"
+  ],
+  "resource": {
+    "observed_wall_clock_seconds": 7.0056475000455976,
+    "observed_peak_disk_mib": 1.1144609451293945,
+    "observed_max_heavy_children": 1,
+    "configured_concurrency": 1,
+    "ceilings": {
+      "wall_clock_seconds": 300,
+      "disk_mib": 256,
+      "concurrency": 1
+    },
+    "resource_failure": null,
+    "owner_pid": 39087,
+    "attempt_id": "attempt-39087-1789478033797911000",
+    "run_id": null,
+    "lock_path": "/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/gate3-heavy-lease.lock",
+    "suite_completed": true,
+    "phases": [
+      "C"
+    ],
+    "phase_windows": [
+      {
+        "name": "C",
+        "seconds": 0.03126916696783155,
+        "completed": true
+      }
+    ]
+  },
+  "failures": []
+}
+### EXIT=0

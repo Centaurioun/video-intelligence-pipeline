@@ -1,0 +1,22 @@
+### POST-CORPUS CONTROL: bash scripts/run-gate3-suite.sh
+    },
+    "resource_failure": null,
+    "owner_pid": 41667,
+    "attempt_id": "attempt-41667-1789478348110908000",
+    "run_id": null,
+    "lock_path": "/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/gate3-heavy-lease.lock",
+    "suite_completed": true,
+    "phases": [
+      "C"
+    ],
+    "phase_windows": [
+      {
+        "name": "C",
+        "seconds": 0.03143866593018174,
+        "completed": true
+      }
+    ]
+  },
+  "failures": []
+}
+### EXIT=0

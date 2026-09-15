@@ -1,0 +1,22 @@
+{
+  "attack_id": "B53_revision_digest_collision",
+  "authority": "FR-11: deep immutable/versioned records with valid supersession identity; a revision digest must commit to the pinned evidence.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "EditPlanRevision(...).digest for both",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "two revisions with materially different pinned refinement CONTENT (tool identity, derivation, uncertainty) but the same refinement_id",
+  "load_bearing": false,
+  "notes": "The digest projection covers only `refinement_id`, not the pinned record's content, so two materially different revisions share one digest. Combined with B14 (evidence can be mutated while refinement_id is unchanged) the chain does not commit to all pinned evidence bytes. No false authority flows from this alone because refinement_id is content-addressed on byte digest/interval/stream/domain/revision/attempt.",
+  "observed_output": {
+    "alt_still_binding": true,
+    "digest_a": "04dc314f3c28b3ff103798078976daef0ad8dd72155a42b686f7c71e3fcfed11",
+    "digest_b": "04dc314f3c28b3ff103798078976daef0ad8dd72155a42b686f7c71e3fcfed11",
+    "digests_equal": true
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "n/a (no false authority obtained)",
+  "severity": "LOW/MODERATE",
+  "surface": "plan/FR-11",
+  "verdict": "REJECTED"
+}

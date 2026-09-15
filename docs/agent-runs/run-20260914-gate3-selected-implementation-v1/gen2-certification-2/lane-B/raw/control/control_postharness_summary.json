@@ -1,0 +1,20 @@
+{
+  "inventory_entry_count": 130,
+  "post_corpus_run_manifest": {
+    "attempt_id": "attempt-20260915T131916Z-41667-bac0db48e09c12d0",
+    "failures": [],
+    "idempotency_key": "gate3-synthetic-implementation-suite",
+    "input_revision_refs": [
+      "5cb60cf80b4b99ebb75c333f6b50359d1587b494"
+    ],
+    "resource_evidence_ref": "/Users/yusuf/Repos/video-intelligence-pipeline-lanes/gate3-gen2-cert2/lanes/B-adversarial-falsegreen/docs/gate3/evidence/lease-evidence.json",
+    "run_id": "gate3-synthetic-implementation"
+  },
+  "tool_runtime_observations": {
+    "candidate_revision": "5cb60cf80b4b99ebb75c333f6b50359d1587b494",
+    "modules_executed": 73,
+    "platform": "darwin",
+    "python": "3.14.7",
+    "tests_passed": 73
+  }
+}

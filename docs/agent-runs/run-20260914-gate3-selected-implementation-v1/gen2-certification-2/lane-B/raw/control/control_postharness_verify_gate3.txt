@@ -1,0 +1,6 @@
+### POST-CORPUS CONTROL: python3 scripts/verify-gate3.py
+verify-gate3: PASS
+    "agreement": "AGREE",
+  "mandatory_checks_passed": true,
+  "verification_verdict": "PASS",
+### EXIT=0

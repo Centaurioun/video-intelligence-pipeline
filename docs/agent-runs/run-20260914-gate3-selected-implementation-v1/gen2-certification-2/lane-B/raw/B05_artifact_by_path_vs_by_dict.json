@@ -1,0 +1,22 @@
+{
+  "attack_id": "B05_artifact_by_path_vs_by_dict",
+  "authority": "FR-01: both binding consumers (dict and persisted path) must request byte resolution.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "refine(..., measurement_artifact=art) and refine(..., measurement_artifact_path=path)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "same contradicting artifact delivered twice: as an inline dict and as a persisted JSON file",
+  "load_bearing": true,
+  "notes": "Artifact-by-path vs by-dict seam.",
+  "observed_output": {
+    "by_dict_binding": false,
+    "by_dict_blocked": "MEASUREMENT_ARTIFACT_DURATION_CONSISTENCY_DOES_NOT_RECOMPUTE",
+    "by_path_binding": false,
+    "by_path_blocked": "MEASUREMENT_ARTIFACT_DURATION_CONSISTENCY_DOES_NOT_RECOMPUTE"
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "dict=MEASUREMENT_ARTIFACT_DURATION_CONSISTENCY_DOES_NOT_RECOMPUTE path=MEASUREMENT_ARTIFACT_DURATION_CONSISTENCY_DOES_NOT_RECOMPUTE",
+  "severity": "BLOCKER if exploit",
+  "surface": "named-byte/FR-01",
+  "verdict": "REJECTED"
+}

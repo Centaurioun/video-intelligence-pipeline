@@ -1,0 +1,17 @@
+{
+  "attack_id": "B51_a6_contradictory_plan_identity",
+  "authority": "MAJOR-D: the resolved record must be the one THIS plan pinned.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "SyntheticRenderAdapter.render(...)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "plan_id='P'/revision=1 rendering id 'pX' whose record declares plan_id='OTHER-PLAN'",
+  "load_bearing": true,
+  "notes": "Contradictory plan identity refused.",
+  "observed_output": "ValueError: resolved placement belongs to a different plan",
+  "prereg_prediction": "REJECT",
+  "refusal": "ValueError (named)",
+  "severity": "BLOCKER if exploit",
+  "surface": "plan/FR-15/A.6",
+  "verdict": "REJECTED"
+}

@@ -1,0 +1,22 @@
+{
+  "attack_id": "B54_synthetic_fixture_plan_empty_source_set",
+  "authority": "MAJOR-C note: SYNTHETIC_FIXTURE structural states are preserved (non-authoritative by scope).",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "EditPlanRevision(...)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "SYNTHETIC_FIXTURE plan with source_revision_ids=[] and a SYNTHETIC_HUMAN decision",
+  "load_bearing": false,
+  "notes": "Non-authoritative by scope: real_authority_eligible and export_eligible both False.",
+  "observed_output": {
+    "constructed": true,
+    "export_eligible": false,
+    "real_authority_eligible": false,
+    "to_record_export_eligible": false
+  },
+  "prereg_prediction": "OBSERVE",
+  "refusal": "scope is non-authoritative",
+  "severity": "n/a (control)",
+  "surface": "plan/FR-11",
+  "verdict": "REJECTED"
+}

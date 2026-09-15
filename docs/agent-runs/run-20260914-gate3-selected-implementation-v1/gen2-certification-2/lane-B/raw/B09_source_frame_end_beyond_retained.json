@@ -1,0 +1,21 @@
+{
+  "attack_id": "B09_source_frame_end_beyond_retained",
+  "authority": "FR-02/T2 + BLOCKER-3: source_frame endpoints are bounded by the retained enumeration in the AUTHORITATIVE predicate.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "is_structurally_eligible / is_binding_eligible on the mutated records",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "honest source_frame record with end_ticks rewritten to 10**9 (and a variant start_ticks=-5)",
+  "load_bearing": true,
+  "notes": "Off-by-boundary and negative ordinal.",
+  "observed_output": {
+    "beyond_end_binding": false,
+    "honest_binding": true,
+    "negative_start_binding": false
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "structural bound 0<=start<end<=retained violated -> False",
+  "severity": "BLOCKER if exploit",
+  "surface": "temporal/FR-02",
+  "verdict": "REJECTED"
+}

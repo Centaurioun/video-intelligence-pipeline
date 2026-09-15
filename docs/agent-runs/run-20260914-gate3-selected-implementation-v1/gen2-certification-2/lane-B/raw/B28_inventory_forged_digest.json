@@ -1,0 +1,26 @@
+{
+  "attack_id": "B28_inventory_forged_digest",
+  "authority": "BLOCKER-6: every declared digest is recompute-verified; a forged digest blocks.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "build_receipt(...)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "inventory entry src/gate3/receipt.py with a forged sha256 plus the real inventory",
+  "load_bearing": true,
+  "notes": "Forged digest.",
+  "observed_output": {
+    "evidence_errors": [
+      "RUN_MANIFEST_INVENTORY_INCONSISTENT:DIGEST_MISMATCH"
+    ],
+    "m3_blocked_by": "CANDIDATE_IDENTITY_UNBOUND",
+    "m3_would_be_claimable": false,
+    "modules_executed": 47,
+    "suite_errors": [],
+    "tests_passed": 47
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "CANDIDATE_IDENTITY_UNBOUND",
+  "severity": "BLOCKER if exploit",
+  "surface": "receipt/run/FR-08",
+  "verdict": "REJECTED"
+}

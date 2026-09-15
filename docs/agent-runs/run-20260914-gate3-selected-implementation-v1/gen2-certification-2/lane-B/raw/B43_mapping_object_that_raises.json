@@ -1,0 +1,34 @@
+{
+  "attack_id": "B43_mapping_object_that_raises",
+  "authority": "FR-12 module contract: 'never propagates a caller object's exception'.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "determine_relations(...)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "mapping-like dict subclass whose .get() raises RuntimeError",
+  "load_bearing": true,
+  "notes": "No exception propagated.",
+  "observed_output": {
+    "candidates": [
+      {
+        "assertion_id": "a",
+        "end": 100,
+        "start": 0,
+        "time_domain": "source_pts"
+      },
+      {
+        "assertion_id": "b",
+        "end": 100,
+        "start": 0,
+        "time_domain": "source_frame"
+      }
+    ],
+    "determination": "NO_DETERMINATION",
+    "relations": []
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "NO_DETERMINATION",
+  "severity": "BLOCKER if exploit",
+  "surface": "relations/FR-12",
+  "verdict": "REJECTED"
+}

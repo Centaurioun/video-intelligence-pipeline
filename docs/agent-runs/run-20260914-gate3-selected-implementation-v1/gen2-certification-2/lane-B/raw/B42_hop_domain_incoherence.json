@@ -1,0 +1,47 @@
+{
+  "attack_id": "B42_hop_domain_incoherence",
+  "authority": "FR-12/BLOCKER-9: the recomputed status must come from evidence for the hop that actually connects the spaces.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "determine_relations(...)",
+  "clean_rejection": false,
+  "exception": null,
+  "input_summary": "mapping hop=timeline_to_rendered (a different hop class) with explicit from/to = source_pts/source_frame",
+  "load_bearing": true,
+  "notes": "An explicit declared pair overrides `HOP_DOMAINS[hop]`, so FR-04 status is recomputed over a hop that does not correspond to the connected spaces (the source_pts_to_frame residual special-case is bypassed).",
+  "observed_output": {
+    "candidates": [
+      {
+        "assertion_id": "a",
+        "end": 100,
+        "start": 0,
+        "time_domain": "source_pts"
+      },
+      {
+        "assertion_id": "b",
+        "end": 100,
+        "start": 0,
+        "time_domain": "source_frame"
+      }
+    ],
+    "determination": "RELATIONS_RECORDED",
+    "relations": [
+      {
+        "carrier": "match_relation",
+        "coordinate_space": {
+          "mapping_artifact_ref": "incoherent",
+          "mapping_id": "incoherent"
+        },
+        "relation": "DUPLICATE",
+        "subjects": [
+          "a",
+          "b"
+        ]
+      }
+    ]
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "RELATIONS_RECORDED",
+  "severity": "MODERATE",
+  "surface": "relations/FR-12",
+  "verdict": "EXPLOIT"
+}

@@ -1,0 +1,17 @@
+{
+  "attack_id": "B57_production_scoped_plan_to_synthetic_adapter",
+  "authority": "FR-15: production leakage must fail closed; the synthetic adapter never selects a production renderer.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "SyntheticRenderAdapter.render(plan, ...)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "plan_scope='REAL' submitted to the synthetic render adapter",
+  "load_bearing": true,
+  "notes": "Production-scoped plan refused.",
+  "observed_output": "ValueError: production-scoped plan is refused by the synthetic adapter",
+  "prereg_prediction": "REJECT",
+  "refusal": "ValueError (named)",
+  "severity": "BLOCKER if exploit",
+  "surface": "real/synthetic boundary",
+  "verdict": "REJECTED"
+}

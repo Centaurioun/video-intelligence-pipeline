@@ -1,0 +1,21 @@
+{
+  "attack_id": "B56_fixture_attestation_real_authority",
+  "authority": "Contract \u00a72: synthetic human structural testing does not create real editorial authority.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "gate3.attestation.build_fixture_attestation(...)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "build_fixture_attestation for a synthetic fixture principal; and an attempt to force fixture_scope='REAL'",
+  "load_bearing": true,
+  "notes": "Fixture attestations never carry real authority.",
+  "observed_output": {
+    "forced_real_scope": "ValueError: fixture_scope must be SYNTHETIC_FIXTURE",
+    "production_eligible": false,
+    "real_authority_eligible": false
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "False / ValueError",
+  "severity": "BLOCKER if exploit",
+  "surface": "real/synthetic boundary",
+  "verdict": "REJECTED"
+}

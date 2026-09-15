@@ -1,0 +1,32 @@
+{
+  "attack_id": "B24_fabricated_manifest_shipped_cli",
+  "authority": "FR-07: the SHIPPED entry point scripts/make-gate3-receipt.py must consume the exact persisted manifest.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "cd <repo-root> && python3 scripts/make-gate3-receipt.py --candidate-sha a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932 --passed 47 --evidence-dir /var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/certB-cli-w254lnh7/evidence --run-manifest /var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/certB-cli-w254lnh7/run-manifest.json",
+  "clean_rejection": false,
+  "exception": null,
+  "input_summary": "shipped CLI run from the repository root with a fabricated 47/47 manifest persisted at /var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/certB-cli-w254lnh7/run-manifest.json; the manifest carries the REAL complete load-bearing inventory, so only the suite/pass counts are fabricated",
+  "load_bearing": true,
+  "notes": "The SHIPPED entry point reaches m3_would_be_claimable=true on a fabricated manifest whose inventory is real and complete. The CLI also writes docs/gate3/implementation-receipt.md relative to CWD; that untracked artifact was snapshotted into this record and removed, so the repository tree is unchanged.",
+  "observed_output": {
+    "receipt_m3_blocked_by": null,
+    "receipt_m3_would_be_claimable": true,
+    "receipt_tests_passed": 47,
+    "repo_docs_gate3_created_then_removed": true,
+    "repo_implementation_receipt_text": "# Gate-3 implementation receipt\n\nMaturity: **M1_CONTRACTED**. No promotion performed.\n\n- m3_would_be_claimable: `True`\n- blocked_by: `None`\n\n## NOT_OBSERVED\n- `protected-media processing`\n- `provider/cloud inference`\n- `model download/change`\n- `real human editorial decisions`\n- `real-media frame accuracy`\n- `OTIO/Premiere round-trip precision`\n",
+    "returncode": 0,
+    "stderr_tail": "",
+    "stdout": {
+      "evidence_errors": [],
+      "m3_blocked_by": null,
+      "m3_would_be_claimable": true,
+      "run_manifest": "/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/certB-cli-w254lnh7/run-manifest.json",
+      "run_manifest_present": true
+    }
+  },
+  "prereg_prediction": "EXPLOIT",
+  "refusal": null,
+  "severity": "MAJOR (admitted residual)",
+  "surface": "receipt/run/FR-07",
+  "verdict": "EXPLOIT"
+}

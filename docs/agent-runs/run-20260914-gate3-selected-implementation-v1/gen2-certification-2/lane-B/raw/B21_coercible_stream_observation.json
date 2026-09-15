@@ -1,0 +1,21 @@
+{
+  "attack_id": "B21_coercible_stream_observation",
+  "authority": "MAJOR-B: observation stream identity is an exact-integer identity, never coerced.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "QCReport(verifier_attestation=coerced).status for each variant",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "observation stream indices coerced (False/0, 0.0/0, True/1) with stream_identity_matches left True",
+  "load_bearing": true,
+  "notes": "Coercible stream identities in the attestation.",
+  "observed_output": {
+    "bool_false_zero": "BLOCKED",
+    "bool_true_one": "BLOCKED",
+    "float_zero_int_zero": "BLOCKED"
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "exact-int stream guard -> BLOCKED",
+  "severity": "BLOCKER if exploit",
+  "surface": "evidence/QC/FR-06",
+  "verdict": "REJECTED"
+}

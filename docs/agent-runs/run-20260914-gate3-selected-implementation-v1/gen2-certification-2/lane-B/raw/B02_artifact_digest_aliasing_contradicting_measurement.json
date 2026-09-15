@@ -1,0 +1,22 @@
+{
+  "attack_id": "B02_artifact_digest_aliasing_contradicting_measurement",
+  "authority": "FR-01 acceptance: a forged table/digest/stream against named bytes cannot bind; declared facts must survive re-measurement.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "verified_measurement_artifact(art, require_resolved_bytes=True); refine(..., measurement_artifact=art)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "artifact declares fixture A digest 56ab06f32f6975e7\u2026 + source_path=A, but carries fixture B pts_ticks=[0, 40, 80, 160, 280]",
+  "load_bearing": true,
+  "notes": "Digest aliasing with a contradicting declared measurement.",
+  "observed_output": {
+    "binding_eligible": false,
+    "record_blocked": "MEASUREMENT_ARTIFACT_FACTS_DO_NOT_MATCH_NAMED_BYTES",
+    "verified_facts": null,
+    "verified_reason": "MEASUREMENT_ARTIFACT_FACTS_DO_NOT_MATCH_NAMED_BYTES"
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "MEASUREMENT_ARTIFACT_FACTS_DO_NOT_MATCH_NAMED_BYTES",
+  "severity": "BLOCKER if exploit",
+  "surface": "named-byte/FR-01",
+  "verdict": "REJECTED"
+}

@@ -1,0 +1,4 @@
+lease-evidence.json
+staging-set.json
+verification-report.json
+verify-fixture

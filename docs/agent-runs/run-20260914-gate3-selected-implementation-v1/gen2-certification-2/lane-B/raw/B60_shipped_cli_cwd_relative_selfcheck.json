@@ -1,0 +1,39 @@
+{
+  "attack_id": "B60_shipped_cli_cwd_relative_selfcheck",
+  "authority": "FR-06: the frozen verifier self-check (gate3_does_not_import_other_gates, canonical_contract_blob_unchanged) must be a property of the CODE, not of the caller's working directory.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "cd /var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/certB-cwd-vlb7r_ut && python3 /Users/yusuf/Repos/video-intelligence-pipeline-lanes/gate3-gen2-cert2/lanes/B-adversarial-falsegreen/scripts/make-gate3-receipt.py --candidate-sha a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932 --passed 0 --evidence-dir /var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/certB-cwd-vlb7r_ut/evidence",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "shipped receipt entry point executed with CWD set to an unrelated empty temp directory",
+  "load_bearing": false,
+  "notes": "`gate3.gate_guard.scan_gate_sources()` defaults to the RELATIVE path `src/gate3` and `canonical_contract_blob_digest()` defaults to the RELATIVE `docs/architecture/CANONICAL_CONTRACTS.md`, so the shipped entry point's verifier self-check is CWD-relative rather than anchored to the repository. Evidence: B24's first attempt from a foreign CWD produced MANDATORY_CHECK_NOT_PASS for those two checks. No authority is manufactured; the shipped CLI is simply not CWD-independent.",
+  "observed_output": {
+    "evidence_errors": [
+      "MANDATORY_CHECK_NOT_PASS:gate3_does_not_import_other_gates: FAIL",
+      "MANDATORY_CHECK_NOT_PASS:canonical_contract_blob_unchanged: FAIL",
+      "RUN_MANIFEST_FILE_ABSENT",
+      "SUITE_COMPLETENESS_NOT_DERIVED:NO_ATTRIBUTABLE_RUN_MANIFEST"
+    ],
+    "foreign_cwd_implementation_receipt_created": true,
+    "repo_implementation_receipt_created_then_removed": false,
+    "returncode": 1,
+    "stdout": {
+      "evidence_errors": [
+        "MANDATORY_CHECK_NOT_PASS:gate3_does_not_import_other_gates: FAIL",
+        "MANDATORY_CHECK_NOT_PASS:canonical_contract_blob_unchanged: FAIL",
+        "RUN_MANIFEST_FILE_ABSENT",
+        "SUITE_COMPLETENESS_NOT_DERIVED:NO_ATTRIBUTABLE_RUN_MANIFEST"
+      ],
+      "m3_blocked_by": "SUITE_COMPLETENESS_NOT_DERIVED",
+      "m3_would_be_claimable": false,
+      "run_manifest": "/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/certB-cwd-vlb7r_ut/absent-manifest.json",
+      "run_manifest_present": false
+    }
+  },
+  "prereg_prediction": "OBSERVE",
+  "refusal": "VERIFIER_REPORT_INVALID (gate3_does_not_import_other_gates FAIL, canonical_contract_blob_unchanged FAIL)",
+  "severity": "LOW (robustness; over-rejection, not false-GREEN)",
+  "surface": "receipt/run/FR-06",
+  "verdict": "REJECTED"
+}

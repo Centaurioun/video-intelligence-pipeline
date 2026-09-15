@@ -1,0 +1,17 @@
+{
+  "attack_id": "B48_plan_pinned_to_unlisted_source",
+  "authority": "FR-11 acceptance: mismatched links reject.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "EditPlanRevision(...)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "REAL plan listing source_revision_ids=['a-different-revision'] while the refinement declares 'revB'",
+  "load_bearing": true,
+  "notes": "Unlisted source refused.",
+  "observed_output": "ValueError: refinement source revision must be listed in source_revision_ids",
+  "prereg_prediction": "REJECT",
+  "refusal": "ValueError (named)",
+  "severity": "BLOCKER if exploit",
+  "surface": "plan/FR-11",
+  "verdict": "REJECTED"
+}

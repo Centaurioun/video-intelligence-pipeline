@@ -1,0 +1,22 @@
+{
+  "attack_id": "B59_plan_scope_omitted_from_render",
+  "authority": "FR-15: a plan with no declared scope must not leak production authority.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "SyntheticRenderAdapter.render(...)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "render plan that omits plan_scope entirely",
+  "load_bearing": false,
+  "notes": "Scope is a checked property of the adapter, not a caller literal; no production leak.",
+  "observed_output": {
+    "adapter_id": "gate3.synthetic-render.v0",
+    "production_eligible": false,
+    "production_renderer_selected": false,
+    "scope": "SYNTHETIC_FIXTURE"
+  },
+  "prereg_prediction": "OBSERVE",
+  "refusal": "forced SYNTHETIC_FIXTURE scope",
+  "severity": "n/a (control)",
+  "surface": "real/synthetic boundary",
+  "verdict": "REJECTED"
+}

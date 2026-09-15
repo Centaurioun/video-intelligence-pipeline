@@ -1,0 +1,17 @@
+{
+  "attack_id": "B58_rendered_artifact_forced_production_eligible",
+  "authority": "FR-15: the rendered artifact must never be production-eligible; tampering fails closed.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "gate3.render_adapter.verify_rendered_output(artifact)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "synthetic rendered artifact with production_eligible flipped to True",
+  "load_bearing": true,
+  "notes": "Production-eligible artifact refused.",
+  "observed_output": "ValueError: a production-eligible artifact cannot be a synthetic render",
+  "prereg_prediction": "REJECT",
+  "refusal": "ValueError (named)",
+  "severity": "BLOCKER if exploit",
+  "surface": "real/synthetic boundary",
+  "verdict": "REJECTED"
+}

@@ -1,0 +1,17 @@
+{
+  "attack_id": "B45_relations_non_mapping_record",
+  "authority": "FR-12 module contract: every check fails closed and never propagates a caller object's exception.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "determine_relations(...)",
+  "clean_rejection": false,
+  "exception": "AttributeError: 'NoneType' object has no attribute 'get'",
+  "input_summary": "records = [None, None]",
+  "load_bearing": false,
+  "notes": "AttributeError escapes determine_relations (coordinate_space_key assumes .get).",
+  "observed_output": "AttributeError: 'NoneType' object has no attribute 'get'",
+  "prereg_prediction": "REJECT",
+  "refusal": "UNHANDLED AttributeError",
+  "severity": "DEFECT",
+  "surface": "relations/FR-12",
+  "verdict": "REJECTED"
+}

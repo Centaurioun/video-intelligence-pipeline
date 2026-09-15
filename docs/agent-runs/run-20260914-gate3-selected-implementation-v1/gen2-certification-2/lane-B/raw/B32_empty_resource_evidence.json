@@ -1,0 +1,29 @@
+{
+  "attack_id": "B32_empty_resource_evidence",
+  "authority": "MAJOR-A: absence of resource evidence is not absence of a resource violation; the recomputation basis is required.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "build_receipt(..., resource_evidence_path=<{}>)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "resource evidence file = {}",
+  "load_bearing": true,
+  "notes": "Empty resource evidence.",
+  "observed_output": {
+    "evidence_errors": [
+      "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE:DECLARED_LIMITS_ABSENT",
+      "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE:OBSERVATION_ABSENT:observed_wall_clock_seconds",
+      "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE:OBSERVATION_ABSENT:observed_peak_disk_mib",
+      "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE:OBSERVATION_ABSENT:configured_concurrency"
+    ],
+    "m3_blocked_by": "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE",
+    "m3_would_be_claimable": false,
+    "modules_executed": 47,
+    "suite_errors": [],
+    "tests_passed": 47
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE",
+  "severity": "BLOCKER if exploit",
+  "surface": "receipt/run/FR-09",
+  "verdict": "REJECTED"
+}

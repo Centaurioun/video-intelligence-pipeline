@@ -1,0 +1,20 @@
+{
+  "attack_id": "B18_support_bound_to_different_byte_source",
+  "authority": "BLOCKER-4: the record's OWN source_content_digest must equal the attestation's resolved digest.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "may_consume_for_pass(other, att, source_content_digest=A); QCReport(...).status",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "support record re-bound to a different byte source (digest 56bbe0b4f90ff1cc\u2026) while the attestation covers fixture A (56ab06f32f6975e7\u2026)",
+  "load_bearing": true,
+  "notes": "Cross-byte-source support.",
+  "observed_output": {
+    "may_consume_for_pass": false,
+    "qc_status": "BLOCKED"
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "BLOCKED",
+  "severity": "BLOCKER if exploit",
+  "surface": "evidence/QC/FR-14",
+  "verdict": "REJECTED"
+}

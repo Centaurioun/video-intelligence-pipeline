@@ -1,0 +1,20 @@
+{
+  "attack_id": "B19_forged_named_input_digest",
+  "authority": "FR-06 / `evidence._named_inputs_digest_ok`: a forged named_input_digest is re-hashed against the named input bytes.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "is_verifier_produced(forged); QCReport(verifier_attestation=forged).status",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "attestation with named_input_digest replaced by a fabricated 64-hex string while named_inputs still names the real fixture",
+  "load_bearing": true,
+  "notes": "Forged named_input_digest.",
+  "observed_output": {
+    "is_verifier_produced": false,
+    "qc_status": "BLOCKED"
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "BLOCKED",
+  "severity": "BLOCKER if exploit",
+  "surface": "evidence/QC/FR-06",
+  "verdict": "REJECTED"
+}

@@ -1,0 +1,28 @@
+{
+  "attack_id": "B33_contradictory_resource_ceilings",
+  "authority": "FR-09: recomputed resource consistency; contradictory declared ceilings block.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "build_receipt(..., resource_evidence_path=<contradictory>)",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "resource evidence declaring ceilings far ABOVE the authoritative policy ceilings",
+  "load_bearing": true,
+  "notes": "Contradictory resource evidence.",
+  "observed_output": {
+    "evidence_errors": [
+      "RESOURCE_EVIDENCE_INCONSISTENT_CEILINGS",
+      "RESOURCE_EVIDENCE_INCONSISTENT_FAILURE_VERDICT",
+      "RESOURCE_EVIDENCE_SELF_INCONSISTENT"
+    ],
+    "m3_blocked_by": "RESOURCE_FAILURE",
+    "m3_would_be_claimable": false,
+    "modules_executed": 47,
+    "suite_errors": [],
+    "tests_passed": 47
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "RESOURCE_FAILURE",
+  "severity": "BLOCKER if exploit",
+  "surface": "receipt/run/FR-09",
+  "verdict": "REJECTED"
+}

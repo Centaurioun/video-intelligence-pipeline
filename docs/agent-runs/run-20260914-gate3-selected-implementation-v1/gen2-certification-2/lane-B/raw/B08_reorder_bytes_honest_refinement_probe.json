@@ -1,0 +1,23 @@
+{
+  "attack_id": "B08_reorder_bytes_honest_refinement_probe",
+  "authority": "FR-02 acceptance: duplicate PTS retain distinct ordinals; decode order cannot masquerade as source-frame; unsupported timing fails closed.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "refine(...) source_pts and source_frame over presentation-order table; is_binding_eligible",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "ctts_reorder_signed bytes: measured pts_ticks=(0, 120, 40, 80) (decode order), presentation_pts_ticks=(0, 40, 80, 120), has_b_frames=1, pts_equals_dts=False",
+  "load_bearing": false,
+  "notes": "NOT a false-authority exploit: reordered bytes can never bind because `pts_ticks` is returned in DECODE order and a PtsTable must be non-decreasing. This makes BLOCKER-2's 'reordered-bytes fixture' closure unreachable for a binding record; the T8 reorder path cannot be exercised end-to-end.",
+  "observed_output": {
+    "decode_order_table": "ValueError: presentation PTS must be non-decreasing",
+    "source_frame_binding": false,
+    "source_frame_blocked": "ENUMERATION_DOES_NOT_MATCH_NAMED_BYTES",
+    "source_pts_binding": false,
+    "source_pts_blocked": "ENUMERATION_DOES_NOT_MATCH_NAMED_BYTES"
+  },
+  "prereg_prediction": "OBSERVE",
+  "refusal": "source_pts=ENUMERATION_DOES_NOT_MATCH_NAMED_BYTES source_frame=ENUMERATION_DOES_NOT_MATCH_NAMED_BYTES",
+  "severity": "FUNCTIONAL GAP (over-rejection, not false-GREEN)",
+  "surface": "temporal/FR-02",
+  "verdict": "REJECTED"
+}

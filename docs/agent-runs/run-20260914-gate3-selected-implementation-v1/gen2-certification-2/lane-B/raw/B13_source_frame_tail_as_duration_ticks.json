@@ -1,0 +1,22 @@
+{
+  "attack_id": "B13_source_frame_tail_as_duration_ticks",
+  "authority": "FR-02/T5: a source_frame tail end is the retained-ordinal COUNT, never a tick-domain duration.",
+  "base_sha": "a4fb19f4d9c87aa8ed081ac2bd882ef918e6b932",
+  "call": "is_binding_eligible on both",
+  "clean_rejection": true,
+  "exception": null,
+  "input_summary": "honest source_frame tail record (end_ticks=8 ordinals); unit-confused variant sets end_ticks=duration_ts=100",
+  "load_bearing": true,
+  "notes": "Tick-vs-ordinal unit confusion on a tail.",
+  "observed_output": {
+    "end_is_stream_tail": true,
+    "extent_state": "DERIVED_NOT_OBSERVED",
+    "honest_binding": true,
+    "unit_confused_binding": false
+  },
+  "prereg_prediction": "REJECT",
+  "refusal": "end != retained count -> False",
+  "severity": "BLOCKER if exploit",
+  "surface": "temporal/FR-02/T5",
+  "verdict": "REJECTED"
+}
