@@ -232,6 +232,99 @@ unchanged bundle identifier. On approval I will re-freeze the environment-curren
 rendered digest as the pre-live evidence value, explicitly recording the delta
 from the plan's baseline and its cause, and complete Step M.
 
+---
+
+## OWNER RULING — Step D requires literal BYTE INVARIANCE; one bounded reproduction attempt
+
+The owner ruled that Step D is **literal byte invariance**, not category-, key-set-
+or semantic-level policy invariance. The baseline
+`c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4` must not be
+replaced with the environment-current digest, and the drift is a **build-input
+reproducibility problem**, not permission for the policy to drift. One bounded
+`systematic-debugging` pass (Steps A–D) was authorized, with no live probe, no
+provider/model/dependency activity, and no entitlement widening.
+
+### Step A — exact delta
+
+The baseline plist **is no longer on disk**: the authorized rebuild re-ran
+`stage-b-discover-host.py` and `stage-b-render-entitlements.py`, overwriting
+`.stage-b-build/StageBSandboxRunner.entitlements`. Its pre-rebuild SHA-256 was
+captured in the round-11 build log as exactly the baseline, so the recorded
+digest is corroborated rather than merely asserted. A value-level diff against
+the baseline is therefore not possible; the current plist contains
+`app-sandbox: true`, a read-only array, and a read-write array, with no network key.
+
+### Step B — search for the original renderer inputs
+
+Searched, in the ruling's order of preference:
+
+1. **Retained original `host-discovery.json`** — the **only** copy on disk is the
+   overwritten current one (mtime Sep 15 20:23). No historical copy exists in
+   either repository root or any worktree.
+2. **A digest-bound historical run/configuration artifact** — **FOUND**:
+   `.stage-b-build/stage-b-v2-run-config.json` (mtime Sep 14 01:27), the v2 run
+   configuration. This is the one independently-evidenced input artifact.
+3. **Tracked evidence** — `docs/gate0/macos-stage-b-c2-v2-receipt.md` and
+   `docs/gate0/target-safety/stage-b-synthetic-resolver-probe-invalid.target-safety-validation.json`
+   record the baseline **digest** and the entitlements **path**, but neither
+   carries the plist bytes nor the discovery inputs.
+4. `.stage-b-build/output/` retains **no** run artifacts.
+
+### Step C — baseline path validity against current reality
+
+| Path (from the retained v2 run-config) | Status |
+|---|---|
+| `/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python` | EXISTS |
+| `/Users/yusuf/Repos/video-intelligence-pipeline/models/gate0-synthetic` | **MISSING** |
+| `/opt/homebrew/bin/ffmpeg` | EXISTS |
+| `/opt/homebrew/bin/ffprobe` | EXISTS |
+| `.stage-b-build/synthetic` | EXISTS |
+| `.stage-b-build/output/task9-live` | EXISTS |
+| `/opt/homebrew/Cellar/mpg123/1.33.7/lib` | EXISTS |
+| `/opt/homebrew/Cellar/zstd/1.5.7_1/lib` | EXISTS |
+
+### Step D — re-render with the UNCHANGED renderer
+
+`scripts/stage-b-render-entitlements.py` was **not modified**. Rendering the
+reconstruction derived from the retained v2 run-config, in four
+evidence-based variants:
+
+```
+V1 v2-config roots + v2 output root   7b3bd56b1340ceff162e8535fa3c4d52c618c552b245b33b65f98251853628b0
+V2 v2-config roots + current output   cadcd77ad9fc28afdf1ce5b4ff4d45e310b0d3d2cb851a072e1d796ea2fd2393
+V3 no ffmpeg/ffprobe + v2 output      42edb78d4984ded96b0d124de3b21d43cefbd0c98be2260472621a4729317880
+V4 v2 roots, no tool roots, v2 out    72592d6ba28d199e191b3d772d6843e199d3f46bdc19b7800a3fdea93cfea2d6
+BASELINE (target)                     c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4
+```
+
+**None reproduces the baseline.** The renderer is deterministic per input, so the
+divergence is entirely in the input set — and the input set that originally
+produced the baseline was **not retained**.
+
+I stopped there rather than continuing to enumerate combinations, because the
+ruling forbids synthesizing inputs to hit the expected hash, and further search
+would be exactly that.
+
+### DETERMINATION — ruling §5 Case B
+
+**`GOAL_BLOCKED_TECHNICAL`** / **`BASELINE_ENTITLEMENT_RENDER_INPUTS_NOT_REPRODUCIBLE`**
+
+The baseline digest is recorded and was corroborated by the pre-rebuild file, but
+there is **no independently supported input set** from which the unchanged
+renderer can reproduce those bytes: the original discovery was overwritten, the
+sole retained configuration artifact yields three distinct non-matching digests
+across plausible variants, the baseline plist bytes are not retained anywhere, and
+one path the baseline plausibly bound (`models/gate0-synthetic`) no longer exists.
+
+Per the ruling this is **not** Case A (no assertion is made that byte-identical
+policy conflicts with the current dependency closure, and no stale path was
+counted as usable), and **not** Case C (the renderer is deterministic and
+unchanged, so no renderer defect is alleged). It is Case B: inputs not
+reproducible.
+
+The baseline was **not** replaced. No environment-current digest was recorded as
+satisfying Step D. The Step-M package remains uncreated.
+
 Everything needed to finish is ready: Steps F–J are done and `target_safety_state`
 is `VALIDATED`. On approval I will create the Step-M package commit as the direct
 child of the frozen substantive candidate and stop at the pre-live candidate
