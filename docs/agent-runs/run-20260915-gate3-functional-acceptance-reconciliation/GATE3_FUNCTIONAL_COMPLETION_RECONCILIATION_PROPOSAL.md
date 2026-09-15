@@ -49,10 +49,28 @@ Also note: local canonical `main` (`d7ad5a66dec14524de330384fba981b90d62e069`) i
 
 ## Corrections the reconciliation owner should make when updating the handoff
 
-1. `§6` cites `verification-report.json 3716a3e3…`, which does not exist; `3716a3e3…` is a stale `container-measurement.json` value already listed in the same sentence (listed under two names). `container-measurement.json` reproduced as `86dd06c5…`.
-2. `§6` should state that the step-5 receipt command is valid only when worktree HEAD == `1eddef9…`; `run-gate3-suite.sh` records `candidate_revision = git rev-parse HEAD`, so at the docs-only evidence head `dadbcfc` the same CLI fails closed with `CANDIDATE_IDENTITY_UNBOUND`. The builder's pre-existing `docs/gate3` snapshot (manifest bound to `1eddef9`) was consistent; this reconciliation re-confirmed the claimable result in a fresh detached `1eddef9` worktree.
-3. `§6`/§9 should disclose the executable-path gate weakness: `functional_prototype.py:577-578` does not consume `verification_verdict`, so a non-repo-root invocation can exit 0 with `all_checks_passed: true` while its own verifier report says `FAIL`.
-4. `§9` should broaden the declined-`piecewise` note: the contradiction precheck at `render_adapter.py:328-337` is inclusive *and* iterates a per-segment cross-product.
+1. `§6` should state that the eight recorded digests are the handoff-run (`1eddef9`) **snapshot**
+   `sha256` values of untracked `docs/gate3/**` files that are overwritten in place, and that only
+   `container-measurement.json` `86dd06c5…` is deterministic/reproduced. `verification-report.json`
+   `3716a3e3…` is a genuine, correct handoff-run value (`verifier_report_digest` in the handoff-run
+   receipt `14331157…`), distinct from `container-measurement.json` `86dd06c5…`. (An earlier
+   first-pass reconciliation note wrongly called `3716a3e3…` a missing/duplicated value; that note is
+   withdrawn — see lane P2 and the corrected ledger item 7.) **DONE in `d021866`.**
+2. `§6` should state that the step-5 receipt command is valid only when worktree HEAD == `1eddef9…`;
+   `run-gate3-suite.sh` records `candidate_revision = git rev-parse HEAD`, so at the docs-only
+   evidence head `dadbcfc` the same CLI fails closed with `CANDIDATE_IDENTITY_UNBOUND`. The builder's
+   pre-existing `docs/gate3` snapshot (manifest bound to `1eddef9`) was consistent; this
+   reconciliation re-confirmed the claimable result in a fresh detached `1eddef9` worktree.
+   **DONE in `d021866`.**
+3. `§3` R1 cited the authorized-plan range `:6484-6486`; the predicate is line `:6487`, so the correct
+   range is `:6484-6487`. **DONE in `d021866`.**
+4. `§6`/§9 should disclose the executable-path gate weakness: `functional_prototype.py:577-578` does
+   not consume `verification_verdict`, so a non-repo-root invocation can exit 0 with
+   `all_checks_passed: true` while its own verifier report says `FAIL`. **NOT corrected (residual
+   F-1, not repaired).**
+5. `§9` should broaden the declined-`piecewise` note: the contradiction precheck at
+   `render_adapter.py:328-337` is inclusive *and* iterates a per-segment cross-product. **NOT
+   corrected (residual F-5, not repaired).**
 
 ## Residual functional findings (non-blocking; require a SEPARATELY AUTHORIZED repair epoch — not repaired here)
 

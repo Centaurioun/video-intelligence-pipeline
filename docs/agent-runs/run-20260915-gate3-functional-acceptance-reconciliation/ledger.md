@@ -43,9 +43,27 @@
 4. **Self-declared QC check labels.** `functional_prototype.py:423,425` write literal `"PASS"` for `rendered_output_attribution` / `source_native_temporal_measurement`; the underlying facts are computed but the labels are not re-derived by `qc.py`. No false PASS (the receipt stays blocked on the suite axis).
 5. **`render_adapter.py:328-337` contradiction precheck** is still inclusive and iterates a per-segment cross-product; fail-closed and unreachable on the honest path (`params == {}` via `render()`). Broader than the handoff's "still inclusive" wording; no functional effect.
 6. **`observed_wall_clock_seconds` in the chain lease is implausible** (6e-05 s) because the harness holds the lease around a near-no-op rather than around the ffmpeg work. Non-null, so the FR-09 substance checks pass; the figure is not a credible wall clock.
-7. **Handoff §6 digest provenance error.** `verification-report.json 3716a3e3…` does not exist anywhere; `3716a3e3…` is the `container-measurement.json` value already listed in the same sentence, which is listed twice under two names. Root reproduced `86dd06c5…` for `container-measurement.json`; the other claims (`4efcc576`, `14331157`, `2a468e30`, `8a8b8b69`, `221389e2`) match the pre-run snapshot per lanes F/A/G. All `docs/gate3/**` digests are run-scoped and non-replay-stable except `container-measurement.json`.
-8. **Commit-message nit.** `dde6045` says "6 controls" for the boundary test; the final SHA and handoff say 7. Cosmetic.
+7. **Handoff §6 digest provenance — CORRECTED AFTER CROSS-CHECK (lane P2).** The first-pass finding
+   that `verification-report.json 3716a3e3…` "does not exist / is a duplicated container-measurement
+   value" is **WRONG and is withdrawn**. Lane F registered the actual pre-run authoritative receipt
+   (`14331157…`), which binds two distinct fields: `verifier_report_ref
+   docs/gate3/evidence/verification-report.json → 3716a3e3…` and `container_measurement_ref
+   docs/gate3/evidence/container-measurement.json → 86dd06c5…` (memo `F-receipt-terminal-artifact.md`
+   lines 169-170). The mechanism confirms it: `scripts/make-gate3-receipt.py` calls
+   `run_verification()` (which writes `verification-report.json`) and then digests that file. Both
+   values are therefore correct for the handoff run; only `container-measurement.json` `86dd06c5…` is
+   deterministic and was reproduced byte-for-byte. What remains true is narrower and was fixed in the
+   docs-only correction `d021866`: the eight §6 digests are run-scoped snapshot values of untracked
+   files that are overwritten in place, which the handoff did not say.
+8. **Commit-message nit.** `dde6045` says "6 controls" for the boundary test; the handoff at the
+   accepted evidence head correctly says 7 (the 7th control was added by `1eddef9`). The phrase exists
+   only in `dde6045`'s commit message and the superseded `f8b031d` revision, which a docs-only
+   commit on top of `dadbcfc` cannot rewrite. **No handoff edit applied; no defect in the accepted
+   handoff.**
 9. **No local owner "functional-prototype completion brief" exists** (lane H searched the candidate, its history, and both sibling repos). The governing finish line used was the execution contract + handoff; the "decodable output media" requirement is handoff-attested, not owner-brief-attested. The handoff's "existing broader owner execution authorization" (handoff §2) was likewise not located locally.
+10. **Citation range.** Handoff §3 R1 cited `implementation.md:6484-6486`, which excludes the predicate
+   line; the correct range is `:6484-6487` (the `if lo <= output_tick < hi:` predicate is line 6487 at
+   both `d367652` and `1eddef9`). Corrected in `d021866`.
 
 ### Reconciliation-side side effects (disclosed)
 
