@@ -11,6 +11,17 @@ import copy
 from collections.abc import Mapping
 from typing import Any
 
+from gate0.feasibility.macos_stage_b_v3_schema import (
+    ASSERTED_STAGE_VOCABULARY,
+    C4_PID_FIELDS,
+    EXECUTION_MODES,
+    STAGE_A_ALLOWED_WHEN_NOT_PERFORMED,
+    V3_ENVIRONMENT_FIELDS,
+    V3_FILESYSTEM_OPERATION_FIELDS,
+    V3_PROHIBITED_ACTIONS,
+    V3_WORKER_REQUIRED_FIELDS,
+)
+
 STAGE_B_SCHEMA_VERSION_V1 = "stage-b-app-sandbox.v1"
 STAGE_B_SCHEMA_VERSION_V2 = "stage-b-app-sandbox.v2"
 WORKER_SCHEMA_VERSION_V1 = "stage-b-worker.v1"
@@ -460,3 +471,118 @@ def compare_stage_b_v2_receipts(first: Mapping[str, Any], second: Mapping[str, A
         if a.get(key) != b.get(key):
             return False, key
     return False, "receipt"
+
+
+# ===========================================================================
+# v3 receipt validation (plan Task 2).
+#
+# Additive: no v1/v2 symbol above is modified.  The v3 validator is a *structural*
+# gate only -- it admits or rejects the envelope shape and bans producer-authored
+# DERIVED fields.  It derives no verdict and grants no certification.
+# ===========================================================================
+V3_FORBIDDEN_DERIVED_FIELDS = frozenset({
+    "environment_sanitation_state", "c4_state", "boundary", "outcome", "closure_state",
+    "prohibited_actions_closure", "observed_stage", "stage_fidelity", "verdict",
+    "c12_pass_eligible", "target_safety_state"})
+V3_FORBIDDEN_C4_FIELDS = frozenset({"observed", "boundary", "evidence"})
+# Derived fields that must never be authored inside a typed filesystem operation.
+V3_FORBIDDEN_FILESYSTEM_FIELDS = frozenset({"outcome", "closure_state"})
+
+
+def _require_v3_mapping(value: Any, label: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{label.upper()}_MUST_BE_OBJECT")
+    return value
+
+
+def _reject_derived_fields_v3(node: Mapping[str, Any], where: str) -> None:
+    for key in sorted(V3_FORBIDDEN_DERIVED_FIELDS):
+        if key in node:
+            raise ValueError(f"FORBIDDEN_DERIVED_FIELD:{where}:{key}")
+
+
+def _validate_v3_c4(child: Any) -> None:
+    child = _require_v3_mapping(child, "child_inheritance")
+    for key in sorted(V3_FORBIDDEN_C4_FIELDS):
+        if key in child:
+            raise ValueError(f"FORBIDDEN_DERIVED_FIELD:child_inheritance:{key}")
+    for field in C4_PID_FIELDS:
+        value = child.get(field)
+        # bool is an int subclass: reject it explicitly so True is never a PID.
+        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+            raise ValueError(f"C4_PRIMITIVE_MISSING:{field}")
+    execution_id = child.get("probe_execution_id")
+    if not isinstance(execution_id, str) or not execution_id:
+        raise ValueError("C4_PRIMITIVE_MISSING:probe_execution_id")
+
+
+def _validate_v3_environment(env: Any) -> None:
+    env = _require_v3_mapping(env, "environment")
+    unknown = set(env) - V3_ENVIRONMENT_FIELDS
+    if unknown:
+        raise ValueError("UNKNOWN_FIELD:environment:" + sorted(unknown)[0])
+    keys, values = env.get("keys"), env.get("values")
+    if not isinstance(keys, list) or not isinstance(values, Mapping):
+        raise ValueError("ENVIRONMENT_EVIDENCE_NOT_OBSERVED")
+    if env.get("key_count") != len(keys) or set(values) != set(keys):
+        raise ValueError("ENVIRONMENT_EVIDENCE_NOT_OBSERVED")
+
+
+def _validate_v3_filesystem(fs: Any) -> None:
+    fs = _require_v3_mapping(fs, "filesystem")
+    ops = fs.get("operations")
+    if not isinstance(ops, list) or not ops:
+        raise ValueError("FILESYSTEM_NOT_TYPED_PRIMITIVES")
+    for op in ops:
+        op = _require_v3_mapping(op, "filesystem.operation")
+        # A producer-authored outcome/closure is a DERIVED conclusion: reject it
+        # with the derived-field code before the generic unknown-field check.
+        for key in sorted(V3_FORBIDDEN_FILESYSTEM_FIELDS):
+            if key in op:
+                raise ValueError(f"FORBIDDEN_DERIVED_FIELD:filesystem:{key}")
+        unknown = set(op) - V3_FILESYSTEM_OPERATION_FIELDS
+        if unknown:
+            raise ValueError("UNKNOWN_FIELD:filesystem:" + sorted(unknown)[0])
+
+
+def _validate_v3_prohibited(pa: Any) -> None:
+    pa = _require_v3_mapping(pa, "prohibited_actions")
+    for key in V3_PROHIBITED_ACTIONS:
+        if key not in pa:
+            raise ValueError(f"PROHIBITED_ACTION_NOT_CLOSED:{key}")
+        if not isinstance(pa[key], bool):
+            raise ValueError(f"PROHIBITED_ACTION_NOT_CLOSED:{key}")
+
+
+def _validate_v3_stage_a(stage_a: Any, mode: str) -> None:
+    stage_a = _require_v3_mapping(stage_a, "stage_a")
+    if stage_a.get("execution_state") != "NOT_PERFORMED":
+        return
+    for key in sorted(stage_a):
+        if key not in STAGE_A_ALLOWED_WHEN_NOT_PERFORMED:
+            raise ValueError(f"STAGE_A_FORBIDDEN_FIELD_NOT_PERFORMED:{key}")
+
+
+def validate_stage_b_v3_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate a v3 envelope's structure, closures and derived-field bans."""
+    if not isinstance(receipt, Mapping):
+        raise ValueError("INVALID_RECEIPT:NOT_OBJECT")
+    if receipt.get("schema_version") != STAGE_B_SCHEMA_VERSION_V3:
+        raise ValueError("INVALID_SCHEMA_VERSION")
+    _reject_derived_fields_v3(receipt, "receipt")
+    worker = _require_v3_mapping(receipt.get("worker_receipt"), "worker_receipt")
+    if worker.get("schema_version") != WORKER_SCHEMA_VERSION_V3:
+        raise ValueError("INVALID_WORKER_SCHEMA_VERSION")
+    for field in sorted(V3_WORKER_REQUIRED_FIELDS):
+        if field not in worker:
+            raise ValueError(f"WORKER_REQUIRED_FIELD_MISSING:{field}")
+    if worker.get("execution_mode") not in EXECUTION_MODES:
+        raise ValueError(f"INVALID_EXECUTION_MODE:{worker.get('execution_mode')!r}")
+    if worker.get("asserted_stage") not in ASSERTED_STAGE_VOCABULARY:
+        raise ValueError(f"INVALID_ASSERTED_STAGE:{worker.get('asserted_stage')!r}")
+    _validate_v3_c4(worker["child_inheritance"])
+    _validate_v3_environment(worker["environment"])
+    _validate_v3_filesystem(worker["filesystem"])
+    _validate_v3_prohibited(receipt.get("prohibited_actions"))
+    _validate_v3_stage_a(worker["stage_a"], worker["execution_mode"])
+    return dict(receipt)
