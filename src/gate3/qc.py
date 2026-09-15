@@ -40,6 +40,48 @@ def _consumed_subject_identity_ok(att,record,*,digest,named_stream):
     if record_stream!=named_stream:return False
     return True
 
+def may_consume_for_binding_origin(record,attestation,*,source_content_digest):
+    """The consumed item's own RECOMPUTED evidence identity, or None when it is not identified.
+
+    A support item that cannot name its own evidence cannot be consumed for a technical PASS: the
+    subject key is not an evidence identity (Spec §13.2 item 3).  This is the CONSUMING SEAM for
+    Task 10's ``observed_evidence_ref`` interface, so three properties are required beyond the
+    item's shape:
+
+    * the record must be bound to the same resolved bytes this report consumes
+      (``source_content_digest``), so the identity returned is an identity OF that byte source;
+    * the attestation must actually RECORD the evidence it observed for this item's subject -- an
+      observation bound to the subject whose ``observed_evidence_ref`` is a 64-hex evidence
+      identity.  An observation that names no evidence never supports consuming the item; and
+    * the identity returned is RECOMPUTED from the record's own evidence projection.  A
+      self-declared ``evidence_digest`` is a *check*, never an assertion (Spec §15.5): if it is
+      present it must equal the recomputation, otherwise the record is not evidence-identified
+      (§15.6).  Trusting the declaration would let a forger hand two copies of ONE evidence two
+      different identities and defeat the per-evidence coverage set outright.
+    """
+    if not isinstance(record,dict):return None
+    from gate3 import authority
+    from gate3.evidence import subject_identity
+    if record.get("source_content_digest")!=source_content_digest:return None
+    sid=subject_identity(record)
+    if not sid:return None
+    observations=attestation.get("observations") if isinstance(attestation,dict) else None
+    if not isinstance(observations,list):return None
+    observed=[o for o in observations
+              if isinstance(o,dict) and o.get("refinement_id")==sid
+              and isinstance(o.get("observed_evidence_ref"),str)
+              and len(o["observed_evidence_ref"])==64]
+    if len(observed)!=1:return None
+    kind=(authority.RECORD_KIND_MATCHED
+          if record.get("evidence_class")=="MATCHED"
+          else authority.RECORD_KIND_REFINEMENT)
+    try:identity=authority.evidence_digest(kind,record)
+    except Exception:return None
+    if not identity:return None
+    declared=record.get("evidence_digest")
+    if declared is not None and declared!=identity:return None
+    return identity
+
 @dataclass(frozen=True)
 class QCReport:
     report_id:str;artifact_id:str;qc_scope:str;checks:list=field(default_factory=list);supporting_evidence_refs:list=field(default_factory=list);verifier_attestation:dict|None=None;verifier_attestation_ref:str|None=None;support_records:dict=field(default_factory=dict);source_content_digest:str|None=None
@@ -84,16 +126,27 @@ class QCReport:
         if observation_identity_errors(self.verifier_attestation):return "BLOCKED"
         named_stream,stream_err=_named_bytes_stream_index(self.verifier_attestation)
         if stream_err is not None:return "BLOCKED"
+        # FR-14 / Spec §13.2: the consumed set is CLOSED and ENUMERATED, and EVERY load-bearing
+        # item is admitted under its own domain-specific protocol.  Coverage is per-subject AND
+        # per-evidence: a shared subject key is not shared coverage (the ADJ-1 laundering vector).
+        admitted_evidence=set()
         for ref in refs:
             record=self.support_records.get(ref)
             if not isinstance(record,dict):return "BLOCKED"
-            # BLOCKER-4/G-C: the per-item predicate now also enforces the record's OWN
+            origin=may_consume_for_binding_origin(record,self.verifier_attestation,
+                                                 source_content_digest=digest)
+            if origin is None:return "BLOCKED"
+            # BLOCKER-4/G-C: the per-item predicate also enforces the record's OWN
             # `source_content_digest` against this resolved `digest` and, for MEASURED support,
-            # the record's own re-measurable byte authority (FR-01). The observation-side identity
-            # check below is NOT a substitute: it validates the attestation's claim about the
-            # subject, never the byte source the consumed record itself was derived from.
+            # the record's own re-measurable byte authority (FR-01). Neither the origin identity
+            # above nor the observation-side identity check below is a substitute: they validate
+            # the record's identity and the attestation's claim about the subject, never the byte
+            # source the consumed record itself was derived from.
             if not may_consume_for_pass(record,self.verifier_attestation,source_content_digest=digest):return "BLOCKED"
             if not _consumed_subject_identity_ok(self.verifier_attestation,record,digest=digest,named_stream=named_stream):return "BLOCKED"
+            identity=origin
+            if identity in admitted_evidence:return "BLOCKED"
+            admitted_evidence.add(identity)
         return "PASS"
     def to_record(self):
         # A.9 does not declare support_records/source_content_digest (R-09.a): they are status
