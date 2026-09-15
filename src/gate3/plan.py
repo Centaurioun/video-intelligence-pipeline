@@ -32,6 +32,22 @@ def _thaw(value):
 
 def _decision_projection(v):
     f=getattr(v,"to_record",None);return f() if callable(f) else v
+def _placement_id_projection(entry):
+    """Project one placement to its placement-id STRING for the emitted A.6 record.
+
+    Appendix A.6 is frozen normative authority and types ``edit_plan_revision.placements`` as
+    ``{"type":"array","items":{"type":"string"}}`` (implementation plan line 7957); A.7 owns the
+    full timeline-interval record. The plan's INTERNAL ``placements`` therefore stay the full L4
+    records -- FR-13 same-track no-overlap is enforced over them in ``__post_init__`` and
+    ``placement.placement_interval`` returns ``None`` for a bare id string, so an id-only internal
+    representation would make FR-13 vacuous. Only the EMITTED record is projected: a
+    ``TimelinePlacement`` contributes its ``placement_id`` attribute, a mapping its
+    ``placement_id`` key, and a bare string passes through unchanged.
+    """
+    if isinstance(entry,str):return entry
+    pid=entry.get("placement_id") if isinstance(entry,Mapping) else getattr(entry,"placement_id",None)
+    if not isinstance(pid,str) or not pid:raise ValueError("placement must carry a non-empty placement_id to be emitted in the A.6 record")
+    return pid
 @dataclass(frozen=True)
 class EditPlanRevision:
     plan_id:str; plan_revision:int; placements:list; pinned_refinements:dict; pinned_decisions:dict; source_revision_ids:list=field(default_factory=list); supersedes:str|None=None; derived_from_refs:list=field(default_factory=list); plan_scope:str="REAL"; policy_decision_ref:str|None=None; prior_revision:object|None=None
@@ -51,7 +67,21 @@ class EditPlanRevision:
             if not is_binding_eligible(dict(ref)):raise ValueError("not an authoritatively binding-eligible gate3 refinement (FR-01 byte-bound evidence required)")
             if ref.get("refinement_id")!=rid:raise ValueError("refinement key must equal refinement_id")
             source_revision_id=ref.get("source_revision_id")
-            if source_revision_id and self.source_revision_ids and source_revision_id not in self.source_revision_ids:raise ValueError("refinement source revision must be listed in source_revision_ids")
+            # FR-11 exact cross-link (contract §4 FR-11 :117-118). For the AUTHORITATIVE plan scope
+            # (``REAL`` -- the only scope §2 lets carry real editorial authority) the declared source
+            # revision must be a non-empty string that IS listed. A missing/empty/None declared id
+            # and an empty declared set are both "the link is absent", never "the link is exempt":
+            # the old `if source_revision_id and self.source_revision_ids` double conjunct turned a
+            # MISSING link into an EXEMPT one. The ``isinstance`` guard stops a non-string (e.g.
+            # ``None``) from being carried as a "listed" value. SYNTHETIC_FIXTURE structural records
+            # stay a distinct non-authoritative category (contract §2 :39-40) that may omit the set;
+            # a non-empty mismatch still rejects on every scope (frozen FR-11 negative).
+            if self.plan_scope=="REAL":
+                if not isinstance(source_revision_id,str) or not source_revision_id.strip():
+                    raise ValueError("an authoritative plan refinement must declare a non-empty source_revision_id")
+                if not isinstance(self.source_revision_ids,(list,tuple)) or not any(isinstance(s,str) and s==source_revision_id for s in self.source_revision_ids):
+                    raise ValueError("refinement source revision must be listed in source_revision_ids")
+            elif source_revision_id and self.source_revision_ids and source_revision_id not in self.source_revision_ids:raise ValueError("refinement source revision must be listed in source_revision_ids")
             d=self.pinned_decisions.get(rid)
             if not isinstance(d,EditorialDecision):raise ValueError("must pin EditorialDecision")
             if d.decided_on_refinement!=rid:raise ValueError("pinned decision must be decided on its pinned refinement")
@@ -81,7 +111,7 @@ class EditPlanRevision:
         p=json.dumps({"plan_id":self.plan_id,"plan_revision":self.plan_revision,"plan_scope":self.plan_scope,"placements":_thaw(self.placements),"refs":{k:v.get("refinement_id") for k,v in self.pinned_refinements.items()},"decisions":{k:getattr(v,"decision_id",v) for k,v in self.pinned_decisions.items()},"sources":list(self.source_revision_ids),"supersedes":self.supersedes},sort_keys=True,default=str)
         return hashlib.sha256(p.encode()).hexdigest()
     def to_record(self):
-        r={"plan_id":self.plan_id,"plan_revision":self.plan_revision,"digest":self.digest,"plan_scope":self.plan_scope,"real_authority_eligible":self.real_authority_eligible,"export_eligible":self.export_eligible,"placements":_thaw(self.placements),"pinned_refinements":_thaw(self.pinned_refinements),"pinned_decisions":{k:_thaw(_decision_projection(v)) for k,v in self.pinned_decisions.items()},"source_revision_ids":list(self.source_revision_ids),"derived_from_refs":list(self.derived_from_refs)}
+        r={"plan_id":self.plan_id,"plan_revision":self.plan_revision,"digest":self.digest,"plan_scope":self.plan_scope,"real_authority_eligible":self.real_authority_eligible,"export_eligible":self.export_eligible,"placements":[_placement_id_projection(p) for p in self.placements],"pinned_refinements":_thaw(self.pinned_refinements),"pinned_decisions":{k:_thaw(_decision_projection(v)) for k,v in self.pinned_decisions.items()},"source_revision_ids":list(self.source_revision_ids),"derived_from_refs":list(self.derived_from_refs)}
         if self.supersedes:r["supersedes"]=self.supersedes
         if self.policy_decision_ref:r["policy_decision_ref"]=self.policy_decision_ref
         return r

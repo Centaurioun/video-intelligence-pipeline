@@ -341,5 +341,84 @@ class R6PreservationControls(unittest.TestCase):
         self.assertEqual(first.digest, successor.supersedes)
 
 
+class R6GreenPlacementProjection(unittest.TestCase):
+    """GREEN regression additions for the MAJOR-D ``plan.py::to_record()`` producer half.
+
+    These are GREEN controls, not RED: they pin the A.6 projection
+    (``schemas/gate3/edit_plan_revision.json``: ``placements`` = array of string, Appendix A.6
+    line 7957) and, per the root ruling, that the plan ``digest`` stays computed over the FULL
+    internal L4 records so it does not silently become placement-id-only.
+    """
+
+    def _plan(self, placements):
+        # REAL scope needs a non-empty declared source_revision_id (the MAJOR-C fix), so the
+        # fixture declares one; the placement projection is the axis under test here.
+        return build(source_revision_ids=[SOURCE_REVISION], plan_scope="REAL",
+                     placements=placements)
+
+    def test_control_a6_projection_emits_id_strings_and_keeps_full_internal_records(self):
+        plan = self._plan([
+            {"placement_id": "p1", "track": "V1", "timeline_start_ticks": 0,
+             "timeline_end_ticks": 50,
+             "timeline_domain": {"domain_id": "T", "time_base": {"num": 1, "den": 25}}},
+        ])
+        record = plan.to_record()
+        self.assertEqual(["p1"], record["placements"])
+        # FR-13 stays non-vacuous: the INTERNAL record still carries the interval.
+        from gate3.placement import placement_interval
+        self.assertIsNotNone(placement_interval(plan.placements[0]))
+        self.assertEqual(50, plan.placements[0]["timeline_end_ticks"])
+
+    def test_control_bare_string_placement_passes_through_unchanged(self):
+        self.assertEqual(["p1"], self._plan(["p1"]).to_record()["placements"])
+
+    def test_control_timeline_placement_record_projects_to_its_placement_id(self):
+        from gate3.placement import TimelinePlacement
+        from gate3.timeline import TimelineDomain
+        placement_record = TimelinePlacement(
+            "p1", "P", 1, "src", "dec", "V1", 1, 0, 50, "map1",
+            TimelineDomain("tlA", TimeBase(1, 1000)))
+        plan = self._plan([placement_record])
+        self.assertEqual(["p1"], plan.to_record()["placements"])
+        self.assertIsInstance(plan.placements[0], TimelinePlacement)
+
+    def test_control_placement_projection_does_not_make_the_digest_id_only(self):
+        """Two plans whose placements share an id but differ in interval must NOT share a digest.
+
+        The emitted A.6 record is id-only, so a digest taken over the emitted form would make two
+        materially different plans indistinguishable -- the plan revision's supersession identity
+        would stop meaning what FR-11 requires.
+        """
+        def placement_record(end):
+            return {"placement_id": "p1", "track": "V1", "timeline_start_ticks": 0,
+                    "timeline_end_ticks": end,
+                    "timeline_domain": {"domain_id": "T", "time_base": {"num": 1, "den": 25}}}
+        short = self._plan([placement_record(50)])
+        long = self._plan([placement_record(60)])
+        self.assertEqual(["p1"], short.to_record()["placements"])
+        self.assertEqual(["p1"], long.to_record()["placements"])
+        self.assertNotEqual(
+            short.digest, long.digest,
+            "the plan digest became placement-id-only: two plans differing only in "
+            "timeline_end_ticks (50 vs 60) hashed equal")
+        self.assertNotEqual(short.to_record()["digest"], long.to_record()["digest"])
+
+    def test_control_a6_ids_resolve_against_the_plans_own_l4_records(self):
+        """The producer/consumer seam: A.6 carries ids, the L4 records stay reachable on the plan.
+
+        The synthetic render consumer resolves the A.6 id strings against the full placement
+        records (handed over under the ``resolved_placements`` keyword; lane G-D owns
+        ``render_adapter.py``). This control pins the producer side of that handshake.
+        """
+        plan = self._plan([
+            {"placement_id": "p1", "track": "V1", "timeline_start_ticks": 0,
+             "timeline_end_ticks": 50,
+             "timeline_domain": {"domain_id": "T", "time_base": {"num": 1, "den": 25}}},
+        ])
+        resolved_placements = {p["placement_id"]: p for p in plan.placements}
+        self.assertEqual(["p1"], plan.to_record()["placements"])
+        self.assertEqual(50, resolved_placements["p1"]["timeline_end_ticks"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -215,7 +215,9 @@ class Fr11PlanChain(unittest.TestCase):
 
     def test_to_record_does_not_alias_internal_state(self):
         """plan.py:28 emits list(...)/dict(...) aliases of mutable internals."""
-        plan = self.build_plan(placements=[placement("p1")])
+        plan = self.build_plan(placements=[{"placement_id": "p1", "track": "V1",
+                                            "timeline_start_ticks": 0, "timeline_end_ticks": 100,
+                                            "timeline_domain": {"domain_id": "T", "time_base": {"num": 1, "den": 25}}}])
         record = plan.to_record()
         with self.subTest(alias="pinned_refinements value"):
             record["pinned_refinements"]["r"]["evidence_class"] = "VISUALLY_OBSERVED"
@@ -228,7 +230,12 @@ class Fr11PlanChain(unittest.TestCase):
                 "injected", plan.pinned_refinements,
                 "to_record() leaks the plan's internal pinned_refinements mapping to its caller")
         with self.subTest(alias="placements element"):
-            record["placements"][0]["placement_id"] = "TAMPERED"
+            # A.6 emits placement-id strings (Appendix A.6, implementation plan line 7957);
+            # the emitted list must therefore not alias the internal placement records.
+            record["placements"].append("INJECTED")
+            self.assertEqual(
+                1, len(plan.placements),
+                "to_record() leaks the plan's internal placement list to its caller")
             self.assertEqual(
                 "p1", plan.placements[0]["placement_id"],
                 "to_record() leaks the plan's internal placement element to its caller")

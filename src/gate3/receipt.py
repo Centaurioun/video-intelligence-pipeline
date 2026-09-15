@@ -2,8 +2,10 @@
 from __future__ import annotations
 import hashlib,json,pathlib
 from gate3.discriminating import load_discriminating_report,verify_discriminating_report
+from gate3 import runmanifest
 from gate3.evidence import is_verifier_produced
 from gate3.lease import resource_consistency_errors
+def _is_number(value):return isinstance(value,(int,float)) and not isinstance(value,bool)
 NON_CLAIMS=["no real-media execution","no editorial PASS","no production renderer selection","no AI/model QC claim","no archive-scale readiness"]
 NOT_OBSERVED=["protected-media processing","provider/cloud inference","model download/change","real human editorial decisions","real-media frame accuracy","OTIO/Premiere round-trip precision"]
 def load_persisted_json(path,*,kind):
@@ -117,11 +119,21 @@ def suite_completeness_errors(manifest,att,passed):
     if not isinstance(manifest,dict):return ["SUITE_COMPLETENESS_NOT_DERIVED:NO_ATTRIBUTABLE_RUN_MANIFEST"]
     if not isinstance(manifest.get("failures"),list) or manifest["failures"]:
         return ["SUITE_COMPLETENESS_NOT_DERIVED:RUN_MANIFEST_RECORDS_FAILURES"]
-    if not (manifest.get("tool_runtime_observations") or {}).get("modules_executed"):
+    observations=manifest.get("tool_runtime_observations")
+    if not isinstance(observations,dict):observations={}
+    # BLOCKER-5 (FR-07): the runner's own invariant (`scripts/run-gate3-suite.sh:49`) is
+    # `tests_passed <= modules_executed` over an integer module inventory the runner just executed.
+    # A self-reported pass count may not be adopted when that arithmetic cannot hold: a truthy
+    # non-integer, a bool, or zero modules executed is not an attributable module inventory, and
+    # `tests_passed > modules_executed` is arithmetically impossible for any real execution.
+    modules_executed=observations.get("modules_executed")
+    if not isinstance(modules_executed,int) or isinstance(modules_executed,bool) or modules_executed<1:
         return ["SUITE_COMPLETENESS_NOT_DERIVED:MODULES_EXECUTED_NOT_RECORDED"]
-    observed_passed=(manifest.get("tool_runtime_observations") or {}).get("tests_passed")
-    if not (isinstance(observed_passed,int) and not isinstance(observed_passed,bool)):
+    observed_passed=observations.get("tests_passed")
+    if not isinstance(observed_passed,int) or isinstance(observed_passed,bool):
         observed_passed=None
+    elif observed_passed>modules_executed:
+        return [f"SUITE_COMPLETENESS_NOT_DERIVED:PASS_COUNT_EXCEEDS_MODULES_EXECUTED:{observed_passed}>{modules_executed}"]
     expected=(att or {}).get("expected_total_tests")
     if expected is not None:
         if not isinstance(expected,int) or isinstance(expected,bool) or expected<0:
@@ -137,6 +149,85 @@ def suite_completeness_errors(manifest,att,passed):
     elif expected is None:
         return ["SUITE_COMPLETENESS_NOT_DERIVED:PASS_COUNT_NOT_ATTRIBUTABLE"]
     return []
+def manifest_identity_errors(manifest,*,candidate_sha,expected_verifier_attempt_id):
+    """FR-07 / BLOCKER-7: typed, distinct, correctly CROSS-BOUND run identities.
+
+    The accepted candidate identity is the manifest's REVISION identity
+    (``input_revision_refs``) and nothing else. ``idempotency_key`` is a stable logical-run label
+    (``runmanifest.build_run_manifest`` / ``scripts/run-gate3-suite.sh:49`` set it to the constant
+    ``gate3-synthetic-implementation-suite``) and ``attempt_id`` is a per-execution unique id
+    (``runmanifest.py`` ``generate_attempt_id``); neither is a candidate revision SHA, so neither
+    may be adopted as one. They are not deleted -- they are reclassified under their own distinct
+    typed checks: the idempotency label must be a non-empty string, and the manifest's run
+    ``attempt_id`` must equal the verifier run attempt the receipt expects.
+    """
+    errors=[]
+    if candidate_sha=="UNBOUND":errors.append("CANDIDATE_SHA_UNBOUND")
+    if not isinstance(manifest,dict):
+        errors.append("RUN_MANIFEST_FILE_ABSENT");return errors
+    revision_refs=manifest.get("input_revision_refs")
+    if not isinstance(revision_refs,list) or not revision_refs or not all(isinstance(r,str) and r.strip() for r in revision_refs):
+        errors.append("CANDIDATE_REVISION_IDENTITY_UNBOUND")
+    elif not isinstance(candidate_sha,str) or candidate_sha not in revision_refs:
+        errors.append("CANDIDATE_SHA_NOT_RUN_MANIFEST_SHA")
+    idempotency_key=manifest.get("idempotency_key")
+    if not isinstance(idempotency_key,str) or not idempotency_key.strip():
+        errors.append("RUN_MANIFEST_IDEMPOTENCY_KEY_IDENTITY_INVALID")
+    attempt_id=manifest.get("attempt_id")
+    if not isinstance(attempt_id,str) or not attempt_id.strip():
+        errors.append("RUN_MANIFEST_ATTEMPT_IDENTITY_ABSENT")
+    elif expected_verifier_attempt_id is None:
+        errors.append("RUN_MANIFEST_ATTEMPT_ID_NOT_BOUND_TO_VERIFIER_ATTEMPT")
+    elif attempt_id!=expected_verifier_attempt_id:
+        errors.append("RUN_MANIFEST_ATTEMPT_ID_NOT_BOUND_TO_EXPECTED_VERIFIER_ATTEMPT")
+    return errors
+def manifest_inventory_errors(manifest,root="."):
+    """FR-08 / BLOCKER-6: present, complete and recompute-verified load-bearing inventory.
+
+    ``run_manifest.json`` makes ``output_artifact_digests`` a REQUIRED property, and the
+    authoritative producer ``runmanifest.build_run_manifest`` always completes the inventory via
+    ``reconcile_output_artifact_digests``, which recomputes every caller-declared digest and fails
+    closed on an unresolvable entry. The receipt re-derives that inventory from the persisted
+    artifacts before it may claim the run: a forged digest, an unresolvable/malformed entry, an
+    absent key and a present-but-empty key all block. ``root`` is the same repository root the
+    producer inventories against (the authoritative runner uses ``pathlib.Path.cwd()``).
+    """
+    declared=manifest.get("output_artifact_digests")
+    if not isinstance(declared,list) or not declared:
+        return ["RUN_MANIFEST_INVENTORY_ABSENT"]
+    _entries,failures=runmanifest.reconcile_output_artifact_digests(declared,root=root)
+    if failures:
+        kinds=sorted({str(f.get("kind")) for f in failures if isinstance(f,dict)}) or ["UNVERIFIABLE"]
+        return ["RUN_MANIFEST_INVENTORY_INCONSISTENT:"+",".join(kinds)]
+    declared_paths={entry.rsplit(":",1)[0] for entry in declared if isinstance(entry,str) and ":" in entry}
+    missing=sorted(set(runmanifest.load_bearing_files(root))-declared_paths)
+    if missing:
+        return [f"RUN_MANIFEST_INVENTORY_INCOMPLETE:{len(missing)}_LOAD_BEARING_PATH(S)_UNDECLARED"]
+    return []
+def resource_evidence_substance_errors(record):
+    """FR-09 / MAJOR-A: absence of resource evidence is not absence of a resource violation.
+
+    ``lease.resource_consistency_errors`` deliberately treats an unobserved field as NOT_OBSERVED
+    and skips it, so a record that observes NOTHING was admitted vacuously. Before the resource
+    axis may be acceptable the record must carry the ceilings-vs-observed recomputation basis: the
+    declared policy limits AND the observed magnitudes the recomputation checks them against.
+    ``observed_max_heavy_children`` is deliberately NOT required -- the authoritative
+    ``Lease.evidence()`` records ``None`` there when no heavy child ran, which is a genuine
+    NOT_OBSERVED value rather than an omission.
+    """
+    if not isinstance(record,dict):return ["RESOURCE_EVIDENCE_NOT_SUBSTANTIVE:NOT_OBJECT"]
+    errors=[]
+    limits=record.get("ceilings")
+    if not isinstance(limits,dict):
+        errors.append("RESOURCE_EVIDENCE_NOT_SUBSTANTIVE:DECLARED_LIMITS_ABSENT")
+    else:
+        for key in ("wall_clock_seconds","disk_mib","concurrency"):
+            if not _is_number(limits.get(key)):
+                errors.append(f"RESOURCE_EVIDENCE_NOT_SUBSTANTIVE:DECLARED_LIMIT_ABSENT:{key}")
+    for key in ("observed_wall_clock_seconds","observed_peak_disk_mib","configured_concurrency"):
+        if not _is_number(record.get(key)):
+            errors.append(f"RESOURCE_EVIDENCE_NOT_SUBSTANTIVE:OBSERVATION_ABSENT:{key}")
+    return errors
 def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None,container_measurement_path=None,resource_evidence_path=None,subject_ref=None,discriminating_report_path=None,expected_verifier_attempt_id=None,control_container_path=None,fixture_container_path=None,out_dir=None,gate0_suite_executed=False,run_manifest_path=None):
     report,re=load_persisted_json(verifier_report_path,kind="VERIFIER_REPORT");meas,me=load_persisted_json(container_measurement_path,kind="CONTAINER_MEASUREMENT");res,rr=load_persisted_json(resource_evidence_path,kind="RESOURCE_EVIDENCE");disc,de=load_discriminating_report(discriminating_report_path)
     measured_sha=meas.get("source_bytes_sha256") if isinstance(meas,dict) else None;stream=meas.get("stream_index") if isinstance(meas,dict) else None
@@ -145,21 +236,18 @@ def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None
     disc_ok,disc_errors=(False,["NO_DISCRIMINATING_VFR"])
     if isinstance(disc,dict):disc_ok,disc_errors=verify_discriminating_report(disc,expected_run_attempt=expected_verifier_attempt_id,control_path=control_container_path,fixture_path=fixture_container_path)
     res_errors=resource_consistency_errors(res) if isinstance(res,dict) else []
+    # FR-09 / MAJOR-A: recompute the substance of the resource record, not merely its parseability.
+    res_substance_errors=resource_evidence_substance_errors(res) if isinstance(res,dict) else []
     # FR-07: candidate identity and suite completeness derive from the EXACT persisted run manifest
     # for the exact selected candidate/attempt; a caller scalar alone can never establish identity.
     manifest=None
     if run_manifest_path and pathlib.Path(run_manifest_path).is_file():
         try:manifest=json.loads(pathlib.Path(run_manifest_path).read_text())
         except Exception:manifest=None
-    cid_errors=[]
-    if candidate_sha=="UNBOUND":
-        cid_errors.append("CANDIDATE_SHA_UNBOUND")
-    elif not isinstance(manifest,dict):
-        cid_errors.append("RUN_MANIFEST_FILE_ABSENT")
-    else:
-        declared=[manifest.get("idempotency_key"),manifest.get("attempt_id")]+list(manifest.get("input_revision_refs") or [])
-        if candidate_sha not in [d for d in declared if isinstance(d,str)]:
-            cid_errors.append("CANDIDATE_SHA_NOT_RUN_MANIFEST_SHA")
+    cid_errors=manifest_identity_errors(manifest,candidate_sha=candidate_sha,expected_verifier_attempt_id=expected_verifier_attempt_id)
+    # FR-08 / BLOCKER-6: the manifest's own load-bearing digest inventory is re-derived, not trusted.
+    inventory_errors=manifest_inventory_errors(manifest) if isinstance(manifest,dict) else []
+    cid_errors.extend(inventory_errors)
     # FR-07 D2: attributable suite completeness (a caller scalar is never sufficient on its own).
     # Reported as ERRORS so the suite axis survives another gate firing first.
     suite_errors=suite_completeness_errors(manifest,att,passed)
@@ -173,8 +261,8 @@ def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None
     # names stay authoritative and must not be renamed).
     if res_errors:
         cid_errors.append("RESOURCE_EVIDENCE_SELF_INCONSISTENT")
-    errors=re+me+rr+ae+de+disc_errors+res_errors+cid_errors
-    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",isinstance(res,dict) and not rr and not res_errors and res.get("resource_failure") is None),("SUITE_COMPLETENESS_NOT_DERIVED",not suite_errors),("CANDIDATE_IDENTITY_UNBOUND",not cid_errors),("NO_TESTS_PASSED",isinstance(passed,int) and not isinstance(passed,bool) and passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok)]
+    errors=re+me+rr+ae+de+disc_errors+res_errors+res_substance_errors+cid_errors
+    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",isinstance(res,dict) and not rr and not res_errors and res.get("resource_failure") is None),("RESOURCE_EVIDENCE_NOT_SUBSTANTIVE",not res_substance_errors),("SUITE_COMPLETENESS_NOT_DERIVED",not suite_errors),("CANDIDATE_IDENTITY_UNBOUND",not cid_errors),("NO_TESTS_PASSED",isinstance(passed,int) and not isinstance(passed,bool) and passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok)]
     blocked=next((n for n,ok in gates if not ok),None)
     def dig(path):
         p=pathlib.Path(path) if path else None

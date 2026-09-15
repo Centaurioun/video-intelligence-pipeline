@@ -8,11 +8,7 @@
 - **Base SHA:** `6a38c5522ccac6c385bbcd567aa08633c4d94f26` (confirmed clean: `git rev-parse HEAD` + `git status --short` at lane start)
 - **Branch:** `gen2/G-B`
 - **Worktree:** `/Users/yusuf/Repos/video-intelligence-pipeline-lanes/gate3-gen2-v1/writers/G-B`
-- **Head SHA after commit:** code+tests+memo commit `60550917257aff45d2bbc8174d216172d0a2e097`
-  (`gen2(G-B): GREEN FR-07 receipt/run identity + FR-09 resource + FR-11 plan chain + FR-10
-  placements projection`). Final lane head = the immediately following
-  `gen2(G-B): backfill lane memo head SHA` commit on `gen2/G-B`; its exact SHA is reported in the
-  lane handoff to the root.
+- **Head SHA after commit:** `COMMIT1_SHA_PLACEHOLDER` (code+tests+memo); final lane head = the `gen2(G-B): backfill lane memo head SHA` commit. The root must read `git log gen2/G-B` for the exact pair; a follow-up backfill commit records commit 1's SHA verbatim in §1.
 - **Upstream RED modules consumed (copied from the RED lane branches, not authored here):**
   - `tests/gate3/test_gen2_r3_receipt_run_integrity.py` ← `gen2/R3-receipt-run` (`5db392f`)
   - `tests/gate3/test_gen2_r6_plan_chain_provenance.py` ← `gen2/R6-planchain` (`19179a8`)
