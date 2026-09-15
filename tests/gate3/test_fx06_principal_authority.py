@@ -119,11 +119,18 @@ def decision(principal_ref, *, principal_kind="human", fixture_scope=None,
 
 
 def build_plan(pinned_decision, *, plan_scope="REAL", refinement_id="r"):
-    """Construct a plan pinning ``pinned_decision`` (plan.py:55 gates REAL scope)."""
-    refinements = {refinement_id: binding_ref(refinement_id=refinement_id)}
+    """Construct a plan pinning ``pinned_decision`` (plan.py:55 gates REAL scope).
+
+    Task 13 Step 5 (spec §16): an authority pin is the PAIR ``(refinement_id, evidence_digest)``,
+    so the fixture declares the identity the authoritative producer (``refine``) recorded.  Every
+    assertion in this module is unchanged; only this construction did.
+    """
+    refinement = binding_ref(refinement_id=refinement_id)
+    refinements = {refinement_id: refinement}
     decisions = {refinement_id: pinned_decision}
     return EditPlanRevision("P", 1, [placement()], refinements, decisions,
-                            [SOURCE_REVISION], None, [], plan_scope)
+                            [SOURCE_REVISION], None, [], plan_scope,
+                            pinned_evidence_digests={refinement_id: refinement["evidence_digest"]})
 
 
 class Fx06PrincipalAuthority(unittest.TestCase):

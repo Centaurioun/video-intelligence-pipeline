@@ -252,7 +252,11 @@ class AuthoritativeBindingT(unittest.TestCase):
                 pinned_refinements={record["refinement_id"]: record},
                 pinned_decisions={record["refinement_id"]:
                                   forged_decision(record["refinement_id"])},
-                source_revision_ids=["rev-honest"], plan_scope="SYNTHETIC_FIXTURE")
+                source_revision_ids=["rev-honest"], plan_scope="SYNTHETIC_FIXTURE",
+                # Task 13 Step 5 (spec §16): the authority pin is the pair
+                # (refinement_id, evidence_digest); the honest producer recorded this identity.
+                # No assertion changes -- only this construction did.
+                pinned_evidence_digests={record["refinement_id"]: record["evidence_digest"]})
             self.assertFalse(plan.export_eligible)
             self.assertFalse(plan.real_authority_eligible)
 
