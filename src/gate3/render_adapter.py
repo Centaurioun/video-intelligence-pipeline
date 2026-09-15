@@ -337,7 +337,14 @@ class SyntheticRenderAdapter:
                     raise ValueError("mapping contradicts the rendered output segments")
         for segment in out.get("segments") or []:
             lo=int(segment["timeline_start_ticks"]);hi=int(segment["timeline_end_ticks"])
-            if lo<=int(frame)<=hi:
+            # FR-13 / placement.py:12: every TimelinePlacement is frozen to endpoint_semantics
+            # "half_open", so a placement owns [lo, hi) and the boundary tick hi belongs to the NEXT
+            # placement on the track (or to nothing when this is the final placement).  An inclusive
+            # upper bound mis-attributed that shared boundary tick to the earlier placement, which is
+            # a wrong reverse mapping: with contiguous placements [0,100) and [100,200) the rendered
+            # coordinate 100 resolved to placement 1, and coordinate 200 -- outside every half-open
+            # placement -- still resolved to placement 2.
+            if lo<=int(frame)<hi:
                 # ``source_interval`` is present only when the segment declares measured source
                 # ticks; an id-resolved A.7 segment instead carries the cross-link to the interval
                 # it pins, and falls back to the timeline interval (the identity hop) otherwise.
