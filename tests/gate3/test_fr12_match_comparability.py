@@ -41,6 +41,7 @@ from gate3.mapping import (
     HOP_SOURCE_PTS_TO_FRAME,
     MappingArtifact,
     mapping_evidence_digest,
+    mapping_identity_address,
 )
 from gate3.relations import determine_relations
 
@@ -106,11 +107,14 @@ def validated_artifact(mapping_id="map-frames-to-proxy", hop=HOP_FRAME_TO_PROXY)
     artifact's declared ``digest`` IS its recomputed evidence digest (Spec §15.2/§15.4 — one
     digest, not two), so the record below is an admissible attributable artifact rather than a
     scalar mapping dict.
+
+    The provisional placeholder digest is the artifact's re-derivable identity ADDRESS
+    ``sha256(mapping_id)`` (Spec §11.1), not an opaque ``digest-<mapping_id>`` label (R-P18).
     """
     provisional = MappingArtifact(
         mapping_id,
         "mapping_artifact",
-        "digest-{}".format(mapping_id),
+        mapping_identity_address(mapping_id),
         ("parent-digest",),
         "RETAIN",
         "AVAILABLE",
@@ -162,11 +166,16 @@ def pre_remediation_scalar_mapping(mapping_id="map-frames-to-proxy", hop=HOP_FRA
 
 
 def unvalidated_mapping(mapping_id="map-unvalidated"):
-    """Same artifact shape but with no validated round-trip evidence (residual None, empty sample)."""
+    """Same artifact shape but with no validated round-trip evidence (residual None, empty sample).
+
+    Its declared ``digest`` is the re-derivable identity address ``sha256(mapping_id)``
+    (Spec §11.1 / R-P18 form 2), so this control isolates the T10 refusal: identity resolves,
+    the recomputed status does not.
+    """
     return MappingArtifact(
         mapping_id,
         "mapping_artifact",
-        "digest-{}".format(mapping_id),
+        mapping_identity_address(mapping_id),
         ("parent-digest",),
         "RETAIN",
         "AVAILABLE",
