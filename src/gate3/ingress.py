@@ -120,7 +120,17 @@ def reject_predicate(raw):
     # A caller-supplied top-level `invocation_provenance` is the A.1 spelling of the same closed
     # object; admitting it without validation would emit a record that fails A.1 afterwards.
     if "invocation_provenance" in raw and not _valid_provenance(raw.get("invocation_provenance")): reasons.append("INVOCATION_PROVENANCE_INVALID")
-    if raw.get("asserts_policy_authorization"): reasons.append("CANDIDATE_MAY_NOT_ASSERT_POLICY")
+    # FX-8 / A.1 (`schemas/gate3/ingress_candidate.json:42`): the field is pinned to
+    # `{"const": false}`, so this producer seam must apply boolean IDENTITY, never Python
+    # truthiness. JSON Schema `const` equality is type-aware: only the genuine boolean `False`
+    # is admissible. A non-boolean value (0, 0.0, "", [], {}, None, ...) lies outside the
+    # field's boolean value domain and could only reach the emitted record as an A.1-invalid
+    # value, so it is rejected under a distinct type code rather than mislabelled as a policy
+    # assertion. A genuine `True` is exactly the assertion A.1 forbids.
+    if "asserts_policy_authorization" in raw:
+        asserted=raw["asserts_policy_authorization"]
+        if not isinstance(asserted,bool): reasons.append("ASSERTS_POLICY_AUTHORIZATION_NOT_BOOLEAN")
+        elif asserted: reasons.append("CANDIDATE_MAY_NOT_ASSERT_POLICY")
     return sorted(set(reasons))
 
 def _downgrade_predicate(raw):
