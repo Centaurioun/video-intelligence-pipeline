@@ -28,11 +28,13 @@ from typing import Any, Mapping
 from gate0.feasibility.macos_stage_b_contract import (
     STAGE_B_SCHEMA_VERSION_V1,
     STAGE_B_SCHEMA_VERSION_V2,
+    STAGE_B_SCHEMA_VERSION_V3,
     HOSTNAME_PROBE_KEY_V2,
     compare_stage_b_receipts,
     compare_stage_b_v2_receipts,
     validate_stage_b_receipt,
     validate_stage_b_v2_receipt,
+    validate_stage_b_v3_receipt,
 )
 from gate0.feasibility.macos_stage_b_os_evidence import (
     CaptureWindow,
@@ -42,6 +44,10 @@ from gate0.feasibility.macos_stage_b_os_evidence import (
 from gate0.feasibility.macos_stage_b_verdict import (
     TERMINAL_SECURITY_FAILURE_CODES,
     derive_stage_b_v2_verdict,
+)
+from gate0.feasibility.macos_stage_b_v3_schema import (
+    HISTORICAL_V1_NON_PROMOTING,
+    HISTORICAL_V2_NON_PROMOTING,
 )
 
 PROBES = ("remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "provider_shaped")
@@ -429,6 +435,97 @@ def verify_v2_receipt(receipt: Mapping[str, Any], *, receipt_path: Path,
         target_safety_artifact=artifact, now=now))
 
 
+def verify_v3_receipt(receipt: Mapping[str, Any], *, receipt_path: Path,
+                      now: str | None = None) -> dict[str, Any]:
+    """The v3 current-certification surface.
+
+    Structural validation of the v3 envelope happens here.  The ordered v3 walk
+    that decides PASS is the v3 predicate/verdict engine (plan Tasks 7-16).  This
+    surface **fails closed** until that engine is wired in, so the dispatcher
+    alone can never promote a v3 envelope to a certification.
+    """
+    try:
+        validate_stage_b_v3_receipt(receipt)
+    except ValueError as exc:
+        return {"status": "INVALID_RECEIPT", "verdict": None, "promoting": False,
+                "failure_code": f"INVALID_RECEIPT:{exc}", "failing_predicate": "structure"}
+    return {"status": "NEEDS_WORK", "verdict": "NEEDS_WORK", "promoting": False,
+            "failure_code": "V3_CERTIFICATION_WALK_NOT_YET_WIRED",
+            "failing_predicate": None}
+
+
+def _verify_legacy(first: Mapping[str, Any], args: argparse.Namespace, version: Any) -> int:
+    """Version-local evaluation, byte-for-byte as before (frozen behaviour)."""
+    if version == STAGE_B_SCHEMA_VERSION_V1:
+        result = verify_receipt(first, synthetic_only=not args.allow_real)
+        if args.repeat_receipt:
+            second = _read(args.repeat_receipt)
+            verify_receipt(second, synthetic_only=not args.allow_real)
+            equal, reason = compare_stage_b_receipts(first, second)
+            if not equal:
+                raise ValueError(f"REPEATABILITY_MISMATCH:{reason}")
+        print(json.dumps(result, sort_keys=True))
+        return 0
+    if version == STAGE_B_SCHEMA_VERSION_V2:
+        result = verify_v2_receipt(
+            first, receipt_path=args.receipt,
+            capture_path=args.os_evidence_capture,
+            artifact_path=args.target_safety_artifact, now=args.now)
+        if args.repeat_receipt:
+            second = _read(args.repeat_receipt)
+            parity, parity_reason = _wall_clock_presence_parity(first, second)
+            if not parity:
+                raise ValueError(f"REPEATABILITY_MISMATCH:{parity_reason}")
+            equal, reason = compare_stage_b_v2_receipts(first, second)
+            if not equal:
+                raise ValueError(f"REPEATABILITY_MISMATCH:{reason}")
+        print(json.dumps(result, sort_keys=True))
+        return 0 if result.get("verdict") == "PASS" else 20
+    raise ValueError("INVALID_SCHEMA_VERSION")
+
+
+def _verify_v3_surface(first: Mapping[str, Any], args: argparse.Namespace, version: Any) -> int:
+    """Current certification eligibility admits ONLY a v3 envelope.
+
+    A v1 or v2 receipt is still evaluated version-locally so its historical
+    outcome stays traceable, but it is reported NON_PROMOTING and exits 20:
+    a legacy exit status never confers certification.
+    """
+    if version == STAGE_B_SCHEMA_VERSION_V3:
+        result = verify_v3_receipt(first, receipt_path=args.receipt, now=args.now)
+        print(json.dumps(result, sort_keys=True))
+        return 0 if result.get("verdict") == "PASS" else 20
+    if version == STAGE_B_SCHEMA_VERSION_V2:
+        try:
+            local = verify_v2_receipt(
+                first, receipt_path=args.receipt,
+                capture_path=args.os_evidence_capture,
+                artifact_path=args.target_safety_artifact, now=args.now)
+            local_verdict = local.get("verdict")
+        except ValueError as exc:
+            local_verdict = f"LOCAL_EVALUATION_FAILED:{exc}"
+        print(json.dumps({"status": HISTORICAL_V2_NON_PROMOTING, "promoting": False,
+                          "schema_version": version,
+                          "historical_version_local_verdict": local_verdict},
+                         sort_keys=True))
+        return 20
+    if version == STAGE_B_SCHEMA_VERSION_V1:
+        # The version-local evaluation is retained for traceability only.  A
+        # historical envelope whose local evaluation rejects it is STILL reported
+        # NON_PROMOTING -- never as a certification and never as a crash.
+        try:
+            local = verify_receipt(first, synthetic_only=not args.allow_real)
+            local_verdict = local.get("status")
+        except ValueError as exc:
+            local_verdict = f"LOCAL_EVALUATION_FAILED:{exc}"
+        print(json.dumps({"status": HISTORICAL_V1_NON_PROMOTING, "promoting": False,
+                          "schema_version": version,
+                          "historical_version_local_verdict": local_verdict},
+                         sort_keys=True))
+        return 20
+    raise ValueError("INVALID_VERSION")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipt", type=Path)
@@ -439,36 +536,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target-safety-artifact", type=Path,
                         help="override the receipt-referenced target-safety artifact (v2)")
     parser.add_argument("--now", help="deterministic RFC 3339 instant for C15 validity (v2)")
+    parser.add_argument("--certification-surface", choices=("legacy", "v3"), default="legacy",
+                        help="legacy keeps version-local evaluation; v3 admits only a v3 envelope")
     args = parser.parse_args(argv)
     try:
         first = _read(args.receipt)
         version = first.get("schema_version")
-        if version == STAGE_B_SCHEMA_VERSION_V1:
-            result = verify_receipt(first, synthetic_only=not args.allow_real)
-            if args.repeat_receipt:
-                second = _read(args.repeat_receipt)
-                verify_receipt(second, synthetic_only=not args.allow_real)
-                equal, reason = compare_stage_b_receipts(first, second)
-                if not equal:
-                    raise ValueError(f"REPEATABILITY_MISMATCH:{reason}")
-            print(json.dumps(result, sort_keys=True))
-            return 0
-        if version == STAGE_B_SCHEMA_VERSION_V2:
-            result = verify_v2_receipt(
-                first, receipt_path=args.receipt,
-                capture_path=args.os_evidence_capture,
-                artifact_path=args.target_safety_artifact, now=args.now)
-            if args.repeat_receipt:
-                second = _read(args.repeat_receipt)
-                parity, parity_reason = _wall_clock_presence_parity(first, second)
-                if not parity:
-                    raise ValueError(f"REPEATABILITY_MISMATCH:{parity_reason}")
-                equal, reason = compare_stage_b_v2_receipts(first, second)
-                if not equal:
-                    raise ValueError(f"REPEATABILITY_MISMATCH:{reason}")
-            print(json.dumps(result, sort_keys=True))
-            return 0 if result.get("verdict") == "PASS" else 20
-        raise ValueError("INVALID_SCHEMA_VERSION")
+        if args.certification_surface == "v3":
+            return _verify_v3_surface(first, args, version)
+        return _verify_legacy(first, args, version)
     except (ValueError, OSError, TypeError) as exc:
         # ``TypeError`` is a backstop only: a malformed capture is rejected as
         # inadmissible evidence in ``_load_capture``, but no unexpected type
