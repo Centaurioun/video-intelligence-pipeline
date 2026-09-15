@@ -281,7 +281,7 @@ assertions are unchanged.
 | 16 assembler/controller/target-safety/run-evidence | **DONE** | `7499fd4` | `e317bf9` | RED ImportError `assemble_stage_b_v3_receipt`; GREEN 3 passed; full suite 0 failed; no v2 target-safety regression |
 | 17 v3 repeatability | **DONE** | `e317bf9` | `e9d4f78` | RED ImportError `compare_stage_b_v3_receipts`; GREEN 7 passed; full suite 0 failed |
 | 18 falsifier sensitivity suite (25/39) | PLANNED | — | — | depends on 15 |
-| 19 legacy freeze | PLANNED | — | — | depends on 18 |
+| 19 legacy freeze | **DONE** | `e9d4f78` | `215f06e` | GREEN 4 passed; mutation check proved the byte-preservation guard is live. Landed BEFORE Task 18 (which is blocked by B2-22); Task 19 has no dependency on the pending predicates |
 | 20 pre-live freeze/build/evidence/certify | PLANNED | — | — | depends on 19; STOP at live boundary |
 
 ### Full-suite trajectory
@@ -303,8 +303,52 @@ assertions are unchanged.
 | after Task 15 `7499fd4` | **`973 passed, 0 failed`** | 17 tests, 0 failures |
 | after Task 16 `e317bf9` | **`976 passed, 0 failed`** | 17 tests, 0 failures |
 | after Task 17 `e9d4f78` | **`983 passed, 0 failed`** | 17 tests, 0 failures |
+| after Task 19 + B2-22 narrowing `215f06e` | **`987 passed, 0 failed`** | 17 tests, 0 failures |
 
 Task 19/20's "0 failures" criterion is met by a genuine zero-failure suite.
+
+### B2-22 NARROWED — C2_C3 and C8_C11 are envelope-agnostic and now wired
+
+Re-reading the v2 engine showed the earlier B2-22 assessment was too pessimistic:
+
+* `_predicate_c2_c3` reads **only** `receipt["entitlements"]` and checks
+  `network_client`/`network_server` are `False`. The v3 envelope carries that
+  object verbatim, so the v2 predicate applies unchanged.
+* `_predicate_c8_c11` reads **only** the four generic rows'
+  `connected` / `transmitted_bytes` / `os_permission_denied`. The real worker's
+  `_v2_generic_row` emits all three, so it also applies unchanged.
+
+`derive_stage_b_v3_verdict` therefore calls the v2 engine's `_predicate_c2_c3`
+and `_predicate_c8_c11` **directly**, and the redundant fail-closed wrappers were
+deleted. Both now report `SATISFIED` on a clean v3 envelope, and the walk blocks
+at **C13** instead of C2_C3.
+
+**The fail-closed set is now C13, C15, C12** (three predicates, not five). The
+permanent guard oracle was updated accordingly. C13/C15/C12 remain genuinely
+undefined for v3: they need an OS-evidence / target-safety / C12 linkage that no
+task body specifies. The owner decision is therefore smaller than first
+reported, but still needed for Tasks 18 and 20.
+
+### B2-26 — `make_v3_receipt` rows omitted a primitive the real worker emits
+
+The fixture's probe rows carried only
+`probe_execution_id, process_identity, attempted, connected, transmitted_bytes,
+denied_stage`. The real worker's rows additionally carry `os_permission_denied`,
+`attempted_bytes` and `errno_observed` (via `_v2_generic_row`). Because
+`_predicate_c8_c11` reads `os_permission_denied`, the fixture made that predicate
+**unsatisfiable on an otherwise clean envelope** — it would have reported
+`NOT_OBSERVED` forever and been misdiagnosed as a plan gap. The rows now mirror
+the real worker's output.
+
+### Methodology correction — stale bytecode invalidated a mutation check
+
+The Task 19 mutation check first appeared to show the guard stuck failing after
+restore. The source and fixtures were provably correct: a **stale
+`__pycache__/*.pyc` compiled from the mutated source** was being reused, because
+restoring the file with `cp` produced a timestamp Python accepted as current.
+Clearing `tests/**/__pycache__` resolved it and the guard passed. Recorded
+because mutation-check methodology that ignores bytecode caching can produce a
+false "guard is broken" conclusion — and, worse, could mask a real one.
 
 ### B2-25 — the Task-17 source-identity oracle was vacuous
 
