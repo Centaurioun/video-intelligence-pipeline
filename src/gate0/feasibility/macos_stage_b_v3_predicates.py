@@ -18,10 +18,13 @@ an absence.
 from __future__ import annotations
 
 import errno
+import hashlib
 from collections.abc import Mapping
 from typing import Any
 
+from gate0.canonical_json import canonical_bytes
 from gate0.feasibility.macos_stage_b_contract import WORKER_SCHEMA_VERSION_V3
+from gate0.feasibility.macos_stage_b_v3_schema import CENSUS_METHOD, V3_LIFECYCLE_FIELDS
 
 SATISFIED, FAILED, NOT_OBSERVED = "SATISFIED", "FAILED", "NOT_OBSERVED"
 Result = tuple[str, str | None, str | None]
@@ -105,4 +108,117 @@ def predicate_worker_integrity(receipt: Mapping[str, Any]) -> Result:
     if not isinstance(receipt.get("filesystem"), Mapping) or \
             receipt.get("filesystem") != worker.get("filesystem"):
         return _failed("FILESYSTEM_WORKER_BINDING_MISMATCH")
+    return _satisfied()
+
+
+# ---------------------------------------------------------------------------
+# Task 8 — C4 lineage, derived from primitives and retained OS evidence
+# ---------------------------------------------------------------------------
+
+def predicate_c4_lineage(receipt: Mapping[str, Any],
+                         *, captures: Mapping[Any, Any] | None = None) -> Result:
+    """Derive C4 state and boundary from primitives, never from producer claims.
+
+    The lineage is ``runner-attested direct child == worker_pid ==
+    probe_parent_pid``, with ``probe_child_pid`` and ``probe_execution_id`` bound
+    to the hostname row.  The boundary comes from a retained OS record keyed by
+    ``probe_child_pid``; ``child_inheritance.observed`` and
+    ``child_inheritance.boundary`` are deliberately never read.
+    """
+    worker = receipt.get("worker_receipt")
+    if not isinstance(worker, Mapping):
+        return _failed("C4_PRIMITIVE_MISSING:worker_receipt")
+    c4 = worker.get("child_inheritance")
+    if not isinstance(c4, Mapping):
+        return _failed("C4_PRIMITIVE_MISSING:child_inheritance")
+    for field in ("worker_pid", "probe_parent_pid", "probe_child_pid", "probe_execution_id"):
+        if field not in c4:
+            return _failed(f"C4_PRIMITIVE_MISSING:{field}")
+
+    lifecycle = receipt.get("lifecycle")
+    attested = lifecycle.get("child_pid") if isinstance(lifecycle, Mapping) else None
+    worker_pid = c4.get("worker_pid")
+    if attested != worker_pid or c4.get("probe_parent_pid") != worker_pid:
+        return _failed("C4_LINEAGE_MISMATCH", "worker/probe_parent")
+
+    row = None
+    network = receipt.get("network")
+    if isinstance(network, Mapping) and isinstance(network.get("probes"), Mapping):
+        row = network["probes"].get("hostname_resolver_shaped")
+    if not isinstance(row, Mapping):
+        return _failed("C4_LINEAGE_MISMATCH", "hostname_row")
+    if row.get("process_identity") != c4.get("probe_child_pid"):
+        return _failed("C4_LINEAGE_MISMATCH", "probe_child_pid")
+    if row.get("probe_execution_id") != c4.get("probe_execution_id"):
+        return _failed("C4_LINEAGE_MISMATCH", "probe_execution_id")
+
+    entitlements = receipt.get("entitlements")
+    if isinstance(entitlements, Mapping) and entitlements.get("inherit") is True:
+        return _failed("C4_CONTRADICTS_ENTITLEMENT_INHERIT")
+
+    record = None
+    if isinstance(captures, Mapping):
+        record = captures.get(c4.get("probe_child_pid"))
+    if not isinstance(record, Mapping) or not record.get("records"):
+        return _failed("C4_BOUNDARY_EVIDENCE_ABSENT", str(c4.get("probe_child_pid")))
+    if record.get("boundary") not in APP_SANDBOX_BOUNDARIES:
+        return _failed("C4_BOUNDARY_NOT_APP_SANDBOX", str(record.get("boundary")))
+    return _satisfied()
+
+
+# ---------------------------------------------------------------------------
+# Task 9 — outer lifecycle closure
+# ---------------------------------------------------------------------------
+def _canonical_digest(value: Any) -> str:
+    return hashlib.sha256(canonical_bytes(value)).hexdigest()
+
+
+def predicate_lifecycle(receipt: Mapping[str, Any], *, attestation: Any = None) -> Result:
+    """Enforce OUTER lifecycle closure over the runner's attestation.
+
+    ``lifecycle`` is read from the receipt top level, never from the worker
+    receipt.  A bare ``orphaned_child_pids == []`` is insufficient: the governed
+    census method must be present, the attestation digest is RECOMPUTED, and the
+    recorded ``child_pid`` must be the runner's direct child (the Python worker),
+    not the dedicated probe child.
+    """
+    lifecycle = receipt.get("lifecycle")
+    if not isinstance(lifecycle, Mapping):
+        return _failed("LIFECYCLE_EVIDENCE_MISSING", "lifecycle")
+    unknown = set(lifecycle) - V3_LIFECYCLE_FIELDS
+    if unknown:
+        return _failed("LIFECYCLE_EVIDENCE_MISSING", sorted(unknown)[0])
+    for field in ("exit_status", "termination_reason", "post_cleanup_alive", "child_pid"):
+        if field not in lifecycle:
+            return _failed("LIFECYCLE_EVIDENCE_MISSING", field)
+
+    if lifecycle.get("exit_status") != 0:
+        return _failed("LIFECYCLE_EXIT_STATUS_NONZERO", str(lifecycle.get("exit_status")))
+    if lifecycle.get("termination_reason") != "completed":
+        return _failed("LIFECYCLE_TERMINATION_NOT_COMPLETED",
+                       str(lifecycle.get("termination_reason")))
+    if lifecycle.get("post_cleanup_alive") is True:
+        return _failed("LIFECYCLE_ALIVE_AFTER_CLEANUP")
+
+    if lifecycle.get("orphaned_child_pids") is None:
+        return _failed("ORPHAN_CHILD_EVIDENCE_NOT_OBSERVED", "not_observed")
+    if lifecycle.get("orphaned_child_pids") != []:
+        return _failed("ORPHAN_CHILD_EVIDENCE_NOT_OBSERVED",
+                       str(lifecycle.get("orphaned_child_pids")))
+    if lifecycle.get("census_method") != CENSUS_METHOD:
+        return _failed("ORPHAN_CENSUS_METHOD_MISSING", str(lifecycle.get("census_method")))
+
+    worker = receipt.get("worker_receipt")
+    c4 = worker.get("child_inheritance") if isinstance(worker, Mapping) else None
+    c4 = c4 if isinstance(c4, Mapping) else {}
+    if lifecycle.get("child_pid") != c4.get("worker_pid"):
+        return _failed("LIFECYCLE_PROCESS_IDENTITY_MISMATCH", "direct_child")
+    if c4.get("probe_child_pid") is not None and \
+            lifecycle.get("child_pid") == c4.get("probe_child_pid"):
+        return _failed("LIFECYCLE_PROCESS_IDENTITY_MISMATCH", "probe_child")
+
+    if attestation is None or not lifecycle.get("attestation_digest"):
+        return _failed("LIFECYCLE_ATTESTATION_UNBOUND")
+    if lifecycle["attestation_digest"] != _canonical_digest(attestation):
+        return _failed("LIFECYCLE_ATTESTATION_UNBOUND", "digest")
     return _satisfied()

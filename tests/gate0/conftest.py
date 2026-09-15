@@ -37,6 +37,7 @@ import subprocess
 
 import pytest
 
+from gate0.canonical_json import canonical_bytes
 from gate0.feasibility.macos_stage_b_contract import (
     CERTIFIED_STAGE_A_CANDIDATE_SHA,
     HOSTNAME_PROBE_KEY_V2,
@@ -126,6 +127,28 @@ APPROVED_CN = "Apple Development: yiseri@gmail.com (67CW4SFWPM)"
 DR_FORM = ('identifier "org.centaurioun.video-intelligence-pipeline.gate0.stageb" '
            'and anchor apple generic and certificate leaf[subject.CN]')
 BASELINE_ENTITLEMENT_SHA = "c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4"
+
+# ---------------------------------------------------------------------------
+# Task 9: the runner attestation and its canonical digest.
+#
+# The v3 lifecycle predicate RECOMPUTES the attestation digest rather than
+# trusting the producer's recorded value, so the fixture's recorded digest is
+# derived from the same canonical serialization the predicate uses.
+# ---------------------------------------------------------------------------
+ATTESTATION = {
+    "attestation_schema": "stage-b-runner-attestation.v3",
+    "bundle_identifier": "org.centaurioun.video-intelligence-pipeline.gate0.stageb",
+    "child_pid": 100,
+    "child_exit_status": 0,
+}
+
+
+def canonical_digest(value) -> str:
+    return hashlib.sha256(canonical_bytes(value)).hexdigest()
+
+
+def make_attestation() -> dict:
+    return copy.deepcopy(ATTESTATION)
 
 _RAW_RECORD_FIELD_NAMES: tuple[str, ...] = tuple(
     field.name for field in dataclass_fields(RawOsRecord)
@@ -565,7 +588,7 @@ def make_v3_receipt():
             "lifecycle": {"exit_status": 0, "termination_reason": "completed",
                           "post_cleanup_alive": False, "child_pid": c4["worker_pid"],
                           "orphaned_child_pids": [], "census_method": CENSUS_METHOD,
-                          "attestation_ref": run_id, "attestation_digest": "f" * 64},
+                          "attestation_ref": run_id, "attestation_digest": canonical_digest(ATTESTATION)},
             "repeatability": {"app_digest": "a" * 64, "signature_identity": APPROVED_CN,
                               "entitlements_digest": BASELINE_ENTITLEMENT_SHA},
             "worker_receipt": worker,
@@ -643,6 +666,30 @@ def wall_clock_subprocess_run():
     derives ``TARGET_SAFETY_STATE:STALE``.
     """
     return REAL_SUBPROCESS_RUN
+
+
+# ---------------------------------------------------------------------------
+# Task 8: retained OS-evidence captures, keyed by the dedicated probe child PID.
+#
+# The v3 C4 predicate derives the boundary from a retained OS record keyed by
+# ``probe_child_pid`` rather than from any producer-authored claim.  A capture
+# with no retained raw record is the "absent" case, never a satisfying one.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def os_records():
+    return {200: {"capture_id": "cap-1",
+                  "probe_execution_id": "r1:hostname_resolver_shaped",
+                  "boundary": "APP_SANDBOX",
+                  "records": [{"record_id": "r1", "pid": 200,
+                               "probe_execution_id": "r1:hostname_resolver_shaped",
+                               "denial_class": "APP_SANDBOX_DENIED"}]}}
+
+
+@pytest.fixture
+def attestation():
+    """The runner attestation whose canonical digest the lifecycle must be bound to."""
+    return make_attestation()
 
 
 # ---------------------------------------------------------------------------
