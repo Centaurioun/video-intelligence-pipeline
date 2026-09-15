@@ -29,15 +29,11 @@ observed summary booleans must be *derived* from the observation's own typed fie
 trusted as self-declaration (a plain truthiness test leaves FX-1's stream forgery open, because a
 forger tampers the summary boolean and the typed fields consistently).
 
-CONFLICT RECORDED (not authored as a test here): the owner requirement also asks that "the
-attestation's `verifier_attempt_id` must equal the expected attempt when one is supplied".  That
-clause is NOT enforceable in `src/gate3/receipt.py` without breaking a closed-FR positive control:
-`gate3.verify.build_verifier_attestation_from_re_derivation` generates an independent per-attempt
-identity (`verify.py:72`), so on every honest chain the attestation's `verifier_attempt_id` differs
-from the caller's `expected_verifier_attempt_id` (which the current callers pass as the B2/run
-attempt).  Enforcing equality would therefore flip `tests/gate3/test_receipt.py:14` and
-`tests/gate3/test_fr09_resource_recovery.py` positive controls from claimable to blocked.  See lane
-memo section 9.  No existing test was weakened, skipped or edited.
+RESOLVED (lane R9, RR-1 + RR-6): the owner requirement that "the attestation's
+`verifier_attempt_id` must equal the expected attempt when one is supplied" is now ENFORCED in
+`src/gate3/receipt.py`, and this module's honest chain supplies the run attempt to the producer, so
+`test_attestation_attempt_is_bound_to_the_run_attempt` asserts the binding itself.  No existing test
+assertion was weakened, skipped or deleted.
 """
 import copy
 import json
@@ -130,7 +126,12 @@ def _honest_chain(work_dir):
         container_path=selected["path"],
     )
     assert "blocked" not in refinement, f"setup failed: honest refinement blocked: {refinement}"
-    run_verification(evidence_dir=str(work), subjects=[refinement], container_path=selected["path"])
+    run_verification(
+        evidence_dir=str(work),
+        subjects=[refinement],
+        container_path=selected["path"],
+        attempt_id=ATTEMPT_ID,
+    )
     _write_json(work / "container-measurement.json", measurement_record(measurement))
     _write_json(work / "resource-evidence.json", _resource_evidence())
     fixture = generate_fixture("vfr_nonuniform", work, out_name="fixture.mp4")
@@ -144,6 +145,7 @@ def _honest_chain(work_dir):
         work / "run-manifest.json",
         {
             "idempotency_key": SELECTED_CANDIDATE_SHA,
+            "attempt_id": ATTEMPT_ID,
             "failures": [],
             "tool_runtime_observations": {"modules_executed": 1, "tests_passed": 1},
         },
@@ -327,26 +329,15 @@ class TestFx01ReceiptBinding(unittest.TestCase):
                 attack="persisted measurement declares a stream the observation did not measure",
             )
 
-    def test_attestation_naming_an_unrelated_verifier_attempt_is_recorded(self):
-        """Evidence, not a gate: the honest verifier attempt is independent of the run attempt.
-
-        `gate3.verify.build_verifier_attestation_from_re_derivation` mints its own
-        `verifier_attempt_id` (`verify.py:72`), and the current callers pass the B2/run attempt as
-        `expected_verifier_attempt_id`.  This test records that divergence, which is why the
-        owner's "attestation attempt == expected attempt" clause cannot be enforced inside
-        `build_receipt` without breaking the closed-FR positive controls (lane memo section 9).
-        It asserts only what is observable today, so it does not encode the gated behaviour.
-        """
+    def test_attestation_attempt_is_bound_to_the_run_attempt(self):
+        """D1(c) closed: the honest attestation records the run attempt, not a minted identity."""
         with scratch_dir("fx01-attempt-identity") as d:
             chain = _honest_chain(d)
             attestation_attempt = chain["report"]["attestation"]["verifier_attempt_id"]
-            self.assertIsInstance(attestation_attempt, str)
-            self.assertTrue(attestation_attempt)
-            self.assertNotEqual(
+            self.assertEqual(
                 attestation_attempt,
                 chain["base"]["expected_verifier_attempt_id"],
-                "producer behaviour changed: the attestation attempt is now bound to the run "
-                "attempt, so the owner's D1(c) clause becomes enforceable in build_receipt",
+                "the producer must record the caller/run-supplied attempt identity verbatim",
             )
 
 
