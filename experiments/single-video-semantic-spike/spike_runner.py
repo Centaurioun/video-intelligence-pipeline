@@ -5,6 +5,8 @@ Not production Gate-0 implementation. No network, no downloads.
 """
 from __future__ import annotations
 import argparse, hashlib, json, subprocess, sys
+import torch
+from PIL import Image
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -136,6 +138,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--every-seconds", type=float, default=4.5)
     ap.add_argument("--top-k", type=int, default=5)
+    ap.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    ap.add_argument("--batch-size", type=int, default=8)
     a = ap.parse_args(argv)
 
     video, out = Path(a.video).resolve(), Path(a.out).resolve()
@@ -149,18 +153,29 @@ def main(argv=None) -> int:
     frames = enumerate_frames(video)
     selected = select_coarse(frames, num, den, a.every_seconds)
 
+    if a.device == "mps" and not (torch.backends.mps.is_built()
+                                   and torch.backends.mps.is_available()):
+        raise SystemExit("MPS_REQUESTED_BUT_UNAVAILABLE")
     adapter = LocalSiglipEmbeddingAdapter.load_cpu(
         Path(a.model_root), expected_weights_sha256=a.weights_sha256)
+    dev = torch.device(a.device)
+    adapter.model.to(dev).eval()
 
     image_vectors = []
     batch = extract_frames_batch(video, [r["frame_ordinal"] for r in selected], thumbs)
-    for row in selected:
-        png = batch[row["frame_ordinal"]]
-        res = adapter.embed("pixels", png.read_bytes())
-        if res.vector is None:
-            raise RuntimeError(f"IMAGE_EMBED_FAILED:{res.status}:{res.failure_reason}")
-        vec = to_vector(res)
-        image_vectors.append({"row": row, "png": png.name, "vector": vec})
+    pngs = [batch[r["frame_ordinal"]] for r in selected]
+    with torch.inference_mode():
+        for i in range(0, len(pngs), a.batch_size):
+            chunk = pngs[i:i + a.batch_size]
+            ims = [Image.open(p).convert("RGB") for p in chunk]
+            inp = adapter.processor(images=ims, return_tensors="pt")
+            inp = {k: (v.to(dev) if hasattr(v, "to") else v) for k, v in inp.items()}
+            feats = adapter.model.get_image_features(**inp).pooler_output.detach().to("cpu")
+            if a.device == "mps":
+                torch.mps.synchronize()
+            for row, png, f in zip(selected[i:i + a.batch_size], chunk, feats):
+                image_vectors.append({"row": row, "png": png.name,
+                                      "vector": [float(x) for x in f]})
 
     results = {"source_video": str(video), "source_sha256": src_sha,
                "stream": stream, "enumerated_frame_count": len(frames),
