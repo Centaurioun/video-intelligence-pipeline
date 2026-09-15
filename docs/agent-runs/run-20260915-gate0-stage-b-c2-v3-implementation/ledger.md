@@ -266,7 +266,7 @@ assertions are unchanged.
 | — B1 deterministic-time seam | **DONE** | `a8ab9bb` | `8634264` | 4 dual-behaviour proofs; full suite 0 failed |
 | 3 Swift Mode A + census ingest | **DONE** | `8634264` | `fe3a646` | Swift RED compile-failure on planned-absent interfaces; Swift 17/0 (RunnerConfig 4→8, Lifecycle 3→7); parity 3 passed |
 | 4 execution/verifier source identity | **DONE** | `fe3a646` | `05202c9` | RED module-absent; GREEN 7 passed; worker regression 18 passed |
-| 5 worker v3 lazy Stage-A isolation | PARTIAL | `05202c9` | — | lazy import + `MAIN_IMPORT_PROBE` landed in Task 4; mode-sensitive identity/filesystem, `run_worker` rewrite, census/ABI, spawn seam and zero-live-I/O harness remain |
+| 5 worker v3 lazy Stage-A isolation | **DONE** | `05202c9` | `5766a5c` | RED module-absent for census, then behavioural; `--collect-only` = **29** (18 worker + 11 census); GREEN 29 passed; v2 regression 18 passed; full suite 0 failed |
 | 6 certification dispatcher | READY_WRITE | `05202c9` | — | not started |
 | 7–14 v3 predicates (single writer) | PLANNED | — | — | depends on 5 |
 | 15 v3 verdict + terminal sweep | PLANNED | — | — | depends on 7–14 |
@@ -285,9 +285,47 @@ assertions are unchanged.
 | after Task 2 `a8ab9bb` | `25 failed, 786 passed` | — |
 | after the B1 seam `8634264` | `815 passed, 0 failed` | — |
 | after Task 3 `fe3a646` | `818 passed, 0 failed` | **17 tests, 0 failures** |
-| after Task 4 `05202c9` | **`825 passed, 0 failed`** | 17 tests, 0 failures |
+| after Task 4 `05202c9` | `825 passed, 0 failed` | 17 tests, 0 failures |
+| after Task 5 `5766a5c` | **`854 passed, 0 failed`** | 17 tests, 0 failures |
 
 Task 19/20's "0 failures" criterion is met by a genuine zero-failure suite.
+
+### B2-12 … B2-16 — Task 5 defects and harness corrections
+
+**B2-12 — the plan's census fake references an attribute it never defines.**
+`FakeProcListchildpids.__call__` consults `self.full_pids`, which `__init__`
+never sets, so the literal fake raises `AttributeError` on every successful path.
+The `always_full_pids` branch already returns early, so the reference was dead
+leftover state. **Resolution:** removed; `fill_until_pids` and `always_full_pids`
+remain deliberately distinct (R9-1 preserved).
+
+**B2-13 — the v3 dedicated-attempt seam cannot reuse the v2 function name.** The
+v2 `_run_dedicated_hostname_attempt` stamps a target-safety reference and derives
+`denied_stage` from the child, whereas v3 must carry `asserted_stage` verbatim.
+Overloading the name would silently change v2 behaviour. **Resolution:** a
+distinct `_run_dedicated_hostname_attempt_v3` seam; v2 is untouched.
+
+**B2-14 — the plan's `run_worker` shape contradicts its own v2 regression
+requirement.** The body reads `cfg["execution_mode"]` unconditionally and emits
+`WORKER_SCHEMA_VERSION_V3`, yet Task 5 Step 5 requires
+`test_macos_stage_b_worker.py` to pass with only a single deliberate update and
+Global Constraint 3 forbids rewriting historical v2 tests. **Resolution:**
+`run_worker` dispatches on the presence of `execution_mode` — absent means a
+historical v2 invocation taking `_run_worker_v2` byte-for-byte, present means v3.
+All 18 historical v2 worker nodes pass unchanged.
+
+**B2-15 — the source identity cannot run under the mandatory Popen trap.** The
+real `compute_source_identity` shells out to `git`, and R9-4/R9-5's autouse trap
+replaces `subprocess.Popen`, so every worker v3 node would abort. **Resolution:**
+the worker harness doubles `compute_source_identity`; its real behaviour has its
+own Task-4 oracles. The trap is kept exactly as the plan specifies.
+
+**B2-16 — a plain `from … import` defeats the module-isolation oracle.**
+`from gate0.feasibility import macos_stage_a` can be satisfied from the parent
+package's cached attribute and then never re-registers the submodule in
+`sys.modules`. This made `test_stage_a_mode_still_performs_stage_a` pass in
+isolation and fail in the full suite. **Resolution:** the Stage-A double uses
+`importlib.import_module`, which always consults and populates `sys.modules`.
 
 
 ## Workspace-verifier baseline (Task 20 Step N pre-validation)
