@@ -1,0 +1,16 @@
+{
+  "attack": "B-09",
+  "contract_clause": "FR-01",
+  "observed": {
+    "artifact_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "artifact_reason": null,
+    "artifact_verified_by_module": true,
+    "files_hashing_to_declared_digest": [],
+    "record_binding_eligible": true,
+    "record_consumable_for_binding": true,
+    "record_derivation": "persisted_measurement_artifact",
+    "refine_blocked": null
+  },
+  "title": "caller-authored measurement artifact with no byte attribution binds",
+  "verdict": "EXPLOIT"
+}
