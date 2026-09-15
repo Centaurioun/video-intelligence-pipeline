@@ -185,8 +185,17 @@ def main(argv=None) -> int:
               f"- source: `{video}`", f"- sha256: `{src_sha}`",
               f"- timebase: `{num}/{den}`", f"- enumerated frames: {len(frames)}",
               f"- sampled frames: {len(selected)}", ""]
+    text_vecs = {}
+    with torch.inference_mode():
+        ti = adapter.processor(text=list(a.query), padding="max_length", return_tensors="pt")
+        ti = {k: (v.to(dev) if hasattr(v, "to") else v) for k, v in ti.items()}
+        tf = adapter.model.get_text_features(**ti).pooler_output.detach().to("cpu")
+        if a.device == "mps":
+            torch.mps.synchronize()
+        for q, f in zip(a.query, tf):
+            text_vecs[q] = [float(x) for x in f]
     for q in a.query:
-        qv = to_vector(adapter.embed("text", q))
+        qv = text_vecs[q]
         ranked = sorted(
             ({"rank": 0, "score": cosine(qv, e["vector"]), "frame_ordinal": e["row"]["frame_ordinal"],
               "pts": e["row"]["pts"], "timebase": e["row"]["timebase"],
