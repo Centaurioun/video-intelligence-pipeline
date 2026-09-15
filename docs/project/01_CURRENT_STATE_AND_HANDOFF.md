@@ -11,12 +11,12 @@
 - Gate 0: `controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
 - Gate 1: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
 - Gate 2: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
-- Gate 3: `controller/gate3/portfolio-v1@3ba8bc1f8975fca77f206e7089d65c794201ebee`
+- Gate 3: `controller/gate3/portfolio-v1@48d398290b7549479515c9ebb75b03a79d21e0d6`
 
 **Gate-3 accepted functional code SHA:** `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`  
 **Gate-3 accepted evidence head (docs-only over the code SHA):** `dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`  
 **Gate-3 corrected docs preservation tip:** `d02186627ddb48113b79ddd97022dfc5062200bf`  
-**Gate-3 independent acceptance audit:** `audit/gate3-functional-acceptance-reconciliation-20260915@30ba82a8cc7dcec0273b072f8b828c6deae086ba`  
+**Gate-3 independent acceptance audit:** `audit/gate3-functional-acceptance-reconciliation-20260915@9caeb3529f3051955f5d7cd53e4d28a7b8eccfc5`  
 **Gate-3 preserved remote authority / plan refs:** `experiment/gate3-authority-protocol-v1@edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`, `planning/gate3-authority-protocol-v1@c926195b19edea00171f1824299dbb9d4cbdde02`  
 **Gate-3 functional disposition:** `GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`  
 **Gate-3 historical static-security disposition (unchanged):** `AUTHORITY_PROTOCOL_STATIC_CERTIFICATION_BLOCKED`  
@@ -211,7 +211,7 @@ require a newly authorized recertification cycle, which does not exist.
 
 Controller:
 
-`controller/gate3/portfolio-v1@3ba8bc1f8975fca77f206e7089d65c794201ebee`
+`controller/gate3/portfolio-v1@48d398290b7549479515c9ebb75b03a79d21e0d6`
 
 Maturity remains `M1_CONTRACTED`. Protected-media editing/export, real-media validation and production QC
 remain `NOT_OBSERVED` and unauthorized. A **Gate-3 local synthetic functional prototype implementation now
@@ -227,7 +227,7 @@ Accepted functional epoch:
   `/Users/yusuf/Repos/video-intelligence-pipeline-functional-v1`), remotely preserved at
   `d02186627ddb48113b79ddd97022dfc5062200bf`;
 - functional disposition: `GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`;
-- independent acceptance audit: `audit/gate3-functional-acceptance-reconciliation-20260915@30ba82a8cc7dcec0273b072f8b828c6deae086ba`;
+- independent acceptance audit: `audit/gate3-functional-acceptance-reconciliation-20260915@9caeb3529f3051955f5d7cd53e4d28a7b8eccfc5`;
 - corrected docs preservation tip: `d02186627ddb48113b79ddd97022dfc5062200bf`;
 - preserved remote authority / plan refs: `experiment/gate3-authority-protocol-v1@edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`,
   `planning/gate3-authority-protocol-v1@c926195b19edea00171f1824299dbb9d4cbdde02`.

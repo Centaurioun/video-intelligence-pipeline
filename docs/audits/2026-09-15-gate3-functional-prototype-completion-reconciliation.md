@@ -32,8 +32,8 @@ certification artifact.
 | Base / frozen candidate | `d36765212ecb34e0aa7565998b47969a2253d67e` |
 | Functional branch / worktree | `experiment/gate3-functional-prototype-v1` in `/Users/yusuf/Repos/video-intelligence-pipeline-functional-v1` |
 | Corrected docs preservation tip | `d02186627ddb48113b79ddd97022dfc5062200bf` |
-| Independent acceptance audit ref/SHA | `audit/gate3-functional-acceptance-reconciliation-20260915` @ `30ba82a8cc7dcec0273b072f8b828c6deae086ba` |
-| Gate-3 controller ref/SHA after update | `controller/gate3/portfolio-v1` @ `3ba8bc1f8975fca77f206e7089d65c794201ebee` |
+| Independent acceptance audit ref/SHA | `audit/gate3-functional-acceptance-reconciliation-20260915` @ `9caeb3529f3051955f5d7cd53e4d28a7b8eccfc5` |
+| Gate-3 controller ref/SHA after update | `controller/gate3/portfolio-v1` @ `48d398290b7549479515c9ebb75b03a79d21e0d6` |
 | Preserved remote authority / plan refs | `origin/experiment/gate3-authority-protocol-v1` @ `edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`; `origin/planning/gate3-authority-protocol-v1` @ `c926195b19edea00171f1824299dbb9d4cbdde02` |
 | Functional remote ref | `origin/experiment/gate3-functional-prototype-v1` @ `d02186627ddb48113b79ddd97022dfc5062200bf` |
 | Functional disposition | `GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED` |
