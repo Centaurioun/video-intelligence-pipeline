@@ -10,7 +10,11 @@ cross-space Match only when
 * ``reconstruction is False``;
 * its FR-04 status is RECOMPUTED from transform evidence to ``exact``/``quantized`` through the
   mapping authority's own ``validate_hop`` (never a caller-declared ``exactness`` token, never a
-  bare mapping-like object carrying only the legacy truthy fields); and
+  bare mapping-like object carrying only the legacy truthy fields);
+* it RESOLVES to an attributable mapping ARTIFACT (Spec §11.1: ``artifact_type``, ``mapping_id``,
+  non-empty ``parents``, ``producer_attempt_id``, ``retention``, ``availability`` and a
+  re-derivable ``digest``) — provenance is ADDITIONAL authority and never replaces the T10
+  recomputation; the relation cites the recomputed ``evidence_digest`` of the mapping used; and
 * its declared coordinate domain pair (``from_domain``/``to_domain`` when present, else derived from
   ``hop``) set-equals the two compared records' DIFFERING ``time_domain`` pair, so mere intersection
   with one side is not connection.
@@ -27,6 +31,8 @@ from gate3.mapping import (
     HOP_TIMELINE_TO_RENDERED,
     METHOD_TOKENS,
     MappingArtifact,
+    mapping_evidence_digest,
+    mapping_is_attributable,
     validate_hop,
 )
 
@@ -143,10 +149,13 @@ def _connects_spaces(fields,a,b):
 
 
 def _mapping_proof(m,a,b):
-    """A validated mapping artifact record may license a cross-space comparison between ``a``/``b``.
+    """A validated, ATTRIBUTABLE mapping artifact may license a cross-space comparison.
 
-    FR-04/FR-12 predicate, entirely fail-closed: recomputed ``validate_hop`` status in
-    ``("exact","quantized")`` AND a declared domain pair that connects the two compared spaces.
+    FR-04/FR-12 predicate (Spec §11): the mapping must RESOLVE to an attributable artifact whose
+    own evidence digest recomputes AND whose FR-04/T10 status recomputes to exact/quantized AND
+    whose declared domain pair connects the two compared spaces.  Artifact provenance is
+    ADDITIONAL admission authority; it never replaces T10 verification.  A bare scalar dict has
+    no artifact origin and is refused.
     """
     try:
         fields=_mapping_fields(m)
@@ -154,8 +163,11 @@ def _mapping_proof(m,a,b):
         if not _transform_evidence_wellformed(fields):return None
         if not _connects_spaces(fields,a,b):return None
         if validate_hop(_MappingEvidence(fields)) not in BINDING_STATUSES:return None
+        if not mapping_is_attributable(m):return None
+        digest=mapping_evidence_digest(m)
+        if not isinstance(digest,str) or not digest:return None
         ref=fields["ref"]
-        return {"mapping_artifact_ref":ref,"mapping_id":ref}
+        return {"mapping_artifact_ref":ref,"mapping_id":ref,"evidence_digest":digest}
     except Exception:
         return None
 

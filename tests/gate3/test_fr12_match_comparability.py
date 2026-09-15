@@ -40,6 +40,7 @@ from gate3.mapping import (
     HOP_FRAME_TO_PROXY,
     HOP_SOURCE_PTS_TO_FRAME,
     MappingArtifact,
+    mapping_evidence_digest,
 )
 from gate3.relations import determine_relations
 
@@ -98,9 +99,15 @@ def proxy_or_timeline(assertion_id, start, end, time_domain):
     )
 
 
-def validated_mapping(mapping_id="map-frames-to-proxy", hop=HOP_FRAME_TO_PROXY):
-    """A validated mapping artifact record: residual 0, validated samples, not a reconstruction."""
-    return MappingArtifact(
+def validated_artifact(mapping_id="map-frames-to-proxy", hop=HOP_FRAME_TO_PROXY):
+    """A validated mapping ARTIFACT object: residual 0, validated samples, not a reconstruction.
+
+    Re-shaped under Spec §11 (Task 9): the control now exercises the artifact path, and the
+    artifact's declared ``digest`` IS its recomputed evidence digest (Spec §15.2/§15.4 — one
+    digest, not two), so the record below is an admissible attributable artifact rather than a
+    scalar mapping dict.
+    """
+    provisional = MappingArtifact(
         mapping_id,
         "mapping_artifact",
         "digest-{}".format(mapping_id),
@@ -113,7 +120,45 @@ def validated_mapping(mapping_id="map-frames-to-proxy", hop=HOP_FRAME_TO_PROXY):
         (0, 1),
         0,
         "attempt-fr12",
-    ).to_record()
+    )
+    return MappingArtifact(
+        mapping_id,
+        "mapping_artifact",
+        mapping_evidence_digest(provisional),
+        ("parent-digest",),
+        "RETAIN",
+        "AVAILABLE",
+        hop,
+        "affine",
+        {},
+        (0, 1),
+        0,
+        "attempt-fr12",
+    )
+
+
+def validated_mapping(mapping_id="map-frames-to-proxy", hop=HOP_FRAME_TO_PROXY):
+    """The artifact RECORD view of :func:`validated_artifact` (same identity, same evidence)."""
+    return validated_artifact(mapping_id, hop).to_record()
+
+
+def pre_remediation_scalar_mapping(mapping_id="map-frames-to-proxy", hop=HOP_FRAME_TO_PROXY):
+    """The pre-remediation hand-written scalar mapping dict (the GEN2-BLK-3 admission surface).
+
+    It carries the transform scalars ``_mapping_proof`` used to read and nothing that resolves to
+    a mapping artifact: no ``artifact_type``, no ``parents``, no ``producer_attempt_id``, no
+    ``retention``/``availability`` and no digest that names the artifact.  Retained as a live
+    negative regression (never deleted, never weakened).
+    """
+    return {
+        "mapping_id": mapping_id,
+        "hop": hop,
+        "method": "affine",
+        "params": {},
+        "validated_sample": [0, 1],
+        "residual": 0,
+        "reconstruction": False,
+    }
 
 
 def unvalidated_mapping(mapping_id="map-unvalidated"):
@@ -262,11 +307,15 @@ class Fr12MatchComparability(unittest.TestCase):
 
         ``source_frame`` 0-10 and ``proxy_time`` 0-10 are genuinely different domains; the validated
         ``frame_to_proxy`` artifact licenses the comparability, and the relation must cite it.
+
+        Re-shaped under Spec §11: a scalar mapping dict never authorized comparability; the control
+        now exercises the artifact path AND retains the dict form as a negative regression.
         """
         a = source_frame("a", 0, 10)
         b = proxy_or_timeline("b", 0, 10, "proxy_time")
+        artifact = validated_artifact()
         mapping = validated_mapping()
-        out = determine_relations([a, b], mappings=[mapping])
+        out = determine_relations([a, b], mappings=[artifact])
         self.assertEqual(
             ["DUPLICATE"],
             [r.get("relation") for r in out.get("relations", [])],
@@ -276,6 +325,15 @@ class Fr12MatchComparability(unittest.TestCase):
         self.assertEqual(["a", "b"], list(relation.get("subjects", [])))
         self.assertEqual("match_relation", relation.get("carrier"))
         assert_relation_proof(self, relation, expected_domain_ref=mapping["mapping_id"])
+        # Added negative regression: the pre-remediation scalar mapping dict is refused, so the
+        # comparability above is licensed by the ARTIFACT rather than by caller-authored scalars.
+        self.assertEqual(
+            NON_COMPARABILITY_TOKEN,
+            determine_relations(
+                [a, b], mappings=[pre_remediation_scalar_mapping()]
+            ).get("determination"),
+            "a pre-remediation scalar mapping dict must no longer authorize comparability",
+        )
 
     def test_j_same_coordinate_space_duplicate_still_matches_and_carries_proof(self):
         """12j — same revision/stream/domain/time base, equal numbers ⇒ DUPLICATE + proof."""

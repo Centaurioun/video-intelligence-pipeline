@@ -1,6 +1,8 @@
 from __future__ import annotations
 from dataclasses import dataclass,field
+from dataclasses import fields as dataclass_fields
 from fractions import Fraction
+import hashlib
 HOP_SOURCE_PTS_TO_FRAME="source_pts_to_frame"; HOP_FRAME_TO_PROXY="frame_to_proxy"; HOP_PROXY_TO_TIMELINE="proxy_to_timeline"; HOP_TIMELINE_TO_RENDERED="timeline_to_rendered"
 HOPS=(HOP_SOURCE_PTS_TO_FRAME,HOP_FRAME_TO_PROXY,HOP_PROXY_TO_TIMELINE,HOP_TIMELINE_TO_RENDERED)
 METHOD_TOKENS=("identity","affine","frame_list","piecewise"); EXACTNESS_TOKENS=("exact","quantized","unverified")
@@ -151,4 +153,163 @@ class MappingArtifact:
     def to_record(self): return {"mapping_id":self.mapping_id,"artifact_type":self.artifact_type,"digest":self.digest,"parents":list(self.parents),"producer_attempt_id":self.producer_attempt_id,"retention":self.retention,"availability":self.availability,"hop":self.hop,"method":self.method,"mapping_form":self.mapping_form,"params":dict(self.params) if isinstance(self.params,dict) else self.params,"exactness":self.computed_exactness,"validated_sample":list(self.validated_sample),"residual":self.residual,"reconstruction":self.reconstruction}
     def may_support_binding(self): return not self.reconstruction and self.computed_exactness in ("exact","quantized")
 
-def validate_hop(m): return m.computed_exactness if isinstance(m,MappingArtifact) else _computed_status(m)
+class _RecordEvidence:
+    """Attribute view over a mapping RECORD so the FR-04 authority can recompute T10 status.
+
+    ``_computed_status`` reads attributes; this explicit, symmetric conversion lets a persisted
+    mapping record (``MappingArtifact.to_record()`` shape) be re-verified by the same authority
+    that verifies the typed artifact, instead of raising ``AttributeError``.
+    """
+    __slots__=("hop","method","params","validated_sample","residual")
+    def __init__(self,record):
+        self.hop=record.get("hop");self.method=record.get("method");self.params=record.get("params")
+        self.validated_sample=record.get("validated_sample");self.residual=record.get("residual")
+
+
+def validate_hop(m):
+    """T10 status: recomputed from transform evidence, never read from a declared token.
+
+    Total over the typed artifact, a persisted record and any other object exposing the FR-04
+    evidence attributes: an unreadable/ill-typed input recomputes to ``unverified`` (fail closed),
+    it never raises.
+    """
+    try:
+        if isinstance(m,MappingArtifact): return m.computed_exactness
+        if isinstance(m,dict): return _computed_status(_RecordEvidence(m))
+        return _computed_status(m)
+    except Exception:
+        return "unverified"
+
+
+# The provenance header Spec §11.1 requires a consumer to READ (the GEN2-BLK-3 defect was that
+# the FR-12 consumer read none of it).
+_MAPPING_PROVENANCE_HEADER=("mapping_id","artifact_type","digest","parents","producer_attempt_id",
+                            "retention","availability")
+_HEX64=frozenset("0123456789abcdef")
+
+
+def _is_hex64(value):
+    return isinstance(value,str) and len(value)==64 and set(value)<=_HEX64
+
+
+def _as_artifact_record(m):
+    """Explicit, symmetric conversion between the typed artifact and its persisted record.
+
+    A ``MappingArtifact`` projects to its record (optional coordinate-domain pair preserved when
+    the object carries it); a mapping record is used as-is; anything else has no artifact origin.
+    """
+    if isinstance(m,MappingArtifact):
+        record=m.to_record()
+        for field in ("from_domain","to_domain"):
+            value=getattr(m,field,None)
+            if value is not None:record[field]=value
+        return record
+    if isinstance(m,dict): return m
+    return None
+
+
+def _rebuild_artifact(record):
+    """Re-derive the typed artifact from a record, or ``None`` when the record is not one.
+
+    This is the record -> artifact half of the symmetric conversion: the dataclass' own
+    ``__post_init__`` re-validates hop/method/params/sample/residual types and provenance
+    completeness, so a malformed or non-artifact record fails closed here.
+    """
+    if not isinstance(record,dict):return None
+    known={f.name for f in dataclass_fields(MappingArtifact)}
+    kwargs={}
+    for name in known:
+        if name not in record:continue
+        value=record[name]
+        if name in ("parents","validated_sample","derivations") and isinstance(value,list):
+            value=tuple(value)
+        kwargs[name]=value
+    try:
+        return MappingArtifact(**kwargs)
+    except Exception:
+        return None
+
+
+def mapping_evidence_digest(m) -> "str | None":
+    """The mapping artifact's evidence identity (Spec §15.2/§15.3).
+
+    The artifact's EXISTING ``digest`` field IS its ``evidence_digest`` — one digest, not two.
+    Authority consumers recompute it over the artifact's own transform evidence, so custody
+    metadata (parents/producer_attempt_id/retention/availability/artifact_type) and the
+    recomputed ``exactness`` token are excluded.
+    """
+    from gate3 import authority
+    record=_as_artifact_record(m)
+    if record is None:return None
+    try:
+        return authority.evidence_digest(authority.RECORD_KIND_MAPPING,record)
+    except Exception:
+        return None
+
+
+def mapping_identity_address(mapping_id) -> "str | None":
+    """The artifact's identity address: ``sha256(mapping_id)`` (Spec §11.1 "Artifact identity")."""
+    if not isinstance(mapping_id,str) or not mapping_id.strip():return None
+    return hashlib.sha256(mapping_id.encode("utf-8")).hexdigest()
+
+
+def _declared_status_agrees(record,artifact) -> bool:
+    """Tamper evidence: a persisted derived status token must not contradict recomputation.
+
+    The token is never *trusted* as authority (§15.4.2: it is excluded from the digest and always
+    recomputed).  A record whose persisted ``exactness`` disagrees with the status recomputed from
+    its own transform evidence is evidence that the artifact was edited after production, so it is
+    refused (fail closed).
+    """
+    declared=record.get("exactness")
+    if declared is None:return True
+    return declared==artifact.computed_exactness
+
+
+def _digest_names_the_artifact(record,declared) -> bool:
+    """The declared digest must be a re-derivable identity of THIS artifact.
+
+    Three accepted forms, all re-derived here rather than trusted:
+
+    1. the recomputed evidence identity (Spec §15.2/§15.4 — "one digest, not two");
+    2. the artifact's identity address ``sha256(mapping_id)`` (§11.1 "Artifact identity") — a
+       64-hex content-address claim that does not recompute to (1) is not accepted as an evidence
+       identity, it must at least be the address of the artifact it labels;
+    3. a legacy opaque label that names the artifact (pre-evidence-identity records, e.g. the
+       frozen Gen-2 ``digest-<mapping_id>`` records).  Such a label is never used AS the evidence
+       identity: the consumer always emits the recomputed evidence digest.
+    """
+    evidence=mapping_evidence_digest(record)
+    if isinstance(evidence,str) and evidence and declared==evidence:return True
+    if _is_hex64(declared):return declared==mapping_identity_address(record.get("mapping_id"))
+    mapping_id=record.get("mapping_id")
+    return bool(isinstance(mapping_id,str) and mapping_id.strip() and mapping_id in declared)
+
+
+def mapping_is_attributable(m) -> bool:
+    """True only when the mapping carries the required provenance header AND a recomputed digest.
+
+    Spec §11.1: the artifact must be readable AS an artifact — identity, artifact type, producer
+    attempt, non-empty parent bindings, retention/availability and a digest that is re-derivable
+    from the artifact itself — and it must be re-derivable as a shape-valid ``MappingArtifact``.
+    A caller-authored scalar mapping record has no artifact origin and is refused.
+    """
+    record=_as_artifact_record(m)
+    if record is None:return False
+    try:
+        for field in _MAPPING_PROVENANCE_HEADER:
+            if not record.get(field):return False
+        if record.get("artifact_type")!="mapping_artifact":return False
+        mapping_id=record.get("mapping_id")
+        if not isinstance(mapping_id,str) or not mapping_id.strip():return False
+        parents=record.get("parents")
+        if not isinstance(parents,(list,tuple)) or not parents:return False
+        if not all(isinstance(p,str) and p.strip() for p in parents):return False
+        artifact=_rebuild_artifact(record)
+        if artifact is None:return False
+        if not _declared_status_agrees(record,artifact):return False
+        declared=record.get("digest")
+        if not isinstance(declared,str) or not declared.strip():return False
+        return _digest_names_the_artifact(record,declared)
+    except Exception:
+        return False
