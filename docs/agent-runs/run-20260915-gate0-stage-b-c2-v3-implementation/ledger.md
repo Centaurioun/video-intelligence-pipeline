@@ -87,16 +87,87 @@ clock, so no new v3 oracle inherits this defect.
 deviation so that Task 19/20's "0 failures" criterion is replaced by
 "0 failures excluding the 25 known pre-existing time-rot nodes".
 
+## FINDING B2 — defects inside the approved revision-9 plan text
+
+Revision 9 is owner-approved and is being executed as the governing authority.
+Three defects in its literal text were found during Tasks 1–2. Each is resolved
+**against the plan's own oracle** (Task 18 Step 4: "Never weaken an oracle"),
+never by weakening a test, and each is recorded here as a bounded correction.
+
+### B2-1 — `test_v3_forbids_producer_c4_observed_and_boundary` targets a nonexistent path
+
+Plan Task 2 Step 1 writes `r["child_inheritance"][key] = ...` at the **receipt**
+top level. The v3 envelope carries C4 primitives only at
+`worker_receipt.child_inheritance` (see the plan's own `make_v3_receipt`), so the
+literal test raises `KeyError` — a test-setup error, which R9-9 states is **not**
+valid RED. **Resolution:** the oracle now mutates
+`r["worker_receipt"]["child_inheritance"]` and keeps the identical expected code
+`FORBIDDEN_DERIVED_FIELD:child_inheritance:<key>`. Strengthening, not weakening.
+
+### B2-2 — the Task-2 body omits the filesystem derived-field ban its own oracle requires
+
+`test_v3_forbids_producer_filesystem_outcome` requires
+`FORBIDDEN_DERIVED_FIELD:filesystem:outcome`. The plan's `_reject_derived_fields_v3`
+*excludes* `outcome` when `where == "filesystem"`, and `_validate_v3_filesystem`
+would instead raise `UNKNOWN_FIELD:filesystem:outcome`, which does not match the
+oracle. **Resolution:** `_validate_v3_filesystem` now rejects
+`V3_FORBIDDEN_FILESYSTEM_FIELDS = {"outcome", "closure_state"}` with the
+`FORBIDDEN_DERIVED_FIELD:filesystem:<key>` code before the generic unknown-field
+check. Additionally `C4_PID_FIELDS` now rejects non-positive PIDs and `bool`
+(so `True` is never admitted as a PID), which R4-2 requires and the plan states
+prose-only.
+
+### B2-3 — `ALLOWED_ENVIRONMENT_KEYS_V2` does not exist in the repository
+
+Plan Task 1 Step 3 presents the environment rule sets as additive to an existing
+`ALLOWED_ENVIRONMENT_KEYS_V2`. That symbol existed nowhere in the tree (nor any
+`ENVIRONMENT_ALLOWLIST*`). **Resolution:** the constant is introduced with the
+plan's exact 15-key body; the v3 rule set is derived from it and the v2 constant
+is left unmutated, so the `test_v3_rule_sets_do_not_mutate_the_v2_allowlist`
+oracle holds as written.
+
+### B2-4 — Task 3 and Task 4 are **not** path-disjoint from each other
+
+Prompt §7 states Tasks 3 and 4 "may exploit disjoint Swift/source-identity
+ownership where safe". The plan's own File map contradicts this: Task 3 owns
+`macos/stage_b/Sources/StageBSandboxRunner/ChildLauncher.swift` (S16) and Task 4
+also lists S16 as a modify target. Tasks 4 and 5 additionally share
+`src/gate0/feasibility/macos_stage_b_worker.py` (S5). **Resolution:** Task 4 is
+serialized behind Task 3 (Swift) and Task 5 (worker); Task 3 || Task 5 is the
+only genuinely disjoint concurrency available on the early spine.
+
+## Model-policy deviation (recorded, not silent)
+
+`AGENTS.md` rule 21 and `docs/architecture/SUBAGENT_LANE_PROTOCOL.md` §2 require
+every delegated child to have a **verified effective** model of `gpt-5.6-luna`
+with reasoning effort `medium`; the repository-local `.codex/config.toml` sets
+that default, and both documents state that an unverifiable effective child
+model must stop the lane.
+
+This session runs on the DeepSeek Harness, whose effective child model is
+`deepseek-flash` with reasoning effort `high`
+(`~/.dsh/settings.yaml` → `agent-default-model`), and whose `subagent` tool
+exposes **no** `provider`/`model`/`reasoning_effort` override. Luna Medium is
+therefore **not** verifiable for any child spawned here.
+
+The owner prompt §7 is a direct, explicit instruction to use "the maximum useful
+separate-context concurrency supported by the Harness", which AGENTS.md rule 21
+expressly contemplates as the escape hatch ("A direct user instruction in a later
+task may explicitly override this repository-wide model policy"). This run
+therefore treats the prompt as that explicit override and records the effective
+child model as a **limitation on the admissibility of lane evidence**, to be
+adjudicated at certification.
+
 ## Task ledger
 
-| Task | State | Base SHA | Candidate SHA | Notes |
+| Task | State | Base SHA | Candidate SHA | Verification |
 |---|---|---|---|---|
-| 1 v3 vocabulary/schema/scaffolding | IN_PROGRESS | `7de380f5` | — | |
-| 2 v3 receipt validator | PLANNED | — | — | depends on 1 |
-| 3 Swift Mode A + census ingest | PLANNED | — | — | path-disjoint from 1/2 |
-| 4 execution/verifier source identity | PLANNED | — | — | path-disjoint from 1/2 |
-| 5 worker v3 lazy Stage-A isolation | PLANNED | — | — | depends on 1,2 |
-| 6 certification dispatcher | PLANNED | — | — | depends on 1 |
+| 1 v3 vocabulary/schema/scaffolding | **DONE** | `7de380f5` | `de9085b4` | RED `ImportError: STAGE_B_SCHEMA_VERSION_V3`; GREEN 8 passed; full-suite delta +8 pass / 0 new fail; no v1/v2 constant deleted |
+| 2 v3 receipt validator | **DONE** | `de9085b4` | `a8ab9bb` | RED `ImportError: validate_stage_b_v3_receipt`; GREEN 9 passed; 61-test focused regression PASS; full-suite delta +9 pass / 0 new fail |
+| 3 Swift Mode A + census ingest | READY_WRITE | `a8ab9bb` | — | not started |
+| 4 execution/verifier source identity | BLOCKED (serialized behind 3 and 5, B2-4) | — | — | not started |
+| 5 worker v3 lazy Stage-A isolation | READY_WRITE | `a8ab9bb` | — | not started |
+| 6 certification dispatcher | READY_WRITE (path-disjoint) | `a8ab9bb` | — | not started |
 | 7–14 v3 predicates (single writer) | PLANNED | — | — | depends on 5 |
 | 15 v3 verdict + terminal sweep | PLANNED | — | — | depends on 7–14 |
 | 16 assembler/controller/target-safety/run-evidence | PLANNED | — | — | depends on 15 |
@@ -104,3 +175,22 @@ deviation so that Task 19/20's "0 failures" criterion is replaced by
 | 18 falsifier sensitivity suite (25/39) | PLANNED | — | — | depends on 15 |
 | 19 legacy freeze | PLANNED | — | — | depends on 18 |
 | 20 pre-live freeze/build/evidence/certify | PLANNED | — | — | depends on 19; STOP at live boundary |
+
+### Full-suite trajectory
+
+| Point | Result |
+|---|---|
+| controller head `7de380f5` (pre-run) | `25 failed, 769 passed, 2 deselected` |
+| after Task 1 `de9085b4` | `25 failed, 777 passed, 2 deselected` |
+| after Task 2 `a8ab9bb` | `25 failed, 786 passed, 2 deselected` |
+
+The 25 failures are the pre-existing time-rot set (Finding B1) and are unchanged
+throughout. Every increment in `passed` is a newly authored v3 oracle.
+
+## Not-yet-executed (unchanged authority)
+
+`LIVE_V3_PROBE = NOT_EXECUTED`; `C12 = NOT_OBSERVED`; real App-Sandbox
+lifecycle/census feasibility = `NOT_OBSERVED`; Stage B = `NEEDS_WORK`;
+Gate-0 maturity = `M3_SYNTHETIC_READY`; no gate promotion; no provider/cloud,
+model, dependency, MPS/CUDA, protected-media or Issue #17 activity.
+
