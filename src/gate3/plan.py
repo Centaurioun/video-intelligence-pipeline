@@ -62,14 +62,20 @@ class EditPlanRevision:
     def real_authority_eligible(self):return self.plan_scope=="REAL"
     @property
     def export_eligible(self):
-        # R-02.h / R-09.c: structural REAL scope is not production authorization. Export requires
-        # an explicit, non-fixture ``policy_decision_ref`` in addition to REAL scope.
+        # R-02.h / R-09.c / R-15.b: structural REAL scope is not production authorization. Export
+        # requires a ``policy_decision_ref`` that **resolves** to a pinned, real-authority,
+        # non-fixture editorial decision. A reference that resolves to nothing cannot authorize
+        # export -- naming something non-fixture-shaped is not authority (FX-5) -- and
+        # ``pinned_decisions`` is keyed by refinement id, so key lookup is the only resolution path
+        # (R-15.f). The fixture-prefix test is retained as an additional guard, never as the
+        # authorizing condition.
         if self.plan_scope!="REAL":return False
         ref=self.policy_decision_ref
         if not isinstance(ref,str) or not ref.strip():return False
+        if ref.startswith(_FIXTURE_REF_PREFIXES):return False
         pinned=self.pinned_decisions.get(ref)
-        if isinstance(pinned,EditorialDecision):return pinned.real_authority_eligible and pinned.fixture_scope is None
-        return not ref.startswith(_FIXTURE_REF_PREFIXES)
+        if not isinstance(pinned,EditorialDecision):return False
+        return pinned.real_authority_eligible and pinned.fixture_scope is None
     @property
     def digest(self):
         p=json.dumps({"plan_id":self.plan_id,"plan_revision":self.plan_revision,"plan_scope":self.plan_scope,"placements":_thaw(self.placements),"refs":{k:v.get("refinement_id") for k,v in self.pinned_refinements.items()},"decisions":{k:getattr(v,"decision_id",v) for k,v in self.pinned_decisions.items()},"sources":list(self.source_revision_ids),"supersedes":self.supersedes},sort_keys=True,default=str)

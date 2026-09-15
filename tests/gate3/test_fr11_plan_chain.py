@@ -28,10 +28,12 @@ Test classes in this module
 * intended RED (fails on the base SHA for the stated authority-derived reason);
 * ``test_control_*`` / ``ALREADY_PASSES`` (must stay green — they are the positive
   controls that stop a GREEN from over-rejecting or from hard-coding False);
-* ``test_control_plan_with_production_authorization_may_be_export_eligible`` is a
-  required positive control whose interface does not exist yet (INTERFACE_ASSUMED,
-  memo §9); it fails pre-fix with a self-describing message and is NOT counted as
-  RED evidence.
+* ``test_control_plan_with_production_authorization_may_be_export_eligible`` was a
+  required positive control whose interface did not exist pre-fix (INTERFACE_ASSUMED,
+  memo §9).  It has since been RESHAPED by the root under ``R-15.c``: its original
+  construction supplied a ``policy_decision_ref`` that resolved to no pinned decision
+  and asserted export eligibility, i.e. it asserted the FX-5 exploit.  It now supplies
+  the pinned decision's own key and also asserts the dangling variant is ineligible.
 
 No production file is touched by this lane.
 """
@@ -399,11 +401,18 @@ class Fr11PlanChain(unittest.TestCase):
         self.assertTrue(resolved.refinement_eligible)
 
     def test_control_plan_with_production_authorization_may_be_export_eligible(self):
-        """Required R-02.h.4 control; INTERFACE_ASSUMED (memo §9).
+        """Required R-02.h.4 control; RESHAPED by the root under R-15.c.
 
-        Pre-fix this control cannot execute: ``EditPlanRevision`` exposes no
-        production-authorization input at all — the same gap the headline RED records.
-        It is therefore NOT counted as RED evidence and NOT as ALREADY_PASSES.
+        The pre-remediation form of this control supplied
+        ``policy_decision_ref="auth://production/plan/P/1"`` — a reference resolving to no pinned
+        decision — and asserted ``export_eligible`` was True.  It therefore asserted **exactly the
+        FX-5 exploit**, and passed for the same reason the attack passed: the string simply did not
+        begin with a fixture prefix.
+
+        ``root/R-15.c`` re-shapes this control rather than deleting or weakening it.  Authorization
+        is now supplied as the pinned decision's own key, which is the only resolution path the
+        frozen code has (R-15.f), and the control additionally asserts that the *same* plan with a
+        dangling reference is NOT export-eligible.
         """
         parameter = next((name for name in AUTHORIZATION_INPUTS
                           if name in inspect.signature(EditPlanRevision).parameters), None)
@@ -412,11 +421,20 @@ class Fr11PlanChain(unittest.TestCase):
                 "no production-authorization interface exists on EditPlanRevision, so an "
                 "explicitly authorized REAL plan cannot be constructed or shown "
                 "export-eligible; assumed inputs: " + ", ".join(AUTHORIZATION_INPUTS))
-        plan = self.build_plan(**{parameter: "auth://production/plan/P/1"})
+        # ``build_plan`` pins its real-authority human decision under the refinement key "r".
+        plan = self.build_plan(**{parameter: "r"})
         self.assertTrue(
             plan.export_eligible,
-            "a REAL plan carrying an explicit production-authorization reference may be "
-            "export-eligible — GREEN must not hard-code export_eligible=False")
+            "a REAL plan whose production-authorization reference resolves to a pinned, "
+            "real-authority, non-fixture decision may be export-eligible — GREEN must not "
+            "hard-code export_eligible=False")
+        # The dangling variant of the same plan is shape without resolution: it must not export.
+        dangling = self.build_plan(**{parameter: "auth://production/plan/P/1"})
+        self.assertFalse(
+            dangling.export_eligible,
+            "a production-authorization reference that resolves to no pinned decision cannot "
+            "authorize production export (R-15.b.1 / FX-5), even though it is not "
+            "fixture-prefixed")
 
 
 if __name__ == "__main__":
