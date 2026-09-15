@@ -21,6 +21,17 @@ export is eligible **iff** `policy_decision_ref` is a key of `pinned_decisions` 
 references are refused *even if they resolve*; key lookup on `pinned_decisions` is the only
 resolution path (no `decision_id` scan, no `values()` scan); and `export_eligible` must stay
 falsifiable — an authorized plan must still be export-eligible.
+
+**Superseded in part by the owner's FINAL naming ruling (design spec §20.3, closing `B55`).**  The
+naming ruling fixes `export_eligible` to mean **ACTUAL production/export authority** only, and fixes
+`export_plan_structurally_valid` as the separate structural property.  At the current Gate-3 maturity
+real human editorial authority is `NOT_OBSERVED` and no evidence-backed principal-attestation
+capability exists (`EditorialDecision.principal_authority_evidence is None`), so every synthetic,
+fixture, structural or merely `REAL`-scoped plan must be `export_eligible is False` — while a
+structurally valid plan may be `export_plan_structurally_valid is True`.  The R-15.b.6
+anti-hard-coding intent is preserved: `export_eligible` remains a positive requirement gated on the
+named capability boundary, never a literal `False`.  The positive control below is re-shaped to
+assert both properties together plus that live gate.
 """
 
 import unittest
@@ -51,6 +62,21 @@ FIXTURE_REFS = (
     "synthetic-fixture/plan/7",
     "auth://fixture/plan/7",
 )
+
+
+class _EvidenceBackedPrincipalDecision(EditorialDecision):
+    """Local test double for the spec §20.4 capability boundary (NOT a production principal).
+
+    It carries the evidence-backed ``principal_authority_evidence`` object that no production
+    ``EditorialDecision`` can produce at this maturity, and nothing else.  It exists solely to prove
+    that ``EditPlanRevision.export_eligible`` is a POSITIVE requirement gated on that named
+    capability boundary — when the capability is present the honest export path becomes reachable
+    again — rather than a hard-coded ``False`` (R-15.b.6 / spec §20.3).
+    """
+
+    @property
+    def principal_authority_evidence(self):
+        return {"capability": "principal-attestation-v1", "digest": "c" * 64}
 
 
 class PolicyDecisionAuthorityT(unittest.TestCase):
@@ -140,19 +166,61 @@ class PolicyDecisionAuthorityT(unittest.TestCase):
     # ------------------------------------------------------------------ #
 
     def test_ref_resolving_to_pinned_real_authority_decision_is_export_eligible(self):
-        """An explicitly authorized REAL plan must still be export-eligible (R-15.b.6).
+        """RE-SHAPED under the owner's FINAL naming ruling (design spec §20.3, closing `B55`).
 
-        This is the honest path that the re-shaped FR-11 control exercises: the reference is the
-        pinned key ``"r"``, whose decision is a genuine non-fixture human decision.  If this ever
-        fails, the fix has degenerated into hard-coding ``export_eligible = False``.
+        The original expectation — ``plan.export_eligible is True`` for a REAL plan whose
+        ``policy_decision_ref`` resolves to a pinned, non-fixture, real-authority decision — is the
+        retired ``B55`` reading, in which a bare struct-literal principal conferred ACTUAL
+        production/export authority.  Under the final naming ruling ``export_eligible`` means actual
+        production/export authority only, so at this maturity the honest outcome is ``False``.
+
+        The control's real intent is preserved: the reference must still RESOLVE to the pinned
+        decision (all resolution assertions are kept), the plan must remain STRUCTURALLY
+        export-authorizable, and the tightening must NOT be a hard-coded ``False`` — the final block
+        demonstrates the live gate on the named ``principal_authority_evidence`` capability
+        boundary.  A failure here means the fix has degenerated into hard-coding, exactly as the
+        original docstring warned.
         """
         with scratch_dir("fx05") as d:
             plan = self._plan(d, policy_decision_ref="r")
+            # -- resolution assertions preserved: the ref DOES resolve to the pinned decision. --
+            decision = plan.pinned_decisions.get("r")
+            self.assertIsInstance(decision, EditorialDecision)
             self.assertTrue(
+                decision.real_authority_eligible,
+                "the pinned decision is still a genuine, non-fixture real-authority decision")
+            # -- B55: a bare principal declaration is not actual production/export authority. --
+            self.assertIsNone(
+                decision.principal_authority_evidence,
+                "spec §20.4: no evidence-backed principal-attestation capability exists at this "
+                "maturity, so a bare principal string/kind confers no production export authority")
+            self.assertFalse(
                 plan.export_eligible,
-                "a REAL plan carrying a policy_decision_ref that resolves to a pinned, "
-                "real-authority, non-fixture decision may be export-eligible")
-            self.assertTrue(plan.to_record()["export_eligible"])
+                "spec §20.3 / B55: export_eligible means ACTUAL production/export authority, and "
+                "at this maturity it is False for every merely REAL-scoped plan — for the "
+                "documented reason that decision.principal_authority_evidence is None")
+            self.assertFalse(plan.to_record()["export_eligible"])
+            # -- the structural property is the separate, genuinely true surface (§20.3). --
+            self.assertTrue(
+                plan.export_plan_structurally_valid,
+                "the plan remains structurally export-authorizable: the tightening must not "
+                "collapse structural validity into the authority projection (spec §20.3)")
+            self.assertTrue(plan.to_record()["export_plan_structurally_valid"])
+            # -- NOT hard-coded False: the gate is the named capability boundary.  Supply the
+            # -- §20.4 evidence-backed principal on a local test double and the honest export
+            # -- path is reachable again; without it, it is unreachable by construction.
+            backed_plan = EditPlanRevision(
+                "P", 1, list(plan.placements), plan.pinned_refinements,
+                {"r": _EvidenceBackedPrincipalDecision(
+                    "d", "human", "editor://principal/1", "r", 1, "ACCEPT",
+                    "authority-derived rationale", ["keep"])},
+                list(plan.source_revision_ids), None, [], "REAL", policy_decision_ref="r")
+            self.assertTrue(backed_plan.export_plan_structurally_valid)
+            self.assertTrue(
+                backed_plan.export_eligible,
+                "export_eligible must be gated on the named principal_authority_evidence "
+                "capability boundary, not on a literal False: R-15.b.6 requires the honest path "
+                "to stay falsifiable")
 
     def test_real_scope_without_any_reference_is_not_export_eligible(self):
         """Guard: REAL scope alone is still not authorization (R-02.h)."""
