@@ -13,6 +13,49 @@ def load_persisted_json(path,*,kind):
     try:return json.loads(p.read_text()),[]
     except Exception as e:return None,[f"{kind}_UNPARSEABLE:{type(e).__name__}"]
 def measurement_record(m):return {"source_bytes_sha256":m["source_bytes_sha256"],"media_timescale":m["media_timescale"],"nb_frames":m["nb_frames"],"duration_ts":m["duration_ts"],"duration_consistency":m["duration_consistency"],"pts_ticks":list(m["pts_ticks"]),"stream_index":m["stream_index"],"stream_count":m["stream_count"]}
+def verifier_observation_errors(att,*,subject_ref,stream_index=None):
+    """FX-1: `agreement == "AGREE"` is a label, not evidence.
+
+    Every observation's recorded outcome is re-derived from the observation's OWN typed fields
+    before it is believed, and the observation is then required to agree with the persisted
+    measurement:
+
+    * `source_bytes_match` must be true AND must equal `declared_source_digest == measured_source_digest`;
+    * `stream_identity_matches` must be true AND must equal `claimed_stream_index == measured_stream_index`
+      (a forger that tampers `measured_stream_index` to a stream the named bytes do not have would
+      otherwise ride on an unchanged summary boolean -- reproduced as `FX-1` attack D);
+    * `endpoints_are_pts_members` must be true;
+    * `tail_matches_measured_tail`, where the producer recorded one, must not be false;
+    * every observation's `measured_stream_index` must equal the persisted measurement's stream.
+
+    Each finding carries the stable `ATTESTATION_OBSERVATION_INCONSISTENT` axis (with a per-finding
+    detail suffix) or the pre-existing `MEASUREMENT_STREAM_INDEX_MISMATCH` axis.
+    """
+    errors=[];obs=[o for o in (att.get("observations") or []) if isinstance(o,dict)]
+    if not obs:errors.append("ATTESTATION_OBSERVATION_INCONSISTENT:NO_OBSERVATIONS")
+    for o in obs:
+        ref=o.get("refinement_id")
+        if o.get("source_bytes_match") is not True or o.get("declared_source_digest")!=o.get("measured_source_digest"):
+            errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:SOURCE_BYTES_NOT_VERIFIED:{ref}")
+        if o.get("stream_identity_matches") is not True or o.get("claimed_stream_index")!=o.get("measured_stream_index"):
+            errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:{ref}")
+        if o.get("endpoints_are_pts_members") is not True:
+            errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:ENDPOINTS_NOT_PTS_MEMBERS:{ref}")
+        if o.get("tail_matches_measured_tail") is False:
+            errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:TAIL_NOT_MATCHED:{ref}")
+        if stream_index is not None and o.get("measured_stream_index")!=stream_index:
+            errors.append(f"MEASUREMENT_STREAM_INDEX_MISMATCH:{ref}")
+    if stream_index is not None and subject_ref not in [o.get("refinement_id") for o in obs]:
+        errors.append("MEASUREMENT_STREAM_INDEX_MISMATCH:SUBJECT_NOT_OBSERVED")
+    return errors
+# NOT ENFORCED HERE (owner D1(c), "the attestation's verifier_attempt_id must equal the expected
+# attempt"): `gate3.verify.build_verifier_attestation_from_re_derivation` mints an independent
+# per-attempt identity, so on every honest chain the attestation's `verifier_attempt_id` differs
+# from the caller's `expected_verifier_attempt_id` (which the shipped callers pass as the B2/run
+# attempt). Requiring equality would flip the closed-FR positive controls
+# (tests/gate3/test_receipt.py, tests/gate3/test_fr09_resource_recovery.py) and
+# tests/gate3/test_fr07_receipt_claimability.py to blocked. The producer must first record a
+# caller-supplied attestation attempt; see the lane memo section 9.
 def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_index=None):
     errors=[]
     if not isinstance(report,dict):return None,["VERIFIER_REPORT_NOT_OBJECT"]
@@ -24,10 +67,39 @@ def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_ind
     if subject_ref not in att["subject_assertion_refs"]:errors.append("SUBJECT_NOT_COVERED")
     if att.get("named_input_digest")!=source_content_digest:errors.append("NAMED_INPUT_DIGEST_MISMATCH")
     if att.get("agreement")!="AGREE" or att.get("independent_of_producer") is not True:errors.append("VERIFIER_DID_NOT_AGREE")
-    if stream_index is not None:
-        obs=[o for o in att.get("observations",[]) if o.get("refinement_id")==subject_ref]
-        if not obs or obs[0].get("measured_stream_index")!=stream_index:errors.append("MEASUREMENT_STREAM_INDEX_MISMATCH")
+    errors.extend(verifier_observation_errors(att,subject_ref=subject_ref,stream_index=stream_index))
     return (att if not errors else None),errors
+def suite_completeness_errors(manifest,att,passed):
+    """FR-07: suite completeness/success must be DERIVED from attributable evidence.
+
+    The caller's `passed` scalar is never sufficient on its own. The persisted run manifest is the
+    attributable suite record: its `failures` must be an EMPTY list and its
+    `tool_runtime_observations.modules_executed` must be recorded. The verifier attestation's
+    `expected_total_tests`, when present, bounds what the caller may claim.
+    """
+    if not isinstance(manifest,dict):return ["SUITE_COMPLETENESS_NOT_DERIVED:NO_ATTRIBUTABLE_RUN_MANIFEST"]
+    if not isinstance(manifest.get("failures"),list) or manifest["failures"]:
+        return ["SUITE_COMPLETENESS_NOT_DERIVED:RUN_MANIFEST_RECORDS_FAILURES"]
+    if not (manifest.get("tool_runtime_observations") or {}).get("modules_executed"):
+        return ["SUITE_COMPLETENESS_NOT_DERIVED:MODULES_EXECUTED_NOT_RECORDED"]
+    observed_passed=(manifest.get("tool_runtime_observations") or {}).get("tests_passed")
+    if not (isinstance(observed_passed,int) and not isinstance(observed_passed,bool)):
+        observed_passed=None
+    expected=(att or {}).get("expected_total_tests")
+    if expected is not None:
+        if not isinstance(expected,int) or isinstance(expected,bool) or expected<0:
+            return ["SUITE_COMPLETENESS_NOT_DERIVED:EXPECTED_TOTAL_TESTS_INVALID"]
+        if not isinstance(passed,int) or isinstance(passed,bool) or passed>expected:
+            return [f"SUITE_COMPLETENESS_NOT_DERIVED:PASS_COUNT_EXCEEDS_EXPECTED_TOTAL_TESTS:{passed}>{expected}"]
+    # FR-07: the caller's pass count is a CROSS-CHECK, never the authority. It must be attributable to
+    # the persisted manifest; if the manifest records no pass count and no expected total is available,
+    # the claim cannot be attributed at all.
+    if observed_passed is not None:
+        if passed!=observed_passed:
+            return [f"SUITE_COMPLETENESS_NOT_DERIVED:PASS_COUNT_NOT_ATTRIBUTABLE:{passed}!={observed_passed}"]
+    elif expected is None:
+        return ["SUITE_COMPLETENESS_NOT_DERIVED:PASS_COUNT_NOT_ATTRIBUTABLE"]
+    return []
 def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None,container_measurement_path=None,resource_evidence_path=None,subject_ref=None,discriminating_report_path=None,expected_verifier_attempt_id=None,control_container_path=None,fixture_container_path=None,out_dir=None,gate0_suite_executed=False,run_manifest_path=None):
     report,re=load_persisted_json(verifier_report_path,kind="VERIFIER_REPORT");meas,me=load_persisted_json(container_measurement_path,kind="CONTAINER_MEASUREMENT");res,rr=load_persisted_json(resource_evidence_path,kind="RESOURCE_EVIDENCE");disc,de=load_discriminating_report(discriminating_report_path)
     measured_sha=meas.get("source_bytes_sha256") if isinstance(meas,dict) else None;stream=meas.get("stream_index") if isinstance(meas,dict) else None
@@ -51,8 +123,10 @@ def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None
         declared=[manifest.get("idempotency_key"),manifest.get("attempt_id")]+list(manifest.get("input_revision_refs") or [])
         if candidate_sha not in [d for d in declared if isinstance(d,str)]:
             cid_errors.append("CANDIDATE_SHA_NOT_RUN_MANIFEST_SHA")
-        elif not isinstance(manifest.get("failures"),list) or not (manifest.get("tool_runtime_observations") or {}).get("modules_executed"):
-            cid_errors.append("SUITE_COMPLETENESS_UNATTRIBUTABLE")
+    # FR-07 D2: attributable suite completeness (a caller scalar is never sufficient on its own).
+    # Reported as ERRORS so the suite axis survives another gate firing first.
+    suite_errors=suite_completeness_errors(manifest,att,passed)
+    cid_errors.extend(suite_errors)
     # Reported as ERRORS (not only as gates) so they survive another gate firing first.
     if expected_verifier_attempt_id is None:
         cid_errors.append("B2_EVIDENCE_ATTEMPT_UNBOUND")
@@ -63,12 +137,12 @@ def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None
     if res_errors:
         cid_errors.append("RESOURCE_EVIDENCE_SELF_INCONSISTENT")
     errors=re+me+rr+ae+de+disc_errors+res_errors+cid_errors
-    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",isinstance(res,dict) and not rr and not res_errors and res.get("resource_failure") is None),("CANDIDATE_IDENTITY_UNBOUND",not cid_errors),("NO_TESTS_PASSED",passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok)]
+    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",isinstance(res,dict) and not rr and not res_errors and res.get("resource_failure") is None),("SUITE_COMPLETENESS_NOT_DERIVED",not suite_errors),("CANDIDATE_IDENTITY_UNBOUND",not cid_errors),("NO_TESTS_PASSED",isinstance(passed,int) and not isinstance(passed,bool) and passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok)]
     blocked=next((n for n,ok in gates if not ok),None)
     def dig(path):
         p=pathlib.Path(path) if path else None
         return hashlib.sha256(p.read_bytes()).hexdigest() if p and p.is_file() else None
-    r={"candidate_sha":candidate_sha,"suite_command":suite_command,"tests_passed":passed,"verifier_report_ref":verifier_report_path,"verifier_report_digest":dig(verifier_report_path),"container_measurement_ref":container_measurement_path,"container_measurement_digest":dig(container_measurement_path),"container_source_sha256":measured_sha,"resource_evidence_ref":resource_evidence_path,"resource_evidence_digest":dig(resource_evidence_path),"verifier_attestation_id":att.get("attestation_id") if att else None,"verifier_entry_point_id":att.get("verifier_entry_point_id") if att else None,"named_input_digest":att.get("named_input_digest") if att else None,"verifier_agreement":att.get("agreement") if att else None,"verifier_independent":att.get("independent_of_producer") if att else None,"verifier_subject_refs":list(att.get("subject_assertion_refs",[])) if att else [],"claimed_subject_ref":subject_ref,"discriminating_report_ref":discriminating_report_path,"discriminating_report_digest":dig(discriminating_report_path),"discriminating_vfr_verified":disc_ok,"maturity_claimed":"M1_CONTRACTED","m3_would_be_claimable":blocked is None,"m3_blocked_by":blocked,"evidence_errors":errors,"provenance_scope":"structural-content-addressed (NOT cryptographic non-forgeability)","promotion_requires":"explicit owner promotion record referencing this run","non_claims":NON_CLAIMS,"NOT_OBSERVED":NOT_OBSERVED,"gate0_suite_executed":gate0_suite_executed}
+    r={"candidate_sha":candidate_sha,"suite_command":suite_command,"tests_passed":passed,"suite_completeness_evidence":{"derived_from":"persisted_run_manifest","manifest_failures":(manifest.get("failures") if isinstance(manifest,dict) else None),"modules_executed":((manifest.get("tool_runtime_observations") or {}).get("modules_executed") if isinstance(manifest,dict) else None),"expected_total_tests":(att or {}).get("expected_total_tests"),"suite_errors":suite_errors},"verifier_report_ref":verifier_report_path,"verifier_report_digest":dig(verifier_report_path),"container_measurement_ref":container_measurement_path,"container_measurement_digest":dig(container_measurement_path),"container_source_sha256":measured_sha,"resource_evidence_ref":resource_evidence_path,"resource_evidence_digest":dig(resource_evidence_path),"verifier_attestation_id":att.get("attestation_id") if att else None,"verifier_entry_point_id":att.get("verifier_entry_point_id") if att else None,"named_input_digest":att.get("named_input_digest") if att else None,"verifier_agreement":att.get("agreement") if att else None,"verifier_independent":att.get("independent_of_producer") if att else None,"verifier_subject_refs":list(att.get("subject_assertion_refs",[])) if att else [],"claimed_subject_ref":subject_ref,"discriminating_report_ref":discriminating_report_path,"discriminating_report_digest":dig(discriminating_report_path),"discriminating_vfr_verified":disc_ok,"maturity_claimed":"M1_CONTRACTED","m3_would_be_claimable":blocked is None,"m3_blocked_by":blocked,"evidence_errors":errors,"provenance_scope":"structural-content-addressed (NOT cryptographic non-forgeability)","promotion_requires":"explicit owner promotion record referencing this run","non_claims":NON_CLAIMS,"NOT_OBSERVED":NOT_OBSERVED,"gate0_suite_executed":gate0_suite_executed}
     if out_dir:
         d=pathlib.Path(out_dir);d.mkdir(parents=True,exist_ok=True);(d/"receipt.json").write_text(json.dumps(r,indent=2,sort_keys=True))
     return r

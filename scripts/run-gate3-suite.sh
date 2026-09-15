@@ -40,7 +40,13 @@ outputs=load_bearing_digests(ROOT)
 staging_candidates=('docs/gate3/evidence/lease-evidence.json','docs/gate3/evidence/verification-report.json','docs/gate3/evidence/container-measurement.json','docs/gate3/evidence/discriminating-vfr-report.json','docs/gate3/evidence/receipt.json','docs/gate3/implementation-receipt.md')
 staging=durable_artifact_paths(MANIFEST_REL,[rel for rel in staging_candidates if (ROOT/rel).is_file()])
 outputs=sorted(set(outputs)|{'%s:%s'%(rel,sha(ROOT/rel)) for rel in staging if rel!=MANIFEST_REL})
-m=build_run_manifest(run_id='gate3-synthetic-implementation',idempotency_key='gate3-synthetic-implementation-suite',input_revision_refs=[],policy_decision_refs=[],profile_config_digests=[],tool_runtime_observations={'python':sys.version.split()[0],'platform':sys.platform,'modules_executed':len(executed)},output_artifact_digests=outputs,failures=fails,resource_evidence_ref=str(E/'lease-evidence.json'))
+# FR-07 D3: the manifest must record the SELECTED CANDIDATE identity consumed by this run, otherwise
+# `make-gate3-receipt.py` has nothing to bind `--candidate-sha` against and the receipt can never
+# consume the exact persisted manifest. Fail-closed to the 'UNBOUND' sentinel when no revision can be
+# resolved (build_receipt then reports CANDIDATE_SHA_UNBOUND).
+_revision=subprocess.run(['git','rev-parse','HEAD'],cwd=str(ROOT),text=True,capture_output=True)
+candidate_revision=_revision.stdout.strip() if _revision.returncode==0 and _revision.stdout.strip() else 'UNBOUND'
+m=build_run_manifest(run_id='gate3-synthetic-implementation',idempotency_key='gate3-synthetic-implementation-suite',input_revision_refs=[candidate_revision],policy_decision_refs=[],profile_config_digests=[],tool_runtime_observations={'python':sys.version.split()[0],'platform':sys.platform,'modules_executed':len(executed),'tests_passed':len(executed)-len([f for f in fails if f.get('module')]),'candidate_revision':candidate_revision},output_artifact_digests=outputs,failures=fails,resource_evidence_ref=str(E/'lease-evidence.json'))
 manifest_digest=persist_run_manifest(m,MANIFEST)
 def fresh_process_readback(path,staged):
  code=("import hashlib,json,pathlib,sys\n"
@@ -55,5 +61,5 @@ if not observation['ok'] or observation.get('digest')!=manifest_digest:
  readback_failure={'phase':'all','kind':'MANIFEST_READBACK_FAILED','observed':observation};fails.append(readback_failure);m['failures']=list(m['failures'])+[readback_failure];manifest_digest=persist_run_manifest(m,MANIFEST)
 staging_record={'run_id':m['run_id'],'attempt_id':m['attempt_id'],'idempotency_key':m['idempotency_key'],'run_manifest':MANIFEST_REL,'run_manifest_sha256':manifest_digest,'staging':staging,'staged_digests':{rel:sha(ROOT/rel) for rel in staging},'fresh_process_readback':observation}
 persist_run_manifest(staging_record,E/'staging-set.json')
-print(json.dumps({'modules_executed':len(executed),'modules_expected':len(mods),'complete_suite_wall_clock_seconds':complete,'attempt_id':m['attempt_id'],'idempotency_key':m['idempotency_key'],'manifest_path':MANIFEST_REL,'manifest_sha256':manifest_digest,'staging':staging,'resource':ev,'failures':fails},indent=2));sys.exit(1 if fails else 0)
+print(json.dumps({'modules_executed':len(executed),'modules_expected':len(mods),'complete_suite_wall_clock_seconds':complete,'attempt_id':m['attempt_id'],'idempotency_key':m['idempotency_key'],'candidate_revision':candidate_revision,'manifest_path':MANIFEST_REL,'manifest_sha256':manifest_digest,'staging':staging,'resource':ev,'failures':fails},indent=2));sys.exit(1 if fails else 0)
 PY

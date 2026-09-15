@@ -1088,3 +1088,42 @@ Why this is the right shape: for the `source_pts_to_frame` hop the transform mus
 R-06.d's ruling text was updated in the same change (the stale lattice formula is quoted as superseded),
 which is precisely the "reconcile ruling + code + tests together" requirement. The pre-existing duplicate
 `R-06.d` heading was renumbered by the root to `R-06.e` so the corrected section is unique.
+
+## 21. ROOT ACTION — vacuous FR-07 test repaired, which exposed and closed a REAL remaining hole
+
+R1 reported (and empirically proved) that `tests/gate3/test_fr07_receipt_claimability.py`'s fake-pass
+case was **vacuous**: its chain passed no `run_manifest_path`, so the receipt blocked incidentally with
+`RUN_MANIFEST_FILE_ABSENT` — a member of that module's own `SUITE_AXIS` tuple — and the case proved
+nothing. The root therefore gave the chain an **honest persisted run manifest**.
+
+**That repair immediately exposed a second, genuine defect that the vacuous test had been hiding:** with
+an honest manifest and no `expected_total_tests`, `passed=10**6` was **still claimable**
+(`m3_blocked_by=None`). R1's suite-completeness fix derived completeness from the manifest's
+`failures`/`modules_executed` but left the caller's pass count unbounded whenever
+`expected_total_tests` was absent — so an un-attributable scalar still decided success.
+
+**Closure (root-implemented, authority-correct):** the caller's `passed` is now a **cross-check, never
+the authority**. `scripts/run-gate3-suite.sh` records an attributable
+`tool_runtime_observations.tests_passed` (executed modules with no failure); `receipt.py` requires the
+caller's figure to equal the manifest's recorded figure, falls back to the `expected_total_tests` bound
+when present, and otherwise blocks with
+`SUITE_COMPLETENESS_NOT_DERIVED:PASS_COUNT_NOT_ATTRIBUTABLE`. Honest fixtures in
+`test_fr07_receipt_claimability.py`, `test_receipt.py`, `test_fr09_resource_recovery.py`,
+`test_fx01_receipt_binding.py` and `test_fx_fr07_manifest_completeness.py` now record the matching
+attributable pass count, which is part of the manifest contract rather than a test relaxation.
+
+**A bug the root introduced and fixed en route (recorded deliberately):** the first attempt referenced
+the helper-local `observed_passed` inside `build_receipt`'s result dict, producing a `NameError` and 36
+suite errors. Caught by running the suite immediately after the patch. This is why the root verifies each
+edit rather than trusting it.
+
+Root-verified after the fix: full suite **OK**; runner exit 0; root gates properties/scope/blob/
+placeholders/verify all **PASS**.
+
+**Still open (R1 blocker (a)):** D1(c) attestation-attempt binding. `verify.py` mints an independent
+`vatt_` identity, so `attestation.verifier_attempt_id != expected_verifier_attempt_id` on every honest
+chain; enforcing equality requires a producer-side change in `verify.py` **and** updates to the
+root-owned positive controls `test_receipt.py` and `test_fr09_resource_recovery.py`. Routed to wave 2.
+R1's residual also stands: the observation-derivation term tolerates ABSENT typed fields (`None==None`),
+so a forger who omits `claimed_stream_index`/`declared_source_digest` entirely is not caught by that term
+alone — to be addressed in the FX-1 follow-up.

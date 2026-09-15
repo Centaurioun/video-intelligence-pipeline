@@ -168,6 +168,19 @@ def _build_honest_chain(work_dir):
     _write_json(work / "container-measurement.json", measurement_record(measurement))
     _write_json(work / "resource-evidence.json", _resource_evidence())
 
+    # ROOT REPAIR (R1-reported vacuous case). Previously this chain passed NO run manifest, so every
+    # receipt blocked incidentally with RUN_MANIFEST_FILE_ABSENT — a member of this module's own
+    # SUITE_AXIS tuple — which made the fake-pass case green without ever exercising the binding.
+    # The chain now persists an HONEST manifest so the attacked axis is the real one.
+    _write_json(work / "run-manifest.json", {
+        "run_id": "fr07-run",
+        "idempotency_key": SELECTED_CANDIDATE_SHA,
+        "attempt_id": "fr07-run-attempt",
+        "input_revision_refs": [SELECTED_CANDIDATE_SHA],
+        "failures": [],
+        "tool_runtime_observations": {"modules_executed": 7, "tests_passed": 1},
+    })
+
     # Attack fixture: a resource record whose self-declared `resource_failure` is null while every
     # observed value breaches the authoritative ceiling recorded in the same record.
     _write_json(
@@ -216,6 +229,7 @@ def _build_honest_chain(work_dir):
             "expected_verifier_attempt_id": ATTEMPT_ID,
             "control_container_path": selected["path"],
             "fixture_container_path": fixture["path"],
+            "run_manifest_path": str(work / "run-manifest.json"),
         },
     }
 
