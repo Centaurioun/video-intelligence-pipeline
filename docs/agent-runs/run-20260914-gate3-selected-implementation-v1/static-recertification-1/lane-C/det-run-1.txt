@@ -1,0 +1,35 @@
+test_caller_table_without_any_named_byte_artifact_cannot_bind (tests.gate3.test_fr01_source_authority.NamedByteAuthorityT.test_caller_table_without_any_named_byte_artifact_cannot_bind)
+FR-01 RED 5: caller-provided tables alone cannot create authority (no artifact at all). ... ok
+test_forged_caller_pts_table_against_named_bytes_cannot_bind (tests.gate3.test_fr01_source_authority.NamedByteAuthorityT.test_forged_caller_pts_table_against_named_bytes_cannot_bind)
+FR-01 RED 1: a caller-authored PTS table the bytes never enumerate cannot bind. ... ok
+test_forged_source_content_digest_against_named_bytes_cannot_bind (tests.gate3.test_fr01_source_authority.NamedByteAuthorityT.test_forged_source_content_digest_against_named_bytes_cannot_bind)
+FR-01 RED 2: a caller-declared digest unrelated to the named bytes cannot bind. ... ok
+test_forged_stream_index_against_named_bytes_cannot_bind (tests.gate3.test_fr01_source_authority.NamedByteAuthorityT.test_forged_stream_index_against_named_bytes_cannot_bind)
+FR-01 RED 3: a caller-declared stream index absent from the bytes cannot bind. ... ok
+test_honest_byte_derived_derivation_can_bind (tests.gate3.test_fr01_source_authority.NamedByteAuthorityT.test_honest_byte_derived_derivation_can_bind)
+FR-01 positive control (ALREADY_PASSES oracle): honest derivation must still bind. ... ok
+test_honest_digest_with_forged_pts_table_cannot_bind (tests.gate3.test_fr01_source_authority.NamedByteAuthorityT.test_honest_digest_with_forged_pts_table_cannot_bind)
+FR-01 RED 4: digest-only byte binding is insufficient; the coordinates must bind too. ... ok
+test_absent_residual_is_unverified_and_not_binding (tests.gate3.test_fr04_mapping_authority.Fr04MappingAuthorityRed.test_absent_residual_is_unverified_and_not_binding)
+Positive control: no residual evidence at all cannot bind (T10). ... ok
+test_affine_identity_zero_residual_on_nonuniform_pts_cannot_be_exact (tests.gate3.test_fr04_mapping_authority.Fr04MappingAuthorityRed.test_affine_identity_zero_residual_on_nonuniform_pts_cannot_be_exact)
+Exact-rational eligibility alone must reject a non-uniform enumeration. ... ok
+test_bounded_nonzero_residual_is_quantized_with_explicit_bound (tests.gate3.test_fr04_mapping_authority.Fr04MappingAuthorityRed.test_bounded_nonzero_residual_is_quantized_with_explicit_bound)
+Positive control: bounded nonzero residual is `quantized` (T10), bound preserved. ... ok
+test_caller_declared_exactness_token_cannot_override_computed_status (tests.gate3.test_fr04_mapping_authority.Fr04MappingAuthorityRed.test_caller_declared_exactness_token_cannot_override_computed_status)
+FR-04: status is computed, never caller-declared. ... ok
+test_exact_rational_affine_with_nonzero_measured_roundtrip_cannot_be_exact (tests.gate3.test_fr04_mapping_authority.Fr04MappingAuthorityRed.test_exact_rational_affine_with_nonzero_measured_roundtrip_cannot_be_exact)
+`exact` requires eligibility AND measured zero residual (T10, both clauses). ... ok
+test_exact_rational_identity_over_uniform_enumeration_is_exact (tests.gate3.test_fr04_mapping_authority.Fr04MappingAuthorityRed.test_exact_rational_identity_over_uniform_enumeration_is_exact)
+Positive control: a genuine exact-rational identity is `exact` and may bind. ... ok
+test_forged_zero_residual_on_transformless_piecewise_cannot_be_exact (tests.gate3.test_fr04_mapping_authority.Fr04MappingAuthorityRed.test_forged_zero_residual_on_transformless_piecewise_cannot_be_exact)
+FR-04 acceptance: forged zero residual cannot manufacture `exact`. ... ok
+test_reconstruction_artifact_is_not_binding_eligible (tests.gate3.test_fr04_mapping_authority.Fr04MappingAuthorityRed.test_reconstruction_artifact_is_not_binding_eligible)
+Positive control: a reconstruction artifact never supports a binding. ... ok
+test_unbounded_nonzero_residual_is_unverified_and_cannot_bind (tests.gate3.test_fr04_mapping_authority.Fr04MappingAuthorityRed.test_unbounded_nonzero_residual_is_unverified_and_cannot_bind)
+T10: if the residual cannot be bounded the hop is `unverified` and cannot bind. ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.002s
+
+OK

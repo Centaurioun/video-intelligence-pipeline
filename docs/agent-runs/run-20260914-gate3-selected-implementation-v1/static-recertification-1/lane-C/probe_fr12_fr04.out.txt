@@ -1,0 +1,5 @@
+FR-04 computed_exactness: unverified
+FR-04 may_support_binding: False
+FR-12 _mapping_proof accepts it as licensing: True
+FR-12 relations with an FR-04-'unverified' mapping: [{'relation': 'DUPLICATE', 'subjects': ['a', 'b'], 'carrier': 'match_relation', 'coordinate_space': {'mapping_artifact_ref': 'map-u', 'mapping_id': 'map-u'}}]
+FR-12 relations with a bare caller dict: [{'relation': 'DUPLICATE', 'subjects': ['a', 'b'], 'carrier': 'match_relation', 'coordinate_space': {'mapping_artifact_ref': 'm', 'mapping_id': 'm'}}]
