@@ -211,6 +211,11 @@ def _fr15_render_and_qc(chain):
         pinned_decisions={chain["refinement"]["refinement_id"]: decision},
         source_revision_ids=["r7-revision"],
         plan_scope="SYNTHETIC_FIXTURE",
+        # Task 13 Step 5 (spec §16): an authority pin is the PAIR (refinement_id,
+        # evidence_digest); the chain's refinement is a genuine ``refine`` producer output and
+        # this declares the identity it recorded.  No assertion changes here.
+        pinned_evidence_digests={
+            chain["refinement"]["refinement_id"]: chain["refinement"]["evidence_digest"]},
     )
     adapter = SyntheticRenderAdapter()
     out = adapter.render(
@@ -759,6 +764,11 @@ class Minor4RealScopeSyntheticPrincipalRule(unittest.TestCase):
                     pinned_decisions={record["refinement_id"]: decision},
                     source_revision_ids=["r7-m4-rev"],
                     plan_scope="REAL",
+                    # Task 13 Step 5 (spec §16): declare the pair so this fixture keeps pinning
+                    # an (id, evidence_digest) authority pin.  The assertion below is unchanged:
+                    # the REAL-scope synthetic-principal rule still raises first.
+                    pinned_evidence_digests={
+                        record["refinement_id"]: record["evidence_digest"]},
                 )
             self.assertIn("real plan requires real human", str(ctx.exception))
 

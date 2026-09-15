@@ -65,7 +65,14 @@ def mk_placement(pid, track, start, end, domain=DOMAIN_MILLI, order=1):
 
 
 def mk_plan(placements, plan_id="P", plan_revision=1, **kw):
-    """Construct an EditPlanRevision; only production validation is exercised here."""
+    """Construct an EditPlanRevision; only production validation is exercised here.
+
+    Task 13 Step 5 (spec §16): an authority pin is the PAIR ``(refinement_id, evidence_digest)``,
+    so this fixture declares the evidence identity its authoritative producer (``refine``)
+    recorded for ``REFINEMENT``.  Every assertion in this module is unchanged; only the
+    construction did.
+    """
+    kw.setdefault("pinned_evidence_digests", {"r": REFINEMENT["evidence_digest"]})
     return EditPlanRevision(plan_id, plan_revision, placements, {"r": REFINEMENT},
                             {"r": human_decision()}, ["revA"], plan_scope="REAL", **kw)
 
@@ -169,7 +176,8 @@ class Fr13NoOverlapInvariant(unittest.TestCase):
         with self.assertRaises(ValueError):
             new_revision(base, placements=[base.placements[0], p2],
                          pinned_refinements={"r": REFINEMENT},
-                         pinned_decisions={"r": human_decision()})
+                         pinned_decisions={"r": human_decision()},
+                         pinned_evidence_digests={"r": REFINEMENT["evidence_digest"]})
 
     def test_new_revision_accepts_a_legal_revision(self):
         """Positive control: a non-overlapping revision is still constructible."""
@@ -177,7 +185,8 @@ class Fr13NoOverlapInvariant(unittest.TestCase):
         p2 = mk_placement("p2", "V2", 500, 600, order=2)
         rev = new_revision(base, placements=[base.placements[0], p2],
                            pinned_refinements={"r": REFINEMENT},
-                           pinned_decisions={"r": human_decision()})
+                           pinned_decisions={"r": human_decision()},
+                           pinned_evidence_digests={"r": REFINEMENT["evidence_digest"]})
         self.assertEqual(2, rev.plan_revision)
         self.assertEqual(base.digest, rev.supersedes)
 

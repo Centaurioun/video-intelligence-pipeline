@@ -455,11 +455,16 @@ class R4BPlanPlacementConformance(unittest.TestCase):
         )
 
     def _plan(self, places, refinement, decision):
+        # Task 13 Step 5 (spec §16): the authority pin is the pair (refinement_id,
+        # evidence_digest).  The digest is the identity the authoritative producer (``refine``)
+        # recorded; no assertion changes -- only this construction did.
         return EditPlanRevision(
             "R4B_PLAN", 1, places,
             pinned_refinements={refinement["refinement_id"]: dict(refinement)},
             pinned_decisions={refinement["refinement_id"]: decision},
             source_revision_ids=["r4b-rev"], plan_scope="SYNTHETIC_FIXTURE",
+            pinned_evidence_digests={
+                refinement["refinement_id"]: refinement["evidence_digest"]},
         )
 
     def test_A6_conformant_plan_with_string_placement_ids_validates(self):

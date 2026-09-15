@@ -44,7 +44,12 @@ from __future__ import annotations
 import copy
 import unittest
 
-from gate3.authority import ORIGIN_MATCH_RELATION, ORIGIN_NAMED_BYTES
+from gate3.authority import (
+    ORIGIN_MATCH_RELATION,
+    ORIGIN_NAMED_BYTES,
+    RECORD_KIND_MATCHED,
+    evidence_digest,
+)
 from gate3.container import parse_iso_bmff_timing
 from gate3.evidence import may_consume_for_binding, may_consume_for_pass
 from gate3.fixturegen import generate_fixture, scratch_dir
@@ -421,6 +426,13 @@ class TestGen2R2ByteSourceIdentity(unittest.TestCase):
                 _origin_resolver=resolver,
                 _admitted_mapping_digests={MATCH_ARTIFACT_DIGEST},
             )
+            # Task 11 / spec §15.5-§15.6: the MATCHED item's evidence identity is RECOMPUTED by
+            # the consuming seam from its OWN MATCHED projection (``matched_support_authority``),
+            # so the ``evidence_digest`` inherited from ``p.r_a``'s refinement projection is not
+            # this record's identity.  Declare the CORRECT identity explicitly -- computed through
+            # the production helper after every field is set -- so the declared-equals-recomputed
+            # check is exercised rather than bypassed by deleting the inherited key.
+            genuine_matched["evidence_digest"] = evidence_digest(RECORD_KIND_MATCHED, genuine_matched)
             self.assertTrue(
                 may_consume_for_pass(genuine_matched, p.att, source_content_digest=p.digest_a),
                 "a genuinely attributable MATCHED support item over the SAME bytes must remain "

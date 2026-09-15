@@ -112,14 +112,25 @@ class PolicyDecisionAuthorityT(unittest.TestCase):
         return EditorialDecision(decision_id, "human", "editor://principal/1", refinement_id, 1,
                                  "ACCEPT", "authority-derived rationale", ["keep"])
 
+    @staticmethod
+    def _pin(record):
+        """Task 13 Step 5 (spec §16): the authority pin is (refinement_id, evidence_digest).
+
+        The digest is the identity the authoritative producer (``gate3.refinement.refine``)
+        recorded for this record; the fixture declares it rather than fabricating one.
+        """
+        return {record["refinement_id"]: record["evidence_digest"]}
+
     def _plan(self, directory, *, policy_decision_ref, decision_id="d"):
         """Build a REAL-scoped plan whose pinned decision key is the refinement id ``"r"``."""
+        refinement = self._byte_bound_refinement(directory)
         return EditPlanRevision(
             "P", 1, [{"placement_id": "p1", "track": "V1"}],
-            {"r": self._byte_bound_refinement(directory)},
+            {"r": refinement},
             {"r": self._real_decision(decision_id=decision_id)},
             [SOURCE_REVISION], None, [], "REAL",
-            policy_decision_ref=policy_decision_ref)
+            policy_decision_ref=policy_decision_ref,
+            pinned_evidence_digests=self._pin(refinement))
 
     # ------------------------------------------------------------------ #
     # 1. The defect: a dangling reference authorizes export.              #
@@ -214,7 +225,8 @@ class PolicyDecisionAuthorityT(unittest.TestCase):
                 {"r": _EvidenceBackedPrincipalDecision(
                     "d", "human", "editor://principal/1", "r", 1, "ACCEPT",
                     "authority-derived rationale", ["keep"])},
-                list(plan.source_revision_ids), None, [], "REAL", policy_decision_ref="r")
+                list(plan.source_revision_ids), None, [], "REAL", policy_decision_ref="r",
+                pinned_evidence_digests=dict(plan.pinned_evidence_digests))
             self.assertTrue(backed_plan.export_plan_structurally_valid)
             self.assertTrue(
                 backed_plan.export_eligible,
@@ -235,11 +247,13 @@ class PolicyDecisionAuthorityT(unittest.TestCase):
             decision = EditorialDecision("d", "SYNTHETIC_HUMAN", "fixture://principal/1", "r", 1,
                                          "ACCEPT", "synthetic structural fixture", ["keep"],
                                          fixture_scope="SYNTHETIC_FIXTURE")
+            refinement = self._byte_bound_refinement(d)
             plan = EditPlanRevision(
                 "P", 1, [{"placement_id": "p1", "track": "V1"}],
-                {"r": self._byte_bound_refinement(d)}, {"r": decision},
+                {"r": refinement}, {"r": decision},
                 [SOURCE_REVISION], None, [], "SYNTHETIC_FIXTURE",
-                policy_decision_ref="r")
+                policy_decision_ref="r",
+                pinned_evidence_digests=self._pin(refinement))
             self.assertFalse(plan.export_eligible)
 
 
