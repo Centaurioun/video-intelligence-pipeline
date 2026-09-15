@@ -1,0 +1,23 @@
+--- C1: tail refinement through FR-11 plan chain ---
+tail record schema errors: ["$: additional property 'extent_state' not admitted", "$: additional property 'last_frame_extent' not admitted", "$: additional property 'tail_measurement_ref' not admitted"]
+PLAN accepted tail refinement: YES
+plan.to_record() placements schema errors: ["$.placements[0]: expected ['string'], got dict"]
+plan pinned_refinements tail schema errors: ["$: additional property 'extent_state' not admitted", "$: additional property 'last_frame_extent' not admitted", "$: additional property 'tail_measurement_ref' not admitted"]
+
+--- source_frame refinement through plan ---
+PLAN accepted source_frame refinement: YES
+refinement schema errors: []
+
+--- C2: plan placements element type ---
+string-placement plan schema errors: []
+object-placement plan schema errors: ["$.placements[0]: expected ['string'], got dict"]
+adapter REFUSES string-placement A.6 plan: ValueError unrecognized placement shape
+adapter accepts object-placement plan: YES
+
+--- FR-13 construction no-overlap ---
+OVERLAP refused: same-track placements overlap
+ADJACENT [0,100)/[100,150) accepted: YES
+
+--- fixture determinism ---
+ctts fixture identical bytes across builds: True sha: 1e2e5d47bd1588ea
+ctts pts: (0, 120, 40, 80) dts: (0, 40, 80, 120) has_b_frames: 1 pts_equals_dts: False

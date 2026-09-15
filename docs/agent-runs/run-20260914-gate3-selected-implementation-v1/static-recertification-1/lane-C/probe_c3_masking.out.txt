@@ -1,0 +1,3 @@
+structurally eligible: False
+binding eligible: False
+raised: not an authoritatively binding-eligible gate3 refinement (FR-01 byte-bound evidence required)
