@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""THROWAWAY_SPIKE_PROTOTYPE — single-video visual semantic retrieval spike.
+
+Not production Gate-0 implementation. No network, no downloads.
+"""
+from __future__ import annotations
+import argparse, hashlib, json, subprocess, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+from gate0.adapters.siglip_local import LocalSiglipEmbeddingAdapter  # noqa: E402
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def probe_stream(video: Path) -> dict:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "stream=time_base,r_frame_rate,avg_frame_rate,width,height,codec_name",
+         "-of", "json", str(video)], capture_output=True, text=True, check=True).stdout
+    st = json.loads(out)["streams"][0]
+    num, den = str(st.get("time_base", "1/1")).split("/")
+    st["timebase_num"], st["timebase_den"] = int(num), int(den)
+    return st
+
+
+def enumerate_frames(video: Path) -> list[dict]:
+    """Source-native PTS enumeration. Never seconds x nominal FPS."""
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "frame=pts,best_effort_timestamp", "-of", "json", str(video)],
+        capture_output=True, text=True, check=True).stdout
+    frames = []
+    for i, f in enumerate(json.loads(out).get("frames", [])):
+        pts = f.get("pts")
+        if pts is None:
+            pts = f.get("best_effort_timestamp")
+        if pts is None:
+            continue
+        frames.append({"frame_ordinal": i, "pts": int(pts)})
+    return frames
+
+
+def readable(pts: int, num: int, den: int) -> str:
+    total = pts * num / den
+    h, rem = divmod(total, 3600)
+    m, s = divmod(rem, 60)
+    return f"{int(h):02d}:{int(m):02d}:{s:06.3f}"
+
+
+def select_coarse(frames: list[dict], num: int, den: int, every_s: float) -> list[dict]:
+    """Pick the measured frame nearest each bounded temporal target."""
+    if not frames:
+        return []
+    span = frames[-1]["pts"] * num / den
+    chosen, targets, t = [], 0.0, 0.0
+    while t <= span:
+        best = min(frames, key=lambda f: abs(f["pts"] * num / den - t))
+        if not chosen or best["frame_ordinal"] != chosen[-1]["frame_ordinal"]:
+            row = dict(best)
+            row["target_seconds"] = round(t, 3)
+            row["timestamp"] = readable(best["pts"], num, den)
+            row["timebase"] = f"{num}/{den}"
+            chosen.append(row)
+        t += every_s
+    return chosen
+
+
+def extract_frame(video: Path, ordinal: int, out_png: Path) -> None:
+    """Bind pixels to the ENUMERATED ordinal (select filter), not an approximate seek."""
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(video), "-vf",
+         f"select='eq(n\\,{ordinal})'", "-fps_mode", "passthrough", "-frames:v", "1", "-y", str(out_png)],
+        check=True)
+
+
+def to_vector(result) -> list[float]:
+    for attr in ("vector", "embedding", "values", "data"):
+        v = getattr(result, attr, None)
+        if v is not None:
+            return [float(x) for x in v]
+    if isinstance(result, dict):
+        for attr in ("vector", "embedding", "values"):
+            if attr in result:
+                return [float(x) for x in result[attr]]
+    raise RuntimeError("NO_VECTOR_ON_EMBEDDING_RESULT")
+
+
+def cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    na = sum(x * x for x in a) ** 0.5
+    nb = sum(y * y for y in b) ** 0.5
+    return dot / (na * nb) if na and nb else 0.0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--video", required=True)
+    ap.add_argument("--model-root", required=True)
+    ap.add_argument("--weights-sha256", required=True)
+    ap.add_argument("--query", action="append", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--every-seconds", type=float, default=4.5)
+    ap.add_argument("--top-k", type=int, default=5)
+    a = ap.parse_args(argv)
+
+    video, out = Path(a.video).resolve(), Path(a.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    thumbs = out / "thumbnails"
+    thumbs.mkdir(exist_ok=True)
+
+    src_sha = sha256_file(video)
+    stream = probe_stream(video)
+    num, den = stream["timebase_num"], stream["timebase_den"]
+    frames = enumerate_frames(video)
+    selected = select_coarse(frames, num, den, a.every_seconds)
+
+    adapter = LocalSiglipEmbeddingAdapter.load_cpu(
+        Path(a.model_root), expected_weights_sha256=a.weights_sha256)
+
+    image_vectors = []
+    for row in selected:
+        png = thumbs / f"frame_{row['frame_ordinal']:06d}.png"
+        extract_frame(video, row["frame_ordinal"], png)
+        res = adapter.embed("pixels", png.read_bytes())
+        if res.vector is None:
+            raise RuntimeError(f"IMAGE_EMBED_FAILED:{res.status}:{res.failure_reason}")
+        vec = to_vector(res)
+        image_vectors.append({"row": row, "png": png.name, "vector": vec})
+
+    results = {"source_video": str(video), "source_sha256": src_sha,
+               "stream": stream, "enumerated_frame_count": len(frames),
+               "sampled_frame_count": len(selected), "every_seconds": a.every_seconds,
+               "queries": []}
+    report = [f"# Single-video semantic spike", "",
+              f"- source: `{video}`", f"- sha256: `{src_sha}`",
+              f"- timebase: `{num}/{den}`", f"- enumerated frames: {len(frames)}",
+              f"- sampled frames: {len(selected)}", ""]
+    for q in a.query:
+        qv = to_vector(adapter.embed("text", q))
+        ranked = sorted(
+            ({"rank": 0, "score": cosine(qv, e["vector"]), "frame_ordinal": e["row"]["frame_ordinal"],
+              "pts": e["row"]["pts"], "timebase": e["row"]["timebase"],
+              "timestamp": e["row"]["timestamp"], "thumbnail": e["png"]}
+             for e in image_vectors), key=lambda r: -r["score"])[:a.top_k]
+        for i, r in enumerate(ranked, 1):
+            r["rank"] = i
+        results["queries"].append({"query": q, "top_matches": ranked})
+        report += [f"## Query: `{q}`", "", "| rank | score | timestamp | pts | timebase | thumb |",
+                   "|---|---|---|---|---|---|"]
+        for r in ranked:
+            report.append(f"| {r['rank']} | {r['score']:.4f} | {r['timestamp']} | "
+                          f"{r['pts']} | {r['timebase']} | `{r['thumbnail']}` |")
+        report.append("")
+
+    (out / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    (out / "report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
+    print(json.dumps({"ok": True, "sampled": len(selected), "enumerated": len(frames),
+                      "queries": len(a.query), "out": str(out)}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
