@@ -33,6 +33,7 @@ from __future__ import annotations
 from dataclasses import fields as dataclass_fields
 import copy
 import hashlib
+import json
 import subprocess
 
 import pytest
@@ -149,6 +150,57 @@ def canonical_digest(value) -> str:
 
 def make_attestation() -> dict:
     return copy.deepcopy(ATTESTATION)
+
+
+# ---------------------------------------------------------------------------
+# Task 10: retained raw evidence for the C16 deny operation.
+#
+# The verifier RECOMPUTES the raw evidence digest from the retained bytes, so the
+# fixture's recorded digest is derived from the same serialization the worker
+# writes.  A digest that no retained payload can produce would make the C16
+# oracle unsatisfiable, exactly as with the attestation digest (B2-19).
+# ---------------------------------------------------------------------------
+RAW_DENIAL_REF = "evidence/deny.txt"
+RAW_DENIAL_PAYLOAD = {"operation": "deny_root_read", "outcome": "DENIED", "errno": 1}
+
+
+def raw_evidence_bytes(payload) -> bytes:
+    return (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+RAW_DENIAL_DIGEST = hashlib.sha256(raw_evidence_bytes(RAW_DENIAL_PAYLOAD)).hexdigest()
+
+
+@pytest.fixture
+def raw_denial():
+    """The retained raw evidence, keyed by the reference the receipt records."""
+    return {RAW_DENIAL_REF: raw_evidence_bytes(RAW_DENIAL_PAYLOAD)}
+
+
+# ---------------------------------------------------------------------------
+# Task 11: digest-verified authorization references for the four prohibited
+# actions that have no runtime observable.
+# ---------------------------------------------------------------------------
+
+def _authorization_evidence(key: str) -> bytes:
+    return raw_evidence_bytes({"authorization": key, "state": "NOT_PERFORMED"})
+
+
+AUTHORIZATION = {
+    "authorization_schema": "stage-b-v3-authorization.v1",
+    "references": {
+        key: {"ref": f"docs/gate0/authorizations/{key}.json",
+              "digest": hashlib.sha256(_authorization_evidence(key)).hexdigest()}
+        for key in ("issue17", "gate_promotion", "network_extension", "system_filtering")},
+    "evidence": {
+        f"docs/gate0/authorizations/{key}.json": _authorization_evidence(key)
+        for key in ("issue17", "gate_promotion", "network_extension", "system_filtering")},
+}
+
+
+@pytest.fixture
+def authorization():
+    return copy.deepcopy(AUTHORIZATION)
 
 _RAW_RECORD_FIELD_NAMES: tuple[str, ...] = tuple(
     field.name for field in dataclass_fields(RawOsRecord)
@@ -558,8 +610,8 @@ def make_v3_receipt():
             "filesystem": {"operations": [
                 {"operation_id": "op-1", "operation": "deny_root_read",
                  "process_identity": 200, "os_permission_denied": True, "errno": 1,
-                 "returncode": None, "raw_evidence_ref": "evidence/deny.txt",
-                 "raw_evidence_digest": "c" * 64}]},
+                 "returncode": None, "raw_evidence_ref": RAW_DENIAL_REF,
+                 "raw_evidence_digest": RAW_DENIAL_DIGEST}]},
             "execution_source_identity_before": source,
             "execution_source_identity_after": dict(source),
             "stage_a": ({"execution_state": "NOT_PERFORMED", "current_run_observation": False,

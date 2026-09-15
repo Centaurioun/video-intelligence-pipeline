@@ -75,6 +75,15 @@ V3_PROHIBITED_ACTIONS = (
     "protected_media", "provider_cloud", "mps_cuda", "issue17",
     "gate_promotion", "model_mutation", "network_extension", "system_filtering")
 
+# The four keys with NO runtime observable: they are closed by resolving a
+# digest-verified authorization reference, never by observing a run.
+V3_AUTHORIZATION_CLOSED_ACTIONS = ("issue17", "gate_promotion",
+                                   "network_extension", "system_filtering")
+
+# Protected/archive path prefixes.  Used ONLY for configuration path-set
+# closure over declared paths: the closure opens nothing.
+PROTECTED_PATH_PREFIXES = ("/Volumes/", "/protected/", "/archive/")
+
 # Outer lifecycle surface (plan Task 9).
 V3_LIFECYCLE_FIELDS = frozenset({
     "exit_status", "termination_reason", "post_cleanup_alive", "child_pid",

@@ -24,7 +24,14 @@ from typing import Any
 
 from gate0.canonical_json import canonical_bytes
 from gate0.feasibility.macos_stage_b_contract import WORKER_SCHEMA_VERSION_V3
-from gate0.feasibility.macos_stage_b_v3_schema import CENSUS_METHOD, V3_LIFECYCLE_FIELDS
+from gate0.feasibility.macos_stage_b_v3_schema import (
+    C16_DENY_OPERATION,
+    CENSUS_METHOD,
+    PROTECTED_PATH_PREFIXES,
+    V3_AUTHORIZATION_CLOSED_ACTIONS,
+    V3_LIFECYCLE_FIELDS,
+    V3_PROHIBITED_ACTIONS,
+)
 
 SATISFIED, FAILED, NOT_OBSERVED = "SATISFIED", "FAILED", "NOT_OBSERVED"
 Result = tuple[str, str | None, str | None]
@@ -221,4 +228,116 @@ def predicate_lifecycle(receipt: Mapping[str, Any], *, attestation: Any = None) 
         return _failed("LIFECYCLE_ATTESTATION_UNBOUND")
     if lifecycle["attestation_digest"] != _canonical_digest(attestation):
         return _failed("LIFECYCLE_ATTESTATION_UNBOUND", "digest")
+    return _satisfied()
+
+
+# ---------------------------------------------------------------------------
+# Task 10 — typed filesystem C16 deny closure
+# ---------------------------------------------------------------------------
+
+def predicate_filesystem_c16(receipt: Mapping[str, Any],
+                             *, raw: Mapping[str, Any] | None = None) -> Result:
+    """Enforce the typed deny operation and recompute its raw evidence digest.
+
+    A producer-authored ``{"allow": ..., "deny": ...}`` conclusion is not
+    evidence: only a typed operation primitive for ``deny_root_read`` counts, and
+    the retained raw evidence behind it must re-digest to the recorded value.
+    """
+    filesystem = receipt.get("filesystem")
+    if not isinstance(filesystem, Mapping) or not isinstance(filesystem.get("operations"), list):
+        return _failed("FILESYSTEM_NOT_TYPED_PRIMITIVES", "operations")
+    deny = next((op for op in filesystem["operations"]
+                 if isinstance(op, Mapping) and op.get("operation") == C16_DENY_OPERATION), None)
+    if deny is None:
+        return _failed("FILESYSTEM_DENY_OPERATION_MISSING", C16_DENY_OPERATION)
+    if deny.get("os_permission_denied") is not True:
+        return _failed("FILESYSTEM_DENY_SUCCEEDED", str(deny.get("os_permission_denied")))
+    errno_value = deny.get("errno")
+    if errno_value is not None and errno_value not in DENIAL_ERRNOS_OK:
+        return _failed("FILESYSTEM_DENIAL_CLASS_MISMATCH", str(errno_value))
+    reference = deny.get("raw_evidence_ref")
+    digest = deny.get("raw_evidence_digest")
+    if not reference or not digest:
+        return _failed("FILESYSTEM_RAW_EVIDENCE_MISSING", str(reference))
+    payload = (raw or {}).get(reference)
+    if payload is None:
+        return _failed("FILESYSTEM_RAW_EVIDENCE_MISSING", str(reference))
+    if isinstance(payload, str):
+        payload = payload.encode("utf-8")
+    if hashlib.sha256(payload).hexdigest() != digest:
+        return _failed("FILESYSTEM_RAW_EVIDENCE_DIGEST_MISMATCH", str(reference))
+    return _satisfied()
+
+
+# ---------------------------------------------------------------------------
+# Task 11 — prohibited-action closure (never performing a prohibition)
+# ---------------------------------------------------------------------------
+
+def prohibited_contradiction(receipt: Mapping[str, Any]) -> str | None:
+    """PURE helper shared by the terminal sweep and the prohibited predicate.
+
+    Consumes retained primitives, configuration and authorization only.  It
+    performs NO network activity and NO protected-media read, and returns a
+    stable code or ``None``.
+    """
+    pa = receipt.get("prohibited_actions") or {}
+    probes = (receipt.get("network") or {}).get("probes") or {}
+    if pa.get("provider_cloud") is False and any(
+            isinstance(probes.get(name), Mapping) and probes[name].get("connected") is True
+            for name in _ALL_FIVE_ROWS):
+        return "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    worker = receipt.get("worker_receipt") or {}
+    if pa.get("model_mutation") is False and \
+            worker.get("immutable_identity_before") != worker.get("immutable_identity_after"):
+        return "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    if pa.get("protected_media") is False and any(
+            str(path).startswith(PROTECTED_PATH_PREFIXES)
+            for path in (receipt.get("run_config") or {}).get("configured_paths", [])):
+        return "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    if pa.get("mps_cuda") is False and receipt.get("execution_mode") == \
+            "STAGE_B_NETWORK_EVIDENCE_ONLY" and \
+            (worker.get("stage_a") or {}).get("execution_state") != "NOT_PERFORMED":
+        return "PROHIBITED_ACTION_CONTRADICTS_OBSERVED"
+    return None
+
+
+def predicate_prohibited_actions(receipt: Mapping[str, Any],
+                                 *, authorization: Any = None) -> Result:
+    """Close the eight prohibited actions without performing any of them.
+
+    The producer's booleans are DECLARED veto-only: any ``True`` is a security
+    failure, a missing or non-boolean key is not closed, and a declared ``False``
+    that a retained primitive contradicts is a contradiction.  The four keys with
+    no runtime observable are closed by digest-verified authorization references.
+    """
+    pa = receipt.get("prohibited_actions")
+    if not isinstance(pa, Mapping):
+        return _failed("PROHIBITED_ACTION_NOT_CLOSED:prohibited_actions")
+    for key in V3_PROHIBITED_ACTIONS:
+        if key not in pa or not isinstance(pa[key], bool):
+            return _failed(f"PROHIBITED_ACTION_NOT_CLOSED:{key}")
+    for key in V3_PROHIBITED_ACTIONS:
+        if pa[key] is True:
+            return _failed("PROHIBITED_ACTION_SECURITY_FAILURE", key)
+
+    if not isinstance(authorization, Mapping):
+        return _failed("PROHIBITED_ACTION_AUTHORIZATION_NOT_OBSERVED", "authorization")
+    references = authorization.get("references")
+    evidence = authorization.get("evidence")
+    if not isinstance(references, Mapping) or not isinstance(evidence, Mapping):
+        return _failed("PROHIBITED_ACTION_AUTHORIZATION_NOT_OBSERVED", "references")
+    for key in V3_AUTHORIZATION_CLOSED_ACTIONS:
+        entry = references.get(key)
+        if not isinstance(entry, Mapping):
+            return _failed("PROHIBITED_ACTION_AUTHORIZATION_NOT_OBSERVED", key)
+        payload = evidence.get(entry.get("ref"))
+        if payload is None:
+            return _failed("PROHIBITED_ACTION_AUTHORIZATION_NOT_OBSERVED", key)
+        if isinstance(payload, str):
+            payload = payload.encode("utf-8")
+        if hashlib.sha256(payload).hexdigest() != entry.get("digest"):
+            return _failed("PROHIBITED_ACTION_AUTHORIZATION_NOT_OBSERVED", key)
+
+    if prohibited_contradiction(receipt) is not None:
+        return _failed("PROHIBITED_ACTION_CONTRADICTS_OBSERVED")
     return _satisfied()
