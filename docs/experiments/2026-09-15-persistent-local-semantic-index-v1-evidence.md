@@ -573,3 +573,563 @@ throughput, latency, or scale claim.
   lives under `/tmp` in this attempt, and no large binary was added to git.
 - Real-media run status remains
   `NOT_EXECUTED_PENDING_OWNER_AUTHORIZATION`.
+
+---
+
+## 8. Attempt 2 — one-file real-media persistent-index smoke
+
+**Session:** fresh DeepSeek Harness Gate-0 session, 2026-09-15 (UTC 20:2x).
+**Implementation branch:** `experiment/persistent-local-semantic-index-v1`.
+**Branch head at start of Attempt 2:** `bced5d2c5f0506ba6a41e434fb837569ce83d85e`
+(working tree clean; no implementation change was made in this attempt).
+**Gate effect:** none. No controller, `main`, planning, or spike branch touched.
+
+### 8.1 Exact authorization scope
+
+The owner authorized **exactly one** real-media source:
+
+```text
+/Users/yusuf/Movies/kolaj-1-uzun.mp4
+```
+
+Permitted: read-only indexing of that exact file, persistent index creation,
+querying the resulting persistent index with the seven already-used queries, and
+one re-index of the same file to verify unchanged-source skipping.
+
+No other real media file or directory was discovered, enumerated, inspected,
+hashed, decoded, or indexed. The source was passed to the CLI as a **file** path,
+and `discover_inputs` returns exactly that one path for a file input (no
+directory traversal, no globbing, no sibling enumeration).
+
+### 8.2 Authority verification performed in this session
+
+Independent fresh `git fetch --prune origin` before any work:
+
+| Ref | Observed SHA | Expected | Result |
+|---|---|---|---|
+| implementation branch head | `bced5d2c5f0506ba6a41e434fb837569ce83d85e` | same | **MATCH** |
+| implementation base | `0c14fce1fa979d466292fbd5cfd1e876bfacee92` | same (ancestor of head) | **MATCH** |
+| `planning/persistent-local-semantic-index-v1` | `0a84753148938fccf3f786b070723dd57ca5a3fc` | same | **MATCH** |
+| `controller/gate0/portfolio-v1` | `eaf11479279eb54480d36b926a0d16f0a3c77730` | same | **MATCH** |
+| `origin/main` | `1026a790d6b85d88f38036fee4cd6decfe31c439` | at or beyond `1026a79…` | **MATCH** |
+
+The existing persistent-index worktree
+(`/Users/yusuf/Repos/video-intelligence-pipeline-persistent-index`) was clean and
+exactly at the expected branch, so it was reused. No history was rewritten.
+
+### 8.3 Source identity, runtime, and model identity before the run
+
+| Observation | Value |
+|---|---|
+| source path | `/Users/yusuf/Movies/kolaj-1-uzun.mp4` |
+| source size | `841,521,389` bytes |
+| source mtime (ns) | `1789495404019984763` (Sep 15 21:03 local) |
+| **source SHA-256 (before)** | `3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139` |
+| expected historical digest | `3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139` |
+| digest comparison | **MATCH** — the run proceeded |
+| runtime | `/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv` (Python 3.14.7, torch 2.14.0) |
+| device | `mps` (`torch.backends.mps.is_available() == True`; no silent fallback path exercised) |
+| model root | `/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed` |
+| model identity / revision | `google/siglip-base-patch16-224` / `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed` |
+| `model.safetensors` SHA-256 | `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8` (matches expected) |
+| sampling interval | `4.5` s (fixed generation-wide constant, not a CLI knob) |
+| text contract | `padding="max_length"` (`TEXT_PREPROCESSING_CONTRACT`) |
+| network | `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`; no download, no install, no cloud, no provider call, no CUDA, no VideoToolbox, no ANN/vector database |
+
+Independent stream probe of the authorized source (read-only, ffprobe metadata
+only — no frame enumeration):
+
+```text
+codec=hevc  size=1440x2560  time_base=1/600  duration=265.333333 s  stream_index=0
+```
+
+Nominal `r_frame_rate`/`avg_frame_rate` were observed as `60/1` but were **not**
+used to derive any temporal evidence.
+
+### 8.4 Fresh index root
+
+```text
+/Users/yusuf/Movies/kolaj-1-uzun-persistent-index-smoke-20260915-bced5d2
+```
+
+The preferred path did not exist, so no suffix was needed and no old index was
+reused for the first measurement. The root is outside the source tree and outside
+the repository. Its generation directory is:
+
+```text
+generations/648dd7391ec2a92e51aacdd20d11c4bd5c1a5c3ce88755066c819e0faa852508/
+  manifest.json  index.sqlite  vectors.f32  thumbs/<row>.jpg  staging/  writer.lock
+```
+
+### 8.5 Phase A — fresh real-media persistent index
+
+One `index` invocation on the exact authorized file.
+
+```text
+PYTHONPATH=<repo>/experiments python -m persistent_local_index.cli index \
+  --input /Users/yusuf/Movies/kolaj-1-uzun.mp4 \
+  --index-root /Users/yusuf/Movies/kolaj-1-uzun-persistent-index-smoke-20260915-bced5d2 \
+  --model-root <frozen siglip root> --weights-sha256 <verified> \
+  --model-identity google/siglip-base-patch16-224 --model-revision 7fd15f… --device mps
+```
+
+CLI disposition: `indexed=1 skipped=0 reused=0 failed=0`, `row_start=0`,
+`row_end=59`, `source_sha256=3834a376…`, `device=mps`.
+
+| Metric | Value |
+|---|---|
+| generation ID | `648dd7391ec2a92e51aacdd20d11c4bd5c1a5c3ce88755066c819e0faa852508` |
+| semantic space ID | `3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a` |
+| selected stream | `stream_index=0`, `hevc`, `1440x2560` |
+| timebase | `1/600` |
+| source duration (stream) | `265.333333` s |
+| sample count | `59` |
+| committed rows | `59` |
+| physical `vectors.f32` bytes | `181248` |
+| expected row bytes (rows × 768 × 4) | `59 × 3072 = 181248` |
+| `bytes == rows × 3072` | **PASS** (`181248 == 181248`, remainder 0) |
+| committed vector bytes (SQLite authority) | `181248` |
+| manifest `committed_rows` mirror | `59` (equal to SQLite authority) |
+| thumbnail count | `59` |
+| `vectors.f32` SHA-256 | `533c58b3c4702f8e48f056d43ba275cd593ba8730862fb54916aac0ccec0b4cc` |
+| sample row range | `[0, 58]` |
+| active sample rows | `59` (all physical rows active) |
+| index wall time | **51.30 s** (`real 51.30`, `user 413.50`, `sys 4.69`) |
+| device | `mps` |
+| sampling interval | `4.5` s |
+
+Per-sample evidence requirement (every one of the 59 rows verified by direct SQL
+read, not by inspection of a sample):
+
+| Required field | Observed |
+|---|---|
+| source SHA-256 | all 59 rows carry `3834a376ecdb…` (1 distinct value) |
+| integer measured PTS | present (`pts` integer; first `0`, last `156630`) |
+| timebase numerator/denominator | all 59 rows `1 / 600` (1 distinct pair) |
+| derived timestamp | present (`timestamp_human`, e.g. `00:00:04.500` … `00:04:21.050`) |
+| thumbnail reference/status | all 59 rows have a distinct `thumbnail_relpath`; 59/59 files present on disk |
+
+Temporal evidence is measured, not inferred:
+
+- distinct measured inter-sample deltas are `4.5 s` and `4.516667 s` — i.e. real
+  decoded frame instants straddling the 4.5 s selection threshold, **not** a
+  synthetic nominal-FPS grid;
+- for the record only, all 59 sampled instants happen to coincide with a 60 fps
+  nominal grid, which is why nominal-FPS inference would have looked plausible
+  here while still being methodologically invalid.
+
+### 8.6 Phase B — first persistent query invocation
+
+All seven fixed queries in **one** fresh process against the already-persisted
+index. Query wording, Top-K=5, model, sampling interval, and scoring were not
+changed or tuned at any point.
+
+Before the query (recorded from the index root, read-only):
+
+| Pre-query observation | Value |
+|---|---|
+| `vectors.f32` SHA-256 | `533c58b3c4702f8e48f056d43ba275cd593ba8730862fb54916aac0ccec0b4cc` |
+| `vectors.f32` size | `181248` bytes |
+| committed row count | `59` |
+
+After the query, the same three values were re-measured and were **identical**;
+the complete index-state snapshot (vectors hash/size, SQLite `generation_state`,
+sample counts, `source_objects`, `source_locations`, thumbnail count, staging
+emptiness) was byte-identical to the pre-query snapshot. The query neither
+mutated vectors, committed rows, SQLite state, nor source media.
+
+**First query wall time (7 texts, Top-5, incl. model cold load): 3.07 s**
+(`user 1.99`, `sys 0.56`).
+
+Top-5 results (`dist` = sampled time − owner anchor; the anchor is used only
+post-hoc for this table and never drove indexing or ranking):
+
+| Q | rank | score | row | PTS | timebase | timestamp | dist |
+|---|---|---|---|---|---|---|---|
+| Q1 | 1 | 0.072220 | 1 | 2700 | 1/600 | 00:00:04.500 | +1.500 s |
+| Q1 | 2 | 0.060160 | 0 | 0 | 1/600 | 00:00:00.000 | −3.000 s |
+| Q1 | 3 | 0.031679 | 12 | 32410 | 1/600 | 00:00:54.017 | +51.017 s |
+| Q1 | 4 | −0.001605 | 2 | 5400 | 1/600 | 00:00:09.000 | +6.000 s |
+| Q1 | 5 | −0.005391 | 10 | 27010 | 1/600 | 00:00:45.017 | +42.017 s |
+| Q2 | 1 | 0.159595 | 13 | 35110 | 1/600 | 00:00:58.517 | +1.517 s |
+| Q2 | 2 | 0.152350 | 18 | 48620 | 1/600 | 00:01:21.033 | +24.033 s |
+| Q2 | 3 | 0.151014 | 14 | 37810 | 1/600 | 00:01:03.017 | +6.017 s |
+| Q2 | 4 | 0.135159 | 31 | 83730 | 1/600 | 00:02:19.550 | +82.550 s |
+| Q2 | 5 | 0.134048 | 29 | 78330 | 1/600 | 00:02:10.550 | +73.550 s |
+| Q3 | 1 | 0.160906 | 31 | 83730 | 1/600 | 00:02:19.550 | +5.550 s |
+| Q3 | 2 | 0.149281 | 30 | 81030 | 1/600 | 00:02:15.050 | +1.050 s |
+| Q3 | 3 | 0.143190 | 26 | 70220 | 1/600 | 00:01:57.033 | −16.967 s |
+| Q3 | 4 | 0.140554 | 27 | 72920 | 1/600 | 00:02:01.533 | −12.467 s |
+| Q3 | 5 | 0.138109 | 22 | 59420 | 1/600 | 00:01:39.033 | −34.967 s |
+| Q4 | 1 | 0.143329 | 36 | 97230 | 1/600 | 00:02:42.050 | +5.050 s |
+| Q4 | 2 | 0.123591 | 35 | 94530 | 1/600 | 00:02:37.550 | +0.550 s |
+| Q4 | 3 | 0.102555 | 22 | 59420 | 1/600 | 00:01:39.033 | −57.967 s |
+| Q4 | 4 | 0.101450 | 20 | 54020 | 1/600 | 00:01:30.033 | −66.967 s |
+| Q4 | 5 | 0.100849 | 31 | 83730 | 1/600 | 00:02:19.550 | −17.450 s |
+| Q5 | 1 | 0.040282 | 39 | 105330 | 1/600 | 00:02:55.550 | +1.550 s |
+| Q5 | 2 | 0.028109 | 38 | 102630 | 1/600 | 00:02:51.050 | −2.950 s |
+| Q5 | 3 | 0.025370 | 41 | 110730 | 1/600 | 00:03:04.550 | +10.550 s |
+| Q5 | 4 | 0.022616 | 46 | 124230 | 1/600 | 00:03:27.050 | +33.050 s |
+| Q5 | 5 | 0.004906 | 48 | 129630 | 1/600 | 00:03:36.050 | +42.050 s |
+| Q6 | 1 | 0.135599 | 45 | 121530 | 1/600 | 00:03:22.550 | −1.450 s |
+| Q6 | 2 | 0.061740 | 46 | 124230 | 1/600 | 00:03:27.050 | +3.050 s |
+| Q6 | 3 | 0.053513 | 43 | 116130 | 1/600 | 00:03:13.550 | −10.450 s |
+| Q6 | 4 | 0.045546 | 42 | 113430 | 1/600 | 00:03:09.050 | −14.950 s |
+| Q6 | 5 | 0.020978 | 47 | 126930 | 1/600 | 00:03:31.550 | +7.550 s |
+| Q7 | 1 | 0.072910 | 49 | 132330 | 1/600 | 00:03:40.550 | +0.550 s |
+| Q7 | 2 | 0.044959 | 25 | 67520 | 1/600 | 00:01:52.533 | −107.467 s |
+| Q7 | 3 | 0.043125 | 28 | 75620 | 1/600 | 00:02:06.033 | −93.967 s |
+| Q7 | 4 | 0.042380 | 20 | 54020 | 1/600 | 00:01:30.033 | −129.967 s |
+| Q7 | 5 | 0.040706 | 53 | 143130 | 1/600 | 00:03:58.550 | +18.550 s |
+
+Every hit on every query carried: `source_path`,
+`source_sha256=3834a376ecdb…`, `row_id`, integer `pts`, `timebase_num/den`,
+`timestamp_human`, and `thumbnail_status=PRESENT` with a resolved thumbnail path.
+
+### 8.7 Dynamic no-decode check
+
+A private temporary directory containing fail-fast trap executables named
+`ffmpeg` and `ffprobe` was prepended to `PATH` **for the query process only**. The
+traps write a marker file and then `kill -SEGV $$`, so any invocation is both
+recorded and fatal. The trap mechanism was positively controlled first: invoking
+`ffmpeg -version` through the trap produced exit code `139` and one marker line.
+The marker log was then reset.
+
+The real seven-query invocation ran under that `PATH` and **succeeded**
+(`rc=0`, 3.07 s). The marker file was never created — zero invocations. The
+system FFmpeg was never altered or replaced; only the temporary trap directory
+was created, and it was removed after the check.
+
+Classification:
+
+```text
+QUERY_TIME_VIDEO_DECODE = NO_DYNAMICALLY_CONFIRMED
+```
+
+Independent in-process corroboration: the same query was re-run through a
+PEP-578 audit hook that recorded every `subprocess.Popen`/`os.exec`/`os.posix_spawn`
+and every non-stdlib `open`. Result: **0 process spawns**, **0 media or image
+file opens** (no `.mp4`/`.mkv`/`.png`/`.jpg` opened by the query process), and the
+only non-stdlib opens were Python module caches, the model/processor assets, and
+the index's own `manifest.json`/`vectors.f32`/`index.sqlite`. The source video
+itself was never opened by the query path.
+
+### 8.8 Image re-embedding check
+
+Structural evidence (the primary basis for the classification):
+
+- `query_generation(index_root, live_spec, texts, text_embedder, *, top_k)` takes
+  a **text embedder only**; there is no image parameter and no image code path.
+- `_cmd_query` builds `_build_text_embedder(...)` and never calls
+  `_build_image_embedder` / `_embed_images`; `embedding.embed_images` is not on
+  any query-command path.
+- The query surface opens no source media (confirmed dynamically above), and
+  `vectors.f32` SHA-256/size and SQLite committed state were bit-identical before
+  and after each query invocation.
+
+Classification (not upgraded to a dynamic claim, because the audit can observe
+file opens and process spawns but not in-process tensor work):
+
+```text
+QUERY_TIME_IMAGE_REEMBED = NO_STRUCTURALLY_CONFIRMED
+```
+
+Caveat for honesty: `PIL.Image` is present in `sys.modules` at query runtime
+because `transformers` imports it while loading the processor. Its presence is
+therefore **not** evidence of image re-embedding, and no measurement here uses it
+as such.
+
+### 8.9 Phase C — second independent query invocation
+
+The first query process exited completely. The identical seven queries were then
+run in a **new** process against the same persistent index (two clean runs were
+executed; both matched each other and Run 1 byte-for-byte).
+
+| Run | Process | Wall time | Trap invocations |
+|---|---|---|---|
+| Query Run 1 | fresh process, under `PATH` trap | 3.07 s | 0 |
+| Query Run 2 | fresh process | 2.58 s | 0 |
+| Query Run 2b | fresh process (repeat) | 2.57 s | 0 |
+
+Normalized comparison of Run 1 vs Run 2 across all 7 queries and all 35 hits
+(ignoring wall-time/process metadata):
+
+| Compared property | Result |
+|---|---|
+| ranked `row_id`s | identical (35/35) |
+| scores | identical; max absolute delta `0.000e+00` (tolerance not even needed) |
+| `source_sha256` | identical |
+| `pts` / timebase / `timestamp_human` | identical |
+| thumbnail identity (`thumbnail_path`, `thumbnail_status`) | identical |
+| full normalized JSON | byte-identical |
+
+```text
+QUERY_RESULTS_DETERMINISTIC_ACROSS_PROCESSES = PASS
+```
+
+This is persistence across separate query invocations: process 2 rebuilt a model
+session from scratch and answered from the persisted vectors alone.
+
+### 8.10 Quality evaluation (post-hoc, owner anchors as approximate only)
+
+Anchors were used strictly **after** retrieval. Classifications are the
+rubric-enumerated ones; the visual judgement used only the **persisted
+thumbnails** (no query-time source decode). Classification could not be tuned
+after seeing results: the summary renderer was written with the first-run JSON
+already frozen, and no query, model, interval, Top-K, threshold, or scoring
+parameter was changed at any point.
+
+| Q | anchor | top1 timestamp | top1 score | best expected rank | distance | classification |
+|---|---|---|---|---|---|---|
+| Q1 | 3 s | 00:00:04.500 | 0.072220 | 1 | +1.500 s | STRONG_HIT |
+| Q2 | 57 s | 00:00:58.517 | 0.159595 | 1 | +1.517 s | STRONG_HIT |
+| Q3 | 134 s | 00:02:19.550 | 0.160906 | 2 | +1.050 s | STRONG_HIT |
+| Q4 | 157 s | 00:02:42.050 | 0.143329 | 2 | +0.550 s | STRONG_HIT |
+| Q5 | 174 s | 00:02:55.550 | 0.040282 | 1 | +1.550 s | STRONG_HIT |
+| Q6 | 204 s | 00:03:22.550 | 0.135599 | 1 | −1.450 s | STRONG_HIT |
+| Q7 | 220 s | 00:03:40.550 | 0.072910 | 1 | +0.550 s | STRONG_HIT |
+
+```text
+STRONG_HIT = 7   USEFUL_HIT = 0   WEAK_HIT = 0   MISS = 0
+```
+
+Rubric observations for each query (Top-1 sanity: is the expected scene both
+Top-1 and visually appropriate?):
+
+- **Q1** Top-1 (r1, 4.5 s) shows young women photographing themselves with a
+  phone in a busy mall concourse; the retrieved neighbourhood is the same
+  selfie/shopping-centre scene. STRONG.
+- **Q2** Top-1 (r13, 58.5 s) shows a line of ballet students at the studio
+  barre; the whole Top-5 lies inside the studio sequence. STRONG.
+- **Q3** Top-1 (r31, 139.6 s) shows the group rehearsal in front of the mirror
+  wall. Note honestly: the *nearest* anchor match is at Top-2 (r30, 135.1 s,
+  +1.05 s), and Top-1 is 5.55 s past the anchor while still being the same
+  mirrored-rehearsal scene. STRONG by the rubric's "expected scene is Top-1 and
+  visually appropriate" clause, with the sub-second-nearest frame recorded here.
+- **Q4** Top-1 (r36, 162.1 s) shows a studio rehearsal with a male figure in
+  dark clothing leading; Top-2 (r35, 157.6 s, +0.55 s) is the closest anchor
+  frame of the same scene. STRONG by the same clause.
+- **Q5** Top-1 (r39, 175.6 s) shows the castle/esplanade scene with a crowd;
+  rank 2 (r38, 171.1 s) is the closer outdoor group selfie. STRONG by "expected
+  scene present and Top-1"; the rank-1 composition is the wider castle view
+  rather than the group selfie itself. This is the weakest visual Top-1 of the
+  seven (score 0.040 vs 0.028 at rank 2 — a narrow margin).
+- **Q6** Top-1 (r45, 202.6 s) shows a large Gothic cathedral facade in a city
+  square, and it is also the closest anchor frame (−1.45 s). STRONG.
+- **Q7** Top-1 (r49, 220.6 s) shows a poster/print of a leaping male ballet
+  dancer, the closest anchor frame as well (+0.55 s). STRONG.
+
+The persistent-implementation distribution **matches** the historical corrected
+non-persistent spike distribution (STRONG 5 / USEFUL 2) but is not required to:
+it is reported here as an observation, not as a target that was optimized for.
+
+### 8.11 Phase D — re-index of the same exact file
+
+The `index` command was run a **second** time on the same path with the same
+index root and same generation configuration.
+
+```text
+disposition = SKIPPED_UNCHANGED
+generation_id = 648dd7391ec2a92e51aacdd20d11c4bd5c1a5c3ce88755066c819e0faa852508 (same)
+row_start = 0, row_end = 59 (same range)
+indexed = 0, skipped = 1, reused = 0, failed = 0
+wall time = 2.74 s (real), user 2.12, sys 0.55
+```
+
+Pre/post comparison across the re-index invocation:
+
+| Property | Before | After | Result |
+|---|---|---|---|
+| `vectors.f32` SHA-256 | `533c58b3c4702f8e48f056d43ba275cd593ba8730862fb54916aac0ccec0b4cc` | same | **PASS** |
+| `vectors.f32` bytes | `181248` | `181248` | **PASS** |
+| committed row count | `59` | `59` | **PASS** |
+| committed vector bytes | `181248` | `181248` | **PASS** |
+| source row range | `[0, 58]` | `[0, 58]` | **PASS** |
+| physical / active sample rows | `59 / 59` | `59 / 59` | **PASS** |
+| thumbnail count | `59` | `59` | **PASS** |
+| staging entries | `[]` | `[]` | **PASS** |
+| manifest `committed_rows` / `created_at` | `59` / `2026-09-15T20:22:28.614222+00:00` | unchanged | **PASS** |
+| full index-state snapshot | — | byte-identical | **PASS** |
+
+No new vector rows, no image re-embedding, no duplicate thumbnail generation, no
+source mutation. The skip decision is made from the source SHA-256 alone
+(`source_objects.state='COMPLETE'` for the same digest, same path association),
+so the sampler, thumbnailer, and image embedder were never reached.
+
+### 8.12 Source immutability
+
+Recomputed after **all** phases:
+
+| Observation | Value |
+|---|---|
+| source SHA-256 (after) | `3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139` |
+| source SHA-256 (before) | `3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139` |
+| source size / mtime (ns) | `841521389` / `1789495404019984763` (unchanged) |
+| equality | **EXACT** |
+
+```text
+SOURCE_MUTATED = NO
+```
+
+### 8.13 Performance observations
+
+| Operation | Wall time |
+|---|---|
+| `FIRST_INDEX_WALL_SECONDS` | **51.30 s** |
+| `FIRST_QUERY_7_TEXTS_WALL_SECONDS` | **3.07 s** |
+| `SECOND_QUERY_7_TEXTS_WALL_SECONDS` | **2.58 s** (a third run measured 2.57 s) |
+| `UNCHANGED_REINDEX_WALL_SECONDS` | **2.74 s** |
+
+Readings:
+
+- The first index is dominated by a single sequential HEVC decode of a
+  265 s 1440×2560 source plus 59 SigLIP image embeddings; `user` time (413.5 s)
+  far exceeds wall time, so decode/embedding are using the machine in parallel.
+- Query cost is *not* a function of video duration. Across the three query runs
+  the wall time is 2.57–3.07 s for 59 persisted vectors, seven texts, and a full
+  cold model load — i.e. essentially text embedding plus process/model start.
+  The spread between runs is larger than the search itself.
+- The unchanged re-index (2.74 s) is almost entirely the fixed cost of loading
+  the frozen model in the `index` command; notice that the CLI builds the image
+  embedder *before* it knows whether any source will be skipped, so a
+  no-work re-index still pays the model load. That is recorded as an observed
+  friction, not a defect.
+- **No linear extrapolation by video hours is performed or implied here.** Cost
+  attribution in a persistent design is persisted-vector count + text embedding
+  + exact search, not archive duration.
+
+Clearly-labelled diagnostic comparison only (not a production benchmark) against
+the previous single-video **non-persistent** spike run of **44.839 s** for the
+same seven queries on the same real source:
+
+| Aspect | Previous non-persistent spike | This persistent smoke |
+|---|---|---|
+| 7-text query cost | 44.839 s (encode/decode-coupled pipeline) | 3.07 s / 2.58 s |
+| query-time source decode | required by that design | none (dynamically confirmed) |
+| repeat query in a new process | re-derived from the video again | reads persisted vectors, byte-identical results |
+
+The ~14× figure above is a diagnostic comparison of two differently-shaped
+prototypes on one file. It is **not** a benchmark, not a throughput claim, and not
+evidence about archive-scale behaviour.
+
+### 8.14 Failures encountered in Attempt 2
+
+No implementation defect was found, so no fix was needed and no test was added or
+changed. Two process/observability issues were encountered and corrected without
+touching the implementation:
+
+1. The first version of the query-run helper captured `/usr/bin/time` output into
+   a file that was then overwritten, so a wall-time reading was briefly
+   unavailable. Corrected by re-running the identical command and reading
+   `/usr/bin/time` directly; both readings (2.58 s / 2.57 s) agree.
+2. The first version of the `PATH` trap used `exit 127`, which the shell reported
+   as success in a compound command. Corrected by hardening the traps to
+   `kill -SEGV $$` and re-establishing a positive control (exit 139 + marker
+   line) *before* re-running the real query. The hardened traps were used for the
+   recorded dynamic check.
+
+Neither correction changed query wording, model, sampling interval, Top-K,
+thresholds, or scoring. The first real-media result was preserved unmodified.
+
+### 8.15 Advantages and disadvantages newly observed
+
+Advantages observed on real media:
+
+- **Persistence is real and cheap.** A second, fully independent process answers
+  the same seven queries in 2.6 s with zero decode and byte-identical results.
+- **Dynamic no-decode separation holds on a real 265 s HEVC source.** Zero
+  `ffmpeg`/`ffprobe` invocations and zero spawns under both trap and audit-hook
+  observation, with an unchanged vector file and unchanged SQLite state.
+- **Unchanged-source skipping is invisible work.** Re-indexing the same 841 MB
+  file costs 2.74 s and leaves every byte of the index identical.
+- **Measured temporal provenance survives persistence.** Every returned hit has an
+  integer PTS with its source-native `1/600` timebase, and the sampled instants
+  show real-frame jitter (4.5167 s deltas) rather than a nominal-FPS grid.
+
+Disadvantages / friction newly observed:
+
+- The `index` command loads the frozen model before it can discover that every
+  input is unchanged; a no-op re-index still pays a ~2.6–2.7 s model load.
+- Absolute scores are low (0.14 best, and Q1/Q5 below 0.08) even for correct
+  Top-1 hits, so a fixed absolute cosine threshold would be a poor decision rule
+  on this material. Ranking, not absolute score, is what carried the retrieval.
+- Q5's Top-1 is the wider castle view rather than the closer group selfie at
+  rank 2, on a narrow score margin (0.040 vs 0.028) — a reminder that Top-1
+  temporal proximity and compositional exactness are not the same property.
+- The exact search still materializes all committed metadata rows per query;
+  59 rows cannot speak to the ~320k-row design scale.
+
+### 8.16 Non-claims (Attempt 2)
+
+This attempt does **not** claim, and must not be read as claiming:
+
+- archive-wide or multi-file retrieval quality (one authorized file only);
+- any progress on ~400-hour indexing or ~320k real rows;
+- production readiness, Gate promotion, or any shared-contract change;
+- exact edit boundaries — all timestamps remain measured candidate retrieval
+  evidence, not frame-accurate cuts;
+- ANN necessity or non-necessity at scale;
+- multi-file reliability, real-directory restartability, or scheduler behaviour;
+- audio understanding or generative captioning;
+- that the seven queries generalize, or that the observed STRONG distribution
+  would repeat on other media;
+- any behavioural guarantee of untrusted local media beyond this one file;
+- dynamic proof of "no image re-embedding" beyond the structural + observational
+  evidence recorded in 8.8.
+
+### 8.17 Safety ledger for Attempt 2
+
+- Network used: **NO** (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, local
+  model root only).
+- Downloads performed: **NO**.
+- Dependency installation: **NO**.
+- Cloud/provider inference: **NO**.
+- CUDA / VideoToolbox / ANN / vector database: **NO**.
+- Real media touched: **exactly one** authorized file
+  (`/Users/yusuf/Movies/kolaj-1-uzun.mp4`), read-only.
+- Other real media touched: **NO** (no directory enumeration; the source was
+  passed as a single file path).
+- `controller/gate0/portfolio-v1` modified: **NO**.
+- canonical `main` modified: **NO**.
+- `planning/persistent-local-semantic-index-v1` modified: **NO**.
+- `experiment/single-video-semantic-spike-v1` modified: **NO**.
+- Implementation code changed in Attempt 2: **NO** (observations only; the branch
+  change is this evidence section).
+- Index artifacts committed to git: **NO** — the whole index root, including
+  thumbnails and the rendered result page, lives under
+  `/Users/yusuf/Movies/kolaj-1-uzun-persistent-index-smoke-20260915-bced5d2` and
+  is untracked.
+- Automated tests re-run in Attempt 2:
+  `PYTHONPATH=experiments:src python -m pytest experiments/persistent_local_index -q`
+  → **164 passed in 7.12 s** (no regression from the real-media run; no test
+  changed).
+
+### 8.18 Attempt 2 artifacts (outside the repository)
+
+```text
+/Users/yusuf/Movies/kolaj-1-uzun-persistent-index-smoke-20260915-bced5d2/
+  generations/648dd739…52508/
+    manifest.json  index.sqlite  vectors.f32  thumbs/<row>.jpg
+    index-A.json           (Phase A CLI summary)
+    index-D.json           (Phase D re-index CLI summary)
+    query-run-1.json       (Phase B query results)
+    query-run-2.json       (Phase C query results, byte-identical)
+    query-results.html     (per-query Top-5 page built from persisted thumbnails)
+    contact-sheet-all-59.png
+    query-<1..7>-top5.png
+    state-pre-reindex.json  state-post-reindex.json
+```
+
+The rendered page and contact sheets were produced **only** from persisted
+JPEG thumbnails; no source video was decoded to create them.
+
+### 8.19 Attempt 2 disposition
+
+```text
+PERSISTENT_LOCAL_INDEX_REAL_MEDIA_SMOKE_PASS — ONE_FILE_ONLY
+```
+
+Real-media indexing, persistence across separate query processes, dynamic
+no-decode confirmation, unchanged-source skipping, and source immutability all
+hold for the single authorized file. Merge to canonical `main` remains a
+separate, later owner-reviewed step; this branch must not be merged automatically.
