@@ -38,10 +38,18 @@ Test classes in this module
 No production file other than ``src/gate3/editorial.py`` is touched by this lane.
 """
 
+import atexit
+import shutil
+import tempfile
 import unittest
 
+from gate3.container import parse_iso_bmff_timing
 from gate3.editorial import EditorialDecision
+from gate3.fixturegen import generate_fixture
 from gate3.plan import EditPlanRevision
+from gate3.pts import PtsTable
+from gate3.rational import TimeBase
+from gate3.refinement import refine
 
 SOURCE_REVISION = "revA"
 
@@ -54,29 +62,48 @@ FIXTURE_REF_PREFIXES = ("fixture:", "fixture://", "SYNTHETIC_FIXTURE")
 # A genuine, non-fixture principal reference (the honest path that must stay eligible).
 REAL_PRINCIPAL_REF = "editor://principal/1"
 
+# ---------------------------------------------------------------------------------------
+# Root integration correction (FX-2 x FX-6 fixture consistency).
+#
+# This module was authored against the pre-FX-2 substrate, where a *declaration-only* C2
+# entry satisfied the plan's pin check, so a REAL-scoped plan reached ``plan.py``'s
+# real-authority consumption and failed with "real plan requires real human".  Lane R4 then
+# made ``is_binding_eligible`` authoritative (FR-01 re-measurement of named bytes), so a
+# declaration-only refinement is now refused at the pin check *before* the principal check
+# is reached, and the three construction-level tests failed for that reason rather than for
+# the authority reason they assert.
+#
+# The refinement is therefore built from REAL named synthetic bytes, exactly as the FR-11 and
+# FX-2 fixtures are.  Every assertion in this module is unchanged: the fixture simply now gets
+# far enough for the principal predicate to be the thing actually under test.
+# ---------------------------------------------------------------------------------------
+_FIXTURE_DIR = tempfile.mkdtemp(prefix="gate3-fx06-binding-")
+atexit.register(shutil.rmtree, _FIXTURE_DIR, ignore_errors=True)
+_NAMED_BYTES = generate_fixture("cfr_4s_shape", _FIXTURE_DIR, out_name="fx06.mp4")
+_MEASURED = parse_iso_bmff_timing(_NAMED_BYTES["path"])
+_FIXTURE_TOOL = {"name": "gate3-fx06-fixture", "version": "0.1"}
+
 
 def binding_ref(refinement_id="r", source_revision_id=SOURCE_REVISION):
-    """A refinement record shape that ``gate3.refinement.is_binding_eligible`` admits."""
-    digest = "d" * 64
-    pts = (0, 13, 25, 38, 50)
-    return {
-        "refinement_id": refinement_id,
-        "produced_by_gate3_refinement_attempt": True,
-        "evidence_class": "MEASURED",
-        "time_domain": "source_pts",
-        "source_revision_id": source_revision_id,
-        "end_is_stream_tail": False,
-        "method": {"retained_enumeration": True},
-        "source_content_digest": digest,
-        "stream_index": 0,
-        "start_ticks": pts[0],
-        "end_ticks": pts[-1],
-        "validation_results": [
-            {"check": "C2_named_byte_binding", "derivation": "named_bytes_remeasured",
-             "source_bytes_sha256": digest, "measured_stream_index": 0,
-             "pts_ticks": list(pts), "nb_frames": len(pts)},
-        ],
-    }
+    """A genuine FR-01 byte-bound refinement over the module's named synthetic bytes.
+
+    Built from real named synthetic bytes so the authoritative predicate
+    (``gate3.refinement.is_binding_eligible``) admits it by re-measurement rather than by
+    declaration.
+    """
+    table = PtsTable(TimeBase(1, _MEASURED["media_timescale"]), tuple(_MEASURED["pts_ticks"]))
+    record = refine(
+        table, (_MEASURED["pts_ticks"][0], _MEASURED["pts_ticks"][4]),
+        attempt_id="fx06-fixture", tool_identity=_FIXTURE_TOOL, time_domain="source_pts",
+        precision="source-pts", retain_enumeration=True,
+        source_revision_id=source_revision_id, source_content_digest=_NAMED_BYTES["sha256"],
+        stream_index=0, container_path=_NAMED_BYTES["path"])
+    if "blocked" in record:
+        raise AssertionError(f"the FX-6 named-byte fixture was refused: {record!r}")
+    record = dict(record)
+    record["refinement_id"] = refinement_id
+    record["source_revision_id"] = source_revision_id
+    return record
 
 
 def placement(placement_id="p1", track="V1"):
