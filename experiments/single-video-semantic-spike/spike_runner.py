@@ -81,6 +81,33 @@ def extract_frame(video: Path, ordinal: int, out_png: Path) -> None:
         check=True)
 
 
+def extract_frames_batch(video: Path, ordinals: list[int], out_dir: Path) -> dict[int, Path]:
+    """ONE decode pass for all sampled ordinals.
+
+    Per-ordinal `select=eq(n,N)` re-decodes from frame 0 every time, which is
+    O(samples x frames) and pathological on a long HEVC source.  A single pass
+    with a summed select expression preserves the SAME ordinal binding while
+    decoding the source once.  Outputs are written in ascending selected order.
+    """
+    ordered = sorted(ordinals)
+    expr = "+".join(f"eq(n\\,{n})" for n in ordered)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pattern = out_dir / "batch_%06d.png"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"select='{expr}'",
+         "-fps_mode", "passthrough", "-y", str(pattern)],
+        check=True)
+    produced = sorted(out_dir.glob("batch_*.png"))
+    if len(produced) != len(ordered):
+        raise RuntimeError(f"BATCH_EXTRACTION_COUNT_MISMATCH:{len(produced)}!={len(ordered)}")
+    mapping = {}
+    for ordinal, produced_png in zip(ordered, produced):
+        final = out_dir / f"frame_{ordinal:06d}.png"
+        produced_png.replace(final)
+        mapping[ordinal] = final
+    return mapping
+
+
 def to_vector(result) -> list[float]:
     for attr in ("vector", "embedding", "values", "data"):
         v = getattr(result, attr, None)
@@ -126,9 +153,9 @@ def main(argv=None) -> int:
         Path(a.model_root), expected_weights_sha256=a.weights_sha256)
 
     image_vectors = []
+    batch = extract_frames_batch(video, [r["frame_ordinal"] for r in selected], thumbs)
     for row in selected:
-        png = thumbs / f"frame_{row['frame_ordinal']:06d}.png"
-        extract_frame(video, row["frame_ordinal"], png)
+        png = batch[row["frame_ordinal"]]
         res = adapter.embed("pixels", png.read_bytes())
         if res.vector is None:
             raise RuntimeError(f"IMAGE_EMBED_FAILED:{res.status}:{res.failure_reason}")
