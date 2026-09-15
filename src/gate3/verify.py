@@ -51,7 +51,36 @@ def _declares_same_producer(r):
         elif isinstance(tool,dict):names.add(tool.get("name"))
     return VERIFIER_ID in names
 
-def build_verifier_attestation_from_re_derivation(*,subjects,container_path,config_digest="gate3-default",expected_total_tests=None):
+def observation_identity_errors(att):
+    """FX-4: re-derive every observation's recorded outcome from its OWN typed fields.
+
+    `source_bytes_match`, `stream_identity_matches`, `endpoints_are_pts_members` and
+    `tail_matches_measured_tail` are summary booleans inside the free-form observation item. A
+    summary boolean that its own typed claims contradict -- or that is simply false -- means the
+    attestation records an identity failure, and evidence that records its own identity failure can
+    never support a technical-QC PASS (FR-14) or satisfy the verifier self-check (FR-06). The
+    observation is therefore never believed on its label alone.
+    """
+    if not isinstance(att,dict):return ["attestation: NOT_AN_OBJECT"]
+    observations=att.get("observations")
+    if not isinstance(observations,list) or not observations:
+        return ["attestation.observations: MISSING_OR_EMPTY"]
+    errors=[]
+    for index,o in enumerate(observations):
+        if not isinstance(o,dict):
+            errors.append(f"attestation.observations[{index}]: NOT_AN_OBJECT");continue
+        ref=o.get("refinement_id") or f"index_{index}"
+        if o.get("source_bytes_match") is not True or o.get("declared_source_digest")!=o.get("measured_source_digest"):
+            errors.append(f"attestation.observations[{ref}].source_bytes_match: NOT_VERIFIED")
+        if o.get("stream_identity_matches") is not True or o.get("claimed_stream_index")!=o.get("measured_stream_index"):
+            errors.append(f"attestation.observations[{ref}].stream_identity_matches: NOT_VERIFIED")
+        if o.get("endpoints_are_pts_members") is not True:
+            errors.append(f"attestation.observations[{ref}].endpoints_are_pts_members: NOT_TRUE")
+        if o.get("tail_matches_measured_tail") is False:
+            errors.append(f"attestation.observations[{ref}].tail_matches_measured_tail: FALSE")
+    return errors
+
+def build_verifier_attestation_from_re_derivation(*,subjects,container_path,config_digest="gate3-default",expected_total_tests=None,attempt_id=None):
     obs=[];oks=[];same_path=False
     for index,r in enumerate(subjects):
         o=_re_derive(r,container_path)
@@ -68,8 +97,14 @@ def build_verifier_attestation_from_re_derivation(*,subjects,container_path,conf
     measured=hashlib.sha256(pathlib.Path(container_path).read_bytes()).hexdigest()
     agreement="DISAGREE" if (same_path or not oks or not all(oks)) else "AGREE"
     ids=[o["refinement_id"] for o in obs]
-    # Unique per attempt: the attempt identity must not collide across distinct verification attempts.
-    attempt="vatt_"+hashlib.sha256(f"{measured}|{VERIFIER_ID}|{'|'.join(ids)}|{time.time_ns()}".encode()).hexdigest()[:16]
+    # FR-07 D1(c): the attempt identity is a CALLER/RUN-SUPPLIED binding, not a private label.
+    # The canonical identity is the run manifest's `attempt_id` (A.12 / FR-08) -- the same value the
+    # receipt's `expected_verifier_attempt_id` and the B2 report carry -- so a caller that knows the
+    # run attempt records exactly that. With no caller attempt the producer may still mint a unique
+    # per-attempt identity; that minted value is NOT bindable, so a receipt expecting a run attempt
+    # must then block rather than be handed the expectation it cannot verify.
+    supplied=attempt_id if isinstance(attempt_id,str) and attempt_id.strip() else None
+    attempt=supplied or ("vatt_"+hashlib.sha256(f"{measured}|{VERIFIER_ID}|{'|'.join(ids)}|{time.time_ns()}".encode()).hexdigest()[:16])
     return {"attestation_id":"att_"+hashlib.sha256('|'.join(ids).encode()).hexdigest()[:16],"verifier_attempt_id":attempt,"verifier_entry_point_id":VERIFIER_ID,"producing_entry_point_ids":list(PRODUCING_IDS),"named_inputs":[container_path],"named_input_digest":measured,"method":"re-derive-source-pts-stream-tail-from-container","configuration_digest":config_digest,"tool_and_runtime_identity":{"verifier":VERIFIER_ID,"python":sys.version.split()[0],"platform":sys.platform},"observations":obs,"observed_result":obs,"subject_assertion_refs":ids,"NOT_OBSERVED":["real-media execution","provider inference","model execution","protected-media processing","real editorial decisions"],"agreement":agreement,"independent_of_producer":(not same_path) and VERIFIER_ID not in PRODUCING_IDS,"residual":0,"expected_total_tests":expected_total_tests}
 
 def mandatory_checks_passed(report):
@@ -91,6 +126,11 @@ def mandatory_checks_passed(report):
             fail.append("verifier_entry_point_id: TOP_LEVEL_CONTRADICTS_ATTESTATION")
         if att_id in PRODUCING_IDS:
             fail.append("verifier_entry_point_id: NAMES_A_PRODUCER")
+        # FX-4 / FR-06: producing and verifying entry points must be DISJOINT, not merely
+        # "verifier is not one of the two frozen producer ids". An attestation that declares the
+        # verifier as one of its own producers is not an independent verification.
+        if att_id in (att.get("producing_entry_point_ids") or []):
+            fail.append("verifier_entry_point_id: NOT_DISJOINT_FROM_PRODUCING_ENTRY_POINTS")
         tri=att.get("tool_and_runtime_identity")
         if not isinstance(tri,dict) or not tri:
             fail.append("attestation.tool_and_runtime_identity: MISSING")
@@ -104,15 +144,18 @@ def mandatory_checks_passed(report):
             fail.append(f"attestation.agreement: {att.get('agreement','MISSING')}")
         if att.get("independent_of_producer") is not True:
             fail.append("attestation.independent_of_producer: NOT_TRUE")
+        # FX-4: the recorded observation outcomes are re-derived from their own typed fields, so a
+        # summary `agreement: AGREE` label cannot ride on observations that record identity failure.
+        fail.extend(observation_identity_errors(att))
     return (not fail),fail
 
-def run_verification(*,evidence_dir,subjects=None,container_path=None,config_digest="gate3-default"):
+def run_verification(*,evidence_dir,subjects=None,container_path=None,config_digest="gate3-default",attempt_id=None):
     subjects=list(subjects or []);files,problem=scan_gate_sources();ownership=(problem is None and not find_forbidden_gate_imports(files))
     try:contract_ok=(canonical_contract_blob_digest()==CONTRACT_BLOB)
     except OSError:contract_ok=False
     if subjects and not container_path:att={"agreement":"DISAGREE"};rederived=False;identity=False
     elif subjects:
-        att=build_verifier_attestation_from_re_derivation(subjects=subjects,container_path=container_path,config_digest=config_digest);rederived=att["agreement"]=="AGREE";identity=all(o["source_bytes_match"] and o["stream_identity_matches"] and (o["tail_matches_measured_tail"] is not False) for o in att["observations"])
+        att=build_verifier_attestation_from_re_derivation(subjects=subjects,container_path=container_path,config_digest=config_digest,attempt_id=attempt_id);rederived=att["agreement"]=="AGREE";identity=all(o["source_bytes_match"] and o["stream_identity_matches"] and (o["tail_matches_measured_tail"] is not False) for o in att["observations"])
     else:
         # Diagnostic no-subject run: not certification authority, but produces structurally explicit NOT_OBSERVED.
         att={"agreement":"DISAGREE"};rederived=False;identity=False

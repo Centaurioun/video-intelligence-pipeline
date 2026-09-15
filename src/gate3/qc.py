@@ -1,5 +1,37 @@
 from dataclasses import dataclass,field
-from gate3.evidence import is_verifier_produced,may_consume_for_pass
+from gate3.evidence import is_verifier_produced,may_consume_for_pass,subject_identity
+from gate3.verify import observation_identity_errors
+
+def _named_bytes_stream_index(att):
+    """Re-measure the attestation's named container bytes.
+
+    FX-4: `measured_stream_index`/`claimed_stream_index` are claims made by the same attestation
+    that is being consumed, so a forger can make them agree with each other and with the support
+    record while contradicting the named bytes (probe4 case vii). The named bytes decide the
+    selected stream; an unmeasurable named input fails closed.
+    """
+    inputs=att.get("named_inputs")
+    if not isinstance(inputs,list) or not inputs or not isinstance(inputs[0],str) or not inputs[0]:
+        return None,"QC_NAMED_INPUTS_MISSING"
+    from gate3.container import parse_iso_bmff_timing
+    try:measured=parse_iso_bmff_timing(inputs[0])
+    except (OSError,ValueError):return None,"QC_NAMED_BYTES_UNMEASURABLE"
+    stream=measured.get("stream_index")
+    if not isinstance(stream,int) or isinstance(stream,bool):return None,"QC_NAMED_BYTES_STREAM_UNMEASURED"
+    return stream,None
+
+def _consumed_subject_identity_ok(att,record,*,digest,named_stream):
+    """The consumed subject's OWN observation must record identity against the named bytes."""
+    sid=subject_identity(record)
+    if not sid:return False
+    matching=[o for o in (att.get("observations") or []) if isinstance(o,dict) and o.get("refinement_id")==sid]
+    if len(matching)!=1:return False
+    observation=matching[0]
+    if observation.get("measured_source_digest")!=digest:return False
+    if observation.get("measured_stream_index")!=named_stream:return False
+    if record.get("stream_index")!=named_stream:return False
+    return True
+
 @dataclass(frozen=True)
 class QCReport:
     report_id:str;artifact_id:str;qc_scope:str;checks:list=field(default_factory=list);supporting_evidence_refs:list=field(default_factory=list);verifier_attestation:dict|None=None;verifier_attestation_ref:str|None=None;support_records:dict=field(default_factory=dict);source_content_digest:str|None=None
@@ -32,14 +64,23 @@ class QCReport:
         # FR-14: EVERY deterministic support item consumed for a technical PASS must be independently
         # admissibly verified. The previous set-intersection test let one covered subject carry
         # unlimited unverified supports, so it is REPLACED (never kept as a fallback).
+        # FX-4: the attestation is load-bearing evidence for the WHOLE report, so a summary
+        # `agreement == "AGREE"` label may not ride on any observation that records its own identity
+        # failure -- consumed or not -- and the named bytes (not the attestation's own claim) decide
+        # the selected stream. The per-item loop then re-measures each consumed subject against
+        # those bytes.
         refs=list(self.supporting_evidence_refs)
         if not refs:return "BLOCKED"
         digest,err=self._consumed_digest()
         if err is not None or digest is None:return "BLOCKED"
+        if observation_identity_errors(self.verifier_attestation):return "BLOCKED"
+        named_stream,stream_err=_named_bytes_stream_index(self.verifier_attestation)
+        if stream_err is not None:return "BLOCKED"
         for ref in refs:
             record=self.support_records.get(ref)
             if not isinstance(record,dict):return "BLOCKED"
             if not may_consume_for_pass(record,self.verifier_attestation,source_content_digest=digest):return "BLOCKED"
+            if not _consumed_subject_identity_ok(self.verifier_attestation,record,digest=digest,named_stream=named_stream):return "BLOCKED"
         return "PASS"
     def to_record(self):
         # A.9 does not declare support_records/source_content_digest (R-09.a): they are status
