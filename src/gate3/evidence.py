@@ -3,6 +3,56 @@ METHOD_KINDS=("deterministic","model_scored","human_judged")
 VERIFIER_PROVENANCE_FIELDS=("attestation_id","verifier_attempt_id","verifier_entry_point_id","producing_entry_point_ids","named_inputs","named_input_digest","method","configuration_digest","observations")
 A10_REQUIRED_FIELDS=("subject_assertion_refs","observed_result","NOT_OBSERVED","agreement")
 A10_REQUIRED_PRESENT=("independent_of_producer",)
+MATCH_EVIDENCE_REQUIRED_FIELDS=("match_relation_ref","mapping_artifact_ref",
+                                "mapping_evidence_digest","subjects","relation")
+
+def _resolve(record,*,kind,ref,origin_resolver):
+    """Resolve one declared origin through a PLAIN mapping. Never calls a caller method.
+
+    ``origin_resolver`` must be an actual mapping (``dict`` user code, or any
+    ``collections.abc.Mapping``).  The plan's ``hasattr(origin_resolver,"get")`` form would call a
+    ``.get`` method on any caller-supplied OBJECT; the hard constraint is that this protocol never
+    invokes a caller method, so an arbitrary object -- even one exposing ``get`` -- fails closed.
+    """
+    from collections.abc import Mapping
+    if not isinstance(ref,str) or not ref.strip():return None
+    if not isinstance(origin_resolver,Mapping):return None
+    return origin_resolver.get((kind,ref))
+
+def matched_support_authority(record,*,origin_resolver,admitted_mapping_digests):
+    """R-9 / Spec §10: a MATCHED support item needs subject evidence AND a match artifact.
+
+    A byte-bound MEASURED/C2 record does NOT become authoritative MATCHED evidence because its
+    ``evidence_class`` says MATCHED.  The match itself must be attributable.
+    """
+    from gate3.authority import (Admission,ORIGIN_MATCH_RELATION,ORIGIN_NAMED_BYTES,
+                                 R_EVIDENCE_NOT_OBSERVED,R_ORIGIN_NOT_PRESENT,
+                                 R_ORIGIN_RESOLUTION_FAILED,refuse)
+    for field in MATCH_EVIDENCE_REQUIRED_FIELDS:
+        if not record.get(field):return Admission(False,None,None,refuse(R_ORIGIN_NOT_PRESENT,detail=field))
+    subjects=record.get("subjects")
+    if not isinstance(subjects,(list,tuple)) or len(subjects)<2:
+        return Admission(False,None,None,refuse(R_EVIDENCE_NOT_OBSERVED,detail="subjects"))
+    origins=record.get("subject_origins")
+    if not isinstance(origins,(list,tuple)) or len(origins)<2:
+        return Admission(False,None,None,refuse(R_EVIDENCE_NOT_OBSERVED,detail="subject_origins"))
+    for declared in origins:
+        if not isinstance(declared,dict):return Admission(False,None,None,refuse(R_ORIGIN_NOT_PRESENT,detail="subject_origin"))
+        if declared.get("kind")!=ORIGIN_NAMED_BYTES:return Admission(False,None,None,refuse(R_ORIGIN_NOT_PRESENT,detail="subject_origin_kind"))
+        if _resolve(record,kind=ORIGIN_NAMED_BYTES,ref=declared.get("ref"),origin_resolver=origin_resolver) is None:
+            return Admission(False,None,None,refuse(R_ORIGIN_RESOLUTION_FAILED,detail=declared.get("ref")))
+    declared_match=record.get("origin")
+    if not isinstance(declared_match,dict) or declared_match.get("kind")!=ORIGIN_MATCH_RELATION:
+        return Admission(False,None,None,refuse(R_ORIGIN_NOT_PRESENT,detail="match_relation"))
+    match_digest=_resolve(record,kind=ORIGIN_MATCH_RELATION,ref=declared_match.get("ref"),origin_resolver=origin_resolver)
+    if not isinstance(match_digest,str) or not match_digest:
+        return Admission(False,None,None,refuse(R_ORIGIN_RESOLUTION_FAILED,detail=declared_match.get("ref")))
+    mapping_digest=record.get("mapping_evidence_digest")
+    if not isinstance(admitted_mapping_digests,(set,frozenset,dict,list,tuple)) or mapping_digest not in admitted_mapping_digests:
+        return Admission(False,None,None,refuse(R_ORIGIN_RESOLUTION_FAILED,detail="mapping_evidence_digest"))
+    from gate3.authority import Origin
+    return Admission(True,Origin(kind=ORIGIN_MATCH_RELATION,ref=declared_match["ref"],resolved_digest=match_digest),mapping_digest,None)
+
 def method_kind_of(r):return r.get("method_kind","model_scored")
 def _named_inputs_digest_ok(a):
     """A forged named_input_digest must not be accepted: re-hash the named input bytes."""
@@ -94,9 +144,15 @@ def may_consume_for_pass(r,a,*,source_content_digest=None):
     # Authoritative byte authority for MEASURED support: the record's C2 declaration must survive
     # re-measurement of the bytes it names (FR-01). This is deliberately NOT applied to MATCHED
     # support, because `is_binding_eligible`/`is_structurally_eligible` are MEASURED-only shapes
-    # and `is_structurally_eligible` must never be substituted here; forcing MATCHED through them
-    # over-rejects the authoritative FR-14 MATCHED positive control
-    # (`tests/gate3/test_fr14_technical_qc_coverage.py:277-294`). MATCHED support is still held to
-    # the digest-identity guard above and to the attestation coverage/stream guards.
-    if r.get("evidence_class")=="MEASURED" and not may_consume_for_binding(r):return False
-    return True
+    # and `is_structurally_eligible` must never be substituted here.
+    if r.get("evidence_class")=="MEASURED":
+        if not may_consume_for_binding(r):return False
+        return True
+    # R-9 / Spec §10: MATCHED support is admitted only when the MATCH ITSELF is attributable.
+    # The previous unconditional exemption is REPLACED (never kept as a fallback): a relabelled
+    # byte-bound MEASURED record is not authoritative MATCHED evidence, and a fabricated
+    # nine-scalar record was the exact GEN2-BLK-1 exploit.
+    resolver=r.get("_origin_resolver") or {}
+    admitted=r.get("_admitted_mapping_digests") or set()
+    return bool(matched_support_authority(r,origin_resolver=resolver,
+                                          admitted_mapping_digests=admitted).admitted)

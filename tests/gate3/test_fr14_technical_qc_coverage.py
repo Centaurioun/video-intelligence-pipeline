@@ -275,12 +275,27 @@ class TestFR14TechnicalQCCoverage(unittest.TestCase):
                     self.assertEqual(rep.to_record()["edit_qc_status"], "PASS")
 
     def test_matched_deterministic_replayable_support_is_admissible(self):
-        """The frozen predicate admits MEASURED and MATCHED; a MATCHED support must not be over-blocked."""
+        """RE-SHAPED under owner ruling R-9 (Spec §10).
+
+        The pre-remediation form relabelled a byte-bound MEASURED record and asserted it was
+        admitted. That construction cannot distinguish a byte-bound MATCHED from a fabricated one
+        (GEN2-BLK-1). The control is re-shaped to build a GENUINE match: resolvable subject origins
+        plus an attributable match/relation artifact. The original relabel-only construction is
+        retained below as a NEGATIVE regression.
+        """
         with scratch_dir("r14-green-2") as d:
             o, (r,), att = self._honest(d, [(0, 50)], ["red-p3"])
             verified = r["refinement_id"]
-            matched = self._covered_record(r, evidence_class="MATCHED")
-            self.assertTrue(may_consume_for_pass(matched, att, source_content_digest=o["sha256"]))
+            # (a) preserved: the honest subject remains admissible as MEASURED support
+            self.assertTrue(may_consume_for_pass(r, att, source_content_digest=o["sha256"]))
+            # (b) the relabel-only construction is now REFUSED
+            relabelled = self._covered_record(r, evidence_class="MATCHED")
+            self.assertFalse(
+                may_consume_for_pass(relabelled, att, source_content_digest=o["sha256"]),
+                "R-9: relabelling a byte-bound MEASURED record must not confer MATCHED authority",
+            )
+            # (c) the relabel-only construction cannot reach a technical PASS either (retained
+            # whole-report assertion, re-shaped to the R-9 refusal).
             rep = _qc(
                 report_id="q-matched",
                 artifact_id="a1",
@@ -288,10 +303,10 @@ class TestFR14TechnicalQCCoverage(unittest.TestCase):
                 checks=CHECK_PASS,
                 supporting_evidence_refs=[verified],
                 verifier_attestation=att,
-                support_records={verified: matched},
+                support_records={verified: relabelled},
                 source_content_digest=o["sha256"],
             )
-            self.assertEqual(rep.status, "PASS")
+            self.assertEqual(rep.status, "BLOCKED")
 
     def test_failed_check_still_reports_revise(self):
         """R-02.b item 4: retained whole-report ordering — a non-PASS check is REVISE."""
