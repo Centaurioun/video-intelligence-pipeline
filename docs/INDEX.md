@@ -51,22 +51,25 @@ memos over older execution summaries.
 The following records preserve the local semantic-retrieval vertical-slice evidence,
 including negative results, root-cause diagnostics, performance measurements, design
 choices, execution failures/non-starts, terminal implementation evidence, bounded
-real-media validation, target-scale exact-search measurements, non-claims, and follow-up
-authority:
+real-media validation, target-scale exact-search measurements, exact-search metadata
+optimization evidence, non-claims, and follow-up authority:
 
 - [Single-video semantic retrieval spike findings](experiments/2026-09-15-single-video-semantic-retrieval-spike-findings.md)
 - [Persistent local semantic index v1 execution evidence ledger](experiments/2026-09-15-persistent-local-semantic-index-v1-evidence.md)
 - [Persistent local semantic index v1 terminal implementation reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md)
 - [Persistent local semantic index v1 real-media + 320k scale reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-real-media-and-320k-scale-reconciliation.md)
+- [Persistent local semantic index v1 Attempt 4 metadata/result materialization reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md)
 
 The remotely preserved single-video throwaway implementation is
 `experiment/single-video-semantic-spike-v1@0c14fce1fa979d466292fbd5cfd1e876bfacee92`.
 The persistent-index approved design and plan live on
 `planning/persistent-local-semantic-index-v1`. The experimental implementation/evidence
 branch is currently preserved at
-`experiment/persistent-local-semantic-index-v1@1f00bcde74fa9c94fc0243393bf9c7c2fb329e73`.
+`experiment/persistent-local-semantic-index-v1@93f5d362091555937bf00ed221bb8dc24d656573`.
 That branch has now accumulated synthetic implementation proof, a one-file bounded
-real-media persistent-index smoke, and a synthetic ~320k-row exact-search benchmark.
+real-media persistent-index smoke, a synthetic ~320k-row exact-search benchmark, and a
+behavior-preserving metadata/result materialization optimization that reduced the measured
+320k exact-search path from ~3,044 ms to ~47.7 ms while preserving exact outputs.
 These evidence records do not promote a Gate, authorize broader protected/archive
 execution, or make the experimental slices production architecture.
 
