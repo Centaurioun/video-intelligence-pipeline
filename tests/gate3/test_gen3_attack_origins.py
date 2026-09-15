@@ -26,14 +26,23 @@ class TestN1FabricatedMatchedSupport(unittest.TestCase):
         self.assertIn(out.refusal.reason, (R_ORIGIN_NOT_PRESENT, R_ORIGIN_KIND_NOT_ADMITTED))
 
     def test_qc_status_is_blocked(self):
-        from gate3.qc import QCReport
-        rec = fabricated_matched("ref_x")
-        rep = QCReport(report_id="q", artifact_id="a", qc_scope="technical",
-                       checks=[{"check": "T1", "result": "PASS", "evidence_class": "MEASURED"}],
-                       supporting_evidence_refs=["ref_x"],
-                       verifier_attestation=attestation("ref_x"),
-                       support_records={"ref_x": rec}, source_content_digest=DIGEST)
+        """R-P20: blocked because the record is not attributable MATCHED support -- NOT because the
+        attestation named bytes that cannot be re-hashed (the previous fixture's reason)."""
+        from gate3.evidence import is_verifier_produced, may_consume_for_pass
+        from tests.gate3.test_gen3_qc_laundering import DIGEST as REAL_DIGEST, FIXTURE
+        rec = FIXTURE.fabricated(FIXTURE.refs[0])
+        rep = FIXTURE.report([FIXTURE.refs[0]], {FIXTURE.refs[0]: rec})
         self.assertEqual(rep.status, "BLOCKED")
+        # Distinguishing assertions: the attestation IS genuine over real, re-hashable bytes...
+        self.assertTrue(is_verifier_produced(FIXTURE.attestation))
+        self.assertEqual(FIXTURE.attestation["named_input_digest"], REAL_DIGEST)
+        self.assertTrue(FIXTURE.path_a.is_file())
+        # ...and a genuine MATCHED item over the same fixture DOES reach PASS, so the refusal above
+        # is attributable to this record's missing match evidence.
+        good = FIXTURE.matched(FIXTURE.refs[0])
+        self.assertEqual(FIXTURE.report([FIXTURE.refs[0]], {FIXTURE.refs[0]: good}).status, "PASS")
+        self.assertFalse(may_consume_for_pass(rec, FIXTURE.attestation,
+                                              source_content_digest=REAL_DIGEST))
 
 
 class TestN3N4UnresolvableMatchEvidence(unittest.TestCase):
