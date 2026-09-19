@@ -14,6 +14,21 @@ I MAY NOT WIDEN GATE 0, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
 > run ledger: `docs/agent-runs/run-20260919-gate0-stage-b-c2-v3-reproducibility-recovery/ledger.md`;
 > lane memos: `docs/agent-runs/run-20260919-gate0-stage-b-c2-v3-reproducibility-recovery/lanes/`.
 
+> **STATE RECONCILIATION NOTICE (2026-09-20, design-remediation final revision).** This surface was
+> reconciled by a **separate, exclusive-ownership** lane, `S2-state-reconciliation` — a respawn of
+> `S-state-reconciliation`, whose candidate the parent rejected **solely** because it bound its
+> design-anchor citation to a superseded design revision. Frozen base of this reconciliation:
+> `d38a1a3fdf2a031cc3055000c85d6f54c20e1d62`, the **final** design-amendment commit. The annotation is
+> **history-preserving**: every pre-existing non-empty line survives verbatim (59/59 at this base;
+> insertions only), and nothing below was deleted or rewritten. Independently re-verified current
+> formal Gate-0 state from repository bytes at that base: maturity `M3_SYNTHETIC_READY`; Stage B =
+> `NEEDS_WORK`; `C12 = NOT_OBSERVED`; `LIVE_V3_PROBE = NOT_EXECUTED`; **no** Stage-B
+> `CERTIFIED_CANDIDATE_SHA`; **no** Gate promotion; Generation A terminal at `GOAL_BLOCKED_TECHNICAL`
+> / `BASELINE_ENTITLEMENT_RENDER_INPUTS_NOT_REPRODUCIBLE`; canonical `main` unmodified at
+> `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`. The reproducibility-recovery design is now a
+> **remediated and `NOT_CERTIFIED`** revision, not an owner-approval candidate; its integrity anchor
+> is owned by this run's remediation ledger **§10**, not by this surface.
+
 - Original portfolio authority anchor: `2d9981c1de62b77df6b095aadbc72439a86356a3`
 - DeepSeek executor-amendment authority observed at activation planning: `3711aec7c31c69513d564dc5a0e50bb8332591b3`
 - GATE_EXECUTION_BASE_SHA: `865c55c30147eb5320a80b70344f6201f98332f8`
@@ -21,12 +36,32 @@ I MAY NOT WIDEN GATE 0, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
 - Worktree: `/Users/yusuf/Repos/video-intelligence-pipeline-gate0`
 - Maturity: `M3_SYNTHETIC_READY`
   - **CURRENT:** verified unchanged at `425d4b1`; maturity remains `M3_SYNTHETIC_READY`.
+  - **STALENESS QUALIFICATION (2026-09-20, independent reconciliation).** The **value**
+    `M3_SYNTHETIC_READY` is re-verified current (spec §51 `:1783`: "Maturity remains
+    `M3_SYNTHETIC_READY`"; remediated design §1 `:88`). What is stale is only the **currency claim**:
+    `425d4b1` is the last *recorded explicit re-verification point*, and the value is carried forward
+    unchanged through `958fc4f6`, `44c33c4b`, `7be6105d` and `d38a1a3f` with no recorded
+    re-verification at any of them. The reading is therefore "correct value, stale provenance", not
+    "stale value".
 - Evidence state: `STAGE_B_C2_TASK9_IMPLEMENTATION_COMPLETE_LIVE_PROBE_BLOCKED_TECHNICAL` — Phase A was certified at `b3a177b` by three independent lanes with no blocking findings; Task 9 is implemented and reviewed but its live signed probe was **not executed** (see below). `CERTIFIED` here means the Phase-A implementation was verified as specified; it is **not** a Stage-B `CERTIFIED_CANDIDATE_SHA` and confers no Gate promotion. (Stage-B disposition remains `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`; no Stage-B `CERTIFIED_CANDIDATE_SHA` exists)
   - **SUPERSEDED BY:** the later v3 frontier. **CURRENT evidence state = `STAGE_B_C2_V3_PRELIVE_BLOCKED_TECHNICAL_BASELINE_ENTITLEMENT_RENDER_INPUTS_NOT_REPRODUCIBLE`** (v3 run ledger `eaf1147`, `docs/agent-runs/run-20260915-gate0-stage-b-c2-v3-implementation/ledger.md`). The v2/Task-9 tokens above are now historical; the invariant parts of this bullet (no Stage-B `CERTIFIED_CANDIDATE_SHA`, no promotion) remain correct.
 - C² implementation plan: `docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md` — revision 2, owner-approved at `0ed4ae84` (blob `45dd8ce3…`).
 - Implementation authorization is phased: **Phase A** = Tasks 1–8 (code/schema/verifier/tests/fixtures, no live signed probe execution) — executed and certified; **Task 9** = live signed App-Sandbox hostname probe — **already owner-authorized** (recorded in the run ledger). The live probe was **blocked before execution** on an absent technical prerequisite and has **not** been executed.
 - Current substantive frontier: governing C² specification **revision 6 is FINAL-OWNER-APPROVED** (semantic blob `2869bae50dc1bfd2d0366bc9edfea9296ea6c8a7`); Package 1+ is OWNER_APPROVED; a v3 implementation plan is **AUTHORIZED TO BE WRITTEN** while implementation itself remains **NOT AUTHORIZED**. Task 9 live v3 probe **NOT EXECUTED**; Stage B = `NEEDS_WORK`; `C12 = NOT_OBSERVED`; no Stage-B `CERTIFIED_CANDIDATE_SHA`; maturity `M3_SYNTHETIC_READY`; no Gate promotion.
   - **SUPERSEDED BY:** the v3 plan revision 9, `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md`, blob `f6b89017f61ffc5dce4e6b1f2fe9929b268b353f`, which was **owner-authorized for its pre-live scope (Tasks 1–20)** — recorded in the v3 run ledger §§"Owner authorization" (lines 339–341) and discharged by commits `de9085b4` … `eaf1147`. Tasks 1–19 are `DONE`; Task-20 Steps A, D, F–J were executed. **CURRENT:** implementation of the v3 pre-live scope **WAS** authorized and **WAS** executed; the "NOT AUTHORIZED" phrase above is historical only. The live v3 signed probe remains `NOT_EXECUTED` and still requires its own separate authorization (plan Step P).
+  - **QUALIFICATION (2026-09-20, independent reconciliation — `NB-12` state half).** The unqualified
+    clause "Tasks 1–19 are `DONE`" above is **incomplete as written**. The v3 ledger's own per-task
+    table (`docs/agent-runs/run-20260915-gate0-stage-b-c2-v3-implementation/ledger.md`, section
+    `## Task ledger`, rows `:600–621`) records Task 15 `PARTIAL (fail-closed)` (`:616`), Task 18
+    `PLANNED` (`:619`) and Task 20 `PLANNED` (`:621`) — so Tasks 15 and 18 were **not** `DONE` at the
+    table's writing. The **same document's narrative supersedes that table**: `:40–54` records
+    Task 15's blocker `B2-22` as **`CLOSED`** with the v3 walk "**PASS-capable** on the clean
+    synthetic surface"; `:55` is the heading `## Task 18 — COMPLETE` (39/39 collected cases passed;
+    full suite `1028 passed, 2 deselected, 0 failed`); `:77` is `## Task 20 — PARTIAL`. **Honest
+    current reading:** Tasks 1–19 are complete per the narrative and Task 20 is `PARTIAL` (one Step-D
+    adjudication required) — neither "Tasks 1–19 are `DONE`" read flat, nor Task 20 complete. The
+    historical table rows are preserved, not rewritten, and the same qualifier is carried by the
+    remediated design §15 `:1564`.
 - Phase-A implementation frontier: `controller/gate0/portfolio-v1` at `b3a177b` (docs frontier `55775fb`); plan-execution base `0ed4ae84fce07aa86d094d4f1e02775e095e93be`. All **21** commits from the base are green (22 revisions including the base; `tests/gate0`: **769 passed** at `b3a177b`; 242 at the base, 704 at `636c8d0`, 736/755 at the `6d5512b`/`f6231de` frontiers). Phase-A evidence, per-task RED/GREEN/review dispositions, and the recorded conformance deviations (I4 transport-stage recordability, I6 missing `environment_sanitation_state`/`run_config_digest` producers, I7 terminal generic-probe assembly, and **D4** the plan Task-7/10A outcome-oracle substitution from C15 to C13 — spec-correct, coverage preserved, disclosed) are recorded in `docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/ledger.md`.
 - Certification history: wave 1 (single lane, `6d5512b`) returned NOT_CERTIFIED with one Critical F1 plus F2/F3/F5; remediation generation 1 (`f6231de`) closed them; wave 2 (three lanes, `f6231de`) returned CERTIFIED / NOT_CERTIFIED / NOT_CERTIFIED and found F1 re-opened by a schema-legal monotonic-only `attribution_window` plus the undisclosed D4 substitution; remediation generation 2 (`b3a177b`, the policy maximum) closed the union. Closing certification wave 3 (three lanes, `b3a177b`) returned **CERTIFIED / CERTIFIED / CERTIFIED** with no blocking findings; residuals R-B1 (multi-falsifier diagnostic precedence), R1 (`--repeat-receipt` does not certify the second v2 receipt), R2 (intermediate reporting tension on disjoint/PID cases), R3/F-C (worker-hostname cross-check is weak tamper-evidence) and R-B2 are recorded in the ledger. Residuals carried forward, all fail-closed and none blocking: a `worker_receipt` that declares no hostname namespace is not cross-checked; F-D wall-clock presence parity is enforced at the CLI surface rather than inside `compare_stage_b_v2_receipts`; the v2 receipt object has no top-level `additionalProperties: false`; the v1 CLI path returns exit 0 regardless of status.
 - Phase-A invariants verified: plan unmodified since approval (blob `45dd8ce3…`); shared contracts, spec v1.1/v1.1.1, `registry.json`, entitlement renderer and signing/Swift surfaces have empty diffs versus the approved base; protected `DENIAL_ERRNOS`/`_is_sandbox_denial` AST pin (`a32f8609…`) and the historical v1 freeze manifest pass; `scripts/verify-workspace.sh` shows only its three pre-existing, causally unrelated failures with a passing secret scan.
@@ -37,11 +72,40 @@ I MAY NOT WIDEN GATE 0, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
 - Task 10B: no Stage-B run occurred. **Stage B remains `NEEDS_WORK`, `C12 = NOT_OBSERVED`.** No Stage-B `CERTIFIED_CANDIDATE_SHA` exists; `2b9be1c` is an *implementation* candidate and must not be read as one. No Gate promotion; maturity remains `M3_SYNTHETIC_READY`; canonical main was neither written nor merged.
 - Disclosed forward blockers requiring separate owner authorization, both in `src/gate0/**`: **B1** the v2 verdict engine never reads the embedded `worker_receipt.status` / immutable identity, so a hand-built receipt can still derive `PASS` (producer half closed in `2b9be1c`; currently unreachable only because of B2); **B2** the worker hardcodes `denied_stage = "NOT_OBSERVED"` (`macos_stage_b_worker.py:466,514`) so a live run would derive `STAGE_FIDELITY_VIOLATION` and C12 could never be eligible; **B3** the Stage-A prerequisites above.
   - **WORDING NOTE (2026-09-19):** this bullet says "both" while enumerating **three** blockers (B1/B2/B3). Verified as a wording defect only; the three items are correctly listed. Not rewritten, per the reconciliation rule above.
+  - **DISCLOSE-ONLY, `NOT_OBSERVED` (2026-09-20, independent reconciliation).** The remediated
+    design's §13 row `E-12` (`:1348`) is titled "`kind: a-note` on S8's `both`→`three` wording".
+    Measured by this lane: the token `a-note` occurs in **no** inspected revision of this file
+    (`425d4b10`, `958fc4f6`, `44c33c4b`, `7be6105d`, `43c155e7`, `d38a1a3f` → `grep -c` = 0 in all
+    six), so the label's origin is `NOT_OBSERVED` here as it is in `R1-authority-conformance.md`'s own
+    register. No change is made for a `DISCLOSE_ONLY` item; the wording defect it names is already
+    annotated at the `WORDING NOTE` above.
 - **B1/B2/B3 architecture review (design-only, owner-authorized): `GOAL_NEEDS_ARCHITECTURE_REVIEW` — awaiting owner approval of the recommended package. Review document: `docs/audits/2026-09-13-stage-b-c2-b1-b2-b3-architecture-review.md` (frozen review SHA `bf71a67`). No implementation, live probe, model download, dependency install, or entitlement/signing widening was performed. B1 and B3 are classified as implementation/interface defects and B2 as a specification ambiguity needing a v2 semantic clarification; no C² reconsideration trigger fires and the C² architecture is not reopened. No implementation plan may be written until the owner approves the design.
   - **SUPERSEDED BY:** the owner subsequently approved Package 1+ (commit `53b9087`, governing C² revision 5), the v3 implementation plan was written through revision 9, and the v3 pre-live scope (Tasks 1–20) was owner-authorized and executed on 2026-09-15. The clauses "awaiting owner approval of the recommended package" and "No implementation plan may be written until the owner approves the design" are therefore **currently false**. **CURRENT:** the architecture-review gate this bullet describes is **closed**; the v3 envelope is the approved implementation surface, and the live v3 Stage-B probe is a *separate* authorization still pending. Also note this bullet says "both" while enumerating **three** blockers (B1/B2/B3) — a wording defect, not a substantive one. B3's Stage-A prerequisite remains genuinely open and is the reason the live probe is still not executable.
 - **Planning frontier:** `STAGE_B_C2_V3_IMPLEMENTATION_PLAN_REVISION_9_AWAITING_OWNER_APPROVAL` — plan revision 8 was reviewed `NEEDS_TEST_HARNESS_SAFETY_CORRECTION`; revision 9 remains ONE canonical plan and closes the test-harness execution defects: split fit-after-growth vs always-full fake states, a complete Test Fixture / Seam Inventory with concrete `make_v3_receipt` and `full_v3_evidence` bodies, zero-live-I/O Task-5 harness with fail-closed `LIVE_NETWORK_FORBIDDEN_IN_UNIT_TEST` traps, concrete `worker_config` semantics, a narrow `_record_spawn_event` production seam replacing the undefined `spawn_log` global, Stage-A branch testing with synthetic doubles, and a collect-only-before-RED rule. **Implementation is NOT AUTHORIZED** and the plan must not be executed. Governing specification revision 6 remains FINAL-OWNER-APPROVED (semantic blob `2869bae5…`). Task 9 live v3 probe NOT EXECUTED; Stage B = `NEEDS_WORK`; `C12 = NOT_OBSERVED`; real App-Sandbox lifecycle feasibility `NOT_OBSERVED`; no Stage-B `CERTIFIED_CANDIDATE_SHA`; maturity `M3_SYNTHETIC_READY`; no Gate promotion.
   - **SUPERSEDED BY:** the token `…REVISION_9_AWAITING_OWNER_APPROVAL` and the clause "Implementation is NOT AUTHORIZED" are **currently false**. Revision 9 (blob `f6b89017…`) was **owner-authorized for pre-live Tasks 1–20** and **executed** on 2026-09-15 (v3 ledger lines 339–341; commits `de9085b4` … `eaf1147`). The plan's own revision-history row still reads "awaiting owner approval" — that is a **stale metadata row inside a frozen document**, i.e. a documentation-hygiene defect, **not** an authority problem; do not edit the frozen plan file to fix it. Note also that this bullet's warning "the plan must not be executed" applied to the *then*-unauthorized state and has since been overtaken by the owner authorization. The invariant parts of this bullet remain correct and current: spec revision 6 FINAL-OWNER-APPROVED, live v3 probe `NOT_EXECUTED`, Stage B = `NEEDS_WORK`, `C12 = NOT_OBSERVED`, real App-Sandbox lifecycle feasibility `NOT_OBSERVED`, no Stage-B `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, no Gate promotion.
 - **CURRENT reproducibility-recovery frontier (2026-09-19):** the 2026-09-15 pre-live generation is terminal at `GOAL_BLOCKED_TECHNICAL` / `BASELINE_ENTITLEMENT_RENDER_INPUTS_NOT_REPRODUCIBLE`; its Step-M evidence package was **not** created and its staged Steps F–J artifacts are uncommitted and inadmissible. A candidate recovery design (`docs/audits/2026-09-19-gate0-stage-b-c2-v3-reproducibility-recovery-design.md`) is `READY_FOR_OWNER_APPROVAL` and waits on decision-gating owner rulings OD-1…OD-4 and OD-8/OD-9 plus refinements OD-5…OD-7 (nine in total in the current revision). **No implementation, plan revision, live probe, or promotion is authorized by that design.** One targeted correction is disclosed there: the recorded baseline `c6e5d058…` is the `codesign`-extracted inventory of the signed bundle (reproduced 3/3 by the coordinator), not a renderer output — so the scope of the historical blocker token is mis-stated even though the underlying retention defect is genuine. `LIVE_V3_PROBE = NOT_EXECUTED`; `C12 = NOT_OBSERVED`; Stage B = `NEEDS_WORK`; maturity `M3_SYNTHETIC_READY`; no Gate promotion.
+  - **CURRENT (2026-09-20, independent reconciliation) — recovery frontier and certification
+    provenance.** The full, independently re-verified chronological chain is: **generation 1** on
+    `958fc4f6…` returned `CERTIFIED_WITH_COMMENTS` / `NOT_CERTIFIED` / `NOT_CERTIFIED`; **generation
+    2** on `44c33c4b…` returned **`NOT_CERTIFIED` ×3** — the design **did not pass** it; the
+    generation-2 remediation produced `7be6105d…`, which was **never submitted to any certifier**; the
+    owner-authorized **2026-09-20 final certification** of `7be6105d…` returned
+    **`GATE0_REPRODUCIBILITY_RECOVERY_FINAL_NOT_CERTIFIED`** (FC1/FC2/FC3 `NOT_CERTIFIED`, FC4
+    `STATE_RECONCILIATION_NOT_ATTESTED`; blockers `MB-1`…`MB-7`, comments `NB-1`…`NB-15`); and **this
+    remediation** (`43c155e7…` initial, amended at `fa172e07…` and `d38a1a3f…`) is itself
+    **`NOT_CERTIFIED`**. **The design never "survived" a certification that returned
+    `NOT_CERTIFIED`**, and the phrase `READY_FOR_OWNER_APPROVAL` above described a predecessor
+    revision that is now superseded. **CURRENT design status:**
+    `GATE0_REPRODUCIBILITY_RECOVERY_DESIGN_REMEDIATION_READY_FOR_RECERTIFICATION` / **`NOT_CERTIFIED`**
+    (design header `:45–46`, §15 `:1547–1550`); **owner approval pending**. **Outstanding:** an
+    independent certification pass over the remediated revision has **not** occurred, and **all nine
+    owner decisions `OD-1`…`OD-9` remain undecided** — none is taken, decided or pre-empted here. No
+    implementation, plan revision, live probe or promotion is authorized by the design. The invariant
+    parts of the bullet above remain correct and current: `LIVE_V3_PROBE = NOT_EXECUTED`;
+    `C12 = NOT_OBSERVED`; Stage B = `NEEDS_WORK`; maturity `M3_SYNTHETIC_READY`; no Gate promotion.
+  - **DISCLOSE-ONLY (status-token drift).** The token `READY_FOR_OWNER_APPROVAL` in the bullet above
+    and the design's former token `GATE0_REPRODUCIBILITY_RECOVERY_DESIGN_READY_FOR_OWNER_APPROVAL` both
+    denoted the same now-superseded pending state. Moot; disclosed, not rewritten.
 - Preferred active executor: `DEEPSEEK_HARNESS`
 - Codex role: admin synchronization / fallback / separately authorized verification; never a simultaneous writer with Harness on this branch.
 - Harness controller profile: canonical `origin/main:docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md`
@@ -56,7 +120,66 @@ I MAY NOT WIDEN GATE 0, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
 - Shared contract binding: `docs/architecture/CANONICAL_CONTRACTS.md` blob `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`.
 - Parent Harness agent role: controller/scheduler/integrator/verifier; delegate independent bounded work to self-contained subagents when capability preflight passes.
 - **CURRENT controller head (2026-09-19):** local `controller/gate0/portfolio-v1` advanced beyond `425d4b10` during the reproducibility-recovery turn; the design snapshot anchor is `958fc4f6`; the sha256 of the remediated design revision is recorded in `docs/agent-runs/run-20260919-gate0-stage-b-c2-v3-reproducibility-recovery/ledger.md`, which also records every lane/certifier base and head SHA. The authoritative current controller head is whatever `git rev-parse controller/gate0/portfolio-v1` reports at read time; this bullet deliberately does not freeze a moving SHA. `origin/main` is **unchanged** at `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`; canonical main was not written or merged.
+  - **CORRECTION (2026-09-20, independent reconciliation) — the integrity-anchor claim above was
+    false and its snapshot anchor named the wrong revision (`MB-1`).** The bullet above is preserved
+    verbatim and **corrected here, not rewritten**.
+    - **(a) The named location does not contain the value.** The clause "the sha256 of the remediated
+      design revision is recorded in
+      `docs/agent-runs/run-20260919-gate0-stage-b-c2-v3-reproducibility-recovery/ledger.md`" is
+      **false**. Measured at `7be6105d`: `git grep -n 6878197d 7be6105d` → no match (exit 1), and
+      `git grep -n de0e1eba 7be6105d` → no match (exit 1). That ledger's **only** 64-hex string is the
+      unrelated baseline digest `c6e5d058…` at its `:117`. The same ledger's `:203` declares
+      `R1-BLOCKER-1` `FIXED`; that historical ledger is **not edited** — it is a preserved record of
+      what was believed — and the claim is **superseded forward** by the remediation run ledger §10.
+    - **(b) The snapshot anchor was the wrong revision.** `958fc4f6…` is **not** the artifact under
+      review: `git rev-parse 958fc4f6:<design>` = `2755df75…`, **580** lines, whereas the certified
+      revision at `7be6105d` is `de0e1eba…`, **932** lines (the intermediate freeze `44c33c4b` is
+      `eb5b08da…`, 854 lines). `958fc4f6` was a generation-1 freeze, not the design snapshot.
+    - **(c) Where the anchor actually lives — one authority per value.** The **authoritative,
+      non-circular** anchor for the remediated design is
+      `docs/agent-runs/run-20260920-gate0-reproducibility-recovery-design-remediation/ledger.md`
+      **§10**, which records the design's **git blob**, the **sha256 of its bytes** and its **line
+      count**. This lane's own measurement at base `d38a1a3f…`: design blob `1454b464…`, sha256
+      `60a96dc0…`, **1593** lines — abbreviated here deliberately, see (e). **The full values must be
+      read from that ledger §10; they are not asserted in full on this surface.** §10 also records the
+      superseded intermediate anchor (`d77374e3…` / `51f436d9…` / 1564 lines, the `43c155e7` revision)
+      as **anchor history**, so the change is followable. §10 explicitly does **not** carry the
+      **introducing commit SHA** — it defers that to this run's `closeout.md`, because a commit cannot
+      record its own SHA. Measured: that `closeout.md` **does not exist at this base**
+      (`git cat-file -e d38a1a3f…:<that path>` fails; the parent commits it after this lane), so **no
+      value is attributed to it here**. The introducing commit observed directly by this lane is
+      `d38a1a3f…` itself — the newest commit touching the design path — whose tree carries the
+      authoritative anchor blob.
+    - **(d) The coverage clause is partly true.** "which also records every lane/certifier base and
+      head SHA" is **true** for the generation-2 *certifier* heads and the `44c33c4b` freeze, and
+      **false** for the generation-2 *remediation* head `7be6105d`. Both readings are recorded rather
+      than one being chosen: `FC4` §3 adjudicated the clause `SUPPORTED` while `R-A` `S-3` calls it
+      false.
+    - **(e) Why no full digest is inlined here.** The full design sha256 is deliberately **not**
+      written on this surface. The remediation ledger §10 states that `COORDINATOR_STATE.md` carries
+      **no** digest and points at that ledger; inlining one would create a second, drift-prone anchor
+      home — the **`MB-1` defect class** — and would falsify that clause. Abbreviated forms plus the
+      named owning location are used instead, and the surface is re-verified digest-free after this
+      edit (`grep -nEo '[0-9a-f]{64}'` → no match, exit 1).
+    - **(f) Consequence.** The bullet's own hedge — "the authoritative current controller head is
+      whatever `git rev-parse controller/gate0/portfolio-v1` reports at read time" — remains correct
+      and is the safe part; its **anchor** and **anchor-location** claims were the defective parts and
+      are corrected above. Owner approval must not treat this surface as an attested state: it is a
+      candidate awaiting the independent certification pass named in the recovery-frontier bullet.
 - **State-surface ownership note:** this file was annotated in the reproducibility-recovery turn by the Gate-0 coordinator that also authored the referenced recovery design. `STATE_MAINTENANCE_PROTOCOL.md` §2 reserves global current-state updates for an **independent** reconciliation agent. The annotation is history-preserving (no deletions; verified 41 pre-existing non-empty lines at `425d4b10`, 0 missing). An independent reconciliation pass remains recommended before the design's owner approval is treated as an attested state.
+  - **State-surface ownership note (2026-09-20, design-remediation final revision) — second entry.**
+    This reconciliation was performed by the exclusive-ownership `CANDIDATE_WRITE` lane
+    `S2-state-reconciliation` on branch
+    `agent/run-20260920-gate0-reproducibility-recovery-design-remediation/S2-state-reconciliation`,
+    whose writable set was **exactly two paths** — this file and its own lane memo — and which is
+    **not** the author of the referenced recovery design, as `STATE_MAINTENANCE_PROTOCOL.md` §2 and
+    the remediated design §14.4 require. The parent **independently verified** the candidate; that
+    verification is a review, **not** an independent certification. Honest limit: this surface
+    therefore remains **`NOT_CERTIFIED`** as an attested state, because no independent certification
+    pass over the remediated revision has occurred, and `OD-1` together with every other owner
+    decision remains undecided. History preservation honored: **41** pre-existing non-empty lines at
+    `425d4b10` and **59** at this lane's base `d38a1a3f`, **0 missing in either**; insertions only
+    (0 deletions); and the surface remains free of any 64-hex digest.
 - Writer-child rule: exclusive path ownership or isolated temporary child worktree; parent/controller alone integrates accepted work.
 - Active authorization remains bounded by canonical project handoff; executor transition itself does not authorize protected/scored work or Stage-B remediation.
 - Forbidden: protected/archive media, scored/held-out execution, provider/cloud inference or transport, model changes/downloads, MPS/CUDA, Issue #17, promotion, preservation mutation, destructive Git operations, and direct writes to canonical main.
