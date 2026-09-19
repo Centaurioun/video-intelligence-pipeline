@@ -1,7 +1,7 @@
 # Repository Subagent Lane Protocol
 
 **Status:** repository process contract for substantial multi-agent work  
-**Scope:** Codex/main-agent orchestration only; this document does not authorize product implementation, real-archive execution, provider calls, or later gates.
+**Scope:** Codex and DeepSeek Harness main-agent orchestration only; this document does not authorize product implementation, real-archive execution, provider calls, or later gates.
 
 ## 1. Purpose
 
@@ -13,14 +13,32 @@ Canonical local/remote synchronization of `main` is governed separately by `MAIN
 
 ## 2. Mandatory model policy
 
-Every child agent must have a **VERIFIED EFFECTIVE** model of
-`gpt-5.6-luna` with reasoning effort `medium` (Luna Medium), as required by
-`AGENTS.md`. Prefer explicit per-spawn overrides when the exposed native
-multi-agent tool supports them. If those fields are unavailable, verify the
-repository-local/default inheritance or runtime metadata instead; the absence
-of per-call override fields is not itself a blocker. Never accept Terra, Sol,
-Astra, or an unknown effective child model/reasoning. If effective Luna Medium
-cannot be verified by a supported surface, stop that lane and record the
+Every accepted child lane must expose a **VERIFIED EFFECTIVE** model and
+reasoning level, using the executor-specific policy in `AGENTS.md`.
+
+**Codex**
+- Child model: `gpt-5.6-luna`.
+- Child reasoning: `medium`.
+- Unknown or alternate effective child model/reasoning is a blocker unless the
+  owner explicitly overrides the repository policy.
+
+**DeepSeek Harness**
+- Parent/coordinator: `deepseek-flash` with reasoning `high`.
+- Child `off`: only deterministic/mechanical collection or verification.
+- Child `low`: default for bounded straightforward analysis, review, and
+  implementation work.
+- Child `high`: architecture, systematic debugging, security/adversarial work,
+  evidence reconciliation, synthesis, certification, complex implementation,
+  or any lane whose correctness materially depends on deeper judgment.
+- Child `max`: prohibited by default; explicit owner authorization is required.
+
+The parent declares the intended model/reasoning in every spawn contract and
+verifies the effective values from supported runtime/config/metadata before
+accepting the lane. If an `off` or `low` DeepSeek lane discovers that the
+assigned work requires materially harder reasoning, it stops with
+`ESCALATION_REQUIRED`. The parent may respawn that scope as a **fresh**
+`high` lane; a running lane must not silently self-escalate. If effective
+model/reasoning cannot be verified, stop/reject that lane and record the
 blocker.
 
 ## 3. Run and lane identity
@@ -184,7 +202,7 @@ Never solve context pressure by requesting every child to paste its full work ba
 
 Parallel execution is the default whenever work can be decomposed without write conflicts or true data dependencies. The main agent MUST first identify the task's independent review/research/implementation surfaces, freeze one shared base SHA for the wave, assign distinct scopes, and spawn all useful lanes together rather than serializing them one-by-one.
 
-For broad review/research/planning tasks, target roughly **8–16 useful concurrent Luna Medium lanes** and use up to **24** when the harness supports it and at least that many non-overlapping questions genuinely exist. Narrow tasks may use fewer. Concurrency is not a quota: do not create redundant reviewers that ask the same question merely to reach a number.
+For broad review/research/planning tasks, target roughly **8–16 useful concurrent executor-policy-compliant lanes** and use up to **24** when the harness supports it and at least that many non-overlapping questions genuinely exist. Narrow tasks may use fewer. Concurrency is not a quota: do not create redundant reviewers that ask the same question merely to reach a number.
 
 Review lanes may inspect overlapping canonical files, but each must own a distinct question, evidence surface, failure mode, or subsystem boundary. Candidate-write lanes must additionally have non-overlapping write sets. Children do not spawn grandchildren unless the governing task explicitly allows nested delegation and the same lane/model/persistence rules can be enforced.
 
@@ -219,7 +237,7 @@ Before spending another certification wave, the main agent must run available lo
 
 ### 10.3 Certification wave
 
-After remediation, default to **3 independent Luna Medium certification lanes in parallel** from the exact same frozen SHA. Certifiers must review the integrated state, not each other's work. The main agent unions justified blockers once.
+After remediation, default to **3 independent executor-policy-compliant certification lanes in parallel** from the exact same frozen SHA. Certifiers must review the integrated state, not each other's work. The main agent unions justified blockers once.
 
 If all certifiers pass or retain only non-blocking comments, the task may proceed to verification/closeout. If material blockers remain, perform at most one additional remediation plus certification generation by default. A user may explicitly authorize a different budget.
 
