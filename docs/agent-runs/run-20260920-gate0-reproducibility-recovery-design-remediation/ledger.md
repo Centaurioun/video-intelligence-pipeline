@@ -180,7 +180,8 @@ non-blocking comments were dispositioned, including eight that the final-certifi
 | All MB-1…MB-7 references present and dispositioned | `grep -c "MB-<n>"` for n=1..7 | **PASS** — 13/4/6/9/9/10/10; each has a §14.3 row |
 | All NB-1…NB-15 references present and triaged | `grep -c "NB-<n>"` for n=1..15 | **PASS** — every ID appears; each has a §14.3 disposition |
 | Omitted comments O-1…O-8 dispositioned | `grep -c "O-<n>"` for n=1..8 | **PASS** — all eight dispositioned in §14.3 |
-| New lane findings RD-1…RD-6 dispositioned | `grep -c "RD-<n>"` for n=1..6 | **PASS** — all six dispositioned in §14.3 |
+| New findings RD-1…RD-7 dispositioned | `grep -c "RD-<n>"` for n=1..7 | **PASS** — all seven dispositioned in design §14.3 |
+| No self-referential digest/anchor claim remains in the design | `grep -n "own bytes\|its own digest\|its own hash"` plus a manual read of the A12/A16/A17 rows and §5.7.2 | **PASS** — A17 records no self-digest and is verified against the commit object; `S`'s SHA appears only in the run ledger and in A12/A16's **post-build** portions committed in `E`; §5.7.2 states the general rule (RD-7 / §13 E-33) |
 | No contradictory "supersede / retain B1" wording | `grep -n -i -E 'supersed\|re-anchor'` | **PASS** — the only normative uses are the corrected ones (§5.7b retention rule, OD-3 M1, conditional Tier 2, OD-1 consequence, §15 vocabulary, and historical-record quotations) |
 | `EVIDENCE_NOT_RETAINED` has exactly one binding | `grep -n 'EVIDENCE_NOT_RETAINED'` | **PASS** — §5.2 C12 row, §5.7.4 (the canonical definition), §8 row (bound to C12 only), §13 E-13/E-21, §14.3. The old C7a `git status` row is **deleted** |
 | No step requires a clean tracked tree | `grep -n 'git status --porcelain'` | **PASS** — only the historical-corrective mentions in §5.7.4/E-13; no live condition |
@@ -204,17 +205,27 @@ inside the design (a document cannot hash itself):
 | Item | Value |
 |---|---|
 | Design path | `docs/audits/2026-09-19-gate0-stage-b-c2-v3-reproducibility-recovery-design.md` |
-| Design git blob | `d77374e3508b425432fdc87f6e248264dd92de13` |
-| Design sha256 | `51f436d9715d8a1572858a47236167cf602899921cac04607ae027308ea5310f` |
-| Design line count | 1564 |
+| Design git blob (**authoritative**) | `d77ac4e5e5b402f13fee46573f4a64cbb23de80b` |
+| Design sha256 (**authoritative**) | `39389c770d98192813b34bde5d497730555e2aead8f6853f9ed970876ecdb8d6` |
+| Design line count | 1580 |
 | Predecessor revision (`7be6105d`, final-certification subject) | blob `de0e1ebab696593421105972db8c959ec7c1d5`, sha256 `6878197dcbd42eed3dc8fddca912cb7276c98a971f88625b38184e4e95557ce0`, 932 lines |
 | Introducing commit SHA of this revision | recorded in this run's `closeout.md` — **not** here, because a commit cannot record its own SHA |
+
+**Anchor history (recorded, not hidden).** The remediation was committed at `43c155e7…` with the design
+at blob `d77374e3508b425432fdc87f6e248264dd92de13` (sha256 `51f436d9715d8a1572858a47236167cf602899921cac04607ae027308ea5310f`, 1564 lines).
+The parent's post-edit self-review then found **RD-7 / §13 E-33** — the first draft of the new lifecycle
+text required A17 to record a digest of its own bytes, and required `S`'s SHA inside A12/A16 whose
+`S`-committed portions live *within* `S`; both are unsatisfiable self-references of exactly the MB-1
+defect class. The design was amended in the **same commit** that updates this table, so each commit's
+recorded anchor matches that commit's design bytes. **The authoritative anchor is the one above.**
+Historical anchors are preserved here rather than overwritten, so a certifier can follow the change.
 
 **Non-circularity.** The blob and sha256 are content-derived and commit-independent, so this ledger can
 record them truthfully in the same commit that introduces the design. The one value that *cannot* be
 recorded in that commit — its own SHA — is deferred to the closeout commit, which is exactly the
 mechanism the design's header describes. `COORDINATOR_STATE.md` carries **no** digest; it points at
-this ledger.
+this ledger. The design itself asserts no self-hash and no unrecorded SHA, and states the general rule
+(§5.7.2) that no artifact may record the hash of the commit that contains it.
 
 **Supersession recorded forward (MB-1).** `docs/agent-runs/run-20260919-gate0-stage-b-c2-v3-reproducibility-recovery/ledger.md:203`
 declares `R1-BLOCKER-1` `FIXED` and `COORDINATOR_STATE.md:58` (as of `7be6105d`) asserted a design

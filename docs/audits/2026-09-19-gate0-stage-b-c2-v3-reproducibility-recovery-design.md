@@ -413,7 +413,7 @@ substance and makes the lifecycle executable.)*
 | C7 | Verify the render digest against the manifest | `RENDER_DIGEST_MISMATCH` |
 | C7a | **Render-side binding (pre-build, §5.7.1).** Copy A1 and A2 into an ephemeral scratch directory. Require `sha256(scratch discovery) == manifest[A1]`, `bytes(scratch entitlements) == A2`, and `sha256(scratch entitlements) == manifest[A2]`. **No build or sign may run before this holds** | `SIGNING_ENTITLEMENTS_NOT_FROZEN`; `RENDER_INPUT_NOT_FROZEN` |
 | C8 | Record environment provenance, the effective run configuration, the signing identity, and the generation identity | `PROVENANCE_INCOMPLETE` |
-| C7b | **Freeze the pre-build anchor commit `S` (§5.7.2).** Commit the pre-build frozen inputs and anchors — A1, A2, A4, A5, A6, A7, A8, A9, A12(open), A14, A15, A16(pre-build), A17 — as **one commit whose parent is the pre-existing substantive head**. Re-read every anchored digest **from the commit object `S`** and verify it. Record `S`'s SHA in A12/A16 and in the run ledger. **`S` IS generation B's frozen substantive candidate** | `PREBUILD_ANCHOR_NOT_FROZEN` |
+| C7b | **Freeze the pre-build anchor commit `S` (§5.7.2).** Commit the pre-build frozen inputs and anchors — A1, A2, A4, A5, A6, A7, A8, A9, A12(open), A14, A15, A16(pre-build), A17 — as **one commit whose parent is the pre-existing substantive head**. Re-read every anchored digest **from the commit object `S`** and verify it. Record `S`'s SHA in the run ledger and in **A12/A16's post-build portions**, which are committed in `E` — **neither A12 nor A16 may record `S`'s SHA in its `S`-committed portion** (§5.7.2). **`S` IS generation B's frozen substantive candidate** | `PREBUILD_ANCHOR_NOT_FROZEN` |
 | C9 | **Build and sign from the scratch copies** (never from the tracked A1/A2); extract the bundle's entitlements with `codesign` as distinct evidence (A3); validate against the declared allowlist (§5.6) | `ENTITLEMENT_POLICY_INVARIANT_VIOLATION`; `ENTITLEMENT_ALLOWLIST_VIOLATION`; `SIGNING_IDENTITY_DRIFT` |
 | C9a | Validate every pinned/discovered root exists before any render is relied upon | `PINNED_ENTITLEMENT_ROOT_ABSENT` |
 | C9b | Regenerate the v3-bound target-safety artifact offline for **this** generation and derive `target_safety_state` | `TARGET_SAFETY_STATE_NOT_VALIDATED` |
@@ -467,12 +467,12 @@ entries existed, and it now carries this carve-out as a certifier checklist item
 | A9 | `signing-identity.json` | approved leaf CN, team id, bundle identifier, designated-requirement form |
 | A10 | v3-bound target-safety artifact + `target_safety_state` | regenerated offline for **this** generation |
 | A11 | `reproducibility-attestation.json` | the §5.4 proof record, including every non-vacuity control's input and output digest; the **C7c verification result**; and the **post-build package digest list** (`package_digests` over A3, A10, A12(final), A13 and A16) — this is where the post-build artifacts have their manifest home, since A14 is frozen pre-build (RD-2) |
-| A12 | `generation.json` | generation identity, `retry_of: <generation A run_id>`, the pre-build anchor commit `S`'s SHA, and generation A's verbatim baseline digest in a field **named for non-satisfaction**. Declared **non-load-bearing** by §5.5 |
+| A12 | `generation.json` | generation identity, `retry_of: <generation A run_id>`, the pre-build anchor commit `S`'s SHA (**recorded only in its post-build portion, committed in `E`**), and generation A's verbatim baseline digest in a field **named for non-satisfaction**. Declared **non-load-bearing** by §5.5 |
 | A13 | app digest | signed-bundle digest over sorted per-file digests (created at C9 from the signed bundle, finalized at C11) |
 | A14 | `MANIFEST.sha256` | the **frozen-input manifest**: the digest of every artifact that exists at the pre-build freeze (A1, A2, A4, A5, A6, A7, A8, A9, A12(open), A15, A16(pre-build), A17), verifiable with `shasum -c`. A14 is **immutable after C7b**: it is committed inside the pre-build anchor commit `S` (§5.2 C7b) and its own digest is recorded in A17. The post-build artifacts are **not** entries in A14 (they do not exist yet) — they are bound by A11's `package_digests` and by C12's package-binding invariants. *(RD-2: an earlier revision said "every artifact's digest", which is unsatisfiable for artifacts created after the build, and left them with no manifest home at all.)* The post-build anchor re-check (§5.2 C7c) reads A14's own bytes **from the commit object `S`**, so a post-build rewrite of A14 is detectable and cannot launder a clobbered artifact |
 | A15 | `entitlement-allowlist.json` | the §5.6 permitted/forbidden key sets that C9 validates against |
-| A16 | `baseline-identity.json` | **load-bearing** baseline-identity record; its content is **path-typed by the recorded `od_1_reading`** and carries **no** field whose meaning changes by branch. Under **OD-1(a)**: `od_1_reading = "a"`, `step_d_clause_1_disposition = "RETAINED_APPLIED_AS_B1"`, generation A's verbatim baseline digest, `b1_predicate`, `b1_predicate_subject`, `b1_binding_stage = "C7c"`, `b1_result`, `b1_observed_digest`, `b1_evidence_ref`. Under **OD-1(b)**: `od_1_reading = "b"`, `step_d_clause_1_disposition = "SUPERSEDED_BY_OWNER_AUTHORIZATION"`, `owner_authorization_ref`, `superseded_value`, `replacement_value`, `historical_value_retained`, and the **mandatory** `owner_visible_delta`. Both paths carry `load_bearing = true` and `a17_anchor_ref`. The pre-build portion is committed in `S` (§5.2 C7b); the result/delta is committed in `E` (§5.2 C12). This is deliberately **not** `generation.json`, which §5.5 declares non-load-bearing |
-| A17 | `signer-input-anchors.json` | the pre-build anchors required by §5.7 — the digests of **A1, A2, A7, A14, A15** and of A17's own bytes, as read from the commit object `S` — **committed in `S` before the build** (§5.2 C7b), together with the declared `baseline_predicate_binding` (the OD-1 path read and, under OD-1(b) only, the owner supersession reference). A17 is a **pre-build** artifact only; the C7c verification result is recorded in A11. The C7c re-check set is exactly A17's anchor set. Its own digest is re-read from `S` at C7c, so the anchor record is self-covering |
+| A16 | `baseline-identity.json` | **load-bearing** baseline-identity record; its content is **path-typed by the recorded `od_1_reading`** and carries **no** field whose meaning changes by branch. Under **OD-1(a)**: `od_1_reading = "a"`, `step_d_clause_1_disposition = "RETAINED_APPLIED_AS_B1"`, generation A's verbatim baseline digest, `b1_predicate`, `b1_predicate_subject`, `b1_binding_stage = "C7c"`, `b1_result`, `b1_observed_digest`, `b1_evidence_ref`. Under **OD-1(b)**: `od_1_reading = "b"`, `step_d_clause_1_disposition = "SUPERSEDED_BY_OWNER_AUTHORIZATION"`, `owner_authorization_ref`, `superseded_value`, `replacement_value`, `historical_value_retained`, and the **mandatory** `owner_visible_delta`. Both paths carry `load_bearing = true`, `a17_anchor_ref`, and the pre-build anchor commit `S`'s SHA (**recorded in the post-build portion committed in `E`** — never inside `S`). The pre-build portion is committed in `S` (§5.2 C7b); the result/delta is committed in `E` (§5.2 C12). This is deliberately **not** `generation.json`, which §5.5 declares non-load-bearing |
+| A17 | `signer-input-anchors.json` | the pre-build anchors required by §5.7 — the digests of **A1, A2, A7, A14, A15**, as read from the commit object `S` — **committed in `S` before the build** (§5.2 C7b), together with the declared `baseline_predicate_binding` (the OD-1 path read and, under OD-1(b) only, the owner supersession reference). **A17 records no digest of itself** — a file cannot contain its own hash, and requiring one would be unsatisfiable. Its bytes are fixed by the commit object `S` and verified at C7c by direct comparison against `git cat-file -p S:<A17>`. A17 is a **pre-build** artifact only; the C7c verification result is recorded in A11. The C7c re-check set is exactly A17's anchor set **plus A17's own bytes read from `S`** |
 
 **A1–A17 creation, ownership, order and consumption (NB-5 — every artifact must have a creating step,
 and every load-bearing artifact at least one consumer).** Commit homes: `S` = the pre-build frozen
@@ -509,10 +509,10 @@ in the package (§5.7.4 retention audit).
 
 ### 5.4 Deterministic re-render proof (before any live execution)
 
-1. Verify `MANIFEST.sha256`, and verify every anchored digest (A1, A2, A7, A14, A15 and A17 itself)
-   is unchanged **between the working tree and the pre-build anchor commit `S`** — read the anchored
-   values from the commit object (`git cat-file -p S:<path>`), never from a working-tree or ledger
-   copy (see §5.7.2/§5.7.3). Failure ⇒ `FROZEN_EVIDENCE_MUTATED_BY_BUILD`.
+1. Verify `MANIFEST.sha256`, and verify every anchored artifact (A1, A2, A7, A14, A15, **and A17's own
+   bytes read from `S`**) is unchanged **between the working tree and the pre-build anchor commit `S`** —
+   read the anchored values from the commit object (`git cat-file -p S:<path>`), never from a
+   working-tree or ledger copy (see §5.7.2/§5.7.3). Failure ⇒ `FROZEN_EVIDENCE_MUTATED_BY_BUILD`.
 2. Verify the tool-source identities match the frozen blobs.
 3. Render #1 from the **frozen** discovery A1 with the recorded `--output-root`. **Require
    `bytes(render #1) == A2`**; failure ⇒ `RENDER_NOT_BYTE_REPRODUCIBLE`.
@@ -692,7 +692,16 @@ parent is the pre-existing substantive head**: A1, A2, A4, A5, A6, A7, A8, A9, A
 A16(pre-build) and A17. The anchored set is **A1, A2, A7, A14, A15 — and A17 itself**. Immediately
 after creating `S`, re-read every anchor's bytes **from the commit object**
 (`git cat-file -p S:<path>`) and verify each equals the working-tree artifact; failure ⇒
-`PREBUILD_ANCHOR_NOT_FROZEN`. Record `S`'s SHA in A12, A16 and the run ledger.
+`PREBUILD_ANCHOR_NOT_FROZEN`. Record `S`'s SHA in the **run ledger** and in A12/A16's **post-build**
+portions, which are committed in `E`.
+
+**No artifact may record the hash of the commit that contains it (`S`'s SHA is not written inside `S`).**
+A12 and A16 have an `S`-committed portion and an `E`-committed portion; `S`'s SHA belongs **only** in the
+latter, and in the run ledger. Writing `S`'s SHA into A12/A16's `S`-committed portion would be
+impossible to satisfy and is exactly the self-referential-anchor defect class that MB-1 records. For the
+same reason **A17 contains no digest of itself** (§5.3): A17's immutability comes from being committed,
+and its bytes are verified by direct comparison against `git cat-file -p S:<A17>` at C7c, not by a
+self-hash.
 
 **`S` IS generation B's frozen substantive candidate.** Consequently the design creates **exactly two
 commits**:
@@ -740,6 +749,9 @@ Runs after C9/C9a/C9b:
 
 C7c is the only post-build step that consumes A3, so **B1 is evaluated where A3 actually exists** (A3
 does not exist at C7a). The build's own `app_digest` binding into the package is asserted at C11/C12.
+**A17 is verified by comparing its bytes against `git cat-file -p S:<A17>`; it deliberately contains no
+digest of itself** (a file cannot contain its own hash), and no artifact in this design records the hash
+of the commit that contains it.
 **Note the enforcement point is post-build, not "pre-sign"** — the previous revision's "pre-sign
 C7a post-build verification" label named a step that does not exist (NB-6).
 
@@ -1341,6 +1353,7 @@ Corrections found by independent certification, recorded here rather than silent
 | E-30 | D-4 (plan `:71`'s dangling "(Task 3 step 7)" cross-reference) was recorded but assigned to no tier and no OD | **Disposition recorded (NB-14):** `PARKED_BY_DISCLOSURE` — the frozen revision-9 plan is not rewritten by this turn, and Global Constraint 2's requirement stands on its own text, so no repair is available or needed inside this turn's authority | FC1 NB-6; **NB-14** |
 | E-31 | `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` remains at its 2026-09-13 reconciliation and describes no part of the Gate-0 Stage-B v3 state | **PARKED (NB-15):** `STATE_MAINTENANCE_PROTOCOL.md` §2 assigns that surface to an **independent reconciliation owner**, and it is outside this turn's authorized write scope. Reported, not edited | FC4 §8; **NB-15** |
 | E-32 | Duplicate heading "What explicitly does NOT happen" at both §5.7c and §5.8 | Corrected: §5.7c is retitled "Tier-0 honesty — what the unchanged tools cannot enforce"; §5.8 keeps the original heading | FC3 N-7; **NB-13** |
+| E-33 | The first draft of this remediation's lifecycle text required **A17 to record a digest of its own bytes** (§5.3 A17) and required **`S`'s SHA to be recorded in A12/A16**, whose pre-build portions are committed *inside* `S` | **Unsatisfiable self-reference — the MB-1 defect class, caught by the parent's own post-edit review before commit.** A file cannot contain the hash of the commit that contains it, and a file cannot contain its own hash. **Corrected:** A17 records the digests of A1, A2, A7, A14, A15 only, and is verified by **direct byte comparison** against `git cat-file -p S:<A17>` at C7c; `S`'s SHA is recorded **only** in the run ledger and in A12/A16's **post-build** portions committed in `E`; and §5.7.2 states the general rule that no artifact may record the hash of the commit that contains it | **parent review (RD-7)** |
 
 ---
 
@@ -1467,10 +1480,12 @@ The closeout's NB list was presented as a deduplicated union but **omitted at le
 | O-7 | FC1 `NB-7` — the "mis-stated scope" phrasing of `BASELINE_ENTITLEMENT_RENDER_INPUTS_NOT_REPRODUCIBLE` | **DISCLOSE_ONLY** — the token itself is accurate about the render input; what was mis-stated is the ledger's interpretation of which artifact the baseline digest came from. Rewriting would re-litigate a historical token that §15 keeps as `BLOCKED` |
 | O-8 | FC3 `N-6` — OD-6's "Tier 0 first" did not name the consequence that accepted security-blocking finding D-2 remains open | **FIX_NOW** — OD-6 now states that Tier 0 leaves `C07` caller-supplied and the §5.6 allowlist unimplemented |
 
-#### New findings raised by this remediation's own independent lanes (no closeout ID)
+#### New findings raised by this remediation's own lanes and by the parent's post-edit self-review (no closeout ID)
 
-These surfaced during the re-verification wave. They are dispositioned rather than deferred, because
-each is a prerequisite for the MB fixes being certifiable.
+These surfaced during the re-verification wave and during the parent's own review of the draft
+remediation. They are dispositioned rather than deferred, because each is a prerequisite for the MB
+fixes being certifiable (`RD-7` was found by the parent, not by a lane, and is recorded here for the
+same completeness reason).
 
 | ID | Finding | Disposition |
 |---|---|---|
@@ -1480,6 +1495,7 @@ each is a prerequisite for the MB fixes being certifiable.
 | **RD-4** | **§5.1 would lose its only working check if MB-4 were repaired by deletion alone** | **FIX_NOW** — `EVIDENCE_NOT_RETAINED` is given a new, positive, falsifiable **path-provenance** meaning at C12 (§5.7.4) before the old row is removed, so §5.1 clause 2 remains enforced |
 | **RD-5** | **The remediated design existed only as an uncommitted working-tree edit**, so no certifier could bind to it and its self-claimed anchor was in the MB-1 shape | **FIX_NOW (process)** — the design is committed together with this run's ledger, and the design's blob + sha256 + introducing commit SHA are recorded in the ledger/closeout (not in the design). That commit SHA is the frozen subject for any future certifier |
 | **RD-6** | **§15's `PASS`-accounting sentence was a false enumeration**: it claimed the only `PASS` strings were the secret-scan quotation and the negative statement, but the file contains nine occurrences on seven lines, including the ledger's "PASS (15/15)" quotation and "no Stage-B `PASS`" | **FIX_NOW** — §15's sentence is replaced with an accurate enumeration |
+| **RD-7** | **Self-referential anchor claims in the first draft of the new lifecycle text**: A17 was required to digest its own bytes, and `S`'s SHA was required in A12/A16 whose `S`-committed portions live inside `S`. Both are unsatisfiable — the same defect class as MB-1 | **FIX_NOW (parent-found before commit)** — A17 records no self-digest and is verified by direct byte comparison against the commit object; `S`'s SHA is recorded only in the run ledger and in A12/A16's post-build portions committed in `E`; and §5.7.2 states the general rule. Recorded as §13 E-33 |
 
 #### What this revision explicitly does **not** claim
 
