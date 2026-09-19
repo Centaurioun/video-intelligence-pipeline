@@ -85,18 +85,102 @@ The parent may write **only** certification documentation on the Gate-0 controll
 The parent must **not** modify the recovery design, `COORDINATOR_STATE.md`, any spec, any
 implementation plan, runtime code, scripts, tests, schemas, or canonical main.
 
-## 6. Parent independent checks
+## 6. Parent independent checks (`§8` of the owner instruction)
 
-*(completed at closeout — see §9)*
+| Check | Result |
+|---|---|
+| Controller frozen SHA | local `HEAD` == `origin/controller/gate0/portfolio-v1` == `7be6105dd7d89627006805ae371f3178f49a95ec` at wave start — **PASS**, no `FINAL_CERTIFICATION_BLOCKED_BASE_MOVED` |
+| `origin/main` | `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`, equal to local `main` — **PASS** |
+| Design blob / sha256 | `de0e1ebabad696593421105972db8c959ec7c1d5` / `6878197dcbd42eed3dc8fddca912cb7276c98a971f88625b38184e4e95557ce0`, 932 lines — **PASS** |
+| Spec blob (C² revision 6) | `f0d070f6e34ca107c03c8cfd35b79b246110f4a0` — **PASS** |
+| Plan blob (revision 9) | `f6b89017f61ffc5dce4e6b1f2fe9929b268353f`; unchanged from `7de380f` through `7be6105d` — the final remediation did not rewrite the frozen plan — **PASS** |
+| `CANONICAL_CONTRACTS.md` blob | `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` — **PASS** |
+| Recovery ledger / memo ancestry | ledger + `parent-verification.md` introduced at `958fc4f`; 9 memos at `44c33c4`; 12 memos at `7be6105d`. Each memo's bytes at HEAD are identical to its own lane commit (12/12) — **PASS (content-preserving integration; the lane commits themselves are not ancestors of HEAD and that is recorded, not glossed)** |
+| All expected lane evidence present | 6 discovery + 3 gen-1 + 3 gen-2 memos + ledger + `parent-verification.md` — **PASS** |
+| No runtime-code change `425d4b10`→`7be6105d` | `git diff 425d4b1 7be6105d -- src/ scripts/ tests/ schemas/ macos/` empty — **PASS** |
+| No canonical-main modification | `main` == `origin/main` == `e551bec…`; no commit of this turn touches `main` — **PASS** |
+| No live-run artifact | `docs/gate0/macos-stage-b-c2-v3-receipt.md` absent at every commit; `git ls-files docs/gate0/runs` empty; `.stage-b-build/output/` empty; `live_v3_probe_executed: False` — **PASS** |
+| No Gate promotion | spec §51 `:1779/:1781/:1783`; maturity `M3_SYNTHETIC_READY`; Stage B `NEEDS_WORK` — **PASS** |
+| No Stage-B `CERTIFIED_CANDIDATE_SHA` | absent from spec, code and artifacts — **PASS** |
+| Test-evidence claims correctly attributed | parent reproduced `1028 passed, 2 deselected`, the v3 falsifier+verdict slice `55 passed`, the three historical workspace-verifier `FAIL` lines and `PASS high-confidence secret scan` — **PASS with one qualification (non-blocking comment NB-1 in `closeout.md`)** |
+| OD-1…OD-9 present and non-contradictory | all nine present and typed — **PRESENT: PASS. NON-CONTRADICTORY: FAIL** (`OD-3`'s M1 mechanism contradicts §5.7b/§7; blocker MB-6) |
+| Design states it is not implementation authority | `:3–4`, `:34–35` — **PASS** |
+| Parent reproduction of the decisive measurement | `codesign -d --entitlements :-` on the pre-existing bundle = `c6e5d058…` 2/2; renderer output = `3a2c93d0…`; parsed-equal, raw-distinct; keys exactly the three allowed; 4 read-only + 1 read-write; `https://` vs `http://` headers — **PASS** |
+| **PARENT_INDEPENDENT_CHECK overall** | **FAIL** — MB-1, MB-2, MB-6 and MB-7 are parent-confirmed material defects |
+
+Full detail: `docs/agent-runs/run-20260920-gate0-reproducibility-recovery-final-certification/closeout.md`.
 
 ## 7. VERIFIED EFFECTIVE model/reasoning (AGENTS.md rule 21)
 
-*(completed at closeout — see §9)*
+Verified by the parent from the runtime surface available to this harness:
+
+```
+~/.dsh/settings.yaml            agent-default-model: provider=deepseek-official
+                                                     model=deepseek-flash
+                                                     reasoningEffort=high
+session record (DSH_SESSION_ID=session-3013e07e-…)
+  record.rows.modelSelection.val.lastUsed  = deepseek-official / deepseek-flash / high
+  record.rows.subagentModelSelectionPolicy = null
+  record.rows.subagentCatalog              = childId, createdAt, mode, label only
+```
+
+**Disposition.** `deepseek-flash` is **VERIFIED** for the parent and, because
+`subagentModelSelectionPolicy` is `null` and no per-child model field exists, for every child lane.
+`deepseek-max` was never requested and appears as no executed model value. **Per-child reasoning is
+`NOT_OBSERVED`:** the runtime exposes no child-scoped model/reasoning attribute, so the declared
+`high` for each certifier is the session default applied to the children, not an independently
+observed per-child record. This limitation is recorded honestly rather than asserted away. No lane
+reported `ESCALATION_REQUIRED`, and no lane was assigned `off`/`low`.
 
 ## 8. Certification wave results
 
-*(completed at closeout — see §9)*
+| Lane | Reasoning (declared = session default) | Base SHA | Head SHA | Memo commit | Verdict |
+|---|---|---|---|---|---|
+| `FC1-authority-spec-conformance` | `high` | `7be6105d` | `8577bd050262b60c959e7b39776272a0179bb356` | `8577bd0` | **NOT_CERTIFIED** |
+| `FC2-reproducibility-evidence` | `high` | `7be6105d` | `002a6148a159e0f5cab3f9ce50c56f4c4120f6f5` | `002a614` | **NOT_CERTIFIED** |
+| `FC3-security-nonweakening` | `high` | `7be6105d` | `222815f9b62c3d0a9f75fab86d984330b9fd4eef` | `222815f` | **NOT_CERTIFIED** |
+| `FC4-state-process-reconciliation` | `high` | `7be6105d` | `ee1dd92033dda1792a81069c943b593fcd927405` | `ee1dd92` | **STATE_RECONCILIATION_NOT_ATTESTED** |
+
+**Parent verification of every preflight.** For each lane,
+`git diff --name-only 7be6105d..<head>` returned **exactly** that lane's own memo path, the untracked
+listing was empty, the tracked-dirty listing was empty, the branch was the assigned lane branch, and
+the worktree was never the canonical controller worktree nor `main`. All four lattice preflight
+tuples matched. All four memo commits are single-parent children of `7be6105d`.
+
+**Integration disposition.** All four lanes: **INTEGRATED**. Memo bytes at the controller branch are
+byte-identical to each lane's own memo commit (verified 4/4). No lane proposed a candidate change, so
+no candidate disposition was required. No majority vote was taken; blocker materiality was verified
+by the parent against repository evidence. **No blocker was repaired.**
+
+**Union of justified material blockers (7):** MB-1 false design-integrity anchor in
+`COORDINATOR_STATE.md:58` plus a `FIXED` declaration for a condition that remains open; MB-2 the
+design's self-represented certification provenance is wrong and its own uncertified status is not
+reachable from it; MB-3 §2.4's OD-1(a) corroboration is contradicted by the plan revisions it cites
+and by its own §13 E-5; MB-4 §5.7 C7a's `EVIDENCE_NOT_RETAINED` row is unsatisfiable at C7a and is
+bound to C7a by §5.7 but to C12 by §8; MB-5 the pre-build anchor's anti-laundering property is
+asserted but not delivered; MB-6 OD-3/M1 still authorizes superseding the only baseline-relative
+anti-widening predicate that §5.7b requires be retained; MB-7 the new load-bearing A16 contradicts
+§5.5's generation-separation rule. Each is stated with its evidence in `closeout.md`.
 
 ## 9. Closeout
 
-*(completed at closeout — see §9)*
+**PRIMARY_DISPOSITION: `GATE0_REPRODUCIBILITY_RECOVERY_FINAL_NOT_CERTIFIED`**
+
+The rule is `GATE0_REPRODUCIBILITY_RECOVERY_FINAL_CERTIFIED` only if all four lanes certify and the
+parent's independent checks find no material blocker. FC1, FC2 and FC3 returned `NOT_CERTIFIED`,
+FC4 returned `STATE_RECONCILIATION_NOT_ATTESTED`, and the parent check returned `FAIL`. No
+intermediate label is used.
+
+**Write scope actually used (certification-only).** On `controller/gate0/portfolio-v1` this run added
+only: this ledger; the four `lanes/FC*.md` memos; and `closeout.md`. **Not modified:** the recovery
+design under certification, `COORDINATOR_STATE.md`, any specification, any implementation plan,
+runtime code, scripts, tests, schemas, or canonical `main`.
+
+**No remediation generation was opened.** The blocker set is recorded and preserved for a later,
+separately authorized turn.
+
+**Owner decisions still required:** `OD-1`…`OD-9` (all nine). `OD-3`'s mechanism framing needs
+correction before it is put to the owner (MB-6). `IMPLEMENTATION_AUTHORIZED = NO`;
+`LIVE_PROBE_AUTHORIZED = NO`.
+
+**End sync:** see the final-report section below and the closeout record.
