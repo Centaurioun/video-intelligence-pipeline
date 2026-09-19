@@ -69,19 +69,25 @@
     with an explicit note over indiscriminate copying.
 20. Before a push, run the workspace verifier and secret audit; never use
     force-push to make the repository fit a plan.
-21. Repository-wide subagent model policy: every Codex subagent spawned for this
-    repository MUST have a **VERIFIED EFFECTIVE** model of `gpt-5.6-luna` with
-    reasoning effort `medium` ("Luna Medium"). Prefer explicit per-spawn
-    `model`/`reasoning_effort` overrides when the exposed native tool supports
-    them; otherwise verify repository-local defaults or supported inheritance
-    metadata before accepting a lane. Do not accept Terra, Sol, Astra, or an
-    unknown effective child model. This applies to implementers, reviewers,
-    critics, researchers, red-team agents, and any other delegated role. The
-    absence of per-call override fields alone is not a blocker when effective
-    Luna Medium is verified by a supported runtime/config/metadata surface. If
-    effective model/reasoning cannot be verified, record the limitation/blocker
-    and do not spawn that child. A direct user instruction in a later task may
-    explicitly override this repository-wide model policy.
+21. Repository-wide subagent model policy is **executor-specific** and every
+    accepted lane MUST expose a **VERIFIED EFFECTIVE** model plus reasoning level.
+    For **Codex**, every child MUST use `gpt-5.6-luna` with reasoning effort
+    `medium` ("Luna Medium"). For **DeepSeek Harness**, the parent/coordinator
+    uses `deepseek-flash` with reasoning effort `high`; child lanes use
+    task-proportional reasoning: `off` only for deterministic/mechanical
+    collection or verification, `low` as the default for bounded straightforward
+    analysis/review/implementation, and `high` for architecture, systematic
+    debugging, security/adversarial work, evidence reconciliation, synthesis,
+    certification, or otherwise complex implementation/review. DeepSeek
+    `max` is prohibited by default and requires explicit owner authorization.
+    The parent MUST declare the intended model/reasoning in every spawn contract
+    and verify the effective values from supported runtime/config/metadata before
+    accepting the lane. If an `off`/`low` DeepSeek lane encounters materially
+    harder reasoning than assigned, it MUST stop with `ESCALATION_REQUIRED`;
+    the parent may respawn that scope as a **fresh** `high` lane. Do not silently
+    self-escalate a running lane. If effective model/reasoning cannot be verified,
+    record the blocker and do not accept that child. A later direct user
+    instruction may explicitly override this repository-wide model policy.
 22. For substantial multi-agent work, follow
     `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`. The main agent is the sole
     canonical integrator. Every child uses an isolated branch/worktree lane and
@@ -114,7 +120,7 @@
     integration is the normal remote durability surface unless the user directs
     otherwise.
 29. Default to no nested child delegation. A subagent may not spawn grandchildren
-    unless the governing task explicitly permits it and the same Luna Medium,
+    unless the governing task explicitly permits it and the same executor-specific model/reasoning policy,
     isolation, persistence, compact-handoff, and closure rules can be enforced.
 30. Treat the repository as durable memory across context compaction or fresh
     sessions. Recover orchestrated work from `AGENTS.md`, the governing issue,
@@ -154,7 +160,7 @@
     Serialization is reserved for true dependency edges, canonical integration,
     and final certification.
 38. Use the highest safe concurrency supported by the current harness and task.
-    For broad review/research, target roughly 8–16 useful concurrent Luna Medium
+    For broad review/research, target roughly 8–16 useful concurrent executor-policy-compliant
     lanes and use up to 24 when that many non-overlapping scopes genuinely exist.
     Narrow tasks may use fewer. Do not create duplicate reviewers merely to reach
     a number; each lane must have a distinct question, evidence surface, or
@@ -164,7 +170,7 @@
     checks → parallel certification**. Do not default to the slow serial pattern
     reviewer → patch → new reviewer → patch. All reviewers in one wave must start
     from the same frozen SHA so their findings can be merged coherently.
-40. For certification after remediation, default to 3 independent Luna Medium
+40. For certification after remediation, default to 3 independent executor-policy-compliant
     certifier lanes in parallel from the same frozen SHA. The main agent resolves
     the union of justified blockers once. If all certifiers pass or only
     non-blocking comments remain, proceed to closeout. If blockers remain, use at
