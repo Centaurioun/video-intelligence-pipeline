@@ -296,8 +296,15 @@ GENERATION B  (new, distinctly identified pre-live generation — NOT YET AUTHOR
 **Generation A must not be repaired, adopted, overwritten, or deleted.** Its value is that it
 documents the defect. Generation B is a **new attempt**, which the existing identity model already
 supports: `CANONICAL_CONTRACTS.md` §1/§6 ("Retries are new attempts"), implementation spec §2/§6
-("creates a new run and never mutates an earlier run"; sealed failed attempts with `retry_of`), C²
-§16/§27.4, and plan S24's `<run_id>` parameterization (lane E §7 item 4).
+("creates a new run and never mutates an earlier run"; sealed failed attempts with `retry_of`),
+**C² §26** (`:1093–1118`, the v1/v2/v3 version model) and **§47.2** (`:1694–1705`, no retroactive
+reinterpretation), plus plan S24's `<run_id>` parameterization (lane E §7 item 4).
+
+**Citation correction (after certification generation 2).** An earlier revision also cited C² §16
+(`:816–838`, repeatability) and §27 rule 4 (`:1135–1137`) as support for the two-generation model.
+They do **not** support it: §16 governs repeatability *within* a run and explicitly refuses byte
+comparison of derived fields, and §27.4 governs mode-consistent lifecycle behaviour. Those two
+citations are **withdrawn**; the four sources above are the support.
 
 ---
 
@@ -352,23 +359,28 @@ one code.** This correspondence is a checklist item for any future certifier.
 | A11 | `reproducibility-attestation.json` | the §5.4 proof record, including every non-vacuity control's input and output digest |
 | A12 | `generation.json` | generation identity, `retry_of: <generation A run_id>`, and generation A's verbatim baseline digest in a field **named for non-satisfaction** |
 | A13 | app digest | signed-bundle digest over sorted per-file digests |
-| A14 | `MANIFEST.sha256` | every artifact's digest, verifiable with `shasum -c` |
+| A14 | `MANIFEST.sha256` | every artifact's digest, verifiable with `shasum -c`. Its **own** digest is anchored in the run ledger **before** the build step (§5.7), so a post-build rewrite cannot launder a clobbered artifact |
 | A15 | `entitlement-allowlist.json` | the §5.6 permitted/forbidden key sets that C9 validates against |
+| A16 | `baseline-identity.json` | **load-bearing** record of generation A's verbatim baseline digest, the OD-1 reading applied, and — under OD-1(a) — the B1 pass-condition result. Under OD-1(b) it records the owner-authorized delta. This is deliberately **not** `generation.json`, which §5.5 declares non-load-bearing |
+| A17 | `signer-input-anchors.json` | the pre-build anchors required by §5.7 (digests of A1, A2, A14, A15, A7) |
 
 `.stage-b-build/` remains **scratch** and must **not** become an evidence home.
 
 ### 5.4 Deterministic re-render proof (before any live execution)
 
-1. Verify `MANIFEST.sha256`.
+1. Verify `MANIFEST.sha256`, and verify the manifest's **own** pre-build anchored digest is
+   unchanged (see §5.7).
 2. Verify the tool-source identities match the frozen blobs.
-3. Render #1 from the **frozen** discovery with the recorded `--output-root`.
-4. Render #2 with `--output-root` **omitted**. **Note (measured):** this does *not* fail when the
-   recorded and discovered output roots agree — it is a *confirmation*, and the two-source hazard is
-   detected at C5 (`OUTPUT_ROOT_SOURCE_CONFLICT`) and by render #3 below, not here.
-5. Render #3 from a **relocated copy** of the frozen discovery identical in bytes. This is a
-   *confirmation* that the input handling is path-independent; it is not independently
-   falsifiable on its own, and its value is that it would catch a future renderer that resolved
-   paths relative to the discovery file's location.
+3. Render #1 from the **frozen** discovery A1 with the recorded `--output-root`. **Require
+   `bytes(render #1) == A2`**; failure ⇒ `RENDER_NOT_BYTE_REPRODUCIBLE`.
+4. Render #2 with `--output-root` **omitted**. **Require `bytes(render #2) == A2`** — under the
+   design's recorded-input rule the discovered output root must equal the recorded one, so a
+   divergence is a real finding, not a tolerated variation. **Note (measured):** when the recorded
+   and discovered roots agree this step cannot *fail*; its value is that it *detects* the
+   `OUTPUT_ROOT_SOURCE_CONFLICT` case that C5 also guards, so it is a confirmation with a real
+   trigger rather than a tautology.
+5. Render #3 from a **relocated copy** of A1 identical in bytes. **Require `bytes(render #3) == A2`**
+   — a confirmation that path resolution is not relative to the discovery file's location.
 6. **Non-vacuity controls (measured, not assumed).** Render from **each** of the following
    deliberately perturbed discovery inputs and require a **different** digest from A2 for **every**
    one:
@@ -440,19 +452,68 @@ therefore neither FAILS nor reports `NOT_OBSERVED` for an unknown network-shaped
 environment-current render unless a guard intervenes. Without a guard, generation B could be
 labelled byte-reproducible while the bundle's actual entitlements came from an unfrozen render.
 
-**C7a — pre-sign byte binding (normative, Tier 0).** Immediately before signing, the entitlements
-artifact the signer will consume must be byte-identical to the frozen A2 and must match A2's
-manifest digest. Concretely, the generation-B procedure MUST:
+**C7a — signing-input integrity at Tier 0 (normative).** The hazard is structural:
+`scripts/stage-b-build-app.sh:8,11–12,19` reads `$ENTITLEMENTS`, **re-renders into that same
+path**, and then signs it — all inside one invocation, with no interposable step and with no
+`set -C` in the script (`:2` is `set -euo pipefail` only). Therefore:
 
-1. set `STAGE_B_ENTITLEMENTS` to A2's tracked path and `STAGE_B_DISCOVERY` to A1's tracked path;
-2. verify `sha256(A2) == manifest[A2]` **after** any build invocation and **before** signing;
-3. fail closed with `SIGNING_ENTITLEMENTS_NOT_FROZEN` if either differs;
-4. additionally assert, after signing, that `parsed(A3) == parsed(A2)` and that A3's signed-bundle
-   `app_digest` is the one bound into the package.
+- **The build script must never be pointed at the tracked A1/A2 paths.** Pointing
+  `STAGE_B_ENTITLEMENTS` at A2 lets `:12` overwrite the frozen artifact in place before `:19`
+  signs the overwritten bytes. An earlier revision of this design specified exactly that and was
+  correctly rejected in certification: it would have recursed the original overwrite defect
+  against generation B's own tracked evidence. **This is now prohibited.**
+- **Tier 0 procedure.** Copy A1 and A2 into an ephemeral scratch directory; set
+  `STAGE_B_DISCOVERY` and `STAGE_B_ENTITLEMENTS` to the **scratch copies**; run the build there.
+  The tracked A1/A2 are read-only inputs to this step and are never the script's write targets.
+- **Anchors recorded before the build.** Before invoking the build, record the digests of A1, A2,
+  the manifest A14, the entitlements allowlist A15, and the tool-source identity A7 in the run
+  ledger. The manifest and its digest are therefore fixed **before** the build exists, so a
+  post-build manifest rewrite cannot launder a clobbered artifact.
+- **C7a post-build verification (all must hold, else fail closed):**
 
-Because step 2 must hold *after* the build script runs, a naive `stage-b-build-app.sh` invocation
-that re-renders into A2's path will be **detected**. This is a verification step, not an entitlement
-policy change, and it lowers nothing.
+  | Condition | Failure code |
+  |---|---|
+  | `sha256(A1)`, `sha256(A2)`, `sha256(A14)` and `sha256(A15)` are each **unchanged** from their pre-build anchors | `FROZEN_EVIDENCE_MUTATED_BY_BUILD` |
+  | `sha256(scratch entitlements) == manifest[A2]` | `SIGNING_ENTITLEMENTS_NOT_FROZEN` |
+  | `sha256(scratch discovery) == manifest[A1]` | `RENDER_INPUT_NOT_FROZEN` |
+  | `git status --porcelain` over the tracked evidence paths is empty | `EVIDENCE_NOT_RETAINED` |
+
+- **After signing:** assert `parsed(A3) == parsed(A2)`, assert the bundle's `app_digest` is the one
+  bound into the package, and assert A3's entitlement-inventory digest equals the recorded
+  expectations under OD-1/OD-4.
+
+This is a verification and procedure step. It changes no entitlement policy, adds no code at Tier 0,
+and lowers nothing. Where the owner prefers machine enforcement of the copy-and-verify sequence, that
+is the Tier-1 `STAGE_B_FROZEN_DISCOVERY` passthrough in §7.
+
+### 5.7b Baseline-relative anti-widening anchor (normative under OD-1(a))
+
+Under the recommended **OD-1(a)** reading, `c6e5d058…` is the digest of the **codesign extraction of
+the signed bundle's embedded entitlements**, it is reproducible from the still-present bundle, and
+Step D clause 1 is therefore a **satisfiable** predicate. A satisfiable anti-widening predicate must
+not be discarded merely because a new generation is being created.
+
+**Therefore, under OD-1(a), generation B MUST carry a baseline-relative pass condition:**
+
+> **B1.** `sha256(A3) == c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`.
+> Failure ⇒ `BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE`; the generation is not a pre-live candidate.
+
+This is **stronger** than generation-local byte reproducibility, because it detects
+**baseline-relative read-path widening** (for example the 4-entry form becoming the 8-entry form),
+which generation-local reproducibility cannot detect: a new generation could be perfectly
+reproducible from its own frozen inputs while granting strictly broader read scope.
+
+`OD-1(a)` is the reading the repository evidence supports (the plan's own revisions 2–3 named the
+extraction file path, and no `plistlib` output can ever produce that digest). On that reading the
+correct action is to **keep** the baseline check, not to supersede it. Superseding it is necessary
+only under `OD-1(b)`, and then only as an explicit owner-authorized change.
+
+Consequence for **V2**: under OD-1(a), V2 is not the mechanism that preserves the baseline — **B1
+is**. V2 remains as the disclosure guard for the `OD-1(b)` path, where the baseline genuinely cannot
+be satisfied. Either way, the superseded-baseline record must live in a **load-bearing** artifact,
+not in the `generation.json` that §5.5 declares non-load-bearing; A16 is added for that purpose.
+
+### 5.7c What explicitly does NOT happen
 
 **Tier 0 honesty (corrected).** Two Tier-0 claims in the previous revision were over-stated and are
 corrected here:
@@ -534,7 +595,7 @@ is outside V1's scope. The narrower claim is the correct one.
 | Tier | Change set | New code | New substantive SHA | Authority change |
 |---|---|---|---|---|
 | **Tier 0** | Retain discovery bytes in a tracked generation dir; re-render from them with the **unchanged** CLI; manifest; existence/resolution preflight; provenance + generation records; **C7a pre-sign byte binding**; A1–A15 artifacts | **none** | **no** | owner ruling only |
-| **Tier 1** | Machine enforcement: `O_EXCL` writes in the discovery/renderer scripts (makes `BASELINE_INPUT_EXISTS` real), a frozen-discovery passthrough in `stage-b-build-app.sh`, and **V1's host surface** (an app/bundle argument on the verifier CLI + a production caller for the v3 walk) | small-to-moderate, in `scripts/` and `src/gate0/**` | **yes** — must land *before* the substantive freeze and be re-certified | owner ruling for the V1/V2 scope; otherwise none |
+| **Tier 1** | Machine enforcement: `O_EXCL` writes in the discovery/renderer scripts (makes `BASELINE_INPUT_EXISTS` real), a frozen-discovery passthrough in `stage-b-build-app.sh` (making the §5.7 scratch-copy procedure machine-enforced), **`ENTITLEMENT_ALLOWLIST_VIOLATION` logic** (§5.6 currently has no implementation and is assigned to no tier at Tier 0), and **V1's host surface** (an app/bundle argument on the verifier CLI + a production caller for the v3 walk) | small-to-moderate, in `scripts/` and `src/gate0/**` | **yes** — must land *before* the substantive freeze and be re-certified | owner ruling for the V1/V2 scope (OD-8); otherwise none |
 | **Tier 2** | Authority amendment re-anchoring Step D clause 1 for generation B (and, only under OD-1 option (b), a narrow C² revision) | none | no | **owner decision** |
 
 **Tier 0 is sufficient to make generation B's *render* and *render-input* byte-reproducible, and —
@@ -565,7 +626,9 @@ unattached declaration.
 | `OUTPUT_ROOT_SOURCE_CONFLICT` | C5 | stop; the effective output root is ambiguous |
 | `RENDER_INPUT_NOT_FROZEN` | C6 | stop; no render from unfrozen input |
 | `RENDER_DIGEST_MISMATCH` | C7 | stop; capture and render disagree |
-| `SIGNING_ENTITLEMENTS_NOT_FROZEN` | C7a | **stop before signing**; the bytes to be signed are not the frozen render |
+| `SIGNING_ENTITLEMENTS_NOT_FROZEN` | C7a | **stop**; the scratch entitlements to be signed differ from the frozen A2 |
+| `FROZEN_EVIDENCE_MUTATED_BY_BUILD` | C7a | **stop**; A1/A2/A14/A15 changed during the build — the original overwrite defect, caught |
+| `BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE` | C7a / **B1** (§5.7b) | **security failure under OD-1(a)**; the signed bundle's extracted inventory no longer equals `c6e5d058…` |
 | `PROVENANCE_INCOMPLETE` | C8 | stop; environment provenance is incomplete |
 | `ENTITLEMENT_POLICY_INVARIANT_VIOLATION` | C9 | **security failure**; stop |
 | `ENTITLEMENT_ALLOWLIST_VIOLATION` | C9 | **security failure**; an entitlement key outside §5.6 was present (denylist and allowlist both) |
@@ -577,8 +640,8 @@ unattached declaration.
 | `GENERATION_IDENTITY_COLLISION` / `GENERATION_NAMESPACE_REUSE` | C11 | stop; new attempt requires a new identity |
 | `EVIDENCE_NOT_RETAINED` | C12 | stop; an evidence digest cites scratch state |
 | `EVIDENCE_PACKAGE_IS_THE_CANDIDATE`, `EVIDENCE_PACKAGE_PARENT_MISMATCH`, `EVIDENCE_PACKAGE_TOUCHED_IMPLEMENTATION` | C12 | stop; the package-binding invariants fail |
-| `C07_NOT_VERIFIER_DERIVED` / `ENTITLEMENT_DIGEST_BINDING_MISMATCH` | V1 (unimplemented — see §6, §9 R9) | **security failure**; stop. Not available until V1 has a host surface |
-| `BASELINE_SUPERSESSION_WITHOUT_OWNER_DELTA` | V2 | stop; the historical value was silently dropped |
+| `C07_NOT_VERIFIER_DERIVED` / `ENTITLEMENT_DIGEST_BINDING_MISMATCH` | V1 | **declared but not step-bound and not fireable at Tier 0** — see §6 and §9 R9. Listed here for completeness; it becomes a real gate only once V1 has a host surface (Tier 1) |
+| `BASELINE_SUPERSESSION_WITHOUT_OWNER_DELTA` | **V2** — declared but not step-bound; applies only on the OD-1(b) path, where **B1** is replaced by this guard and its record must live in the load-bearing A16 | stop; the historical value was silently dropped |
 
 ---
 
@@ -639,9 +702,14 @@ unattached declaration.
   the §5.4 procedure; the §28 content invariants hold unchanged (approved leaf, unchanged bundle id,
   unchanged designated-requirement form, renderer takes no mode input, `network.client`/`.server`
   absent, `app_sandbox: true`, no widening); the historical baseline is preserved as generation A's
-  record and is **not** a pass condition for B; and B carries its own run-config, v3-bound
-  target-safety artifact and `VALIDATED` derivation, app digest, source identity, and single
-  evidence-package commit whose direct parent is B's frozen substantive candidate.
+  record; and B carries its own run-config, v3-bound target-safety artifact and `VALIDATED`
+  derivation, app digest, source identity, and single evidence-package commit whose direct parent is
+  B's frozen substantive candidate.
+  **Additionally, and decisively:** under the recommended **OD-1(a)**, generation B carries the
+  **baseline-relative pass condition B1** (§5.7b) — `sha256(A3) == c6e5d058…` — so the historical
+  baseline remains a **satisfied anti-widening predicate in generation B**, not merely a preserved
+  record. Only under **OD-1(b)** is the baseline superseded as a pass condition, by explicit owner
+  authorization, recorded in the load-bearing A16 with the V2 guard.
 - **M1 (recommended, narrowest):** an **owner ruling** superseding Step D clause 1 for generation B;
   the frozen plan stays byte-identical at `f6b89017…`. Precedent: Owner Ruling B / D4 ("the frozen
   historical implementation plan is not rewritten").
@@ -649,10 +717,13 @@ unattached declaration.
 - **Does not authorize:** the live v3 signed probe (still needs the separate Step-P authorization
   naming the certified candidate, app digest, entitlement digest, source-identity digest, run-config
   digest, target-safety artifact, target literal and live scope); any entitlement or signing
-  widening; normalization of the render inputs; reuse of generation A's baseline as a pass condition
-  or of generation A's artifacts; any change to the **v3 ordered-walk predicates (`C1`–`C16`),
-  `C13`/`C15`/`C12`, precedence, the terminal sweep**, or shared contracts; Gate promotion;
-  protected/archive media; provider/cloud/model/dependency activity.
+  widening; normalization of the render inputs; reuse of generation A's artifacts as *unmodified
+  inputs to a build that writes them* (see §5.7); any change to the **v3 ordered-walk predicates
+  (`C1`–`C16`), `C13`/`C15`/`C12`, precedence, the terminal sweep**, or shared contracts; Gate
+  promotion; protected/archive media; provider/cloud/model/dependency activity.
+  **Note on B1:** because B1 *retains* the historical baseline as a pass condition under OD-1(a),
+  authorizing generation B does **not** relax Step D clause 1 — it applies it. That is the
+  security-preferring outcome and the reason OD-1(a) is recommended.
 - **Scope clarification (load-bearing — added after certification generation 1).** The phrase
   "v3 predicates" above is to be read as the **v3 ordered-walk predicate set and its derived
   verdict**, and **not** as the target-safety-validator's configuration-binding checks. The design's
@@ -679,6 +750,13 @@ unattached declaration.
 - **Cost disclosure:** V1 has **no host surface today** (§6, §9 R9). Granting OD-8 authorizes that
   implementation work; it does not make V1 available for generation B unless that work lands before
   the freeze.
+- **Framing correction (added after certification generation 2).** OD-8 is **not** merely
+  conditional. §7's Tier-1 V1 work requires a **production caller for the v3 walk**
+  (`derive_stage_b_v3_verdict` is currently test-only), and OD-8's own "does not authorize any change
+  to the v3 walk" clause might be read to exclude exactly that. **OD-8 is therefore a required
+  decision, not merely a protective one**, and it must explicitly state that wiring V1's host
+  surface — including a production caller — is inside its grant while the walk's predicate set,
+  order, precedence and terminal sweep remain outside it.
 
 ### OD-9 — Is the signed bundle retained as tracked evidence?
 
@@ -793,8 +871,8 @@ Corrections found by independent certification, recorded here rather than silent
 | E-2 | `host-discovery.json` contains the bundle id and `hosts_digest` | Neither is in that file. The bundle identifier is a build-script constant; `hosts_digest` lives in the target-safety artifact's `host_state_binding`. The conclusion is unaffected | C2 claim 5 |
 | E-3 | v2 receipt `:75` records the entitlement digest | `:75` is the **path** row; `:117` records the digest | C2 claim 3 |
 | E-4 | "plan `:40` unchanged at every revision" | The **value** is unchanged; the **row** drifts `:35`→`:40` across revisions | C2 claim 10 |
-| E-5 | — | **Under-claim supplied:** plan revisions 1–3 explicitly qualified the baseline row with `(.stage-b-build/StageBSandboxRunner.entitlements)`. That is tracked corroboration for the OD-1(a) reading and is cited in §2.4 was previously omitted | C2 claim 10 |
-| E-6 | Baseline commit cited as `9a76dcd443156fa663c80b4b412ac8f4fea02da1` | The trailing 12 hex characters do not resolve; the real commit is `9a76dcd…b412ac8f4fea02da1`-prefixed `9a76dcd` | C2 claim 7 |
+| E-5 | — | **Under-claim supplied:** plan **revisions 2–3** explicitly qualified the baseline row with `(.stage-b-build/StageBSandboxRunner.entitlements)`. That is tracked corroboration for the OD-1(a) reading and was previously omitted from §2.4. (Revision 1, `1dab3402`, has **no** baseline entitlement row at all; an earlier draft of this row said "revisions 1–3" and was itself wrong.) | C2 claim 10; **corrected by R1 NC-2** |
+| E-6 | Baseline commit cited as `9a76dcd443156fa663c80b4b412ac8f4fea02da1` | **WITHDRAWN — the original citation was correct.** An earlier revision of this table claimed the trailing characters "do not resolve". That claim was false: `git cat-file -t 9a76dcd443156fa663c80b4b412ac8f4fea02da1` returns `commit`. The SHA is used as written throughout. | **self-corrected by R1 NC-2** |
 | E-7 | Ledger asserted "Every path referenced by the design exists — PASS (15/15)" | **False at the time it was written:** the cited `lanes/` memos were not in the frozen tree. The memos are now integrated and the check is re-run in the re-certification | C1 B-1, C3 B4 |
 | E-8 | "No claim here is a PASS" / formal-vocabulary use | `COMPLETED`, `HISTORICAL_FAILURE` and `NOT_PROMOTED` were unused in the prior revision; they are used explicitly from §14 onward. No `PASS` misuse was found | C1 check 9 |
 | E-9 | "v3 falsifier + verdict slice `55 passed`" | Untracked at the time; the `1028 passed, 2 deselected` figure is corroborated by the v3 ledger (`:59`, `:83`). Both are now reproduced in the certification record | C1 finding 5 |

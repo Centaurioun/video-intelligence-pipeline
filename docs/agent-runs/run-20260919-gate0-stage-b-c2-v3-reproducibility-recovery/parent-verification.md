@@ -179,7 +179,9 @@ entries**; neither contains any network entitlement:
 | Digest | `app-sandbox` | read-only array entries | read-write entries | `network.client` | `network.server` |
 |---|---|---|---|---|---|
 | `3a2c93d0…` | `true` | 4 (worktree, src, mpg123, zstd) | 1 (output root) | absent | absent |
-| `6de6d8dc…` | `true` | 9 (adds ffmpeg prefix, python prefix, python runtime, synthetic, model=none) | 1 (output root) | absent | absent |
+| `6de6d8dc…` | `true` | **8** (adds ffmpeg prefix, python prefix, python runtime, synthetic; `roots.model` is `null` and the renderer filters falsy roots at `stage-b-render-entitlements.py:18`, so it contributes no entry) | 1 (output root) | absent | absent |
+
+> **Correction (2026-09-19, independent certification).** This table originally said **9**. The measured figure is **8**; the original count double-counted the absent `model` root. The identity findings in this memo are unaffected.
 
 **No network entitlement appears in either render, and no entitlement key was added or
 removed.** The difference is path membership only — i.e. **not** widening toward network,

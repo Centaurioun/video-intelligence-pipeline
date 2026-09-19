@@ -49,12 +49,12 @@ effort. `max` is not used and was not authorized.
 
 | Lane | Scope | Reasoning | Write mode | Branch | Base SHA | Status |
 |---|---|---|---|---|---|---|
-| A-authority-state | authority/state reconciliation | low | REVIEW_ONLY | `agent/<run>/A-authority-state` | `425d4b10` | PLANNED |
-| B-tracked-history-forensics | Git-tracked Step-D forensics | high | REVIEW_ONLY | `agent/<run>/B-tracked-history-forensics` | `425d4b10` | PLANNED |
-| C-local-artifact-inventory | mechanical local inventory | off | REVIEW_ONLY | `agent/<run>/C-local-artifact-inventory` | `425d4b10` | PLANNED |
-| D-recovery-architecture | recovery architecture | high | REVIEW_ONLY | `agent/<run>/D-recovery-architecture` | `425d4b10` | PLANNED |
-| E-authority-spec-impact | authority/spec/plan impact | high | REVIEW_ONLY | `agent/<run>/E-authority-spec-impact` | `425d4b10` | PLANNED |
-| F-adversarial-security | adversarial/security review | high | REVIEW_ONLY | `agent/<run>/F-adversarial-security` | `425d4b10` | PLANNED |
+| A-authority-state | authority/state reconciliation | low | REVIEW_ONLY | `agent/<run>/A-authority-state` | `425d4b10` | INTEGRATED |
+| B-tracked-history-forensics | Git-tracked Step-D forensics | high | REVIEW_ONLY | `agent/<run>/B-tracked-history-forensics` | `425d4b10` | INTEGRATED |
+| C-local-artifact-inventory | mechanical local inventory | off | REVIEW_ONLY | `agent/<run>/C-local-artifact-inventory` | `425d4b10` | INTEGRATED |
+| D-recovery-architecture | recovery architecture | high | REVIEW_ONLY | `agent/<run>/D-recovery-architecture` | `425d4b10` | INTEGRATED |
+| E-authority-spec-impact | authority/spec/plan impact | high | REVIEW_ONLY | `agent/<run>/E-authority-spec-impact` | `425d4b10` | INTEGRATED |
+| F-adversarial-security | adversarial/security review | high | REVIEW_ONLY | `agent/<run>/F-adversarial-security` | `425d4b10` | INTEGRATED |
 
 ## VERIFIED EFFECTIVE model/reasoning (AGENTS.md rule 21)
 
@@ -172,6 +172,59 @@ All three preflights matched `958fc4f6` with clean trees and memo-only diffs.
 | Process concern: the design author also reconciled the global state surface it authors | C1 | RECORDED | NOT self-cleared — recorded as a residual process item in both the design (§14) and `COORDINATOR_STATE.md`; an independent reconciliation pass remains recommended |
 
 **Remediation generation:** 1 of the protocol maximum of 2.
+
+## Certification generation 2
+
+**Frozen SHA:** `44c33c4b52e851e2afdbc720aaeccb1170096193`
+(commit `docs(gate0): remediate the reproducibility-recovery design against certification blockers and integrate all lane evidence`).
+
+| Certifier | Reasoning | Base SHA | Head SHA | Memo commit | Verdict |
+|---|---|---|---|---|---|
+| R1-authority-conformance | high | `44c33c4b` | `103c2c7fa6c82f0d77a423671f741b8c2d9d26a6` | `103c2c7` | **NOT_CERTIFIED** |
+| R2-reproducibility-evidence | high | `44c33c4b` | `d8cd6847530f9c77aaee8570eb30d68e7a9808be` | `d8cd684` | **NOT_CERTIFIED** |
+| R3-security-nonweakening | high | `44c33c4b` | `d4283b7c28a274a5222fc6590bc57014ac7c84d8` | `d4283b7` | **NOT_CERTIFIED** |
+
+All three preflights matched `44c33c4b` with clean trees and memo-only diffs, and all three
+preserved independence (no cross-reading of certifier memos). All three independently re-reproduced
+the decisive measurements — `codesign` extraction `c6e5d058…`, renderer output `3a2c93d0…`,
+parsed-equal/raw-distinct, the structural `https://`-vs-`http://` impossibility, the 4-vs-8
+projection, the re-render-then-sign mechanism, the `O_EXCL`/`set -C` correction, and the §5.4
+non-vacuity perturbation sets — plus the green test surface (`1028 passed, 2 deselected, 0 failed`;
+v3 slice `55 passed`).
+
+**Union of justified blockers and parent resolution (final remediation pass):**
+
+| Blocker | Raised by | Verification | Resolution |
+|---|---|---|---|
+| **C7a-B1** — C7a pointed `STAGE_B_ENTITLEMENTS` at the tracked A2, which `stage-b-build-app.sh:12` then re-renders **into** before signing at `:19`; no interposable pre-sign step exists on the unchanged script, so the design's own procedure would have destroyed the frozen evidence in place — the original overwrite defect recurring against generation B | R2 B-1, R3 B-1 | **CONFIRMED by parent from source** (`:8` reads, `:12` writes, `:19` signs, `:2` has no `set -C`, no interposable step) | **FIXED and STRENGTHENED** — §5.7 now **prohibits** pointing the build at tracked A1/A2, requires ephemeral scratch copies plus pre-build anchored digests of A1/A2/A14/A15/A7, and adds `FROZEN_EVIDENCE_MUTATED_BY_BUILD` |
+| **R2-B2** — §5.4 stated no byte-equality obligation for renders #1/#2/#3 against A2, so a byte-reproducible label was constructible while `render(A1) != A2` | R2 B-2 | CONFIRMED | **FIXED** — §5.4 steps 3/4/5 each now **require** `bytes(render N) == A2` with `RENDER_NOT_BYTE_REPRODUCIBLE` |
+| **R2-B1(c)** — `manifest[A2]` had no immutability anchor before the build | R2 B-1(c) | CONFIRMED | **FIXED** — A14's own digest, plus A1/A2/A15/A7, are anchored in the run ledger **before** the build; new artifact A17 |
+| **R3-B2** — OD-3/M1 removed a **satisfiable** baseline-identity predicate (the only baseline-relative anti-widening anchor) while V2 was an unbounded quoted value in the non-load-bearing `generation.json`, contradicting §6's no-relaxation claim | R3 B-2 | **CONFIRMED** — R3 re-reproduced `c6e5d058…`, so Step D clause 1 *is* satisfiable under OD-1(a) | **FIXED and STRENGTHENED** — new **B1 pass condition** (§5.7b): under OD-1(a), generation B must satisfy `sha256(A3) == c6e5d058…` (`BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE`). The baseline is **retained**, not superseded, and this detects baseline-relative read-path widening that generation-local reproducibility cannot. V2 is re-scoped to the OD-1(b) path only, with its record moved to the new load-bearing **A16** |
+| **R1-BLOCKER-1** — the frozen post-remediation head was recorded nowhere while two surfaces asserted it was; the "current-head" item was closed cosmetically | R1 | CONFIRMED | **FIXED** — `COORDINATOR_STATE.md` no longer freezes a moving SHA and points at the ledger for lane/certifier SHAs; the ledger records every base/head SHA |
+| R1 E-5 false ("revisions 1–3") | R1 NC-2 | **CONFIRMED** — rev `1dab3402` has 0 occurrences of `c6e5d058`; revs 2–3 carry the qualifier | **FIXED** (design §13 E-5) |
+| R1 E-6 false correction (claimed the baseline commit SHA does not resolve) | R1 NC-2 | **CONFIRMED** — `git cat-file -t 9a76dcd443156fa663c80b4b412ac8f4fea02da1` → `commit` | **WITHDRAWN** (design §13 E-6) |
+| `parent-verification.md` said 9 read-only entries where the measurement is 8 | R1 NC-14 | CONFIRMED | **FIXED** (annotated with the measured count and the reason) |
+| `COORDINATOR_STATE.md` reported the old 7-decision OD set; wrong pre-turn line count; lane registry still `PLANNED` | R1 NC-10/NC-3, R3 N-9 | CONFIRMED | **FIXED** — OD set updated to nine; count corrected to 41; registry set to `INTEGRATED` |
+| C² §16/§27.4 cited as support for the two-generation model | R1 check 8 | CONFIRMED unsupported | **WITHDRAWN** — replaced with §26/§47.2 (design §4) |
+| OD-8 framing understated; `ENTITLEMENT_ALLOWLIST_VIOLATION` assigned to no tier; §8 over-claimed step-binding for the V1/V2 rows | R1 NC-8/NC-6, R3 N-2/N-8 | CONFIRMED | **FIXED** — OD-8 restated as a *required* decision including the production caller; the allowlist code assigned to Tier 1; the §8 V1/V2 rows marked declared-but-not-yet-bound |
+
+**Remediation generations used: 2 of the protocol maximum of 2.** No further remediation generation is
+permitted by `SUBAGENT_LANE_PROTOCOL.md` §10.4 without explicit owner authorization.
+
+**Certification status of the final revision (disclosed, not glossed).** The corrections above were
+applied by the parent in remediation generation 2. Because the protocol's remediation budget is now
+exhausted, **no third independent certification wave was run**. Generation 2's blockers were
+substantive, and two of the fixes (§5.7's scratch-copy procedure and the B1 pass condition)
+materially changed the design's normative content. The correct terminal statement is therefore:
+
+- the final revision is **NOT independently certified**;
+- the final revision is **materially stronger** than the certified revision 2 on precisely the axis
+  the certifiers attacked — baseline-relative anti-widening is now a *pass condition* rather than a
+  preserved record, and the signed-bytes binding no longer destroys the evidence it protects;
+- an **independent certification pass over the final revision remains outstanding**, and is the first
+  recommended step after owner approval, alongside the independent state-reconciliation pass.
+
+This is recorded as a residual, not as a passed check.
 
 <!-- MAIN-AGENT SECTION: dispositions, synthesis, certification wave, final report
      are appended below as the run progresses. Child lanes must not edit this file. -->
