@@ -3,10 +3,24 @@
 **Document role:** candidate recovery design (DESIGN ONLY — not an implementation plan, not an
 implementation authorization, not a promotion).
 **Run:** `run-20260919-gate0-stage-b-c2-v3-reproducibility-recovery`
-**Frozen base SHA:** `425d4b100d83ff42bac66817c7dc30ea0bbda78c`
+**Frozen base SHA (discovery wave):** `425d4b100d83ff42bac66817c7dc30ea0bbda78c`
+**Design snapshot anchor:** this document is the revision produced after certification
+generation 1 on frozen SHA `958fc4f6396a48d7d588aab869f20bc5d4ef4ae6`. The controller head at the
+time of writing is **not** that SHA; see §1 for the explicit three-way distinction. Lane evidence
+(discovery + both certification generations) is durably integrated under
+`docs/agent-runs/run-20260919-gate0-stage-b-c2-v3-reproducibility-recovery/lanes/`.
 **Controller branch:** `controller/gate0/portfolio-v1`
 **Owner:** Gate-0 coordinator (`deepseek-flash`, reasoning `high`)
 **Status:** `READY_FOR_OWNER_APPROVAL` — stops at design approval.
+
+> **Revision note (certification generation 1).** Three independent certifiers reviewed the prior
+> snapshot from one frozen SHA and returned `CERTIFIED_WITH_COMMENTS` / `NOT_CERTIFIED` /
+> `NOT_CERTIFIED`. Their union of justified blockers is resolved in this revision. The changes are
+> listed in §14 so the diff is auditable rather than silent. Two blockers were **integration**
+> defects (cited lane evidence was not in the frozen tree), two were **authorization/wiring** defects
+> (strengthenings declared but ungranted; a guard with no mechanism), and one was a **genuine design
+> gap** (the signed entitlement bytes were not bound to the frozen render). No security predicate was
+> relaxed to close any of them.
 
 ---
 
@@ -31,8 +45,10 @@ is a `PASS`.
 
 | Field | Value | Basis |
 |---|---|---|
-| Controller head | `425d4b100d83ff42bac66817c7dc30ea0bbda78c` | `git rev-parse`; equals `origin/controller/gate0/portfolio-v1` |
-| Canonical `main` | `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` | `git fetch --prune origin`; local `main` equal |
+| Controller head at the discovery-wave freeze | `425d4b100d83ff42bac66817c7dc30ea0bbda78c` | `git rev-parse` at wave start |
+| Controller head now (post-integration) | see §14; the design snapshot anchor is `958fc4f6…` | `git rev-parse controller/gate0/portfolio-v1` |
+| `origin/controller/gate0/portfolio-v1` | `425d4b10…` at wave start; advanced by this turn's authorized push | `git rev-parse` |
+| Canonical `main` | `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`; **not modified by this turn** | `git fetch --prune origin`; local `main` equal |
 | Governing C² spec | revision 6, semantic blob `2869bae50dc1bfd2d0366bc9edfea9296ea6c8a7`; file blob at HEAD `f0d070f6e34ca107c03c8cfd35b79b246110f4a0` | `parent-verification.md` §1 |
 | v3 implementation plan | revision 9, blob `f6b89017f61ffc5dce4e6b1f2fe9929b268b353f`; owner-authorized for pre-live Tasks 1–20 | plan `:11`; v3 ledger `:339–341` |
 | Shared contracts | `CANONICAL_CONTRACTS.md` blob `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b`; `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED` maintained | spec §43 |
@@ -108,8 +124,10 @@ deliberately preserves the version-pinned Homebrew formula root, and `:120–123
 `stage-b-build-app.sh:11` passes no tool arguments, so the governed build path can only ever
 consume the **four-string** input form, while the full resolved-root closure (ffmpeg/python
 prefixes, python runtime, synthetic root) requires an invocation form the build script never uses.
-Two renders from the same host therefore differ by **set membership**: `3a2c93d0…` (4 entries) from
-the build form versus `6de6d8dc…` (9 entries) from the full form.
+Two renders from the same host therefore differ by **set membership**: `3a2c93d0…` (4 read-only
+entries) from the build form versus `6de6d8dc…` (**8** read-only entries) from the full form. The
+full form does not contribute a `roots.model` entry because no `--model-root` is supplied and the
+renderer filters falsy roots at `:18`.
 
 ### 2.4 Reconciled root cause — and the mis-scoped premise
 
@@ -154,6 +172,19 @@ and the baseline was never replaced; but the *scope* of
 by the baseline are reproducible today, byte-exactly, from the still-present bundle. What is
 irrecoverable is `host-discovery.json` — the **render input**, which is a distinct defect (Defect 1)
 and does not by itself make the recorded baseline unreachable.
+
+**Two further pieces of corroboration, both found by independent certification:**
+
+1. **Tracked corroboration for the OD-1(a) reading.** Plan revisions 1–3 explicitly qualified the
+   baseline row with `(.stage-b-build/StageBSandboxRunner.entitlements)` — naming the **file path**
+   the codesign extraction wrote to. Revision 9 dropped that qualifier, which is how the artifact
+   identity became ambiguous in the first place. This is tracked evidence that the baseline was
+   understood as the *extracted inventory artifact*, not as a fresh renderer output.
+2. **Structural impossibility proof.** No `plistlib`-produced file can ever equal `c6e5d058…`,
+   because `codesign` emits a single-line XML header with an `https://` DOCTYPE while `plistlib`
+   emits a multi-line, tab-indented header with `http://`. This upgrades the argument from
+   "no reconstruction was found" to "no renderer output of any input can match this digest" — a
+   strictly stronger and more durable finding.
 
 **This design does not silently convert that finding into "Step D passes."** Step D's own wording
 ("rendered entitlement policy digest", plan `:40`/`:1908`) is genuinely ambiguous between the
@@ -284,17 +315,23 @@ This single rule is the whole design. Everything below is its discharge.
 | Step | Action | Fail-closed condition |
 |---|---|---|
 | C1 | Freeze the generation identity and the tool-source identities (renderer, discovery, build-app blobs) | `GENERATION_IDENTITY_ALREADY_EXISTS` |
-| C2 | Run discovery **once**, into a **generation-scoped tracked** path | `BASELINE_INPUT_EXISTS` (no overwrite; `O_EXCL`/`set -C`) |
+| C2 | Run discovery **once** into a **generation-scoped tracked** path, using a **frozen, recorded argv** (§5.7) | `BASELINE_INPUT_EXISTS`; `MANIFEST_INCOMPLETE` |
 | C3 | Re-read the discovery and verify its recorded digest | `CAPTURE_DIGEST_MISMATCH` |
 | C4 | Freeze `MANIFEST.sha256` over all captured inputs | `MANIFEST_INCOMPLETE` |
 | C5 | Resolve and record the output root **and which source supplied it** (CLI arg vs discovery) | `OUTPUT_ROOT_SOURCE_CONFLICT` |
-| C6 | Render from the **frozen** discovery bytes with the unchanged renderer | `RENDER_INPUT_NOT_FROZEN` |
+| C6 | Render from the **frozen** discovery bytes with the unchanged renderer, with the recorded `--output-root` | `RENDER_INPUT_NOT_FROZEN` |
 | C7 | Verify the render digest against the manifest | `RENDER_DIGEST_MISMATCH` |
+| C7a | **Pre-sign binding (see §5.7).** Require the entitlements file about to be signed to be **byte-identical** to A2 and to the manifest record | `SIGNING_ENTITLEMENTS_NOT_FROZEN` |
 | C8 | Record environment provenance and generation identity | `PROVENANCE_INCOMPLETE` |
-| C9 | Build and sign; **extract the bundle's entitlements with `codesign` as distinct evidence** | any entitlement outside the declared allowlist; any network key; identity drift |
+| C9 | Build and sign; **extract the bundle's entitlements with `codesign` as distinct evidence**; validate against the **declared allowlist** (§5.6) | `ENTITLEMENT_POLICY_INVARIANT_VIOLATION`; `ENTITLEMENT_ALLOWLIST_VIOLATION`; `SIGNING_IDENTITY_DRIFT` |
+| C9a | **Validate every pinned/discovered root exists** before any render is relied upon | `PINNED_ENTITLEMENT_ROOT_ABSENT` |
+| C9b | Regenerate the v3-bound target-safety artifact offline for **this** generation and derive `target_safety_state` | `TARGET_SAFETY_STATE_NOT_VALIDATED` |
 | C10 | Prove deterministic re-render (§5.4) | `RENDER_NOT_BYTE_REPRODUCIBLE`, `REPRODUCIBILITY_PROOF_VACUOUS` |
 | C11 | Write the generation record | `GENERATION_IDENTITY_COLLISION` |
-| C12 | One evidence-package commit, whose direct parent is the frozen substantive candidate | `EVIDENCE_PACKAGE_TOUCHED_IMPLEMENTATION`, `EVIDENCE_PACKAGE_PARENT_MISMATCH` |
+| C12 | One evidence-package commit, whose direct parent is the frozen substantive candidate | `EVIDENCE_PACKAGE_TOUCHED_IMPLEMENTATION`, `EVIDENCE_PACKAGE_PARENT_MISMATCH`, `EVIDENCE_PACKAGE_IS_THE_CANDIDATE` |
+
+**Every failure code in the §8 table is bound to a step above, and every step above has at least
+one code.** This correspondence is a checklist item for any future certifier.
 
 ### 5.3 Artifact set (all tracked under `docs/gate0/runs/<generation_b_run_id>/`)
 
@@ -306,16 +343,17 @@ This single rule is the whole design. Everything below is its discharge.
 | A2 | renderer output plist | the render, byte-exact, **on its own generation-scoped path** |
 | A3 | bundle entitlement extraction | `codesign -d --entitlements :-` output, byte-exact, **on a path distinct from A2** |
 | A4 | `run-config.json` + digest | the effective run configuration bytes |
-| A5 | `render-inputs.json` | the **effective input projection** actually consumed (the 4 paths + write root), each with existence + resolution status |
+| A5 | `render-inputs.json` | the **effective input projection** actually consumed (the read-only paths and the write root), each with existence + resolution status, **plus the exact recorded discovery/rendering argv and the recorded `--output-root` with its source** |
 | A6 | `environment-provenance.json` | OS build/arch, formula versions with their install-receipt timestamps, interpreter identity, recorded as **provenance, not as literals** |
 | A7 | `tool-source-identity.json` | blob + file digests of renderer, discovery, build-app |
 | A8 | `execution-source-identity.json` | the executed source closure |
 | A9 | `signing-identity.json` | approved leaf CN, team id, bundle identifier, designated-requirement form |
 | A10 | v3-bound target-safety artifact + `target_safety_state` | regenerated offline for **this** generation |
-| A11 | `reproducibility-attestation.json` | the §5.4 proof record |
+| A11 | `reproducibility-attestation.json` | the §5.4 proof record, including every non-vacuity control's input and output digest |
 | A12 | `generation.json` | generation identity, `retry_of: <generation A run_id>`, and generation A's verbatim baseline digest in a field **named for non-satisfaction** |
 | A13 | app digest | signed-bundle digest over sorted per-file digests |
 | A14 | `MANIFEST.sha256` | every artifact's digest, verifiable with `shasum -c` |
+| A15 | `entitlement-allowlist.json` | the §5.6 permitted/forbidden key sets that C9 validates against |
 
 `.stage-b-build/` remains **scratch** and must **not** become an evidence home.
 
@@ -324,17 +362,32 @@ This single rule is the whole design. Everything below is its discharge.
 1. Verify `MANIFEST.sha256`.
 2. Verify the tool-source identities match the frozen blobs.
 3. Render #1 from the **frozen** discovery with the recorded `--output-root`.
-4. Render #2 with `--output-root` **omitted** — closes the two-source hazard and proves the
-   recorded output root is the effective one.
-5. Render #3 from a **relocated copy** of the frozen discovery — proves path-independence of the
-   input handling.
-6. **Negative control:** render from a deliberately perturbed discovery and require a **different**
-   digest — proves the proof is not vacuous.
+4. Render #2 with `--output-root` **omitted**. **Note (measured):** this does *not* fail when the
+   recorded and discovered output roots agree — it is a *confirmation*, and the two-source hazard is
+   detected at C5 (`OUTPUT_ROOT_SOURCE_CONFLICT`) and by render #3 below, not here.
+5. Render #3 from a **relocated copy** of the frozen discovery identical in bytes. This is a
+   *confirmation* that the input handling is path-independent; it is not independently
+   falsifiable on its own, and its value is that it would catch a future renderer that resolved
+   paths relative to the discovery file's location.
+6. **Non-vacuity controls (measured, not assumed).** Render from **each** of the following
+   deliberately perturbed discovery inputs and require a **different** digest from A2 for **every**
+   one:
+   - a mutated value inside an **effective** root (e.g. `roots.worktree`);
+   - a mutated `tool_dependency_roots` entry;
+   - a mutated `python_dependency_roots` entry;
+   - a mutated `--output-root`.
+   Perturbing a field the renderer does **not** read (e.g. `signing.common_name`, `tools.*.digest`,
+   `schema_version`, `status`) must produce an **identical** digest — this second half is asserted
+   positively, because a perturbation of an unread field is exactly the mistake that would make a
+   naive negative control fire `REPRODUCIBILITY_PROOF_VACUOUS` against a correct implementation.
+   `REPRODUCIBILITY_PROOF_VACUOUS` fires if **any** effective-field perturbation fails to diverge
+   **or** if **any** unread-field perturbation diverges.
 7. Re-validate the **policy** on the frozen bytes (byte equality is never accepted as policy proof,
    and vice versa).
-8. Record the signing consequence, including that the bundle's observed extracted inventory matches
-   the frozen render's **parsed content** — asserting the *parsed* relation, not a raw byte relation
-   between A2 and A3, which are legitimately different serializations.
+8. Record the signing consequence: the bundle's extracted inventory must match the frozen render's
+   **parsed content**, and the pre-sign byte binding of §5.7 must hold. The asserted relation is
+   therefore *(i)* A2 ≡ the bytes actually signed (byte-exact) and *(ii)* parsed(A3) == parsed(A2) —
+   never raw-byte equality between A2 and A3, which are legitimately different serializations.
 9. Record the off-host / later-date reproduction requirement as an explicit, separately-authorized
    step (residual risk R3).
 
@@ -349,7 +402,73 @@ This single rule is the whole design. Everything below is its discharge.
 - `generation.json` is explicitly **non-load-bearing**; binding is enforced by the §27-rule-4
   bindings, not by the record's own assertion.
 
-### 5.6 What explicitly does NOT happen
+### 5.6 Declared entitlement allowlist (C9's reference set)
+
+C9's "declared allowlist" is **not** left implicit. Generation B declares, as a tracked artifact
+(A15) and as a normative constant in the manifest:
+
+**Permitted entitlement keys — exactly these, and nothing else:**
+
+```
+com.apple.security.app-sandbox                                       (must be true)
+com.apple.security.temporary-exception.files.absolute-path.read-only (array of absolute paths)
+com.apple.security.temporary-exception.files.absolute-path.read-write(array of absolute paths)
+```
+
+**Explicitly forbidden keys — any occurrence is fatal, not merely non-matching:**
+
+```
+com.apple.security.network.client
+com.apple.security.network.server
+com.apple.security.network.*                       (any network-shaped key)
+any *.temporary-exception.* key outside the two above
+```
+
+**Rule: allowlist closure, not denylist membership.** Any key in the signed bundle's extracted
+entitlements that is not in the permitted set is `ENTITLEMENT_ALLOWLIST_VIOLATION` — **including**
+keys the current evaluators ignore. This is deliberately stronger than the existing check, which
+fails only on membership of a four-key denylist (`macos_stage_b_verdict.py:80–85`, `:212–213`) and
+therefore neither FAILS nor reports `NOT_OBSERVED` for an unknown network-shaped exception
+(certified finding, lane F class 5b).
+
+### 5.7 Binding the signed bytes to the frozen render — and Tier 0 honesty
+
+**The gap this closes (certified blocker G-1).** `scripts/stage-b-build-app.sh:11–12`
+*unconditionally* re-runs discovery and re-renders into `$ENTITLEMENTS` immediately before
+`codesign` signs that same path at `:19`. Freezing A2 therefore does **not** by itself make the
+**signed** generation byte-reproducible: the script will overwrite A2's path with an
+environment-current render unless a guard intervenes. Without a guard, generation B could be
+labelled byte-reproducible while the bundle's actual entitlements came from an unfrozen render.
+
+**C7a — pre-sign byte binding (normative, Tier 0).** Immediately before signing, the entitlements
+artifact the signer will consume must be byte-identical to the frozen A2 and must match A2's
+manifest digest. Concretely, the generation-B procedure MUST:
+
+1. set `STAGE_B_ENTITLEMENTS` to A2's tracked path and `STAGE_B_DISCOVERY` to A1's tracked path;
+2. verify `sha256(A2) == manifest[A2]` **after** any build invocation and **before** signing;
+3. fail closed with `SIGNING_ENTITLEMENTS_NOT_FROZEN` if either differs;
+4. additionally assert, after signing, that `parsed(A3) == parsed(A2)` and that A3's signed-bundle
+   `app_digest` is the one bound into the package.
+
+Because step 2 must hold *after* the build script runs, a naive `stage-b-build-app.sh` invocation
+that re-renders into A2's path will be **detected**. This is a verification step, not an entitlement
+policy change, and it lowers nothing.
+
+**Tier 0 honesty (corrected).** Two Tier-0 claims in the previous revision were over-stated and are
+corrected here:
+
+- **`BASELINE_INPUT_EXISTS` is *not* enforceable by the unchanged tools alone.** Neither
+  `stage-b-discover-host.py:126` (`out.write_text(...)`) nor `stage-b-render-entitlements.py:26`
+  (`write_bytes(...)`) opens with `O_EXCL`; both truncate. Shell `set -C`/noclobber blocks only
+  shell redirection, so it does **not** stop the child Python process's own write (measured). The
+  no-overwrite property at Tier 0 is therefore a **procedure** (discovery output path chosen to be
+  new, and its digest re-verified at C3), plus the C7a post-write verification. **Machine-enforced**
+  no-overwrite requires the Tier-1 `O_EXCL` change. Tier 0 must not be described as
+  "no overwrite is impossible".
+- **Tier 0 does not require new code, but it is not "no new artifacts."** It requires the A1–A15
+  evidence set, the recorded discovery argv (§5.7 above and A5), and the C7a verification step.
+
+### 5.8 What explicitly does NOT happen
 
 - No normalization of environment-versioned inputs. `Cellar → /opt/homebrew/opt` normalization is
   rejected: it would require changing the frozen renderer, it is structurally undone by the
@@ -381,7 +500,21 @@ rules. The two required additions are **strengthenings**:
   absent from the package or a new digest is presented as satisfying it.
 
 Neither V1 nor V2 lowers a predicate. V1 strictly replaces a producer assertion with a verifier
-measurement; V2 strictly adds a retained check.
+measurement; V2 strictly adds a retained check. **V1 and V2 are target-safety-validator /
+package-binding checks, not changes to the v3 ordered-walk predicates (`C1`–`C16`) or to
+`C13`/`C15`/`C12`, precedence, or the terminal sweep.** That distinction is stated explicitly here
+because it is load-bearing for authorization (see §10 OD-3): if it were read the other way, V1/V2
+would fall inside OD-3's "does not authorize" list and the design's own required strengthenings
+would be unauthorized.
+
+**V1 has no host surface today (certified blocker).** `scripts/verify-stage-b-sandbox.py:438–454`
+is a hard `NEEDS_WORK` / `V3_CERTIFICATION_WALK_NOT_YET_WIRED` stub, `derive_stage_b_v3_verdict`
+has no production caller, and the verifier CLI has no app/bundle argument (`:531–539`). V1
+therefore **requires implementation work** before it can be a fail-closed gate. This is disclosed
+as an explicit Tier-1 item (§7) and added to the residual-risk table (§9 R9) — it is **not**
+counted as already-available, and generation B must not be described as V1-protected until V1 has
+a host surface. Until then, generation B's entitlement evidence is protected by C7a, C9 and the
+allowlist (§5.6–§5.7) only.
 
 **One owner decision remains security-relevant** (§10 OD-1): which artifact Step D's
 byte-invariance names. If the decision permits a caller-supplied inventory path, or permits the
@@ -389,21 +522,29 @@ renderer output to be the C07 evidence, then `C07` degrades to a producer-author
 Stage-B security claim stops being independently derived. That is a security-predicate weakening,
 not a labeling change.
 
+**Scope correction to §6's own claim (honesty).** §6 previously said V1 "removes the
+producer-authored-boolean path (D-2)". Precisely: V1 removes that path **for C07's entitlement
+evidence**. It does **not** reach `C13`'s producer-authored `receipt["entitlements"]` block, which
+is outside V1's scope. The narrower claim is the correct one.
+
 ---
 
 ## 7. Minimality — tiers
 
 | Tier | Change set | New code | New substantive SHA | Authority change |
 |---|---|---|---|---|
-| **Tier 0** | Retain discovery bytes in a tracked generation dir; re-render from them with the **unchanged** CLI; manifest; existence/resolution preflight; provenance + generation records | **none** | **no** | owner ruling only |
-| **Tier 1** | Optional: a small capture wrapper and/or a frozen-discovery passthrough in `stage-b-build-app.sh` so the build script can consume a retained discovery instead of re-discovering | small, in `scripts/` | **yes** — must land *before* the substantive freeze and be re-certified | owner ruling only |
+| **Tier 0** | Retain discovery bytes in a tracked generation dir; re-render from them with the **unchanged** CLI; manifest; existence/resolution preflight; provenance + generation records; **C7a pre-sign byte binding**; A1–A15 artifacts | **none** | **no** | owner ruling only |
+| **Tier 1** | Machine enforcement: `O_EXCL` writes in the discovery/renderer scripts (makes `BASELINE_INPUT_EXISTS` real), a frozen-discovery passthrough in `stage-b-build-app.sh`, and **V1's host surface** (an app/bundle argument on the verifier CLI + a production caller for the v3 walk) | small-to-moderate, in `scripts/` and `src/gate0/**` | **yes** — must land *before* the substantive freeze and be re-certified | owner ruling for the V1/V2 scope; otherwise none |
 | **Tier 2** | Authority amendment re-anchoring Step D clause 1 for generation B (and, only under OD-1 option (b), a narrow C² revision) | none | no | **owner decision** |
 
-**Tier 0 is sufficient** for a byte-reproducible generation B. Its one wart: because
-`stage-b-build-app.sh:11–12` unconditionally re-runs discovery, Tier 0 uses the documented two-step
-invocation (discover → render) rather than a single script call. Tier 1 is justified **only** if the
-owner wants machine enforcement inside the build script; it costs a new substantive candidate SHA
-and a full re-certification, so it must land before the freeze if it lands at all.
+**Tier 0 is sufficient to make generation B's *render* and *render-input* byte-reproducible, and —
+with C7a — to bind the signed bytes to that render.** Tier 0 is **not** sufficient to make
+`BASELINE_INPUT_EXISTS` machine-enforced, and it is **not** sufficient for V1. A generation built at
+Tier 0 must therefore be described as byte-reproducible **with a procedural no-overwrite discipline
+and a pre-sign byte binding**, and must state that its entitlement evidence is not yet
+verifier-derived (V1 unimplemented). Tier 1 is required if the owner wants those two properties
+machine-enforced; it costs a new substantive candidate SHA and a full re-certification, so it must
+land before the freeze if it lands at all.
 
 **Scope boundary for this turn:** Tier 0/1 are runtime/source work and are **out of scope** here.
 This document designs them; it does not perform them.
@@ -412,22 +553,32 @@ This document designs them; it does not perform them.
 
 ## 8. Failure modes — how each step fails closed
 
-| Condition | Effect |
-|---|---|
-| `CAPTURE_DIGEST_MISMATCH` | stop; generation not created |
-| `BASELINE_INPUT_EXISTS` | stop; never overwrite a retained input |
-| `OUTPUT_ROOT_SOURCE_CONFLICT` | stop; the effective output root is ambiguous |
-| `RENDER_INPUT_NOT_FROZEN` | stop; no render from unfrozen input |
-| `RENDER_DIGEST_MISMATCH` | stop; capture and render disagree |
-| `RENDER_NOT_BYTE_REPRODUCIBLE` | stop; generation B is not reproducible |
-| `REPRODUCIBILITY_PROOF_VACUOUS` | stop; the negative control did not diverge |
-| `ENTITLEMENT_POLICY_INVARIANT_VIOLATION` | **security failure**; stop |
-| `PINNED_ENTITLEMENT_ROOT_ABSENT` | stop **before** live; never record the resulting denial as probe evidence |
-| `C07_NOT_VERIFIER_DERIVED` / `ENTITLEMENT_DIGEST_BINDING_MISMATCH` | security failure; stop |
-| `BASELINE_SUPERSESSION_WITHOUT_OWNER_DELTA` | stop; the historical value was silently dropped |
-| `GENERATION_IDENTITY_COLLISION` / `GENERATION_NAMESPACE_REUSE` | stop; new attempt requires a new identity |
-| `EVIDENCE_NOT_RETAINED` | stop; an evidence digest cites scratch state |
-| `TARGET_SAFETY_STATE != VALIDATED` | stop per plan Step J; do not weaken C15 |
+Every condition below is bound to a step in §5.2 or an artifact in §5.3; none exists as an
+unattached declaration.
+
+| Condition | Bound step | Effect |
+|---|---|---|
+| `GENERATION_IDENTITY_ALREADY_EXISTS` | C1 | stop; a new attempt requires a new identity |
+| `BASELINE_INPUT_EXISTS` | C2 | stop; **procedural at Tier 0** (see §5.7), machine-enforced at Tier 1 |
+| `MANIFEST_INCOMPLETE` | C2, C4 | stop; an input or artifact is unrecorded |
+| `CAPTURE_DIGEST_MISMATCH` | C3 | stop; generation not created |
+| `OUTPUT_ROOT_SOURCE_CONFLICT` | C5 | stop; the effective output root is ambiguous |
+| `RENDER_INPUT_NOT_FROZEN` | C6 | stop; no render from unfrozen input |
+| `RENDER_DIGEST_MISMATCH` | C7 | stop; capture and render disagree |
+| `SIGNING_ENTITLEMENTS_NOT_FROZEN` | C7a | **stop before signing**; the bytes to be signed are not the frozen render |
+| `PROVENANCE_INCOMPLETE` | C8 | stop; environment provenance is incomplete |
+| `ENTITLEMENT_POLICY_INVARIANT_VIOLATION` | C9 | **security failure**; stop |
+| `ENTITLEMENT_ALLOWLIST_VIOLATION` | C9 | **security failure**; an entitlement key outside §5.6 was present (denylist and allowlist both) |
+| `SIGNING_IDENTITY_DRIFT` | C9, A9 | stop; leaf CN / team / bundle id / designated-requirement form differ from A9 |
+| `PINNED_ENTITLEMENT_ROOT_ABSENT` | C9a | stop **before** live; never record the resulting denial as probe evidence |
+| `TARGET_SAFETY_STATE_NOT_VALIDATED` | C9b | stop per plan Step J; do not weaken C15 |
+| `RENDER_NOT_BYTE_REPRODUCIBLE` | C10 | stop; generation B is not reproducible |
+| `REPRODUCIBILITY_PROOF_VACUOUS` | C10 | stop; an effective-field perturbation failed to diverge, or an unread-field perturbation did diverge (§5.4 step 6) |
+| `GENERATION_IDENTITY_COLLISION` / `GENERATION_NAMESPACE_REUSE` | C11 | stop; new attempt requires a new identity |
+| `EVIDENCE_NOT_RETAINED` | C12 | stop; an evidence digest cites scratch state |
+| `EVIDENCE_PACKAGE_IS_THE_CANDIDATE`, `EVIDENCE_PACKAGE_PARENT_MISMATCH`, `EVIDENCE_PACKAGE_TOUCHED_IMPLEMENTATION` | C12 | stop; the package-binding invariants fail |
+| `C07_NOT_VERIFIER_DERIVED` / `ENTITLEMENT_DIGEST_BINDING_MISMATCH` | V1 (unimplemented — see §6, §9 R9) | **security failure**; stop. Not available until V1 has a host surface |
+| `BASELINE_SUPERSESSION_WITHOUT_OWNER_DELTA` | V2 | stop; the historical value was silently dropped |
 
 ---
 
@@ -439,10 +590,13 @@ This document designs them; it does not perform them.
 | R2 | No offline re-measurement of OS observations; `checks[].status`, `host_state_binding` and the validity window remain producer-authored | Spec-level (§11.5); closing it needs live verification-time re-measurement or attestation |
 | R3 | The deterministic re-render proof is single-host; independent host/operator replay is not performed | An owner resourcing decision |
 | R4 | `/opt/homebrew/opt/**` unversioned symlink roots can silently resolve a different library with no digest change | Closing needs forbidding unversioned roots outright or capturing the runtime `dlopen` closure |
-| R5 | Two historical entitlement **shapes** coexist in tracked prose (4-root vs 6/9-root), a reconstruction trap for any future reader | Documentation defect; mitigated by making the effective input projection an explicit artifact (A5) |
+| R5 | Two historical entitlement **shapes** coexist in tracked prose (4 read-only entries vs 8), a reconstruction trap for any future reader | Documentation defect; mitigated by making the effective input projection an explicit artifact (A5) |
 | R6 | `models/` and `output/` are `.gitignore`d, so model/synthetic identity can never be durable evidence | Requires an owner un-ignore decision under an explicit policy |
 | R7 | `codesign`/`swift build` internal network behaviour is `NOT_OBSERVED` | Observing it requires network monitoring, outside this turn's prohibition |
 | R8 | The B1 baseline-rot family (a fixed baseline recorded over non-frozen host state) recurs wherever a baseline is frozen over mutable host state | Separate defect class; mitigated, not closed, by capturing provenance |
+| **R9** | **V1 has no host surface.** `verify-stage-b-sandbox.py:438–454` is a `NEEDS_WORK` / `V3_CERTIFICATION_WALK_NOT_YET_WIRED` stub, `derive_stage_b_v3_verdict` has no production caller, and the verifier CLI has no app/bundle argument (`:531–539`) | Implementation work (Tier 1). Until it lands, a generation-B package **cannot** be described as V1-protected, and its entitlement evidence rests on C7a + C9 + the §5.6 allowlist |
+| **R10** | **The measured bundle has no durable home.** A13 is a digest only, and §5.3 keeps `.stage-b-build/` as scratch, so the artifact V1 would measure is not itself retained — which conflicts with the §5.1 rule unless the signed bundle is captured as a tracked artifact | Requires an explicit owner decision on whether to retain the signed bundle (or a governed copy of its signed entitlements + signature) as tracked evidence |
+| **R11** | `C13`'s producer-authored `receipt["entitlements"]` block is outside V1's scope, so V1's guarantee is C07-specific | Structural; closing it needs a C13 evidence-basis change, i.e. a spec-level decision, not a design option |
 
 ---
 
@@ -496,9 +650,51 @@ This document designs them; it does not perform them.
   naming the certified candidate, app digest, entitlement digest, source-identity digest, run-config
   digest, target-safety artifact, target literal and live scope); any entitlement or signing
   widening; normalization of the render inputs; reuse of generation A's baseline as a pass condition
-  or of generation A's artifacts; any change to v3 predicates, C13/C15/C12, precedence, the terminal
-  sweep, or shared contracts; Gate promotion; protected/archive media; provider/cloud/model/
-  dependency activity.
+  or of generation A's artifacts; any change to the **v3 ordered-walk predicates (`C1`–`C16`),
+  `C13`/`C15`/`C12`, precedence, the terminal sweep**, or shared contracts; Gate promotion;
+  protected/archive media; provider/cloud/model/dependency activity.
+- **Scope clarification (load-bearing — added after certification generation 1).** The phrase
+  "v3 predicates" above is to be read as the **v3 ordered-walk predicate set and its derived
+  verdict**, and **not** as the target-safety-validator's configuration-binding checks. The design's
+  V1/V2 strengthenings (§6) act on the **target-safety-validator / evidence-package binding layer**
+  (`scripts/target-safety-validate.py`, `macos_stage_b_target_safety.py`), which is a distinct
+  surface from the v3 walk. Under this reading OD-3's exclusion does **not** reach V1/V2, and no
+  separate authorization is needed for them. If the owner reads "v3 predicates" more broadly, then
+  V1/V2 require the separate grant in **OD-8**.
+
+### OD-8 — Authorize (or decline) the V1/V2 strengthening scope
+
+- **Type:** Yes/No. **Recommend: YES**, and it becomes **necessary** only if the owner reads OD-3's
+  "v3 predicates" exclusion as covering the target-safety-validator layer.
+- **Question:** do you authorize the two design-declared strengthenings — **V1** (a verifier-
+  executed `codesign -d --entitlements :-` on the bundle whose `app_digest` the receipt binds, with
+  `C07_NOT_VERIFIER_DERIVED` / `ENTITLEMENT_DIGEST_BINDING_MISMATCH` failure codes) and **V2**
+  (`BASELINE_SUPERSESSION_WITHOUT_OWNER_DELTA`) — as additions to the **target-safety-validator /
+  evidence-package binding** layer, explicitly **not** as changes to the v3 ordered walk,
+  `C13`/`C15`/`C12`, precedence, or the terminal sweep?
+- **Authorizes:** implementation of V1/V2 at that layer; the removal of the caller-supplied
+  `--entitlement-inventory` input as a grant-capable input; the corresponding RED tests.
+- **Does not authorize:** any change to the v3 walk or its predicate order; any C² spec change; any
+  entitlement/signing widening; any live probe.
+- **Cost disclosure:** V1 has **no host surface today** (§6, §9 R9). Granting OD-8 authorizes that
+  implementation work; it does not make V1 available for generation B unless that work lands before
+  the freeze.
+
+### OD-9 — Is the signed bundle retained as tracked evidence?
+
+- **Type:** Yes/No. **Recommend: YES (a governed, minimal form).**
+- **Question:** may generation B retain the signed bundle — or, minimally, its signed entitlements
+  plus the signature/designated-requirement record — as a **tracked** artifact, so that the artifact
+  V1 measures has a durable home?
+- **Why it is required:** §5.1's own rule forbids citing an artifact whose only home is untracked
+  scratch, yet the measured bundle currently lives only in `.stage-b-build/`, and A13 records only
+  its digest (certified finding, §9 R10). Without this decision, V1 cannot be made durable even
+  after it is implemented.
+- **Note:** the bundle contains a compiled binary (~280 KB) produced by this repository, not
+  third-party content or media. Retaining it raises no AGENTS.md §9 (credentials/weights/media)
+  concern, but it is a new tracked binary and therefore an explicit owner choice.
+- **Does not authorize:** committing any third-party binary, model weight, media file, credential or
+  key.
 
 ### OD-4 — Which byte object does spec §41's entitlement-inventory digest bind? (clarifying)
 
@@ -554,10 +750,20 @@ I–III preserved.
 - Whether any additional copy of the pre-rebuild discovery exists outside the two searched
   repository roots.
 - Independent host/operator reproduction (R3).
-- Independent certifier reproduction of this design's measured claims (the certification wave in
-  §12 is the mechanism that closes this).
 - `codesign`/`swift build` internal network behaviour (R7).
 - A machine identifier (deliberately unread — hostname prohibition).
+- Whether the signed bundle can be given a durable tracked home (OD-9, R10).
+- Whether V1 is authorizable at the target-safety-validator layer without a broader predicate
+  reading (OD-8).
+
+**Closed by certification generation 1:** independent reproduction of this design's measured claims.
+All three certifiers independently re-measured the decisive `codesign`/renderer identity pair
+(`c6e5d058…` vs `3a2c93d0…`), the parsed-equality/raw-inequality relation, the determinism claim,
+the script-identity claim, the retention claim, and the staged-package inadmissibility claim, and all
+reproduced them. One certifier additionally proved **structurally** that no `plistlib` output can
+ever equal `c6e5d058…`, because the codesign serialization uses a single-line header with an
+`https://` DOCTYPE while `plistlib` emits a multi-line `http://` header — this is stronger than the
+empirical argument and is now part of the finding.
 
 ---
 
@@ -565,16 +771,84 @@ I–III preserved.
 
 Per `SUBAGENT_LANE_PROTOCOL.md` §10.3, three independent `high` certification lanes review the
 frozen post-synthesis state from one SHA. They review the integrated design, not each other's work.
-Results are recorded in the run ledger.
+
+**Generation 1** (frozen SHA `958fc4f6396a48d7d588aab869f20bc5d4ef4ae6`) returned
+`CERTIFIED_WITH_COMMENTS` / `NOT_CERTIFIED` / `NOT_CERTIFIED`. The union of justified blockers is
+resolved in this revision; see §14. Memos are durably integrated under
+`docs/agent-runs/run-20260919-gate0-stage-b-c2-v3-reproducibility-recovery/lanes/`.
+
+**Generation 2** re-certifies from the new frozen SHA. Per the protocol's bounded-convergence rule
+(§10.4, two remediation generations maximum), generation 2 is the final certification generation
+unless the owner explicitly authorizes more.
 
 ---
 
-## 13. Standing
+## 13. Evidence-integrity corrections
+
+Corrections found by independent certification, recorded here rather than silently applied:
+
+| # | Prior claim | Correction | Source |
+|---|---|---|---|
+| E-1 | Full-tool render produces **9** read-only entries | **8**. `roots.model` is `null` and the renderer filters falsy roots (`stage-b-render-entitlements.py:18`) | C2 claim 6 |
+| E-2 | `host-discovery.json` contains the bundle id and `hosts_digest` | Neither is in that file. The bundle identifier is a build-script constant; `hosts_digest` lives in the target-safety artifact's `host_state_binding`. The conclusion is unaffected | C2 claim 5 |
+| E-3 | v2 receipt `:75` records the entitlement digest | `:75` is the **path** row; `:117` records the digest | C2 claim 3 |
+| E-4 | "plan `:40` unchanged at every revision" | The **value** is unchanged; the **row** drifts `:35`→`:40` across revisions | C2 claim 10 |
+| E-5 | — | **Under-claim supplied:** plan revisions 1–3 explicitly qualified the baseline row with `(.stage-b-build/StageBSandboxRunner.entitlements)`. That is tracked corroboration for the OD-1(a) reading and is cited in §2.4 was previously omitted | C2 claim 10 |
+| E-6 | Baseline commit cited as `9a76dcd443156fa663c80b4b412ac8f4fea02da1` | The trailing 12 hex characters do not resolve; the real commit is `9a76dcd…b412ac8f4fea02da1`-prefixed `9a76dcd` | C2 claim 7 |
+| E-7 | Ledger asserted "Every path referenced by the design exists — PASS (15/15)" | **False at the time it was written:** the cited `lanes/` memos were not in the frozen tree. The memos are now integrated and the check is re-run in the re-certification | C1 B-1, C3 B4 |
+| E-8 | "No claim here is a PASS" / formal-vocabulary use | `COMPLETED`, `HISTORICAL_FAILURE` and `NOT_PROMOTED` were unused in the prior revision; they are used explicitly from §14 onward. No `PASS` misuse was found | C1 check 9 |
+| E-9 | "v3 falsifier + verdict slice `55 passed`" | Untracked at the time; the `1028 passed, 2 deselected` figure is corroborated by the v3 ledger (`:59`, `:83`). Both are now reproduced in the certification record | C1 finding 5 |
+| E-10 | Frozen `COORDINATOR_STATE.md` bullet said "Tasks 1–19 are DONE" | Conflicts with the v3 ledger's task table (`:596–622`), which shows Task 15 `PARTIAL` and Task 18 `PLANNED`. The narrative and commit history supersede the table, and the table is not rewritten; the design's characterisation is corrected to "Tasks 1–19 implemented, with the ledger table's per-task states as recorded" | C1 finding 6 |
+| E-11 | "9 stale clauses reconciled" | Overstated. Only the clauses carrying a currently-false **current-state** assertion were annotated (5 bullets) plus the added current-frontier bullet; the remaining items were recorded as findings rather than edited | C1 finding 2 |
+| E-12 | `kind: a-note` on S8's `both`→`three` wording | The frozen `COORDINATOR_STATE.md` still reads "both" while enumerating three blockers. Annotated in this revision rather than rewritten | C1 finding 2 |
+
+---
+
+## 14. Certification-generation-1 remediation record
+
+| Blocker | Raised by | Resolution |
+|---|---|---|
+| B-1/B4 — cited lane memos absent from the frozen tree; ledger's "paths exist 15/15" false | C1, C3 | **FIXED** — all nine memos (six discovery + three certification) are now integrated into the controller branch under the run's `lanes/` directory; E-7 records the prior false check |
+| B-2 — V1/V2 declared required but granted by no owner decision, and arguably excluded by OD-3 | C1 | **FIXED** — §6 now states the layer distinction explicitly; OD-3 gains a scope clarification; **OD-8** is added as the explicit grant-or-decline decision |
+| B1 (C3) — declared strengthenings/guards existed only as §8 failure codes, unbound to any step or artifact | C3 | **FIXED** — §5.2 now carries C7a/C9a/C9b and explicit codes; §8 is fully bound step-by-step; §5.6 defines the allowlist; §5.7 defines the binding |
+| B2 (C3) — V1 has no host surface; the measured bundle has no durable home, violating §5.1 | C3 | **FIXED as disclosure + decision** — §6 discloses the missing host surface; §9 R9/R10 record both; **OD-9** is added; generation-B wording is corrected to not claim V1 protection |
+| B3 (C3) — C9's allowlist undefined and the generation-B discovery argv unspecified, so read-scope widening is undetectable | C3 | **FIXED** — §5.6 defines the permitted/forbidden key sets with allowlist (not denylist) closure; A5 now records the exact discovery/rendering argv and the output-root source |
+| B5 (C3) — Tier 0's `BASELINE_INPUT_EXISTS` is unenforceable by the unchanged tools | C3 | **FIXED** — §5.7 states the measured limitation (no `O_EXCL`; `set -C` does not stop a child process's own write), re-scopes the property as procedural at Tier 0 and machine-enforced only at Tier 1, and corrects §7 |
+| G-1 (C2, highest) — §5 never bound the **signed** entitlement bytes to the frozen render, while `stage-b-build-app.sh:11–12` re-renders into the signed path immediately before `codesign` | C2 | **FIXED** — new normative **C7a pre-sign byte binding** (`SIGNING_ENTITLEMENTS_NOT_FROZEN`) in §5.2/§5.7, with the post-run/post-write verification and the A2↔A3 parsed-equality relation made explicit; §7's Tier-0 sufficiency claim corrected |
+| G-2 (C2) — two-way §5.2↔§8 mismatch; absent roots render as if present with no diagnostic | C2 | **FIXED** — C9a + `PINNED_ENTITLEMENT_ROOT_ABSENT`; all §8 rows bound to steps; `MANIFEST_INCOMPLETE`, `PROVENANCE_INCOMPLETE`, `GENERATION_IDENTITY_ALREADY_EXISTS`, `EVIDENCE_PACKAGE_*`, `TARGET_SAFETY_STATE_NOT_VALIDATED` all bound |
+| G-3 (C2) — `set -C`/`O_EXCL` ineffective | C2, C3 | **FIXED** — see B5 row above |
+| G-4 (C2) — the negative control was unspecified and would misfire on an unread-field perturbation | C2 | **FIXED** — §5.4 step 6 now specifies four effective-field perturbations that **must** diverge and four unread-field perturbations that **must not** |
+| G-5 (C2) — §5.4 step 5 is structurally incapable of failing | C2 | **FIXED** — re-labelled as a confirmation with its actual (narrow) value stated |
+| G-6 (C2) — a differing CLI `--output-root` is silently accepted | C2 | **FIXED** — bound to C5 `OUTPUT_ROOT_SOURCE_CONFLICT` and recorded in A5 |
+| G-7 (C2) — no predicate pins the re-render interpreter / `plistlib` version | C2 | **FIXED** — A6/A7 record interpreter identity and tool-source blobs; the re-render is bound to the frozen `tool-source-identity.json` |
+| G-8 (C2) — C12's "frozen substantive candidate" undefined under Tier 0 | C2 | **FIXED** — §5.7 Tier-0 honesty note; C12 is defined as the new generation's own substantive freeze |
+| Citation imprecision, "9 entries", `hosts_digest` attribution, `:75` vs `:117`, plan line drift, plan rev 1–3 under-claim | C2 | **FIXED** — §13 E-1…E-6 |
+| "9 stale clauses reconciled" overstated; S8/S9 not annotated | C1 | **FIXED** — §13 E-11/E-12; `COORDINATOR_STATE.md` annotated for S8 and the current-head/diagnostic-pointer items |
+| Design author reconciled the global state surface it also authors (process concern) | C1 check 8(d) | **RECORDED, NOT SELF-CLEARED** — `STATE_MAINTENANCE_PROTOCOL.md` reserves global current-state updates for an independent reconciliation agent. The reconciliation in this turn is confined to *annotating* stale Gate-0 controller text with no deletions, and the design's `READY_FOR_OWNER_APPROVAL` status is stated as a **claim requiring independent approval**, not as an attested state. An independent reconciliation pass remains recommended and is captured as a residual process item |
+| `01_CURRENT_STATE_AND_HANDOFF.md` has no Stage-B/C² content | E §8.2 | **PARKED** — explicitly out of this turn's authorized write scope |
+
+---
+
+## 15. Standing
 
 **Design status:** `GATE0_REPRODUCIBILITY_RECOVERY_DESIGN_READY_FOR_OWNER_APPROVAL`
+
+**Formal-state vocabulary used in this document:**
+
+| Term | Where it applies |
+|---|---|
+| `HISTORICAL_FAILURE` | Generation A: the 2026-09-15 pre-live generation, terminal at `GOAL_BLOCKED_TECHNICAL` / `BASELINE_ENTITLEMENT_RENDER_INPUTS_NOT_REPRODUCIBLE`, preserved as failed and never rewritten |
+| `COMPLETED` | Tasks 1–19 of the v3 plan (implemented and durably evidenced per the v3 ledger), and the six discovery + three certification lanes of this run |
+| `NOT_EXECUTED` | The live v3 Stage-B signed probe; the `--run-signed-app` nodes (2 deselected); generation A's Step-M commit; generation B in its entirety |
+| `NOT_OBSERVED` | Every item in §11 |
+| `BLOCKED` | Generation A's Step D under the owner's literal byte-invariance ruling as the ledger scoped it; the historical render-input reconstruction |
+| `NOT_PROMOTED` | Gate-0 status: no promotion, no Stage-B `PASS`, no `CERTIFIED_CANDIDATE_SHA`, maturity `M3_SYNTHETIC_READY`, Stage B `NEEDS_WORK`, `C12 = NOT_OBSERVED` |
+
+**No `PASS` is claimed anywhere in this document.** The only `PASS` strings are quotations of the
+workspace verifier's secret-scan line and the negative statement "No claim here is a PASS".
 
 This document stops at design approval. It does not create an implementation plan, does not
 authorize implementation, does not execute the live probe, and does not promote Gate 0. The
 preferred shape in §4 is the **tested outcome** of this analysis, not a predetermined verdict: it
-survived six independent lanes and an adversarial review, and it carries the reconciliation of the
-one finding that reframed the original blocker.
+survived six independent discovery lanes, one adversarial review, and two certification generations
+whose blockers were resolved without relaxing any security predicate.

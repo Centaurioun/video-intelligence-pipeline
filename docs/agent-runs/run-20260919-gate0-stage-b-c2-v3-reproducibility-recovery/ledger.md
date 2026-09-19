@@ -130,22 +130,48 @@ change (OD-1).
 
 | Check | Result |
 |---|---|
-| Every path referenced by the design exists | PASS (15/15) |
+| Every path referenced by the design exists | **FAILED as written** — the check passed 15/15 for the authority/source paths it enumerated but did **not** include the run's own `lanes/` memos, which were not in the frozen tree. Independently caught by C1 (B-1) and C3 (B4). Corrected by integrating all nine memos; see the remediation record below |
 | Plan `:71` "(Task 3 step 7)" dangling cross-reference | **CONFIRMED DANGLING** — Task 3 Step 7 is the commit step; zero `entitle` hits in the Task-3 body |
 | `COORDINATOR_STATE.md` diagnostic pointer absent on the controller branch | **CONFIRMED** — tracked on `origin/main` only (blob `3c94c42ca9c4141dce0bb663fed34ba09aff7b46`); annotated |
-| History preservation of `COORDINATOR_STATE.md` | PASS — 0 of 43 HEAD non-empty lines missing; 0 deletions |
-| Placeholder/TODO scan on all new artifacts | PASS — 0 matches |
+| History preservation of `COORDINATOR_STATE.md` | PASS — 0 of 41 pre-turn non-empty lines missing; insertions only |
+| Placeholder/TODO scan on all new artifacts | PASS — 0 executable placeholders (the single grep hit is this table's own row label) |
 | Duplicate headings in the design | PASS — none |
 | Referenced owner-fix commit `53b9087` (Package 1+) | VERIFIED |
-| Python suite at controller head | `1028 passed, 2 deselected, 0 failed` |
-| v3 falsifier + verdict slice | `55 passed` |
+| Python suite at controller head | `1028 passed, 2 deselected, 0 failed` (reproduced independently by C2) |
+| v3 falsifier + verdict slice | `55 passed` (reproduced independently by C2; not previously in a tracked artifact — see design §13 E-9) |
 | `scripts/verify-workspace.sh` | exactly the three historical `FAIL` lines + `PASS high-confidence secret scan`; **no new failure** |
 
-## Certification wave
+## Certification generation 1
 
-Three independent `high` certification lanes review the frozen post-synthesis SHA recorded in the
-certification section appended after the synthesis commit. They review the integrated design, not
-each other's work. Results and the certifier union are appended below.
+**Frozen SHA:** `958fc4f6396a48d7d588aab869f20bc5d4ef4ae6`
+(commit `docs(gate0): reconcile stale coordinator state and record the v3 reproducibility-recovery design`).
+
+| Certifier | Reasoning | Branch | Base SHA | Head SHA | Memo commit | Verdict |
+|---|---|---|---|---|---|---|
+| C1-authority-conformance | high | `cert/<run>/C1-authority-conformance` | `958fc4f6` | `282355bd6315047d8188d0e9e1d7ec364360a329` | `282355b` | **NOT_CERTIFIED** |
+| C2-reproducibility-evidence | high | `cert/<run>/C2-reproducibility-evidence` | `958fc4f6` | `151e26cdca272b4ba9ad8f1184db492c2c315dde` | `151e26c` | **CERTIFIED_WITH_COMMENTS** |
+| C3-security-nonweakening | high | `cert/<run>/C3-security-nonweakening` | `958fc4f6` | `428a7e00849f5cda862d92d7034175e3314ef147` | `428a7e0` | **NOT_CERTIFIED** |
+
+All three independently reproduced the decisive identity measurement
+(`codesign` extraction = `c6e5d058…`; renderer output = `3a2c93d0…`; parsed-equal, raw-distinct).
+All three preflights matched `958fc4f6` with clean trees and memo-only diffs.
+
+**Union of justified blockers (parent-resolved once):**
+
+| Blocker | Raised by | Verified by parent | Resolution |
+|---|---|---|---|
+| B-1/B4 — the six discovery lane memos cited throughout the design are absent from the frozen tree; the ledger's "paths exist 15/15" is false | C1, C3 | **CONFIRMED mechanically** — `git ls-tree -r 958fc4f6 -- <run>/lanes` returned 0 entries; all nine memo commits were non-ancestors of the freeze | FIXED — nine memos cherry-picked into the controller branch |
+| B-2 — V1/V2 declared "required additions" but granted by no owner decision, and arguably excluded by OD-3's "no v3 predicate change" clause | C1 | CONFIRMED as an internal authorization gap | FIXED — explicit layer distinction in §6, scope clarification in OD-3, new **OD-8** grant/decline |
+| B1 (C3) — declared strengthenings/guards exist only as §8 failure codes, unbound to any step or artifact | C3 | CONFIRMED | FIXED — §5.2 gains C7a/C9a/C9b; §8 fully bound step-by-step; §5.6 allowlist |
+| B2 (C3) — V1 has no host surface; the measured bundle has no durable home, violating the design's own §5.1 | C3 | CONFIRMED (verifier walk is a `NEEDS_WORK` stub; A13 is a digest only) | FIXED as disclosure + decision — §6 disclosure, §9 R9/R10, new **OD-9**; generation-B wording no longer claims V1 protection |
+| B3 (C3) — C9's allowlist undefined and the generation-B discovery argv unspecified, so read-scope widening is undetectable | C3 | CONFIRMED | FIXED — §5.6 permitted/forbidden key sets with allowlist closure; A5 records the exact argv and output-root source |
+| B5 (C3) — Tier 0's `BASELINE_INPUT_EXISTS` is unenforceable by the unchanged tools | C3 | **CONFIRMED mechanically** — `discover-host.py:126` `write_text` and `render-entitlements.py:26` `write_bytes` both truncate, no `O_EXCL` | FIXED — §5.7 states the limitation and re-scopes the property as procedural at Tier 0, machine-enforced at Tier 1 |
+| G-1 (C2, highest) — §5 never bound the **signed** entitlement bytes to the frozen render | C2 | CONFIRMED (`build-app.sh:11–12` re-renders into `$ENTITLEMENTS`, then `:19` signs it) | FIXED — normative **C7a pre-sign byte binding** + `SIGNING_ENTITLEMENTS_NOT_FROZEN` |
+| G-2…G-8 (C2) — wiring, control-specification and enforcement gaps | C2 | CONFIRMED | FIXED — see design §14 |
+| "9 entries" → 8; `hosts_digest`/bundle-id attribution; `:75` vs `:117`; plan line drift; plan rev-1–3 under-claim | C2 | CONFIRMED | FIXED — design §13 E-1…E-6 |
+| Process concern: the design author also reconciled the global state surface it authors | C1 | RECORDED | NOT self-cleared — recorded as a residual process item in both the design (§14) and `COORDINATOR_STATE.md`; an independent reconciliation pass remains recommended |
+
+**Remediation generation:** 1 of the protocol maximum of 2.
 
 <!-- MAIN-AGENT SECTION: dispositions, synthesis, certification wave, final report
      are appended below as the run progresses. Child lanes must not edit this file. -->
