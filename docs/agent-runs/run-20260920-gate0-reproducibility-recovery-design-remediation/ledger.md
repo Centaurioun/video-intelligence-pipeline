@@ -256,14 +256,73 @@ claim.
 
 ## 11. Independent state reconciliation
 
-`docs/gates/gate0/COORDINATOR_STATE.md` was edited **only** by the exclusive-ownership
-`S-state-reconciliation` lane, from the remediation commit as its frozen base, and the parent
-independently verified the candidate before integrating or rejecting it. Detail: §13.
+`docs/gates/gate0/COORDINATOR_STATE.md` was edited **only** through the exclusive-ownership
+`CANDIDATE_WRITE` state-reconciliation path, and the parent independently verified the candidate before
+integrating or rejecting it. The path ran **twice**, and both outcomes are recorded:
+
+| Attempt | Lane | Base | Head | Candidate state blob | Disposition |
+|---|---|---|---|---|---|
+| 1 | `S-state-reconciliation` | `43c155e7…` | `9f17fd043eba7a6ef6f0c764a4e1ff4c8345e498` | `c4abbb0d…` (98 lines) | **REJECTED — superseded base.** Method and evidence accepted; the candidate named the **intermediate** design revision (`d77374e3…` / `51f436d9…` / 1564 lines) and cited design §15 `:1518` as the current anchor. The design was amended after that lane's base, so the candidate asserted a stale anchor on the very surface the lane exists to repair (the MB-1 class). Its **memo is preserved**; its state-file candidate was **not** integrated, and it is not an ancestor of the accepted commit (`merge-base = 43c155e7…`) |
+| 2 | `S2-state-reconciliation` | `d38a1a3f…` (**final design revision**) | `28db68a082d10e3c0c11d33c813e0ccbca99441c` | `657b2e6cb469852c3f875a1656df1129efad8eee` (185 lines) | **ACCEPTED and INTEGRATED** as `3ba6bf7` |
+
+**Accepted candidate — parent verification (independent of the lane's own report).** Exactly the two
+allowed paths changed; **123 insertions / 0 deletions** on the state surface; **no 64-hex digest**
+anywhere on the surface (`grep -nEo '[0-9a-f]{64}'` → no match before or after); pre-existing non-empty
+lines preserved **41/41** at `425d4b10` and **59/59** at `43c155e7` with 0 missing (re-measured by the
+parent); the anchor citation names the **final** design values (`1454b464…` / `60a96dc0…` / 1593) in
+abbreviated form and points at this ledger §10 as the owning location; and the superseded intermediate
+values are explicitly labelled as the superseded `43c155e7` revision. The parent's own verification
+therefore confirms the S2 lane's report rather than relying on it.
+
+**Honest limitation (recorded, not glossed).** The reconciliation is independent of the design author
+and is parent-verified, but the state it records still rests on artifacts produced by the same run
+family, and **no independent certification pass over `43c155e7…` or `d38a1a3f…` has occurred.** The
+state surface is therefore **`NOT_CERTIFIED` as an attested state**, and says so.
 
 ## 12. Final verification (recorded after the remediation commits)
 
-<!-- filled by the closeout pass -->
+| Check | Command | Observed |
+|---|---|---|
+| Design blob at the frozen remediation commit | `git rev-parse <HEAD>:<design>` | `1454b4649872905ef49d12191ddfaf6e96d0481d` — equals this ledger §10's authoritative row |
+| Design sha256 | `shasum -a 256 <design>` | `60a96dc0c72018ecb26023065229605cf663bd3681e88271883854685e7455e6` |
+| Design line count | `wc -l <design>` | 1593 |
+| Frozen C² spec blob | `git rev-parse HEAD:<spec>` | `f0d070f6e34ca107c03c8cfd35b79b246110f4a0` — **unchanged** |
+| Frozen v3 plan blob | `git rev-parse HEAD:<plan>` | `f6b89017f61ffc5dce4e6b1f2fe9929b268353f` — **unchanged** |
+| `CANONICAL_CONTRACTS.md` blob | `git rev-parse HEAD:<contracts>` | `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` — **unchanged** |
+| Spec / plan / contracts diff vs wave base | `git diff --name-only 9c3fea78 HEAD -- <paths>` | **empty** |
+| Runtime / source / tests / schemas / macOS diff vs wave base | `git diff --name-only 9c3fea78 HEAD -- src/ scripts/ tests/ schemas/ macos/` | **empty** |
+| Historical ledgers / memos / closeouts diff vs wave base | `git diff --name-only 9c3fea78 HEAD -- docs/agent-runs/run-20260915-… docs/agent-runs/run-20260919-… docs/agent-runs/run-20260920-…` | **empty** |
+| Canonical `main` | `git rev-parse main origin/main` | both `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` — **unchanged** |
+| Pre-push workspace verifier | `bash scripts/verify-workspace.sh` | exactly the three historical `FAIL` lines + `PASS high-confidence secret scan`; **no new failure** |
+| Lane memos byte-identical to lane commits | `git hash-object` 5/5 (R-A…R-D, S) vs each lane's `HEAD:<memo>` | **identical** |
 
-## 13. State-reconciliation lane record
+**End-of-turn synchronization (`MAIN_AGENT_SYNC_PROTOCOL.md` §5/§9).** Recorded as observed facts.
+A commit cannot record its own SHA, so the closeout-bearing commit's SHA and the post-push equality are
+recorded in the follow-up end-sync commit rather than here.
 
-<!-- filled by the closeout pass -->
+| Item | Observed value |
+|---|---|
+| Start local SHA / remote (controller) | `9c3fea78c3356829a4ac0459b656066c059346e6` / `9c3fea78…` — **MATCH**; disposition `SYNCED (start)` |
+| Start local `main` / `origin/main` | `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` / same — **MATCH** |
+| Pre-existing tracked dirty state | none; pre-existing untracked `.agents/`, `.stage-b-build/`, `docs/gate0/runs/`, `macos/stage_b/.build/` preserved untouched |
+| Commits added on `controller/gate0/portfolio-v1` | `43c155e7` (remediation), `fa172e07` (RD-7 self-reference fix + re-anchor), `d38a1a3f` (consistency pass + re-anchor), `3ba6bf7c` (state-reconciliation integration) |
+| Remediation-integrity commit (introduces the final design) | `d38a1a3fdf2a031cc3055000c85d6f54c20e1d62` |
+| Closeout-bearing commit SHA | see the end-sync record appended after this commit |
+| Canonical `main` after all commits | `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`, equal to `origin/main`, **unchanged** |
+| Push | fast-forward, non-force (see §13) |
+| Final sync state | see the end-sync record |
+
+## 13. State-reconciliation lane record (accepted candidate)
+
+| Item | Value |
+|---|---|
+| Lane | `S2-state-reconciliation` |
+| Branch | `agent/run-20260920-gate0-reproducibility-recovery-design-remediation/S2-state-reconciliation` |
+| Base SHA | `d38a1a3fdf2a031cc3055000c85d6f54c20e1d62` (final design revision) |
+| Head SHA | `28db68a082d10e3c0c11d33c813e0ccbca99441c` |
+| Memo | `docs/agent-runs/run-20260920-gate0-reproducibility-recovery-design-remediation/lanes/S2-state-reconciliation.md` (662 lines) |
+| Candidate state surface blob | `657b2e6cb469852c3f875a1656df1129efad8eee` |
+| Integrated as | commit `3ba6bf7cfd8cf217b3c72adce93f375da1efd20c` |
+| Parent verification | **ACCEPTED** — see §11. The lane's own independent measurements (final design blob/sha256/lines, frozen blobs, `main`, the invariants, the three MB-1 sub-defects, history preservation, digest-free surface) were re-run by the parent and agreed |
+| Lane-reported findings outside its write set | (a) the closeout does not exist at its base, so it declined to attribute any value to it — correct and now satisfied; (b) this ledger's §11/§13/registry named the rejected `S` lane — corrected in this commit; (c) a correction to the respawn briefing (the rejected candidate is reachable and is not an ancestor of the accepted base) — recorded in §11 |
+| Lifecycle | `HANDOFF_READY` → `INTEGRATED` → `CLOSED` / `COMPLETED_INACTIVE` (no harness close operation exists). Rejected sibling `S-state-reconciliation`: `HANDOFF_READY` → `REJECTED` → `CLOSED`, memo preserved, never reused |
