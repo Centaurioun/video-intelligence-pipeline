@@ -1,5 +1,9 @@
 # Remediation closeout and verification record — Gate-0 Stage-B C² v3 reproducibility-recovery design
 
+**Closeout-introducing commit SHA:** `73cb037fded2e16fb7294b5c440966fbd1ec23fd` — recorded forward in the
+run ledger §12, because a commit cannot record its own SHA (the defect class this remediation exists to
+fix). The end-sync record that names it was committed after it.
+
 **Run:** `run-20260920-gate0-reproducibility-recovery-design-remediation`
 **Subject:** final-certification feedback remediation of
 `docs/audits/2026-09-19-gate0-stage-b-c2-v3-reproducibility-recovery-design.md`

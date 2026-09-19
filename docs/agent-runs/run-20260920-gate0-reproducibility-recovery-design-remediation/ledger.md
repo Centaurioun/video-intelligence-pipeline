@@ -307,10 +307,12 @@ recorded in the follow-up end-sync commit rather than here.
 | Pre-existing tracked dirty state | none; pre-existing untracked `.agents/`, `.stage-b-build/`, `docs/gate0/runs/`, `macos/stage_b/.build/` preserved untouched |
 | Commits added on `controller/gate0/portfolio-v1` | `43c155e7` (remediation), `fa172e07` (RD-7 self-reference fix + re-anchor), `d38a1a3f` (consistency pass + re-anchor), `3ba6bf7c` (state-reconciliation integration) |
 | Remediation-integrity commit (introduces the final design) | `d38a1a3fdf2a031cc3055000c85d6f54c20e1d62` |
-| Closeout-bearing commit SHA | see the end-sync record appended after this commit |
+| Closeout-bearing commit SHA | `73cb037fded2e16fb7294b5c440966fbd1ec23fd` (introduces this run's `closeout.md`; recorded forward here because a commit cannot record its own SHA) |
 | Canonical `main` after all commits | `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`, equal to `origin/main`, **unchanged** |
-| Push | fast-forward, non-force (see §13) |
-| Final sync state | see the end-sync record |
+| Push | fast-forward, non-force: `9c3fea7..73cb037  controller/gate0/portfolio-v1` |
+| Post-push equality after `73cb037` | local `HEAD` == `origin/controller/gate0/portfolio-v1` == `73cb037fded2e16fb7294b5c440966fbd1ec23fd` — verified by `git fetch --prune origin` + `git rev-parse` |
+| Pushed-state verifier | `bash scripts/verify-workspace.sh --require-pushed` — exactly the three historical `FAIL` lines + `PASS high-confidence secret scan`; **no new failure** |
+| Final sync state | `SYNCED` (controller branch local == remote); canonical `main` local == remote, untouched |
 
 ## 13. State-reconciliation lane record (accepted candidate)
 
