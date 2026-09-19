@@ -183,4 +183,28 @@ separately authorized turn.
 correction before it is put to the owner (MB-6). `IMPLEMENTATION_AUTHORIZED = NO`;
 `LIVE_PROBE_AUTHORIZED = NO`.
 
-**End sync:** see the final-report section below and the closeout record.
+**End sync (`MAIN_AGENT_SYNC_PROTOCOL.md` §5/§9).** Recorded as observed facts at each step, not as
+claims about the current branch tip (a commit cannot record its own hash; asserting an unrecorded
+anchor is exactly defect MB-1):
+
+| Item | Observed value |
+|---|---|
+| Start local SHA / remote (controller) | `7be6105dd7d89627006805ae371f3178f49a95ec` / `7be6105d…` — MATCH; disposition `SYNCED (start)` |
+| Start local `main` / `origin/main` | `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` / `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` — MATCH |
+| Pre-existing dirty state | no tracked modifications; pre-existing untracked `.agents/`, `.stage-b-build/`, `docs/gate0/runs/`, `macos/stage_b/.build/` preserved untouched |
+| Certification-only commits added on `controller/gate0/portfolio-v1` | `32d5875` (run ledger opened), `6e478e1` (FC3/FC4 memos), `5a488bd` (FC1/FC2 memos), `e14cae6` (closeout + finalized ledger) |
+| Closeout-bearing commit SHA | `e14cae605db89a575109c2b105528fc2d637194d` |
+| Post-push equality after `e14cae6` | local `HEAD` == `origin/controller/gate0/portfolio-v1` == `e14cae6` — verified by `git fetch --prune origin` + `git rev-parse` |
+| Canonical `main` after all commits | `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`, equal to `origin/main`, **unchanged** — no commit of this turn touches `main` |
+| Pre-push verifier | `scripts/verify-workspace.sh` — exactly the three historical `FAIL` lines + `PASS high-confidence secret scan`; **no new failure** |
+| Pushed-state verifier | `scripts/verify-workspace.sh --require-pushed` — same three historical `FAIL` lines + secret-scan `PASS`; no new failure |
+| Secret audit | tracked-file high-confidence scan empty |
+| Push | fast-forward, non-force (`7be6105..e14cae6  controller/gate0/portfolio-v1`) |
+| Final sync state | `SYNCED` (controller branch local == remote); canonical `main` local == remote, untouched. Lane branches are local-only by policy and were deleted after evidence integration. |
+
+**Lane lifecycle and closure (`SUBAGENT_LANE_PROTOCOL.md` §8).** All four lanes reached
+`HANDOFF_READY` → `INTEGRATED` and are **`CLOSED` / `COMPLETED_INACTIVE`**: each returned a terminal
+handoff, each memo was verified and integrated (bytes identical to the lane commit), and no lane was
+reused. The four transient lane worktrees were removed and the four local lane branches deleted only
+**after** the memos were confirmed durable on `origin/controller/gate0/portfolio-v1`. No lane proposed
+a candidate change. No blocker was repaired.
