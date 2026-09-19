@@ -205,9 +205,9 @@ inside the design (a document cannot hash itself):
 | Item | Value |
 |---|---|
 | Design path | `docs/audits/2026-09-19-gate0-stage-b-c2-v3-reproducibility-recovery-design.md` |
-| Design git blob (**authoritative**) | `d77ac4e5e5b402f13fee46573f4a64cbb23de80b` |
-| Design sha256 (**authoritative**) | `39389c770d98192813b34bde5d497730555e2aead8f6853f9ed970876ecdb8d6` |
-| Design line count | 1580 |
+| Design git blob (**authoritative**) | `1454b4649872905ef49d12191ddfaf6e96d0481d` |
+| Design sha256 (**authoritative**) | `60a96dc0c72018ecb26023065229605cf663bd3681e88271883854685e7455e6` |
+| Design line count | 1593 |
 | Predecessor revision (`7be6105d`, final-certification subject) | blob `de0e1ebab696593421105972db8c959ec7c1d5`, sha256 `6878197dcbd42eed3dc8fddca912cb7276c98a971f88625b38184e4e95557ce0`, 932 lines |
 | Introducing commit SHA of this revision | recorded in this run's `closeout.md` — **not** here, because a commit cannot record its own SHA |
 
@@ -216,9 +216,13 @@ at blob `d77374e3508b425432fdc87f6e248264dd92de13` (sha256 `51f436d9715d8a157285
 The parent's post-edit self-review then found **RD-7 / §13 E-33** — the first draft of the new lifecycle
 text required A17 to record a digest of its own bytes, and required `S`'s SHA inside A12/A16 whose
 `S`-committed portions live *within* `S`; both are unsatisfiable self-references of exactly the MB-1
-defect class. The design was amended in the **same commit** that updates this table, so each commit's
-recorded anchor matches that commit's design bytes. **The authoritative anchor is the one above.**
-Historical anchors are preserved here rather than overwritten, so a certifier can follow the change.
+defect class. A second parent review then corrected stale internal cross-references (`§14 G-x` →
+`§14.1 G-x`, `§5.7.2` used where C7c/§5.7.3 is meant, `C7a` used where the anchor commit C7b is meant),
+clarified that Tier 0's "New substantive SHA: no" refers to **source** change, and recorded two further
+`NOT_OBSERVED` items in §11. Each amendment landed in the **same commit** that updated this table, so
+at every commit the recorded anchor matches that commit's design bytes. **Nothing in the design was
+amended after the commit that carries the authoritative anchor above.** Historical anchors are preserved
+here rather than overwritten, so a certifier can follow every change.
 
 **Non-circularity.** The blob and sha256 are content-derived and commit-independent, so this ledger can
 record them truthfully in the same commit that introduces the design. The one value that *cannot* be
