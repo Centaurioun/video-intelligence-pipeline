@@ -435,13 +435,33 @@ run ledger. Recorded exactly:
    the concrete `home-prefix/Repos/video-intelligence-pipeline-gate0` form → `<repo-root>`;
    any residual concrete home prefix → `<user-home>`. Only path literals changed; no finding, measurement,
    verdict or quotation was altered.
-4. **Second scan (post-substitution).** **0** hits in all four files and in the frozen spec.
-5. **Preservation, not history rewriting.** The lane-branch memo blobs and the pre-sanitization controller
+4. **Second scan (post-substitution).** **0** hits in the frozen spec and in all seven pre-edit/certification
+   run-evidence files.
+5. **One pre-existing occurrence in a file this turn modifies — disclosed, not repaired.** The turn's
+   state-reconciliation step also **modifies** `docs/gates/gate0/COORDINATOR_STATE.md`, which carries **one**
+   pre-existing whole-file occurrence of the local-user-path class in its `Worktree:` bullet at the top of
+   the file, introduced by the original portfolio-v1 init commit `86b31709` and **not** by this turn. The
+   reconciliation lane's insertions-only, history-preserving mandate forbids rewriting that pre-existing
+   line, and §12.6 itself directs that historical appearances be recorded as
+   **`HISTORICAL_AUDIT_PRIVACY_RESIDUAL`** rather than repaired by history rewriting. It is therefore
+   **disclosed here and left untouched**; the **inserted** region of that file contains **0** hits. A later,
+   separately authorized hygiene turn may substitute the placeholder. This turns the honest whole-file
+   count for this turn's modified-file set from zero to one **pre-existing historical** occurrence, and that
+   is stated rather than hidden.
+6. **Preservation, not history rewriting.** The lane-branch memo blobs and the pre-sanitization controller
    blobs remain in Git unchanged; nothing was amended, rebased, reset or force-pushed. This mirrors §12.6's
    own principle that history is disclosed rather than rewritten.
-6. **No personal signing value, certificate common name, email address, personal name, or team-identifier
+7. **No personal signing value, certificate common name, email address, personal name, or team-identifier
    string** appears in any file of this turn.
 
 ## 12. Post-verdict state reconciliation
 
-Recorded in the certification closeout; performed forward-only and never over the frozen spec.
+Recorded in the certification closeout; performed forward-only and never over the frozen spec. The
+independent lane `S-R6-state-reconciliation` produced one commit (lane branch
+`agent/run-20260920-gate0-recovery-evidence-dag-spec-revision6/S-R6-state-reconciliation`, commit
+`bb9befe9ce974202e7a7d04d7f37722c4a9c6a12`; cherry-picked onto the controller branch as `ac160bb6…`), with
+exactly two paths, **insertions only** (`numstat` 111/0 and 333/0), **266** pre-existing non-empty lines all
+retained and **0** deleted or rewritten, and no 64-hex digest anywhere on the surface. `S_R6_VERDICT =
+RECONCILED`; `SPEC_CERTIFIED = NO`; `SPEC_READY_FOR_OWNER_REVIEW = NO_PENDING_REMEDIATION`;
+`SPEC_READY_FOR_WRITING_PLANS = NO`. The parent independently verified the candidate
+(insertion-only, digest-free, blocker basis re-derived). The frozen specification was **not** touched.

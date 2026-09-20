@@ -219,7 +219,12 @@ as the revision-5 turn did.
   pre-existing, already ruled non-material in revision 5.
 * `CV6-3-OBS-E` — act/state wording in §16.1/§2.2.
 * `CV6-4-(1)` — an arguable tension between the new §1.1.D statement that per-command line offsets are not
-  asserted as current and §14.3's base-qualified `scripts/…:453` measurements.
+  asserted as current and §14.3's `scripts/…:453` measurements. **Parent adjudication: not a material
+  blocker.** §14.3's offsets are explicitly base-qualified as measurements taken at this revision's
+  spec-writing base `c25be902…` (historical, named base, and independently re-verified by `CV6-3`), whereas
+  §1.1.D governs figures asserted as *current*; a base-qualified historical measurement is not a current
+  claim. Recorded as a **candidate wording tightening for the next remediation turn**, alongside the
+  `CV6-3-F1` repair, so that §1.1.D and §14.3 are unambiguously consistent.
 * `NOT_OBSERVED` (CV6-1, CV6-3, CV6-4) — the preserved `.stage-b-build/StageBSandboxRunner.app` fixture is
   untracked and absent from the lane worktrees, so those lanes could not re-measure the −4/−6 `ALL_ZERO`
   values themselves. `CV6-2` and the parent did read it read-only from the main checkout and reproduced
@@ -230,18 +235,31 @@ as the revision-5 turn did.
 ## 6. State reconciliation
 
 On the FAIL verdict, the only permitted state action is to record the **actual remaining spec blocker
-status**. A separate, independent, exclusive-ownership lane
-(`S-R6-state-reconciliation`, branch
-`agent/run-20260920-gate0-recovery-evidence-dag-spec-revision6/S-R6-state-reconciliation`) appended one
-forward-only, history-preserving entry to `docs/gates/gate0/COORDINATOR_STATE.md` recording: the exact
-revision-6 certified-subject identity; `SPEC_CERTIFIED = NO`; the one remaining blocker; the three closed
-residuals; `SPEC_READY_FOR_OWNER_REVIEW = NO_PENDING_REMEDIATION`; `SPEC_READY_FOR_WRITING_PLANS = NO`;
-`IMPLEMENTATION_AUTHORIZED = NO`; and the unmoved invariants. The lane is **not** the author of the
-specification or of the design record; the parent independently verified the candidate and that
-verification is a **review, not an independent certification** — this surface therefore remains
-`NOT_CERTIFIED` as an attested state, and no plan may be written against the frozen revision.
+status**. A separate, independent, exclusive-ownership lane (`S-R6-state-reconciliation`, branch
+`agent/run-20260920-gate0-recovery-evidence-dag-spec-revision6/S-R6-state-reconciliation`, base
+`d1f4bc26cf922fdd3861d4d1c757aa96d768bb93`, commit `bb9befe9ce974202e7a7d04d7f37722c4a9c6a12`, cherry-picked
+onto the controller branch) appended one forward-only, history-preserving entry to
+`docs/gates/gate0/COORDINATOR_STATE.md` recording: the exact revision-6 freeze identity (all four values
+re-derived by the lane); `SPEC_CERTIFIED = NO` with the `CV6-3-F1` blocker basis independently re-derived;
+the three closed residuals and `R6-B2 = NOT_CLOSED`; `SPEC_READY_FOR_OWNER_REVIEW =
+NO_PENDING_REMEDIATION`; `SPEC_READY_FOR_WRITING_PLANS = NO`; `IMPLEMENTATION_AUTHORIZED = NO`; and the
+unmoved invariants. Write scope was exactly two paths, **insertions only** (`numstat` 111/0 and 333/0);
+**266** pre-existing non-empty lines were all retained with **0** deleted or rewritten; the surface carries
+no 64-hex digest. The parent independently verified the candidate — insertion-only and digest-free, with the
+blocker basis re-derived — and that verification is a **review, not an independent certification**: the
+surface therefore remains `NOT_CERTIFIED` as an attested state, and no plan may be written against the
+frozen revision.
 
-**The certified/frozen spec was never mutated during reconciliation.**
+Two lane disclosures are recorded honestly: (i) the lane's base predates the certification closeout, so its
+entry attributes no value to the closeout and cites the run ledger as the owning record at that base — the
+statement remains true and base-qualified; and (ii) that state surface carries **one** pre-existing
+whole-file local-user-path occurrence in its `Worktree:` bullet, introduced by the original portfolio-v1
+init commit and **not** by this turn — recorded as a `HISTORICAL_AUDIT_PRIVACY_RESIDUAL`, disclosed and left
+unrepaired because §12.6 directs historical appearances to be disclosed rather than rewritten. The inserted
+region is clean, and the run ledger §11 records the resulting whole-file count honestly.
+
+**The certified/frozen spec was never mutated during reconciliation** (`git diff 70ed8b67… HEAD -- <spec>`
+is empty).
 
 ---
 
