@@ -79,7 +79,7 @@ Restore the historical `persistent_local_index.cli` command family as the primar
 
 ```text
 persistent-local-index index \
-  --source <authorized-local-file> --index-root <local-root> \
+  --input <authorized-local-file> --index-root <local-root> \
   --model-root <absolute-root> --weights-sha256 <digest> \
   --model-identity google/siglip-base-patch16-224 \
   --model-revision <frozen-revision> --device cpu|mps
@@ -90,7 +90,7 @@ persistent-local-index query \
   --model-identity <id> --model-revision <revision> --device cpu|mps
 ```
 
-`--fake-embedder` remains test/development-only and must be visibly marked synthetic. A thin `vip-fvs run` real mode may later accept the same explicit model contract and call the library seam, but it must not duplicate model loading or infer configuration. CLI/API responses must expose source binding, invocation, generation/space IDs, asset digests, evidence class, and fail-closed reason where applicable.
+The historical CLI uses `--input` for the index source; preserve that name in the first implementation rather than introducing a second synonym unless a later explicit CLI redesign justifies it. `--fake-embedder` remains test/development-only and must be visibly marked synthetic. A thin `vip-fvs run` real mode may later accept the same explicit model contract and call the library seam, but it must not duplicate model loading or infer configuration. CLI/API responses must expose source binding, invocation, generation/space IDs, asset digests, evidence class, and fail-closed reason where applicable.
 
 ## 9. Pilot Quality / Performance Evidence
 
