@@ -205,4 +205,45 @@ branch); `MODEL_DOWNLOAD=NO`; `DEPENDENCY_INSTALL=NO`; `PROTECTED_MEDIA_TOUCHED=
 
 ## 6. End-of-turn synchronization
 
-*(Completed after the post-push fetch/compare.)*
+### 6.1 Pre-push state
+
+| Ref | Value |
+|---|---|
+| Local `HEAD` before push | `495f4684f38edb757c75cb89d866a5b0d917df41` ("docs(gate0): evidence-architecture reset review for the recovery evidence model") |
+| Its parent | `8e3ba69b66905c05038dc3c2710bc42315898dfb` (== `origin/controller/gate0/portfolio-v1` at the pre-push fetch) |
+| `origin/main` at the pre-push fetch | `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` (unchanged) |
+| Fast-forward safety | `git merge-base --is-ancestor origin/controller/gate0/portfolio-v1 HEAD` → **true**; non-force push, no history rewrite |
+
+Push: `git push origin controller/gate0/portfolio-v1` → `8e3ba69..495f468`, exit 0.
+Post-push fetch: local `HEAD` == `origin/controller/gate0/portfolio-v1` ==
+`495f4684f38edb757c75cb89d866a5b0d917df41`; `origin/main` still
+`e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`. **`CONTROLLER_SYNCED=YES`.**
+
+### 6.2 Pre-push checks run
+
+- `bash scripts/verify-workspace.sh` → **exactly the three pre-existing, causally unrelated failures**
+  (`local branch is not main`, `reference-pack source/map integrity check failed`, `prototype .env.local
+  is absent or not ignored`) plus `PASS high-confidence secret scan has no tracked-file matches`. This
+  matches the recorded baseline state of this surface and introduces no new failure.
+- Manual high-confidence secret-pattern scan over every file written this turn → **no matches**.
+- Personal-identifier scan over every file written this turn → **no unredacted personal identifier**;
+  the review document records the privacy finding by *property* (with a reproducible read-only check
+  command) rather than by *value*, so the review does not itself perform the disclosure it reports.
+- Frozen-surface diff check: `git diff --name-only 8e3ba69<...>` over the existing recovery design,
+  `COORDINATOR_STATE.md`, the C² spec, the revision-9 plan, `AGENTS.md`, and `src scripts tests schemas
+  macos` → **all empty**.
+- The four pre-existing untracked paths remain untracked and unstaged.
+
+### 6.3 Closeout commit and final controller SHA
+
+This §6 closeout text is carried by a **separate, single-file documentary commit** whose parent is
+`495f468`, solely because a commit cannot record its own SHA. Per the `MB-1` discipline this run exists
+to enforce, **no value is asserted here for that closeout commit**; the final controller head is
+whatever `git rev-parse controller/gate0/portfolio-v1` reports at read time, and this ledger explicitly
+declines to freeze a moving SHA. The substantive review document and all six lane memos are frozen at
+`495f468` and are byte-unchanged after it (`git diff --name-only 495f468 HEAD` returns only this file).
+
+**`END_SYNC_STATUS = SYNCED`** — `origin/controller/gate0/portfolio-v1` advanced non-force from
+`8e3ba69` to `495f468` with the review document and all six lane memos; `origin/main` is unchanged at
+`e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`; no artificial commit was created on `main`; no pre-existing
+untracked state was added or deleted.
