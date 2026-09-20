@@ -2,7 +2,7 @@
 
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/DeepSeek Harness/Codex sessions  
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
-**Last reconciled:** 2026-09-15  
+**Last reconciled:** 2026-09-21  
 **Canonical anchor before this reconciliation refresh:** `main@bcdffb5cdd70abe65b4e53034b0fed623e98d6b1`  
 **Latest reconciliation:** `docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md`  
 **Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
@@ -25,6 +25,87 @@
 **Four-Gate bootstrap branch:** `portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`  
 **DeepSeek executor amendment:** `docs/superpowers/specs/2026-09-13-deepseek-harness-four-gate-executor-amendment.md`  
 **Technical authority:** explicit current user authorization and verified governing repository evidence override this summary.
+
+---
+
+## 0. 2026-09-21 Superseding Current-State Overlay
+
+This section supersedes older operational/topology/frontier statements below where they conflict. Historical Gate records remain preserved for provenance.
+
+### Functional vertical slice
+
+Remote execution branch:
+
+`integration/functional-vertical-slice-v1@48d8889e2bc36f808128250bc67e794ff49b43f3`
+
+Last substantive FVS code commit before final review/docs:
+
+`221b5a96a4e81e2360281e9c6d5c5b003db85364`
+
+Independent reconciliation:
+
+`docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md`
+
+Reconciled disposition:
+
+`FVS_MILESTONE_FUNCTIONAL`
+
+Verified bounded evidence at final review:
+
+- FVS: 42 passed;
+- Gate-0: 179 passed;
+- persistent-index focused closure: 138 passed / 10 skipped;
+- Gate-3 synthetic FVS: 1 passed;
+- fresh-process CFR/VFR CLI acceptance: 2 passed;
+- final whole-branch review: no unresolved load-bearing blocker.
+
+The remotely durable development chain now connects:
+
+`Gate-0 inventory/source identity -> persistent semantic retrieval -> ranked candidate -> source-native measured PTS refinement -> explicit editorial decision -> versioned edit plan -> synthetic render -> verifier/QC -> digest-bound receipt`.
+
+This is local/synthetic development evidence only. It is not Gate promotion, real model validation, protected/archive-media validation, production render/export, or archive-scale readiness.
+
+### Active workspace / executor model
+
+The primary active project root is:
+
+`/Users/yusuf/Repos/video-intelligence-pipeline`
+
+Historical Gate worktrees are evidence/integration sources, not the default place to start new work. Do not retire them destructively until their dirty/unique state has been preserved and the relevant executable assets are integrated.
+
+Repository-wide execution policy is now:
+
+- `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+- `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+- `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+
+User-facing Goals are milestone-sized. Main agents act primarily as schedulers/integrators/verifiers; dependency-safe work is decomposed into many isolated child lanes with compact file-backed handoffs. Active execution branches are synchronized to origin at Goal start, coherent integration checkpoints, and Goal end. Routine formal certification is not the default.
+
+### Current global frontier
+
+The old Gate-by-Gate Stage-B-plan frontier is no longer the project's primary day-to-day execution path.
+
+The next recommended product design target is a **Local Semantic Pilot** that advances from synthetic integration toward useful local-media retrieval while preserving hard authorization boundaries:
+
+- reuse the proven FVS;
+- restore/wire the real local embedding path from the persistent-index lineage;
+- use an already-present local model only if one is verified locally;
+- no model download without explicit current authorization;
+- no provider/cloud call;
+- no protected/archive-media execution without explicit current authorization;
+- keep Gate-1 winner selection and Gate-2 scale mechanisms deferred until measured pilot evidence justifies them.
+
+### Still NOT_OBSERVED / not authorized
+
+- protected/archive-media execution;
+- real local semantic model inference in the integrated FVS;
+- provider/cloud inference or provider transport;
+- model download/change;
+- production render/export;
+- Gate promotion;
+- archive-scale reliability.
+
+
 
 ---
 
