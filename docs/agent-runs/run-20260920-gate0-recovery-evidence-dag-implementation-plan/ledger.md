@@ -214,20 +214,47 @@ paths, interfaces, Review Focus, placeholders, safety boundary) before accepting
    `<user-home>`, lane root → `<lane-root>`, repo root → `<repo-root>`, flattened session slug →
    `<repo-slug>`. Only path/pattern literals changed; no finding, measurement, verdict or quotation was
    altered.
-5. **Post-substitution scan: 0 hits** in the plan and in all four memo copies.
-6. **Preservation, not history rewriting.** Lane-branch memo blobs and pre-sanitization controller blobs
+5. **Post-substitution scan: 0 hits** in the plan and in all four memo copies. The three plan-review
+   memo copies and the reconciliation memo copy required the same treatment.
+6. **One pre-existing occurrence in a file this turn modifies — disclosed, not repaired.**
+   `docs/gates/gate0/COORDINATOR_STATE.md` carries **one** pre-existing whole-file occurrence of the class
+   in its `Worktree:` bullet at the top of the file, introduced by the original portfolio-v1 init commit and
+   **not** by this turn. The reconciliation lane's insertions-only, history-preserving mandate forbids
+   rewriting that line, and §12.6 itself directs that historical appearances be recorded as
+   **`HISTORICAL_AUDIT_PRIVACY_RESIDUAL`** rather than repaired by history rewriting. It is therefore
+   **disclosed here and left untouched**; the **inserted** region contains **0** hits and the surface carries
+   no 64-hex digest.
+7. **Preservation, not history rewriting.** Lane-branch memo blobs and pre-sanitization controller blobs
    remain in Git unchanged; nothing was amended, rebased, reset or force-pushed.
-7. **No personal signing value, certificate common name, email address, personal name, or team-identifier
+8. **No personal signing value, certificate common name, email address, personal name, or team-identifier
    string** appears in any file of this turn.
 
 ## 9. Child-lane closure record
 
-Seven lane worktrees are used this turn (four analysis lanes, three plan-review lanes), each in its own
-out-of-tree worktree under `<lane-root>/run-20260920-gate0-recovery-evidence-dag-implementation-plan/lanes/<lane_id>`.
+Eight lane worktrees were used this turn (four analysis lanes, three plan-review lanes, one
+state-reconciliation lane), each in its own out-of-tree worktree under
+`<lane-root>/run-20260920-gate0-recovery-evidence-dag-implementation-plan/lanes/<lane_id>`.
 Each lane is completed-inactive: its memo was verified at its lane-branch commit, copied to the controller
 branch, dispositioned and (where needed) sanitized per §8. Worktrees are removed once evidence is durable;
 lane branches are retained deliberately as the preserved originals of the memo bytes this run cites. No lane
 spawned a child, and no lane wrote the plan, the certified spec, the design ruling or canonical `main`.
+
+## 10. Post-verdict state reconciliation
+
+The plan verdict is `PLAN_NEEDS_WORK`, so the only permitted state action is to record the actual plan
+blocker status. The independent exclusive-ownership lane `S-PLAN-state-reconciliation` produced two commits
+on its lane branch (`8df6bcf9cba7d1f4f32833267ed8a54c4063a457` for the state file and memo, then
+`46d7a91cb1069f06488565e475ac7936142d148f` appending its own post-commit verification section),
+cherry-picked onto the controller branch. Its write scope was exactly two paths and the state surface change
+was **+198/−0** with the pre-existing prefix bytes hash-identical to the pre-edit blob (535 non-empty lines
+before, 535 retained, 0 deleted or rewritten), no 64-hex digest, and the inserted region free of the
+local-user-path class. It records: the certified spec identity and disposition; the plan freeze identity; the
+plan verdict `PLAN_NEEDS_WORK` with all three lanes BLOCKED; `PLAN_READY_FOR_OWNER_REVIEW = NO`;
+implementation/execution gates NO; and the unmoved invariants. The lane reported `EFFECTIVE_MODEL =
+NOT_OBSERVED`; the parent **verified the effective values from supported runtime metadata** for that lane's
+session (`deepseek-flash` / `reasoningEffort = high`, provider `deepseek-official`) and therefore accepted
+the candidate. The parent's verification is a **review, not an independent certification**, so the surface
+remains `NOT_CERTIFIED` as an attested state. Neither the plan nor the certified spec was touched.
 
 ## 10. Constraint compliance
 
