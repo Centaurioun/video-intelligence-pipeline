@@ -452,3 +452,42 @@ NEXT_REQUIRED_OWNER_DECISION=<one sentence>
 ```
 
 Do not paste full child reports or the full ledger into chat.
+
+---
+
+## 15. Owner authorization recorded after plan review
+
+**Owner approval received:** 2026-09-21
+
+The owner explicitly approved:
+
+- the frozen five-unit implementation plan at
+  `58e7ff113676f3b7852d2c0037d5c76bf75cb2e5`;
+- milestone-sized execution of the entire Functional Vertical Slice;
+- rolling-frontier parallel subagent execution inside that milestone;
+- Codex GPT-5.6 Luna / Medium for the main orchestrator and every child;
+- continuous execution without returning after ordinary internal tasks,
+  reviews, fixes, or child completions.
+
+This approval authorizes product implementation **within the bounds of this
+packet** on `integration/functional-vertical-slice-v1`.
+
+It does NOT authorize:
+- canonical-main merge/write;
+- protected/archive media;
+- provider/cloud activity;
+- model download;
+- destructive Git;
+- production export;
+- Gate promotion.
+
+The execution method selected by the owner is the hybrid described by this
+packet:
+
+> rolling-frontier parallel agents for dependency-safe independent lanes,
+> plus Superpowers subagent-driven-development/TDD/review loops inside
+> dependency-bound implementation and remediation work.
+
+The executor must not ask the owner to reconfirm this already-approved plan
+or execution method.
+
