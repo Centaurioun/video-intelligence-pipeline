@@ -282,14 +282,49 @@ the owning record for the wave.
 8. **No personal signing value, certificate common name, email address, personal name, or team-identifier
    string** appears in any file of this turn.
 
-## 10. Parent independent certification
+## 10. Certification wave result and parent independent certification
 
-Performed by the parent on the frozen bytes of `9c9d1f7e…` **before** accepting any lane verdict, with no
-majority vote. To be completed with the wave result; see the closeout.
+All four lanes spawned from exactly `9c9d1f7e…`, each in its own worktree, `REVIEW_ONLY`, declared
+`deepseek-flash` / `high`, one memo, no nested delegation. Parent-verified write scope: exactly one path per
+lane, spec blob `c2011ad8…` at every lane head.
+
+| Lane | Verdict | Memo commit | Memo blob (lane branch) |
+|---|---|---|---|
+| `CV7-1-graph-predicate-gate` | `CV7_1_CERTIFIED` | `0155c6fa4943607b3d6eb423ac4e98733399ce09` | `56ae900df34737c263ce128944928cb3f8b5a31f` |
+| `CV7-2-retention-privacy-b1` | `CV7_2_CERTIFIED` | `be896b498a57b9f3097f0b25bbb2efcb0ee562f8` | `e7123985419225b9baa183bcde63856dbff59b1f` |
+| `CV7-3-record-identity-prose` | `CV7_3_CERTIFIED` | `b51bc02439a65a6877f5e770a8435590992d694a` | `17ffdf57027d4320f9421afc48074ee2686e8fe8` |
+| `CV7-4-complete-adversarial` | `CV7_4_CERTIFIED` | `1776aead0901e8b85b0570b997d4cd3b6e92d987` | `15ba35b7f15c45c52b5bb1d19f36b629df71e25c` |
+
+Memos preserved under `docs/agent-runs/<run>/lanes/`. Three controller-branch copies required the
+local-user-path substitutions or pattern-literal de-inlining recorded in §9; the lane-branch originals and
+pre-sanitization copies remain preserved in Git. No finding, measurement, verdict or quotation was altered.
+
+**Parent independent certification on the frozen bytes of `9c9d1f7e…` (before accepting any verdict, no
+majority vote): `PARENT_INDEPENDENT_CHECK = PASS`.** Re-derived by the parent: freeze identity (commit/blob/
+sha256/1494 lines); predecessor identity (revision 6 = `70ed8b67…` / `93f334a0…`, disposition
+`…FINAL_NOT_CERTIFIED`, closeout cited); §1.1 A–C updated with D/E/F byte-identical; the §3.3 universal
+absent with the preamble and the 12-row echo table byte-identical and both counterexample cells unchanged and
+unexcepted; every changed hunk classified as identity / blocker deletion / directly necessary adjustment with
+**zero** unrelated normative changes; the only new strong assertion (§17's section-number-status rule)
+adjudicated TRUE and non-citation-form, and the revision-identity descriptor independently checked against
+the "Revision 7 changed only X, Y, Z" prohibition; graph 12/9/5/28(0 violations)/3/ranks 0–9;
+predicate↔code 29↔29 with zero orphans; Tier-1 gate 21 rows with row 21 predicate-free and full P23 coverage;
+`P12`/`P20`/`V-18`/`B1`/`S8`/`A′` byte-identical and satisfiable; all four authority blobs byte-unchanged at
+the freeze.
+
+**Pass condition met:** `CV7_1 = CV7_2 = CV7_3 = CV7_4 = CERTIFIED` and `PARENT_INDEPENDENT_CHECK = PASS`
+against the same immutable freeze. `PRIMARY_DISPOSITION = GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_CERTIFIED`.
 
 ## 11. Post-verdict state reconciliation
 
-Performed only after the verdict, forward-only, never over the frozen spec; recorded in the closeout.
+Performed only after the PASS verdict, forward-only, and never over the frozen spec. Recorded in the
+certification closeout §8: the independent exclusive-ownership lane
+`S-R7-state-reconciliation` appended one history-preserving entry to `docs/gates/gate0/COORDINATOR_STATE.md`
+recording the exact certified revision-7 subject, `SPEC_CERTIFIED = YES`, `READY_FOR_OWNER_REVIEW`,
+implementation `NOT_AUTHORIZED`, `SPEC_READY_FOR_WRITING_PLANS = NO_PENDING_OWNER_REVIEW`, and the unmoved
+invariants (Stage B `NEEDS_WORK`, `C12 = NOT_OBSERVED`, live v3 probe `NOT_EXECUTED`, no runtime
+`CERTIFIED_CANDIDATE_SHA`, `NOT_PROMOTED`). Insertions only; no 64-hex digest added; the surface's one
+pre-existing historical local-user-path occurrence is disclosed and left unrepaired per §9.6/§9.7.
 
 ## 12. Child-lane closure record
 
