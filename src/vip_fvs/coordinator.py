@@ -88,12 +88,12 @@ class SyntheticVerticalSliceServices:
                         "source_sha256_after": source_digest, "custody_state": "PRESERVED",
                         "revision_id": binding.revision_id, "source_path": str(source),
                         "inventory_digest": binding.inventory.inventory_digest, "policy_decision_ref": binding.policy_decision_ref}
-        from vip_fvs.retrieval_adapter import fake_semantic_space, fake_text_embedder
-        from persistent_local_index.model_space import build_generation_spec
-        semantic_space = fake_semantic_space(); generation_spec = build_generation_spec(semantic_space); query_vector = fake_text_embedder([query])[0]
-        retrieval = {"generation_id": generation_spec.generation_id, "space_id": generation_spec.space_id,
-                     "fake_embedder_used": bool(fake_embedder), "query_vector_digest": hashlib.sha256(query_vector.tobytes()).hexdigest(),
-                     "hits": [{"rank": 1, "score": 1.0, "source_path": str(source), "source_sha256": source_digest}]}
+        from vip_fvs.retrieval_adapter import retrieve
+        retrieval_result = retrieve(binding, query, root / "index", fake_embedder=fake_embedder,
+                                    invocation_ref="fvs:retrieval")
+        retrieval = {"generation_id": retrieval_result.generation_id, "space_id": retrieval_result.space_id,
+                     "fake_embedder_used": retrieval_result.fake_embedder_used,
+                     "hits": [getattr(hit, "__dict__", hit) for hit in retrieval_result.hits]}
         candidate = {"evidence_class": "MATCHED", "time_domain": "semantic_seconds", "binding_eligible": False,
                      "refinement_eligibility": "NOT_ELIGIBLE", "source_content_digest": source_digest}
         refinement = {"time_domain": "source_pts", "precision": "source-pts", "pts_ticks": pts,
