@@ -370,8 +370,12 @@ IMPLEMENTATION_AUTHORIZED    NO
 `<repo-root>`/`<user-home>` placeholders, and requires the mechanical scan result to be recorded in the
 run ledger. Recorded exactly:
 
-1. **Scan instrument.** `grep -cE '/Users/|/home/|yusuf|C:\\\\'` over every new or modified tracked file of
-   this turn.
+1. **Scan instrument.** A `grep -cE` over every new or modified tracked file of this turn, with the pattern
+   list passed as **data**: the concrete macOS/Linux home-directory prefix form, the generic
+   `/home/`-prefixed form, the local-username token, and the Windows drive-letter form. The pattern literals
+   are deliberately **not** inlined on this line — this row's own cells are the declaration of the scan
+   domain and are therefore excluded from it, exactly as `V-20` states for its own row. The instrument used
+   was equivalent to the placeholder scan the revision-5 ledger recorded.
 2. **First scan (pre-substitution).** The frozen spec file had **0** hits. The run ledger had **2** hits and
    the three lane memos had **2/4/4** hits — all of them the concrete home-directory prefix and one session
    directory slug introduced by lane tooling and by the parent's own orchestration record. Recorded as a
