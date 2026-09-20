@@ -222,3 +222,11 @@
     the project is moving toward one active root. First verify dirty state,
     unique commits, remote durability, and the integration/reuse path for each
     Gate branch.
+
+48. Under `THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`, completed subagents
+    return compact pointer handoffs rather than full analyses. Detailed scratch
+    reasoning/logs stay file-backed and local by default; code/tests live in the
+    child branch/commit; only accepted milestone evidence is promoted into remote
+    durable history. When a child is terminal, remove it from the active schedule;
+    close it immediately when the runtime exposes `close_agent`, otherwise mark
+    it `TERMINAL_INACTIVE` and never reuse it.
