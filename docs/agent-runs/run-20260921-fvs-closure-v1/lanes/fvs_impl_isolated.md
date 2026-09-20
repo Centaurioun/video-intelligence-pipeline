@@ -61,4 +61,3 @@ as `source_native_content_digest`; no nominal-FPS shortcut is introduced.
 regression assertions are committed; parent integration must rerun the focused
 FVS tests in an environment with the repository’s declared numerical/image
 dependencies and inspect the resulting persisted artifacts.
-

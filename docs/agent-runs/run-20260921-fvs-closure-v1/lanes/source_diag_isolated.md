@@ -121,4 +121,3 @@ the inventoried source itself or be removed from the authority path.
   or use the repository's intended dependency environment in the main lane.
 - No real media, provider, cloud, model, archive, or later-Gate execution was
   used.
-

@@ -1,13 +1,13 @@
 # Gate-3 receipt inventory fix
 
-run_id=run-20260921-fvs-closure-v1  
-lane_id=inventory_fix_isolated  
-model_reasoning=VERIFIED EFFECTIVE Codex gpt-5.6-luna / medium  
-repository_root=/Users/yusuf/Repos/video-intelligence-pipeline  
-worktree_path=/Users/yusuf/Repos/fvs-closure-inventory-fix  
-branch=agent/run-20260921-fvs-closure-v1/inventory-fix  
-base_sha=9b1daee7d15e59264c4ce4f527e1244e521896c3  
-write_mode=CANDIDATE_WRITE  
+run_id=run-20260921-fvs-closure-v1
+lane_id=inventory_fix_isolated
+model_reasoning=VERIFIED EFFECTIVE Codex gpt-5.6-luna / medium
+repository_root=/Users/yusuf/Repos/video-intelligence-pipeline
+worktree_path=/Users/yusuf/Repos/fvs-closure-inventory-fix
+branch=agent/run-20260921-fvs-closure-v1/inventory-fix
+base_sha=9b1daee7d15e59264c4ce4f527e1244e521896c3
+write_mode=CANDIDATE_WRITE
 allowed_write_paths=src/vip_fvs/coordinator.py,tests/gate3/test_fvs_synthetic.py,tests/vip_fvs/integration/test_vertical_slice.py,docs/agent-runs/run-20260921-fvs-closure-v1/lanes/inventory_fix_isolated.md
 
 ## Change
