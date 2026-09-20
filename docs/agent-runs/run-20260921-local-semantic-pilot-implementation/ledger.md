@@ -21,4 +21,29 @@ runtime_state=READY
 
 | lane | status | disposition | head | memo |
 |---|---|---|---|---|
-
+| A-siglip | COMPLETE | INTEGRATED | d7450e4 | lanes/A-siglip.md |
+| B-embedding | COMPLETE | INTEGRATED | 3c668db | lanes/B-embedding.md |
+| C-embedding-tests | COMPLETE | INTEGRATED | 60870f4 | lanes/C-embedding-tests.md |
+| D-local-model | COMPLETE | INTEGRATED | 011da33 | lanes/D-local-model.md |
+| D-api-fix | COMPLETE | INTEGRATED | 1014f41 | lanes/D-api-fix.md |
+| E-local-model-tests | COMPLETE | INTEGRATED | 03e06e5 | lanes/E-local-model-tests.md |
+| F-persistent-cli | COMPLETE | INTEGRATED | d615b15 | lanes/F-persistent-cli.md |
+| G-cli-tests | COMPLETE | INTEGRATED | ec3d7b6 | lanes/G-cli-tests.md |
+| G-test-fix | COMPLETE | INTEGRATED | 2ac5828 | lanes/G-test-fix.md |
+| H-local-semantic | COMPLETE | INTEGRATED | 6310965 | lanes/H-local-semantic.md |
+| H-boundary-fix | COMPLETE | INTEGRATED | 35171d3 | lanes/H-boundary-fix.md |
+| I-fvs-helpers | COMPLETE | INTEGRATED | 52e006a | lanes/I-fvs-helpers.md |
+| J-local-semantic-tests | COMPLETE | INTEGRATED | 13896d8 | lanes/J-local-semantic-tests.md |
+| K-authorization | COMPLETE | INTEGRATED | fea1388 | lanes/K-authorization.md |
+| L-authorization-tests | COMPLETE | INTEGRATED | 583ad90 | lanes/L-authorization-tests.md |
+| L-auth-tests-fix | COMPLETE | INTEGRATED | fc9433f | lanes/L-auth-tests-fix.md |
+| M-pilot-report | COMPLETE | INTEGRATED | 2925c9e | lanes/M-pilot-report.md |
+| M-report-fix | COMPLETE | INTEGRATED | eb12b43 | lanes/M-report-fix.md |
+| N-pilot-report-tests | COMPLETE | INTEGRATED | 8319c4b | lanes/N-pilot-report-tests.md |
+| O-identity-adversarial | COMPLETE | INTEGRATED | f4141b2 | lanes/O-identity-adversarial.md |
+| O-fix | COMPLETE | INTEGRATED | c046668 | lanes/O-fix.md |
+| P-synthetic-e2e | COMPLETE | INTEGRATED | e1a23dd | lanes/P-synthetic-e2e.md |
+| Q-regression-map | COMPLETE | INTEGRATED | 467582f | lanes/Q-regression-map.md |
+| R-offline-analysis | COMPLETE | INTEGRATED | 76100c9 | lanes/R-offline-analysis.md |
+| S-fvs-integration | COMPLETE | INTEGRATED | 55415de | lanes/S-fvs-integration.md |
+| T-compliance-watch | COMPLETE | INTEGRATED | fa4d1c8 | lanes/T-compliance-watch.md |
