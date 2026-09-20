@@ -4,7 +4,7 @@
 **Update frequency:** only after material orchestration/design changes  
 **Last refreshed:** 2026-09-21  
 **Execution authority:** none created by this document; current explicit user authorization controls  
-**Latest reconciliation:** `docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md`  
+**Latest reconciliation:** `docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md`  
 **Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`
 
 ---
