@@ -191,7 +191,15 @@ spec-defect subset is `MB-A`…`MB-H`, derived count **8** (seven distinct plus 
 literal `MB-<n>` identifier of that closeout.
 
 **Derived counts at the frozen revision-3 closeout (table-derived reading):** 10 `CLOSED` / 3
-`NOT fully closed` — see §4.2. **Status after this turn's remediation** is recorded in §9.
+`NOT fully closed` — see §4.2. **Status after this turn's remediation** is recorded in §13.4.
+
+**Ledger referent, stated explicitly (FW2's non-blocking residual).** The per-member `MB-1`…`MB-13` and
+`P-MB-1`…`P-MB-18` disposition rows are owned by the **prior** run's ledger,
+`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-remediation/ledger.md` §§7–8, which
+dispositions all 13 + 18 members. This turn's ledger does **not** duplicate those rows; it re-scores the
+`MB-1`…`MB-13` outcome (§13.4) and owns the `MB-A`…`MB-H` + `META-1`/`META-2` dispositions (§5, §9). Any
+sentence in the spec that says "the remediation run ledger disposes every member" refers to the prior
+run's ledger for those two domains, and to this ledger for this turn's canonical residual set.
 
 ---
 
@@ -313,11 +321,18 @@ Every check re-derives its value from the frozen bytes; none is transcribed. **R
 
 ### 11.1 Identity
 
+The battery was re-run against **every** candidate of this turn. Its final run, against the certified
+frozen candidate, reports:
+
 | Item | Observed |
 |---|---|
-| `SPEC_BLOB` | `155c981e849fd09525917e09b3e0c0592408923b` |
-| `SPEC_SHA256` | `9e3ec6feebaf4b2ec0c0c3487b725a916bddaaad2ca2407d6b9ec35e73668c52` |
-| `SPEC_LINES` | `1306` |
+| `SPEC_BLOB` | `ee8ebebb7ab4ef2dd6fae739a846b5623efb0eff` |
+| `SPEC_SHA256` | `d294891b7edd97cd03b24610aaad6af372a5f483cfffaffd2abc8753d1a68c46` |
+| `SPEC_LINES` | `1325` |
+
+The superseded first-freeze candidate (`155c981e849fd09525917e09b3e0c0592408923b`, 1306 lines) and the
+second-freeze candidate (`5eef39e8526d7b3b08cae969d5a843ae1a1fc785`, 1320 lines) are recorded in §12.2 and
+§12.4 respectively; their battery results are superseded by the run above.
 
 ### 11.2 Graph
 

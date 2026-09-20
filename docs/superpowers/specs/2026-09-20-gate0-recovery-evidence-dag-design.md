@@ -61,7 +61,7 @@ read from repository bytes or the preserved local Stage-B fixture, read-only.
 | 13 | `V-24`'s completeness domain was doubly and incompatibly defined, so the instrument was not deterministically runnable | **`MB-11` closed.** The instrument is replaced by two explicitly enumerated, deterministic closure domains with a declared normalization key (§16.2) |
 | 14 | Local-user-path values recurred in this line's own tracked artifacts while disclosure named only historical occurrences | **`MB-13` closed by truthful scope.** The privacy guarantee's scope is stated exactly; historical appearances are recorded as `HISTORICAL_AUDIT_PRIVACY_RESIDUAL`; no history is rewritten; no new occurrence is admitted (§12) |
 | 15 | Second-order cleanup: `S13` had no named consumer, the historical-coverage section miscounted its own tables, and a verification row matched itself | **Closed** (`TABLE-NODES` consumer column, §10.4, `TABLE-VERIFICATION-CHECKS`, §16) |
-| **16** | **Revision 4 only.** Derived counts, cross-references and coverage claims were duplicated manually in prose, so a correction could close a table while a stale echo of it survived | **Normalization.** Every derived fact now has exactly one authoritative home; load-bearing tables carry stable semantic identifiers (`TABLE-NODES`…`TABLE-VERIFICATION-CHECKS`, §17) and normative cross-references cite the identifier rather than a mutable section number; a value derivable from a table is not restated in prose without a named re-deriving check (§3.3); the `MB-A`…`MB-H` residuals of the revision-3 certification are closed (§5.2, §8.4, §12.3, §12.4, §13.1, §14.2, §15) |
+| **16** | **Revision 4 only.** Derived counts, cross-references and coverage claims were duplicated manually in prose, so a correction could close a table while a stale echo of it survived | **Normalization.** Every derived fact now has exactly one authoritative home; load-bearing tables carry stable semantic identifiers (`TABLE-NODES`…`TABLE-VERIFICATION-CHECKS`, §17), and the §3.3 echo table, the corrected references and the new cross-references cite the identifier rather than a mutable section number; a value derivable from a table is not restated in prose without a named re-deriving check (§3.3); the `MB-A`…`MB-H` residuals of the revision-3 certification are closed (§3.1, §3.3, §5.2, §8.4, §12.3, §12.4, §13.1, §14.2, §15, §17) |
 
 ### 1.2 Scope
 
@@ -181,10 +181,15 @@ consumers are the tracked run ledger and later audits, resolved by path. Rank is
 | `S13` | `EVIDENCE_PACKAGE` — commit `E` | pure-addition descendant of `S7`; the retention and audit surface | `N7` | producer | content-addressed commit SHA, recorded forward only in the tracked run ledger | 9 | the tracked run ledger and later audits (by path) |
 
 **Digest homes are single-valued.** `S1`…`S4` are pinned by the `S7` commit; the verifier computes their
-digests at `N5` and records them in `S11`, and **that is their only digest home**. `TABLE-EDGES` carries
-no `S10 ⟸ S2`/`S3`/`S4` edge, and the `N6c` permitted-record set does not admit them, so `S10` is **not** a
-digest home for any of `S1`…`S4`. The separate `S9 ⟸ S2` `RECORDS_IDENTITY` edge, the `S12 ⟸ S2` `RECORDS_DIGEST` edge and the `S8 ⟸ S2` `RECORDS_IDENTITY` edge are **sealed-payload, reproducibility and identity bindings**, not additional digest homes: none of them is a recorded digest of `S2` in its own right, and none of them has to resolve to a retained home of its own. `S8`, `S9` and
-`S11`/`S12` are recorded in `S10`.
+digests at `N5` and records them in `S11`, and **that is the one recording home of each `S1`…`S4` digest**.
+`TABLE-EDGES` carries no `S10 ⟸ S2`/`S3`/`S4` edge, and the `N6c` permitted-record set does not admit them,
+so `S10` is **not** a digest home for any of `S1`…`S4`. Three further declared relations **name** `S2`'s
+digest without being a second recording home: the `S12 ⟸ S2` `RECORDS_DIGEST` edge, whose value is the one
+already recorded in `S11` (`TABLE-EDGES` rows 12 and 19 pair `S2` with `S11` and with `S12`), and the
+`S9 ⟸ S2` and `S8 ⟸ S2` `RECORDS_IDENTITY` edges, which bind the sealed payload by parsed equality
+(`P8`) rather than by a digest of `S2`. None of the three records a *new* `S2` digest, and none has to
+resolve to a retained home of its own beyond the `S11` record. `S8`, `S9` and `S11`/`S12` are recorded in
+`S10`.
 
 **No path inside `S7`'s tree records `S7`'s own SHA**, and no path inside `B`'s tree records `B`'s own SHA
 or `B`'s tree SHA: such an artifact would have to contain the hash of the commit or tree containing it,
@@ -1129,7 +1134,7 @@ must land **before** any Generation-B freeze.
 
 ### 14.3 Measured statement of today's gap
 
-`MEASURED` at the **spec-writing base** `d6a3b10…` and re-verified at the **frozen candidate**, read-only: the v3 certification walk is a hard stub
+`MEASURED` at the **revision-3 spec-writing base** `d6a3b10…`, re-verified unchanged at the **revision-4 spec-writing base** `7a1f75d9…` and again at the **frozen candidate**, read-only: the v3 certification walk is a hard stub
 (`scripts/verify-stage-b-sandbox.py:453` returns `V3_CERTIFICATION_WALK_NOT_YET_WIRED`); the verifier CLI
 has no app/bundle/digest argument (its `add_argument` surface is `receipt`, `--repeat-receipt`,
 `--allow-real`, `--os-evidence-capture`, `--target-safety-artifact`, `--now`, `--certification-surface`);
@@ -1140,7 +1145,7 @@ the controller requires a caller-supplied bundle path (`scripts/stage-b-signed-c
 exists (the validator's C07 check takes a caller-supplied inventory and defaults to
 `NOT_OBSERVED`/`SIGNED_BUNDLE_NOT_PRESENT`); and the bundle's resource files are not sealed by the
 signature (`CodeResources` has empty `files`/`files2`). **There is no admissible verifier-derived `C07`
-precedent in the repository.** The design-ruling authority path of §7.2 **did not exist** at the spec-writing base `d6a3b10…` and now **exists at the frozen candidate**, introduced by this revision's turn; its blob and introducing commit are recorded forward only, in this run's ledger.
+precedent in the repository.** The design-ruling authority path of §7.2 **did not exist** at either spec-writing base and now **exists at the frozen candidate**, introduced by revision 3's turn; its blob and introducing commit are recorded forward only, in this run's ledger.
 
 ### 14.4 Target safety — the orphan code removed and deferred
 
@@ -1277,9 +1282,9 @@ is recorded as a justified exception in this run's ledger; the exact line count 
 frozen artefact**, recorded there and in the turn's closeout, and is deliberately **not** asserted here,
 because a later edit could falsify a literal. The reason for the overage is structural rather than
 narrative: the load-bearing content is the set of machine-readable tables enumerated in the directory
-below — eight stable table identities, a count that §3.3 echoes and `V-15` re-derives from this directory,
-and that is deliberately **not** restated here — and those tables are precisely the closure surface that
-the `P-MB` and `MB` groups require.
+below; that directory is the authority for the count, §3.3 echoes it and `V-15` re-derives it from the
+directory itself, and the count is deliberately **not** restated here. Those tables are precisely the
+closure surface that the `P-MB` and `MB` groups require.
 
 **Table directory — the authority for §3.3's load-bearing-table echo.** Each row names one stable table
 identity. `V-15` counts the rows of this directory and compares the result with §3.3's declared echo; the
