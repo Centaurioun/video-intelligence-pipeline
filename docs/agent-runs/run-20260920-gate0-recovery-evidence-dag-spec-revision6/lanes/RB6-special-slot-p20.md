@@ -3,7 +3,7 @@
 **Run:** `run-20260920-gate0-recovery-evidence-dag-spec-revision6`
 **Lane:** `RB6-special-slot-p20`
 **Branch:** `agent/run-20260920-gate0-recovery-evidence-dag-spec-revision6/RB6-special-slot-p20`
-**Worktree:** `/Users/yusuf/Repos/video-intelligence-pipeline-lanes/run-20260920-gate0-recovery-evidence-dag-spec-revision6/lanes/RB6-special-slot-p20`
+**Worktree:** `<lane-root>/run-20260920-gate0-recovery-evidence-dag-spec-revision6/lanes/RB6-special-slot-p20`
 **Base SHA (frozen):** `c25be902fbe5e541b90b56636679bc429693c03f`
 **Model/reasoning contract:** `deepseek-flash` / `high` — **EFFECTIVE_MODEL observable and VERIFIED**, see §9.
 **Write mode:** `REVIEW_ONLY` — exactly one file created (this memo). No push. No nested delegation. No subagent spawned.
@@ -16,16 +16,16 @@
 The spawn contract states the preserved fixture is `.stage-b-build/StageBSandboxRunner.app` **in YOUR
 worktree**. **That is not true.** A read-only filesystem search found **no** `.stage-b-build` under the
 lane worktree, under any sibling lane worktree (`RA6-revision-identity`, `RC6-anti-selector-instrument`),
-or anywhere under `/Users/yusuf/Repos/video-intelligence-pipeline-lanes/`. The only copy is:
+or anywhere under `<lane-root>/`. The only copy is:
 
 ```
-/Users/yusuf/Repos/video-intelligence-pipeline-gate0/.stage-b-build/StageBSandboxRunner.app
+<repo-root>/.stage-b-build/StageBSandboxRunner.app
 ```
 
 Commands run (read-only, no writes):
 
 ```
-$ find /Users/yusuf/Repos/video-intelligence-pipeline-lanes -name "*.app" -o -name "StageBSandboxRunner*"
+$ find <lane-root> -name "*.app" -o -name "StageBSandboxRunner*"
   (only macos/stage_b/{Sources,Tests}/StageBSandboxRunner* source dirs — no build product)
 $ ls -la .stage-b-build/            # in lane worktree
   ls: .stage-b-build/: No such file or directory

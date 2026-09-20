@@ -6,7 +6,7 @@ document, runtime code, script, test, plan or schema was modified.** No push. No
 **Model/reasoning contract:** `deepseek-flash` / `high` (no self-escalation).
 **Base SHA (frozen, common to all lanes):** `c25be902fbe5e541b90b56636679bc429693c03f`
 **Branch:** `agent/run-20260920-gate0-recovery-evidence-dag-spec-revision6/RC6-anti-selector-instrument`
-**Worktree:** `/Users/yusuf/Repos/video-intelligence-pipeline-lanes/run-20260920-gate0-recovery-evidence-dag-spec-revision6/lanes/RC6-anti-selector-instrument`
+**Worktree:** `<lane-root>/run-20260920-gate0-recovery-evidence-dag-spec-revision6/lanes/RC6-anti-selector-instrument`
 **Subject:** `docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md` (1395 lines),
 blob `c35416c9d6b67418a18cfd504d3307f998dabd74`.
 **Prohibited operations:** none performed (no build, signing, probe, network, dependency install, model
@@ -38,7 +38,7 @@ $ git status --porcelain
 All three identities agree: base SHA `c25be902…`, spec blob `c35416c9…`, 1395 lines, line count and every
 line number below are read from **base blob bytes identical to the worktree file**. The git toplevel of
 this worktree is the lane directory, not the main checkout
-(`/Users/yusuf/Repos/video-intelligence-pipeline-gate0`), which was not touched.
+(`<repo-root>`), which was not touched.
 
 **Revision-label observation (non-blocking, for the parent).** The frozen blob **self-titles as
 `REVISION 4`** (line 1: "Design Specification — **REVISION 4**"; line 6: "Revision identity: **REVISION 4**"),

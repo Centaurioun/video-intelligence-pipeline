@@ -11,7 +11,7 @@ RUN_ID                     run-20260920-gate0-recovery-evidence-dag-spec-revisio
 LANE_ID                    RA6-revision-identity
 BASE_SHA                   c25be902fbe5e541b90b56636679bc429693c03f   (branch controller/gate0/portfolio-v1)
 LANE_BRANCH                agent/run-20260920-gate0-recovery-evidence-dag-spec-revision6/RA6-revision-identity
-WORKTREE                   /Users/yusuf/Repos/video-intelligence-pipeline-lanes/run-20260920-gate0-recovery-evidence-dag-spec-revision6/lanes/RA6-revision-identity
+WORKTREE                   <lane-root>/run-20260920-gate0-recovery-evidence-dag-spec-revision6/lanes/RA6-revision-identity
 DECLARED_MODEL             deepseek-flash / reasoning high
 WRITE_MODE                 REVIEW_ONLY (this one memo; no other path touched)
 ```
@@ -191,16 +191,16 @@ $ grep -noE '.{0,150}navigational.{0,150}' "$SPEC"
 
 ```
 $ env | grep -iE 'DSH_|MODEL|REASON'
-DSH_HOME=/Users/yusuf/.dsh
+DSH_HOME=<user-home>/.dsh
 DSH_SESSION_ID=d7b719ae-798c-431a-bd1b-2d06fa84234c
 DSH_SHELL=1
 DSH_WEB_URL=http://127.0.0.1:3080
-$ head -30 /Users/yusuf/.dsh/settings.yaml
+$ head -30 <user-home>/.dsh/settings.yaml
 agent-default-model:
   provider: deepseek-official
   model: deepseek-flash
   reasoningEffort: high
-$ zstdcat /Users/yusuf/.dsh/sessions/--Users-yusuf-Repos-video-intelligence-pipeline-gate0--/d7b719ae-…/session.v3.jsonl.zstd | head -3
+$ zstdcat <user-home>/.dsh/sessions/<repo-slug>/d7b719ae-…/session.v3.jsonl.zstd | head -3
 {"type":"session","version":3,"id":"d7b719ae-…","parentSession":"session-7d35666e-50d5-4d4e-9943-9435168c703c",
  "origin":"subagent","delegationDepth":1,"agentPreset":"standard"}
 {"type":"subagent/descriptor","seq":0,"data":{"mode":"continuable","provider":"spawn",

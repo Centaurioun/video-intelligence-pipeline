@@ -39,7 +39,7 @@ and the current normative spec no longer attempts to duplicate that history.
 
 ```
 REPOSITORY        https://github.com/Centaurioun/video-intelligence-pipeline
-WORKTREE          /Users/yusuf/Repos/video-intelligence-pipeline-gate0
+WORKTREE          <repo-root>
 BRANCH            controller/gate0/portfolio-v1
 ```
 
@@ -153,7 +153,7 @@ attributions are **false**, and the anti-selector rule consequently had **no wor
 
 All three lanes spawned in one wave from the **same** base `c25be902…`, each in its own out-of-tree git
 worktree under
-`/Users/yusuf/Repos/video-intelligence-pipeline-lanes/run-20260920-gate0-recovery-evidence-dag-spec-revision6/lanes/`,
+`<lane-root>/run-20260920-gate0-recovery-evidence-dag-spec-revision6/lanes/`,
 `REVIEW_ONLY`, declared `deepseek-flash` / reasoning `high`, no nested delegation. Neither lane wrote the
 spec; each lane's `git diff --name-only <base> <lane>` is **exactly one path** (its own memo), and each
 lane's spec blob at its head is `c35416c9…` (parent-verified).
@@ -164,8 +164,12 @@ lane's spec blob at its head is `c35416c9…` (parent-verified).
 | `RB6-special-slot-p20` | `nSpecialSlots`; per-slot disposition; measured −4/−6; P12 carriage; §8/P12/P20/gate mirrors | `e7256494389d04bb5655630ccc5541b9d364d4d3` | `3797631cbd13aac4315b42ed7fb5d6d9715f493c` | `REPRODUCED` | **ACCEPTED** |
 | `RC6-anti-selector-instrument` | false `I-12`/`V-12`/`V-18` attribution; schema surfaces; count-neutral `V-18` extension | `b9c5e6cd69912f7984105050bf435b77fd4e834b` | `38a9b00db503a749666c1394379680352a246a4d` | `REPRODUCED` | **ACCEPTED** |
 
-Memos preserved byte-identically under `docs/agent-runs/<run>/lanes/` (blob ids re-verified equal to the
-lane-branch blobs).
+Memos preserved under `docs/agent-runs/<run>/lanes/`. At the moment of preservation each copied memo's blob
+id was re-verified **equal** to its lane-branch blob (`8095165c…` / `3797631c…` / `38a9b00d…`). They were
+then **sanitized once** for the local-user-path class required by §12.6's forward rule; the sanitization is
+recorded in full in §11 below, and both the lane-branch blobs and the pre-sanitization blobs remain
+preserved in Git. The sanitization substituted path literals only: no finding, measurement, verdict or
+quotation was altered.
 
 **Model policy.** Each lane declared `deepseek-flash` / `high` in its spawn contract. `RB6` and `RA6`
 reported effective `deepseek-flash` / `high` **observed** from runtime/session metadata; `RC6` reported
@@ -293,10 +297,99 @@ closeout, never inside the spec.
 
 ## 8. Certification wave — four fresh lanes from the same freeze commit
 
-To be completed after the wave; see §9.
+All four lanes spawned in one wave from **exactly** `70ed8b67437a562d4fbe57193b1e3929822c6db6`, each in
+its own out-of-tree git worktree, `REVIEW_ONLY`, declared `deepseek-flash` / reasoning `high`, one memo,
+no nested delegation. Verdicts, memo commits and dispositions are recorded in the certification closeout
+`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision6/certification-closeout.md`, which
+is the owning record for that wave.
 
----
+## 9. Parent independent certification
 
-## 9. Post-verdict state reconciliation
+Performed by the parent on the frozen bytes of `70ed8b67…` **before** accepting any lane verdict, with no
+majority vote. Every item below was re-derived by the parent from the frozen commit:
 
-To be completed after the verdict.
+```
+freeze identity          commit 70ed8b67… / blob 93f334a0… / sha256 d3b68327… / 1501 lines
+revision identity        H1 + revision-identity prose + §1.1 all REVISION 6; "REVISION 4"/"REVISION 5" 0 hits
+predecessor identity     4addd9c2… / c35416c9… == the revision-5 closeout's recorded freeze identity
+self-reference           no commit/tree/blob/digest of this revision inside the file; the only 40-hex values
+                         are predecessor / authority / base ids and the only 64-hex values are the B1
+                         constant and the CodeDirectory identity
+special-slot disposition all seven positions explicit; −1/−3/−5/−7 Mode A; −2 Mode B; −4/−6 UNBOUND
+                         all-zero outside P20; measured −4 = −6 = ALL_ZERO on the preserved fixture
+P12                      extended; new condition is slot-state-only; P12↔SEAL_PROJECTION_ELISION_INVALID
+                         mapping still 1:1
+P20                      two modes exactly; measurement-only set exactly two members; unbound state
+                         outside the domain; no Mode C; honest generation PASS path intact
+V-18                     exactly one V-row; class A preserved verbatim; class B genuinely tests the
+                         selector prohibition under schema semantics; no count touched
+artifact schemas         zero declared fields named by any canonical or class-A selector token; the only
+                         occurrences of those tokens are the declarations inside V-18, §9.5's explanatory
+                         prose, and §12.4's structural vocabulary proof
+graph                    12 nodes · 9 stages · 5 sub-stages · 28 edges (0 rank violations) · 3 non-edges ==
+                         enumerated equal-rank pairs · ranks {0..9}
+predicates/codes         29 ↔ 29 bijection, zero orphans, zero many-to-one; all MACHINE_REQUIRES_TIER1
+gate coverage            zero unguarded predicates; P22/P23 non-recursive; rows 1–18 capability, 19
+                         aggregate, 20 closure, 21 re-verification
+B1 / S8                  §8.4, §8.5, §10.2 byte-identical to revision 5; B1 constant occurs exactly twice,
+                         same value
+A′ / ruling / C² / plan  §2 (A′ + `OD-1(a)`-only + DR table) byte-identical; design ruling, C² rev-6,
+                         `CANONICAL_CONTRACTS.md` and the revision-9 plan byte-unchanged
+authorities              all four authority blobs at the base match §1; the §7.2 authority path resolves
+record honesty           15 sections changed, all intended (preamble, §1, §1.1, §3.3, §5.2, §8.2, §8.3,
+                         §8.7, §9.5, §10.5, §13.1, §14.2, §14.3, §15, §17); no other section differs
+changed-section list     none present; no new Git-history completeness assertion
+```
+
+**PARENT_INDEPENDENT_CHECK = PASS** on the frozen bytes, subject only to the lane verdicts recorded in the
+closeout.
+
+## 10. Constraint compliance
+
+```
+SPEC_MODIFIED_AFTER_FREEZE   NO   (git diff 70ed8b67..HEAD -- <spec> is empty)
+DESIGN_RULING_MODIFIED       NO   (8259d48a…)
+C2_SPEC_CHANGED              NO   (f0d070f6…)
+REV9_PLAN_CHANGED            NO   (f6b89017…)
+CANONICAL_CONTRACTS_CHANGED  NO   (c0b665d7…)
+RUNTIME_CODE_CHANGED         NO   (docs only)
+CANONICAL_MAIN_CHANGED       NO   (local == origin/main == e551bec3…)
+LIVE_PROBE_EXECUTED          NO
+BUILD_OR_SIGNING_PERFORMED   NO
+NETWORK_PROVIDER_ACTIVITY    GIT_ORIGIN_SYNC_ONLY
+MODEL_DOWNLOAD               NO
+DEPENDENCY_INSTALL           NO
+PROTECTED_MEDIA_TOUCHED      NO
+WRITING_PLANS_INVOKED        NO
+IMPLEMENTATION_AUTHORIZED    NO
+```
+
+## 11. Local-user-path hygiene record (required by §12.6's forward rule)
+
+§12.6's forward rule requires new and modified tracked documents of a remediation turn to use
+`<repo-root>`/`<user-home>` placeholders, and requires the mechanical scan result to be recorded in the
+run ledger. Recorded exactly:
+
+1. **Scan instrument.** `grep -cE '/Users/|/home/|yusuf|C:\\\\'` over every new or modified tracked file of
+   this turn.
+2. **First scan (pre-substitution).** The frozen spec file had **0** hits. The run ledger had **2** hits and
+   the three lane memos had **2/4/4** hits — all of them the concrete home-directory prefix and one session
+   directory slug introduced by lane tooling and by the parent's own orchestration record. Recorded as a
+   real hit, not excused.
+3. **Substitution applied once** to those four run-evidence files (never to the spec, which is frozen):
+   the concrete `home-prefix/.dsh/sessions/<flattened-repo-slug>/…` form → `<user-home>/.dsh/sessions/<repo-slug>/…`;
+   the concrete `home-prefix/.dsh` form → `<user-home>/.dsh`;
+   the concrete `home-prefix/Repos/video-intelligence-pipeline-lanes` form → `<lane-root>`;
+   the concrete `home-prefix/Repos/video-intelligence-pipeline-gate0` form → `<repo-root>`;
+   any residual concrete home prefix → `<user-home>`. Only path literals changed; no finding, measurement,
+   verdict or quotation was altered.
+4. **Second scan (post-substitution).** **0** hits in all four files and in the frozen spec.
+5. **Preservation, not history rewriting.** The lane-branch memo blobs and the pre-sanitization controller
+   blobs remain in Git unchanged; nothing was amended, rebased, reset or force-pushed. This mirrors §12.6's
+   own principle that history is disclosed rather than rewritten.
+6. **No personal signing value, certificate common name, email address, personal name, or team-identifier
+   string** appears in any file of this turn.
+
+## 12. Post-verdict state reconciliation
+
+Recorded in the certification closeout; performed forward-only and never over the frozen spec.
