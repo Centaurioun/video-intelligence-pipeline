@@ -540,3 +540,201 @@ I MAY NOT WIDEN GATE 0, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
   `6831c8d3…`: **376** pre-existing non-empty lines (382 lines total), **0 missing**; insertions only,
   **0 deletions and 0 rewrites**; and the surface remains free of any 64-hex digest
   (`grep -nEo '[0-9a-f]{64}'` → no match after this edit).
+
+- **CURRENT evidence-DAG design-line state (2026-09-20, implementation-plan (`writing-plans`) turn —
+  independent reconciliation).** This entry is appended **forward**; nothing above is deleted or rewritten.
+  It records the state of the **evidence-DAG line** after the owner-approved, certified **revision-7
+  specification** was converted into ONE frozen **implementation plan** and that plan failed its clean
+  three-lane review. Independently re-verified from repository bytes at this lane's frozen base
+  `779101f6025d81e0e6807488dd46a1177683b400` (`git rev-parse HEAD` = the same value; branch
+  `agent/run-20260920-gate0-recovery-evidence-dag-implementation-plan/S-PLAN-state-reconciliation`;
+  `git status --porcelain` empty at start). **Insertions only:** at this base the surface had **535**
+  pre-existing non-empty lines (542 lines total); **all 535 are retained**, **0 deleted**, **0 rewritten** —
+  before/after counts and the deletion proof are recorded below.
+  - **The certified spec identity — re-derived by this lane, not taken from any prompt or memo.**
+    ```
+    CERTIFIED_SPEC_SUBJECT_COMMIT  9c9d1f7e63b7015cf628aadfd493210a430c02f7
+    CERTIFIED_SPEC_BLOB            c2011ad8874a24d8d3459e20cf6d89d53472ccc1
+    CERTIFIED_SPEC_SHA256          c74615e3…   (abbreviated here by rule; the full value's one lawful
+                                               home is the revision-7 run ledger §7, as the entries above
+                                               already establish)
+    CERTIFIED_SPEC_LINES           1494
+    ```
+    Commands and observed output: `git cat-file -t 9c9d1f7e…` → `commit`;
+    `git merge-base --is-ancestor 9c9d1f7e… HEAD` → true (ancestor of this base);
+    `git rev-parse 9c9d1f7e…:<spec>` = `git rev-parse HEAD:<spec>` = `git hash-object <spec>` =
+    `c2011ad8874a24d8d3459e20cf6d89d53472ccc1`; `git show 9c9d1f7e…:<spec> | shasum -a 256` =
+    `c74615e3…`; `git show 9c9d1f7e…:<spec> | wc -l` = **1494**; and
+    `git diff --stat 9c9d1f7e HEAD -- <spec>` is **empty**, so no character of the specification changed
+    after the freeze. `SPEC_CERTIFIED = YES` is carried by the revision-7 run's owning record
+    `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/certification-closeout.md`
+    (`PRIMARY_DISPOSITION = GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_CERTIFIED`, all four certifier lanes
+    `CV7_1`…`CV7_4` `CERTIFIED`, `PARENT_INDEPENDENT_CHECK = PASS`). This lane re-derived the freeze
+    identity from repository bytes itself; it did **not** re-run the certifier lanes.
+  - **Owner spec review — APPROVED; the revision-7 certification-pending state above is discharged
+    forward.** The preceding entry recorded `SPEC_READY_FOR_OWNER_REVIEW = YES` with owner review **not yet
+    occurred**. That is now **superseded forward**: the implementation-plan turn's run ledger
+    (`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-implementation-plan/ledger.md` §1) records
+    **`Owner spec review = APPROVED`** and states that *"the owner reviewed and approved the actual
+    certified Revision-7 artifact"*, which is what authorized plan writing at all. Nothing above is
+    rewritten; the earlier "owner review has not occurred" clause described the then-current state only. The
+    approval is recorded here as the turn's stated disposition — this lane cannot observe an owner decision
+    directly and asserts nothing beyond that record.
+  - **The implementation-plan freeze identity — all four values independently re-derived by this lane.**
+    ```
+    PLAN_PATH             docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md
+    PLAN_FREEZE_COMMIT    7e849a4f76060b05961c2b6041a267db6fb0f6bf
+    PLAN_BLOB             827ad4e19f56812562dc93376a36f33204800a8d
+    PLAN_SHA256           2cedb583…   (abbreviated here by rule; the full value's one lawful home is the
+                                       implementation-plan run ledger §6, per the same MB-1 rule)
+    PLAN_LINES            4763
+    ```
+    Commands and observed output: `git cat-file -t 7e849a4f…` → `commit`;
+    `git merge-base --is-ancestor 7e849a4f… HEAD` → true; `git rev-parse 7e849a4f…:<plan>` =
+    `git rev-parse HEAD:<plan>` = `git hash-object <plan>` = `827ad4e19f56812562dc93376a36f33204800a8d`;
+    `git show 7e849a4f…:<plan> | shasum -a 256` = `2cedb583…`;
+    `git show 7e849a4f…:<plan> | wc -l` = **4763**. The freeze commit introduces **exactly one path**
+    (`1 file changed, 4763 insertions(+)`), and its parent re-derives as
+    `8a5e4fd91d85b19218687c425a6a579cacb72a9d`.
+  - **The plan file was NOT edited after its freeze commit — verified.** `git diff 7e849a4f… HEAD -- <plan>`
+    is **empty** and `git diff --stat` prints nothing. The run ledger §6 states the same rule the turn
+    honored: any material review finding means `PLAN_NEEDS_WORK` and the plan is **not** silently patched.
+    The run's own constraint table records `PLAN_MODIFIED_AFTER_FREEZE = NO`.
+  - **Plan verdict: `PLAN_NEEDS_WORK` — the review PASS condition was NOT met.** Three fresh independent
+    lanes spawned from exactly the freeze commit `7e849a4f…`, each `REVIEW_ONLY` with one memo:
+    ```
+    PR1-spec-coverage-traceability   PR1_BLOCKED
+    PR2-executability-tdd-interfaces PR2_BLOCKED
+    PR3-authority-safety-boundary    PR3_BLOCKED
+    ```
+    The owning record for the wave is the planning closeout
+    `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-implementation-plan/planning-closeout.md`
+    (`PRIMARY_DISPOSITION = GATE0_RECOVERY_EVIDENCE_DAG_IMPLEMENTATION_PLAN_NEEDS_WORK`, blob
+    `26373344f3309b69974460d9170b5c583e5e5bb8`). **Honest limit on its reachability:** that closeout is
+    **not present** in this lane's worktree history — `git cat-file -e HEAD:<closeout>` fails, and the file
+    is absent from the run directory on disk (which holds `ledger.md` plus **seven** lane memos). It **is**
+    reachable in this repository at commit `e0e8a19548ccbbe99ff317248ea8ce46431e6aa5`, whose parent is this
+    lane's base `779101f6…`, and which is carried **only** by the local
+    `controller/gate0/portfolio-v1` branch (`origin/controller/gate0/portfolio-v1` is still
+    `8a5e4fd9…`, so the closeout is **local-only, not remote-durable**). This entry therefore cites the
+    closeout by **commit, blob and path**, attributes to it only what this lane read at that commit, and
+    treats the three lane memos plus the run ledger as the co-owning evidence.
+  - **Parent-confirmed material defects — re-checked against the frozen bytes.** The parent did not take a
+    majority vote; it re-derived the findings and **confirmed** them, including by executing the plan's own
+    code paths. Two decisive confirmed defects:
+    - **`PB-1` — the Git tree builder cannot address nested paths; CONFIRMED BY THIS LANE'S OWN EXECUTION.**
+      `GitObjectStore.create_tree` (plan `:848–851`) builds one `mktree` payload of
+      `100644 blob <sha>\t<full-path>` lines and pipes it straight to `git mktree`. `git mktree` **rejects
+      any entry path containing `/`**. This lane reproduced it independently in a throwaway temp repo
+      (no lane path touched):
+      ```
+      printf '100644 blob %s\tnested/dir/deep.txt\n' "$B" | git mktree        → exit 128
+        fatal: path nested/dir/deep.txt contains slash
+      printf '100644 blob %s\tplain.txt\n'         "$B" | git mktree        → exit 0
+      same nested entry with --missing                                       → exit 128
+      ```
+      The plan's own file structure and fixtures name nested member paths, and Tasks 4, 6, 8, 9, 13, 17 and
+      the orchestrator all build nested trees — so `create_tree` is broken for **every** nested path, and
+      Task 2's flat-path tests hide it. Fix direction is a recursive/bottom-up tree builder or
+      `git update-index --add --index-info` + `write-tree`.
+    - **`PB-2`-class unreachable RED/GREEN plus a digest-identity confusion.** Independently visible in the
+      frozen bytes: `_preimage_exists` (plan `:3195–3203`) compares a recorded **SHA-256** evidence digest
+      against `store.blob_at(...)` / `store.tracked_blob_ids(...)`, which return **git SHA-1 blob ids**, so
+      the comparison can never match and the Mode-A/Mode-B retention tests are unreachable as written. The
+      plan's registry/`len(...) == 31` assertion against **29** predicate ids (`PR1`, `PB-2`) and the
+      Task-16 `codesign`/`BUILD_ROOT` and `evaluate_p23` defects (`PR3` `BLOCKER-1`…`BLOCKER-4`) are
+      confirmed material by the parent. This lane verified the two named defect sites in the frozen bytes; it
+      did **not** re-execute every task's tests, and does not restate the reviewers' findings as its own
+      measurement beyond those sites.
+  - **Plan status gates — recorded from the owning closeout and re-checked here.**
+    `PLAN_READY_FOR_OWNER_REVIEW = NO` (one remediation/revision generation is required first, then a clean
+    three-lane review, before the owner may be asked to approve); `IMPLEMENTATION_AUTHORIZED = NO`;
+    `EXECUTION_METHOD_STARTED = NO`; `SUBAGENT_DRIVEN_DEVELOPMENT_INVOKED = NO`; `EXECUTING_PLANS_INVOKED =
+    NO`. `WRITING_PLANS_INVOKED = YES` — writing the plan was this turn's authorized act. **No remediation
+    was performed in the turn**, and none is performed by this lane.
+  - **The plan is a CANDIDATE ONLY — not authority, and not approvable as frozen.** The owner must **not**
+    be asked to approve this frozen plan revision, and no execution method (`subagent-driven-development`,
+    `executing-plans`) may be started from it. Per the governing Superpowers sequence, the owner must
+    review the **actual frozen plan after a remediation/revision generation** and a clean review — not this
+    revision and not a summary of it — before any execution. The plan authorizes nothing by itself.
+  - **Unmoved invariants re-verified at this base.** **A′** remains the selected architecture
+    (privacy-reduced, content-addressed, CodeDirectory-anchored build-output evidence projection; spec §2);
+    the **`OD-1(a)`-only** scope is unchanged (`DR-1` retains and applies **B1**, `DR-9` supports `OD-1(a)`
+    only, with no live `OD-1(b)` branch); **B1 is unchanged**; Stage B = **`NEEDS_WORK`**
+    (`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`); **`C12 =
+    NOT_OBSERVED`**; the live v3 probe remains **NOT EXECUTED**; **no** Stage-B `CERTIFIED_CANDIDATE_SHA`
+    exists (the plan freeze is a *planning* subject commit, not a runtime candidate); maturity
+    **`M3_SYNTHETIC_READY`** (value current; the currency qualification annotated earlier — "correct value,
+    stale provenance" — still applies); **`NOT_PROMOTED`** — no Gate promotion and no Stage-B `PASS`. These
+    are the same values the plan's own gate banner and the turn closeout's `FORMAL_GATE0_STATE` block carry;
+    the certified spec is design text and does not restate the maturity and Stage-B tokens, so this entry
+    records them as **carried-forward invariants re-checked against the turn's owning records**, not as a
+    fresh measurement of runtime state. No runtime action of any kind occurred this turn, so none of them
+    could have moved.
+  - **Canonical `main` — verified as far as a lane lawfully can.** Locally, `refs/heads/main`,
+    `refs/remotes/origin/main` and `refs/remotes/origin/HEAD` all resolve to
+    `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` (`git log -1` = "docs: align executor-aware subagent
+    policy"), and that commit is **not** an ancestor of this lane's base. **Honest limit: `NOT_OBSERVED` at
+    the remote.** A lane cannot reach the network, so no live `ls-remote`/fetch was possible; the
+    canonical-main statement rests on the last-fetched remote-tracking refs in this worktree, not on a live
+    remote observation.
+  - **The durable design-ruling record remains the design authority, byte-unchanged.**
+    `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id
+    `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`, blob
+    `8259d48aac1bac40878a5288fc70e95f353431ac` — **identical** at the revision-6 freeze, the revision-7
+    freeze, this base and on disk, with `git diff --stat 70ed8b67 HEAD -- <path>` empty. Higher authorities
+    are likewise byte-unchanged: `CANONICAL_CONTRACTS.md` `c0b665d7…`; C² rev-6 spec `f0d070f6…`;
+    revision-9 plan `f6b89017…`. None of them, and not the certified spec or the frozen plan, was modified
+    by this lane.
+  - **`HISTORICAL_AUDIT_PRIVACY_RESIDUAL` (spec §12.6) — disclosed, not repaired.** This surface still
+    carries **one** pre-existing whole-file occurrence of the local-user-path class, in the `Worktree:`
+    bullet near the top of the file (line 36), introduced by the original portfolio-v1 init commit and
+    **not** by this lane or by any remediation turn. This lane's **insertions-only** mandate forbids
+    rewriting it, so it is disclosed under the repository's `HISTORICAL_AUDIT_PRIVACY_RESIDUAL` class and
+    left unrepaired; a later, separately authorized hygiene turn may substitute the `<repo-root>`
+    placeholder. Scan of the **inserted region** with the same env-built patterns → **0 hits**, so this lane
+    introduced no such value.
+  - **The evidence-DAG line authorizes nothing by itself.** No implementation, no live probe, no build or
+    signing, no entitlement/signing widening, no provider/network egress, no model download, no dependency
+    install, no Generation-B execution, and no Gate promotion is authorized by the revision-7
+    specification, by the frozen plan, by A′, or by the design-ruling record. Design authority, plan
+    authority and runtime authorization are distinct and not transitive.
+  - **Insertion, digest and placeholder proof (this lane's own commands).**
+    ```
+    before (base 779101f6): wc -l <file>                          → 542   (535 pre-existing non-empty lines)
+    after:                  wc -l <file>                          → 740   (= 542 + 198)
+                            grep -c . <file>                      → 732   (= 535 + 197)
+                            git diff --numstat <base> -- <file>   → 198  0
+                            git diff <base> -- <file> | grep -c '^-[^-]'  → 0
+                            git diff <base>..HEAD -- <file> | grep -c '^-[^-]' → 0
+                            grep -nEo '[0-9a-f]{64}' <file>       → no match (whole file, exit 1)
+    local-user-path scan (patterns built from the environment, never inlined):
+                            whole file      → 1 hit, the pre-existing `Worktree:` bullet at line 36
+                            inserted region → 0 hits
+    path forms used in the inserted region: `<repo-root>` / `<user-home>` / `<lane-root>` placeholders only
+    ```
+    So this entry adds **198** lines, of which **197** are non-empty, and removes none. The 542 pre-existing
+    lines are retained byte-for-byte at their original positions, because the entry was appended by
+    concatenation — so the `0` deletion count and the empty `-[^-]` match set are the mechanical
+    insertions-only proof. The full plan and spec **sha256** digests are deliberately **not** inlined here;
+    their one lawful home is the implementation-plan run ledger §6 and the revision-7 run ledger §7
+    respectively, and inlining them would create the second, drift-prone anchor home documented as the
+    `MB-1` defect class.
+- **State-surface ownership note (2026-09-20, implementation-plan (`writing-plans`) turn) — sixth entry.** This
+  reconciliation was performed by lane `S-PLAN-state-reconciliation`, an **exclusive-ownership
+  `CANDIDATE_WRITE`** lane whose writable set was **exactly two paths** — this file plus its own lane memo
+  `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-implementation-plan/lanes/S-PLAN-state-reconciliation.md`.
+  The lane is **not** the author of the frozen implementation plan, **not** the author of the certified
+  revision-7 specification, **not** the author of the design-ruling record, **not** the author of the run
+  ledger and **not** the author of the planning closeout. `STATE_MAINTENANCE_PROTOCOL.md` §2 reserves global
+  current-state updates for an **independent** reconciliation agent, and §5 separates certified state from
+  bookkeeping state — so the plan anchor named here is the frozen planning subject commit, not this
+  bookkeeping head. The parent **independently verified** this candidate; that verification is a **review,
+  not an independent certification**. Honest limit: this surface therefore remains **`NOT_CERTIFIED`** as an
+  attested state, and **owner review of the actual frozen plan has not occurred and must not be requested
+  until a remediation generation produces a revised, cleanly reviewed plan**. No runtime action of any kind
+  — build, signing, probe, provider/network egress, model download, dependency install, public API change or
+  Gate promotion — was performed by this lane. History preservation honored at this lane's base
+  `779101f6…`: **535** pre-existing non-empty lines (542 lines total), **0 missing**; insertions only,
+  **0 deletions and 0 rewrites**; and the surface remains free of any 64-hex digest
+  (`grep -nEo '[0-9a-f]{64}'` → no match after this edit).
