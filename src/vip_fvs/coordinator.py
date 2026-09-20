@@ -339,26 +339,42 @@ def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *
                        scenario: str = "cfr_4s_shape", run_dir: str | Path | None = None,
                        local_semantic_config: Any = None, pilot_authorization: Any = None,
                        output_root: str | Path | None = None) -> dict[str, Any]:
-    config = _validate_config(source, query, index_root, fake_embedder=fake_embedder, scenario=scenario, run_dir=run_dir)
-    runtime = None
-    if not config.fake_embedder:
-        # This gate is intentionally before service discovery or model/runtime
-        # construction.  Invalid authorization must not decode media, build an
-        # index, or even invoke the local model factory.
+    # Resolve and authorize real-mode inputs before _validate_config checks
+    # source existence.  A missing/invalid owner authorization is the outer
+    # boundary and must not be masked by a filesystem check (or reach model,
+    # decode, or index setup).
+    if not bool(fake_embedder):
+        source_path = Path(source).expanduser()
+        index_path = Path(index_root).expanduser()
+        if not str(query).strip():
+            raise ValueError("query must not be empty")
+        if not str(scenario).strip():
+            raise ValueError("scenario must not be empty")
+        resolved_output = Path(output_root).expanduser() if output_root is not None else (
+            (Path(run_dir).expanduser() if run_dir is not None else index_path / "runs" / str(scenario))
+        )
         if isinstance(pilot_authorization, (str, Path)):
             pilot_authorization = load_pilot_authorization(Path(pilot_authorization))
         if local_semantic_config is None:
-            raise ValueError("LOCAL_SEMANTIC_CONFIG_REQUIRED")
+            # Authorization remains the first gate even when runtime config is
+            # absent; derive no model/runtime state before it passes.
+            require_pilot_authorization(
+                pilot_authorization, source_path=source_path, model_contract=None,
+                index_root=index_path, output_root=resolved_output,
+            )
         model_contract = (local_semantic_config.get("model_contract")
                           if isinstance(local_semantic_config, Mapping)
                           else getattr(local_semantic_config, "model_contract", local_semantic_config))
-        resolved_output = Path(output_root).expanduser() if output_root is not None else (
-            config.run_dir or (config.index_root / "runs" / config.scenario)
-        )
         require_pilot_authorization(
-            pilot_authorization, source_path=config.source, model_contract=model_contract,
-            index_root=config.index_root, output_root=resolved_output,
+            pilot_authorization, source_path=source_path, model_contract=model_contract,
+            index_root=index_path, output_root=resolved_output,
         )
+
+    config = _validate_config(source, query, index_root, fake_embedder=fake_embedder, scenario=scenario, run_dir=run_dir)
+    runtime = None
+    if not config.fake_embedder:
+        if local_semantic_config is None:
+            raise ValueError("LOCAL_SEMANTIC_CONFIG_REQUIRED")
         runtime = local_semantic.build_local_semantic_runtime(local_semantic_config)
         if runtime.fake:
             raise ValueError("REAL_RUNTIME_MUST_NOT_BE_FAKE")

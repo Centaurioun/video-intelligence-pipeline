@@ -109,15 +109,23 @@ def retrieve(
     """
     if top_k < 1:
         raise ValueError("INVALID_TOP_K")
-    if not fake_embedder and (image_embedder is None or text_embedder is None):
+    # An explicit semantic runtime is authoritative even if a compatibility
+    # caller leaves the historical ``fake_embedder`` flag enabled.  Never
+    # replace supplied real callables/space with the synthetic seam: doing so
+    # would make the result provenance claim fake execution incorrectly.
+    explicit_real = any(value is not None for value in (image_embedder, text_embedder, semantic_space))
+    if explicit_real:
+        if image_embedder is None or text_embedder is None:
+            raise ValueError("EMBEDDERS_REQUIRED")
+        if semantic_space is None:
+            raise ValueError("SEMANTIC_SPACE_REQUIRED")
+        fake_embedder = False
+    elif not fake_embedder:
         raise ValueError("EMBEDDERS_REQUIRED")
-    if fake_embedder:
+    else:
         image_embedder = fake_image_embedder
         text_embedder = fake_text_embedder
         semantic_space = fake_semantic_space()
-    elif semantic_space is None:
-        raise ValueError("SEMANTIC_SPACE_REQUIRED")
-
     assert image_embedder is not None and text_embedder is not None
     assert semantic_space is not None
     spec = build_generation_spec(semantic_space)
