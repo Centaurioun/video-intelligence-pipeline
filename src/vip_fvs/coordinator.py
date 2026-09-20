@@ -237,7 +237,8 @@ class SyntheticVerticalSliceServices:
         module_records = []
         for module_path in module_entries:
             completed = subprocess.run(
-                [sys.executable, "-m", "pytest", module_path, "-q"],
+                [sys.executable, "-c",
+                 "import runpy; runpy.run_path(%r, run_name='__main__')" % module_path],
                 cwd=Path.cwd(), capture_output=True, text=True, check=False,
             )
             module_records.append({

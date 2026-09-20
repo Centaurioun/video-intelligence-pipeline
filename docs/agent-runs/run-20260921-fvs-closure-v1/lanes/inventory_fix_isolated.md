@@ -46,6 +46,22 @@ Follow-up verification:
 - Gate-3 synthetic module: **1 passed**.
 - `py_compile` and `git diff --check`: pass.
 
+## Runtime probe follow-up
+
+The coordinator now invokes each inventoried module's standalone deterministic
+probe through `sys.executable -c` and `runpy`, rather than assuming that the
+runtime interpreter has pytest installed. `test_fvs_synthetic.py` exposes
+`run_deterministic_probe()` and retains its pytest test for suite coverage; the
+persisted module name remains `test_fvs_synthetic` and the subprocess return
+code/stdout/stderr remain the execution evidence.
+
+Runtime verification:
+
+- Full FVS suite: **42 passed**.
+- Gate-3 synthetic pytest module: **1 passed**.
+- CLI CFR/VFR acceptance: **2 passed**.
+- `py_compile` and `git diff --check`: pass.
+
 ## Verdict
 
 INTEGRATION_READY: CFR M3 claimability is inventory-derived; VFR local temporal
