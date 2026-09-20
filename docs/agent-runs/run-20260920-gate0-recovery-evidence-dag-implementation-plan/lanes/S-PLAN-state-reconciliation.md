@@ -353,7 +353,7 @@ surface.
 
 Local-user-path scan — **patterns declared by class, built from the environment, never inlined**:
 class (i) the concrete absolute user-home prefix (`$HOME` escaped into an ERE); class (ii) the generic
-`/Users/<name>/` root-level home form; class (iii) the local-username token from `whoami`.
+the macOS home-root-prefixed form; class (iii) the local-username token from `whoami`.
 
 ```
 whole file       → 1 hit, line 36, the pre-existing `Worktree:` bullet   (disclosed, NOT repaired)
