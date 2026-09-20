@@ -280,9 +280,18 @@ in the task — all four lanes `CERTIFIED` and parent check PASS — is not met.
 
 ## 11. End-of-turn synchronization
 
-Recorded after the end-of-turn fetch/commit/push sequence. See the closeout
-(`docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-final-review-closeout.md`) for the final
-identities and the sync state.
+| Item | Observed |
+|---|---|
+| Commits created | `6042eab` (FR1 memo), `4c99654` (FR2), `271e372` (FR3), `f1b365e` (FR4), `447e680` (this ledger + closeout) — 5 paths, all authorized; nothing outside the write boundary |
+| Pre-push fetch | executed; `origin/controller/gate0/portfolio-v1` was strictly behind `HEAD` (ahead 5 / behind 0); `git merge-base --is-ancestor` → `FAST_FORWARD_SAFE` |
+| Push | `git push origin controller/gate0/portfolio-v1` — non-force; `865bc9f..447e680`; exit 0 |
+| Post-push fetch/compare | local `HEAD` == `origin/controller/gate0/portfolio-v1` == `447e680884ed1bdb4f49af22e3505c5d4ac277e4` → **`CONTROLLER_SYNCED`** |
+| Canonical `main` | local == `origin/main` == `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` → **`MAIN_UNCHANGED_AND_SYNCED`** |
+| Pre-push verifier | `bash scripts/verify-workspace.sh` → secret scan `PASS`; 3 `FAIL`s (`local branch is not main`; `reference-pack source/map integrity check failed`; `prototype .env.local is absent or not ignored`), all pre-existing, documented baseline, causally unrelated to this turn |
+| Pushed-state verifier | `bash scripts/verify-workspace.sh --require-pushed` → same 3 pre-existing `FAIL`s; secret scan `PASS`; `remote main exists and is the GitHub default branch` `PASS`; exit 1 from the baseline only |
+| Pre-existing untracked state | `.agents/`, `.stage-b-build/`, `docs/gate0/runs/`, `macos/stage_b/.build/` preserved and **not** staged |
+| Lane closure | FR1–FR4 each finished; all four memo paths verified and dispositioned `INTEGRATED`; no lane reused; nothing left running |
+| `END_SYNC_STATUS` | **`SYNCED`** |
 
 ```
 BASE_SHA                 865bc9fd778ff554a3c7c16b0ec28027627f7dae

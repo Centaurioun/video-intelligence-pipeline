@@ -115,6 +115,17 @@ A future turn may remediate the eighteen groups and re-review the resulting text
 base. **No plan may be written against this revision.** Planning happens only in a fresh subsequent
 turn, after a passing re-review, and is not authorized here.
 
+## End-of-turn synchronization
+
+| Item | Observed |
+|---|---|
+| Review commits | `6042eab` `4c99654` `271e372` `f1b365e` `447e680`; then this ledger/sync amendment |
+| Push | non-force `controller/gate0/portfolio-v1`; pre-push ancestry `FAST_FORWARD_SAFE` |
+| Controller state | local `HEAD` == `origin/controller/gate0/portfolio-v1` → `CONTROLLER_SYNCED` |
+| Canonical `main` | local == `origin/main` == `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` → `MAIN_UNCHANGED_AND_SYNCED` |
+| Verifier | secret scan `PASS` in both pre-push and `--require-pushed` runs; 3 pre-existing, unrelated `FAIL`s unchanged |
+| `END_SYNC_STATUS` | `SYNCED` |
+
 ## Non-blocking comments
 
 - §3.1's `S13` consumer ("the retention and audit surface") is not a predicate or a governed boundary
