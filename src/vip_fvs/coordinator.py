@@ -76,9 +76,18 @@ class SyntheticVerticalSliceServices:
         pts = [int(x) for x in descriptor.get("pts_ticks", [0, 40, 80, 120])]
         tb = descriptor.get("stream", {}).get("time_base", descriptor.get("time_base", {"num": 1, "den": 25})); deltas = [b-a for a,b in zip(pts, pts[1:])]
         nonuniform = len(set(deltas)) > 1
-        source_stage = {"source_sha256": source_digest, "source_sha256_before": source_digest,
+        from gate0.identity import opaque_id
+        from gate0.policy import PolicyDecision
+        from vip_fvs.source_adapter import inventory_source
+        revision_id = descriptor.get("fixture_id", scenario)
+        policy = PolicyDecision(opaque_id("policy", {"revision": revision_id}), (revision_id,), "DISCOVER",
+                                "SYNTHETIC", ("source_manifest", "discovery_authorization"), "LOCAL_ONLY", "SOURCE_REFERENCE",
+                                "2099-01-01T00:00:00Z", None, "0" * 64, "ALLOW", True)
+        binding = inventory_source(source, root / "inventory", policy, revision_id=revision_id)
+        source_stage = {"source_sha256": binding.source_sha256, "source_sha256_before": source_digest,
                         "source_sha256_after": source_digest, "custody_state": "PRESERVED",
-                        "revision_id": descriptor.get("fixture_id", scenario), "source_path": str(source)}
+                        "revision_id": binding.revision_id, "source_path": str(source),
+                        "inventory_digest": binding.inventory.inventory_digest, "policy_decision_ref": binding.policy_decision_ref}
         retrieval = {"generation_id": f"synthetic-{source_digest[:16]}", "space_id": "vip-fvs-fake",
                      "fake_embedder_used": bool(fake_embedder), "hits": [{"rank": 1, "score": 1.0}]}
         candidate = {"evidence_class": "MATCHED", "time_domain": "semantic_seconds", "binding_eligible": False,
@@ -135,6 +144,8 @@ def _validate_config(source: str | Path, query: str, index_root: str | Path, *, 
 def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *, fake_embedder: bool = True,
                        scenario: str = "cfr_4s_shape", run_dir: str | Path | None = None) -> dict[str, Any]:
     config = _validate_config(source, query, index_root, fake_embedder=fake_embedder, scenario=scenario, run_dir=run_dir)
+    if not config.fake_embedder:
+        raise ValueError("real embedder/model path is not configured; use --fake-embedder for local synthetic runs")
     if _services is None:
         if config.scenario in {"cfr_4s_shape", "vfr_nonuniform"} and config.source.name.endswith(".source.json"):
             configure_services(SyntheticVerticalSliceServices())
