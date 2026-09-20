@@ -8,8 +8,10 @@ bounded smoke described in the evidence record.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -163,6 +165,51 @@ def test_crash_tail_recovered_on_next_index(synthetic_media, tmp_path):
 
 
 # --- CLI surface -----------------------------------------------------------
+
+
+def test_cli_module_index_accepts_input_and_fake_embedder(
+    synthetic_media, tmp_path, synthetic_model_root
+):
+    """The documented subprocess surface must retain synthetic ``--input`` support."""
+    identity = canonical_cli_identity(synthetic_model_root)
+    env = os.environ.copy()
+    repo_root = Path(__file__).resolve().parents[3]
+    env["PYTHONPATH"] = os.pathsep.join(
+        str(repo_root / "experiments"), env.get("PYTHONPATH", "")
+    ).rstrip(os.pathsep)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "persistent_local_index.cli",
+            "index",
+            "--input",
+            str(synthetic_media),
+            "--index-root",
+            str(tmp_path / "idx"),
+            "--model-root",
+            str(synthetic_model_root),
+            "--weights-sha256",
+            identity["weights_sha256"],
+            "--model-identity",
+            identity["model_identity"],
+            "--model-revision",
+            identity["frozen_revision"],
+            "--device",
+            "cpu",
+            "--fake-embedder",
+        ],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["indexed"] == 2
+    assert payload["failed"] == 0
+    assert payload["ok"] is True
 
 
 def test_cli_index_writes_json_summary(synthetic_media, tmp_path, capsys, synthetic_model_root, monkeypatch):
