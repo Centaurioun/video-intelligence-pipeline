@@ -190,3 +190,35 @@
     missing paths, schema-count mismatches, placeholder text, task/test matrix
     inconsistencies, and invalid references should be checked and fixed by the
     main agent before spawning certification lanes.
+
+44. **OWNER-APPROVED THROUGHPUT-FIRST MODE (2026-09-20).** During ordinary
+    development, follow
+    `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`. Formal
+    certification/recertification of intermediate artifacts is **not** the
+    default terminal gate while that protocol is active. Routine progress is
+    measured by executable, integrated user-workflow capability. Only the hard
+    triggers named by that protocol restore a formal certification/hardening
+    checkpoint. This owner-approved amendment supersedes conflicting routine
+    certification defaults in §§39–43 but does not weaken model, isolation,
+    synchronization, source-integrity, time-domain, authorization, or
+    non-destructive-Git rules.
+
+45. Codex project Goals use **GPT-5.6 Luna / Medium for both the main
+    orchestrator and every child** unless the owner explicitly overrides it.
+    The Codex main agent should preserve its context by delegating substantive
+    work to clean-context children and accepting compact, file-backed handoffs.
+    DeepSeek uses the same GitHub task-packet transport but retains its
+    executor-specific model policy above.
+
+46. Prefer immutable GitHub task packets plus short executor launchers over
+    repeated giant conversational prompts. Task packets carry task-specific
+    deltas and exact authority/base bindings; generic repository rules are
+    referenced rather than copied. Read detail on demand. Do not create a
+    custom project Superpowers skill merely to store repository rules; invoke
+    the installed Superpowers skills directly when their triggers apply.
+
+47. Until the workspace-consolidation audit is complete, do not destroy,
+    rename, or retire the existing Gate-specific local worktrees merely because
+    the project is moving toward one active root. First verify dirty state,
+    unique commits, remote durability, and the integration/reuse path for each
+    Gate branch.
