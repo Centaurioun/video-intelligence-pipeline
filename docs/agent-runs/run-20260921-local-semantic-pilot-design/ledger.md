@@ -8,6 +8,13 @@ planning_start=f33080d6562b8d7ff0a3e72c712a8e7379d056ff
 origin_planning_start=f33080d6562b8d7ff0a3e72c712a8e7379d056ff
 start_sync=SYNCED
 pre_existing_primary_untracked=.agents/,docs/agent-runs/run-20260913-macos-stage-b-evidence-closure/,docs/agent-runs/run-20260913-macos-stage-b-signing-continuation/,video-intelligence-pipeline-prompt.md
+design_commit=6c43d14681df54be774cf58f5aa469726a2e8cb6
+planning_post_push=6c43d14681df54be774cf58f5aa469726a2e8cb6
+origin_planning_post_push=6c43d14681df54be774cf58f5aa469726a2e8cb6
+canonical_main_final=ec2a223cb127852bc3f1f1e1841bc04a9a66e56f
+origin_main_final=ec2a223cb127852bc3f1f1e1841bc04a9a66e56f
+final_sync=SYNCED
+workspace_verifier=scripts/verify-workspace.sh --require-pushed: baseline failures on non-main planning branch, pre-existing reference-pack source/map integrity, and prototype .env.local; tracked-secret scan passed
 
 ## Lanes
 
