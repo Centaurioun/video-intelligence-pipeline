@@ -380,3 +380,163 @@ I MAY NOT WIDEN GATE 0, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
   at this lane's base `d1f4bc26…`: **266** pre-existing non-empty lines (271 lines total), **0 missing**; insertions
   only, **0 deletions and 0 rewrites**; and the surface remains free of any 64-hex digest
   (`grep -nEo '[0-9a-f]{64}'` → no match after this edit).
+
+- **CURRENT evidence-DAG design-line state (2026-09-20, revision-7 single-blocker remediation turn —
+  independent reconciliation).** This entry is appended **forward**; nothing above is deleted or rewritten.
+  It records the state of the **evidence-DAG design line** after the line advanced from its frozen, uncertified
+  revision 6 to a **frozen and certified revision 7**. Independently re-verified from repository bytes at this
+  lane's frozen base `6831c8d3d9967a2d31e2a37642ada99948f5bc47` (`git rev-parse HEAD` = the same value; branch
+  `agent/run-20260920-gate0-recovery-evidence-dag-spec-revision7/S-R7-state-reconciliation`;
+  `git status --porcelain` empty at start; `git log -1` = `6831c8d3` "…CV7-1..CV7-4 certification memos, wave
+  result and certification closeout - FINAL_CERTIFIED"). **Insertions only:** at this base the surface had
+  **376** pre-existing non-empty lines (382 lines total); **all 376 are retained**, **0 deleted**, **0
+  rewritten** — before/after counts and the `grep -c '^-[^-]'` deletion proof are recorded below.
+  - **The revision-7 certified freeze identity — all four values independently re-derived by this lane.** The
+    values below were taken from the prompt and from run evidence only as *hypotheses*, then re-measured from
+    repository bytes; all four reproduce exactly.
+    ```
+    REVISION7_SPEC_FREEZE_COMMIT  9c9d1f7e63b7015cf628aadfd493210a430c02f7
+    REVISION7_SPEC_BLOB           c2011ad8874a24d8d3459e20cf6d89d53472ccc1
+    REVISION7_SPEC_SHA256         c74615e3…   (abbreviated here by rule; the full value's one lawful
+                                               home is the revision-7 run ledger §7, per MB-1 above)
+    REVISION7_SPEC_LINES          1494
+    ```
+    Commands and observed output: `git cat-file -t 9c9d1f7e…` → `commit`; `git merge-base --is-ancestor
+    9c9d1f7e… HEAD` → true (it is an ancestor of this lane's base); `git rev-parse 9c9d1f7e…:<spec>` =
+    `git rev-parse HEAD:<spec>` = `git hash-object <spec>` = `c2011ad8874a24d8d3459e20cf6d89d53472ccc1`;
+    `git show 9c9d1f7e…:<spec> | shasum -a 256` = `c74615e3…` (full value reproduced exactly in this lane's own
+    memo); `git show 9c9d1f7e…:<spec> | wc -l` = **1494**; and `git diff --stat 9c9d1f7e HEAD -- <spec>` is
+    **empty**, so no character of the specification changed after the freeze. The freeze commit's own stat is
+    **exactly 1 path, 31 insertions / 38 deletions**, and its parent is `a7cbe6abda0e7d2960fe9c3d93bd6f7703e44734`,
+    the spec-writing base the frozen spec's §1.1 names. The predecessor re-derives as revision 6 =
+    `70ed8b67437a562d4fbe57193b1e3929822c6db6` / blob `93f334a07625a6ef74082c7c14b2ea156d36e969` (1501 lines),
+    matching §1.1.B. The artifact carries **no** identity of its own revision (its commit, blob and digest
+    appear nowhere in its bytes), so these values have exactly one home: the run ledger §7 and the closeout.
+  - **Freeze scope — the invariant conservation this lane measured itself.** Section-level comparison of the
+    frozen revision-6 bytes against the frozen revision-7 bytes shows **only four** changed sections — §1.1
+    (revision/predecessor re-point), §3.3 (the blocker's paragraph deleted), §14.3 (spec-writing base re-point
+    to `a7cbe6ab…`) and §17 (a navigational-section-number sentence plus the revision-7 token) — and
+    **byte-identical** `§2` (78 lines), `§2.1`, `§2.2`, `§3.2`, `§4.3`, `§8.3` (78), `§8.4` (49), `§8.5` (13),
+    `§9.5` (72), `§10.2` (14), `§14.4` (34) and `§15` (45).
+  - **`SPEC_CERTIFIED = YES`.** Four independent certification lanes (`CV7-1`…`CV7-4`) returned
+    `CV7_1 = CV7_2 = CV7_3 = CV7_4 = CERTIFIED` from **exactly** this freeze commit, each in its own
+    out-of-tree worktree, and the parent's independent check passed on the same frozen bytes; the run's
+    `PRIMARY_DISPOSITION` is `GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_CERTIFIED`. That wave result is the
+    **owning record** (run ledger §8/§10 and certification closeout §4–§6). This lane re-derived the freeze
+    identity, the blocker basis and the invariant conservation from repository bytes itself; it did **not**
+    re-run the certifier lanes and does not restate their findings as its own measurement.
+  - **`SPEC_READY_FOR_OWNER_REVIEW = YES`; `SPEC_READY_FOR_WRITING_PLANS = NO_PENDING_OWNER_REVIEW`;
+    `WRITING_PLANS_INVOKED = NO`; `IMPLEMENTATION_AUTHORIZED = NO`.** The written revision 7 did not exist when
+    the owner approved this bounded remediation design, so per the governing Superpowers hard gate the owner
+    must review and approve the **actual frozen Revision-7 artifact** before any plan writing. **Owner review
+    has NOT yet occurred, and therefore no `READY_FOR_WRITING_PLANS` state is asserted anywhere by this entry** —
+    and none exists on this surface. A certified specification is not an owner-approved specification; this
+    entry takes, decides, pre-empts and implies no owner decision.
+  - **The single blocker `CV6-3-F1` (family `R6-B2`) is CLOSED at its root — not narrowed.** Revision 6's §3.3
+    **"Authority citation form"** paragraph — a false universal, derived by this lane as the only blocker the
+    revision-7 turn was authorized to close — is **absent** from revision 7. Basis re-derived by this lane:
+    `grep -c 'Authority citation form'` → **1** on the revision-6 bytes versus **0** at the freeze and **0** in
+    the on-disk file; `grep -n 'Authority citation'` → no match of any variant; `grep -n 'one particular form'` →
+    no match; and `grep -n 'authority cell'` matches **only inside §1.1.F's own non-claim** ("no other section
+    of this specification may claim … that … every authority cell of any table uses one particular form"), so
+    **§1.1.F is no longer contradicted** by any section. The replacement §3.3 — "Declared counts — derived
+    echoes, not normative authority" — is a **non-assertion**, and the preamble and the 12-row echo table it
+    sits above are **byte-identical** to revision 6, with all 12 authority cells unchanged: 8 cite a stable
+    `TABLE-*` identity, 2 are the declared prose-set exceptions (`Conditional nodes` → §3.2; `Rank groups` →
+    "distinct ranks in §4.3"), and 2 name a §-local table or the §17 directory. The one sentence revision 7
+    added in §17 ("Section numbers are navigational prose, not authority") is a **different** claim and does
+    **not** re-assert the deleted universal: this lane falsification-tested it (`grep -nE '§[0-9.]+ is (the
+    )?authority'` → no match; §15's 21 `V-`rows contain no authority-cell or citation-form subject; `V-15`
+    re-counts §17's directory rows, consistent with §17 naming the **directory** as that count's authority).
+    **`RELOCATED_FALSE_UNIVERSAL = NONE`.** The defect was the universal itself, so deleting it required no new
+    identifier, table, check, predicate or failure code.
+  - **Prior families — all remain closed.** `R6-B1` = **CLOSED** — all **seven** special slots are explicitly
+    dispositioned in §8.3: `−1`, `−3`, `−5`, `−7` `BOUND_RETAINED_OBJECT` Mode A; `−2` Mode B; and `−4`, `−6`
+    `UNBOUND_SPECIAL_SLOT` **all-zero**, outside Mode A, outside Mode B and outside `P20`'s evidence-value
+    domain, with a non-zero `−4`/`−6` failing closed under `P12` (`SEAL_PROJECTION_ELISION_INVALID`). `R6-B3`
+    = **CLOSED** — the artifact self-identifies as **REVISION 7** (H1, the revision-identity prose and §1.1.A
+    all read REVISION 7) with **revision 6 as its immediate predecessor** (`70ed8b67…` / `93f334a0…`, matching
+    §1.1.B), and it contains no self-identity hex of its own. `R6-B4` = **CLOSED** — the false
+    `I-12`/`V-12`/`V-18` attribution is absent, and the no-producer-selected-retention rule is carried by §9.5
+    and `V-18`, with the spec stating explicitly that `I-12`/`V-12` are **not** relied on for it. Revision-5
+    `MB-C1` = **CLOSED** — §1.1.D still carries the normative prohibition on a manually maintained exhaustive
+    changed-section list, and §17's closing sentence states it names no revision-7 edit. Revision-5 `FV2-B1` =
+    **CLOSED** — `P20` (§9.5) has **exactly two** modes, **Mode A** `RETAINED_OBJECT` and **Mode B**
+    `RETAINED_SEAL_TIME_MEASUREMENT_ONLY`, whose closed exhaustive `MEASUREMENT_ONLY_DIGEST_KEYS` set has
+    **exactly two members** (`requirements_blob_sha256`, `cms_signature_blob_sha256`); the all-zero unbound
+    slots are declared **outside** the domain rather than given a third mode, and the two modes are mutually
+    exclusive by construction.
+  - **Unmoved invariants re-verified at this base.** **A′** remains the selected architecture (privacy-reduced,
+    content-addressed, CodeDirectory-anchored build-output evidence projection; §2 byte-identical to revision
+    6); the **`OD-1(a)`-only** scope is unchanged (`DR-1` retains and applies B1, `DR-9` supports `OD-1(a)`
+    only, with no live `OD-1(b)` branch); **B1 is unchanged** (§8.4/§8.5/§10.2 byte-identical to revision 6:
+    49/13/14 lines); Stage B = **`NEEDS_WORK`**
+    (`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`); **`C12 = NOT_OBSERVED`**;
+    the live v3 probe remains **NOT EXECUTED**; **no** Stage-B `CERTIFIED_CANDIDATE_SHA` (the revision-7 freeze
+    is a *design* subject commit, not a runtime candidate); maturity **`M3_SYNTHETIC_READY`** (value current; the
+    currency qualification already annotated above — "correct value, stale provenance" — still applies);
+    **`NOT_PROMOTED`** — no Gate promotion and no Stage-B `PASS`.
+  - **Canonical `main` — verified as far as a lane lawfully can.** Locally, `refs/heads/main`,
+    `refs/remotes/origin/main` and `refs/remotes/origin/HEAD` all resolve to
+    `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` (`git log -1` = "docs: align executor-aware subagent policy"),
+    and that commit is **not** an ancestor of this lane's base. **Honest limit: `NOT_OBSERVED` at the remote.**
+    A lane cannot reach the network, so no live `ls-remote`/fetch was possible; the canonical-main statement
+    rests on the last-fetched remote-tracking refs in this worktree, not on a live remote observation.
+  - **The durable design-ruling record remains the design authority, byte-unchanged.**
+    `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id
+    `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`, blob
+    `8259d48aac1bac40878a5288fc70e95f353431ac` — **identical** at the revision-6 freeze, the revision-7 freeze,
+    this base and on disk, with `git diff --stat <rev6> HEAD -- <path>` empty. Higher authorities are likewise
+    byte-unchanged: `CANONICAL_CONTRACTS.md` `c0b665d7…`; C² rev-6 spec `f0d070f6…`; revision-9 plan
+    `f6b89017…`; historical recovery design `1454b464…`.
+  - **The evidence-DAG line authorizes nothing by itself.** No implementation, no plan writing, no live probe,
+    no build or signing, no entitlement/signing widening, no provider/network egress, no model download, no
+    dependency install, and no Gate promotion is authorized by the revision-7 specification, by A′, or by the
+    design-ruling record. Design authority and runtime authorization are distinct and not transitive.
+  - **`HISTORICAL_AUDIT_PRIVACY_RESIDUAL` (spec §12.6) — disclosed, not repaired.** This surface carries
+    **one** pre-existing whole-file occurrence of the local-user-path class, in the `Worktree:` bullet near the
+    top of the file (line 36), introduced by the original portfolio-v1 init commit and **not** by this lane or
+    by any remediation turn. This lane's **insertions-only** mandate forbids rewriting it, so it is disclosed
+    here under the repository's `HISTORICAL_AUDIT_PRIVACY_RESIDUAL` class and left unrepaired; a later,
+    separately authorized hygiene turn may substitute the `<repo-root>` placeholder. Scan of the **inserted
+    region** with the same env-built patterns → **0 hits**, so this lane introduced no such value. This matches
+    the run ledger §9.6 and the closeout §8, which predicted exactly one such pre-existing occurrence.
+  - **Honest limit on the certification closeout.** The revision-7 closeout is cited above only as the record
+    that owns the wave; this lane did not verify any claim about the closeout's own bytes beyond the sections
+    it read. The revision-7 turn itself performed **no repair after the freeze**, so nothing about the blocker
+    stands deferred to a later revision-7 edit; the "later turn" deferral in the revision-6 entry above is
+    discharged **forward** by this freeze, not rewritten.
+  - **Insertion, digest and placeholder proof (this lane's own commands).**
+    ```
+    before:  wc -l <file>                                → 382   (376 pre-existing non-empty lines)
+    after:   wc -l <file>                                → 382 + 160
+             grep -c . <file>                            → 376 + 159
+             git diff --numstat <base> -- <file>         → 160  0
+             git diff <base> -- <file> | grep -c '^-[^-]' → 0
+             grep -nEo '[0-9a-f]{64}' <file>             → no match (whole file, exit 1)
+    local-user-path scan (patterns built from the environment, never inlined):
+             whole file       → 1 hit, the pre-existing `Worktree:` bullet at line 36 (disclosed above)
+             inserted region  → 0 hits
+    path forms used in the inserted region: `<repo-root>` / `<user-home>` / `<lane-root>` placeholders only
+    ```
+    The 382 pre-existing lines are retained byte-for-byte at their original positions (the entry was appended
+    by concatenation), so the `0` deletion count and the empty `-[^-]` match set are the mechanical
+    insertions-only proof. The full revision-7 spec digest is deliberately **not** inlined here: its one lawful
+    home is the run ledger §7 named above, and inlining it would create the second, drift-prone anchor home
+    documented as the `MB-1` defect class.
+- **State-surface ownership note (2026-09-20, evidence-DAG revision-7 remediation turn) — fifth entry.** This
+  reconciliation was performed by lane `S-R7-state-reconciliation`, an **exclusive-ownership `CANDIDATE_WRITE`**
+  lane whose writable set was **exactly two paths** — this file plus its own lane memo
+  `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/lanes/S-R7-state-reconciliation.md`.
+  The lane is **not** the author of the frozen revision-7 specification, **not** the author of the design-ruling
+  record, **not** the author of the run ledger, and **not** the author of the certification closeout.
+  `STATE_MAINTENANCE_PROTOCOL.md` §2 reserves global current-state updates for an **independent** reconciliation
+  agent, and §5 separates certified state from bookkeeping state — so the certification anchor named here is the
+  certified spec subject commit, not this bookkeeping head. The parent **independently verified** this
+  candidate; that verification is a **review, not an independent certification**. Honest limit: this surface
+  therefore remains **`NOT_CERTIFIED`** as an attested state, and **owner review has not occurred**. No runtime
+  action of any kind — build, signing, probe, provider/network egress, model download, dependency install, public
+  API change or Gate promotion — was performed by this lane. History preservation honored at this lane's base
+  `6831c8d3…`: **376** pre-existing non-empty lines (382 lines total), **0 missing**; insertions only,
+  **0 deletions and 0 rewrites**; and the surface remains free of any 64-hex digest
+  (`grep -nEo '[0-9a-f]{64}'` → no match after this edit).
