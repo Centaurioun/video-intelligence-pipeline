@@ -229,11 +229,31 @@ fabricated; a value that could not be observed at write time is omitted rather t
 Appended by the sync-evidence amendment commit after the push:
 
 ```
-WORK_COMMIT       = <recorded post-push>
-SYNC_COMMIT       = <recorded post-push>
-PUSH_HEAD         = <recorded post-push>
-ORIGIN_CONTROLLER = <recorded post-push>
+WORK_COMMIT       = 82df70236d5e6dce86aed7e9f7c81e14f4d4c1f3
+SYNC_COMMIT       = recorded in the main agent's final response (this amendment commit)
+PUSH_HEAD         = 82df70236d5e6dce86aed7e9f7c81e14f4d4c1f3
+ORIGIN_CONTROLLER = 82df70236d5e6dce86aed7e9f7c81e14f4d4c1f3
 LOCAL_MAIN        = e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b
 ORIGIN_MAIN       = e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b
-END_SYNC_STATUS   = <recorded post-push>
+END_SYNC_STATUS   = SYNCED
 ```
+
+Push evidence (non-force):
+
+```
+pre-push  origin/controller/gate0/portfolio-v1 = 59b8bfaeeab9aa74763543755c38ca4384102687
+push      "59b8bfa..82df702  controller/gate0/portfolio-v1 -> controller/gate0/portfolio-v1"
+ancestry  FAST_FORWARD_SAFE
+post-push local HEAD == origin/controller/gate0/portfolio-v1 == 82df70236d5e6dce86aed7e9f7c81e14f4d4c1f3
+MAIN      local == origin/main == e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b  (MAIN_UNCHANGED_AND_SYNCED)
+verifier  `bash scripts/verify-workspace.sh --require-pushed`:
+          PASS  high-confidence secret scan has no tracked-file matches
+          PASS  GitHub repository visibility is private
+          FAIL x3 pre-existing and unchanged (local branch is not main;
+                reference-pack source/map integrity; prototype .env.local)
+          — no new FAIL introduced by this turn
+```
+
+The sync-evidence amendment changes only this ledger; the review and the six lane memos are byte-unchanged
+by it. `SYNC_COMMIT` cannot name itself, so it is identified structurally as the amendment whose diff adds
+exactly these §9.1 lines and is reported in the main agent's final response.
