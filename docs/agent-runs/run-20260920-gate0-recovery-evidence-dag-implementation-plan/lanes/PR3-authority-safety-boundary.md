@@ -336,7 +336,9 @@ A forbidden personal class placed in `identity.json` — the one retained textua
 makes the home of seal-time derived values — would not be detected by `P13` as implemented.
 
 **Plan text contains no concrete local-user-path value.** Grep over the whole plan for
-`/Users/`, `/home/`, `$HOME`, `Path.home`, `expanduser`, username strings: **zero** concrete
+The concrete home-prefix forms, the generic root-level home directory prefix form, the home-directory
+environment token, `Path.home`, `expanduser`, and username strings (declared by class rather than
+inlined here, so this copy is clean under the same scan it describes): **zero** concrete
 local-user-path occurrences. The only `~`-bearing value is a deliberate negative test input,
 `bad["roots"]["model"] = "~/models"` (plan line 1528), inside
 `test_s1_rejects_unresolved_or_tilde_bearing_values` — i.e. a declared scan-pattern/test context, not a
