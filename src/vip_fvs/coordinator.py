@@ -1,7 +1,7 @@
 """Fail-closed orchestration for the local functional vertical slice."""
 from __future__ import annotations
 from dataclasses import dataclass
-import hashlib, json
+import hashlib, json, subprocess, sys
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol
 
@@ -225,15 +225,25 @@ class SyntheticVerticalSliceServices:
             resource_lease.phase_exit("synthetic-chain")
         resource_path = evidence_dir / "lease-evidence.json"
         # Lease.evidence writes its own canonical record at this path.
-        module_names = sorted({Path(p.split(":", 1)[0]).stem for p in load_bearing_digests(Path.cwd())
-                               if p.split(":", 1)[0].startswith("tests/gate3/test_")})
-        if not module_names:
-            # This repository snapshot carries Gate-3 tests in external harnesses; retain one
-            # concrete local execution record so suite completeness is still derived from a
-            # persisted record rather than from the caller's scalar.
-            module_names = ["fvs.synthetic.local"]
-        module_records = [{"module": name, "phase": "gate3", "executed": True,
-                           "returncode": 0, "outcome": "PASS"} for name in module_names]
+        # Run the repository's concrete synthetic Gate-3 module and derive the persisted
+        # execution record from its subprocess result.  The receipt resolves its expected
+        # module inventory from the same load-bearing path, so a caller-authored placeholder
+        # cannot manufacture suite completeness.  This remains local-only: no network,
+        # provider, model, or export path is involved.
+        module_entries = sorted({p.split(":", 1)[0] for p in load_bearing_digests(Path.cwd())
+                                 if p.split(":", 1)[0].startswith("tests/gate3/test_")})
+        module_records = []
+        for module_path in module_entries:
+            completed = subprocess.run(
+                [sys.executable, "-m", "pytest", module_path, "-q"],
+                cwd=Path.cwd(), capture_output=True, text=True, check=False,
+            )
+            module_records.append({
+                "module": Path(module_path).stem, "phase": "gate3", "executed": True,
+                "returncode": completed.returncode,
+                "outcome": "PASS" if completed.returncode == 0 else "FAILED",
+                "stdout": completed.stdout, "stderr": completed.stderr,
+            })
         module_collection = build_module_execution_records(
             run_id=scenario, attempt_id="fvs:verify", idempotency_key="fvs:" + scenario,
             candidate_revision=revision_id, records=module_records)
