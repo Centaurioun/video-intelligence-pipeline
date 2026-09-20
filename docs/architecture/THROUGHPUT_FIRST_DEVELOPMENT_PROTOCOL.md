@@ -365,3 +365,57 @@ Its purpose is to prevent detailed child output from permanently contaminating/r
 
 Prefer concise reports and targeted evidence even in files.
 
+## 15. Milestone Goals and rolling-frontier execution
+
+External user Goals are **milestone-sized**, not task-sized.
+
+A task, implementation unit, review, fixture, adapter, or bugfix inside a plan is an internal scheduling unit. Completing one internal unit is not a reason to return to the owner.
+
+The main orchestrator should continue autonomously until the milestone's terminal condition is reached or a genuine hard-stop condition applies.
+
+### 15.1 Rolling frontier
+
+The main maintains a dependency graph and continuously schedules every useful ready node.
+
+When a child completes:
+1. verify its compact handoff;
+2. integrate or adjudicate the result;
+3. mark newly unblocked nodes ready;
+4. dispatch new useful children immediately;
+5. retire the completed child from the active set.
+
+Do not wait for an entire wave when one completed dependency can unlock useful work.
+
+### 15.2 Concurrency
+
+Use as much dependency-safe concurrency as the task genuinely supports.
+
+Typical target:
+- 6–16 useful concurrent lanes for a broad integration milestone;
+- more only when there are truly independent ownership boundaries.
+
+The harness may support dozens of children, but unused capacity is not a reason to manufacture duplicate work or overlapping implementers.
+
+Parallel lanes should have exclusive file/contract ownership whenever possible. Shared-contract changes are integrated by the main in a controlled sequence.
+
+### 15.3 Owner interruption policy
+
+Do not return to the owner after ordinary:
+- task completion;
+- child completion;
+- review completion;
+- non-load-bearing deferred finding;
+- routine bugfix.
+
+Return only when:
+- the milestone terminal condition is reached;
+- an explicit hard authorization boundary is reached;
+- destructive/irreversible action is required;
+- three root-cause-confirmed fixes expose an architectural blocker;
+- no dependency-safe path forward remains.
+
+### 15.4 Milestone duration
+
+No fixed wall-clock duration is promised. The scheduling objective is to maximize useful work per owner interaction, not to artificially consume time.
+
+A good Goal may run many internal tasks, child lifecycles, reviews, test/fix loops and integration steps before it returns.
