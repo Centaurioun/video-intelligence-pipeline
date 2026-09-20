@@ -272,11 +272,17 @@ the owning record for the wave.
    `home-prefix/Repos/video-intelligence-pipeline-gate0` → `<repo-root>`; residual concrete home prefix →
    `<user-home>`. Only path literals changed; no finding, measurement, verdict or quotation was altered.
 5. **Post-substitution scan.** **0** hits in the spec, the ledger and both memos.
-6. **One pre-existing occurrence in a file this turn may modify.** If the post-verdict state reconciliation
-   appends to `docs/gates/gate0/COORDINATOR_STATE.md`, that file carries **one** pre-existing whole-file
-   occurrence of the class in its `Worktree:` bullet, introduced by the original portfolio-v1 init commit and
-   **not** by this turn; it is recorded as a `HISTORICAL_AUDIT_PRIVACY_RESIDUAL`, disclosed and left
-   unrepaired (the reconciliation mandate is insertions-only), exactly as the revision-6 ledger records.
+6. **One pre-existing occurrence in a file this turn modifies — disclosed, not repaired.** The turn's
+   state-reconciliation step **modifies** `docs/gates/gate0/COORDINATOR_STATE.md`, which carries **one**
+   pre-existing whole-file occurrence of the local-user-path class in its `Worktree:` bullet (line 36),
+   introduced by the original portfolio-v1 init commit and **not** by this turn. The reconciliation lane's
+   insertions-only, history-preserving mandate forbids rewriting that pre-existing line, and §12.6 itself
+   directs that historical appearances be recorded as **`HISTORICAL_AUDIT_PRIVACY_RESIDUAL`** rather than
+   repaired by history rewriting. It is therefore **disclosed here and left untouched**; the **inserted**
+   region of that file contains **0** hits, and the file carries no 64-hex digest
+   (`grep -nEo '[0-9a-f]{64}'` → no match). This turns the honest whole-file count for this turn's
+   modified-file set from zero to one **pre-existing historical** occurrence, and that is stated rather than
+   hidden. A later, separately authorized hygiene turn may substitute the placeholder.
 7. **Preservation, not history rewriting.** Lane-branch memo blobs and pre-sanitization controller blobs
    remain in Git unchanged; nothing was amended, rebased, reset or force-pushed.
 8. **No personal signing value, certificate common name, email address, personal name, or team-identifier
@@ -317,21 +323,35 @@ against the same immutable freeze. `PRIMARY_DISPOSITION = GATE0_RECOVERY_EVIDENC
 
 ## 11. Post-verdict state reconciliation
 
-Performed only after the PASS verdict, forward-only, and never over the frozen spec. Recorded in the
-certification closeout §8: the independent exclusive-ownership lane
-`S-R7-state-reconciliation` appended one history-preserving entry to `docs/gates/gate0/COORDINATOR_STATE.md`
-recording the exact certified revision-7 subject, `SPEC_CERTIFIED = YES`, `READY_FOR_OWNER_REVIEW`,
-implementation `NOT_AUTHORIZED`, `SPEC_READY_FOR_WRITING_PLANS = NO_PENDING_OWNER_REVIEW`, and the unmoved
-invariants (Stage B `NEEDS_WORK`, `C12 = NOT_OBSERVED`, live v3 probe `NOT_EXECUTED`, no runtime
-`CERTIFIED_CANDIDATE_SHA`, `NOT_PROMOTED`). Insertions only; no 64-hex digest added; the surface's one
-pre-existing historical local-user-path occurrence is disclosed and left unrepaired per §9.6/§9.7.
+Performed only after the PASS verdict, forward-only, and never over the frozen spec. The independent
+exclusive-ownership lane `S-R7-state-reconciliation` produced one commit on its lane branch
+(`c737a9d078e36fbcac4dff1e69b0b519a1b1625e`, base `6831c8d3d9967a2d31e2a37642ada99948f5bc47`),
+cherry-picked onto the controller branch, with exactly two paths and **610 insertions / 0 deletions**
+(`COORDINATOR_STATE.md` +160/−0 and its own memo +450/−0). It records the exact certified revision-7 subject
+identity, `SPEC_CERTIFIED = YES`, `SPEC_READY_FOR_OWNER_REVIEW = YES`, implementation `NOT_AUTHORIZED`,
+`SPEC_READY_FOR_WRITING_PLANS = NO_PENDING_OWNER_REVIEW`, and the unmoved invariants (Stage B `NEEDS_WORK`,
+`C12 = NOT_OBSERVED`, live v3 probe `NOT_EXECUTED`, no runtime `CERTIFIED_CANDIDATE_SHA`, `NOT_PROMOTED`).
+History preserved: 376 pre-existing non-empty lines at base, 535 after, 0 missing/deleted/rewritten, the
+pre-existing prefix bytes hash-identical to the pre-edit blob (`8a8b73d9…`), and no 64-hex digest anywhere
+on the surface. The lane reported `EFFECTIVE_MODEL = NOT_OBSERVED`; the parent **verified the effective
+values from supported runtime metadata** for that lane's session (`deepseek-flash` / `reasoningEffort=high`,
+provider `deepseek-official`, mode `continuable`, matching the spawn contract) and therefore accepted the
+candidate. The parent's verification is a **review, not an independent certification**, so the surface
+remains `NOT_CERTIFIED` as an attested state. The frozen specification was not touched
+(`git diff 9c9d1f7e..HEAD -- <spec>` is empty).
 
 ## 12. Child-lane closure record
 
-Six lane worktrees are used this turn (two pre-edit review lanes, four certification lanes), each in its own
-out-of-tree worktree under `<lane-root>/run-20260920-gate0-recovery-evidence-dag-spec-revision7/lanes/<lane_id>`.
-Each lane is **completed-inactive**: its memo was verified at its lane-branch commit, copied to the
-controller branch, dispositioned and (where needed) sanitized per §9. Lane worktrees are removed once their
-evidence is durable; lane branches are **retained** deliberately as the preserved originals of the memo bytes
-this run cites. No lane spawned a child, and no lane wrote the specification, the design ruling, the ledger
-or the closeout.
+Seven lane worktrees were used this turn (two pre-edit review lanes, four certification lanes, one
+state-reconciliation lane), each in its own out-of-tree worktree under
+`<lane-root>/run-20260920-gate0-recovery-evidence-dag-spec-revision7/lanes/<lane_id>`.
+
+* Every lane is **completed-inactive**: each lane's memo was verified at its lane-branch commit, copied to
+  the controller branch, dispositioned and (where needed) sanitized per §9. No lane is reused for further
+  work. No lane spawned a child, and no lane wrote the specification, the design ruling, the ledger or the
+  closeout.
+* All seven lane **worktrees have been removed** after their evidence became durable on the controller
+  branch and on the lane branches.
+* All seven lane **branches are retained** deliberately: they are the preserved originals of the memo bytes
+  this run cites (three controller-branch memo copies required path/pattern-literal sanitization). They are
+  local-only, not pushed, which is the repository default.

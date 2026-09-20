@@ -239,20 +239,28 @@ None of these is a revision-7 regression, and none was touched (strict scope).
 
 On the PASS verdict, a separate, independent, exclusive-ownership lane
 (`S-R7-state-reconciliation`, branch
-`agent/run-20260920-gate0-recovery-evidence-dag-spec-revision7/S-R7-state-reconciliation`) appended one
-forward-only, history-preserving entry to `docs/gates/gate0/COORDINATOR_STATE.md` recording: the exact
-certified revision-7 subject identity; `SPEC_CERTIFIED = YES`; `READY_FOR_OWNER_REVIEW`; implementation
-`NOT_AUTHORIZED`; `SPEC_READY_FOR_WRITING_PLANS = NO_PENDING_OWNER_REVIEW`; Stage B `NEEDS_WORK`;
-`C12 = NOT_OBSERVED`; live v3 probe `NOT_EXECUTED`; no runtime `CERTIFIED_CANDIDATE_SHA`; `NOT_PROMOTED`.
-Write scope was exactly two paths, insertions only, with no 64-hex digest added to the surface; the parent
-independently verified the candidate (insertion-only, digest-free, blocker-closure basis re-derived) and that
-verification is a **review, not an independent certification**. The lane is not the author of the
-specification or of the design record.
+`agent/run-20260920-gate0-recovery-evidence-dag-spec-revision7/S-R7-state-reconciliation`, base
+`6831c8d3d9967a2d31e2a37642ada99948f5bc47`, commit `c737a9d078e36fbcac4dff1e69b0b519a1b1625e`,
+cherry-picked onto the controller branch) appended one forward-only, history-preserving entry to
+`docs/gates/gate0/COORDINATOR_STATE.md` recording: the exact certified revision-7 subject identity (all four
+values re-derived by the lane); `SPEC_CERTIFIED = YES`; `SPEC_READY_FOR_OWNER_REVIEW = YES`; implementation
+`NOT_AUTHORIZED`; `SPEC_READY_FOR_WRITING_PLANS = NO_PENDING_OWNER_REVIEW`; and the unmoved invariants
+(Stage B `NEEDS_WORK`, `C12 = NOT_OBSERVED`, live v3 probe `NOT_EXECUTED`, no runtime
+`CERTIFIED_CANDIDATE_SHA`, `NOT_PROMOTED`). Write scope was exactly two paths — `COORDINATOR_STATE.md`
+(+160/−0) and its own memo (+450/−0) — **610 insertions and 0 deletions**, with the pre-existing prefix bytes
+hash-identical to the pre-edit blob, 376 pre-existing non-empty lines all retained, and no 64-hex digest
+added to the surface. The parent independently verified the candidate (insertion-only, digest-free, blocker
+closure re-derived) and additionally verified the lane's effective model/reasoning from supported runtime
+metadata (`deepseek-flash` / `high`, provider `deepseek-official`), which the lane itself had reported as
+`NOT_OBSERVED`; that verification is a **review, not an independent certification**. The lane is not the
+author of the specification or of the design record, and no `READY_FOR_WRITING_PLANS` state is asserted
+anywhere by the entry.
 
 The state surface carries **one pre-existing** whole-file local-user-path occurrence in its `Worktree:`
 bullet, introduced by the original portfolio-v1 init commit and **not** by this turn; it is disclosed (run
 ledger §9) as a `HISTORICAL_AUDIT_PRIVACY_RESIDUAL` and left unrepaired because the reconciliation mandate
-is insertions-only and §12.6 directs historical appearances to be disclosed rather than rewritten.
+is insertions-only and §12.6 directs historical appearances to be disclosed rather than rewritten. The
+inserted region contains 0 such hits.
 
 **The frozen specification was never mutated during reconciliation.**
 
