@@ -465,3 +465,19 @@ retained and **0** deleted or rewritten, and no 64-hex digest anywhere on the su
 RECONCILED`; `SPEC_CERTIFIED = NO`; `SPEC_READY_FOR_OWNER_REVIEW = NO_PENDING_REMEDIATION`;
 `SPEC_READY_FOR_WRITING_PLANS = NO`. The parent independently verified the candidate
 (insertion-only, digest-free, blocker basis re-derived). The frozen specification was **not** touched.
+
+## 13. Child-lane closure record
+
+Eight lane worktrees were used in this turn (three pre-edit review lanes, four certification lanes, one
+state-reconciliation lane), each in its own out-of-tree worktree under
+`<lane-root>/run-20260920-gate0-recovery-evidence-dag-spec-revision6/lanes/<lane_id>`.
+
+* Every lane is **completed-inactive**. Each lane's memo was verified at its lane-branch commit, copied to
+  the controller branch, dispositioned, and (for the run-evidence copies) sanitized for the local-user-path
+  class as §11 records. No lane is reused for further work.
+* All eight lane **worktrees have been removed** after their evidence became durable on the controller
+  branch and on the lane branches.
+* All eight lane **branches are retained** deliberately: they are the preserved originals of the memos whose
+  pre-sanitization bytes this run cites. They are local-only (not pushed), which is the repository default.
+* No lane spawned a child (`delegationDepth = 1` observed where the lane could observe it), and no lane
+  wrote the specification, the design ruling, the ledger or the closeout.
