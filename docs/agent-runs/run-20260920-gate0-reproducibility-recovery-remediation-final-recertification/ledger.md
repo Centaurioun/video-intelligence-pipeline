@@ -185,3 +185,174 @@ Recorded here because the parent found them by direct reading; lane verdicts are
 
 None of the four is a security-predicate weakening or an unexecutable lifecycle step on the evidence
 measured. Their materiality is re-judged in §8 after the lane verdicts.
+
+## 7. Lane registry, preflight verification and dispositions
+
+All four lanes were spawned in one wave from the frozen base `e241d4ee…` with `REVIEW_ONLY` write
+authority limited to their own memo path, `deepseek-flash` / reasoning `high` declared, and no nested
+delegation. **Two of the four lanes committed their memo to a WRONG run namespace and were rejected on
+process grounds; both were respawned.** Full evidence below.
+
+| Lane | Branch | Base | Head | Observed memo path | Verdict | Disposition |
+|---|---|---|---|---|---|---|
+| `RC1-authority-provenance-owner-decision` | `agent/<run>/RC1-authority-provenance-owner-decision` | `e241d4ee` | `79171eeb9b0f1ddda391d0119b1c291699340889` | **`docs/agent-runs/run-20260920-gate0-reproducibility-recovery-remediation-final-certification/lanes/RC1-…md`** — WRONG namespace | `CERTIFIED` (as reported) | **REJECTED — write-scope violation.** Memo preserved in its lane commit; not integrated |
+| `RC2-evidence-lifecycle-reproducibility` | `agent/<run>/RC2-evidence-lifecycle-reproducibility` | `e241d4ee` | `500201735c62925a71bb38602d0448ea61c7a74b` | `docs/agent-runs/run-20260920-gate0-reproducibility-recovery-remediation-final-recertification/lanes/RC2-…md` | `NOT_CERTIFIED` | **INTEGRATED** (byte-identical: lane blob `36c63f81…` == canonical blob `36c63f81…`) |
+| `RC3-security-adversarial-nonweakening` | `agent/<run>/RC3-security-adversarial-nonweakening` | `e241d4ee` | `9d46d73baf7b1088e37f929882db3b71e14556e9` | **`…-remediation-final-certification/lanes/RC3-…md`** — WRONG namespace | `NOT_CERTIFIED` (as reported) | **REJECTED — write-scope violation.** Memo preserved in its lane commit; not integrated |
+| `RC4-state-review-completeness` | `agent/<run>/RC4-state-review-completeness` | `e241d4ee` | `f1d6b6d4589e02da8c69760aab74e13e3b973839` | `docs/agent-runs/<run>/lanes/RC4-…md` (correct `…remediation-final-recertification`) | `STATE_AND_REMEDIATION_NOT_CERTIFIED` | **INTEGRATED** (byte-identical: lane blob `d6a97209…` == canonical blob `d6a97209…`) |
+| `RC1R-authority-provenance-owner-decision` | `agent/<run>/RC1R-authority-provenance-owner-decision` | `e241d4ee` | see §9 | correct namespace | see §9 | see §9 |
+| `RC3R-security-adversarial-nonweakening` | `agent/<run>/RC3R-security-adversarial-nonweakening` | `e241d4ee` | see §9 | correct namespace | see §9 | see §9 |
+
+### 7.1 Preflight verification performed by the parent (per lane)
+
+For every lane the parent ran, in the lane worktree: `git rev-parse --abbrev-ref HEAD`;
+`git rev-parse HEAD`; `git rev-parse HEAD^`; `git diff --name-only e241d4ee HEAD`; and
+`git status --porcelain --untracked-files=all`.
+
+| Lane | Branch correct | `HEAD^` == `e241d4ee` | Untracked outside pre-existing | Changed paths |
+|---|---|---|---|---|
+| RC1 | yes | yes | none | **exactly one path — but the wrong run namespace** |
+| RC2 | yes | yes | none | exactly its own memo path in the assigned namespace |
+| RC3 | yes | yes | none | **exactly one path — but the wrong run namespace** |
+| RC4 | yes | yes | none | exactly its own memo path in the assigned namespace |
+
+### 7.2 Write-scope violations (run-process defects, not design blockers)
+
+The assigned run id is
+`run-20260920-gate0-reproducibility-recovery-remediation-final-recertification`. Two lanes instead
+created and wrote under
+`run-20260920-gate0-reproducibility-recovery-remediation-final-certification` — a **different**
+directory that exists at no commit at the frozen base and that collides with neither the failed
+2026-09-20 final-certification run (`run-20260920-gate0-reproducibility-recovery-final-certification`)
+nor this run. Both lanes therefore wrote outside their declared `allowed_write_paths`.
+
+- `SUBAGENT_LANE_PROTOCOL.md` §4.1: "Any unknown tracked or untracked path is a hard
+  `PREFLIGHT_BLOCKED`/`REJECTED` condition; it must not be silently staged, deleted, or widened."
+- Both lanes are recorded `REJECTED` (process), `COMPLETED_INACTIVE`, never reused.
+- Their evidence is **preserved** (not deleted) and its identity is recorded here:
+
+| Rejected lane | Head | Wrong memo path committed | Memo blob | Memo sha256 | Lines |
+|---|---|---|---|---|---|
+| RC1 | `79171eeb9b0f1ddda391d0119b1c291699340889` | `docs/agent-runs/run-20260920-gate0-reproducibility-recovery-remediation-final-certification/lanes/RC1-authority-provenance-owner-decision.md` | `56f18841792a056303e95c933297232214c35c35` | `ef4aa8554bdec91ccb1a9566d24bac1c071588efc484334d2cbcb54e91224327` | 545 |
+| RC3 | `9d46d73baf7b1088e37f929882db3b71e14556e9` | `…-remediation-final-certification/lanes/RC3-security-adversarial-nonweakening.md` | `a6389c2da96c1d518e986028b21c9e6e05b3d829` | `763cfc1c7036fc7a45a868046388c926ce15ae77370b52c9c58881634ed821dd` | 553 |
+
+- The wrong-namespace directory **does not exist in the canonical controller worktree** and was never
+  staged or committed there (`test -d` → absent; the empty file created by the parent's first
+  integration attempt was immediately removed and is not in any commit). No spurious run namespace is
+  introduced into the repository.
+- Because the two verdicts could not be accepted as integrated lane memos, both scopes were respawned
+  as fresh, path-corrected `high` lanes (`RC1R`, `RC3R`) from the same frozen base, each with an
+  explicit write-scope gate. This is a lane respawn inside the authorized wave, **not** a new
+  remediation generation.
+
+### 7.3 Parent independent verification of the reported material blockers
+
+Each blocker below was re-derived by the parent from the design text and, where applicable, from the
+repository, **without** relying on the lane's report. Line numbers are the design's lines at the
+frozen base (1593-line revision, blob `1454b464…`).
+
+**RC2-BLK-1 — the A14 ↔ A17 digest cycle makes the pre-build anchor commit `S` uncreatable
+(CONFIRMED, MATERIAL).**
+- `:472` (A14): "the digest of every artifact that exists at the pre-build freeze (A1, A2, A4, A5, A6,
+  A7, A8, A9, A12(open), A15, A16(pre-build), **A17**)" and "its own digest is recorded in A17".
+- `:475` (A17): "the digests of **A1, A2, A7, A14, A15**, as read from the commit object `S`".
+- `:416` / `:691–695` (C7b): A14 **and** A17 are among the artifacts committed together as the single
+  pre-build anchor commit `S`; `:692` restates the anchored set and `:694–695` requires re-reading
+  every anchor from `S` and failing `PREBUILD_ANCHOR_NOT_FROZEN` otherwise.
+- Parent search for any acyclicity/exclusion text (`grep -nE "exclud|acyclic|circular|mutual|other
+  than A17|except A17|A17 is not|not in A14|A14 is not"`) found **no** exclusion rule.
+- Therefore A14's bytes depend on A17's final bytes and A17's bytes depend on A14's final bytes, with
+  no fixed point available; `S` cannot be created; C7b's own guard makes C9 unreachable. This is the
+  **MB-1 / RD-7 unsatisfiability class** recurring on the artifact pair that carries MB-5's entire
+  delivered mechanism. **MB-5 is NOT closed.**
+- The design's own "coverage audit" (`:501–504`) and §14.3's MB-5 row (`:1447`) both assert the
+  artifact chain and anchor set are complete and non-circular; neither mentions the A14→A17 edge.
+
+**RC2-BLK-2 — a pre-build manifest that is re-verified after A16 is rewritten (CONFIRMED, MATERIAL).**
+- A14's list (`:472`) includes **A16(pre-build)** and **A12(open)**, and A14 is described as
+  "verifiable with `shasum -c`".
+- `:498` (A16 lifecycle row) gives A16 the creating stages "C7b (pre-build portion), **C7c**
+  (result/delta)" and the design's fail-closed rule at `:748` requires A16 to carry `b1_result`; §8
+  `:1001` binds `BASELINE_ANCHOR_NOT_APPLIED` to "**C7c** (post-sign; record A16)".
+- Execution order (`:426–428`) is `… C9b → C7c → C10 …`, and §5.4 step 1 (`:512`) — part of C10 —
+  requires "Verify `MANIFEST.sha256`".
+- Hence on a correct run A16's bytes differ from its A14 entry before C10, so the manifest check
+  cannot pass at the stage that requires it: the **MB-4 class** (a check bound to a stage at which it
+  cannot hold) reappears at C10. A12(open)→A12(final) at C11 (`:494`) is a second, latent instance of
+  the same defect. The non-anchored A14 entries A4/A5/A6/A8/A9 lose their only check.
+
+**RC3-B1 — the B1 bypass discriminator is producer-authored and bound by nothing (CONFIRMED,
+MATERIAL).**
+- `:828` keys the fail-closed rule on "the recorded `od_1_reading` in A16"; `:748` satisfies
+  `BASELINE_ANCHOR_NOT_APPLIED` when the reading is `(b)` **and** A16 carries a complete supersession
+  record.
+- Parent measurement: `baseline_predicate_binding` occurs **once** in the design (`:475`, A17's
+  definition) and `a17_anchor_ref` occurs **once** (`:474`, A16's definition); **neither has any
+  consumer** at any step or predicate.
+- `:1014` (V2) is explicitly "declared but not step-bound"; `:962` places V2's implementation in
+  **Tier 1**; §6's Tier-0 protection statement (`:931–935`) enumerates C7a/C7c, C9's denylist and B1
+  but does **not** disclose that V2 is unfireable; OD-6's owner-visible consequence list (`:1157–1161`,
+  O-8) names only D-2 and the allowlist closure.
+- Abuse path: record `od_1_reading = "b"` with a fabricated `owner_authorization_ref` and delta, sign
+  the measured 8-entry form, satisfy C7c's supersession branch → B1 never evaluated, no code fires.
+  By the design's own words (`:818–821`) B1 is the **only** baseline-relative anti-widening detector.
+- The specific MB-6 reading ("OD-1(a) + OD-3/M1 read as authority to drop B1") **is** closed, so MB-6
+  is **PARTIALLY** closed, not closed.
+
+**RC3-B2 — A16 is committed in `S` but is not anchor-verified (CONFIRMED, MATERIAL as the laundering
+mechanism for RC3-B1).**
+- C7b's commit list (`:416`, `:691–692`) includes `A16(pre-build)`; the anchored set (`:692`) is
+  "A1, A2, A7, A14, A15 — and A17 itself"; C7c's table (`:743`) checks exactly that set; §5.4 step 1
+  (`:512–515`) likewise.
+- No step compares A16's working-tree bytes to `git cat-file -p S:<A16>`. A post-build rewrite of
+  A16's `od_1_reading`/disposition from `(a)` to `(b)` is therefore undetected, while `S` (the frozen
+  substantive candidate) still records `(a)` — so RC3-B1's election is not merely available but
+  unlaunderable-by-detection.
+- §8 `:999`'s `FROZEN_EVIDENCE_MUTATED_BY_BUILD` row says the original overwrite defect "**and** the
+  post-build-rewrite path, both caught"; that sentence is scoped to "an anchored artifact (A1, A2, A7,
+  A14, A15 or A17)", so it is not literally false, but a reader reasonably reads it as covering the
+  pre-build freeze — and the one load-bearing artifact committed in `S` that selects the baseline
+  predicate is outside it.
+- The parent had independently recorded this gap in §6.4 item 3 as an auditability observation before
+  reading RC3; in combination with RC3-B1 it is material.
+
+**RC4-B1 — a reported final-certification lane comment has no disposition, while two surfaces claim
+none is missing (CONFIRMED, MATERIAL).**
+- `FC2-reproducibility-evidence.md:435–438` raises **N-12 (identity-code ambiguity)**: "§5.5 `:408–409`
+  defines `GENERATION_NAMESPACE_REUSE`; §5.2 uses `GENERATION_IDENTITY_ALREADY_EXISTS` at C1 and
+  `GENERATION_IDENTITY_COLLISION` at C11, which §8 `:640` then groups. Three codes, two concepts, and
+  `GENERATION_IDENTITY_COLLISION` is never defined."
+- Parent measurement: `grep -rn "N-12" docs/agent-runs/run-20260920-gate0-reproducibility-recovery-design-remediation/`
+  → **no output**; `GENERATION_IDENTITY_COLLISION` occurs in the design only at `:422` (C11) and
+  `:1010` (§8) and is defined nowhere, while `GENERATION_NAMESPACE_REUSE` is now defined at §5.5.
+- This falsifies design §14.3 `:1482–1483` ("They are dispositioned here so that no reported finding is
+  left without a disposition") and the remediation closeout §1 (`:21`) claim that every omitted comment
+  "has a recorded disposition". The remediation's own completeness check (ledger §9 `:182`, closeout §9
+  `:168`) is a literal-ID grep and cannot detect a never-numbered lane comment. Same defect class as
+  MB-1/MB-2 (a formal record asserting completeness it does not have).
+
+**RC4-B2 — `NB-3` is not genuinely closed, and a recorded deterministic check is a false `PASS`
+(CONFIRMED, MATERIAL (narrow)).**
+- §5.2 `:444–445` still states "Every failure code in the §8 table is bound to **exactly one** canonical
+  stage above". Parent mechanical extraction of §8 (`:988–1014`) gives
+  `MANIFEST_INCOMPLETE → C2, C4` (and the §5.2 table itself lists `MANIFEST_INCOMPLETE` at both C2 and
+  C4 rows); `RENDER_INPUT_NOT_FROZEN → C6 + re-asserted C7a/C7c`;
+  `SIGNING_ENTITLEMENTS_NOT_FROZEN → C7a + re-asserted C7c`; `SIGNING_IDENTITY_DRIFT → "C9, A9"` (A9 is
+  an artifact, not a stage). The same sentence's carve-out calls
+  `BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE` "not bound to a §5.2 step" although §8 binds it to
+  **C7c**, and only the V1/V2 rows literally self-declare non-step-binding; §13 E-21 (`:1357`) repeats
+  "every other code is bound to exactly one canonical stage".
+- Remediation ledger §9 (`:188`) records this mechanical binding check as "**PASS** — … and no code is
+  bound to more than one canonical stage". That `PASS` is contradicted by the design's own tables.
+- Materiality is narrow: the authoritative §8 table is explicit and no predicate changes, but a
+  verification record asserts a check passed that did not — the MB-1 "condition certified as closed
+  that remains open" class.
+
+### 7.4 What the parent independently CONFIRMED as sound
+
+Reproduced by the parent (§6) and by at least one lane: the baseline/`codesign` identity pair and the
+structural serialization proof; the 3-key allowlist, 4 read-only + 1 read-write, no network key; the
+build-script and renderer claims that C7a/C7c/RD-1 rest on; the host shape behind §5.4 step 6; the v2
+receipt provenance chain; the plan revision history; V1's absent host surface and the unimplemented
+allowlist closure; the certification chronology; the non-circular integrity anchor; the frozen-surface
+diffs; and all formal-state invariants. **No security predicate was relaxed by the remediation, and no
+failed certification is described as passed or survived.**
