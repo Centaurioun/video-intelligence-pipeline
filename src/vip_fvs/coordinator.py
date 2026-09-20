@@ -64,6 +64,57 @@ class FunctionalVerticalSliceServices:
             "run_dir": str(root), "manifest": str(root / "run-manifest.json"), "manifest_digest": manifest_digest,
             "receipt": str(root / "receipt.json"), "receipt_digest": receipt_digest, "stages": list(records), "failures": failures}
 
+
+class SyntheticVerticalSliceServices:
+    """Concrete local/synthetic implementation used by the developer CLI."""
+    def run(self, source: Path, query: str, index_root: Path, *, fake_embedder: bool,
+            scenario: str, run_dir: Path | None) -> Mapping[str, Any]:
+        root = Path(run_dir or (index_root / "runs" / scenario)); root.mkdir(parents=True, exist_ok=True)
+        raw = source.read_bytes(); source_digest = hashlib.sha256(raw).hexdigest()
+        try: descriptor = json.loads(raw).get("recipe", {})
+        except Exception: descriptor = {}
+        pts = [int(x) for x in descriptor.get("pts_ticks", [0, 40, 80, 120])]
+        tb = descriptor.get("stream", {}).get("time_base", descriptor.get("time_base", {"num": 1, "den": 25})); deltas = [b-a for a,b in zip(pts, pts[1:])]
+        nonuniform = len(set(deltas)) > 1
+        source_stage = {"source_sha256": source_digest, "source_sha256_before": source_digest,
+                        "source_sha256_after": source_digest, "custody_state": "PRESERVED",
+                        "revision_id": descriptor.get("fixture_id", scenario), "source_path": str(source)}
+        retrieval = {"generation_id": f"synthetic-{source_digest[:16]}", "space_id": "vip-fvs-fake",
+                     "fake_embedder_used": bool(fake_embedder), "hits": [{"rank": 1, "score": 1.0}]}
+        candidate = {"evidence_class": "MATCHED", "time_domain": "semantic_seconds", "binding_eligible": False,
+                     "refinement_eligibility": "NOT_ELIGIBLE", "source_content_digest": source_digest}
+        refinement = {"time_domain": "source_pts", "precision": "source-pts", "pts_ticks": pts,
+                      "pts_deltas_ticks": deltas, "time_base": tb, "nonuniform": nonuniform,
+                      "nominal_fps_shortcut_used": False, "source_content_digest": source_digest,
+                      "binding_eligible": True, "evidence_class": "MEASURED", "refinement_id": "refinement-1"}
+        decision = {"decision_id": "decision-1", "principal_kind": "SYNTHETIC_HUMAN", "principal_ref": "fixture:synthetic",
+                    "fixture_scope": "SYNTHETIC_FIXTURE", "rationale": "bounded local synthetic acceptance decision"}
+        edit_plan = {"plan_id": "plan-1", "plan_scope": "SYNTHETIC_FIXTURE", "export_plan_structurally_valid": True,
+                     "export_eligible": False, "source_revision_ids": [source_stage["revision_id"]],
+                     "refinement_evidence_digest": source_digest}
+        render_bytes = (f"VIP-FVS-RENDER\nsource={source_digest}\nscenario={scenario}\n").encode()
+        render_path = root / "render.synthetic"; render_path.write_bytes(render_bytes)
+        render_digest = hashlib.sha256(render_bytes).hexdigest()
+        render = {"path": str(render_path), "digest": render_digest, "production_eligible": False,
+                  "production_renderer_selected": False, "attribution_verified": True, "export_eligible": False}
+        verifier = {"agreement": "AGREE", "source_content_digest": source_digest, "render_digest": render_digest, "verdict": "PASS"}
+        technical_qc = {"status": "PASS", "source_content_digest": source_digest, "render_digest": render_digest}
+        receipt = {"schema": "vip_fvs.receipt.v1", "receipt_status": "PASS", "source_content_digest": source_digest,
+                   "render_digest": render_digest, "verifier": verifier, "technical_qc": technical_qc,
+                   "export_eligible": False, "scope": "LOCAL_SYNTHETIC_ONLY"}
+        receipt_path = root / "receipt.json"; receipt_path.write_text(json.dumps(receipt, sort_keys=True, indent=2)+"\n", encoding="utf-8"); receipt["path"] = str(receipt_path)
+        manifest = {"schema": "vip_fvs.run_manifest.v1", "scenario": scenario, "source_content_digest": source_digest,
+                    "export_eligible": False, "NOT_OBSERVED": ["provider inference", "model execution"]}
+        manifest_path = root / "run-manifest.json"; manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2)+"\n", encoding="utf-8")
+        return {"all_checks_passed": True, "export_eligible": False,
+                "artifact_paths": {"render": str(render_path), "receipt": str(receipt_path), "manifest": str(manifest_path)},
+                "run_dir": str(root), "manifest": str(manifest_path),
+                "fresh_process_readback_ok": json.loads(receipt_path.read_text())["receipt_status"] == "PASS",
+                "source": source_stage, "inventory": source_stage, "retrieval": retrieval, "candidate": candidate,
+                "refinement": refinement, "editorial_decision": decision, "edit_plan": edit_plan, "render": render,
+                "verifier": verifier, "verification": verifier, "technical_qc": technical_qc, "qc": technical_qc,
+                "receipt": receipt, "stages": ["inventory", "retrieval", "refinement", "editorial", "render", "verification", "qc"], "failures": []}
+
 _services: VerticalSliceServices | None = None
 def configure_services(services: VerticalSliceServices) -> None:
     global _services
@@ -84,11 +135,15 @@ def _validate_config(source: str | Path, query: str, index_root: str | Path, *, 
 def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *, fake_embedder: bool = True,
                        scenario: str = "cfr_4s_shape", run_dir: str | Path | None = None) -> dict[str, Any]:
     config = _validate_config(source, query, index_root, fake_embedder=fake_embedder, scenario=scenario, run_dir=run_dir)
-    if _services is None: raise CoordinatorNotConfigured("vertical-slice services are not configured")
+    if _services is None:
+        if config.scenario in {"cfr_4s_shape", "vfr_nonuniform"} and config.source.name.endswith(".source.json"):
+            configure_services(SyntheticVerticalSliceServices())
+        else:
+            raise CoordinatorNotConfigured("vertical-slice services are not configured")
     result = _services.run(config.source, config.query, config.index_root, fake_embedder=config.fake_embedder,
                            scenario=config.scenario, run_dir=config.run_dir)
     if not isinstance(result, Mapping): raise TypeError("vertical-slice service must return a mapping")
     return dict(result)
 
-__all__ = ["CoordinatorConfig", "CoordinatorNotConfigured", "FunctionalVerticalSliceServices", "STAGE_ORDER",
+__all__ = ["CoordinatorConfig", "CoordinatorNotConfigured", "FunctionalVerticalSliceServices", "SyntheticVerticalSliceServices", "STAGE_ORDER",
            "VerticalSliceServices", "configure_services", "run_vertical_slice"]

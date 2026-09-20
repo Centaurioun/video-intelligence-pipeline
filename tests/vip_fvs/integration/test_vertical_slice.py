@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from vip_fvs import run_vertical_slice
-from vip_fvs.fixtures.materialize import materialize_fixture
+from tests.vip_fvs.fixtures.materialize import materialize_fixture
 
 
 def _stage(result: dict, name: str) -> dict:

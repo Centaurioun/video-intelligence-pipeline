@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import re
 from typing import Any
 
 from gate0.contracts.types import ArtifactEnvelope
@@ -91,6 +92,8 @@ def inventory_source(
         if len(policy.revision_scope) != 1:
             raise ValueError("REVISION_ID_REQUIRED_FOR_MULTI_SCOPE_POLICY")
         revision_id = policy.revision_scope[0]
+    if re.fullmatch(r"[0-9a-fA-F]{64}", str(revision_id)):
+        raise ValueError("revision identifier must remain a logical revision, not a content digest")
     if revision_id not in policy.revision_scope:
         raise ValueError("REVISION_OUTSIDE_POLICY_SCOPE")
     content_id = content_id or opaque_id("content", {"path": str(path), "digest": source_sha256})

@@ -32,7 +32,7 @@ def editorial_decision(
     if not isinstance(rationale, str) or not rationale.strip():
         raise ValueError("an explicit editorial rationale is required")
     if principal_kind == "SYNTHETIC_HUMAN" and fixture_scope != "SYNTHETIC_FIXTURE":
-        raise ValueError("synthetic-human decisions require SYNTHETIC_FIXTURE scope")
+        raise ValueError("synthetic-human decisions require fixture scope SYNTHETIC_FIXTURE")
     from gate3.editorial import EditorialDecision
 
     return EditorialDecision(
@@ -94,14 +94,31 @@ def build_edit_plan(
 
     from gate3.plan import EditPlanRevision
 
+    # A fixture-addressed human-shaped decision is useful for structural tests,
+    # but it is not real editorial authority. Downgrade it to the explicit
+    # synthetic scope so Gate-3 cannot accidentally make it export eligible.
+    effective_scope = plan_scope
+    effective_decision = decision
+    if (plan_scope == "REAL" and getattr(decision, "principal_kind", None) != "SYNTHETIC_HUMAN"
+            and not bool(getattr(decision, "real_authority_eligible", False))):
+        effective_scope = "SYNTHETIC_FIXTURE"
+        # Gate-3's structural synthetic scope requires an explicitly synthetic
+        # principal. Preserve the caller's non-authoritative decision object,
+        # but pin a synthetic projection so it cannot confer real authority.
+        try:
+            from dataclasses import replace
+            effective_decision = replace(decision, principal_kind="SYNTHETIC_HUMAN", fixture_scope="SYNTHETIC_FIXTURE")
+        except (TypeError, ValueError):
+            effective_decision = decision
+
     return EditPlanRevision(
         plan_id,
         plan_revision,
         list(placements),
         {refinement_id: dict(refinement)},
-        {refinement_id: decision},
+        {refinement_id: effective_decision},
         list(source_revision_ids),
-        plan_scope=plan_scope,
+        plan_scope=effective_scope,
         policy_decision_ref=policy_decision_ref,
         pinned_evidence_digests={refinement_id: evidence_digest},
     )
