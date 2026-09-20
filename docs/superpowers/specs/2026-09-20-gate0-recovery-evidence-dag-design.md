@@ -39,7 +39,7 @@ read from repository bytes or the preserved local Stage-B fixture, read-only.
 | Governing C² specification | `docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md` rev-6, FINAL-OWNER-APPROVED, blob `f0d070f6e34ca107c03c8cfd35b79b246110f4a0` | byte-unchanged |
 | Frozen v3 implementation plan | `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` rev-9, blob `f6b89017f61ffc5dce4e6b1f2fe9929b268b353f` | byte-unchanged |
 | Historical recovery design | `docs/audits/2026-09-19-gate0-stage-b-c2-v3-reproducibility-recovery-design.md`, blob `1454b4649872905ef49d12191ddfaf6e96d0481d` | byte-unchanged; not patched again |
-| **Durable design authority (normative for this revision)** | `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` | introduced by this revision's turn; blob and introducing commit recorded forward only by that turn's run ledger and closeout |
+| **Durable design authority (normative for this revision)** | `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` | introduced by **revision 3's** turn and byte-unchanged by revision 4; its blob and introducing commit are recorded forward only by that turn's run ledger and closeout |
 | Architecture authority; revision-1 failure record; revision-2 blocker register; local-defect interaction matrix; 227-row prior-findings matrix; formal state surface | `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-final-review-closeout.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-revision-closeout.md`; `docs/agent-runs/run-20260920-gate0-build-output-identity-architecture-review/lanes/LANE-F-local-defect-interaction.md`; `docs/agent-runs/run-20260920-gate0-recovery-evidence-architecture-reset/lanes/LANE-F-findings-matrix.md`; `docs/gates/gate0/COORDINATOR_STATE.md` | byte-unchanged |
 
 ### 1.1 What revisions 3 and 4 change
@@ -61,7 +61,7 @@ read from repository bytes or the preserved local Stage-B fixture, read-only.
 | 13 | `V-24`'s completeness domain was doubly and incompatibly defined, so the instrument was not deterministically runnable | **`MB-11` closed.** The instrument is replaced by two explicitly enumerated, deterministic closure domains with a declared normalization key (§16.2) |
 | 14 | Local-user-path values recurred in this line's own tracked artifacts while disclosure named only historical occurrences | **`MB-13` closed by truthful scope.** The privacy guarantee's scope is stated exactly; historical appearances are recorded as `HISTORICAL_AUDIT_PRIVACY_RESIDUAL`; no history is rewritten; no new occurrence is admitted (§12) |
 | 15 | Second-order cleanup: `S13` had no named consumer, the historical-coverage section miscounted its own tables, and a verification row matched itself | **Closed** (`TABLE-NODES` consumer column, §10.4, `TABLE-VERIFICATION-CHECKS`, §16) |
-| **16** | **Revision 4 only.** Derived counts, cross-references and coverage claims were duplicated manually in prose, so a correction could close a table while a stale echo of it survived | **Normalization.** Every derived fact now has exactly one authoritative home; load-bearing tables carry stable semantic identifiers (`TABLE-NODES`…`TABLE-VERIFICATION-CHECKS`, §17), and the §3.3 echo table, the corrected references and the new cross-references cite the identifier rather than a mutable section number; a value derivable from a table is not restated in prose without a named re-deriving check (§3.3); the `MB-A`…`MB-H` residuals of the revision-3 certification are closed (§3.1, §3.3, §5.2, §8.4, §12.3, §12.4, §13.1, §14.2, §15, §17) |
+| **16** | **Revision 4 only.** Derived counts, cross-references and coverage claims were duplicated manually in prose, so a correction could close a table while a stale echo of it survived | **Normalization.** Every derived fact now has exactly one authoritative home; load-bearing tables carry stable semantic identifiers (`TABLE-NODES`…`TABLE-VERIFICATION-CHECKS`, §17), and the §3.3 echo table, the corrected references and the new cross-references cite the identifier rather than a mutable section number; a value derivable from a table is not restated in prose without a named re-deriving check (§3.3); the `MB-A`…`MB-H` residuals of the revision-3 certification are closed (§1.1, §3.1, §3.3, §5.2, §6, §8.4, §11, §12.3, §12.4, §13.1, §14.2, §15, §16, §17) |
 
 ### 1.2 Scope
 
@@ -204,9 +204,12 @@ by reference only (§2.2). `S7`'s Git tree **is** the anchor manifest, so no sep
 
 ### 3.3 Declared counts — derived echoes, not normative authority
 
-**Every count in the table below is a non-normative *echo* of a table in this document.** The normative
-content of each closure surface is the identified table itself; the count exists only so a reader can see
-the shape, and each declared value is independently re-derived, from that table, by **the count-bearing
+**Every count in the table below is a non-normative *echo* of its declared authority, which is a table in
+this document for every row except the two whose authority is a set declared in prose** — the
+`Conditional nodes` set of §3.2 and the `Rank groups` set of the §4.3 rank assignment, both still checked
+by their own `Checked by` row. The
+normative content of each closure surface is that authority itself; the count exists only so a reader can
+see the shape, and each declared value is independently re-derived from its authority by **the count-bearing
 check named in its own `Checked by` cell** — not by a single blanket check. **No declared count may be treated as the authority for its own
 table, and — as a general rule for every derived fact in this document — a value that can be derived from
 a normative table must not be restated in prose unless a named mechanical check re-derives it from that
@@ -637,7 +640,7 @@ carries an authenticated `signingTime` attribute and there is no `SOURCE_DATE_EP
    is created, and re-derivable from `B`'s retained bytes.
 
 The CMS blob digest is **not** signing-time stable — it changes on every re-sign — so it is retained as a
-retain-only seal-time measurement (§9.3) and must never be used as a stable identity term.
+retain-only seal-time measurement (`RETAINED_SEAL_TIME_MEASUREMENT_ONLY`, §8.7) and must never be used as a stable identity term.
 
 **What the Git object itself supplies.** `B`'s identity is established by the commit object that *is* `B`.
 `B` does not need to contain its own name, and no member of `B` may attempt to. This is the `MB-5` rule:
@@ -1145,7 +1148,7 @@ the controller requires a caller-supplied bundle path (`scripts/stage-b-signed-c
 exists (the validator's C07 check takes a caller-supplied inventory and defaults to
 `NOT_OBSERVED`/`SIGNED_BUNDLE_NOT_PRESENT`); and the bundle's resource files are not sealed by the
 signature (`CodeResources` has empty `files`/`files2`). **There is no admissible verifier-derived `C07`
-precedent in the repository.** The design-ruling authority path of §7.2 **did not exist** at either spec-writing base and now **exists at the frozen candidate**, introduced by revision 3's turn; its blob and introducing commit are recorded forward only, in this run's ledger.
+precedent in the repository.** The design-ruling authority path of §7.2 **did not exist** at the **revision-3** spec-writing base `d6a3b10…`; it **does exist** at the **revision-4** spec-writing base `7a1f75d9…`, having been introduced by revision 3's turn, and it **exists unchanged at the frozen candidate**; its blob and introducing commit are recorded forward only, in this run's ledger.
 
 ### 14.4 Target safety — the orphan code removed and deferred
 

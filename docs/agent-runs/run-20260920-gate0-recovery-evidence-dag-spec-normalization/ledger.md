@@ -413,11 +413,11 @@ whitespace-collapse-plus-newline step alone reproduces the `B1` constant; the DT
 
 ## 12. Frozen candidate identity
 
-### 12.1 The final frozen candidate (after the FV remediation pass)
+### 12.1 The second freeze (superseded by §12.7)
 
-Recorded at the **second** freeze commit, after the first final-review wave returned its verdicts and after
-the §12.4 remediation pass. **No edit was made to the spec after this freeze; the wave-2 final-review lanes
-read these exact bytes.**
+Recorded at the **second** freeze commit, after wave 1 returned its verdicts and after the §12.4
+remediation pass. No edit was made to the spec after that freeze; the wave-2 lanes read exactly these bytes.
+**This candidate is superseded — the final frozen candidate is §12.7.**
 
 | Field | Value |
 |---|---|
@@ -430,7 +430,7 @@ read these exact bytes.**
 
 The frozen subject is the **spec blob**, not any enclosing commit: every review lane verifies
 `SPEC_BLOB`/`SPEC_SHA256`/`SPEC_LINES` before and after reading, exactly as waves `FV1`–`FV4` and `FW1`–`FW3`
-did. The enclosing commit SHA is recorded in §12.7.
+did. The enclosing commit SHA is recorded in §12.9.
 
 ### 12.2 The superseded first freeze (revision-4 draft)
 
@@ -490,19 +490,67 @@ header/§1.1 revision identity is corrected.
 
 `MEASURED` after `R-4`. Instrument: `grep -rnE '/Users/[A-Za-z0-9._-]+'` over the whole run directory and
 the spec. **Result: 0 occurrences** — spec 0; this ledger 0; `battery.py` 0; all four `NR` lane memos 0;
-all `FV` lane memos 0. The two pre-correction occurrences are disclosed in `R-4`; the `NR4` lane memo
-carries a redaction note recording exactly what was replaced. The candidate's own §12.6 forward rule is
-therefore satisfied by this turn's artifacts, and **this ledger is the recorded scan result §12.6 requires.**
+all `FV` and `FW` lane memos 0. The two pre-correction occurrences are disclosed in `R-4`; the `NR4` lane
+memo carries a redaction note recording exactly what was replaced. The candidate's own §12.6 forward rule
+is therefore satisfied by this turn's artifacts, and **this ledger is the recorded scan result §12.6
+requires.** The scan was re-run after each wave's memos were collected; the `FX` memos of §12.8 are covered
+by the same rule and are recorded in §13.
 
-### 12.6 Wave-2 final-review wave
+### 12.6 Wave-2 final-review wave — verdicts and remediation
 
-Spawned from the second freeze. See §13.2 for its verdicts.
+| Lane | Subject blob | Verdict | Material blockers raised |
+|---|---|---|---|
+| `FW1` remediation verification (own 103-assertion battery) | `5eef39e8…` | `FW1_BLOCKED` | 1 |
+| `FW2` complete requirements re-review | `5eef39e8…` | **`FW2_CERTIFIED`** | none |
+| `FW3` adversarial regression | `5eef39e8…` | `FW3_BLOCKED` | 1 (the same defect) |
 
-### 12.7 Second freeze commit
+`FW1` verified all six wave-1 `R-1`…`R-6` defects **CLOSED** and reported 101/103 of its own assertions
+passing (the two failures being the one real defect below plus one harness false positive). `FW2` certified
+the candidate with **no material blocker**, independently confirming `MB-A`…`MB-G` and all eight `MB-H`
+sub-items CLOSED, `META-1` not a defect, `META-2` corrected forward as 10 `CLOSED` / 3 `NOT fully closed`,
+all thirteen `MB-1`…`MB-13` CLOSED on the candidate, 18/18 `P-MB` requirements satisfied, and all six of
+this turn's instruction requirements MET.
 
-Recorded in §14, because a commit cannot be named inside the tree it introduces without a fixed point: the
-second freeze commit SHA is the commit that contains this ledger and the spec blob
-`5eef39e8526d7b3b08cae969d5a843ae1a1fc785`, and it is recorded forward in §14 and in the closeout.
+`FW1` and `FW3` independently blocked on the **same single** material defect, which the wave-1 remediation
+had itself introduced:
+
+| # | Defect | Raised by | Applied correction |
+|---|---|---|---|
+| `S-1` | §3.1's new digest-home paragraph named the `S12 ⟸ S2` `RECORDS_DIGEST` edge and then asserted that none of the named relations "is a recorded digest of `S2` in its own right" — falsified by `TABLE-EDGES` row 19 and §4.2's `N6b`, which permit `S12` to record `S2`'s digest, leaving the paragraph's "only digest home" rule unproven for `S2` | FW1, FW3 | the paragraph now distinguishes **one recording home** for each `S1`…`S4` digest (`S11`) from the three declared relations that merely **name** `S2`'s digest: the `S12 ⟸ S2` value **is** the `S11` record (`TABLE-EDGES` rows 12 and 19), and the `S9`/`S8` edges bind by parsed equality (`P8`) rather than by a digest of `S2`. No edge type, row, or count changed |
+
+Four wave-2 **non-blocking** items were also corrected in the same pass: `§1.1` row 16 now names every
+section this revision actually changed; `§14.3` names **both** spec-writing bases distinctly instead of
+contradicting the new revision-4 header; `§17` no longer restates the table count it disclaims; and this
+ledger's own battery-identity echo (§11.1) now reports the battery's actual final subject, with §6's
+`MB-n`/`P-MB-n` referent stated explicitly (the per-member rows are owned by the prior run's ledger).
+
+### 12.7 Third freeze (the final candidate)
+
+Second-freeze blob `5eef39e8526d7b3b08cae969d5a843ae1a1fc785` (1320 lines) is **superseded**. The final
+frozen candidate is:
+
+| Field | Value |
+|---|---|
+| `SPEC_BLOB` | `ee8ebebb7ab4ef2dd6fae739a846b5623efb0eff` |
+| `SPEC_SHA256` | `d294891b7edd97cd03b24610aaad6af372a5f483cfffaffd2abc8753d1a68c46` |
+| `SPEC_LINES` | `1325` |
+| post-freeze spec edits | **NONE** |
+
+### 12.8 Wave-3 final verification wave
+
+Two lanes — `FX1` (digest-home correction plus a complete independent battery) and `FX2` (final adversarial
+regression) — were spawned from the third freeze. Their verdicts are recorded in §13.
+
+### 12.9 Freeze-commit chain
+
+| Freeze | Commit | Spec blob | Lines | Waves it served |
+|---|---|---|---|---|
+| 1 | `95547c7c1432e38bc9105d0f0d2ec3d1d154167f` | `155c981e849fd09525917e09b3e0c0592408923b` | 1306 | `FV1`–`FV4` |
+| 2 | `2d21685795822c23157a234614d7d5bf0245ff2e` | `5eef39e8526d7b3b08cae969d5a843ae1a1fc785` | 1320 | `FW1`–`FW3` |
+| 3 | `1b76bf7f70a9f8e99698794ad5c307ab6acc2b99` | `ee8ebebb7ab4ef2dd6fae739a846b5623efb0eff` | 1325 | `FX1`–`FX2` |
+
+The spec blob is the review subject in every wave; every lane re-verified blob, sha256 and line count before
+and after reading.
 
 ---
 
