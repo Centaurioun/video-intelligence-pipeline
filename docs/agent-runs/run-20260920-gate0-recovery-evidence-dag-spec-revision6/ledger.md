@@ -298,10 +298,33 @@ closeout, never inside the spec.
 ## 8. Certification wave — four fresh lanes from the same freeze commit
 
 All four lanes spawned in one wave from **exactly** `70ed8b67437a562d4fbe57193b1e3929822c6db6`, each in
-its own out-of-tree git worktree, `REVIEW_ONLY`, declared `deepseek-flash` / reasoning `high`, one memo,
-no nested delegation. Verdicts, memo commits and dispositions are recorded in the certification closeout
-`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision6/certification-closeout.md`, which
-is the owning record for that wave.
+its own out-of-tree git worktree, `REVIEW_ONLY`, declared `deepseek-flash` / reasoning `high`, one memo, no
+nested delegation. Parent-verified write scope: `git diff --name-only <freeze> <lane>` is **exactly one
+path** per lane (that lane's memo), and the spec blob at every lane head is `93f334a0…` (unchanged).
+
+| Lane | Verdict | Memo commit | Memo blob (lane) | Disposition |
+|---|---|---|---|---|
+| `CV6-1-graph-predicate-gate` | **`CV6_1_CERTIFIED`** | `6cf3e77ef9d771b033a5375b5daed32d412a145f` | `1c8a8b4406190b6d160ebcf20d16f39492f144bc` | **ACCEPTED** |
+| `CV6-2-s9-slots-retention-privacy` | **`CV6_2_CERTIFIED`** | `63816135627f35a76536f8d6392ac0aab6a56004` | `76b75bb01cc75a0f94f67ca4ffaa3751e38ff429` | **ACCEPTED** |
+| `CV6-3-record-identity-history` | **`CV6_3_BLOCKED`** | `7780392207cb2f7b6c1a878a790c2c0dbb9bd236` | `a1b63bf52657a927f9febec780e3cf3094514e20` | **ACCEPTED (blocker CONFIRMED by parent)** |
+| `CV6-4-complete-adversarial` | **`CV6_4_BLOCKED`** | `b206df073e9ceaa5d0f6be41c3311d1e3facbe7a` | `ac8d456d512447e9bcab6a4bbc390f6db65027e0` | **ACCEPTED (blocker CONFIRMED by parent)** |
+
+`CV6-3` and `CV6-4` independently raised the **same** material blocker (`CV6-3-F1`): the newly added §3.3
+"Authority citation form" paragraph states a conditional universal over table-authority cells that is
+**false for 2 of the 12 cells** of the table immediately below it (`Sub-stages`,
+`Load-bearing machine-readable tables`) and, on the requirement reading, **unsatisfiable** for the §17
+directory row; it also contradicts the revision's own §1.1.F non-claim, and no §15 instrument re-derives
+it. The parent independently reproduced the falsification on the frozen bytes (12 cells: 8 stable-id, 2
+declared prose-set exceptions, 2 table-authority cells with no stable identifier). **The blocker stands.**
+
+Because the specification is immutable after the freeze and the governing instruction forbids wording
+fixes, no repair was performed. The turn ends `GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_NOT_CERTIFIED`. The
+three minimal repair options for a future turn are recorded verbatim in the certification closeout.
+
+Memos preserved under `docs/agent-runs/<run>/lanes/` and sanitized for the local-user-path class exactly as
+§4 above describes (same substitution, same disclosure in §11 below): blob ids at copy time were
+`1c8a8b44…` / `76b75bb0…` / `a1b63bf5…` / `ac8d456d…`; the pre-sanitization copies and the lane-branch
+blobs remain preserved in Git. No finding, measurement, verdict or quotation was altered.
 
 ## 9. Parent independent certification
 
@@ -341,8 +364,32 @@ record honesty           15 sections changed, all intended (preamble, §1, §1.1
 changed-section list     none present; no new Git-history completeness assertion
 ```
 
-**PARENT_INDEPENDENT_CHECK = PASS** on the frozen bytes, subject only to the lane verdicts recorded in the
-closeout.
+**PARENT_INDEPENDENT_CHECK = FAIL — one material blocker, independently re-derived after the wave.**
+Honest account: the parent's pre-freeze battery (§6) and the pre-wave re-derivation above **passed** on all
+items they tested, and the parent did **not** adversarially test the newly added §3.3 "Authority citation
+form" sentence before the freeze. Lanes `CV6-3` and `CV6-4` independently falsified it. The parent then
+re-derived the falsification on the frozen bytes — 12 §3.3 authority cells: **8** cite a stable table
+identity, **2** are the explicitly excused prose-set authorities (§3.2, §4.3), and **2** (`Sub-stages`
+L262, `Load-bearing machine-readable tables` L270) have a **table** authority, cite **no** stable
+identity, and fall under **no** declared exception. The parent confirms the blocker as **material**:
+
+1. it is a `FALSE_CLAIM` of exactly the species this turn exists to remediate (`R6-B2`), reintroduced in a
+   weaker conditional form in the section that was meant to relocate the rule rather than re-assert a
+   universal;
+2. it directly contradicts a clause this same revision added (§1.1.F: "no other section … may claim … that
+   … every authority cell of any table uses one particular form");
+3. on the requirement reading it is `UNSATISFIABLE` for the §17-directory row, which has no stable identity
+   of its own; and
+4. it has no `§15` instrument that re-derives it (`V-15` counts the directory's rows; `V-12` is scoped away
+   from this question), i.e. the `MB-H` "property asserted with instruments that do not re-derive it"
+   pattern, here with no instrument at all.
+
+`R6-B1`, `R6-B3` and `R6-B4` were **not** contested: all four lanes and the parent agree they are closed.
+`R6-B2` is **NOT_CLOSED**, because the false §1.1 universal was deleted but a conditional form of the same
+universal was re-asserted in §3.3.
+
+**No architectural blocker was found by any lane or by the parent:** A′ is not falsified, so
+`GATE0_EVIDENCE_DAG_ARCHITECTURE_RECONSIDERATION_REQUIRED` does **not** apply.
 
 ## 10. Constraint compliance
 
@@ -377,10 +424,11 @@ run ledger. Recorded exactly:
    domain and are therefore excluded from it, exactly as `V-20` states for its own row. The instrument used
    was equivalent to the placeholder scan the revision-5 ledger recorded.
 2. **First scan (pre-substitution).** The frozen spec file had **0** hits. The run ledger had **2** hits and
-   the three lane memos had **2/4/4** hits — all of them the concrete home-directory prefix and one session
-   directory slug introduced by lane tooling and by the parent's own orchestration record. Recorded as a
-   real hit, not excused.
-3. **Substitution applied once** to those four run-evidence files (never to the spec, which is frozen):
+   the three pre-edit lane memos had **2/4/4** hits, all of them the concrete home-directory prefix and one
+   session directory slug introduced by lane tooling and by the parent's own orchestration record. The four
+   certification memos were scanned at copy time and likewise carried the concrete home prefix in their
+   lane-identity lines. Recorded as real hits, not excused.
+3. **Substitution applied once** to those run-evidence files (never to the spec, which is frozen):
    the concrete `home-prefix/.dsh/sessions/<flattened-repo-slug>/…` form → `<user-home>/.dsh/sessions/<repo-slug>/…`;
    the concrete `home-prefix/.dsh` form → `<user-home>/.dsh`;
    the concrete `home-prefix/Repos/video-intelligence-pipeline-lanes` form → `<lane-root>`;
