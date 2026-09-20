@@ -175,7 +175,7 @@ def test_cli_module_index_accepts_input_and_fake_embedder(
     env = os.environ.copy()
     repo_root = Path(__file__).resolve().parents[3]
     env["PYTHONPATH"] = os.pathsep.join(
-        str(repo_root / "experiments"), env.get("PYTHONPATH", "")
+        (str(repo_root / "experiments"), env.get("PYTHONPATH", ""))
     ).rstrip(os.pathsep)
     result = subprocess.run(
         [
