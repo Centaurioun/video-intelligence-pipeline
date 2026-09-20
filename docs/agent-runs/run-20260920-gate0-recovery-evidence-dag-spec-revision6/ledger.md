@@ -371,8 +371,8 @@ IMPLEMENTATION_AUTHORIZED    NO
 run ledger. Recorded exactly:
 
 1. **Scan instrument.** A `grep -cE` over every new or modified tracked file of this turn, with the pattern
-   list passed as **data**: the concrete macOS/Linux home-directory prefix form, the generic
-   `/home/`-prefixed form, the local-username token, and the Windows drive-letter form. The pattern literals
+   list passed as **data**: the concrete macOS user-home prefix form, the generic root-level Linux home
+   directory prefix form, the local-username token, and the Windows drive-letter form. The pattern literals
    are deliberately **not** inlined on this line — this row's own cells are the declaration of the scan
    domain and are therefore excluded from it, exactly as `V-20` states for its own row. The instrument used
    was equivalent to the placeholder scan the revision-5 ledger recorded.
