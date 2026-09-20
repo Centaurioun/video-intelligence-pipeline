@@ -109,6 +109,11 @@ def test_cfr_vertical_slice_preserves_provenance_and_digest_stability(run_root: 
     assert receipt["source_content_digest"] == source_digest
     assert receipt["render_digest"] == render["digest"]
     assert first["fresh_process_readback_ok"] is True
+    assert not (run_root / "artifacts" / "measured.synthetic.mp4").exists()
+    assert _stage(first, "refinement")["source_native_path"]
+    assert receipt["authoritative_rederivation"]["verifier_report_status"] == "PASS"
+    assert receipt["authoritative_rederivation"]["qc_status"] == "PASS"
+    assert receipt["authoritative_rederivation"]["manifest_status"] == "PASS"
 
     # A second invocation in a fresh artifact root must preserve content-bound
     # identities even though run-local paths and attempt ids may differ.

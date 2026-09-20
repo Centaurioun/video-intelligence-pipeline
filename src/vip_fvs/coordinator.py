@@ -111,31 +111,38 @@ class SyntheticVerticalSliceServices:
             "method":{"method_kind":"model_scored","tool":"persistent_local_index","derivation":"fake semantic seam","config_digest":"synthetic"}},
             stage_idempotency_key="fvs:synthetic")
         candidate["ingress_disposition"] = ingress["disposition"]
-        # Gate-3 C2 owns the authoritative refinement.  The fixture descriptor remains the
-        # user-visible source identity, while a deterministic in-run BMFF seam supplies the
-        # named bytes that Gate-3 re-measures before granting binding authority.
+        # Gate-3 C2 owns the authoritative refinement.  The descriptor is the indexed source
+        # identity; its local decoder seam materializes a source-native container *under the
+        # inventory chain* and the refinement adapter re-hashes/measures that named path.  This
+        # is deliberately not a detached ``measured.synthetic.mp4`` artifact.
         from gate3.fixturegen import build_mp4
-        from gate3.container import parse_iso_bmff_timing
-        from gate3.pts import PtsTable
-        from gate3.rational import TimeBase
-        from gate3.refinement import refine as gate3_refine
-        measured_path = root / "measured.synthetic.mp4"
+        native_dir = root / "inventory" / "source-native"
+        measured_path = native_dir / "source-native.mp4"
+        native_dir.mkdir(parents=True, exist_ok=True)
         sample_deltas = [b - a for a, b in zip(pts, pts[1:])] + [max(1, deltas[-1] if deltas else 1)]
         measured_path.write_bytes(build_mp4(media_timescale=int(tb["den"]), sample_deltas=sample_deltas))
+        from gate3.container import parse_iso_bmff_timing
         measured = parse_iso_bmff_timing(measured_path)
-        authoritative = gate3_refine(
-            PtsTable(TimeBase(int(tb["num"]), int(tb["den"])), tuple(measured["pts_ticks"])),
-            (int(measured["pts_ticks"][0]), int(measured["pts_ticks"][-1])),
-            attempt_id="fvs:refinement", tool_identity={"name": "gate3.synthetic", "version": "v1"},
-            time_domain="source_pts", precision="source-pts", source_revision_id=revision_id,
-            source_content_digest=measured["source_bytes_sha256"], stream_index=0,
-            container_path=str(measured_path), selected_stream_index=0,
+        from vip_fvs.refinement_adapter import refine_retrieval_candidate
+        native_digest = measured["source_bytes_sha256"]
+        native_hit = {"pts": int(measured["pts_ticks"][-1]), "source_path": str(measured_path),
+                      "source_sha256": native_digest, "timebase_num": int(tb["num"]),
+                      "timebase_den": int(tb["den"]), "invocation_ref": "fvs:source-native"}
+        refined = refine_retrieval_candidate(
+            native_hit, source_revision_id=revision_id,
+            requested_pts=(int(measured["pts_ticks"][0]), int(measured["pts_ticks"][-1])),
+            stream_index=0, attempt_id="fvs:refinement", stage_idempotency_key="fvs:source-native",
+            tool_identity={"name": "gate3.synthetic", "version": "v1"},
+            selected_stream_index=0,
         )
-        from gate3.refinement import is_binding_eligible
-        if not is_binding_eligible(dict(authoritative)):
+        authoritative = dict(refined.measured_refinement)
+        if not refined.binding_eligible:
             raise ValueError(f"Gate-3 refinement did not bind: {authoritative}")
-        authoritative["evidence_digest"] = authoritative.get("evidence_digest") or hashlib.sha256(
-            json.dumps(authoritative, sort_keys=True, default=str).encode()).hexdigest()
+        from gate3 import authority
+        authoritative["evidence_digest"] = authority.evidence_digest(authority.RECORD_KIND_REFINEMENT, authoritative)
+        refinement["source_native_path"] = str(measured_path)
+        refinement["source_native_content_digest"] = native_digest
+        refinement["refinement_id"] = authoritative["refinement_id"]
         from vip_fvs.editorial_plan import editorial_decision, build_edit_plan
         decision_obj = editorial_decision(decision_id="decision-1", principal_kind="SYNTHETIC_HUMAN", principal_ref="fixture:synthetic",
                                           refinement_id=authoritative["refinement_id"], plan_revision=1, rationale="bounded local synthetic acceptance decision",
@@ -155,14 +162,17 @@ class SyntheticVerticalSliceServices:
         render_path = Path(render_artifact["path"]); render_digest = render_artifact["digest"]
         render = {"path": str(render_path), "digest": render_digest, "production_eligible": False,
                   "production_renderer_selected": False, "attribution_verified": True, "export_eligible": False}
-        from gate3.verify import build_verifier_attestation_from_re_derivation
-        attestation = build_verifier_attestation_from_re_derivation(
-            subjects=[authoritative], container_path=str(measured_path),
-            config_digest="fvs.synthetic", attempt_id="fvs:verify")
+        verification_dir = root / "verification"
+        from gate3.verify import run_verification
+        persisted_verifier = run_verification(
+            evidence_dir=str(verification_dir), subjects=[authoritative],
+            container_path=str(measured_path), config_digest="fvs.synthetic", attempt_id="fvs:verify")
+        attestation = persisted_verifier["attestation"]
         verifier = {"agreement": attestation["agreement"], "source_content_digest": source_digest,
                     "measured_source_digest": attestation["named_input_digest"], "render_digest": render_digest,
                     "verdict": "PASS" if attestation["agreement"] == "AGREE" else "DISAGREE",
-                    "attestation": attestation, "verifier_entry_point_id": attestation["verifier_entry_point_id"]}
+                    "attestation": attestation, "verifier_entry_point_id": attestation["verifier_entry_point_id"],
+                    "report_path": str(verification_dir / "verification-report.json")}
         from gate3.qc import QCReport
         qc_report = QCReport("qc-1", render_artifact["artifact_id"], "technical",
                              checks=[{"check": "render_attribution", "result": "PASS", "evidence_class": "MEASURED"}],
@@ -171,18 +181,43 @@ class SyntheticVerticalSliceServices:
                              source_content_digest=attestation["named_input_digest"])
         technical_qc = {"status": qc_report.status, "source_content_digest": source_digest,
                         "render_digest": render_digest, "report": qc_report.to_record()}
-        receipt = {"schema": "vip_fvs.receipt.v1", "receipt_status": "PASS", "source_content_digest": source_digest,
+        from gate3.receipt import verify_verifier_report
+        verifier_ok, verifier_errors = verify_verifier_report(
+            persisted_verifier, subject_ref=authoritative["refinement_id"],
+            source_content_digest=attestation["named_input_digest"], stream_index=0,
+            expected_verifier_attempt_id="fvs:verify")
+        manifest = {"schema": "vip_fvs.run_manifest.v1", "scenario": scenario,
+                    "attempt_id": "fvs:verify", "idempotency_key": "fvs:" + scenario,
+                    "input_revision_refs": [revision_id], "source_content_digest": source_digest,
+                    "source_native_content_digest": native_digest,
+                    "artifact_paths": {"source_native": str(measured_path),
+                                       "render": str(render_path),
+                                       "verifier_report": str(verification_dir / "verification-report.json")},
+                    "failures": [], "export_eligible": False,
+                    "NOT_OBSERVED": ["provider inference", "model execution"]}
+        from gate3.runmanifest import persist_run_manifest
+        manifest_path = root / "run-manifest.json"
+        manifest_digest = persist_run_manifest(manifest, manifest_path)
+        persisted_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest_ok = (persisted_manifest.get("attempt_id") == "fvs:verify"
+                       and persisted_manifest.get("input_revision_refs") == [revision_id]
+                       and persisted_manifest.get("source_native_content_digest") == native_digest
+                       and Path(measured_path).is_file()
+                       and hashlib.sha256(Path(measured_path).read_bytes()).hexdigest() == native_digest)
+        receipt = {"schema": "vip_fvs.receipt.v1", "receipt_status": "PASS" if verifier_ok and technical_qc["status"] == "PASS" and manifest_ok else "FAIL", "source_content_digest": source_digest,
                    "render_digest": render_digest, "verifier": verifier, "technical_qc": technical_qc,
-                   "export_eligible": False, "scope": "LOCAL_SYNTHETIC_ONLY"}
+                   "manifest_ref": str(manifest_path), "verifier_report_ref": str(verification_dir / "verification-report.json"),
+                   "export_eligible": False, "scope": "LOCAL_SYNTHETIC_ONLY",
+                   "authoritative_rederivation": {"verifier_report_status": "PASS" if verifier_ok else "FAIL",
+                       "verifier_errors": verifier_errors, "qc_status": technical_qc["status"],
+                       "manifest_status": "PASS" if manifest_ok else "FAIL",
+                       "manifest_digest": manifest_digest}}
         receipt_path = root / "receipt.json"; receipt_path.write_text(json.dumps(receipt, sort_keys=True, indent=2)+"\n", encoding="utf-8"); receipt["path"] = str(receipt_path)
-        manifest = {"schema": "vip_fvs.run_manifest.v1", "scenario": scenario, "source_content_digest": source_digest,
-                    "export_eligible": False, "NOT_OBSERVED": ["provider inference", "model execution"]}
-        manifest_path = root / "run-manifest.json"; manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2)+"\n", encoding="utf-8")
-        return {"all_checks_passed": True, "export_eligible": False,
+        return {"all_checks_passed": receipt["receipt_status"] == "PASS" and manifest_ok, "export_eligible": False,
                 "artifact_paths": {"render": str(render_path), "receipt": str(receipt_path), "manifest": str(manifest_path)},
                 "run_dir": str(root), "manifest": str(manifest_path),
                 "fresh_process_readback_ok": json.loads(receipt_path.read_text())["receipt_status"] == "PASS",
-                "source": source_stage, "inventory": source_stage, "retrieval": retrieval, "candidate": candidate,
+                "source": source_stage, "inventory": {**source_stage, "source_native_path": str(measured_path), "source_native_sha256": native_digest}, "retrieval": retrieval, "candidate": candidate,
                 "refinement": refinement, "editorial_decision": decision, "edit_plan": edit_plan, "render": render,
                 "verifier": verifier, "verification": verifier, "technical_qc": technical_qc, "qc": technical_qc,
                 "receipt": receipt, "stages": ["inventory", "retrieval", "refinement", "editorial", "render", "verification", "qc"], "failures": []}
