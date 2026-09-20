@@ -2,10 +2,65 @@
 
 **Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
 **Update frequency:** only after material orchestration/design changes  
-**Last refreshed:** 2026-09-15  
+**Last refreshed:** 2026-09-21  
 **Execution authority:** none created by this document; current explicit user authorization controls  
 **Latest reconciliation:** `docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md`  
-**Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
+**Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`
+
+---
+
+## 0. 2026-09-21 Orchestration / Next-Plan Override
+
+This section supersedes older routine orchestration/topology instructions below where they conflict; those sections remain as historical context.
+
+### Current orchestration
+
+The current preferred working model is **one active project root + milestone-sized rolling-frontier execution**:
+
+`/Users/yusuf/Repos/video-intelligence-pipeline`
+
+Governing execution protocols:
+
+- `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+- `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+- `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+
+Codex and DeepSeek consume the same GitHub task packets. A main agent is primarily scheduler / dispatcher / dependency manager / integrator / verifier. Broad milestones should be decomposed into many non-overlapping candidate shards and executed with the highest useful dependency-safe concurrency. Child detail remains file-backed and terminal handoffs are compact.
+
+Every repo-working Goal synchronizes both canonical `main` and its active execution branch at the start and end; coherent integration batches are checkpoint-pushed during long Goals. Canonical main is not automatically merged from execution branches.
+
+Routine certification/recertification is not the default development loop.
+
+### Current executable product state
+
+`integration/functional-vertical-slice-v1@48d8889e2bc36f808128250bc67e794ff49b43f3` is reconciled as:
+
+`FVS_MILESTONE_FUNCTIONAL`
+
+for the bounded local/synthetic development slice. See:
+
+`docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md`
+
+### Next recommended product milestone
+
+Design a **Local Semantic Pilot** that moves from fake/deterministic embedding integration toward useful local semantic retrieval without silently widening authorization.
+
+Target outcome:
+
+`authorized developer-local media -> real local embedding/search -> ranked useful-moment candidates -> existing FVS source-native refinement/editorial-plan/render-QC chain`
+
+Hard boundaries remain:
+
+- model download/change requires explicit current authorization;
+- protected/archive media requires explicit current authorization;
+- provider/cloud/network inference is not authorized;
+- Gate-1 winner selection is not implied;
+- Gate-2 scale/reliability mechanisms remain deferred until measured need;
+- production export and Gate promotion are not implied.
+
+The first planning step should inspect whether a suitable model/runtime already exists locally. If not, complete all reversible integration/readiness work and stop at the explicit model-download authorization boundary rather than substituting a provider or downloading silently.
+
+  
 **Ref snapshot:** dated 2026-09-15; re-fetch the Gate controller refs before treating any SHA below as current.
 
 ---
