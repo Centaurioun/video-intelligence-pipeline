@@ -45,3 +45,13 @@
 - Initial review memo: `docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/WHOLE_REVIEW.md` — two blockers fixed (Gate-0 invocation and no-fake fail-closed).
 - Scoped rereview memo: `docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/WHOLE_REREVIEW.md` — one load-bearing blocker remains: the synthetic coordinator still fabricates retrieval/refinement/editorial/render/verification/QC/receipt records instead of invoking the implemented adapter/Gate-3 owners.
 - Ruling: stop with `*_NEEDS_WORK` after the bounded remediation/review budget; preserve the passing tests and all evidence, and require a follow-up implementation pass to replace synthetic record fabrication with real adapter/Gate-3 calls.
+
+## Closure continuation
+
+- Frozen continuation base: `3cbf7d89`; execution branch was pushed before new work.
+- Source-chain diagnostic: `887d610d`; receipt diagnostic: `f9bb23d4`; both root causes confirmed.
+- Source-native refinement and persisted verifier path integrated: `d33b5829`.
+- Authoritative Gate-3 receipt evidence chain integrated: `bcc773aa`; concrete inventory and standalone probe integrated: `0b7fecc3`, `07817bc`, `221b5a96`.
+- Final whole-branch review: `b1a9fd53` lineage, PASS with no blockers; deferred only historical persistent-index full-suite collection references absent `cli`/`embedding` modules.
+- Fresh checks: FVS 42 passed; Gate-0 179 passed; persistent focused 138 passed / 10 skipped; Gate-3 synthetic 1 passed; CFR/VFR CLI 2 passed.
+- Final execution sync: local `b1a9fd530994b6fa2839ee45314b2465e6a5b926` equals `origin/integration/functional-vertical-slice-v1`; canonical `main` remains `483aa6737df128486d1592b9d7334fce9506fb23` and equals `origin/main`.
