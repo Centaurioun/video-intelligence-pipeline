@@ -339,8 +339,8 @@ frozen candidate, reports:
 
 | Item | Observed |
 |---|---|
-| `SPEC_BLOB` | `4509325f8b56216c0ce8b986833a87019e8c7399` |
-| `SPEC_SHA256` | `da95a544155ca8b6789c25fbed80ade4da81be3088e48ec7f51e1ddfabf594e2` |
+| `SPEC_BLOB` | `dc5c2a33dec4766c20cdade384066cb6f838a4ba` |
+| `SPEC_SHA256` | `d8460062c6e582057c41d4e4e52a28bdd5e33c677884fa6474f573a9f90a8c55` |
 | `SPEC_LINES` | `1328` |
 
 The candidate evolved through four freezes; §12.7 records the chain and each freeze's blob and line count.
@@ -629,9 +629,15 @@ policy. Every lane re-verified the frozen spec blob before and after reading.
 
 ### 13.4 Wave-4 (`AG1`), base `d71097eb`
 
-`AG1` was spawned from the fourth freeze and was assigned the **adversarial check of the correction text
-itself** — the explicit countermeasure to the two self-inflicted defects of generations 1 and 2 — plus one
-final whole-document pass. Its verdict and memo commit are recorded in §14 with the end-of-turn state.
+| Lane | Scope | Branch head | Memo commit | Verdict | Disposition |
+|---|---|---|---|---|---|
+| `AG1` | adversarial check of the `T-*` correction text + one final whole-document pass | `d8b61727cb4a51015d494a776a5b00d0f3c497fc` | `d8b61727` | **`AG1_CERTIFIED`** | **ACCEPTED** — no material blocker; every substantive timing claim in the correction text verified HOLDS; three non-blocking findings, two of which were applied and the third (`§9.5` scoping, previously dispositioned) is carried forward |
+
+`AG1` independently confirmed that the design-ruling path is **absent** at `d6a3b10…` and **present** at
+`7a1f75d9…`, that its only touching commit is `6b4ee264` (revision 3's turn), that `§1`'s row and `§14.3`
+now agree, that the `§3.1` digest-home paragraph holds against every mirror, that `§3.3`'s two
+prose-declared authorities are exactly the only non-table authorities, and that `§8.6`'s new citation
+resolves to the class it names. Its own whole-document pass returned PASS on every check in §11.
 
 ### 13.5 Generation counting, stated plainly
 
@@ -652,8 +658,8 @@ turn was created to eliminate.
 | Field | Value |
 |---|---|
 | `SPEC_PATH` | `docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md` (REVISION 4) |
-| `SPEC_BLOB` | `4509325f8b56216c0ce8b986833a87019e8c7399` |
-| `SPEC_SHA256` | `da95a544155ca8b6789c25fbed80ade4da81be3088e48ec7f51e1ddfabf594e2` |
+| `SPEC_BLOB` | `dc5c2a33dec4766c20cdade384066cb6f838a4ba` |
+| `SPEC_SHA256` | `d8460062c6e582057c41d4e4e52a28bdd5e33c677884fa6474f573a9f90a8c55` |
 | `SPEC_LINES` | `1328` |
 | `SUPERSEDED_BLOB` | `7778b5cf57653e9eee1ec102031096c5d9446400` (revision 3, 1251 lines) |
 | freeze-commit chain | `95547c7c…` → `2d216857…` → `1b76bf7f…` → `d71097eb…` → the final evidence commit recorded forward in the closeout |
@@ -663,7 +669,7 @@ turn was created to eliminate.
 
 **The four wave-1 verdicts (`FV1`–`FV4`) were rendered against spec blob
 `155c981e849fd09525917e09b3e0c0592408923b` (1306 lines), not against the final candidate
-`4509325f8b56216c0ce8b986833a87019e8c7399` (1328 lines).** Between them, this turn applied three further
+`dc5c2a33dec4766c20cdade384066cb6f838a4ba` (1328 lines).** Between them, this turn applied three further
 correction passes, each of which changed the spec. **No `FV1`-scope, `FV2`-scope, `FV3`-scope or
 `FV4`-scope lane has certified the final blob.**
 
