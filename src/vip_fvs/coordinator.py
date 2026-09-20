@@ -5,6 +5,9 @@ import hashlib, json, subprocess, sys
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol
 
+from . import local_semantic
+from .pilot_authorization import load_pilot_authorization, require_pilot_authorization
+
 class CoordinatorNotConfigured(RuntimeError):
     """Invocation before integration services are installed."""
 
@@ -333,17 +336,46 @@ def _validate_config(source: str | Path, query: str, index_root: str | Path, *, 
                              None if run_dir is None else Path(run_dir).expanduser())
 
 def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *, fake_embedder: bool = True,
-                       scenario: str = "cfr_4s_shape", run_dir: str | Path | None = None) -> dict[str, Any]:
+                       scenario: str = "cfr_4s_shape", run_dir: str | Path | None = None,
+                       local_semantic_config: Any = None, pilot_authorization: Any = None,
+                       output_root: str | Path | None = None) -> dict[str, Any]:
     config = _validate_config(source, query, index_root, fake_embedder=fake_embedder, scenario=scenario, run_dir=run_dir)
+    runtime = None
     if not config.fake_embedder:
-        raise ValueError("real embedder/model path is not configured; use --fake-embedder for local synthetic runs")
+        # This gate is intentionally before service discovery or model/runtime
+        # construction.  Invalid authorization must not decode media, build an
+        # index, or even invoke the local model factory.
+        if isinstance(pilot_authorization, (str, Path)):
+            pilot_authorization = load_pilot_authorization(Path(pilot_authorization))
+        if local_semantic_config is None:
+            raise ValueError("LOCAL_SEMANTIC_CONFIG_REQUIRED")
+        model_contract = (local_semantic_config.get("model_contract")
+                          if isinstance(local_semantic_config, Mapping)
+                          else getattr(local_semantic_config, "model_contract", local_semantic_config))
+        resolved_output = Path(output_root).expanduser() if output_root is not None else (
+            config.run_dir or (config.index_root / "runs" / config.scenario)
+        )
+        require_pilot_authorization(
+            pilot_authorization, source_path=config.source, model_contract=model_contract,
+            index_root=config.index_root, output_root=resolved_output,
+        )
+        runtime = local_semantic.build_local_semantic_runtime(local_semantic_config)
+        if runtime.fake:
+            raise ValueError("REAL_RUNTIME_MUST_NOT_BE_FAKE")
     if _services is None:
-        if config.scenario in {"cfr_4s_shape", "vfr_nonuniform"} and config.source.name.endswith(".source.json"):
+        if config.fake_embedder and config.scenario in {"cfr_4s_shape", "vfr_nonuniform"} and config.source.name.endswith(".source.json"):
             configure_services(SyntheticVerticalSliceServices())
         else:
             raise CoordinatorNotConfigured("vertical-slice services are not configured")
-    result = _services.run(config.source, config.query, config.index_root, fake_embedder=config.fake_embedder,
-                           scenario=config.scenario, run_dir=config.run_dir)
+    kwargs: dict[str, Any] = {"fake_embedder": config.fake_embedder, "scenario": config.scenario, "run_dir": config.run_dir}
+    if runtime is not None:
+        kwargs["local_semantic_runtime"] = runtime
+    try:
+        result = _services.run(config.source, config.query, config.index_root, **kwargs)
+    except TypeError as exc:
+        if runtime is None or "local_semantic_runtime" not in str(exc):
+            raise
+        raise CoordinatorNotConfigured("configured real service must accept local_semantic_runtime") from exc
     if not isinstance(result, Mapping): raise TypeError("vertical-slice service must return a mapping")
     return dict(result)
 

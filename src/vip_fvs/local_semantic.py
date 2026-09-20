@@ -100,6 +100,38 @@ def checked_runtime(
     )
 
 
+def build_local_semantic_runtime(config: Any) -> CheckedLocalSemanticRuntime:
+    """Build a checked runtime from an explicit, already-local configuration.
+
+    This is a compatibility seam for coordinators and tests.  It deliberately
+    accepts callables supplied by the caller; it does not import Transformers,
+    download weights, select a device, or manufacture a fake runtime.  A
+    configuration may provide ``runtime_factory`` (returning a checked
+    runtime), or the three explicit ``image_embedder``, ``text_embedder`` and
+    ``semantic_space`` fields consumed by :func:`checked_runtime`.
+    """
+    if config is None:
+        raise LocalSemanticRuntimeError("LOCAL_SEMANTIC_CONFIG_REQUIRED")
+    factory = config.get("runtime_factory") if isinstance(config, dict) else getattr(config, "runtime_factory", None)
+    if factory is not None:
+        if not callable(factory):
+            raise LocalSemanticRuntimeError("RUNTIME_FACTORY_REQUIRED")
+        runtime = factory()
+        if not isinstance(runtime, CheckedLocalSemanticRuntime):
+            raise LocalSemanticRuntimeError("CHECKED_RUNTIME_REQUIRED")
+        if runtime.fake:
+            raise LocalSemanticRuntimeError("REAL_RUNTIME_MUST_NOT_BE_FAKE")
+        return runtime
+    def value(name: str) -> Any:
+        return config.get(name) if isinstance(config, dict) else getattr(config, name, None)
+    runtime = checked_runtime(
+        image_embedder=value("image_embedder"), text_embedder=value("text_embedder"),
+        semantic_space=value("semantic_space"), fake=False,
+        runtime_identity=value("runtime_identity"),
+    )
+    return runtime
+
+
 def fake_runtime() -> CheckedLocalSemanticRuntime:
     """Return the visibly synthetic runtime used by local FVS tests."""
     return CheckedLocalSemanticRuntime(
@@ -209,6 +241,7 @@ __all__ = [
     "LocalSemanticRuntimeError",
     "LocalSemanticRuntimeAdapter",
     "checked_runtime",
+    "build_local_semantic_runtime",
     "fake_runtime",
     "retrieve_local_semantic",
     "run_local_semantic",
