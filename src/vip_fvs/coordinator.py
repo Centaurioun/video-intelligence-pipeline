@@ -13,7 +13,8 @@ class CoordinatorNotConfigured(RuntimeError):
 
 class VerticalSliceServices(Protocol):
     def run(self, source: Path, query: str, index_root: Path, *, fake_embedder: bool,
-            scenario: str, run_dir: Path | None) -> Mapping[str, Any]: ...
+            scenario: str, run_dir: Path | None,
+            local_semantic_runtime: local_semantic.LocalSemanticRuntime | None = None) -> Mapping[str, Any]: ...
 
 @dataclass(frozen=True)
 class CoordinatorConfig:
@@ -34,11 +35,16 @@ class FunctionalVerticalSliceServices:
         self._stages = dict(stages or {})
 
     def run(self, source: Path, query: str, index_root: Path, *, fake_embedder: bool,
-            scenario: str, run_dir: Path | None) -> Mapping[str, Any]:
+            scenario: str, run_dir: Path | None,
+            local_semantic_runtime: local_semantic.LocalSemanticRuntime | None = None) -> Mapping[str, Any]:
         root = Path(run_dir or (index_root / "runs" / scenario)); root.mkdir(parents=True, exist_ok=True)
         context: dict[str, Any] = {"source": str(source), "query": query, "index_root": str(index_root),
             "scenario": scenario, "fake_embedder": bool(fake_embedder), "network_allowed": False,
             "model_download_allowed": False, "export_eligible": False}
+        if local_semantic_runtime is not None:
+            # The checked runtime is an input to the real service boundary; it
+            # must remain visible to stages rather than being silently dropped.
+            context["local_semantic_runtime"] = local_semantic_runtime
         records: dict[str, Any] = {}; failures: list[str] = []
         for name in STAGE_ORDER:
             fn = self._stages.get(name)
@@ -71,7 +77,8 @@ class FunctionalVerticalSliceServices:
 class SyntheticVerticalSliceServices:
     """Concrete local/synthetic implementation used by the developer CLI."""
     def run(self, source: Path, query: str, index_root: Path, *, fake_embedder: bool,
-            scenario: str, run_dir: Path | None) -> Mapping[str, Any]:
+            scenario: str, run_dir: Path | None,
+            local_semantic_runtime: local_semantic.LocalSemanticRuntime | None = None) -> Mapping[str, Any]:
         root = Path(run_dir or (index_root / "runs" / scenario)); root.mkdir(parents=True, exist_ok=True)
         raw = source.read_bytes(); source_digest = hashlib.sha256(raw).hexdigest()
         try: descriptor = json.loads(raw).get("recipe", {})
@@ -375,7 +382,10 @@ def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *
     if not config.fake_embedder:
         if local_semantic_config is None:
             raise ValueError("LOCAL_SEMANTIC_CONFIG_REQUIRED")
-        runtime = local_semantic.build_local_semantic_runtime(local_semantic_config)
+        if isinstance(local_semantic_config, local_semantic.CheckedLocalSemanticRuntime):
+            runtime = local_semantic_config
+        else:
+            runtime = local_semantic.build_local_semantic_runtime(local_semantic_config)
         if runtime.fake:
             raise ValueError("REAL_RUNTIME_MUST_NOT_BE_FAKE")
     if _services is None:

@@ -18,6 +18,7 @@ from typing import Sequence
 from persistent_local_index.embedding import embed_images as _embed_images
 from persistent_local_index.embedding import embed_texts as _embed_texts
 from persistent_local_index.embedding import load_session, require_device
+from persistent_local_index.local_model import LocalModelSpec, open_local_model
 from persistent_local_index.indexer import index_inputs
 from persistent_local_index.model_space import (
     EMBEDDING_DIM,
@@ -45,6 +46,8 @@ def _build_space(model_root: Path, weights_sha256: str, model_identity: str, mod
     image_digest = hashlib.sha256(preprocessing_asset.read_bytes()).hexdigest()
     return SemanticSpace(
         model_identity=model_identity,
+        # Synthetic compatibility retains the historical digest-derived space;
+        # real mode rejects an omitted revision before this helper is reached.
         frozen_revision=model_revision or weights_sha256,
         weights_sha256=weights_sha256,
         processor_digest=processor_digest,
@@ -56,14 +59,41 @@ def _build_space(model_root: Path, weights_sha256: str, model_identity: str, mod
     )
 
 
-def _build_image_embedder(model_root: Path, weights_sha256: str, device: str):
-    session = load_session(Path(model_root), weights_sha256, device=device)
+def _build_image_embedder(model_root: Path, weights_sha256: str, device: str,
+                          model_revision: str | None = None):
+    session = _open_validated_session(Path(model_root), weights_sha256, device, model_revision)
     return lambda paths: _embed_images(session, paths)
 
 
-def _build_text_embedder(model_root: Path, weights_sha256: str, device: str):
-    session = load_session(Path(model_root), weights_sha256, device=device)
+def _build_text_embedder(model_root: Path, weights_sha256: str, device: str,
+                         model_revision: str | None = None):
+    session = _open_validated_session(Path(model_root), weights_sha256, device, model_revision)
     return lambda texts: _embed_texts(session, texts)
+
+
+def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
+                            model_revision: str | None = None):
+    """Open the real session only through the checked local-model boundary."""
+    root = Path(model_root)
+    revision = model_revision if model_revision is not None else _revision_required(root)
+    processor_digest = digest_processor_assets(root)
+    spec = LocalModelSpec(root.resolve(), weights_sha256, processor_digest, revision, device=device)
+    handle = open_local_model(
+        spec,
+        loader=lambda checked_root, checked_device: load_session(
+            checked_root, weights_sha256, device=checked_device
+        ),
+    )
+    return handle.runtime
+
+
+def _revision_required(root: Path) -> str:
+    """Compatibility helper retained only for direct test seam callers."""
+    for name in ("revision.txt", "revision", "model_revision"):
+        path = root / name
+        if path.is_file() and path.read_text(encoding="utf-8").strip():
+            return path.read_text(encoding="utf-8").strip()
+    raise ValueError("MODEL_REVISION_REQUIRED")
 
 
 def _fake_image_embedder():
@@ -110,9 +140,13 @@ def _cmd_index(args) -> int:
         print(f"INPUT_NOT_FOUND:{input_path}", file=sys.stderr)
         return 2
     device = require_device(args.device)
+    if not args.fake_embedder and (not args.model_identity or not args.model_revision):
+        raise ValueError("REAL_MODEL_IDENTITY_AND_REVISION_REQUIRED")
     space = _build_space(Path(args.model_root), args.weights_sha256, args.model_identity or Path(args.model_root).name, args.model_revision)
     spec = build_generation_spec(space, sampling_interval_seconds=FIXED_SAMPLING_INTERVAL_SECONDS)
-    embedder = _fake_image_embedder() if args.fake_embedder else _build_image_embedder(Path(args.model_root), args.weights_sha256, device)
+    embedder = (_fake_image_embedder() if args.fake_embedder else
+                _build_image_embedder(Path(args.model_root), args.weights_sha256, device,
+                                      args.model_revision))
     summary = index_inputs(input_path, Path(args.index_root), spec, embedder)
     print(json.dumps({
         "ok": summary.failed == 0, "generation_id": summary.generation_id,
@@ -127,6 +161,8 @@ def _cmd_index(args) -> int:
 
 def _cmd_query(args) -> int:
     device = require_device(args.device)
+    if not args.fake_embedder and (not args.model_identity or not args.model_revision):
+        raise ValueError("REAL_MODEL_IDENTITY_AND_REVISION_REQUIRED")
     space = _build_space(Path(args.model_root), args.weights_sha256, args.model_identity or Path(args.model_root).name, args.model_revision)
     candidates = _existing_generations(Path(args.index_root))
     if not candidates:
@@ -148,7 +184,9 @@ def _cmd_query(args) -> int:
     if not texts:
         print("NO_QUERY_SUPPLIED", file=sys.stderr)
         return 2
-    embedder = _fake_text_embedder() if args.fake_embedder else _build_text_embedder(Path(args.model_root), args.weights_sha256, device)
+    embedder = (_fake_text_embedder() if args.fake_embedder else
+                _build_text_embedder(Path(args.model_root), args.weights_sha256, device,
+                                     args.model_revision))
     results = query_generation(Path(args.index_root), spec, texts, embedder, top_k=args.top_k)
     print(json.dumps({
         "ok": True, "generation_id": spec.generation_id, "device": device,
