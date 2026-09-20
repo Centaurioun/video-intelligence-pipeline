@@ -183,3 +183,89 @@ I MAY NOT WIDEN GATE 0, ALTER SHARED CONTRACTS UNILATERALLY, PROMOTE ANOTHER GAT
 - Writer-child rule: exclusive path ownership or isolated temporary child worktree; parent/controller alone integrates accepted work.
 - Active authorization remains bounded by canonical project handoff; executor transition itself does not authorize protected/scored work or Stage-B remediation.
 - Forbidden: protected/archive media, scored/held-out execution, provider/cloud inference or transport, model changes/downloads, MPS/CUDA, Issue #17, promotion, preservation mutation, destructive Git operations, and direct writes to canonical main.
+
+- **CURRENT evidence-DAG design line (2026-09-20, remediation turn — independent reconciliation).** This entry
+  is appended **forward**; nothing above is deleted or rewritten. It records the state of a **different design
+  line** from the reproducibility-recovery design whose frontier is annotated above: the **Gate-0 Recovery
+  Evidence-DAG design-line specification** `docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md`
+  (the "evidence-DAG line"). Independently re-verified from repository bytes at this lane's frozen base
+  `d6a3b10…` (`git rev-parse HEAD` = `d6a3b10852dfcaf0ac9cfe6a460152fe809b1cf1`; branch
+  `agent/run-20260920-gate0-recovery-evidence-dag-spec-remediation/S-STATE`; `git status --porcelain` empty).
+  - **Design decisions are separated from runtime authorization — the line is drawn explicitly.** Every
+    *design* decision recorded in this entry selects **design text only**; none of them authorizes a runtime
+    action. A design selection is **not** an authorization to implement, plan, build, sign, probe, execute,
+    download a model, install a dependency, egress via a provider/network, widen an entitlement or signing
+    surface, or promote a Gate. Design authority and runtime authorization are distinct and are not
+    transitive in either direction.
+  - **The current governed specification revision is `NOT_READY`.** Revision 2 of the evidence-DAG spec (blob
+    `1c0bc3e9…`, 1099 lines, frozen at commit `01d4794…`) **failed independent certification** with
+    **thirteen** deduplicated **material blockers** and closed at
+    `GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REVISION_NOT_READY`; all four certifier lanes and the parent's
+    independent verification returned `BLOCKED` (closeout
+    `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-revision-closeout.md`; owning ledger
+    `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision/ledger.md`). **Revision 3 is the
+    in-turn remediation draft authored by the coordinator in this same turn and is awaiting independent
+    certification.** It is not certified and not approved, and no plan may be written against it. Honest
+    limit: at this lane's base the spec bytes on disk are still revision 2, so revision 3 is `NOT_OBSERVED`
+    in this worktree — this entry records the turn's stated disposition, not a measurement of revision-3
+    bytes. Revision-3 blob, sha256, line count and the introducing commit are **pointers only** to this
+    remediation turn's run ledger `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-remediation/ledger.md`,
+    which is their owning record; they are deliberately **not** inlined here, per the `MB-1` defect class
+    documented above.
+  - **A′ remains the selected architecture.** A′ — the **privacy-reduced, content-addressed,
+    CodeDirectory/CDHash-anchored signed-build-output evidence seal** (state `S9` / commit `B`) — remains
+    selected for the recovery-evidence model. A′ is a **design** selection only. It does **not** modify C²
+    revision 6, the v3 plan revision 9, the approved Gate-0 implementation specification, maturity, or any
+    authorization boundary. Recorded authority for the selection:
+    `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md` and
+    `docs/audits/2026-09-20-gate0-recovery-evidence-architecture-reset-review.md`; the architecture was not
+    found impossible, so `ARCHITECTURE_RECONSIDERATION_REQUIRED` does not apply.
+  - **Implementation remains `NOT_AUTHORIZED`.** `IMPLEMENTATION_AUTHORIZED = NO` for the evidence-DAG line.
+  - **Design-ruling record — the durable design-authority home.** The evidence-DAG line's design decision is
+    durably homed at `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, whose
+    **formal decision-record id is `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`** (the file stem
+    `2026-09-20-recovery-evidence-dag-design-ruling` is the path-derived alias recorded by the reconciliation
+    lane; the formal id above is the one the governed specification cites). That record is the
+    design-authority home for the **evidence-DAG line's `OD-1(a)`-only scope** — the retained-baseline
+    reading for the **evidence-DAG specification only**, under which historical baseline condition **B1
+    remains active** and generation-local reproducibility does not replace it. Its blob and
+    introducing-commit values are recorded **only** as pointers to this remediation turn's run ledger (named
+    above); no digest is inlined here. Honest limit: `NOT_OBSERVED` at this lane's base — `docs/gates/gate0/rulings/`
+    **does not exist** in this worktree (`ls docs/gates/gate0/` → `COORDINATOR_STATE.md` only), so this entry
+    cites the record by **path and decision-record id only** and asserts nothing about its bytes, its field
+    set, or the completeness of its scope.
+  - **Two homonymous `OD-1` surfaces — explicitly NOT merged.** The token `OD-1` is homonymous across two
+    independent design lines, and the two must never be merged or read through each other:
+    - **(i) the evidence-DAG line (this entry).** Its `OD-1` reads "SELECT **(a)**; historical baseline
+      condition **B1 remains active**" (evidence-DAG spec §2).
+    - **(ii) the reproducibility-recovery design.** `docs/audits/2026-09-19-gate0-stage-b-c2-v3-reproducibility-recovery-design.md`
+      §10 asks a **different** question — "Which artifact does Step D's byte-invariance name?" — with option
+      (a) = the `codesign` extraction of the signed bundle's embedded entitlements.
+    The two are substantively compatible but they are **not the same decision record**. In particular, the
+    undecided-rulings clause above ("all nine owner decisions `OD-1`…`OD-9` remain undecided — none is taken,
+    decided or pre-empted here") speaks **only** to the **reproducibility-recovery design**; it says nothing
+    about the evidence-DAG line. **The reproducibility-recovery design's `OD-1` remains whatever its own
+    surface records.** This entry takes, decides and pre-empts **none** of that line's nine decisions.
+  - **Unmoved invariants re-verified at this base.** `LIVE_V3_PROBE = NOT_EXECUTED`; `C12 = NOT_OBSERVED`;
+    Stage B = `NEEDS_WORK` (`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`);
+    **no** Stage-B `CERTIFIED_CANDIDATE_SHA`; **`NOT_PROMOTED`** — no Gate promotion and no Stage-B `PASS`;
+    maturity `M3_SYNTHETIC_READY` (value current; the currency claim remains limited to "correct value, stale
+    provenance" as annotated above); canonical `main` / `origin/main` unchanged at `e551bec3…`; the
+    controller branch `controller/gate0/portfolio-v1` at this base `d6a3b10…` both locally and on `origin`.
+  - **The evidence-DAG line authorizes nothing by itself.** No implementation, no implementation plan, no
+    live probe, no build or signing, no entitlement/signing widening, no provider/network egress, no model
+    download, no dependency install, and no Gate promotion is authorized by the evidence-DAG design revision,
+    by A′, or by the design-ruling record named above.
+- **State-surface ownership note (2026-09-20, evidence-DAG remediation turn) — third entry.** This
+  reconciliation was performed by lane `S-STATE`, an **exclusive-ownership `CANDIDATE_WRITE`** lane whose
+  writable set was **exactly two paths** — this file plus its own lane memo
+  `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-remediation/lanes/S-STATE-coordinator-state-reconciliation.md`.
+  The lane is **not** the author of the remediated evidence-DAG specification, **not** the author of the
+  design-ruling record, and **not** the author of the run ledger. `STATE_MAINTENANCE_PROTOCOL.md` §2 reserves
+  global current-state updates for an **independent** reconciliation agent, and §5 separates certified state
+  from bookkeeping state. The parent **independently verified** this candidate; that verification is a
+  **review, not an independent certification**. Honest limit: this surface therefore remains
+  **`NOT_CERTIFIED`** as an attested state, and no independent certification pass over the revision-3 draft
+  has occurred. History preservation honored at this lane's base `d6a3b10…`: **181** pre-existing non-empty
+  lines (185 lines total), **0 missing**; insertions only, **0 deletions**; and the surface remains free of
+  any 64-hex digest (`grep -nEo '[0-9a-f]{64}'` → no match after this edit).
