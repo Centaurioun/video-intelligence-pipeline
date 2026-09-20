@@ -95,14 +95,12 @@ def test_missing_authorization_stops_before_processing(monkeypatch: pytest.Monke
 @pytest.mark.parametrize(
     ("field", "replacement"),
     [
-        ("source_path", "other-developer-file.mp4"),
         ("source_sha256", "0" * 64),
         ("model_root", "/different/absolute/model-root"),
         ("model_revision", "different-frozen-revision"),
         ("weights_sha256", "1" * 64),
         ("index_root", "/different/absolute/index-root"),
         ("output_root", "/different/absolute/output-root"),
-        ("allowed_stages", ["query"]),
     ],
 )
 def test_mismatched_exact_authorization_field_stops_before_processing(
@@ -117,6 +115,30 @@ def test_mismatched_exact_authorization_field_stops_before_processing(
     calls = _processing_spies(monkeypatch)
 
     with pytest.raises(ValueError):
+        pilot_authorization.require_pilot_authorization(
+            authorization,
+            source_path=Path(str(expected["source_path"])),
+            model_contract=_model_contract(expected),
+            index_root=Path(str(expected["index_root"])),
+            output_root=Path(str(expected["output_root"])),
+        )
+
+    assert calls == []
+
+
+def test_valid_but_mismatched_source_path_reaches_requirement_check(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    expected = _authorization_payload(tmp_path)
+    alternate_source = tmp_path / "other-developer-file.mp4"
+    alternate_source.write_bytes(b"another synthetic developer-local source")
+    authorization_path, _ = _write_authorization(
+        tmp_path, source_path=str(alternate_source.resolve())
+    )
+    calls = _processing_spies(monkeypatch)
+
+    authorization = pilot_authorization.load_pilot_authorization(authorization_path)
+    with pytest.raises(ValueError, match="SOURCE_PATH_MISMATCH"):
         pilot_authorization.require_pilot_authorization(
             authorization,
             source_path=Path(str(expected["source_path"])),
@@ -150,7 +172,33 @@ def test_missing_exact_authorization_field_is_rejected(tmp_path: Path, missing: 
         pilot_authorization.load_pilot_authorization(path)
 
 
-def test_directory_authorization_is_rejected_before_processing(
+def test_relative_source_path_is_rejected_at_load_before_processing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls = _processing_spies(monkeypatch)
+    authorization_path, _ = _write_authorization(tmp_path, source_path="developer.mp4")
+
+    with pytest.raises(ValueError, match="SOURCE_PATH_MUST_BE_ABSOLUTE"):
+        pilot_authorization.load_pilot_authorization(authorization_path)
+
+    assert calls == []
+
+
+def test_missing_required_stage_is_rejected_at_load_before_processing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls = _processing_spies(monkeypatch)
+    authorization_path, _ = _write_authorization(
+        tmp_path, allowed_stages=["decode", "thumbnail", "query"]
+    )
+
+    with pytest.raises(ValueError, match="REQUIRED_STAGE_ABSENT"):
+        pilot_authorization.load_pilot_authorization(authorization_path)
+
+    assert calls == []
+
+
+def test_directory_source_artifact_is_rejected_at_load_before_processing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     source_dir = tmp_path / "developer-media"
@@ -158,14 +206,7 @@ def test_directory_authorization_is_rejected_before_processing(
     authorization_path, _ = _write_authorization(tmp_path, source_path=str(source_dir.resolve()))
     calls = _processing_spies(monkeypatch)
 
-    authorization = pilot_authorization.load_pilot_authorization(authorization_path)
-    with pytest.raises(ValueError):
-        pilot_authorization.require_pilot_authorization(
-            authorization,
-            source_path=source_dir,
-            model_contract=_model_contract(_authorization_payload(tmp_path)),
-            index_root=tmp_path / "index",
-            output_root=tmp_path / "output",
-        )
+    with pytest.raises(ValueError, match="SOURCE_NOT_REGULAR_FILE"):
+        pilot_authorization.load_pilot_authorization(authorization_path)
 
     assert calls == []
