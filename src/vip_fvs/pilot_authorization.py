@@ -1,0 +1,182 @@
+"""Fail-closed authorization boundary for a developer-local semantic pilot.
+
+The authorization file is an owner-created control artifact.  Product code
+only reads and validates it; it never manufactures one.  This module is kept
+independent of the model loader so that an invalid authorization can be
+rejected before decode, model construction, or index mutation.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Mapping
+
+
+class PilotAuthorizationError(ValueError):
+    """Raised when a pilot authorization cannot be proven valid."""
+
+
+_FIELDS = frozenset(
+    {
+        "source_path",
+        "source_sha256",
+        "purpose",
+        "model_root",
+        "model_revision",
+        "weights_sha256",
+        "runtime_root",
+        "index_root",
+        "output_root",
+        "allowed_stages",
+    }
+)
+_SHA256 = 64
+_REQUIRED_STAGES = frozenset({"decode", "embed", "index"})
+
+
+def _fail(reason: str) -> PilotAuthorizationError:
+    return PilotAuthorizationError(reason)
+
+
+def _absolute_path(value: Any, field: str) -> Path:
+    if not isinstance(value, str) or not value:
+        raise _fail(f"PILOT_AUTHORIZATION_{field.upper()}_INVALID")
+    path = Path(value)
+    if not path.is_absolute():
+        raise _fail(f"PILOT_AUTHORIZATION_{field.upper()}_MUST_BE_ABSOLUTE")
+    return path
+
+
+def _digest(value: Any, field: str) -> str:
+    if not isinstance(value, str) or len(value) != _SHA256:
+        raise _fail(f"PILOT_AUTHORIZATION_{field.upper()}_INVALID")
+    if any(char not in "0123456789abcdef" for char in value):
+        raise _fail(f"PILOT_AUTHORIZATION_{field.upper()}_INVALID")
+    return value
+
+
+@dataclass(frozen=True)
+class PilotAuthorization:
+    """Exact single-file authorization for one developer-local source file."""
+
+    source_path: Path
+    source_sha256: str
+    purpose: str
+    model_root: Path
+    model_revision: str
+    weights_sha256: str
+    runtime_root: Path
+    index_root: Path
+    output_root: Path
+    allowed_stages: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        for name in ("source_path", "model_root", "runtime_root", "index_root", "output_root"):
+            value = getattr(self, name)
+            if not isinstance(value, Path) or not value.is_absolute():
+                raise _fail(f"PILOT_AUTHORIZATION_{name.upper()}_MUST_BE_ABSOLUTE")
+        if not self.source_path.is_file():
+            raise _fail("PILOT_AUTHORIZATION_SOURCE_NOT_REGULAR_FILE")
+        if not isinstance(self.purpose, str) or not self.purpose.strip():
+            raise _fail("PILOT_AUTHORIZATION_PURPOSE_REQUIRED")
+        if not isinstance(self.model_revision, str) or not self.model_revision.strip():
+            raise _fail("PILOT_AUTHORIZATION_MODEL_REVISION_REQUIRED")
+        _digest(self.source_sha256, "source_sha256")
+        _digest(self.weights_sha256, "weights_sha256")
+        if not self.allowed_stages or any(not isinstance(stage, str) or not stage for stage in self.allowed_stages):
+            raise _fail("PILOT_AUTHORIZATION_ALLOWED_STAGES_REQUIRED")
+        if len(set(self.allowed_stages)) != len(self.allowed_stages):
+            raise _fail("PILOT_AUTHORIZATION_ALLOWED_STAGES_DUPLICATED")
+        if not _REQUIRED_STAGES.issubset(self.allowed_stages):
+            raise _fail("PILOT_AUTHORIZATION_REQUIRED_STAGE_ABSENT")
+
+
+def load_pilot_authorization(path: Path) -> PilotAuthorization:
+    """Load exactly one JSON object from a regular local authorization file."""
+
+    candidate = Path(path)
+    if not candidate.is_file():
+        raise _fail("REAL_MEDIA_AUTHORIZATION_REQUIRED")
+    try:
+        raw = json.loads(candidate.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise _fail("PILOT_AUTHORIZATION_UNREADABLE") from exc
+    if not isinstance(raw, Mapping) or set(raw) != _FIELDS:
+        raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
+    stages = raw["allowed_stages"]
+    if not isinstance(stages, list) or any(not isinstance(item, str) for item in stages):
+        raise _fail("PILOT_AUTHORIZATION_ALLOWED_STAGES_INVALID")
+    return PilotAuthorization(
+        source_path=_absolute_path(raw["source_path"], "source_path"),
+        source_sha256=_digest(raw["source_sha256"], "source_sha256"),
+        purpose=raw["purpose"] if isinstance(raw["purpose"], str) else "",
+        model_root=_absolute_path(raw["model_root"], "model_root"),
+        model_revision=raw["model_revision"] if isinstance(raw["model_revision"], str) else "",
+        weights_sha256=_digest(raw["weights_sha256"], "weights_sha256"),
+        runtime_root=_absolute_path(raw["runtime_root"], "runtime_root"),
+        index_root=_absolute_path(raw["index_root"], "index_root"),
+        output_root=_absolute_path(raw["output_root"], "output_root"),
+        allowed_stages=tuple(stages),
+    )
+
+
+def _contract_value(contract: Any, *names: str) -> Any:
+    for name in names:
+        if hasattr(contract, name):
+            return getattr(contract, name)
+    raise _fail("PILOT_AUTHORIZATION_MODEL_CONTRACT_INVALID")
+
+
+def _same_path(left: Path, right: Path) -> bool:
+    return left.resolve(strict=False) == right.resolve(strict=False)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    try:
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+    except OSError as exc:
+        raise _fail("PILOT_AUTHORIZATION_SOURCE_UNREADABLE") from exc
+    return digest.hexdigest()
+
+
+def require_pilot_authorization(
+    authorization: PilotAuthorization | None,
+    *,
+    source_path: Path,
+    model_contract: Any,
+    index_root: Path,
+    output_root: Path,
+) -> None:
+    """Validate authorization and current source identity immediately pre-use."""
+
+    if authorization is None:
+        raise _fail("REAL_MEDIA_AUTHORIZATION_REQUIRED")
+    source = Path(source_path)
+    if not source.is_file() or not _same_path(authorization.source_path, source):
+        raise _fail("PILOT_AUTHORIZATION_SOURCE_PATH_MISMATCH")
+    if _sha256(source) != authorization.source_sha256:
+        raise _fail("PILOT_AUTHORIZATION_SOURCE_DIGEST_MISMATCH")
+    if not _same_path(authorization.index_root, Path(index_root)):
+        raise _fail("PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+    if not _same_path(authorization.output_root, Path(output_root)):
+        raise _fail("PILOT_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
+    try:
+        contract_root = Path(_contract_value(model_contract, "model_root"))
+        revision = _contract_value(model_contract, "model_revision", "revision")
+        weights = _contract_value(model_contract, "weights_sha256")
+    except (TypeError, ValueError):
+        raise
+    if not _same_path(authorization.model_root, contract_root):
+        raise _fail("PILOT_AUTHORIZATION_MODEL_ROOT_MISMATCH")
+    if revision != authorization.model_revision:
+        raise _fail("PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH")
+    if weights != authorization.weights_sha256:
+        raise _fail("PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
+
+
+__all__ = ["PilotAuthorization", "PilotAuthorizationError", "load_pilot_authorization", "require_pilot_authorization"]
