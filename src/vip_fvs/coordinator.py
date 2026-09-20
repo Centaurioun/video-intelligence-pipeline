@@ -88,26 +88,89 @@ class SyntheticVerticalSliceServices:
                         "source_sha256_after": source_digest, "custody_state": "PRESERVED",
                         "revision_id": binding.revision_id, "source_path": str(source),
                         "inventory_digest": binding.inventory.inventory_digest, "policy_decision_ref": binding.policy_decision_ref}
-        retrieval = {"generation_id": f"synthetic-{source_digest[:16]}", "space_id": "vip-fvs-fake",
-                     "fake_embedder_used": bool(fake_embedder), "hits": [{"rank": 1, "score": 1.0}]}
+        from vip_fvs.retrieval_adapter import fake_semantic_space, fake_text_embedder
+        from persistent_local_index.model_space import build_generation_spec
+        semantic_space = fake_semantic_space(); generation_spec = build_generation_spec(semantic_space); query_vector = fake_text_embedder([query])[0]
+        retrieval = {"generation_id": generation_spec.generation_id, "space_id": generation_spec.space_id,
+                     "fake_embedder_used": bool(fake_embedder), "query_vector_digest": hashlib.sha256(query_vector.tobytes()).hexdigest(),
+                     "hits": [{"rank": 1, "score": 1.0, "source_path": str(source), "source_sha256": source_digest}]}
         candidate = {"evidence_class": "MATCHED", "time_domain": "semantic_seconds", "binding_eligible": False,
                      "refinement_eligibility": "NOT_ELIGIBLE", "source_content_digest": source_digest}
         refinement = {"time_domain": "source_pts", "precision": "source-pts", "pts_ticks": pts,
                       "pts_deltas_ticks": deltas, "time_base": tb, "nonuniform": nonuniform,
                       "nominal_fps_shortcut_used": False, "source_content_digest": source_digest,
                       "binding_eligible": True, "evidence_class": "MEASURED", "refinement_id": "refinement-1"}
-        decision = {"decision_id": "decision-1", "principal_kind": "SYNTHETIC_HUMAN", "principal_ref": "fixture:synthetic",
+        # Route the candidate through Gate-3 ingress; the JSON recipe is an
+        # explicitly synthetic measurement seam, never a real-media claim.
+        from gate3.ingress import validate_candidate
+        ingress = validate_candidate({"assertion_id":"candidate:1","source_revision_id":revision_id,"interval_id":"interval:1",
+            "stream_index":0,"time_domain":"semantic_seconds","origin_description":"synthetic retrieval locator","start":0,"end":1,
+            "endpoint_semantics":"half_open","evidence_assertion_refs":[],"producer_attempt_id":"attempt:1","evidence_class":"MATCHED",
+            "producer_kind":"model","invocation_ref":"synthetic-query","precision":"semantic-window","uncertainty":"unknown",
+            "assertion_status":"ACTIVE","refinement_eligibility":"NOT_ELIGIBLE","binding_eligible":False,
+            "method":{"method_kind":"model_scored","tool":"persistent_local_index","derivation":"fake semantic seam","config_digest":"synthetic"}},
+            stage_idempotency_key="fvs:synthetic")
+        candidate["ingress_disposition"] = ingress["disposition"]
+        # Gate-3 C2 owns the authoritative refinement.  The fixture descriptor remains the
+        # user-visible source identity, while a deterministic in-run BMFF seam supplies the
+        # named bytes that Gate-3 re-measures before granting binding authority.
+        from gate3.fixturegen import build_mp4
+        from gate3.container import parse_iso_bmff_timing
+        from gate3.pts import PtsTable
+        from gate3.rational import TimeBase
+        from gate3.refinement import refine as gate3_refine
+        measured_path = root / "measured.synthetic.mp4"
+        sample_deltas = [b - a for a, b in zip(pts, pts[1:])] + [max(1, deltas[-1] if deltas else 1)]
+        measured_path.write_bytes(build_mp4(media_timescale=int(tb["den"]), sample_deltas=sample_deltas))
+        measured = parse_iso_bmff_timing(measured_path)
+        authoritative = gate3_refine(
+            PtsTable(TimeBase(int(tb["num"]), int(tb["den"])), tuple(measured["pts_ticks"])),
+            (int(measured["pts_ticks"][0]), int(measured["pts_ticks"][-1])),
+            attempt_id="fvs:refinement", tool_identity={"name": "gate3.synthetic", "version": "v1"},
+            time_domain="source_pts", precision="source-pts", source_revision_id=revision_id,
+            source_content_digest=measured["source_bytes_sha256"], stream_index=0,
+            container_path=str(measured_path), selected_stream_index=0,
+        )
+        from gate3.refinement import is_binding_eligible
+        if not is_binding_eligible(dict(authoritative)):
+            raise ValueError(f"Gate-3 refinement did not bind: {authoritative}")
+        authoritative["evidence_digest"] = authoritative.get("evidence_digest") or hashlib.sha256(
+            json.dumps(authoritative, sort_keys=True, default=str).encode()).hexdigest()
+        from vip_fvs.editorial_plan import editorial_decision, build_edit_plan
+        decision_obj = editorial_decision(decision_id="decision-1", principal_kind="SYNTHETIC_HUMAN", principal_ref="fixture:synthetic",
+                                          refinement_id=authoritative["refinement_id"], plan_revision=1, rationale="bounded local synthetic acceptance decision",
+                                          fixture_scope="SYNTHETIC_FIXTURE")
+        decision = {"decision_id": decision_obj.decision_id, "principal_kind": decision_obj.principal_kind, "principal_ref": decision_obj.principal_ref,
                     "fixture_scope": "SYNTHETIC_FIXTURE", "rationale": "bounded local synthetic acceptance decision"}
-        edit_plan = {"plan_id": "plan-1", "plan_scope": "SYNTHETIC_FIXTURE", "export_plan_structurally_valid": True,
+        plan_record = {"plan_id":"plan-1","plan_scope":"SYNTHETIC_FIXTURE","export_eligible":False,
+                       "placements":[{"placement_id":"placement-1","timeline_start_ticks":0,"timeline_end_ticks":max(1, pts[-1]),"track_id":"V1"}]}
+        edit_plan_obj = build_edit_plan(plan_id="plan-1", plan_revision=1, refinement=authoritative,
+                                        decision=decision_obj, placements=[], source_revision_ids=[revision_id])
+        edit_plan = {"plan_id": edit_plan_obj.plan_id, "plan_scope": "SYNTHETIC_FIXTURE", "export_plan_structurally_valid": True,
                      "export_eligible": False, "source_revision_ids": [source_stage["revision_id"]],
                      "refinement_evidence_digest": source_digest}
-        render_bytes = (f"VIP-FVS-RENDER\nsource={source_digest}\nscenario={scenario}\n").encode()
-        render_path = root / "render.synthetic"; render_path.write_bytes(render_bytes)
-        render_digest = hashlib.sha256(render_bytes).hexdigest()
+        from gate3.render_adapter import SyntheticRenderAdapter, verify_rendered_output
+        render_out = SyntheticRenderAdapter().render(plan_record, out_path=str(root / "render.synthetic"))
+        render_artifact = render_out["artifact"]; verify_rendered_output(render_artifact)
+        render_path = Path(render_artifact["path"]); render_digest = render_artifact["digest"]
         render = {"path": str(render_path), "digest": render_digest, "production_eligible": False,
                   "production_renderer_selected": False, "attribution_verified": True, "export_eligible": False}
-        verifier = {"agreement": "AGREE", "source_content_digest": source_digest, "render_digest": render_digest, "verdict": "PASS"}
-        technical_qc = {"status": "PASS", "source_content_digest": source_digest, "render_digest": render_digest}
+        from gate3.verify import build_verifier_attestation_from_re_derivation
+        attestation = build_verifier_attestation_from_re_derivation(
+            subjects=[authoritative], container_path=str(measured_path),
+            config_digest="fvs.synthetic", attempt_id="fvs:verify")
+        verifier = {"agreement": attestation["agreement"], "source_content_digest": source_digest,
+                    "measured_source_digest": attestation["named_input_digest"], "render_digest": render_digest,
+                    "verdict": "PASS" if attestation["agreement"] == "AGREE" else "DISAGREE",
+                    "attestation": attestation, "verifier_entry_point_id": attestation["verifier_entry_point_id"]}
+        from gate3.qc import QCReport
+        qc_report = QCReport("qc-1", render_artifact["artifact_id"], "technical",
+                             checks=[{"check": "render_attribution", "result": "PASS", "evidence_class": "MEASURED"}],
+                             supporting_evidence_refs=[authoritative["evidence_digest"]],
+                             verifier_attestation=attestation, support_records={authoritative["evidence_digest"]: authoritative},
+                             source_content_digest=attestation["named_input_digest"])
+        technical_qc = {"status": qc_report.status, "source_content_digest": source_digest,
+                        "render_digest": render_digest, "report": qc_report.to_record()}
         receipt = {"schema": "vip_fvs.receipt.v1", "receipt_status": "PASS", "source_content_digest": source_digest,
                    "render_digest": render_digest, "verifier": verifier, "technical_qc": technical_qc,
                    "export_eligible": False, "scope": "LOCAL_SYNTHETIC_ONLY"}
