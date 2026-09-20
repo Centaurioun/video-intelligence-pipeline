@@ -356,3 +356,124 @@ receipt provenance chain; the plan revision history; V1's absent host surface an
 allowlist closure; the certification chronology; the non-circular integrity anchor; the frozen-surface
 diffs; and all formal-state invariants. **No security predicate was relaxed by the remediation, and no
 failed certification is described as passed or survived.**
+
+## 8. Final lane verdicts
+
+| Lane | Head | Memo blob | Verdict |
+|---|---|---|---|
+| `RC1R-authority-provenance-owner-decision` | `99661816de0cbd3bcbe7d01599912c7056ce9cc9` | `b2dff935dbc1629c418496d2660fb1327f04fe6b` | **`NOT_CERTIFIED`** |
+| `RC2-evidence-lifecycle-reproducibility` | `500201735c62925a71bb38602d0448ea61c7a74b` | `36c63f8119c3a601b37352e0e2ff294b5ea683cc` | **`NOT_CERTIFIED`** |
+| `RC3R-security-adversarial-nonweakening` | `447822d3b728630ba6379ac1882c40e96a74a169` | `cd9eb8d296f11bd6bb5e7b90e7be4dfc546fefbe` | **`NOT_CERTIFIED`** |
+| `RC4-state-review-completeness` | `f1d6b6d4589e02da8c69760aab74e13e3b973839` | `d6a97209fc0a18bc25a93734a1208d867640ec34` | **`STATE_AND_REMEDIATION_NOT_CERTIFIED`** |
+| `RC1` (rejected) | `79171eeb9b0f1ddda391d0119b1c291699340889` | `56f18841792a056303e95c933297232214c35c35` (wrong namespace) | `CERTIFIED` as reported — **REJECTED on process grounds** |
+| `RC3` (rejected) | `9d46d73baf7b1088e37f929882db3b71e14556e9` | `a6389c2da96c1d518e986028b21c9e6e05b3d829` (wrong namespace) | `NOT_CERTIFIED` as reported — **REJECTED on process grounds** |
+
+**Three independent lanes (RC1R, RC2, RC3R) converged on two coupled material defects, and the parent
+reproduced both from the design text without relying on any of them.** RC4 independently found a third
+material class (an undispositioned reported finding plus a false recorded `PASS`). No majority vote was
+taken; each blocker was re-derived by the parent in §7.3.
+
+### 8.1 Union of justified material blockers (parent-verified)
+
+1. **MC-1 — the pre-build anchor commit `S` is uncreatable: A14 and A17 form a mutual digest cycle.**
+   Design `:472` (A14 list includes A17; A14's own digest is in A17) and `:475` (A17 records A14's
+   digest), with both committed together in `S` (`:416`, `:691–695`). No acyclicity or exclusion rule
+   exists anywhere in the design (parent grep). Raised independently by RC1R (N-1) and RC2
+   (RC2-BLK-1). **Class: MB-1/RD-7 unsatisfiability, recurring on MB-5's delivered mechanism.
+   ⇒ MB-5 NOT CLOSED.**
+2. **MC-2 — A14 is re-verified at C10 after A16 has been rewritten at C7c.**
+   A14 (`:472`) lists A16(pre-build) and calls itself `shasum -c`-verifiable; A16 is rewritten at C7c
+   (`:498`, `:748`, `:1001`) which precedes C10 (`:426–428`); §5.4 step 1 (`:512`) requires verifying
+   the manifest. **Class: MB-4 (a check bound to a stage where it cannot hold), reintroduced.
+   A12(open)→A12(final) at C11 is a latent second instance.** Raised by RC2 (RC2-BLK-2).
+3. **MC-3 — B1's branch selector is producer-authored and bound by nothing, and its carrier A16 is not
+   anchor-verified.** `od_1_reading` (`:474`, `:828`, `:748`) has no external binding;
+   `baseline_predicate_binding` (`:475`) and `a17_anchor_ref` (`:474`) each occur exactly once and are
+   consumed nowhere (parent-measured); V2 is "declared but not step-bound" (`:1014`) and Tier 1
+   (`:962`); A16 is committed in `S` (`:416`, `:713`) but excluded from the anchored set (`:692`) and
+   from C7c's re-check set (`:420`, `:743`, `:512–515`). Abuse: elect `od_1_reading = "b"` with a
+   fabricated owner reference, or rewrite A16 from `(a)` to `(b)` between C7b and C7c — either way B1 is
+   never evaluated, no code fires, and a widened generation B can be described as reproducible and
+   non-widened. Raised independently by RC1R (N-2), RC3R (both blockers) and previously recorded by the
+   parent as observations 3 in §6.4. **Class: MB-6 (the security outcome MB-6 exists to prevent is
+   still reachable). ⇒ MB-6 PARTIALLY CLOSED, not closed.**
+4. **MC-4 — a reported final-certification lane comment has no disposition, while two surfaces assert
+   completeness.** `FC2 N-12` (`FC2-reproducibility-evidence.md:435–438`) is nowhere dispositioned
+   (parent grep over the whole remediation run → no output); `GENERATION_IDENTITY_COLLISION` remains
+   undefined. This falsifies design §14.3 `:1482–1483` and remediation closeout §1 `:21`. **Class:
+   MB-1/MB-2 (a formal record asserting completeness it does not have).** Raised by RC4 (blocker 1).
+5. **MC-5 — `NB-3` is not genuinely closed and a recorded deterministic check is a false `PASS`.**
+   §5.2 `:444–445`'s "exactly one canonical stage" claim is contradicted by the design's own tables
+   (`MANIFEST_INCOMPLETE → C2, C4`; the B1 carve-out mis-describes its own §8 binding), and remediation
+   ledger §9 `:188` records that check as `PASS`. **Class: MB-1 (a condition certified as closed that
+   remains open).** Raised by RC4 (blocker 2); independently found by the parent as §6.4 item 1.
+
+### 8.2 Closure summary against the prior finding sets
+
+| Set | Result |
+|---|---|
+| `MB-1` | **CLOSED** (the document-level integrity anchor is real, non-circular and correctly owned). MC-5 is a *different* false-`PASS` record, not a recurrence of MB-1's own defect. |
+| `MB-2` | **CLOSED** (full truthful chronology; "survived" removed; final verdict reachable from the design). |
+| `MB-3` | **CLOSED** (plan revision history and the v2-receipt primary basis verified row-by-row by the parent). |
+| `MB-4` | **CLOSED for its two recorded defects** (the C7a `git status` row is genuinely deleted; `EVIDENCE_NOT_RETAINED` has one stage and one meaning at C12) — **but the same defect class is reintroduced at C10 by MC-2.** |
+| `MB-5` | **NOT CLOSED** (MC-1: the anchor commit `S` cannot be created as specified). |
+| `MB-6` | **PARTIALLY CLOSED** (all named textual contradictions fixed and verified; MC-3 defeats enforcement). |
+| `MB-7` | **CLOSED** (two-moded §5.5; disjoint per-branch A16 field sets; A16 has a creating step and a consuming predicate). |
+| `NB-1`…`NB-15` | 14 closed in the document; `NB-3` only partially (MC-5). |
+| `O-1`…`O-8` | 7 closed; `O-1` and `O-4` retain residual imprecision (non-blocking). |
+| `RD-1`…`RD-7` | `RD-1`, `RD-3`, `RD-5`, `RD-6` closed (RD-1 re-verified against `stage-b-build-app.sh:3,:4,:11–12`); `RD-2` partially closed (MC-2); `RD-4` closed in structure; `RD-7` partially closed (MC-1 is the residual edge). |
+| **NEW** | MC-1, MC-2, MC-3, MC-4, MC-5 — all material. |
+
+## 9. Final parent checks
+
+| Check | Command | Observed | Result |
+|---|---|---|---|
+| Frozen controller SHA | `git rev-parse` (after final fetch) | see §10 | recorded |
+| Frozen `main` SHA | `git rev-parse main origin/main` | both `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` | **PASS (unchanged)** |
+| **Design bytes did not move during the wave** | `git rev-parse <base>:<design>` and `git rev-parse HEAD:<design>` | `1454b464…` at both | **PASS** |
+| Design sha256 / lines | `shasum -a 256`, `wc -l` | `60a96dc0…` / 1593 | **PASS** |
+| Spec / plan / contracts unchanged | `git diff --name-only 9c3fea78 HEAD -- <paths>` | empty | **PASS** |
+| Runtime / source / tests / schemas / scripts / macOS unchanged | `git diff --name-only 9c3fea78 HEAD -- src/ scripts/ tests/ schemas/ macos/` | empty | **PASS** |
+| Historical ledgers unchanged | `git diff --name-only 9c3fea78 HEAD -- docs/agent-runs/run-20260915-… run-20260919-… run-20260920-gate0-reproducibility-recovery-final-certification/` | empty | **PASS** |
+| No canonical-main modification | local `main` == `origin/main` == `e551bec…`; no commit of this turn touches `main` | **PASS** |
+| Certifier memo paths exclusive | every accepted memo is at `docs/agent-runs/<this run>/lanes/<lane>.md`; each lane's `git diff --name-only <base> HEAD` returns exactly that one path | **PASS** |
+| Lane memo bytes == lane commits | `git hash-object` vs `git rev-parse <lane-head>:<memo>` | 4/4 identical | **PASS** |
+| No spurious run namespace committed | `test -d` on the wrong-namespace path in the canonical worktree; `git log --all --diff-filter=A -- <wrong path>` | absent; never committed | **PASS** |
+| No live-run artifact | `git ls-files docs/gate0/runs` empty; v3 receipt absent at every commit; `live_v3_probe_executed: False` (`scripts/stage-b-signed-controller.py:680`) | **PASS** |
+| No Gate promotion / no Stage-B `CERTIFIED_CANDIDATE_SHA` | spec §51; `COORDINATOR_STATE.md` | **PASS** |
+| Pre-push workspace verifier | `bash scripts/verify-workspace.sh` | exactly the three historical `FAIL` lines + `PASS high-confidence secret scan`; no new failure | **PASS** |
+
+**PARENT_INDEPENDENT_CHECK: FAIL** — MC-1 and MC-3 are parent-confirmed material defects in the
+artifact under review; MC-4 and MC-5 are parent-confirmed false completeness/`PASS` claims in the
+remediation record.
+
+## 10. End-of-turn synchronization
+
+| Item | Observed value |
+|---|---|
+| Start local SHA / `origin/controller/gate0/portfolio-v1` | `e241d4ee…` / `e241d4ee…` — MATCH; `SYNCED (start)` |
+| Start local `main` / `origin/main` | `e551bec3…` / `e551bec3…` — MATCH |
+| Pre-existing untracked state preserved | `.agents/`, `.stage-b-build/`, `docs/gate0/runs/`, `macos/stage_b/.build/` — untouched |
+| Commits added on `controller/gate0/portfolio-v1` this turn | run ledger (run-open), parent verification, RC2+RC4 memos, lane registry/rejections/verification, RC1R memo, RC3R memo, closeout |
+| Canonical `main` | `e551bec3…`, equal to `origin/main`, **unchanged** |
+| Push | fast-forward, non-force, to `origin/controller/gate0/portfolio-v1` |
+| Final sync state | recorded in §11 after the post-push fetch/compare |
+
+## 11. End-sync record (recorded forward — a commit cannot record its own SHA)
+
+| Item | Observed value |
+|---|---|
+| Closeout-bearing commit SHA | `7897d414fdea0a072b9ad00ac1428a4b885b3ca9` — the commit that introduced this run's `closeout.md`; identifiable by `git log -1 -- docs/agent-runs/run-20260920-gate0-reproducibility-recovery-remediation-final-recertification/closeout.md` |
+| Push (non-force, fast-forward) | `e241d4e..7897d41  controller/gate0/portfolio-v1 -> controller/gate0/portfolio-v1`, exit 0 |
+| Post-push equality | local `HEAD` == `origin/controller/gate0/portfolio-v1` == `7897d414fdea0a072b9ad00ac1428a4b885b3ca9` — verified by `git fetch --prune origin` (exit 0) + `git rev-parse` |
+| Canonical `main` after all commits | `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`, equal to `origin/main`, **unchanged** |
+| Pre-push workspace verifier | `bash scripts/verify-workspace.sh` — exactly the three historical `FAIL` lines + `PASS high-confidence secret scan`; no new failure |
+| Pushed-state verifier | `bash scripts/verify-workspace.sh --require-pushed` — same three historical `FAIL` lines + `PASS high-confidence secret scan`; no new failure |
+| Design bytes at the pushed head | `git rev-parse <pushed head>:<design>` == `1454b4649872905ef49d12191ddfaf6e96d0481d`; sha256 `60a96dc0…`; 1593 lines — **the object under review did not move** |
+| Final sync state | **`SYNCED`** (controller branch local == remote); canonical `main` local == remote, untouched |
+
+The commit that introduces **this** §11 record is the run's final head; because a commit cannot name
+its own SHA, it is reported in the coordinator's final response and is recoverable with
+`git log -1 -- docs/agent-runs/run-20260920-gate0-reproducibility-recovery-remediation-final-recertification/ledger.md`.
+No surface in this run asserts an anchor that its own named location does not contain.
+
