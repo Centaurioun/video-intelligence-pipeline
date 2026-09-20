@@ -333,5 +333,29 @@ re-verified by R4 after its own write. The four memos are committed by the paren
 
 ## 10. End-of-turn synchronization
 
-*(recorded after the end boundary fetch/compare/push)*
+| Item | Observed |
+|---|---|
+| Start boundary | `HEAD == origin/controller/gate0/portfolio-v1 == 46c382acebd5f2101f9c246fb0cdc1cdee18c426`; `origin/main == e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` — **both matched the expected SHAs** |
+| Commit created | `a90ab35d2ade78c4e9b2df57837d40f364dee3ef` — exactly 6 paths staged, all authorized; no path outside the write boundary |
+| Pre-push fetch | executed; remote was a strict ancestor of `HEAD`; `git merge-base --is-ancestor origin/controller/... HEAD` → `FAST_FORWARD_SAFE` |
+| Push | `git push origin controller/gate0/portfolio-v1` — non-force; `46c382a..a90ab35`; exit 0 |
+| Post-push fetch/compare | local `HEAD` == `origin/controller/gate0/portfolio-v1` == `a90ab35d…` → **`CONTROLLER_SYNCED`** |
+| Canonical `main` | local == `origin/main` == `e551bec3…` → **`MAIN_UNCHANGED_AND_SYNCED`** |
+| Pre-push verifier | `bash scripts/verify-workspace.sh` → `PASS` on **`high-confidence secret scan has no tracked-file matches`**; 3 `FAIL`s, all pre-existing and causally unrelated (documented baseline: `local branch is not main`; `reference-pack source/map integrity check failed`; `prototype .env.local is absent or not ignored`) |
+| Pushed-state verifier | `bash scripts/verify-workspace.sh --require-pushed` → same 3 pre-existing `FAIL`s; secret scan `PASS`; remote-main check `PASS` |
+| Pre-existing untracked state | `.agents/`, `.stage-b-build/`, `docs/gate0/runs/`, `macos/stage_b/.build/` preserved and **not** staged |
+| `END_SYNC_STATUS` | **`SYNCED`** |
+
+**Final identities.**
+
+```
+BASE_SHA                 46c382acebd5f2101f9c246fb0cdc1cdee18c426
+CURRENT_CONTROLLER_SHA   a90ab35d2ade78c4e9b2df57837d40f364dee3ef
+CURRENT_MAIN_SHA         e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b
+SPEC_PATH                docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md
+SPEC_BLOB                33278b3b60f2a918cf8143a41503a16d08d0e675
+SPEC_SHA256              ffdfd8539d4685b49029de4c0fe7f54d2e3e5de389faa638327d8236f08c7b42
+SPEC_LINE_COUNT          774
+```
+
 
