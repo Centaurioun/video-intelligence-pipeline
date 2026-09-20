@@ -10,7 +10,7 @@ delegation was performed. `EFFECTIVE_MODEL` is reported below exactly as observa
 
 ```text
 repository_root=<repo-root>
-worktree_path=/Users/yusuf/Repos/video-intelligence-pipeline-lanes/run-20260920-gate0-recovery-evidence-dag-spec-revision7/lanes/S-R7-state-reconciliation
+worktree_path=<lane-root>/run-20260920-gate0-recovery-evidence-dag-spec-revision7/lanes/S-R7-state-reconciliation
 branch=agent/run-20260920-gate0-recovery-evidence-dag-spec-revision7/S-R7-state-reconciliation
 base_sha=6831c8d3d9967a2d31e2a37642ada99948f5bc47
 head_sha=6831c8d3d9967a2d31e2a37642ada99948f5bc47
@@ -344,7 +344,7 @@ from the pre-edit line count, patterns passed as data and never inlined):
 ```text
 $ sed -n '<first-inserted>,<last>p' docs/gates/gate0/COORDINATOR_STATE.md | grep -cF "$HOME"
 0
-$ sed -n '<first-inserted>,<last>p' docs/gates/gate0/COORDINATOR_STATE.md | grep -cF '/Users/'
+$ sed -n '<first-inserted>,<last>p' docs/gates/gate0/COORDINATOR_STATE.md | grep -cF '<macos-home-prefix-class>'
 0
 $ sed -n '<first-inserted>,<last>p' docs/gates/gate0/COORDINATOR_STATE.md | grep -cF "$(basename "$HOME")"
 0
@@ -360,7 +360,7 @@ separately authorized hygiene turn may substitute the `<repo-root>` placeholder.
 
 ```text
 # pattern literals built from the environment, never inlined in tracked bytes
-whole-file hits:  home-prefix 1 | generic /Users/ 1 | username token 1
+whole-file hits:  home-prefix 1 | generic macos-home-prefix class 1 | username token 1
 hit location:     line 36, the pre-existing `Worktree:` bullet
 inserted-region hits:  0 (see §7.3)
 ```

@@ -264,7 +264,9 @@ the owning record for the wave.
 3. **Run-evidence files.** The run ledger and both pre-edit memos were written/copied path-clean except that
    the `RA7` memo carried **4** concrete home-prefix occurrences in its lane-identity/command lines; the
    `in-memory worktree` lines of this ledger were likewise written with placeholders (`<repo-root>`,
-   `<lane-root>`).
+   `<lane-root>`); and the cherry-picked `S-R7-state-reconciliation` memo carried **3** such occurrences
+   (its `worktree_path` line and two scan-pattern literals), which were substituted or de-inlined on the
+   controller branch. None of these files' *inserted* content was otherwise altered.
 4. **Substitution applied once** to the `RA7` memo copy (never to the spec, which is frozen): the concrete
    `home-prefix/.dsh/sessions/<flattened-repo-slug>/…` form → `<user-home>/.dsh/sessions/<repo-slug>/…`;
    `home-prefix/.dsh` → `<user-home>/.dsh`;
