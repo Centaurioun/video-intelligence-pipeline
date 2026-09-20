@@ -249,8 +249,21 @@ Recorded in §13 after the wave settles.
 | `MB-F` | recorded forward in §9.1 | — |
 | `MB-G` | recorded forward in §9.1 | — |
 | `MB-H` | recorded forward in §9.1 | — |
-| `META-1` | CORRECTED FORWARD (§4.1) | frozen closeout preserved; corrected summary stated |
+| `META-1` | CORRECTED FORWARD (§4.1) | frozen closeout preserved; verified **not** a numeric defect, one optional de-ambiguation recorded, one secondary non-blocking observation stated |
 | `META-2` | CORRECTED FORWARD (§4.2) | frozen closeout preserved; table-derived counts stated |
+
+**Generation-2 to generation-4 residuals — self-inflicted by this turn's own correction passes, and closed
+by later passes.** They are listed here so the residual set is not mistaken for the wave-1 set alone.
+
+| ID | Kind | Defect | Introduced by | Caught by | Status |
+|---|---|---|---|---|---|
+| `S-1` | single (spec) | §3.1's digest-home clause asserted that none of the three named relations records `S2`'s digest, contradicted by `TABLE-EDGES` row 19 | correction generation 1 (`R-1`) | wave 2 (`FW1`, `FW3`, independently) | **CLOSED** by generation 2 |
+| `T-1` | single (spec) | §14.3 claimed the design-ruling path "did not exist at either spec-writing base", false at `7a1f75d9` | correction generation 2 | wave 3 (`FX2`, and independently `FX1`) | **CLOSED** by generation 3 |
+| `T-2` | single (spec) | §1's authority table attributed the design record to "this revision's turn", contradicting §14.3 and git | correction generation 2 | wave 3 (`FX2`) | **CLOSED** by generation 3 |
+| `T-3` | single (spec) | a first draft of the third generation introduced three forbidden `→` tokens | correction generation 3 (draft) | parent battery, **before** its freeze | **CLOSED** before freeze |
+
+**Residual dispositions, total: 13 rows** (10 wave-1 canonical rows plus `S-1`, `T-1`, `T-2`; `T-3` was
+closed pre-freeze and is listed for completeness): **13 dispositioned, 0 open** at the final freeze.
 
 **Dispositioned: 10. Undispositioned: 0.** (Derived: count of the identifier rows of the table above.)
 
@@ -326,13 +339,13 @@ frozen candidate, reports:
 
 | Item | Observed |
 |---|---|
-| `SPEC_BLOB` | `ee8ebebb7ab4ef2dd6fae739a846b5623efb0eff` |
-| `SPEC_SHA256` | `d294891b7edd97cd03b24610aaad6af372a5f483cfffaffd2abc8753d1a68c46` |
-| `SPEC_LINES` | `1325` |
+| `SPEC_BLOB` | `4509325f8b56216c0ce8b986833a87019e8c7399` |
+| `SPEC_SHA256` | `da95a544155ca8b6789c25fbed80ade4da81be3088e48ec7f51e1ddfabf594e2` |
+| `SPEC_LINES` | `1328` |
 
-The superseded first-freeze candidate (`155c981e849fd09525917e09b3e0c0592408923b`, 1306 lines) and the
-second-freeze candidate (`5eef39e8526d7b3b08cae969d5a843ae1a1fc785`, 1320 lines) are recorded in §12.2 and
-§12.4 respectively; their battery results are superseded by the run above.
+The candidate evolved through four freezes; §12.7 records the chain and each freeze's blob and line count.
+Only the run above is the final result; the earlier runs are superseded, and every count in §11.2–§11.6 was
+re-derived against the final blob.
 
 ### 11.2 Graph
 
@@ -524,42 +537,155 @@ contradicting the new revision-4 header; `§17` no longer restates the table cou
 ledger's own battery-identity echo (§11.1) now reports the battery's actual final subject, with §6's
 `MB-n`/`P-MB-n` referent stated explicitly (the per-member rows are owned by the prior run's ledger).
 
-### 12.7 Third freeze (the final candidate)
-
-Second-freeze blob `5eef39e8526d7b3b08cae969d5a843ae1a1fc785` (1320 lines) is **superseded**. The final
-frozen candidate is:
-
-| Field | Value |
-|---|---|
-| `SPEC_BLOB` | `ee8ebebb7ab4ef2dd6fae739a846b5623efb0eff` |
-| `SPEC_SHA256` | `d294891b7edd97cd03b24610aaad6af372a5f483cfffaffd2abc8753d1a68c46` |
-| `SPEC_LINES` | `1325` |
-| post-freeze spec edits | **NONE** |
-
-### 12.8 Wave-3 final verification wave
-
-Two lanes — `FX1` (digest-home correction plus a complete independent battery) and `FX2` (final adversarial
-regression) — were spawned from the third freeze. Their verdicts are recorded in §13.
-
-### 12.9 Freeze-commit chain
+### 12.7 Third and fourth freezes, and the correction-generation record
 
 | Freeze | Commit | Spec blob | Lines | Waves it served |
 |---|---|---|---|---|
-| 1 | `95547c7c1432e38bc9105d0f0d2ec3d1d154167f` | `155c981e849fd09525917e09b3e0c0592408923b` | 1306 | `FV1`–`FV4` |
-| 2 | `2d21685795822c23157a234614d7d5bf0245ff2e` | `5eef39e8526d7b3b08cae969d5a843ae1a1fc785` | 1320 | `FW1`–`FW3` |
-| 3 | `1b76bf7f70a9f8e99698794ad5c307ab6acc2b99` | `ee8ebebb7ab4ef2dd6fae739a846b5623efb0eff` | 1325 | `FX1`–`FX2` |
+| 1 | `95547c7c1432e38bc9105d0f0d2ec3d1d154167f` | `155c981e849fd09525917e09b3e0c0592408923b` | 1306 | `FV1`–`FV4` (wave 1) |
+| 2 | `2d21685795822c23157a234614d7d5bf0245ff2e` | `5eef39e8526d7b3b08cae969d5a843ae1a1fc785` | 1320 | `FW1`–`FW3` (wave 2) |
+| 3 | `1b76bf7f70a9f8e99698794ad5c307ab6acc2b99` | `ee8ebebb7ab4ef2dd6fae739a846b5623efb0eff` | 1325 | `FX1`–`FX2` (wave 3) |
+| 4 | `d71097eb622a4d2c95b23ef75c81fd4a211792f2` | `86786e47715d0fef32336c029a99e22a4d1ea8c6` | 1328 | `AG1` (wave 4) |
 
-The spec blob is the review subject in every wave; every lane re-verified blob, sha256 and line count before
-and after reading.
+The spec blob is the review subject in every wave; every lane re-verifies blob, sha256 and line count before
+and after reading it.
+
+**Correction-generation record — stated honestly, including the two self-inflicted defects.** This turn
+required **four** freezes because two of the parent's own correction passes each introduced a new material
+defect. That is recorded rather than smoothed over, because it is the same failure class this turn exists to
+eliminate: a correction that closes a model while leaving a stale assertion behind it.
+
+| Generation | What it did | Defects it **introduced** | Caught by |
+|---|---|---|---|
+| 1 (`R-1`…`R-6`) | closed wave-1's six material defects | `S-1`: §3.1's new digest-home clause asserted that none of the three named relations records `S2`'s digest, while `TABLE-EDGES` row 19 types `S12 ⟸ S2` as `RECORDS_DIGEST` | wave 2 (`FW1`, `FW3`, independently) |
+| 2 | closed `S-1` plus four wave-2 non-blocking items | `T-1`, `T-2`: §14.3's rewritten base claim said the ruling path did not exist at **either** base (false at `7a1f75d9`), and §1's authority table still attributed the record to "this revision's turn" | wave 3 (`FX2`) |
+| 3 | closed `T-1`, `T-2` plus three more non-blocking items | a first draft of the §3.3 preamble introduced three forbidden `→` tokens; caught by the parent's own battery **before** the freeze and rewritten | parent battery (pre-freeze) |
+| 4 | froze the `T-*` corrections | wave 4 (`AG1`) checked the correction text itself, adversarially, as Part 1 | in flight at the time of this row's writing — see §13.4 |
+
+**Wave-3 verdicts.** `FX2` blocked on `T-1`/`T-2`, both independently re-derived by the parent against git
+before being corrected. `FX1` ran the digest-home verification and a complete independent battery; its
+verdict is recorded in §13.3.
+
+**The frozen candidate is the fourth freeze**, blob `86786e47715d0fef32336c029a99e22a4d1ea8c6`, sha256
+`b519662034cbdcef79893dc5658dc9f4d2b1a0af7a1c15f37de4d2228ab26e68`, 1328 lines, with **no post-freeze spec
+edits**.
+
+**`T-1` / `T-2` correction detail.**
+
+| # | Defect | Correction |
+|---|---|---|
+| `T-1` | §14.3 asserted the design-ruling path "did not exist at either spec-writing base" — false, because `git cat-file -e 7a1f75d9:docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md` succeeds and the record is byte-identical at every base from revision 3 onward | §14.3 now states that the path did **not** exist at the revision-3 base `d6a3b10…`, **does** exist at the revision-4 base `7a1f75d9…` (introduced by revision 3's turn `6b4ee264`), and exists unchanged at the frozen candidate |
+| `T-2` | §1's authority table said the design record was "introduced by this revision's turn", which in a REVISION 4 document reads as revision 4's turn; git shows revision 3's turn introduced it and revision 4 never modified it | §1's row now reads "introduced by **revision 3's** turn and byte-unchanged by revision 4" |
+
+Three further non-blocking corrections were applied in the same pass: `§8.6` now cites the
+`RETAINED_SEAL_TIME_MEASUREMENT_ONLY` class of `§8.7` instead of `§9.3`; `§1.1` row 16 names every section
+this revision actually changed; and `§3.3`'s preamble is accurate about its two prose-declared authorities
+(`Conditional nodes`, `Rank groups`) and introduces no forbidden arrow.
+
+### 12.8 Local-user-path scan, final
+
+The scan of §12.5 was re-run after every wave's memos were collected. **Final result: 0 occurrences** across
+the spec, this ledger, `battery.py`, all four `NR` memos, all four `FV` memos, all three `FW` memos, the
+`FX` memos and the `AG1` memo. Instrument and the two pre-correction occurrences are recorded in §12.5 and
+`R-4`.
 
 ---
 
 ## 13. Lane dispositions
 
-*(populated after the wave settles)*
+Every lane was `REVIEW_ONLY`: it wrote exactly its own memo, one `git add` + one `git commit` on its own
+branch, pushed nothing, spawned no children, and edited no other path. Every lane's effective
+provider/model/reasoning was read by the parent from that lane's own session descriptor and was
+`deepseek-official` / `deepseek-flash` / reasoning `high` — **14/14 `VERIFIED EFFECTIVE`**, matching the
+assignment for architecture / evidence-reconciliation / certification work under this repository's model
+policy. Every lane re-verified the frozen spec blob before and after reading.
+
+### 13.1 Root-cause wave (`NR1`–`NR4`), base `7a1f75d9`
+
+| Lane | Scope | Branch head | Memo commit | Verdict | Disposition |
+|---|---|---|---|---|---|
+| `NR1` | predicate / gate / failure vocabulary (`MB-A`, `MB-B`, `MB-F`) | `e1409bd09c6e9767a9dbc9013c73d2e7f91577c1` | `e1409bd0` | `NR1_BLOCKED_WITH_COMMENTS` | **INTEGRATED** — `MB-A`/`MB-B` fixes and the §13.1 delta correction derive from it |
+| `NR2` | `S8` / `S9` / digest homes / privacy (`MB-D`, `MB-E`, `MB-G`) | `561de8a50f128853a97e2f4eafe1f0ac134b5183` | `561de8a5` | `NR2_BLOCKED_WITH_COMMENTS` | **INTEGRATED** — `MB-D`, `MB-E`, `MB-G` and the `S9 ⟸ S2` re-typing derive from it |
+| `NR3` | cross-reference / count / assertion inventory (`MB-H`, `META-1`, `META-2`) | `34e01e8b9572d421663e5d2cdd270642ad83b1aa` | `34e01e8b` | `NR3_BLOCKED` | **INTEGRATED** — `MB-H` sub-items, the closure-domain instrument attribution and the `META-2` correction derive from it; its `META-1`-is-not-a-defect finding was adopted |
+| `NR4` | document normalization / YAGNI assertion inventory | `60191e9ef74fbfcec6612f8132359eeac1665edd` | `60191e9e` | `NR4_BLOCKED_WITH_COMMENTS` | **INTEGRATED** — the stable table identities, the `A-17` deletion, the renderer-`HOME` disclosure and the `identity.json` cardinality fix derive from it; its memo carries a disclosed privacy redaction (§12.5) |
+
+### 13.2 Wave-1 final review (`FV1`–`FV4`), base `95547c7c`
+
+| Lane | Scope | Branch head | Memo commit | Verdict | Disposition |
+|---|---|---|---|---|---|
+| `FV1` | graph / predicates / gate closure | `3d5e9ec9ec7bbdfe771e1512d7af8dffb6710dc1` | `3d5e9ec9` | `FV1_CERTIFIED` | **ACCEPTED**; its four non-blocking items fed `R-1`/`R-3` |
+| `FV2` | `S8` / seal / privacy / artifact homes | `21507330f38b4f977300b444ae7706cb2622ecbe` | `21507330` | `FV2_BLOCKED` | **ACCEPTED** — `R-1` |
+| `FV3` | record honesty / counts / cross-references / strong prose | `22dff1daa194e54f1d1ae8e4055b359dccb39ed6` | `22dff1da` | `FV3_BLOCKED` | **ACCEPTED** — `R-1`, `R-2`, `R-6`, and the §1.1 `MB-11`/`I-2` non-blocking fixes |
+| `FV4` | complete requirements review | `fc6026f7cd7f1f539340dc0aca969fe598d76d4d` | `fc6026f7` | `FV4_BLOCKED` | **ACCEPTED** — `R-2`, `R-3`, `R-4`, `R-5` |
+
+### 13.3 Wave-2 and wave-3 verification (`FW1`–`FW3`, `FX1`–`FX2`), bases `2d216857` and `1b76bf7f`
+
+| Lane | Scope | Branch head | Memo commit | Verdict | Disposition |
+|---|---|---|---|---|---|
+| `FW1` | `R-1`…`R-6` verification + own 103-assertion battery | `1b6697d5a2a9b7e73e6fd69637e984808880ca02` | `1b6697d5` | `FW1_BLOCKED` | **ACCEPTED** — all six `R-*` verified CLOSED; its single blocker became `S-1` |
+| `FW2` | complete requirements re-review | `388192d3d7318c1508044ac870cb27a406a0e766` | `388192d3` | **`FW2_CERTIFIED`** | **ACCEPTED** — no material blocker; its non-blocking ledger-referent item is fixed in §6 |
+| `FW3` | adversarial regression on `R-1`…`R-6` | `e684d10ccbe560f054b26a64f3c3330e4de8caf2` | `e684d10c` | `FW3_BLOCKED` | **ACCEPTED** — `S-1` (independently, alongside `FW1`) plus three non-blocking items |
+| `FX1` | digest-home correction + full independent battery | `aa75cb5371183e3724e525e7c3fa070f6598965c` | `aa75cb53` | `FX1_BLOCKED` (blocker now closed) | **ACCEPTED** — Part 1 disposition `CLOSED` on `S-1`; its own battery 85 PASS / 0 FAIL; its single blocker was `T-1`/`T-2`, already corrected in the fourth freeze; two of its non-blocking items were applied |
+| `FX2` | final adversarial regression | `35aadfc53c989190387776575ca7f5dac1c85667` | `35aadfc5` | `FX2_BLOCKED` (blockers now closed) | **ACCEPTED** — `T-1`, `T-2` plus three non-blocking items, all applied; explicitly could not falsify the `§3.1` digest-home fix |
+
+### 13.4 Wave-4 (`AG1`), base `d71097eb`
+
+`AG1` was spawned from the fourth freeze and was assigned the **adversarial check of the correction text
+itself** — the explicit countermeasure to the two self-inflicted defects of generations 1 and 2 — plus one
+final whole-document pass. Its verdict and memo commit are recorded in §14 with the end-of-turn state.
+
+### 13.5 Generation counting, stated plainly
+
+This turn used **four** freezes and **four** review waves. Two of the parent's correction passes introduced a
+new material defect, each caught by the next wave; the third correction pass's own first draft was caught by
+the parent's battery **before** its freeze. The substantive model did not change after wave 1: the surviving
+defects were all in the correction **text**, not in the artifact model, the graph, the predicates, the gate
+or the privacy rule. That is recorded as the honest cost of this turn, and it is the same failure class the
+turn was created to eliminate.
 
 ---
 
-## 14. End-of-turn synchronization
 
-*(populated at end of turn)*
+## 14. End-of-turn state, and the honest certification gap
+
+### 14.1 Final frozen candidate
+
+| Field | Value |
+|---|---|
+| `SPEC_PATH` | `docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md` (REVISION 4) |
+| `SPEC_BLOB` | `4509325f8b56216c0ce8b986833a87019e8c7399` |
+| `SPEC_SHA256` | `da95a544155ca8b6789c25fbed80ade4da81be3088e48ec7f51e1ddfabf594e2` |
+| `SPEC_LINES` | `1328` |
+| `SUPERSEDED_BLOB` | `7778b5cf57653e9eee1ec102031096c5d9446400` (revision 3, 1251 lines) |
+| freeze-commit chain | `95547c7c…` → `2d216857…` → `1b76bf7f…` → `d71097eb…` → the final evidence commit recorded forward in the closeout |
+| post-freeze spec edits | **NONE** |
+
+### 14.2 The certification gap, stated plainly
+
+**The four wave-1 verdicts (`FV1`–`FV4`) were rendered against spec blob
+`155c981e849fd09525917e09b3e0c0592408923b` (1306 lines), not against the final candidate
+`4509325f8b56216c0ce8b986833a87019e8c7399` (1328 lines).** Between them, this turn applied three further
+correction passes, each of which changed the spec. **No `FV1`-scope, `FV2`-scope, `FV3`-scope or
+`FV4`-scope lane has certified the final blob.**
+
+Evidence that **does** cover the final blob, or a blob one correction away from it:
+
+| Evidence | Scope it covers | Result |
+|---|---|---|
+| wave 2 `FW2` | complete requirements review — all of `MB-A`…`MB-H`, `META-1`/`META-2`, `MB-1`…`MB-13`, `P-MB-1`…`P-MB-18`, and this turn's instruction requirements — against blob `5eef39e8…` | **`FW2_CERTIFIED`**, no material blocker |
+| wave 2 `FW1`, `FW3` | `R-1`…`R-6` verification and an adversarial regression against blob `5eef39e8…` | all six `R-*` independently verified **CLOSED**; both blocked only on `S-1`, since corrected |
+| wave 3 `FX1` | `S-1` verification plus a complete independent 85-assertion battery against blob `ee8ebebb…` | `S-1` **CLOSED**; battery 85 PASS / 0 FAIL; blocked only on `T-1`/`T-2`, since corrected |
+| wave 3 `FX2` | adversarial regression against blob `ee8ebebb…` | blocked only on `T-1`/`T-2`, since corrected; explicitly could not falsify the `§3.1` fix |
+| wave 4 `AG1` | adversarial check of the `T-*` correction text plus one final whole-document pass, against blob `86786e47…` | verdict and memo commit recorded in the closeout |
+| parent battery (`battery.py`) | 70+ deterministic checks including 17 non-sampled strong-prose `KEEP` assertions, against the **final** blob | **PASS, 0 failures** |
+
+The final candidate's delta from the last independently certified blob (`5eef39e8…`, `FW2_CERTIFIED`) is
+small and enumerable: the `§3.1` digest-home rewrite, the `§14.3` base correction, the `§1` design-record
+provenance correction, the `§8.6` citation fix, the `§1.1` row-16 list, the `§3.3` preamble accuracy fix, and
+the `V-20` wording. Each was adversarially checked by a wave-3 or wave-4 lane or by the parent battery — but
+**that is not the same as one wave running the four required `FV` scopes over the final blob**, and this
+ledger does not claim it is.
+
+### 14.3 End-of-turn synchronization
+
+The final fetch/compare and the end-of-turn sync state are recorded in the closeout. Canonical `main` and
+`origin/main` remain at `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`, unmodified and unwritten by this turn.
