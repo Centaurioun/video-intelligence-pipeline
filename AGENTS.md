@@ -190,3 +190,42 @@
     missing paths, schema-count mismatches, placeholder text, task/test matrix
     inconsistencies, and invalid references should be checked and fixed by the
     main agent before spawning certification lanes.
+
+44. **OWNER-APPROVED REMOTE DURABILITY + TORRENT ORCHESTRATION (2026-09-21).**
+    Follow `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+    for substantial Codex/DeepSeek Goals. User-facing Goals are milestone-sized;
+    internal tasks, reviews, fixes, and child completions are not owner-return
+    boundaries.
+45. Every repo-working Goal synchronizes both canonical `main` and the active
+    execution branch at start and end. Safe authorized local-only execution
+    commits from a prior run must be pushed before new substantive work. After
+    coherent integration batches, checkpoint the execution branch to origin.
+    Before final response, require local execution HEAD == its remote HEAD unless
+    synchronization itself is the blocker. A BLOCKED milestone still pushes safe
+    integrated work. Never auto-merge canonical `main`.
+46. Do not indiscriminately upload dirty filesystem state. Authorized source,
+    tests, fixtures, plans, and compact ledgers may be committed/pushed after
+    attribution and secret checks. Generated media/build outputs/caches/venvs,
+    unrelated scratch, credentials, secrets, and sensitive artifacts are not
+    promoted merely for remote symmetry.
+47. For broad milestones, the main orchestrator first decomposes the work into
+    roughly 20–40 candidate shards when the work genuinely supports it, then runs
+    the highest safe dependency-aware concurrency. Target roughly 12–24 useful
+    active children when available and 24–40 only when ownership boundaries,
+    machine/runtime capacity, and dependencies make that safe. Never manufacture
+    duplicate or overlapping work to fill slots.
+48. The main agent is primarily scheduler, dispatcher, dependency/frontier
+    manager, adjudicator, integrator, remote-checkpoint owner, and verifier.
+    Substantive coding, focused analysis, fixture creation, adversarial checks,
+    regressions, and review should be delegated whenever a clean ownership
+    boundary exists. Do not leave ready frontier capacity idle while the main
+    performs delegable substantive work.
+49. Use a continuous rolling frontier: as soon as a child terminates, verify it,
+    integrate/adjudicate it, unlock dependent nodes, and immediately refill safe
+    capacity. Do not wait for an artificial whole-wave barrier.
+50. Child details remain file-backed; code/tests live in commits; parent handoffs
+    stay compact. A terminal child leaves the active schedule immediately and is
+    closed when supported, otherwise marked `TERMINAL_INACTIVE` and never
+    reused. Per-child remote branches remain unnecessary by default; accepted
+    work becomes remotely visible through frequent execution-branch checkpoints.
+
