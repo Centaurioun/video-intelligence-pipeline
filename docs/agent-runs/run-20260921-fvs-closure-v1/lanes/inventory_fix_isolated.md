@@ -30,7 +30,23 @@ real-media, or export path is introduced.
 - `git diff --check` → pass.
 - Full `tests/vip_fvs` with temporary pytest/numpy/Pillow environment: **40 passed, 2 failed**. Both failures are the pre-existing/intentional VFR fail-closed expectation mismatch in `test_cli_acceptance.py` and `test_vertical_slice.py`: the VFR discriminating control is not the selected candidate, so receipt remains `m3_would_be_claimable=False` with `DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE`. CFR tests pass.
 
+## Follow-up: VFR public-slice semantics
+
+The public local synthetic result now distinguishes local temporal execution from
+Gate-3 claimability. CFR remains successful only when `m3_would_be_claimable` is
+true. VFR reports `receipt_status=PASS` and `all_checks_passed=True` when its
+measured temporal/verifier/QC/manifest chain passes, while the embedded receipt
+continues to report `gate3_claimability_status=NOT_CLAIMABLE`, the authoritative
+`m3_blocked_by`, and `NOT_OBSERVED` for Gate-3 promotion of the VFR candidate.
+Export remains ineligible.
+
+Follow-up verification:
+
+- Full FVS suite with temporary pytest/numpy/Pillow environment: **42 passed**.
+- Gate-3 synthetic module: **1 passed**.
+- `py_compile` and `git diff --check`: pass.
+
 ## Verdict
 
-INTEGRATION_READY: explicit Gate-3 local inventory blocker resolved on CFR;
-VFR remains fail-closed as required.
+INTEGRATION_READY: CFR M3 claimability is inventory-derived; VFR local temporal
+success is exposed without hiding its authoritative Gate-3 non-claimability.

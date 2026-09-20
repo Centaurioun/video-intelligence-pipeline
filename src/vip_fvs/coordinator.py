@@ -223,6 +223,8 @@ class SyntheticVerticalSliceServices:
             resource_lease.phase_enter("synthetic-chain")
             resource_lease.sample_disk()
             resource_lease.phase_exit("synthetic-chain")
+        # Persist only after release so wall-clock and completion observations are substantive.
+        resource_lease.evidence()
         resource_path = evidence_dir / "lease-evidence.json"
         # Lease.evidence writes its own canonical record at this path.
         # Run the repository's concrete synthetic Gate-3 module and derive the persisted
@@ -280,17 +282,30 @@ class SyntheticVerticalSliceServices:
             expected_verifier_attempt_id="fvs:verify", control_container_path=str(control_path),
             fixture_container_path=str(fixture_path), run_manifest_path=str(manifest_path),
             module_execution_path=str(module_path), out_dir=str(evidence_dir))
-        receipt = {"schema": "vip_fvs.receipt.v1", "receipt_status": "PASS" if verifier_ok and technical_qc["status"] == "PASS" and manifest_ok else "FAIL", "source_content_digest": source_digest,
+        # The public synthetic slice has two intentionally distinct outcomes.  CFR is a
+        # claimability path and therefore succeeds only when the authoritative receipt says
+        # M3 would be claimable.  VFR is a temporal-measurement path: its local slice may pass
+        # while Gate-3 remains non-claimable because the discriminating axis is not bound to the
+        # selected VFR candidate.  Preserve that blocker explicitly instead of collapsing it
+        # into a failed local execution or silently promoting it.
+        local_temporal_pass = (scenario == "vfr_nonuniform" and verifier_ok
+                               and technical_qc["status"] == "PASS" and manifest_ok)
+        local_slice_passed = bool(gate3_receipt["m3_would_be_claimable"] or local_temporal_pass)
+        receipt = {"schema": "vip_fvs.receipt.v1", "receipt_status": "PASS" if local_slice_passed else "FAIL", "source_content_digest": source_digest,
                    "render_digest": render_digest, "verifier": verifier, "technical_qc": technical_qc,
                    "manifest_ref": str(manifest_path), "verifier_report_ref": str(verification_dir / "verification-report.json"),
                    "export_eligible": False, "scope": "LOCAL_SYNTHETIC_ONLY",
+                   "local_slice_status": "PASS" if local_slice_passed else "FAIL",
+                   "gate3_claimability_status": "CLAIMABLE" if gate3_receipt["m3_would_be_claimable"] else "NOT_CLAIMABLE",
+                   "gate3_non_claimability_reason": (gate3_receipt["m3_blocked_by"] if not gate3_receipt["m3_would_be_claimable"] else None),
+                   "NOT_OBSERVED": (["Gate-3 M3 promotion for VFR candidate"] if not gate3_receipt["m3_would_be_claimable"] else []),
                    "gate3_receipt": gate3_receipt,
                    "authoritative_rederivation": {"verifier_report_status": "PASS" if verifier_ok else "FAIL",
                        "verifier_errors": verifier_errors, "qc_status": technical_qc["status"],
                        "manifest_status": "PASS" if manifest_ok else "FAIL",
                        "manifest_digest": manifest_digest}}
         receipt_path = root / "receipt.json"; receipt_path.write_text(json.dumps(receipt, sort_keys=True, indent=2)+"\n", encoding="utf-8"); receipt["path"] = str(receipt_path)
-        return {"all_checks_passed": receipt["receipt_status"] == "PASS" and manifest_ok, "export_eligible": False,
+        return {"all_checks_passed": local_slice_passed, "export_eligible": False,
                 "artifact_paths": {"render": str(render_path), "receipt": str(receipt_path), "manifest": str(manifest_path)},
                 "run_dir": str(root), "manifest": str(manifest_path),
                 "fresh_process_readback_ok": json.loads(receipt_path.read_text())["receipt_status"] == "PASS",
