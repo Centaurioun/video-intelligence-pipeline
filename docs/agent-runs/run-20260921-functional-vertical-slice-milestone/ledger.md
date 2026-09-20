@@ -39,3 +39,9 @@
 ## Main remediation
 
 - Fixed fixture import path in the integration test, added concrete local/synthetic coordinator services, preserved VFR stream time-base metadata, rejected digest-shaped logical revision IDs, and kept fixture-addressed human decisions non-export-authoritative.
+
+## Whole-branch review
+
+- Initial review memo: `docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/WHOLE_REVIEW.md` — two blockers fixed (Gate-0 invocation and no-fake fail-closed).
+- Scoped rereview memo: `docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/WHOLE_REREVIEW.md` — one load-bearing blocker remains: the synthetic coordinator still fabricates retrieval/refinement/editorial/render/verification/QC/receipt records instead of invoking the implemented adapter/Gate-3 owners.
+- Ruling: stop with `*_NEEDS_WORK` after the bounded remediation/review budget; preserve the passing tests and all evidence, and require a follow-up implementation pass to replace synthetic record fabrication with real adapter/Gate-3 calls.
