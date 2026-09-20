@@ -1,21 +1,25 @@
-# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 4**
+# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 6**
 
-**Run:** `run-20260920-gate0-recovery-evidence-dag-spec-normalization`
+**Run:** `run-20260920-gate0-recovery-evidence-dag-spec-revision6`
 **Author:** Gate-0 coordinator (DeepSeek Harness, `deepseek-flash` / reasoning `high`), sole canonical
 integrator.
-**Revision identity:** **REVISION 4** — the spec-representation normalization of revision 3. Supersedes
-revision 3, whose frozen 1251-line identity was blob
-`7778b5cf57653e9eee1ec102031096c5d9446400`, sha256
-`763931056aea14d35a6106e6f29155f42bbab0b40e9c0a54471c776372875179`, and which failed independent
-certification (`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REMEDIATION_NOT_READY`, canonical residuals
-`MB-A`…`MB-H`). Revision 3 in turn superseded revision 2, whose frozen 1099-line identity was blob
-`1c0bc3e95ceee06935f35fae407ea01389ca9550`, sha256
-`37ad082bd3eeca08803e0d726db87264151a3dfc6063daa64d363cf5ac0aef43`
-(`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REVISION_NOT_READY`, thirteen material blockers `MB-1`…`MB-13`).
-**Spec-writing base SHA:** revision 4 was written against base
-`7a1f75d92df8e460745134fb5a178f6f07452078`; revision 3 was written against
-`d6a3b10852dfcaf0ac9cfe6a460152fe809b1cf1`. The two bases are distinct, and a revision-3 measurement is
-**not** silently attributed to the revision-4 base.
+**Revision identity:** **REVISION 6** — the spec-representation remediation of revision 5.
+**Immediate predecessor:** **revision 5**, whose frozen subject commit was
+`4addd9c26fa98a7fbb544a44d541967c084a3b42` and whose frozen spec blob was
+`c35416c9d6b67418a18cfd504d3307f998dabd74`. Revision 5's recorded disposition was
+`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_NOT_CERTIFIED`, and its named durable historical source is its
+certification closeout,
+`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision5/certification-closeout.md`.
+Revisions 1–4, their frozen blobs, their dispositions and their certification records are **not** restated
+here: they are preserved in Git history and in the run evidence of their own turns (§1.1).
+**Spec-writing base SHA:** revision 6 was written against base
+`c25be902fbe5e541b90b56636679bc429693c03f`, the controller-branch commit named at this turn's start. A
+revision-5 or earlier measurement is **not** silently attributed to this base.
+**Revision-6 self-identity is deliberately absent from this file.** This document carries **no** commit
+SHA, tree SHA, blob id or digest of its own revision: those identities do not exist until the freeze, and
+their one lawful home is the revision-6 run ledger
+(`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision6/ledger.md`) together with the
+revision-6 certification closeout. An artifact cannot carry the identity of the commit that contains it.
 **Canonical `main`:** `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` — unmodified, verified at both boundaries.
 **Architecture authority:** `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`.
 **Design authority:** `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`
@@ -39,29 +43,55 @@ read from repository bytes or the preserved local Stage-B fixture, read-only.
 | Governing C² specification | `docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md` rev-6, FINAL-OWNER-APPROVED, blob `f0d070f6e34ca107c03c8cfd35b79b246110f4a0` | byte-unchanged |
 | Frozen v3 implementation plan | `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` rev-9, blob `f6b89017f61ffc5dce4e6b1f2fe9929b268b353f` | byte-unchanged |
 | Historical recovery design | `docs/audits/2026-09-19-gate0-stage-b-c2-v3-reproducibility-recovery-design.md`, blob `1454b4649872905ef49d12191ddfaf6e96d0481d` | byte-unchanged; not patched again |
-| **Durable design authority (normative for this revision)** | `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` | introduced by **revision 3's** turn and byte-unchanged by revision 4; its blob and introducing commit are recorded forward only by that turn's run ledger and closeout |
+| **Durable design authority (normative for this revision)** | `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` | introduced by the revision-3 turn and byte-unchanged since its introduction; its blob and introducing commit are recorded forward only by the introducing turn's run ledger and closeout |
 | Architecture authority; revision-1 failure record; revision-2 blocker register; local-defect interaction matrix; 227-row prior-findings matrix; formal state surface | `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-final-review-closeout.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-revision-closeout.md`; `docs/agent-runs/run-20260920-gate0-build-output-identity-architecture-review/lanes/LANE-F-local-defect-interaction.md`; `docs/agent-runs/run-20260920-gate0-recovery-evidence-architecture-reset/lanes/LANE-F-findings-matrix.md`; `docs/gates/gate0/COORDINATOR_STATE.md` | byte-unchanged |
 
-### 1.1 What revisions 3 and 4 change
+### 1.1 Revision identity and predecessor
 
-| # | Revision-2 defect (section numbers are **revision-2** self-references and are not revision-3 numbers) | Revision-3 disposition (section numbers are **revision-3**) |
-|---|---|---|
-| 1 | **`OD-1(a)`-only scope was not expressed structurally**: the specification still carried a live `OD-1(b)` branch, a producer-facing branch selector and resolvers that chose between `(a)` and `(b)` | **YAGNI narrowing.** `S5`, `S6` and the entire owner-ruling resolution machinery are **removed as executable structure** and preserved **by reference only** (§2.2). There is no branch selector, no supersession delta, and no resolver choice. The spec supports `OD-1(a)` alone |
-| 2 | `OD-1`…`OD-9` rulings had no durable tracked home; their only home was run-ledger prose, which the revision-2 text itself lists among rejected homes | A **durable design ruling record** now exists at the §7.2 authority path (`docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`) and is the design authority for this revision (§2.2). *Revision-2 section numbering is not revision-3 section numbering and is not carried forward.* |
-| 3 | The revision-2 privacy prose asserted the retained projection carries "no team identifier", contradicting its own retention of the `CodeDirectory` | **`MB-1` closed.** §12.4 now states the minimization rule and the structural-embedding disclosure precisely, once; the absent-team-identifier claim is removed and named false and forbidden (§12.4, §12.5, §12.6) |
-| 4 | The revision-2 verification rows `V-8`/`V-9` carried stale counts (27/34) against 26/33 predicates/codes | **`MB-2` closed.** Every declared count is now disclosed as a *derived echo* of an identified table and is checked by an explicit count-bearing row of `TABLE-VERIFICATION-CHECKS` (§3.3, §15) |
-| 5 | The revision-2 `generation_applicability` field had no consuming predicate (`I-12` false) | **`MB-3` closed by removal.** The field does not exist in this revision; the applicability concept is gone with the ruling-resolver machinery (§2.2) |
-| 6 | The `MC-3`/`RC-C` producer-election channel survived because applicability compared a ruling against producer-authored `S3` blobs | **`MB-4` closed.** Every authority value is **verifier-derived from repository authority**; `S3` may only *echo* it, and any echo mismatch fails closed (§7.3, `P1`) |
-| 7 | Commit `B`'s tree SHA and every member blob id were assigned to a manifest inside `B` itself — unrealizable (hash fixed point) | **`MB-5` closed.** The seal manifest carries only values computable before `B` exists; `B`'s commit SHA, `B`'s tree SHA and the member blob ids have exactly one lawful home, the later `S10` (`TABLE-EDGES`, §8.6, **`P5b`** — `P9` is baseline application completeness) |
-| 8 | The payload-to-`S8` transformation was classified `NON_LOAD_BEARING` while three normative locations made it load-bearing | **`MB-6` closed.** The **exact `S8` verifier-extraction bytes** are the retained and bound object; the transformation is optional extra evidence and is named by **no** row of `TABLE-TIER1-GATE` (§8.4) |
-| 9 | A "0 hits at this base" literal `grep` proved a vocabulary property and was self-falsified by its own commit | **`MB-7` closed structurally.** The property is proved by schema/domain, predicate and branch inspection, not by a literal grep (§12.4) |
-| 10 | "the superblob ends exactly at EOF" was false | **`MB-8` closed.** The measurement is stated as what it is: the `LC_CODE_SIGNATURE` region ends at EOF; zero padding follows the superblob. The non-load-bearing padding trivia is deleted rather than preserved (§8.2) |
-| 11 | The retained superblob index was said to carry each blob's length | **`MB-9` closed.** The index carries `(type, offset)` pairs; lengths are derived from offsets, the following offset, or the superblob bounds (§8.2) |
-| 12 | Mutable repository-wide file/byte counts were presented in normative text as current | **`MB-10` closed by deletion.** Repository-wide statistics are removed from the normative specification; they belong to the run ledger/audit (§8.2, §8.5) |
-| 13 | `V-24`'s completeness domain was doubly and incompatibly defined, so the instrument was not deterministically runnable | **`MB-11` closed.** The instrument is replaced by two explicitly enumerated, deterministic closure domains with a declared normalization key (§16.2) |
-| 14 | Local-user-path values recurred in this line's own tracked artifacts while disclosure named only historical occurrences | **`MB-13` closed by truthful scope.** The privacy guarantee's scope is stated exactly; historical appearances are recorded as `HISTORICAL_AUDIT_PRIVACY_RESIDUAL`; no history is rewritten; no new occurrence is admitted (§12) |
-| 15 | Second-order cleanup: `S13` had no named consumer, the historical-coverage section miscounted its own tables, and a verification row matched itself | **Closed** (`TABLE-NODES` consumer column, §10.4, `TABLE-VERIFICATION-CHECKS`, §16) |
-| **16** | **Revision 4 only.** Derived counts, cross-references and coverage claims were duplicated manually in prose, so a correction could close a table while a stale echo of it survived | **Normalization.** Every derived fact now has exactly one authoritative home; load-bearing tables carry stable semantic identifiers (`TABLE-NODES`…`TABLE-VERIFICATION-CHECKS`, §17), and the §3.3 echo table's authority cells now cite the stable identifier, as do the references this revision corrected or introduced (section numbers remain beside them as navigational prose, which is permitted because they are not authority); a value derivable from a table is not restated in prose without a named re-deriving check (§3.3); the `MB-A`…`MB-H` residuals of the revision-3 certification are closed, and this revision maintains **no** changed-section list at all: the exact file/section change history is Git history, read from the commit range itself, and is deliberately **not** restated normatively here |
+This section contains **only** what is needed to interpret the **current** normative artifact. It is
+deliberately small. It is **not** a change log, and it is **not** an exhaustive defect/change table.
+
+**A. Current revision.** **REVISION 6.**
+
+**B. Immediate predecessor.** **Revision 5** — frozen subject commit
+`4addd9c26fa98a7fbb544a44d541967c084a3b42`, frozen spec blob
+`c35416c9d6b67418a18cfd504d3307f998dabd74`. Revisions 1–4 are earlier predecessors and are **not**
+restated here.
+
+**C. Predecessor disposition.** Revision 5 was **not certified**; its recorded disposition is
+`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_NOT_CERTIFIED`. The named durable historical source for revision 5
+is its certification closeout,
+`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision5/certification-closeout.md`, with
+that turn's run ledger under the same directory. Revision 6 changes the **representation** of derived
+history; it does not reinterpret, supersede or launder revision 5's verdict.
+
+**D. History policy — normative.** **THE CURRENT SPECIFICATION SHALL NOT CONTAIN A MANUALLY MAINTAINED
+EXHAUSTIVE CHANGED-SECTION LIST.** Exact change history — which files and sections changed in which
+revision, and every per-revision defect register — is **repository history and run evidence**, obtained
+from Git and from each turn's run ledger, audit reports and certification closeouts. This specification may
+name **its own revision number**, **its immediate predecessor**, **the predecessor's disposition** and
+**durable evidence paths**; it must **not** normatively duplicate the full diff, and it must **not** turn
+this rule into a counted list of the sections it affects. The same discipline governs **mutable
+repository-wide statistics** (file counts, byte counts, per-command line offsets and similar
+whole-repository measures): they are run/audit evidence, they are not asserted here as current, and a
+figure that is not a property of a table in this document belongs in the run ledger or audit rather than in
+normative text.
+
+**E. Historical defect records.** Prior remediation and certification findings — the `MB-*` register, the
+`MB-A…H` residual family, the `P-MB-*` prior-material set, and the `MC-*`/`RC-*` architecture-reset
+families — remain preserved **by reference** in their named frozen closeouts and ledgers and in Git
+history; §16.2 enumerates the two deterministic closure domains for which this specification does require
+dispositions. Those findings and their per-item dispositions are **not** restated in this section.
+
+**F. Explicit non-claims.** This section does **not** claim, and no other section of this specification may
+claim, that: all sections changed; every change is listed; every authority cell of any table uses one
+particular form; all previous defects are listed here; or any other derived or exhaustive property of Git
+history. The normative specification describes the **current** design; historical audits and frozen
+closeouts describe how it was reached. Where a historical identifier such as `MB-1`, `P-MB-3` or `MC-2`
+appears in this document, it refers to a finding whose authoritative record is its named frozen closeout or
+lane memo, and it is not itself a normative rule of this specification. The `DR-*` design decisions of §2.2
+are, by contrast, **current** normative content, authoritative through the design record that section
+names; the `OD-*` tokens this specification uses are read only as §2.2 defines them.
 
 ### 1.2 Scope
 
@@ -215,6 +245,14 @@ table, and — as a general rule for every derived fact in this document — a v
 a normative table must not be restated in prose unless a named mechanical check re-derives it from that
 table.** If a later revision adds or removes a row, the table changes and the echo is corrected by
 re-derivation — never the reverse. The stable table identities are defined in §17.
+
+**Authority citation form.** Where a derived fact's authority is a table, that authority is cited by the
+table's **stable identity** (`TABLE-NODES`…`TABLE-VERIFICATION-CHECKS`, §17), and that identity **is**
+authority. An inline **section number** written beside a stable identity — and the `Section (navigational)`
+column of §17's directory — is **navigational prose only**: it is not itself authority, it may drift as the
+document is reorganised, and no closure duty attaches to it. Where a row's authority is a set declared in
+prose rather than a table, that row names the section declaring the set and is counted as citing a
+prose-set authority (§3.2, §4.3).
 
 | Quantity | Declared echo | Authority for the echo | Checked by |
 |---|---|---|---|
@@ -391,7 +429,7 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P9** | **Baseline application completeness.** B1 is recorded as an applied result in `S11`, carrying the normative constant and the measured digest | `N6a` | `MACHINE_REQUIRES_TIER1` | `BASELINE_ANCHOR_NOT_APPLIED` |
 | **P10** | **Entitlement key closure.** Every key in the verifier-derived extraction is in `PERMITTED_ENTITLEMENT_KEYS`, and no `PROHIBITED_ENTITLEMENT_KEYS` key is present | `N5` | `MACHINE_REQUIRES_TIER1` | `ENTITLEMENT_ALLOWLIST_VIOLATION` |
 | **P11** | **Signing-identity derived-value drift.** The **pre-build declared** values in `S4` (bundle identifier and signing policy) equal the verifier's own re-read of the sealed bundle, and the **post-build** derived values live only in the seal's `identity.json`, never in `S4`. The team identifier's status is fixed by the single normative privacy rule of §12.4 and is not restated here; no human-readable field participates | `N4a`, `N5` | `MACHINE_REQUIRES_TIER1` | `SIGNING_IDENTITY_DRIFT` |
-| **P12** | **Seal projection integrity.** Every superblob member is retained byte-exact or elided-with-digest, and every elided member's recorded digest equals its slot or declared derived binding | `N4b`, `N5` | `MACHINE_REQUIRES_TIER1` | `SEAL_PROJECTION_ELISION_INVALID` |
+| **P12** | **Seal projection integrity.** Every superblob member is retained byte-exact or elided-with-digest, and every elided member's recorded digest equals its slot or declared derived binding. **In the supported seal schema (`nSpecialSlots = 7`), the two unbound special slots −4 and −6 are additionally required to be all-zero entries carrying no object binding; a non-zero −4 or −6 is outside the supported projection contract and fails this predicate** (§8.3, §8.7) | `N4b`, `N5` | `MACHINE_REQUIRES_TIER1` | `SEAL_PROJECTION_ELISION_INVALID` |
 | **P13** | **Privacy projection scan.** No **declared or textual** retained member — and no elided member's recorded name — contains a forbidden personal-data field class (§12.4). The opaque `CodeDirectory` byte blob is out of scope of this scan by construction, because it cannot be elided and is the identity pre-image | `N4b`, `N5` | `MACHINE_REQUIRES_TIER1` | `SEAL_PROJECTION_PRIVACY_VIOLATION` |
 | **P14** | **Reproducibility byte equality.** A re-render from `S1` is byte-identical to `S2` | `N6b` | `MACHINE_REQUIRES_TIER1` | `RENDER_NOT_BYTE_REPRODUCIBLE` |
 | **P15** | **Reproducibility non-vacuity.** An effective-field perturbation diverges; a non-effective perturbation does not | `N6b` | `MACHINE_REQUIRES_TIER1` | `REPRODUCIBILITY_PROOF_VACUOUS` |
@@ -401,7 +439,7 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P18b** | **Frozen-evidence immutability.** Every anchored path still equals its bytes in `S7` after the build | `N5` | `MACHINE_REQUIRES_TIER1` | `FROZEN_EVIDENCE_MUTATED_BY_BUILD` |
 | **P18c** | **Anchor digest recording.** `S11` records each anchored input's digest | `N6a` | `MACHINE_REQUIRES_TIER1` | `ANCHOR_DIGEST_NOT_RECORDED` |
 | **P19** | **Reference closure.** Every declared reference resolves to exactly one arm of §9.4, with the reference class tagged | `N5`, `N6c`, `N7` | `MACHINE_REQUIRES_TIER1` | `EVIDENCE_REFERENCE_UNRESOLVED` |
-| **P20** | **Retention closure.** Every recorded evidence value — every digest, and every commit, tree or blob identity — recorded in this generation's own artifacts (`S8`, `S9`, `S11`, `S12`, `S10`) is assigned by the **verifier** to exactly one applicable retention mode declared by §9.5 and satisfies it: **A** `RETAINED_OBJECT` — the referenced object/pre-image resolves through the applicable §9.4 retained-object arm; or **B** `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` — the measurement record itself resolves to the retained `S9`/`S13` evidence surface, while the underlying pre-image is explicitly and lawfully unretained. No artifact field, label or narrative selects a mode. `EVIDENCE_NOT_RETAINED` fires when a value satisfies neither mode | `N7` | `MACHINE_REQUIRES_TIER1` | `EVIDENCE_NOT_RETAINED` |
+| **P20** | **Retention closure.** Every recorded evidence value — every digest, and every commit, tree or blob identity — recorded in this generation's own artifacts (`S8`, `S9`, `S11`, `S12`, `S10`) is assigned by the **verifier** to exactly one applicable retention mode declared by §9.5 and satisfies it: **A** `RETAINED_OBJECT` — the referenced object/pre-image resolves through the applicable §9.4 retained-object arm; or **B** `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` — the measurement record itself resolves to the retained `S9`/`S13` evidence surface, while the underlying pre-image is explicitly and lawfully unretained. No artifact field, label or narrative selects a mode. **Recorded slot state is not a recorded evidence value:** the all-zero unbound special-slot entries −4 and −6 of the supported seal schema (§8.3) are recorded structural slot state, bind no referenced object and carry no pre-image identity, and are therefore **outside this predicate's domain** — neither a Mode A object nor a Mode B measurement, with no third mode created for them. `EVIDENCE_NOT_RETAINED` fires when a value satisfies neither mode | `N7` | `MACHINE_REQUIRES_TIER1` | `EVIDENCE_NOT_RETAINED` |
 | **P21** | **Additive package.** `git diff --diff-filter=MDRT --name-only` is empty for `S7`..`S9`, `S9`..`S13` and `S7`..`S13`, and every `S7`/`S9` path is byte-identical in `S13`'s tree | `N7` | `MACHINE_REQUIRES_TIER1` | `EVIDENCE_PACKAGE_NOT_ADDITIVE` |
 | **P22** | **Tier-1 gate (aggregate).** Every **prerequisite** row of `TABLE-TIER1-GATE` — that is, every capability row 1–18 of that table — exists and verifies. `P22`'s result is `all prerequisite rows pass`, and it is named by row 19 of `TABLE-TIER1-GATE`, the aggregate row | before entry, re-asserted before `N7` | `MACHINE_REQUIRES_TIER1` | `GENERATION_B_TIER1_GATE_UNMET` |
 | **P23** | **Gate-coverage closure.** Every `MACHINE_REQUIRES_TIER1` predicate of `TABLE-PREDICATES` **other than the coverage predicate `P23` itself** is named by at least one `TABLE-TIER1-GATE` row. `P23`'s own coverage obligation is discharged by row 20 of that table, the single closure row, which names `P23`; the domain therefore excludes `P23` so that the coverage predicate is never its own coverage obligation | before entry, re-asserted before `N7` | `MACHINE_REQUIRES_TIER1` | `GATE_COVERAGE_INCOMPLETE` |
@@ -516,10 +554,20 @@ member from the commit object, comparing it to the sealed bytes. Failure at any 
 
 **The seal manifest carries only pre-`B` values.** `identity.json` is a member of `B`'s own tree, so it
 **cannot** carry `B`'s tree SHA, and it **cannot** carry its own blob id. It records the CodeDirectory
-identity class, `codeLimit`, page size, the slot digests, the elided-blob digests, the bundle identifier,
+identity class, `codeLimit`, page size, **the bound special-slot digests and the unbound all-zero
+special-slot state as two distinguished kinds** (§8.3), the elided-blob digests, the bundle identifier,
 the generation's verifier-derived authority tuple, `B`'s **parent** commit SHA (`S7`), and the projection
 path list. `B`'s own commit SHA, `B`'s tree SHA and the member blob ids are recorded **forward only**, in
 `S10` (§8.6) and in the tracked run ledger.
+
+**"The slot digests" is a two-kind field set, never an undifferentiated list of seven raw entries.** The
+recorded special-slot values divide into: **(i) BOUND SPECIAL-SLOT DIGESTS** — the four retained-object
+slot digests (−1, −3, −5, −7) and the one lawful-elision digest (−2), each of which is a digest of an
+object that slot binds — and **(ii) UNBOUND ALL-ZERO SPECIAL-SLOT ENTRIES** — slots −4 and −6, recorded as
+structural slot **state** (the declared, measured all-zero entry), each binding **no** referenced object.
+An unbound entry is **not** a digest of an evidence object and **must never** be represented as one; it is
+not placed in Mode A or Mode B and lies outside `P20`'s evidence-value domain (§8.7, §9.5). No other
+reading of any unqualified "slot digests" phrase in this document is admissible.
 
 ### 8.3 Retained projection (byte-exact)
 
@@ -564,6 +612,39 @@ mapping from member file name to bundle-relative path is recorded in `identity.j
 `MEASURED` supporting figures: the `CodeDirectory` uses SHA-256 (`hashType = 2`, `hashSize = 32`),
 `nCodeSlots = 16`, `nSpecialSlots = 7`, `codeLimit = 259392`, page size `2^14 = 16384`; the code slots
 cover `[0, 259392)`, i.e. everything except the signature region.
+
+**Special-slot disposition — all seven entries, for this supported seal schema.** The supported seal
+schema of this design has `nSpecialSlots = 7`, and every one of the seven special-slot entries therefore
+has an **explicit** disposition. This enumeration is exhaustive over the seven positions; it declares the
+disposition of each, and it is not a table of evidence values:
+
+- **−1 — `BOUND_RETAINED_OBJECT`.** `Contents/Info.plist`; slot digest equals `sha256(Info.plist)`; the
+  pre-image is retained byte-exact (§8.3 row 2). Retention **Mode A**.
+- **−2 — `BOUND_ELIDED_MEASUREMENT`.** The `Requirements` blob; the slot digest **is** the recorded
+  `requirements_blob_sha256`; the pre-image is **lawfully elided** and its digest is bound by `P12`
+  (§8.7). Retention **Mode B**.
+- **−3 — `BOUND_RETAINED_OBJECT`.** `Contents/_CodeSignature/CodeResources`; slot digest equals
+  `sha256(CodeResources)`; pre-image retained byte-exact (§8.3 row 3). Retention **Mode A**.
+- **−4 — `UNBOUND_SPECIAL_SLOT`.** In this supported seal schema the entry **MUST** be **all-zero**. It
+  binds **NO** referenced object. It is **NOT** a recorded evidence digest and **NOT** a pre-image
+  identity. It is outside Mode A, outside Mode B, and outside `P20`'s evidence-value domain (§9.5). It is
+  recorded only as structural slot state (§8.2).
+- **−5 — `BOUND_RETAINED_OBJECT`.** The `Entitlements` blob; slot digest equals `sha256(Entitlements
+  blob)`; pre-image retained byte-exact (§8.3 row 6). Retention **Mode A**.
+- **−6 — `UNBOUND_SPECIAL_SLOT`.** In this supported seal schema the entry **MUST** be **all-zero**, with
+  the same disposition as −4: no referenced object, not a recorded evidence digest, outside Mode A,
+  outside Mode B, outside `P20`'s domain, recorded only as structural slot state.
+- **−7 — `BOUND_RETAINED_OBJECT`.** The `DER-Entitlements` blob; slot digest equals `sha256(DER blob)`;
+  pre-image retained byte-exact (§8.3 row 7). Retention **Mode A**.
+
+`MEASURED` on the preserved local fixture, read-only: slot **−4 = `ALL_ZERO`** and slot **−6 =
+`ALL_ZERO`**, while −1, −2, −3, −5 and −7 are non-zero and each equals the `sha256` of exactly the pre-image
+named above. **No universal Apple-platform meaning is claimed for −4 or −6.** The normative statement is
+scoped to **this** supported seal schema: for this schema, slots −4 and −6 are **required** to be all-zero
+unbound entries. If either is **non-zero**, the seal is **outside the supported projection contract** and
+**fails closed** under the existing seal/elision predicate: `P12` (§5.2) is the predicate, and
+`SEAL_PROJECTION_ELISION_INVALID` (§13.1) is its failure code. No new predicate id and no new failure code
+is introduced for this rule.
 
 ### 8.4 `S8` — the exact retained verifier extraction
 
@@ -656,11 +737,16 @@ becomes known after `B` exists, where doing so requires a self-reference or fixe
 
 **A retained digest of an elided object is evidence of the digest recorded at seal time.** It is **not**
 evidence that a later auditor can reconstruct or semantically inspect the elided bytes. That sentence is
-normative and forbids the opposite claim; the retained projection divides into exactly two classes.
+normative and forbids the opposite claim; the retained projection's **members and recorded evidence values**
+divide into exactly two re-verifiability classes, and those two classes are total over **that** subject.
+They are **not** a classification of the seven CodeDirectory special-slot positions: the unbound all-zero
+entries −4 and −6 (§8.3) are neither a retained object nor a recorded evidence digest, so they lie outside
+this partition, while their all-zero **state** is itself re-derivable from the retained `CodeDirectory`.
+**The special-slot disposition is exhaustive over all seven positions and is stated once, in §8.3.**
 
 | Class | Members | Meaning |
 |---|---|---|
-| `INDEPENDENTLY_RE_VERIFIABLE_FROM_RETAINED_BYTES` | the CodeDirectory identity `sha256(CodeDirectory)`; the 16 code slots recomputed against the retained code region; special slots −1, −3, −5, −7 recomputed against retained members; every retained member digest; `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`; the **retained exact `S8` bytes** and their `sha256`; the bundle identifier and the team identifier, both re-read from the retained `CodeDirectory`; and B1, re-evaluated as a digest over the **retained exact `S8` bytes** | Pure arithmetic over retained bytes. **No `codesign` re-execution and no certificate are required.** |
+| `INDEPENDENTLY_RE_VERIFIABLE_FROM_RETAINED_BYTES` | the CodeDirectory identity `sha256(CodeDirectory)`; the 16 code slots recomputed against the retained code region; special slots −1, −3, −5, −7 recomputed against retained members, plus the all-zero unbound-slot state of −4 and −6 read back from the retained `CodeDirectory`; every retained member digest; `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`; the **retained exact `S8` bytes** and their `sha256`; the bundle identifier and the team identifier, both re-read from the retained `CodeDirectory`; and B1, re-evaluated as a digest over the **retained exact `S8` bytes** | Pure arithmetic over retained bytes. **No `codesign` re-execution and no certificate are required.** |
 | `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` | the two recorded elided-member digests of §12.4 — the `Requirements` blob digest, which **is** CodeDirectory special slot −2, and the `CMS-Signature` blob digest — these being the entire membership of `MEASUREMENT_ONLY_DIGEST_KEYS` (§9.5); the `CMS-Signature` elided bytes themselves; and the CMS `signingTime` and the certificate chain, neither of which is recorded as a digest value and both of which are therefore outside `P20`'s domain | Recorded at seal time and re-checkable **as recorded values** only. Reconstructing the underlying bytes, or inspecting them semantically, is impossible from the retained projection. **No `P20` obligation is created for the CMS `signingTime` or the certificate chain**, because neither is a recorded digest. |
 
 **The phrase "re-derivation of `S8` from the retained payload" is not used in this revision**, because it
@@ -719,12 +805,20 @@ resolve to an untracked path, to scratch, or to an unresolvable authority value.
 
 ### 9.5 Retention rule (`P20`)
 
-**Two retention modes, exactly one assignment per recorded value.** Every recorded evidence value — every
-digest, and every commit, tree or blob identity — recorded in **this generation's own artifacts** (`S8`,
-`S9`, `S11`, `S12`, `S10`) is assigned by the **verifier** to exactly one applicable mode below, and `P20`
-holds only if the assigned mode is satisfied. No artifact field, label, flag or narrative selects,
-proposes or exempts a mode: the assignment is a total function of the recorded value, the sealed superblob
-structure and the closed set declared below. A value satisfying neither mode fails `EVIDENCE_NOT_RETAINED`.
+**Two retention modes, exactly one assignment per recorded value.** **`P20` applies to RECORDED EVIDENCE
+VALUES.** Every recorded evidence value — every digest, and every commit, tree or blob identity — recorded
+in **this generation's own artifacts** (`S8`, `S9`, `S11`, `S12`, `S10`) is assigned by the **verifier** to
+exactly one applicable mode below, and `P20` holds only if the assigned mode is satisfied. No artifact
+field, label, flag or narrative selects, proposes or exempts a mode: the assignment is a total function of
+the recorded value, the sealed superblob structure and the closed set declared below. A value satisfying
+neither mode fails `EVIDENCE_NOT_RETAINED`.
+
+**An all-zero unbound special-slot entry is recorded slot state, not a recorded evidence value.** In the
+supported seal schema the two unbound special slots −4 and −6 are **required** to be all-zero and bind no
+referenced object (§8.3). Their all-zero entry is recorded as structural slot **state** — not as a digest
+of an evidence object and not as a pre-image identity — so it is **outside `P20`'s domain** and is neither
+Mode A nor Mode B. This keeps the two-mode partition **total over recorded evidence values** without
+inventing a third retention mode; the retained bytes at those two positions remain governed by `P12`.
 
 **Mode A — `RETAINED_OBJECT` (attempted first for every value).** The referenced object/pre-image resolves
 to a retained home by arm (a), (b) or (c) of §9.4 under that object's own declared reference class.
@@ -741,8 +835,14 @@ home of the governed projection is commit `B`'s tree, inherited by `S13`.
    `MEASUREMENT_ONLY_DIGEST_KEYS`, whose entire declared membership is exactly two members:
    `requirements_blob_sha256` — the elided `Requirements` blob digest, bound as CodeDirectory special slot
    −2 — and `cms_signature_blob_sha256` — the elided `CMS-Signature` blob digest. That constant is the sole
-   authority for its own membership. It is **not** a field of any artifact, and no artifact of this design
-   carries a retention-mode, class or exemption field; such a field would violate `I-12`, `V-12` and `V-18`.
+   authority for its own membership, and it is **not** a field of any artifact.
+   **No artifact of this design carries a retention-mode, class or exemption field**, because `P20`'s mode
+   assignment is **derived by the verifier** and is **never producer-selected**. The instrument that tests
+   this schema-semantics prohibition is the `DOCUMENT_CHECK` `V-18` (§15), whose retention-mode selector
+   class covers exactly this rule. The `I-12` and `V-12` instruments retain their own field-consumer
+   purposes and are **not** relied on for it: a `retention_mode`-style field consumed by `P20` would
+   satisfy `I-12` and would not contradict `V-12`, so neither of them proves this property, and this
+   specification claims no such proof from them.
    The CMS `signingTime` and the certificate chain are **not** members: neither is recorded as a digest
    value in this generation's own artifacts, so neither is inside `P20`'s domain at all.
 2. **Lawful elision.** `P12` holds for the corresponding superblob member: the member is
@@ -885,8 +985,9 @@ Until §14.2 lands and verifies, any description of Generation B must say **"not
 allowlist-protected"**. Producer-authored truth must never substitute for verifier-derived truth. The
 sentences "the exact signed bundle is retained", "no team identifier is retained anywhere", "the
 superblob ends exactly at EOF", "the retained index carries each blob's length", "because they are
-separate, they are sound", "the signature protects the bundle", and "B1 may be parameterized by a
-generation-scoped ruling" are all **false about this design** and must never be written.
+separate, they are sound", "the signature protects the bundle", "B1 may be parameterized by a
+generation-scoped ruling", and "the `I-12` or `V-12` instruments prove the no-producer-selected-retention
+rule" are all **false about this design** and must never be written.
 
 ---
 
@@ -1096,7 +1197,7 @@ by `V-11`, which counts its rows.
 | `BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE` | B1's byte-exact equality fails on the retained `S8` bytes | `N5` | a changed entitlement policy is constructible | fail closed |
 | `S8_NOT_RETAINED_EXACTLY` | the exact `S8` bytes are not retained in `S13`'s tree, or `parsed(S8)` differs from `parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)` | `N7` | a lossy or parsed-only retention is constructible | fail closed |
 | `BASELINE_ANCHOR_NOT_APPLIED` | `S11` records no applied B1 result | `N6a` | a recording omission is constructible | fail closed |
-| `SEAL_PROJECTION_ELISION_INVALID` | a superblob member is neither retained nor elided-with-digest, or an elided member's digest does not equal its slot or derived binding | `N4b`, `N5` | a miscounted or mislabelled projection is constructible | fail closed |
+| `SEAL_PROJECTION_ELISION_INVALID` | a superblob member is neither retained nor elided-with-digest; or an elided member's digest does not equal its slot or derived binding; or, in the supported seal schema (`nSpecialSlots = 7`), an unbound special slot −4 or −6 is non-zero rather than the required all-zero entry | `N4b`, `N5` | a miscounted or mislabelled projection is constructible, and a non-zero unbound slot is constructible | fail closed |
 | `SEAL_PROJECTION_PRIVACY_VIOLATION` | a retained projection member contains a forbidden personal-data field class | `N4b`, `N5` | a projection may include a personal value | fail closed |
 | `RENDER_NOT_BYTE_REPRODUCIBLE` | a re-render from `S1` is not byte-identical to `S2` | `N6b` | a non-deterministic renderer is constructible | fail closed |
 | `REPRODUCIBILITY_PROOF_VACUOUS` | an effective-field perturbation did not diverge, or a non-effective one did | `N6b` | a vacuous proof is constructible | fail closed |
@@ -1109,12 +1210,12 @@ by `V-11`, which counts its rows.
 | `GATE_COVERAGE_INCOMPLETE` | a `MACHINE_REQUIRES_TIER1` predicate of §5.2 is named by no §14.2 row | `N8` | a predicate may be added without a gate row | Generation B blocked |
 | `ENVELOPE_REFERENCE_NOT_ACCEPTED` | `S3`'s `execution_mode` or `target_safety_validation_ref` is absent, or is rejected by the governing C² rev-6 / rev-9 envelope checks | `N2`, `N5` | a producer may write an envelope value the governing contract does not accept | fail closed |
 
-**Removed in this revision.** Every code whose condition existed only for the `OD-1(b)` branch is removed
-with its machinery: `OWNER_RULING_ABSENT`, `OWNER_RULING_AMBIGUOUS`, `OWNER_RULING_UNRESOLVABLE`,
-`OWNER_RULING_DIGEST_MISMATCH`, `OWNER_RULING_INAPPLICABLE`, `OWNER_RULING_NOT_EFFECTIVE`,
-`OWNER_RULING_ALREADY_CONSUMED`, `OWNER_RULING_BRANCH_CONFLICT`, `OWNER_RULING_SUPERSEDED_AFTER_FREEZE`,
-`OWNER_RULING_SUPERSESSION_INCOMPLETE`, and `SUPERSESSION_DELTA_INVALID`. With the branch and the
-resolver gone, each names an unreachable condition.
+**Removed from the code vocabulary, relative to revision 2.** Every code whose condition existed only for
+the `OD-1(b)` branch is removed with its machinery: `OWNER_RULING_ABSENT`, `OWNER_RULING_AMBIGUOUS`,
+`OWNER_RULING_UNRESOLVABLE`, `OWNER_RULING_DIGEST_MISMATCH`, `OWNER_RULING_INAPPLICABLE`,
+`OWNER_RULING_NOT_EFFECTIVE`, `OWNER_RULING_ALREADY_CONSUMED`, `OWNER_RULING_BRANCH_CONFLICT`,
+`OWNER_RULING_SUPERSEDED_AFTER_FREEZE`, `OWNER_RULING_SUPERSESSION_INCOMPLETE`, and
+`SUPERSESSION_DELTA_INVALID`. With the branch and the resolver gone, each names an unreachable condition.
 
 **Also removed, for reachability reasons carried from revision 2.** `OWNER_RULING_NOT_PRIOR` and
 `OWNER_RULING_SCOPE_MISMATCH` (already removed in revision 2: the condition was unreachable once
@@ -1122,17 +1223,19 @@ enumeration replaced reference-resolution). `TARGET_SAFETY_NOT_VALIDATED` — it
 but the predicate that would evaluate it is **not implementable**, so retaining the code would have made
 the gate fail closed on a capability that cannot exist (§14.4).
 
-**Added in this revision.** Relative to revision 2's `TABLE-CODES`, **seven** codes are new, and they are
+**Added to the code vocabulary, relative to revision 2.** **Seven** codes are new, and they are
 exactly: `AUTHORITY_ECHO_MISMATCH` (the producer-echo divergence condition, the `MC-3`/`RC-C` closure),
 `AUTHORITY_CONSUMPTION_NOT_RECORDED` (the design-record consumption record),
 `ENVELOPE_REFERENCE_NOT_ACCEPTED` (envelope-reference acceptance), `GATE_COVERAGE_INCOMPLETE` (the
 gate-coverage closure condition), `RAW_DISCOVERY_RETAINED` (the previously prose-only §12.3 prohibition,
 now coded and predicate-backed), `S8_NOT_RETAINED_EXACTLY` (exact `S8` retention), and
 `SEAL_IDENTITY_HOME_INCOMPLETE` (the post-seal identity home). **Eleven** codes are removed. Both
-cardinalities are re-derived mechanically from the revision-2 and revision-4 `TABLE-CODES` sets —
+cardinalities are re-derived mechanically from the revision-2 and the current `TABLE-CODES` sets —
 thirty-three rows minus eleven removed plus seven added equals the twenty-nine rows of `TABLE-CODES` — and
-are asserted from prose nowhere. The declared code count of §3.3 remains a derived echo of `TABLE-CODES`,
-checked by `V-11`, which counts rows and makes no claim about this list.
+are asserted from prose nowhere. These two lists are **historical vocabulary bookkeeping** relative to
+revision 2; they are **not** a changed-section list and make no claim about any other revision. The
+declared code count of §3.3 remains a derived echo of `TABLE-CODES`, checked by `V-11`, which counts rows
+and makes no claim about this list.
 
 ### 13.2 No false single-stage invariant
 
@@ -1181,7 +1284,7 @@ generator does not.
 | 8 | Baseline application record (`P9`) | inspect `S11` on a pinned-input run | B1 row present, else `BASELINE_ANCHOR_NOT_APPLIED` | NO |
 | 9 | Entitlement key closure (`P10`) | fixtures with one permitted-set-violating key and each of the four prohibited network keys | `ENTITLEMENT_ALLOWLIST_VIOLATION` in every case | NO |
 | 10 | Signing-identity derived-value check (`P11`) | fixture with a substituted pre-build declared value, and one with a post-build value wrongly placed in `S4` | `SIGNING_IDENTITY_DRIFT` | NO |
-| 11 | Canonical projection, elision-digest computation and privacy scan (`P12`, `P13`) | reconstruct the projection manifest from the produced bundle; require the −2 slot and CMS digests to equal the declared elision digests; run the closed personal-value scan over declared and textual members | every superblob member accounted; digest equality, else `SEAL_PROJECTION_ELISION_INVALID`; zero forbidden classes, else `SEAL_PROJECTION_PRIVACY_VIOLATION` | NO |
+| 11 | Canonical projection, elision-digest computation and privacy scan (`P12`, `P13`) | reconstruct the projection manifest from the produced bundle; require the −2 slot and CMS digests to equal the declared elision digests; require the unbound special slots −4 and −6 to be all-zero; run the closed personal-value scan over declared and textual members | every superblob member accounted; digest equality, else `SEAL_PROJECTION_ELISION_INVALID`; zero forbidden classes, else `SEAL_PROJECTION_PRIVACY_VIOLATION` | NO |
 | 12 | Reproducibility byte equality and non-vacuity (`P14`, `P15`) | re-render from `S1`; then perturb one effective and one non-effective field | byte-equality with `S2`, else `RENDER_NOT_BYTE_REPRODUCIBLE`; divergence pattern as specified, else `REPRODUCIBILITY_PROOF_VACUOUS` | NO |
 | 13 | Result finalization order and manifest record (`P16`, `P17`) | create result artifacts out of order; omit the design-record consumption record | `RESULT_MANIFEST_NOT_FINAL`; `AUTHORITY_CONSUMPTION_NOT_RECORDED` | NO |
 | 14 | Anchor byte equality, immutability and digest recording (`P18a`, `P18b`, `P18c`) | compare every anchored path against `git cat-file -p S7:<path>`; omit one digest from `S11` | agreement, else `FROZEN_EVIDENCE_MUTATED_BY_BUILD` / `PREBUILD_ANCHOR_NOT_FROZEN`; omission ⇒ `ANCHOR_DIGEST_NOT_RECORDED` | NO |
@@ -1191,7 +1294,7 @@ generator does not.
 | 18 | Raw-discovery prohibition over tracked artifacts (`P25`) | scan every tracked artifact of a fixture generation, including the run ledger, for raw-discovery bytes, digests, fingerprints and personal fields | zero occurrences, else `RAW_DISCOVERY_RETAINED` | NO (`grep` finds no implementation) |
 | 19 | Tier-1 gate conjunction over every prerequisite row above (`P22`) | evaluate the conjunction of rows 1–18 of this table; then re-evaluate that conjunction after the result artifacts are created and before `N7` | every prerequisite row exists and verifies, else `GENERATION_B_TIER1_GATE_UNMET` | NO (the capabilities are absent at this base, `MEASURED`) |
 | 20 | Gate-coverage closure (`P23`) | mechanically enumerate the `MACHINE_REQUIRES_TIER1` rows of `TABLE-PREDICATES` **other than `P23` itself**, and require each to be named by at least one other row of this table | zero unguarded predicates, else `GATE_COVERAGE_INCOMPLETE` | NO |
-| 21 | `S9` later-re-measurement checks (§8.7) | from `B`'s tree alone, recompute member digests, the CodeDirectory identity, the code slots, the special slots −1/−3/−5/−7 against the retained blobs, and re-measure the **retained exact `S8` bytes** and their digest | every re-derivable member matches with no `codesign` re-execution | NO |
+| 21 | `S9` later-re-measurement checks (§8.7) | from `B`'s tree alone, recompute member digests, the CodeDirectory identity, the code slots, the special slots −1/−3/−5/−7 against the retained blobs, read back the all-zero unbound-slot state of −4 and −6 from the retained `CodeDirectory`, and re-measure the **retained exact `S8` bytes** and their digest | every re-derivable member matches with no `codesign` re-execution | NO |
 
 `P23`'s gate-coverage clause is what makes this table complete rather than illustrative: a predicate that
 no row names is a capability with no gate, and the check fails closed on it. `P22` is the conjunction of
@@ -1204,7 +1307,7 @@ must land **before** any Generation-B freeze.
 
 ### 14.3 Measured statement of today's gap
 
-`MEASURED` at the **revision-3 spec-writing base** `d6a3b10…`, re-verified unchanged at the **revision-4 spec-writing base** `7a1f75d9…` and again at the **frozen candidate**, read-only: the v3 certification walk is a hard stub
+`MEASURED` at the **revision-3 spec-writing base** `d6a3b10…`, re-verified unchanged at the **revision-4 spec-writing base** `7a1f75d9…`, and re-verified again, read-only, at this revision's **spec-writing base** `c25be902fbe5e541b90b56636679bc429693c03f`: the v3 certification walk is a hard stub
 (`scripts/verify-stage-b-sandbox.py:453` returns `V3_CERTIFICATION_WALK_NOT_YET_WIRED`); the verifier CLI
 has no app/bundle/digest argument (its `add_argument` surface is `receipt`, `--repeat-receipt`,
 `--allow-real`, `--os-evidence-capture`, `--target-safety-artifact`, `--now`, `--certification-surface`);
@@ -1215,7 +1318,7 @@ the controller requires a caller-supplied bundle path (`scripts/stage-b-signed-c
 exists (the validator's C07 check takes a caller-supplied inventory and defaults to
 `NOT_OBSERVED`/`SIGNED_BUNDLE_NOT_PRESENT`); and the bundle's resource files are not sealed by the
 signature (`CodeResources` has empty `files`/`files2`). **There is no admissible verifier-derived `C07`
-precedent in the repository.** The design-ruling authority path of §7.2 **did not exist** at the **revision-3** spec-writing base `d6a3b10…`; it **does exist** at the **revision-4** spec-writing base `7a1f75d9…`, having been introduced by revision 3's turn, and it **exists unchanged at the frozen candidate**; its blob is recorded in this run's ledger and its introducing commit is recorded forward only in this run's closeout, matching the convention revision 3 set.
+precedent in the repository.** The design-ruling authority path of §7.2 **did not exist** at the **revision-3** spec-writing base `d6a3b10…`; it **does exist** at the **revision-4** spec-writing base `7a1f75d9…`, having been introduced by revision 3's turn, and it **exists unchanged at this revision's spec-writing base** `c25be902…` (`scripts/` and `docs/gates/gate0/rulings/` are byte-identical across the two bases); its blob is recorded in this run's ledger and its introducing commit is recorded forward only in this run's closeout, matching the convention revision 3 set.
 
 ### 14.4 Target safety — the orphan code removed and deferred
 
@@ -1278,7 +1381,7 @@ for the check count**; §3.3's declared value is a derived echo checked by `V-13
 | V-15 | Table count self-consistency | mechanically count the load-bearing machine-readable tables named in §17 | equal to §3.3's declared echo | `DOCUMENT_CHECK` |
 | V-16 | **`S7`/`S9`/`S13` topology and self-identity** | `parent(S9) = S7`, `parent(S13) = S9`, the three `git diff --diff-filter=MDRT --name-only` ranges are empty, and **no path inside `B`'s tree carries `B`'s commit SHA or tree SHA**; those values appear only in `S10` | empty for all three ranges; zero self-reference in `B` | `MACHINE_REQUIRES_TIER1` |
 | V-17 | **Commit-object reference resolution model** | §9.4 declares all four reference classes and arm (c), and no rule resolves a commit SHA as a file path | present | `DOCUMENT_CHECK` |
-| V-18 | **B1 unconditional in this revision** | inspect **every declared field** of §7.2, §7.3, §7.4, §12 and every declared schema in this document, and require that **no field** is named or typed `od_1_reading`, `baseline_policy`, `supersession_permitted`, `generation_applicability`, `scope`, or `STANDING`; also require that no branch selector and no supersession machinery exists in `TABLE-EDGES`, `TABLE-PREDICATES`, §6 or `TABLE-CODES` | **zero bound occurrences** — no declared field carries any listed token. The instrument is **field-scoped, not text-scoped**: the tokens may occur as ordinary prose words, and such occurrences are not assertions and are out of its domain, exactly as §12.4 states for the structural-vocabulary proof | `DOCUMENT_CHECK` |
+| V-18 | **Verifier-derived security truth is not producer-selectable — security-branch selectors and retention-mode selectors** | inspect **every declared field** of §7.2, §7.3, §7.4, §12 and every declared schema in this document (including the §8.2 `identity.json` field enumeration), reading each field's **declared purpose** — its declared name, type, value source and consumer — and test **two forbidden selector classes**. **Class A — security-branch selectors:** require that no field is named or typed `od_1_reading`, `baseline_policy`, `supersession_permitted`, `generation_applicability`, `scope`, or `STANDING`, and that no branch selector and no supersession machinery exists in `TABLE-EDGES`, `TABLE-PREDICATES`, §6 or `TABLE-CODES`. **Class B — retention-mode selectors:** require **zero declared artifact fields whose declared purpose is to select, propose, declare, override or exempt a `P20` retention mode/class** for any recorded value, whether or not the field's name contains any listed token. This clause additionally fails closed on promoting the verifier-derived constant `MEASUREMENT_ONLY_DIGEST_KEYS` into an artifact-carried, producer-supplied or policy-supplied field, and on consuming the future runtime policy decision's own `retention rule` field of §10.1 as a `P20` mode — that field is a runtime **policy** field of a separate artifact, not a `P20` evidence-value mode selector, and it is outside Class B's subject. Canonical forbidden selector names/stems are listed **for deterministic scanning only** — `retention_mode`, `retention_class`, `retention_exemption`, `measurement_only_mode`, `evidence_retention_class` — and that scan result is **necessary but not sufficient**: **string matching alone does not define semantics**. The governing requirement is the schema semantics that a `P20` mode is **derived by the verifier** and is **never producer-selected** (§9.5). Class B does not overlap `V-12`: `V-12` asks whether a declared field is **consumed**, while Class B asks whether it **selects**, so a field may satisfy `V-12` and fail Class B, and `V-12` is deliberately left unedited | **zero bound occurrences** for Class A; **zero declared artifact fields** of Class B, producible by the schema-semantics test above. The instrument remains **field-scoped, not text-scoped**: a listed token may occur as an ordinary prose word, and such an occurrence is not an assertion and is outside the domain, exactly as §12.4 states for the structural-vocabulary proof | `DOCUMENT_CHECK` |
 | V-19 | **Authority echo and runtime-policy separation** | §7 declares that authority values are verifier-derived and that `S3` only echoes them; §10.1 declares the future runtime policy decision a separate artifact; the spec cites the design record of §2.2 by decision-record id | both present and cited | `DOCUMENT_CHECK` |
 | V-20 | Placeholder scan | run a deterministic scanner whose pattern list is **data, not narrative**: the unfilled-work marker tokens, each supplied to the scanner as a separate pattern argument on the command line, plus a heading containing no body text. The scanner's domain is this document's text **excluding the whole of this row's own cells**, because those cells are required to name the patterns and are therefore a declaration of the domain, not an instance of it. A heading is counted as empty only when it is followed by no paragraph before the next heading at the same or a shallower level, so the scanner does not count a heading that merely precedes another heading of the same level in a table of contents | zero hits outside this row's own cells | `DOCUMENT_CHECK` |
 | V-21 | Authority immutability | `git hash-object` the four immutable authorities of §1 (`CANONICAL_CONTRACTS.md`, C² rev-6, the revision-9 plan, the historical recovery design) and compare with the §1 blobs; and require the §7.2 authority path to resolve | four blobs match; path resolves | `MACHINE_AVAILABLE_NOW` (the four subject files and the design-record path exist at this base) |
@@ -1346,19 +1449,21 @@ historical review memos are **not** normalized, **not** unioned, and **not** req
 
 ## 17. Scope, size discipline, and disposition
 
-**Line budget, stated honestly.** The target for this revision is **600–900 lines**. The frozen candidate
-is **longer than that target**, and this section does not claim otherwise. The overage is deliberate and
-is recorded as a justified exception in this run's ledger; the exact line count is a **measurement of the
-frozen artefact**, recorded there and in the turn's closeout, and is deliberately **not** asserted here,
-because a later edit could falsify a literal. The reason for the overage is structural rather than
-narrative: the load-bearing content is the set of machine-readable tables enumerated in the directory
-below; that directory is the authority for the count, §3.3 echoes it and `V-15` re-derives it from the
-directory itself, and the count is deliberately **not** restated here. Those tables are precisely the
-closure surface that the `P-MB` and `MB` groups require.
+**Line budget, stated honestly.** The target for this revision is **600–900 lines**. This revision's frozen
+artifact is **longer than that target**, and this section does not claim otherwise. The overage is
+deliberate and is recorded as a justified exception in this run's ledger; the exact line count is a
+**measurement of this revision's frozen artefact**, recorded there and in the turn's closeout, and is
+deliberately **not** asserted here, because a later edit could falsify a literal. The reason for the
+overage is structural rather than narrative: the load-bearing content is the set of machine-readable
+tables enumerated in the directory below; that directory is the authority for the count, §3.3 echoes it and
+`V-15` re-derives it from the directory itself, and the count is deliberately **not** restated here. Those
+tables are precisely the closure surface that the `P-MB` and `MB` groups require.
 
 **Table directory — the authority for §3.3's load-bearing-table echo.** Each row names one stable table
 identity. `V-15` counts the rows of this directory and compares the result with §3.3's declared echo; the
-row counts of the individual tables are **not** restated here.
+row counts of the individual tables are **not** restated here. The `Section (navigational)` column is
+navigational prose only, in the sense §3.3 states: it is **not** authority and no closure duty attaches to
+it.
 
 | Stable table id | Table | Section (navigational) |
 |---|---|---|
@@ -1375,13 +1480,14 @@ Compressing the load-bearing tables into prose is the exact defect `P-MB-3` iden
 "consumed by" cell could not be resolved by the check that named it. Prose has been reduced to the
 minimum that keeps each table interpretable; `RC-E` (descriptive-artifact creep) is addressed by **not**
 embedding the 227-row finding matrix, the historical certification transcripts, the owner-decision texts,
-or any repeated evidence narrative — all are referenced by path and blob. This revision removes the whole
-`OD-1(b)`-branch machinery of revision 2 — the two conditional nodes `S5`/`S6`, ten dependency edges and
-four declared non-edges — while adding the design-authority, verifier-derivation, privacy-disclosure and
-closure-domain text that `MB-1`…`MB-13` require. The predicate and failure-code deltas of this revision are
+or any repeated evidence narrative — all are referenced by path and blob. Relative to revision 2, the whole
+`OD-1(b)`-branch machinery is absent — the two conditional nodes `S5`/`S6`, ten dependency edges and four
+declared non-edges are not defined — while the design-authority, verifier-derivation, privacy-disclosure
+and closure-domain text that `MB-1`…`MB-13` require is present. The predicate and failure-code deltas are
 **not** restated here: they are derived from `TABLE-PREDICATES` and `TABLE-CODES`, and the revision-2
-comparison is recorded in §13.1 and in this run's ledger. The net line delta against revision 2 is likewise
-recorded in this run's ledger, not asserted here.
+comparison is recorded in §13.1 and in the run ledger. The net line delta against revision 2 is likewise
+recorded in the run ledger, not asserted here. **Nothing in this paragraph is a changed-section list**; it
+names no revision-6 edit, and §1.1's history policy governs.
 
 A future revision **must not add a node, a stage, a rank, a predicate, a code, a check or a gate row
 without naming what it replaces, or why the addition is necessary.**
