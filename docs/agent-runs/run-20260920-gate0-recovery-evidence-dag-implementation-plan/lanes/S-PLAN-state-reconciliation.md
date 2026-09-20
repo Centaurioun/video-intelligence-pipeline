@@ -378,7 +378,50 @@ performed. No nested delegation occurred. No file outside the two owned paths wa
 
 ---
 
-## 8. Envelope
+## 8. Post-commit verification and lane identity
+
+```
+LANE_BRANCH   agent/run-20260920-gate0-recovery-evidence-dag-implementation-plan/S-PLAN-state-reconciliation
+BASE_SHA      779101f6025d81e0e6807488dd46a1177683b400
+STATE_COMMIT  8df6bcf9cba7d1f4f32833267ed8a54c4063a457   (inserts the state entry)
+COMMIT_MSG    gate0(plan-r7): forward-only state reconciliation - implementation plan NEEDS_WORK
+CHANGED_PATHS docs/gates/gate0/COORDINATOR_STATE.md
+              docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-implementation-plan/lanes/S-PLAN-state-reconciliation.md
+```
+
+Note on commit shape: `STATE_COMMIT` is the single commit required by the task, carrying **both** owned paths
+(`COORDINATOR_STATE.md` **+198/−0** and this memo) under the required message. One further **memo-only**
+commit then appended this verification section, so `HEAD` moves past `STATE_COMMIT` while leaving
+`COORDINATOR_STATE.md` **byte-identical** at `STATE_COMMIT` and at `HEAD`. The lane did **not** amend the state
+commit, because amending would have rewritten the SHA this memo had already recorded. Both commits are
+insertions-only and neither touches any path outside the owned set. The authoritative, non-circular head
+value is whatever `git rev-parse HEAD` reports on this lane branch at read time; it is deliberately not frozen
+here, since this memo cannot contain its own commit's SHA. The run ledger is the owning record for this
+lane's final head and commit SHAs.
+
+Re-run at `HEAD` (the required metric and its controls):
+
+```
+$ git diff 779101f6..HEAD -- docs/gates/gate0/COORDINATOR_STATE.md | grep -c '^-[^-]'
+0
+$ git diff --numstat 779101f6..HEAD -- docs/gates/gate0/COORDINATOR_STATE.md
+198     0       docs/gates/gate0/COORDINATOR_STATE.md
+$ git show 779101f6:<file> | grep -c .      → 535     (base, pre-existing non-empty)
+$ git show HEAD:<file>     | grep -c .      → 732     (535 retained + 197 new)
+$ git show 779101f6:<file> | wc -l          → 542
+$ git show HEAD:<file>     | wc -l          → 740
+$ git show HEAD:<file> | grep -nEo '[0-9a-f]{64}'   → no match (exit 1)
+$ git diff --name-only 779101f6..HEAD       → exactly the two owned paths, nothing else
+$ git status --porcelain                    → empty
+```
+
+The frozen plan and the certified spec are still byte-unchanged at `HEAD`
+(`git diff --stat 7e849a4f… HEAD -- <plan>` and `git diff --stat 9c9d1f7e… HEAD -- <spec>` are both empty).
+Nothing was pushed; this lane branch is local by default per `SUBAGENT_LANE_PROTOCOL.md` §7.
+
+---
+
+## 9. Envelope
 
 ```text
 S_PLAN_VERDICT = RECONCILED
