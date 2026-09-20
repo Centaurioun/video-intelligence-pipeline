@@ -295,3 +295,73 @@ The next work should:
 4. plan the remaining project around integrated product milestones rather than Gate-by-Gate certification;
 5. execute through short Codex/DeepSeek launchers pointing to GitHub task packets.
 
+## 14. Subagent memory, reporting, and lifecycle
+
+The owner-approved default is:
+
+> subagents think in files, report in pointers, code in commits, and leave the active schedule when terminal.
+
+### 14.1 Main-context budget
+
+The main orchestrator should normally retain only:
+
+- the Goal/task packet;
+- current milestone/global constraints;
+- compact child handoff envelopes;
+- the minimum evidence needed for adjudication.
+
+Do not stream full child analyses, full diffs, full logs, or full source files into the main context unless specifically needed to resolve a blocker.
+
+### 14.2 Three-layer child memory
+
+**Scratch evidence**
+- detailed analysis/logs/intermediate notes;
+- local file-backed storage is preferred;
+- does not need a remote commit by default.
+
+**Candidate implementation evidence**
+- real code/tests belong in the child's isolated branch/worktree and commit history;
+- main receives commit/report pointers, not the entire diff in chat.
+
+**Durable project record**
+- only milestone decisions, blockers, accepted changes and deferred-hardening items are promoted by the main integrator into remote Git history.
+
+This avoids replacing certification churn with memo/commit churn.
+
+### 14.3 Compact child handoff
+
+A terminal child handoff should normally contain only:
+
+```
+STATUS=
+TASK=
+HEAD=
+REPORT=
+CHANGED_PATHS=
+TESTS=
+BLOCKERS=
+DEFERRED=
+```
+
+The main reads detailed child files on demand.
+
+### 14.4 Child lifecycle
+
+When a child reaches terminal status:
+
+1. verify its compact handoff and required commit/test evidence;
+2. remove it from the active scheduling set immediately;
+3. if the current Codex multi-agent runtime exposes `close_agent`, close it;
+4. if `close_agent` is unavailable, mark it `TERMINAL_INACTIVE` and never reuse it;
+5. allow the runtime to auto-evict inactive children when supported.
+
+Historical UI visibility does not mean a child is active or consuming an execution slot.
+
+### 14.5 Token rule
+
+Writing a long child memo still costs child-generation tokens. The purpose of file-backed reporting is therefore **not** to make long reasoning free.
+
+Its purpose is to prevent detailed child output from permanently contaminating/rebilling the main orchestrator context.
+
+Prefer concise reports and targeted evidence even in files.
+
