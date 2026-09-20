@@ -58,7 +58,7 @@
 - Create: `src/vip_fvs/local_semantic.py` — FVS-facing configuration and adapter from checked persistent-index local runtime to `retrieval_adapter.retrieve`; it owns no Transformers/model logic.
 - Create: `src/vip_fvs/pilot_authorization.py` — parse/validate the exact single-file developer-local pilot authorization record and fail closed before processing.
 - Create: `src/vip_fvs/pilot_report.py` — versioned seven-query quality/performance report schema and aggregation only; no model ranking logic.
-- Create: `tests/vip_fvs/unit/test_local_semantic.py`.
+- Create: `tests/vip_fvs/helpers.py` — reusable synthetic semantic-space/model-contract test builders.\n- Create: `tests/vip_fvs/unit/test_local_semantic.py`.
 - Create: `tests/vip_fvs/unit/test_pilot_authorization.py`.
 - Create: `tests/vip_fvs/unit/test_pilot_report.py`.
 - Create: `tests/vip_fvs/integration/test_local_semantic_synthetic.py`.
@@ -91,8 +91,7 @@ Restore `test_embedding.py` from `93f5d362...` without weakening assertions.
 Run:
 
 ```bash
-RUNTIME=/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest experiments/persistent_local_index/tests/test_embedding.py -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest experiments/persistent_local_index/tests/test_embedding.py -q
 ```
 
 Expected: FAIL during import because `persistent_local_index.embedding` is absent.
@@ -141,7 +140,7 @@ def require_device(device: str) -> str:
 Run:
 
 ```bash
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest   experiments/persistent_local_index/tests/test_embedding.py   experiments/single-video-semantic-spike/test_text_padding_regression.py -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest   experiments/persistent_local_index/tests/test_embedding.py   experiments/single-video-semantic-spike/test_text_padding_regression.py -q
 ```
 
 Expected: exit 0; selected tests PASS. No model inference is required by these tests.
@@ -209,8 +208,15 @@ def test_digest_mismatch_fails_before_runtime_open(tmp_path, monkeypatch):
     assert opened == []
 
 def test_model_root_must_be_absolute():
+    contract = LocalModelContract(
+        model_root=Path("relative/model"),
+        model_identity="google/siglip-base-patch16-224",
+        model_revision="7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+        weights_sha256="2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+        device="cpu",
+    )
     with pytest.raises(ValueError, match="MODEL_PATH_MUST_BE_ABSOLUTE"):
-        validate_local_model(LocalModelContract(Path("relative"), MODEL_ID, REVISION, WEIGHTS, "cpu"))
+        validate_local_model(contract)
 
 def test_text_contract_change_creates_incompatible_space(validated):
     changed = dataclasses.replace(
@@ -223,7 +229,7 @@ def test_text_contract_change_creates_incompatible_space(validated):
 Run:
 
 ```bash
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest   experiments/persistent_local_index/tests/test_local_model.py -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest   experiments/persistent_local_index/tests/test_local_model.py -q
 ```
 
 Expected: FAIL because the module/interfaces do not yet exist.
@@ -265,7 +271,7 @@ Monkeypatch the historical adapter's Transformers classes and assert the adapter
 - [ ] **Step 5: Run GREEN + embedding regression and commit**
 
 ```bash
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest   experiments/persistent_local_index/tests/test_local_model.py   experiments/persistent_local_index/tests/test_embedding.py -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest   experiments/persistent_local_index/tests/test_local_model.py   experiments/persistent_local_index/tests/test_embedding.py -q
 ```
 
 Expected: exit 0; selected tests PASS.
@@ -313,7 +319,7 @@ Restore the missing CLI collection surface from `93f5d362...`.
 Run:
 
 ```bash
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest   experiments/persistent_local_index/tests/test_cli_e2e.py -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest   experiments/persistent_local_index/tests/test_cli_e2e.py -q
 ```
 
 Expected: FAIL because `persistent_local_index.cli` is absent.
@@ -335,17 +341,27 @@ Example:
 
 ```python
 def test_real_mode_never_falls_back_to_fake(monkeypatch, source_binding, tmp_path):
+    import numpy as np
+    from persistent_local_index.model_space import build_generation_spec
+    from tests.vip_fvs.helpers import make_local_model_contract, make_semantic_space
+
+    def image_embedder(paths):
+        return np.tile(np.eye(1, 768, dtype=np.float32), (len(paths), 1))
+
+    def text_embedder(texts):
+        return np.tile(np.eye(1, 768, dtype=np.float32), (len(texts), 1))
+
     runtime = LocalSemanticRuntime(
         semantic_space=make_semantic_space(),
-        image_embedder=lambda paths: image_vectors(paths),
-        text_embedder=lambda texts: text_vectors(texts),
+        image_embedder=image_embedder,
+        text_embedder=text_embedder,
     )
     monkeypatch.setattr(local_semantic, "build_local_semantic_runtime", lambda config: runtime)
     result = run_retrieval(
         source_binding,
         "a dancer",
         tmp_path / "index",
-        LocalSemanticConfig(contract=fake_contract()),
+        LocalSemanticConfig(contract=make_local_model_contract(tmp_path)),
     )
     assert result.fake_embedder_used is False
     assert result.space_id == build_generation_spec(runtime.semantic_space).space_id
@@ -379,7 +395,7 @@ Do not infer model identity from directory names in real mode.
 - [ ] **Step 6: Run focused GREEN + existing FVS fake-path regression and commit**
 
 ```bash
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest   experiments/persistent_local_index/tests/test_cli_e2e.py   tests/vip_fvs/unit/test_local_semantic.py   tests/vip_fvs/unit/test_retrieval_adapter.py   tests/vip_fvs/unit/test_coordinator.py -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest   experiments/persistent_local_index/tests/test_cli_e2e.py   tests/vip_fvs/unit/test_local_semantic.py   tests/vip_fvs/unit/test_retrieval_adapter.py   tests/vip_fvs/unit/test_coordinator.py -q
 ```
 
 Expected: exit 0; selected tests PASS.
@@ -441,7 +457,7 @@ Do not redesign `SemanticSpace`; the current identity contract already covers th
 - [ ] **Step 4: Run GREEN + persistent search/model-space regression and commit**
 
 ```bash
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest   experiments/persistent_local_index/tests/test_model_space.py   experiments/persistent_local_index/tests/test_search.py   experiments/persistent_local_index/tests/test_search_materialization.py   tests/vip_fvs/adversarial/test_local_semantic_identity.py -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest   experiments/persistent_local_index/tests/test_model_space.py   experiments/persistent_local_index/tests/test_search.py   experiments/persistent_local_index/tests/test_search_materialization.py   tests/vip_fvs/adversarial/test_local_semantic_identity.py -q
 ```
 
 Expected: exit 0; selected tests PASS.
@@ -492,7 +508,7 @@ Prefer an injected `runtime_builder` or service object at the FVS boundary rathe
 - [ ] **Step 4: Run full FVS suite**
 
 ```bash
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest tests/vip_fvs -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest tests/vip_fvs -q
 ```
 
 Expected: exit 0; selected tests PASS.
@@ -584,7 +600,7 @@ Compute the source SHA-256 read-only immediately before the first decode/embed/i
 - [ ] **Step 4: Run unit + coordinator/CLI negative regressions**
 
 ```bash
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest   tests/vip_fvs/unit/test_pilot_authorization.py   tests/vip_fvs/unit/test_coordinator.py   tests/vip_fvs/integration/test_cli_acceptance.py   tests/vip_fvs/integration/test_local_semantic_synthetic.py -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest   tests/vip_fvs/unit/test_pilot_authorization.py   tests/vip_fvs/unit/test_coordinator.py   tests/vip_fvs/integration/test_cli_acceptance.py   tests/vip_fvs/integration/test_local_semantic_synthetic.py -q
 ```
 
 Expected: exit 0; selected tests PASS. No real media/model execution occurs.
@@ -603,7 +619,7 @@ git commit -m "feat: gate real local semantic pilot execution"
 **Files:**
 - Create: `src/vip_fvs/pilot_report.py`
 - Create: `tests/vip_fvs/unit/test_pilot_report.py`
-- Create: `docs/agent-runs/<implementation-run>/LOCAL_SEMANTIC_IMPLEMENTATION_RECEIPT.md` during execution
+- Create: `docs/agent-runs/run-20260921-local-semantic-pilot-implementation/LOCAL_SEMANTIC_IMPLEMENTATION_RECEIPT.md` during execution
 - Modify: `src/vip_fvs/cli.py` only to emit/report paths if needed
 
 **Interfaces:**
@@ -660,12 +676,12 @@ Fresh commands:
 ```bash
 git diff --check
 
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest tests/vip_fvs -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest tests/vip_fvs -q
 
-PYTHONPATH=src:experiments:. "$RUNTIME" -m pytest   experiments/persistent_local_index/tests/test_embedding.py   experiments/persistent_local_index/tests/test_local_model.py   experiments/persistent_local_index/tests/test_model_space.py   experiments/persistent_local_index/tests/test_indexer.py   experiments/persistent_local_index/tests/test_search.py   experiments/persistent_local_index/tests/test_search_materialization.py   experiments/persistent_local_index/tests/test_source_lifecycle.py   experiments/persistent_local_index/tests/test_storage.py   experiments/persistent_local_index/tests/test_media_pts.py   experiments/persistent_local_index/tests/test_cli_e2e.py -q
+PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest   experiments/persistent_local_index/tests/test_embedding.py   experiments/persistent_local_index/tests/test_local_model.py   experiments/persistent_local_index/tests/test_model_space.py   experiments/persistent_local_index/tests/test_indexer.py   experiments/persistent_local_index/tests/test_search.py   experiments/persistent_local_index/tests/test_search_materialization.py   experiments/persistent_local_index/tests/test_source_lifecycle.py   experiments/persistent_local_index/tests/test_storage.py   experiments/persistent_local_index/tests/test_media_pts.py   experiments/persistent_local_index/tests/test_cli_e2e.py -q
 
-PYTHONPATH=src "$RUNTIME" -m pytest tests/gate0 -q
-PYTHONPATH=src "$RUNTIME" -m pytest tests/gate3/test_fvs_synthetic.py -q
+PYTHONPATH=src /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest tests/gate0 -q
+PYTHONPATH=src /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest tests/gate3/test_fvs_synthetic.py -q
 ```
 
 Expected: exit 0; selected tests PASS. If a historical test is genuinely outside the restored dependency closure, classify it explicitly rather than silently deleting it.
@@ -697,7 +713,7 @@ Resolve load-bearing findings internally with one bounded fix/rereview cycle. Do
 - [ ] **Step 6: Commit, push, and verify remote durability**
 
 ```bash
-git add src/vip_fvs/pilot_report.py tests/vip_fvs/unit/test_pilot_report.py         docs/agent-runs/<implementation-run>/LOCAL_SEMANTIC_IMPLEMENTATION_RECEIPT.md
+git add src/vip_fvs/pilot_report.py tests/vip_fvs/unit/test_pilot_report.py         docs/agent-runs/run-20260921-local-semantic-pilot-implementation/LOCAL_SEMANTIC_IMPLEMENTATION_RECEIPT.md
 git commit -m "feat: complete local semantic pilot implementation"
 git fetch --prune origin
 git push origin integration/local-semantic-pilot-v1
@@ -723,11 +739,11 @@ The implementation Goal is one owner-facing milestone, not seven owner interacti
 Use this internal DAG:
 
 ```text
-Task 1 ──┬──> Task 2 ──┬──> Task 3 ──┬──> Task 5 ──┐
-         │             │             │             │
-         │             └──> Task 4 ──┘             ├──> Task 7
-         │                                           │
-         └────────────────> Task 6 ─────────────────┘
+Task 1 ──> Task 2 ──┬──> Task 3 ──┬──> Task 5 ──┐
+                     │             │             │
+                     ├──> Task 4 ──┘             ├──> Task 7
+                     │                           │
+                     └──> Task 6 ────────────────┘
 ```
 
 Practical rolling-frontier decomposition should split each task into independent writer/read-only shards where ownership permits: historical extraction, tests, offline guards, CLI, provenance adversarial tests, authorization tests, reporting, regression mapping, and reviews can run concurrently. The main agent integrates accepted commits continuously and checkpoint-pushes coherent batches.
