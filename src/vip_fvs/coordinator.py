@@ -299,8 +299,23 @@ class SyntheticVerticalSliceServices:
         # while Gate-3 remains non-claimable because the discriminating axis is not bound to the
         # selected VFR candidate.  Preserve that blocker explicitly instead of collapsing it
         # into a failed local execution or silently promoting it.
+        module_evidence_healthy = (
+            module_totals["modules_executed"] > 0
+            and module_totals["modules_passed"] == module_totals["modules_executed"]
+            and module_totals.get("modules_failed", 0) == 0
+            and all(
+                record.get("outcome") == "PASS" and not record.get("error")
+                for record in module_records
+            )
+        )
+        # A temporal pass is not independently claimable: it requires the
+        # authoritative Gate-3 receipt's M3 decision and a healthy persisted
+        # module execution ledger.  This prevents a VFR receipt from passing
+        # merely because local re-verification happened to succeed.
         local_temporal_pass = (scenario == "vfr_nonuniform" and verifier_ok
-                               and technical_qc["status"] == "PASS" and manifest_ok)
+                               and technical_qc["status"] == "PASS" and manifest_ok
+                               and module_evidence_healthy
+                               and gate3_receipt["m3_would_be_claimable"])
         local_slice_passed = bool(gate3_receipt["m3_would_be_claimable"] or local_temporal_pass)
         receipt = {"schema": "vip_fvs.receipt.v1", "receipt_status": "PASS" if local_slice_passed else "FAIL", "source_content_digest": source_digest,
                    "render_digest": render_digest, "verifier": verifier, "technical_qc": technical_qc,
