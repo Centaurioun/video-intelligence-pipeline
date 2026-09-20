@@ -61,7 +61,7 @@ read from repository bytes or the preserved local Stage-B fixture, read-only.
 | 13 | `V-24`'s completeness domain was doubly and incompatibly defined, so the instrument was not deterministically runnable | **`MB-11` closed.** The instrument is replaced by two explicitly enumerated, deterministic closure domains with a declared normalization key (§16.2) |
 | 14 | Local-user-path values recurred in this line's own tracked artifacts while disclosure named only historical occurrences | **`MB-13` closed by truthful scope.** The privacy guarantee's scope is stated exactly; historical appearances are recorded as `HISTORICAL_AUDIT_PRIVACY_RESIDUAL`; no history is rewritten; no new occurrence is admitted (§12) |
 | 15 | Second-order cleanup: `S13` had no named consumer, the historical-coverage section miscounted its own tables, and a verification row matched itself | **Closed** (`TABLE-NODES` consumer column, §10.4, `TABLE-VERIFICATION-CHECKS`, §16) |
-| **16** | **Revision 4 only.** Derived counts, cross-references and coverage claims were duplicated manually in prose, so a correction could close a table while a stale echo of it survived | **Normalization.** Every derived fact now has exactly one authoritative home; load-bearing tables carry stable semantic identifiers (`TABLE-NODES`…`TABLE-VERIFICATION-CHECKS`, §17), and the §3.3 echo table's authority cells now cite the stable identifier, as do the references this revision corrected or introduced (section numbers remain beside them as navigational prose, which is permitted because they are not authority); a value derivable from a table is not restated in prose without a named re-deriving check (§3.3); the `MB-A`…`MB-H` residuals of the revision-3 certification are closed, and every section this revision changed is §1.1, §3.1, §3.3, §4.2, §4.3, §4.4, §4.5, §5.1, §5.2, §6, §8.3, §8.4, §8.6, §8.7, §9.3, §11, §12.2, §12.3, §12.4, §12.5, §12.6, §13.1, §14.2, §14.3, §15, §16, §17 |
+| **16** | **Revision 4 only.** Derived counts, cross-references and coverage claims were duplicated manually in prose, so a correction could close a table while a stale echo of it survived | **Normalization.** Every derived fact now has exactly one authoritative home; load-bearing tables carry stable semantic identifiers (`TABLE-NODES`…`TABLE-VERIFICATION-CHECKS`, §17), and the §3.3 echo table's authority cells now cite the stable identifier, as do the references this revision corrected or introduced (section numbers remain beside them as navigational prose, which is permitted because they are not authority); a value derivable from a table is not restated in prose without a named re-deriving check (§3.3); the `MB-A`…`MB-H` residuals of the revision-3 certification are closed, and this revision maintains **no** changed-section list at all: the exact file/section change history is Git history, read from the commit range itself, and is deliberately **not** restated normatively here |
 
 ### 1.2 Scope
 
@@ -175,7 +175,7 @@ consumers are the tracked run ledger and later audits, resolved by path. Rank is
 | `S7` | `PREBUILD_ANCHOR` — commit `A` | content-addressed commit of the immutable pre-build set | `N3` | producer (commit creation only; content is `S1`…`S4`) | its own commit SHA, assigned by the container; no path inside its tree records it | 3 | `S9` (parent), `S13` (parent and contains bytes), `S10` |
 | `S9` | `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` — commit `B` | the privacy-reduced projection of the build output `N4a` produced; **the one lawful measurement subject** | `N4b` | **verifier** | its own commit SHA is recorded forward in `S10` (`TABLE-EDGES` row 24); the `SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY` is recorded in the seal's own `identity.json` because it is computable before `B` exists, and is re-derivable from `B`'s retained bytes; §8.6 | 4 | `S8` (derives from), `S11`, `S13` (parent), `S10` |
 | `S8` | `S8_VERIFIER_EXTRACTION_BYTES` | **the exact verifier-derived operational entitlement extraction bytes**, retained byte-exact | `N5` | **verifier** | digest recorded in `S10`; bytes and digest retained in `S13`'s tree | 5 | `S11`, `S12`, `S13` |
-| `S11` | `VERIFICATION_RECORD` | predicate results; anchored-set re-check; authority echo-coherence result; B1 result; the gate record; the design-record consumption record | `N6a` | producer | digest recorded in `S10` | 6 | `S10`, `S12`, `S13` |
+| `S11` | `VERIFICATION_RECORD` | predicate results; anchored-set re-check; authority echo-coherence result; B1 result; the gate record; the design-record record required by `P17` | `N6a` | producer | digest recorded in `S10` | 6 | `S10`, `S12`, `S13` |
 | `S12` | `REPRODUCIBILITY_ATTESTATION` | deterministic re-render proof; non-vacuity controls | `N6b` | producer | digest recorded in `S10` | 7 | `S10`, `S13` |
 | `S10` | `RESULT_MANIFEST` | **the post-seal identity home** — `B`'s commit SHA, `B`'s tree SHA and the member blob ids — created **last** among result artifacts; self-excluding | `N6c` | producer | self-excluding; integrity comes from `S13`'s tree | 8 | `S13` |
 | `S13` | `EVIDENCE_PACKAGE` — commit `E` | pure-addition descendant of `S7`; the retention and audit surface | `N7` | producer | content-addressed commit SHA, recorded forward only in the tracked run ledger | 9 | the tracked run ledger and later audits (by path) |
@@ -260,9 +260,9 @@ rather than a sentence in a document. It is evaluated **before entry** to any Ge
 |---|---|---|
 | `N4a` | (the sealed scratch destination) | **BUILD / SIGN**: the terminal mutating act of the build boundary; writes directly into the verifier-constructed destination |
 | `N4b` | `S9` `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` | **SEAL**: must complete before any launch, retry, entitlement extraction used as evidence, post-build verifier measurement, or repeatability walk |
-| `N6a` | `S11` `VERIFICATION_RECORD` | may record `S1`…`S4`, `S7`, `S8`, `S9`; **must not** record `S10` or `S12` |
+| `N6a` | `S11` `VERIFICATION_RECORD` | may record `S1`…`S4`, `S7`, `S8`, `S9` and the design-record values required by `P17`; **must not** record `S10` or `S12` |
 | `N6b` | `S12` `REPRODUCIBILITY_ATTESTATION` | may record `S1`, `S2`, `S8`, `S11`; **must not** record `S10` |
-| `N6c` | `S10` `RESULT_MANIFEST` | may record `S0`, `S7`, `S8`, `S9` (commit SHA, tree SHA, member blob ids), `S11`, `S12`; **must exclude itself and `S13`'s commit SHA** |
+| `N6c` | `S10` `RESULT_MANIFEST` | may record `S0`, `S7`, `S8`, `S9` (commit SHA, tree SHA, member blob ids), `S11`, `S12` and the design-record values required by `P17`; **must exclude itself and `S13`'s commit SHA** |
 
 `N2` creates three artifacts with an internal dependency (`S2 ⟸ S1`) but no sub-stage split: `S1` is
 captured and frozen **before** `S2` is rendered, and `S3` is written from producer-authored values and
@@ -396,12 +396,12 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P14** | **Reproducibility byte equality.** A re-render from `S1` is byte-identical to `S2` | `N6b` | `MACHINE_REQUIRES_TIER1` | `RENDER_NOT_BYTE_REPRODUCIBLE` |
 | **P15** | **Reproducibility non-vacuity.** An effective-field perturbation diverges; a non-effective perturbation does not | `N6b` | `MACHINE_REQUIRES_TIER1` | `REPRODUCIBILITY_PROOF_VACUOUS` |
 | **P16** | **Result finalization order.** `S11 ≺ S12 ≺ S10`; `S10` excludes itself and `S13`'s commit SHA | `N6a`–`N6c` | `MACHINE_REQUIRES_TIER1` | `RESULT_MANIFEST_NOT_FINAL` |
-| **P17** | **Design-record consumption record.** `S10` and `S11` record the `decision_record_id` of the design record of §2.2 and the digest of its bytes as resolved at `N1`, together with the one-shot consumption record for this generation | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
+| **P17** | **Design-record record.** `S10` and `S11` record the `decision_record_id` of the design record of §2.2 and the digest of its bytes as resolved at `N1`, together with this generation's **own** provenance acknowledgement that its authority tuple was derived from that record at `N1`. Every generation records this independently for itself: no generation's record is keyed to, exhausted by, or resolved through another generation's evidence. `P17` is a **record-honesty predicate and never a branch selector** | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
 | **P18a** | **Anchor byte equality.** For every path in the closed anchor set, `sha256(worktree) == sha256(git cat-file -p S7:p)`; the anchor commit exists with the required parent and exact added set | `N3` | `MACHINE_REQUIRES_TIER1` | `PREBUILD_ANCHOR_NOT_FROZEN` |
 | **P18b** | **Frozen-evidence immutability.** Every anchored path still equals its bytes in `S7` after the build | `N5` | `MACHINE_REQUIRES_TIER1` | `FROZEN_EVIDENCE_MUTATED_BY_BUILD` |
 | **P18c** | **Anchor digest recording.** `S11` records each anchored input's digest | `N6a` | `MACHINE_REQUIRES_TIER1` | `ANCHOR_DIGEST_NOT_RECORDED` |
 | **P19** | **Reference closure.** Every declared reference resolves to exactly one arm of §9.4, with the reference class tagged | `N5`, `N6c`, `N7` | `MACHINE_REQUIRES_TIER1` | `EVIDENCE_REFERENCE_UNRESOLVED` |
-| **P20** | **Retention closure.** Every digest recorded in this generation's own artifacts resolves by §9.5 | `N7` | `MACHINE_REQUIRES_TIER1` | `EVIDENCE_NOT_RETAINED` |
+| **P20** | **Retention closure.** Every recorded evidence value — every digest, and every commit, tree or blob identity — recorded in this generation's own artifacts (`S8`, `S9`, `S11`, `S12`, `S10`) is assigned by the **verifier** to exactly one applicable retention mode declared by §9.5 and satisfies it: **A** `RETAINED_OBJECT` — the referenced object/pre-image resolves through the applicable §9.4 retained-object arm; or **B** `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` — the measurement record itself resolves to the retained `S9`/`S13` evidence surface, while the underlying pre-image is explicitly and lawfully unretained. No artifact field, label or narrative selects a mode. `EVIDENCE_NOT_RETAINED` fires when a value satisfies neither mode | `N7` | `MACHINE_REQUIRES_TIER1` | `EVIDENCE_NOT_RETAINED` |
 | **P21** | **Additive package.** `git diff --diff-filter=MDRT --name-only` is empty for `S7`..`S9`, `S9`..`S13` and `S7`..`S13`, and every `S7`/`S9` path is byte-identical in `S13`'s tree | `N7` | `MACHINE_REQUIRES_TIER1` | `EVIDENCE_PACKAGE_NOT_ADDITIVE` |
 | **P22** | **Tier-1 gate (aggregate).** Every **prerequisite** row of `TABLE-TIER1-GATE` — that is, every capability row 1–18 of that table — exists and verifies. `P22`'s result is `all prerequisite rows pass`, and it is named by row 19 of `TABLE-TIER1-GATE`, the aggregate row | before entry, re-asserted before `N7` | `MACHINE_REQUIRES_TIER1` | `GENERATION_B_TIER1_GATE_UNMET` |
 | **P23** | **Gate-coverage closure.** Every `MACHINE_REQUIRES_TIER1` predicate of `TABLE-PREDICATES` **other than the coverage predicate `P23` itself** is named by at least one `TABLE-TIER1-GATE` row. `P23`'s own coverage obligation is discharged by row 20 of that table, the single closure row, which names `P23`; the domain therefore excludes `P23` so that the coverage predicate is never its own coverage obligation | before entry, re-asserted before `N7` | `MACHINE_REQUIRES_TIER1` | `GATE_COVERAGE_INCOMPLETE` |
@@ -661,7 +661,7 @@ normative and forbids the opposite claim; the retained projection divides into e
 | Class | Members | Meaning |
 |---|---|---|
 | `INDEPENDENTLY_RE_VERIFIABLE_FROM_RETAINED_BYTES` | the CodeDirectory identity `sha256(CodeDirectory)`; the 16 code slots recomputed against the retained code region; special slots −1, −3, −5, −7 recomputed against retained members; every retained member digest; `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`; the **retained exact `S8` bytes** and their `sha256`; the bundle identifier and the team identifier, both re-read from the retained `CodeDirectory`; and B1, re-evaluated as a digest over the **retained exact `S8` bytes** | Pure arithmetic over retained bytes. **No `codesign` re-execution and no certificate are required.** |
-| `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` | the `Requirements` elided bytes and their −2 special-slot value; the `CMS-Signature` elided bytes and their digest; the CMS `signingTime` and the certificate chain | Recorded at seal time and re-checkable **as recorded values** only. Reconstructing the underlying bytes, or inspecting them semantically, is impossible from the retained projection. |
+| `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` | the two recorded elided-member digests of §12.4 — the `Requirements` blob digest, which **is** CodeDirectory special slot −2, and the `CMS-Signature` blob digest — these being the entire membership of `MEASUREMENT_ONLY_DIGEST_KEYS` (§9.5); the `CMS-Signature` elided bytes themselves; and the CMS `signingTime` and the certificate chain, neither of which is recorded as a digest value and both of which are therefore outside `P20`'s domain | Recorded at seal time and re-checkable **as recorded values** only. Reconstructing the underlying bytes, or inspecting them semantically, is impossible from the retained projection. **No `P20` obligation is created for the CMS `signingTime` or the certificate chain**, because neither is a recorded digest. |
 
 **The phrase "re-derivation of `S8` from the retained payload" is not used in this revision**, because it
 would describe the optional transformation of §8.4 rather than the retained exact bytes. What is
@@ -705,26 +705,74 @@ untagged reference fails `P19`.
 |---|---|---|
 | `PATH_REFERENCE` | a repository path expected in a commit's tree | `git cat-file -e <commit>:<path>`, then blob comparison |
 | `FILE_BLOB_REFERENCE` | a blob identity independent of any path | `git hash-object` on the artifact, compared to the recorded blob id |
-| `COMMIT_OBJECT_REFERENCE` | a commit identity (e.g. `S0`, `S7`, `S9`) | `git cat-file -e <sha>^{commit}` plus reachability from a durable ref. **A commit SHA is never resolved by `git ls-files`; it is not a file.** |
+| `COMMIT_OBJECT_REFERENCE` | a commit identity (e.g. `S0`, `S7`, `S9`), or the tree-object identity of such a commit (e.g. commit `B`'s tree SHA) | `git cat-file -e <sha>^{commit}` — or, for a tree identity, `git cat-file -e <sha>^{tree}` — plus reachability from a durable ref. **A commit or tree SHA is never resolved by `git ls-files`; it is not a file.** |
 | `AUTHORITY_DESIGN_RECORD_REFERENCE` | the design record of §2.2, at the §7.2 authority path | the full reference tuple of §7.2: `(authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)` |
 
 `P19` resolves every declared reference to exactly one of four arms: **(a)** a path present in `S13`'s
 tree; **(b)** a tracked repository path that already existed at `S7`, with `git hash-object` compared to
-the tree's blob id rather than to a path string; **(c)** a commit-object identity resolved from the object
-database and reachable from a durable ref; **(d)** the authority design-record reference resolving by the
-full tuple of §7.2. This specification deliberately does **not** assert a universal "everything must exist
-in `S13`" rule, because the design record is intentionally external to the generation. No reference may
+the tree's blob id rather than to a path string; **(c)** a commit-object identity, and the tree-object
+identity of such a commit, resolved from the object database and reachable from a durable ref; **(d)** the
+authority design-record reference resolving by the full tuple of §7.2. This specification deliberately does
+**not** assert a universal "everything must exist in `S13`" rule, because the design record is
+intentionally external to the generation. No reference may
 resolve to an untracked path, to scratch, or to an unresolvable authority value.
 
 ### 9.5 Retention rule (`P20`)
 
-Every digest recorded in **this generation's own artifacts** (`S8`, `S9`, `S11`, `S12`, `S10`) must
-resolve to a retained home by arm (a), (b) or (c) of §9.4. `COMMIT_OBJECT_REFERENCE` values are exempt
-from path resolution by construction — they resolve under arm (c). The ephemeral scratch directory, the
-build-products directory and the sealed destination are **never** an acceptable home for retained
-evidence: the destination holds the transient build output, and the durable home of the governed
-projection is commit `B`'s tree, inherited by `S13`. The design record of §2.2 resolves by arm (d) and is
-not covered by this rule.
+**Two retention modes, exactly one assignment per recorded value.** Every recorded evidence value — every
+digest, and every commit, tree or blob identity — recorded in **this generation's own artifacts** (`S8`,
+`S9`, `S11`, `S12`, `S10`) is assigned by the **verifier** to exactly one applicable mode below, and `P20`
+holds only if the assigned mode is satisfied. No artifact field, label, flag or narrative selects,
+proposes or exempts a mode: the assignment is a total function of the recorded value, the sealed superblob
+structure and the closed set declared below. A value satisfying neither mode fails `EVIDENCE_NOT_RETAINED`.
+
+**Mode A — `RETAINED_OBJECT` (attempted first for every value).** The referenced object/pre-image resolves
+to a retained home by arm (a), (b) or (c) of §9.4 under that object's own declared reference class.
+`COMMIT_OBJECT_REFERENCE` values are exempt from path resolution by construction — they resolve under arm
+(c). The ephemeral scratch directory, the build-products directory and the sealed destination are **never**
+an acceptable home for retained evidence: the destination holds the transient build output, and the durable
+home of the governed projection is commit `B`'s tree, inherited by `S13`.
+
+**Mode B — `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` (the closed exception).** The underlying elided bytes are
+**intentionally not retained** and must not be required to resolve. A recorded digest is in mode B only if
+**all three** conditions hold:
+
+1. **Closed membership.** Its recorded key is a member of the closed, verifier-derived, **exhaustive** set
+   `MEASUREMENT_ONLY_DIGEST_KEYS`, whose entire declared membership is exactly two members:
+   `requirements_blob_sha256` — the elided `Requirements` blob digest, bound as CodeDirectory special slot
+   −2 — and `cms_signature_blob_sha256` — the elided `CMS-Signature` blob digest. That constant is the sole
+   authority for its own membership. It is **not** a field of any artifact, and no artifact of this design
+   carries a retention-mode, class or exemption field; such a field would violate `I-12`, `V-12` and `V-18`.
+   The CMS `signingTime` and the certificate chain are **not** members: neither is recorded as a digest
+   value in this generation's own artifacts, so neither is inside `P20`'s domain at all.
+2. **Lawful elision.** `P12` holds for the corresponding superblob member: the member is
+   elided-with-digest and the recorded digest equals its slot or declared derived binding (§8.7). A digest
+   that is not the lawful elision digest of a superblob member is never admissible in mode B.
+3. **Proven-absent pre-image.** The verifier demonstrates that no path in `S13`'s tree and no tracked
+   repository path hashes to the recorded digest. If such a pre-image exists, the value resolves under mode
+   A and mode B is **refused**; the two modes are therefore mutually exclusive by construction, and an
+   ordinary retained-object digest cannot escape pre-image resolution by being labelled measurement-only.
+
+What mode B retains is the **measurement record**, not the object. The measured subject, the measurement
+class, the digest algorithm, the digest value, the reason the pre-image is intentionally elided and the
+seal-subject identity are all recorded explicitly in the seal's `identity.json`, a member of commit `B`'s
+tree inherited by `S13`; that record resolves by arm (a) and survives into `S13` via `S9`. The retained
+measurement record is evidence of **what was measured at seal time**. It is **not** evidence that a later
+auditor can recompute the digest. Mode B is a **measurement-record resolution**; wherever `P20`'s result is
+recorded it is recorded as such, it is never reported as retained-object resolution, and the two are never
+conflated.
+
+**Git object identities.** `S10` records commit `B`'s commit SHA, commit `B`'s tree SHA and every member
+blob id (`P5b`, §8.6). These are object-database identities, recorded under `P5b` and not declared as §9.4
+references, so `P19`'s class-tag rule does not apply to them and no fifth reference class exists. Each
+resolves by its own object type: a commit identity, and the tree identity of such a commit, as a
+`COMMIT_OBJECT_REFERENCE` under arm (c); and a member blob identity through the projection path that
+carries it, under arm (a) (§9.6). A tree identity is never resolved by pretending it is a path, a blob or a
+commit.
+
+**Exemption.** The design record of §2.2 resolves by arm (d). Both the
+`AUTHORITY_DESIGN_RECORD_REFERENCE` of §9.4 **and** the digest of the design record's bytes recorded by
+`P17` in `S10` and `S11` are outside this rule's pre-image-resolution requirement.
 
 ### 9.6 Evidence package `S13`
 
@@ -803,17 +851,33 @@ made and must never be made**, because the repository cannot cryptographically a
 `MEASURED`: `commit.gpgsign=true` is configured while recent commits are unsigned,
 `gpg.ssh.allowedSignersFile` is unconfigured, and commit identity does not separate the actors.
 
-### 10.4 Consumption record for the design record
+### 10.4 Recording of the design record
 
-The design record's `decision_record_id` and resolved blob digest are recorded in `S10` and `S11`
-(`P17`), and the record is consumed **once**, keyed by its `decision_record_id`: the **first** committed
-generation that records that id is the consuming generation, and every later generation records the
-`decision_record_id` **and the digest of the consuming generation's `S10`** rather than claiming a second
-consumption. `MEASURED` at this base: no generation has ever run, so **zero** ids are consumed and every
-future generation is the first. A later generation resolves the same `decision_record_id` and proceeds
-under `OD-1(a)` regardless: **consumption is a record-honesty condition, never a branch selector**,
+The design record's `decision_record_id` and its resolved blob digest are recorded in `S10` and `S11`
+(`P17`). The record is recorded **per generation and independently**: every generation records (i) the
+`decision_record_id`, (ii) the resolved design-record blob digest, and (iii) the current generation's own
+provenance acknowledgement that its authority tuple was derived from that record at `N1` via the
+`AUTHORITY_DESIGN_RECORD_REFERENCE` tuple of §7.2. There is **no first-consuming-generation semantics**,
+no keyed one-shot consumption, **no digest of any other generation's `S10`**, and no requirement to resolve
+another generation's `S10`. Each generation does this for itself; no generation's record is keyed to,
+exhausted by, or conditional on another generation's. `MEASURED` at this base: no generation has ever run,
+so every future generation records its own values independently.
+
+The design record remains **`DURABLY_RECORDED_DESIGN_DECISION` + `REPOSITORY_RESOLVABLE`** and remains
+**non-runtime-authority**: it is a provenance record, not an execution authority, and no field of it may be
+consumed as a runtime `ALLOW` (design record §2.2; §10.1). A later generation resolves the same
+`decision_record_id` and proceeds under `OD-1(a)` regardless: **record-honesty, never a branch selector**,
 because there is no branch. The failure code is `AUTHORITY_CONSUMPTION_NOT_RECORDED`, and it fails closed
-on the **record**, not on B1.
+on the **record**, never on B1.
+
+**Why the removed cross-generation digest is not a gap.** Requiring a later generation to record the digest
+of an earlier generation's `S10` would be a value `P20` could not lawfully require: §9.4's arms resolve
+against this generation's own `S13` tree (arm a), paths that already existed at this generation's `S7`
+(arm b), the object database (arm c) and the design record (arm d) alone. A prior generation's artifact
+would be reachable, if at all, only by the arm-(b) coincidence that its package commit happens to be an
+ancestor of this generation's `S7` — a condition this specification does not state and does not impose, and
+one that is false whenever the prior package is not merged. Requiring it would make `P20` fail closed on an
+honest later generation; it is therefore removed rather than repaired.
 
 ### 10.5 What must never be said
 
@@ -963,9 +1027,12 @@ own commit contained 14 — is **deleted**, and no replacement literal `grep` is
 
 Raw discovery bytes, the Requirements blob, the CMS blob and its certificate chain, and the human-readable
 signing identity are **not retained**, and later semantic inspection of those objects is **unavailable by
-design**. Their digests are retained seal-time measurements (§8.7), not reconstruction inputs. The team
-identifier is **not** in that list: the normative privacy rule of §12.4 states its structural residual
-once and governs here.
+design**. Of that list only two have a retained digest form, and they are the **only** members of
+`MEASUREMENT_ONLY_DIGEST_KEYS` (§9.5): the elided `Requirements` blob digest and the elided `CMS-Signature`
+blob digest are retained seal-time measurements (§8.7), not reconstruction inputs. Raw discovery bytes,
+the certificate chain and the human-readable signing identity are retained **neither as bytes nor in any
+digest form**. The team identifier is **not** in that list: the normative privacy rule of §12.4 states its
+structural residual once and governs here.
 
 ### 12.6 Scope of this privacy guarantee, and the historical residual (`MB-13`)
 
@@ -1013,7 +1080,7 @@ by `V-11`, which counts its rows.
 | Code | One semantic condition | Evaluated at | Reachable because | Resulting branch |
 |---|---|---|---|---|
 | `AUTHORITY_ECHO_MISMATCH` | an echoed authority value in `S3` differs from the verifier-derived value of §7.2 | `N1`, `N5` | a producer echo may disagree | fail closed |
-| `AUTHORITY_CONSUMPTION_NOT_RECORDED` | `S10`/`S11` do not record the design record's `decision_record_id`, its resolved digest, or the one-shot consumption record | `N1` pre-check, `N6c` | a recording step may be omitted | fail closed on the record; B1 unaffected |
+| `AUTHORITY_CONSUMPTION_NOT_RECORDED` | `S10`/`S11` do not record the design record's `decision_record_id`, its resolved blob digest, or this generation's own provenance acknowledgement of its `N1` authority derivation | `N1` pre-check, `N6c` | a recording step may be omitted | fail closed on the record; B1 unaffected |
 | `GENERATION_IDENTITY_COLLISION` | the verifier-derived generation identity is reused by a committed generation | `N2` | an identity may be reused | fail closed |
 | `RENDER_INPUT_NOT_FROZEN` | the render input is not the frozen `S1` | `N2`, `N4a`, `N5` | discovery may be re-run | fail closed |
 | `OUTPUT_ROOT_AMBIGUOUS` | the effective write root has no unique recorded source, or disagrees with `S3` | `N2` | two sources may disagree | fail closed |
@@ -1035,7 +1102,7 @@ by `V-11`, which counts its rows.
 | `REPRODUCIBILITY_PROOF_VACUOUS` | an effective-field perturbation did not diverge, or a non-effective one did | `N6b` | a vacuous proof is constructible | fail closed |
 | `RESULT_MANIFEST_NOT_FINAL` | `S10` was not created last among result artifacts, or includes itself or `S13`'s commit SHA | `N6c` | a misordered or malformed manifest is constructible | fail closed |
 | `EVIDENCE_PACKAGE_NOT_ADDITIVE` | `S13` modifies, deletes, renames or type-changes a path of `S7` or `S9` | `N7` | a non-additive diff is constructible | fail closed |
-| `EVIDENCE_NOT_RETAINED` | a cited digest resolves to no retained home of §9.5 | `N7` | a scratch-only home is constructible | fail closed |
+| `EVIDENCE_NOT_RETAINED` | a value recorded in this generation's own artifacts is assigned to no retention mode of §9.5; or is assigned to `RETAINED_OBJECT` and resolves to no retained home under arm (a), (b) or (c) of §9.4; or is claimed in `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` outside the closed set `MEASUREMENT_ONLY_DIGEST_KEYS`, or without its `P12` elision binding, or while a retained pre-image exists | `N7` | a scratch-only home, a missing required digest, and a foreign or mislabelled digest are each constructible, and each satisfies neither mode | fail closed |
 | `EVIDENCE_REFERENCE_UNRESOLVED` | a declared reference resolves to no arm of §9.4 | `N7` | a dangling reference is constructible | fail closed |
 | `RAW_DISCOVERY_RETAINED` | raw-discovery bytes, a raw-discovery digest or fingerprint, or a personal field appears in a tracked artifact of this generation, including the tracked ledger | `N1`–`N7` | a capture tool may emit one | fail closed |
 | `GENERATION_B_TIER1_GATE_UNMET` | a §14.2 prerequisite does not exist or does not verify | `N8` | the capabilities are absent at this base (`MEASURED`) | Generation B blocked |
@@ -1119,7 +1186,7 @@ generator does not.
 | 13 | Result finalization order and manifest record (`P16`, `P17`) | create result artifacts out of order; omit the design-record consumption record | `RESULT_MANIFEST_NOT_FINAL`; `AUTHORITY_CONSUMPTION_NOT_RECORDED` | NO |
 | 14 | Anchor byte equality, immutability and digest recording (`P18a`, `P18b`, `P18c`) | compare every anchored path against `git cat-file -p S7:<path>`; omit one digest from `S11` | agreement, else `FROZEN_EVIDENCE_MUTATED_BY_BUILD` / `PREBUILD_ANCHOR_NOT_FROZEN`; omission ⇒ `ANCHOR_DIGEST_NOT_RECORDED` | NO |
 | 15 | Reference resolution including commit-object identities (`P19`) | fixture package with one reference of each of the four classes, one dangling reference, and one untagged reference | each tagged class resolves; dangling or untagged ⇒ `EVIDENCE_REFERENCE_UNRESOLVED` | PARTIAL — git mechanics exist, the arm-(c) and arm-(d) resolvers do not |
-| 16 | Package retention and additivity (`P20`, `P21`) | per-hop diffs `S7`..`S9`, `S9`..`S13`, `S7`..`S13`; §9.5 resolution over the staged package | empty diffs, else `EVIDENCE_PACKAGE_NOT_ADDITIVE`; every digest resolves, else `EVIDENCE_NOT_RETAINED` | PARTIAL — git mechanics exist, no generator |
+| 16 | Package retention and additivity (`P20`, `P21`) | per-hop diffs `S7`..`S9`, `S9`..`S13`, `S7`..`S13`; §9.5 mode assignment over the staged package: assign every value recorded in `S8`/`S9`/`S11`/`S12`/`S10`, resolve mode A under arm (a)/(b)/(c), otherwise verify mode B's three conditions (closed membership in `MEASUREMENT_ONLY_DIGEST_KEYS`, `P12` elision binding, proven-absent pre-image) | empty diffs, else `EVIDENCE_PACKAGE_NOT_ADDITIVE`; **every value outside `MEASUREMENT_ONLY_DIGEST_KEYS` resolves as a retained object** (retained-object resolution) and **exactly the two enumerated elided-member digests resolve as retained measurement records** (retained measurement-record resolution), the two resolution kinds reported separately, else `EVIDENCE_NOT_RETAINED` | PARTIAL — git mechanics exist, no generator |
 | 17 | Envelope-reference acceptance (`P24`) | `S3`'s `execution_mode` and `target_safety_validation_ref` present and accepted by the governing envelope checks | acceptance, else `ENVELOPE_REFERENCE_NOT_ACCEPTED` | NO |
 | 18 | Raw-discovery prohibition over tracked artifacts (`P25`) | scan every tracked artifact of a fixture generation, including the run ledger, for raw-discovery bytes, digests, fingerprints and personal fields | zero occurrences, else `RAW_DISCOVERY_RETAINED` | NO (`grep` finds no implementation) |
 | 19 | Tier-1 gate conjunction over every prerequisite row above (`P22`) | evaluate the conjunction of rows 1–18 of this table; then re-evaluate that conjunction after the result artifacts are created and before `N7` | every prerequisite row exists and verifies, else `GENERATION_B_TIER1_GATE_UNMET` | NO (the capabilities are absent at this base, `MEASURED`) |
