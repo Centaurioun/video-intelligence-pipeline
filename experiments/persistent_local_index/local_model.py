@@ -42,6 +42,25 @@ class LocalModelHandle:
     spec: LocalModelSpec
     identity: tuple[str, str, str]
 
+    # Compatibility-facing identity fields.  Keeping these as properties means
+    # callers can use the small ``load_local_model`` contract without losing
+    # the richer immutable ``LocalModelSpec`` used by ``open_local_model``.
+    @property
+    def model_root(self) -> Path:
+        return self.spec.model_root
+
+    @property
+    def frozen_revision(self) -> str:
+        return self.spec.frozen_revision
+
+    @property
+    def weights_sha256(self) -> str:
+        return self.spec.weights_sha256
+
+    @property
+    def processor_digest(self) -> str:
+        return self.spec.processor_digest
+
 
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -140,6 +159,125 @@ def open_local_model(
     return LocalModelHandle(runtime=runtime, spec=spec, identity=after)
 
 
+def _mps_available() -> bool:
+    """Return MPS availability without making runtime loading mandatory."""
+    try:
+        import torch  # type: ignore[import-not-found]
+    except ImportError:
+        return False
+    return bool(torch.backends.mps.is_available())
+
+
+def _load_runtime(
+    model_root: Path,
+    *,
+    device: str,
+    local_files_only: bool,
+    revision: str,
+) -> Any:
+    """Runtime seam; the production runtime is intentionally not bundled here."""
+    raise RuntimeError("LOCAL_MODEL_RUNTIME_UNAVAILABLE")
+
+
+def _validate_compat_identity(
+    model_root: Path,
+    *,
+    expected_weights_sha256: str,
+    expected_revision: str,
+) -> tuple[str, str, str]:
+    """Validate the RED-test compatibility API, including non-hex fixture revisions."""
+    root = Path(model_root)
+    if not root.is_absolute():
+        raise ValueError("MODEL_ROOT_MUST_BE_ABSOLUTE")
+    if root != root.resolve(strict=False):
+        raise ValueError("MODEL_ROOT_MUST_BE_CANONICAL")
+    if not root.is_dir():
+        raise ValueError("MODEL_ROOT_NOT_FOUND")
+    _validate_hex(expected_weights_sha256, "WEIGHTS_DIGEST")
+    if not isinstance(expected_revision, str) or not expected_revision:
+        raise ValueError("MODEL_REVISION_REQUIRED")
+    weights = root / "model.safetensors"
+    if not weights.is_file():
+        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
+    observed_weights = _sha256(weights)
+    if observed_weights != expected_weights_sha256:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    # Keep the exact processor error for this public compatibility seam.
+    observed_processor = digest_processor_assets(root)
+    observed_revision = _revision_on_disk(root)
+    if observed_revision is None:
+        raise ValueError("MODEL_REVISION_NOT_FOUND")
+    if observed_revision != expected_revision:
+        raise ValueError("MODEL_REVISION_MISMATCH")
+    return observed_weights, observed_processor, observed_revision
+
+
+def load_local_model(
+    model_root: Path,
+    *,
+    expected_weights_sha256: str,
+    expected_revision: str,
+    device: str = "cpu",
+    offline: bool = True,
+) -> LocalModelHandle:
+    """Load a frozen local bundle through an injectable, offline-only runtime seam.
+
+    All byte/processor/revision checks and device availability checks happen
+    before ``_load_runtime``.  Requested MPS is never silently changed to CPU.
+    """
+    if offline is not True:
+        raise ValueError("OFFLINE_REQUIRED")
+    if device not in _SUPPORTED_DEVICES:
+        raise ValueError(f"UNSUPPORTED_DEVICE:{device!r}")
+    if device == "mps" and not _mps_available():
+        raise RuntimeError("MPS_REQUESTED_BUT_UNAVAILABLE")
+    identity = _validate_compat_identity(
+        model_root,
+        expected_weights_sha256=expected_weights_sha256,
+        expected_revision=expected_revision,
+    )
+    spec = LocalModelSpec(
+        model_root=Path(model_root).resolve(),
+        weights_sha256=identity[0],
+        processor_digest=identity[1],
+        frozen_revision=identity[2],
+        device=device,
+        offline_only=True,
+    )
+    runtime = _load_runtime(
+        spec.model_root,
+        device=device,
+        local_files_only=True,
+        revision=expected_revision,
+    )
+    try:
+        after = _validate_compat_identity(
+            spec.model_root,
+            expected_weights_sha256=spec.weights_sha256,
+            expected_revision=spec.frozen_revision,
+        )
+    except (OSError, ValueError) as exc:
+        raise ValueError("MODEL_REVALIDATION_FAILED") from exc
+    if after != identity:
+        raise ValueError("MODEL_REVALIDATION_FAILED")
+    return LocalModelHandle(runtime=runtime, spec=spec, identity=after)
+
+
+def revalidate_local_model(handle: LocalModelHandle) -> LocalModelHandle:
+    """Recheck a previously opened compatibility handle and return it."""
+    try:
+        observed = _validate_compat_identity(
+            handle.spec.model_root,
+            expected_weights_sha256=handle.spec.weights_sha256,
+            expected_revision=handle.spec.frozen_revision,
+        )
+    except (OSError, ValueError) as exc:
+        raise ValueError("MODEL_REVALIDATION_FAILED") from exc
+    if observed != handle.identity:
+        raise ValueError("MODEL_REVALIDATION_FAILED")
+    return handle
+
+
 # Short aliases make the boundary convenient without hiding the explicit checks.
 validate_model = validate_local_model
 open_model = open_local_model
@@ -149,6 +287,8 @@ __all__ = [
     "LocalModelSpec",
     "open_local_model",
     "open_model",
+    "load_local_model",
+    "revalidate_local_model",
     "validate_local_model",
     "validate_model",
 ]
