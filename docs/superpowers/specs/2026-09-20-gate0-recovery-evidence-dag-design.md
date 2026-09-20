@@ -1,25 +1,25 @@
-# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 6**
+# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 7**
 
-**Run:** `run-20260920-gate0-recovery-evidence-dag-spec-revision6`
+**Run:** `run-20260920-gate0-recovery-evidence-dag-spec-revision7`
 **Author:** Gate-0 coordinator (DeepSeek Harness, `deepseek-flash` / reasoning `high`), sole canonical
 integrator.
-**Revision identity:** **REVISION 6** — the spec-representation remediation of revision 5.
-**Immediate predecessor:** **revision 5**, whose frozen subject commit was
-`4addd9c26fa98a7fbb544a44d541967c084a3b42` and whose frozen spec blob was
-`c35416c9d6b67418a18cfd504d3307f998dabd74`. Revision 5's recorded disposition was
+**Revision identity:** **REVISION 7** — the single-blocker spec remediation of revision 6.
+**Immediate predecessor:** **revision 6**, whose frozen subject commit was
+`70ed8b67437a562d4fbe57193b1e3929822c6db6` and whose frozen spec blob was
+`93f334a07625a6ef74082c7c14b2ea156d36e969`. Revision 6's recorded disposition was
 `GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_NOT_CERTIFIED`, and its named durable historical source is its
 certification closeout,
-`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision5/certification-closeout.md`.
-Revisions 1–4, their frozen blobs, their dispositions and their certification records are **not** restated
+`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision6/certification-closeout.md`.
+Revisions 1–5, their frozen blobs, their dispositions and their certification records are **not** restated
 here: they are preserved in Git history and in the run evidence of their own turns (§1.1).
-**Spec-writing base SHA:** revision 6 was written against base
-`c25be902fbe5e541b90b56636679bc429693c03f`, the controller-branch commit named at this turn's start. A
-revision-5 or earlier measurement is **not** silently attributed to this base.
-**Revision-6 self-identity is deliberately absent from this file.** This document carries **no** commit
+**Spec-writing base SHA:** revision 7 was written against base
+`a7cbe6abda0e7d2960fe9c3d93bd6f7703e44734`, the controller-branch commit named at this turn's start. A
+revision-6 or earlier measurement is **not** silently attributed to this base.
+**Revision-7 self-identity is deliberately absent from this file.** This document carries **no** commit
 SHA, tree SHA, blob id or digest of its own revision: those identities do not exist until the freeze, and
-their one lawful home is the revision-6 run ledger
-(`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision6/ledger.md`) together with the
-revision-6 certification closeout. An artifact cannot carry the identity of the commit that contains it.
+their one lawful home is the revision-7 run ledger
+(`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/ledger.md`) together with the
+revision-7 certification closeout. An artifact cannot carry the identity of the commit that contains it.
 **Canonical `main`:** `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` — unmodified, verified at both boundaries.
 **Architecture authority:** `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`.
 **Design authority:** `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`
@@ -51,19 +51,19 @@ read from repository bytes or the preserved local Stage-B fixture, read-only.
 This section contains **only** what is needed to interpret the **current** normative artifact. It is
 deliberately small. It is **not** a change log, and it is **not** an exhaustive defect/change table.
 
-**A. Current revision.** **REVISION 6.**
+**A. Current revision.** **REVISION 7.**
 
-**B. Immediate predecessor.** **Revision 5** — frozen subject commit
-`4addd9c26fa98a7fbb544a44d541967c084a3b42`, frozen spec blob
-`c35416c9d6b67418a18cfd504d3307f998dabd74`. Revisions 1–4 are earlier predecessors and are **not**
+**B. Immediate predecessor.** **Revision 6** — frozen subject commit
+`70ed8b67437a562d4fbe57193b1e3929822c6db6`, frozen spec blob
+`93f334a07625a6ef74082c7c14b2ea156d36e969`. Revisions 1–5 are earlier predecessors and are **not**
 restated here.
 
-**C. Predecessor disposition.** Revision 5 was **not certified**; its recorded disposition is
-`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_NOT_CERTIFIED`. The named durable historical source for revision 5
+**C. Predecessor disposition.** Revision 6 was **not certified**; its recorded disposition is
+`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_NOT_CERTIFIED`. The named durable historical source for revision 6
 is its certification closeout,
-`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision5/certification-closeout.md`, with
-that turn's run ledger under the same directory. Revision 6 changes the **representation** of derived
-history; it does not reinterpret, supersede or launder revision 5's verdict.
+`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision6/certification-closeout.md`, with
+that turn's run ledger under the same directory. Revision 7 does not reinterpret, supersede or launder
+revision 6's verdict.
 
 **D. History policy — normative.** **THE CURRENT SPECIFICATION SHALL NOT CONTAIN A MANUALLY MAINTAINED
 EXHAUSTIVE CHANGED-SECTION LIST.** Exact change history — which files and sections changed in which
@@ -245,14 +245,6 @@ table, and — as a general rule for every derived fact in this document — a v
 a normative table must not be restated in prose unless a named mechanical check re-derives it from that
 table.** If a later revision adds or removes a row, the table changes and the echo is corrected by
 re-derivation — never the reverse. The stable table identities are defined in §17.
-
-**Authority citation form.** Where a derived fact's authority is a table, that authority is cited by the
-table's **stable identity** (`TABLE-NODES`…`TABLE-VERIFICATION-CHECKS`, §17), and that identity **is**
-authority. An inline **section number** written beside a stable identity — and the `Section (navigational)`
-column of §17's directory — is **navigational prose only**: it is not itself authority, it may drift as the
-document is reorganised, and no closure duty attaches to it. Where a row's authority is a set declared in
-prose rather than a table, that row names the section declaring the set and is counted as citing a
-prose-set authority (§3.2, §4.3).
 
 | Quantity | Declared echo | Authority for the echo | Checked by |
 |---|---|---|---|
@@ -1307,7 +1299,7 @@ must land **before** any Generation-B freeze.
 
 ### 14.3 Measured statement of today's gap
 
-`MEASURED` at the **revision-3 spec-writing base** `d6a3b10…`, re-verified unchanged at the **revision-4 spec-writing base** `7a1f75d9…`, and re-verified again, read-only, at this revision's **spec-writing base** `c25be902fbe5e541b90b56636679bc429693c03f`: the v3 certification walk is a hard stub
+`MEASURED` at the **revision-3 spec-writing base** `d6a3b10…`, re-verified unchanged at the **revision-4 spec-writing base** `7a1f75d9…`, and re-verified again, read-only, at this revision's **spec-writing base** `a7cbe6abda0e7d2960fe9c3d93bd6f7703e44734`: the v3 certification walk is a hard stub
 (`scripts/verify-stage-b-sandbox.py:453` returns `V3_CERTIFICATION_WALK_NOT_YET_WIRED`); the verifier CLI
 has no app/bundle/digest argument (its `add_argument` surface is `receipt`, `--repeat-receipt`,
 `--allow-real`, `--os-evidence-capture`, `--target-safety-artifact`, `--now`, `--certification-surface`);
@@ -1318,7 +1310,7 @@ the controller requires a caller-supplied bundle path (`scripts/stage-b-signed-c
 exists (the validator's C07 check takes a caller-supplied inventory and defaults to
 `NOT_OBSERVED`/`SIGNED_BUNDLE_NOT_PRESENT`); and the bundle's resource files are not sealed by the
 signature (`CodeResources` has empty `files`/`files2`). **There is no admissible verifier-derived `C07`
-precedent in the repository.** The design-ruling authority path of §7.2 **did not exist** at the **revision-3** spec-writing base `d6a3b10…`; it **does exist** at the **revision-4** spec-writing base `7a1f75d9…`, having been introduced by revision 3's turn, and it **exists unchanged at this revision's spec-writing base** `c25be902…` (`scripts/` and `docs/gates/gate0/rulings/` are byte-identical across the two bases); its blob is recorded in this run's ledger and its introducing commit is recorded forward only in this run's closeout, matching the convention revision 3 set.
+precedent in the repository.** The design-ruling authority path of §7.2 **did not exist** at the **revision-3** spec-writing base `d6a3b10…`; it **does exist** at the **revision-4** spec-writing base `7a1f75d9…`, having been introduced by revision 3's turn, and it **exists unchanged at this revision's spec-writing base** `a7cbe6ab…` (`scripts/` and `docs/gates/gate0/rulings/` are byte-identical across the two bases); its blob is recorded in this run's ledger and its introducing commit is recorded forward only in this run's closeout, matching the convention revision 3 set.
 
 ### 14.4 Target safety — the orphan code removed and deferred
 
@@ -1461,9 +1453,10 @@ tables are precisely the closure surface that the `P-MB` and `MB` groups require
 
 **Table directory — the authority for §3.3's load-bearing-table echo.** Each row names one stable table
 identity. `V-15` counts the rows of this directory and compares the result with §3.3's declared echo; the
-row counts of the individual tables are **not** restated here. The `Section (navigational)` column is
-navigational prose only, in the sense §3.3 states: it is **not** authority and no closure duty attaches to
-it.
+row counts of the individual tables are **not** restated here. **Section numbers are navigational prose,
+not authority.** The `Section (navigational)` column of this directory, and an inline section number
+written beside a table identity elsewhere in this document, are navigational aids only: they are **not**
+themselves authority, they may drift as the document is reorganised, and no closure duty attaches to them.
 
 | Stable table id | Table | Section (navigational) |
 |---|---|---|
@@ -1487,7 +1480,7 @@ and closure-domain text that `MB-1`…`MB-13` require is present. The predicate 
 **not** restated here: they are derived from `TABLE-PREDICATES` and `TABLE-CODES`, and the revision-2
 comparison is recorded in §13.1 and in the run ledger. The net line delta against revision 2 is likewise
 recorded in the run ledger, not asserted here. **Nothing in this paragraph is a changed-section list**; it
-names no revision-6 edit, and §1.1's history policy governs.
+names no revision-7 edit, and §1.1's history policy governs.
 
 A future revision **must not add a node, a stage, a rank, a predicate, a code, a check or a gate row
 without naming what it replaces, or why the addition is necessary.**
