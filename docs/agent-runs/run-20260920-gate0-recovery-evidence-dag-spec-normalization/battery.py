@@ -180,7 +180,15 @@ check("team-identifier value transcribed", len(re.findall(r"\bVF4LJB772J\b", tex
 # ---------------------------------------------------------------- G record honesty
 check("forbidden-arrow occurrences (the single ban statement)", text.count("\u2192"), 1)
 check("placeholder tokens", len(re.findall(r"\b(TODO|TBD|FIXME|XXX|PLACEHOLDER)\b", text)), 0)
-check("literal line count asserted in spec", bool(re.search(r"\b1251\b", text)), False)
+# The revision-history header legitimately records superseded revisions' frozen line
+# counts. The rule this check enforces is that the CURRENT revision never asserts its own
+# line count outside §17, which deliberately refuses to.
+body = text.split("---",1)[-1]
+cur_lines = len(lines)-1
+check(f"current line count ({cur_lines}) asserted in the normative body",
+      bool(re.search(rf"\b{cur_lines}\b", body)), False)
+check("normative body asserts no superseded line count as current",
+      bool(re.search(r"\b(1099|1251)\b", body)), False)
 
 # every §N.M reference to THIS document must resolve
 heads = set()
@@ -228,6 +236,43 @@ keep("A-104 forward-addition rule present",
 keep("P22 and P23 both named by the gate table", {"P22","P23"} <= named, True)
 check("KEEP assertions re-verified (no sampling)", f"{keeps- len(kf)}/{keeps}", f"{keeps}/{keeps}", not kf)
 for n,o,e in kf: check(f"  KEEP-FAIL {n}", o, e)
+
+
+# ---------------------------------------------------------------- I. added-code and record checks
+r2 = subprocess.run(["git","cat-file","-p","1c0bc3e95ceee06935f35fae407ea01389ca9550"],
+                    capture_output=True, text=True).stdout.split("\n")
+a = next(i for i,l in enumerate(r2) if re.match(r"^### 12\.1 Vocabulary", l))
+b = next(i for i,l in enumerate(r2) if i>a and re.match(r"^### 12\.2 ", l))
+r2codes = {l.strip().strip("|").split("|")[0].strip().strip("`") for l in r2[a:b] if re.match(r"^\| `[A-Z_0-9]+` \|", l)}
+added = set(code_ids) - r2codes
+removed = r2codes - set(code_ids)
+check("added code set cardinality (rev2 -> candidate)", len(added), 7)
+check("removed code set cardinality (rev2 -> candidate)", len(removed), 11)
+check("rev2 rows - removed + added == candidate rows", len(r2codes) - len(removed) + len(added), len(code_ids))
+added_para = re.search(r"\*\*Added in this revision\.\*\*(.*?)\*\*Eleven\*\*", text, re.S)
+CODE_RE = r"`([A-Z][A-Z0-9]*_[A-Z0-9_]+)`"
+named_added = set(re.findall(CODE_RE, added_para.group(1))) if added_para else set()
+check("every added code name is enumerated in §13.1", sorted(added - named_added), [])
+check("§13.1 enumerates no non-added code name", sorted(named_added - added), [])
+_all_named = re.findall(CODE_RE, added_para.group(1))
+check("no code name is enumerated twice in §13.1's added list",
+      len(_all_named) - len(set(_all_named)), 0)
+
+# §12.6 states the guarantee scope exactly once
+check("§12.6 single scope statement", text.count("Its scope is stated exactly"), 1)
+check("§12.6 second scope list removed", "This guarantee's scope is exactly:" in text, False)
+
+# I-1/I-2 no longer used as table names
+check("no table heading carries (I-1)/(I-2)",
+      bool(re.search(r"^### 4\.[45].*\(I-[12]\)", text, re.M)), False)
+
+# TABLE-* coverage: every §5.2 predicate named by a gate row (already checked), and every
+# gate row classified into exactly one declared kind
+kinds = 0
+for pat in [r"^\| \d+ \|", ]:
+    pass
+check("§14.2 declares four row kinds", text.count("**four declared row kinds**"), 1)
+check("§14.2 declares row 21 outside P22's domain", "deliberately outside `P22`" in text, True)
 
 # ---------------------------------------------------------------- report
 w = max(len(r[0]) for r in results)

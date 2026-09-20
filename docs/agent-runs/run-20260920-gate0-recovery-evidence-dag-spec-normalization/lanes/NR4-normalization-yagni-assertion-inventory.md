@@ -1,5 +1,10 @@
 # NR4 — Normalization / YAGNI Assertion Inventory
 
+> **PRIVACY REDACTION (parent, post-lane).** One concrete local-user-path value in the effective-model
+> provenance line below was replaced with the `<user-home>` placeholder after this memo was committed, to
+> comply with the frozen candidate spec's §12.6 forward rule. Nothing else was changed; the memo's findings,
+> verdicts, tallies and evidence are untouched. Recorded in the run ledger.
+
 **Lane:** NR4 (document-normalization + YAGNI deletion judgement)
 **Frozen base SHA:** `7a1f75d92df8e460745134fb5a178f6f07452078`
 **Branch:** `agent/run-20260920-gate0-recovery-evidence-dag-spec-normalization/NR4`
@@ -8,7 +13,7 @@ blob `7778b5cf57653e9eee1ec102031096c5d9446400`, 1251 lines — read in full.
 **Effective model / reasoning (observed, not asserted):** `deepseek-official` / `deepseek-flash` /
 `agentReasoningEffort: "high"`, read from the session descriptor record
 (`{"type":"subagent/descriptor", ... "agentProvider":"deepseek-official","agentModel":"deepseek-flash","agentReasoningEffort":"high"}`)
-in `/Users/yusuf/.dsh/sessions/--Users-yusuf-Repos-video-intelligence-pipeline-gate0--/14b97ef4-7537-4de3-a33b-481586e79a50/session.v3.jsonl.zstd`.
+in the DSH session store path for that session id (`<user-home>/.dsh/sessions/<session-dir>/14b97ef4-7537-4de3-a33b-481586e79a50/session.v3.jsonl.zstd`).
 Matches the assigned `deepseek-flash` / reasoning `high`.
 **MODE:** `REVIEW_ONLY`. **I edited no file other than this memo.** One `git add` + one `git commit` of
 this one path on this branch; nothing pushed; no children spawned.

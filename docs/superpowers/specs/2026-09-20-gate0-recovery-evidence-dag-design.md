@@ -1,13 +1,21 @@
-# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 3**
+# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 4**
 
-**Run:** `run-20260920-gate0-recovery-evidence-dag-spec-remediation`
-**Author:** Gate-0 coordinator (DeepSeek Harness, `deepseek-flash` / reasoning `high`), sole canonical integrator.
-**Revision identity:** **REVISION 3.** Supersedes revision 2, whose frozen 1099-line identity was
-blob `1c0bc3e95ceee06935f35fae407ea01389ca9550`, sha256
-`37ad082bd3eeca08803e0d726db87264151a3dfc6063daa64d363cf5ac0aef43`, and which failed independent
-certification (`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REVISION_NOT_READY`, thirteen material blockers
-`MB-1`…`MB-13`). This is a coherent rewrite, not a patch set appended to the old text.
-**Spec-writing base SHA:** `d6a3b10852dfcaf0ac9cfe6a460152fe809b1cf1`.
+**Run:** `run-20260920-gate0-recovery-evidence-dag-spec-normalization`
+**Author:** Gate-0 coordinator (DeepSeek Harness, `deepseek-flash` / reasoning `high`), sole canonical
+integrator.
+**Revision identity:** **REVISION 4** — the spec-representation normalization of revision 3. Supersedes
+revision 3, whose frozen 1251-line identity was blob
+`7778b5cf57653e9eee1ec102031096c5d9446400`, sha256
+`763931056aea14d35a6106e6f29155f42bbab0b40e9c0a54471c776372875179`, and which failed independent
+certification (`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REMEDIATION_NOT_READY`, canonical residuals
+`MB-A`…`MB-H`). Revision 3 in turn superseded revision 2, whose frozen 1099-line identity was blob
+`1c0bc3e95ceee06935f35fae407ea01389ca9550`, sha256
+`37ad082bd3eeca08803e0d726db87264151a3dfc6063daa64d363cf5ac0aef43`
+(`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REVISION_NOT_READY`, thirteen material blockers `MB-1`…`MB-13`).
+**Spec-writing base SHA:** revision 4 was written against base
+`7a1f75d92df8e460745134fb5a178f6f07452078`; revision 3 was written against
+`d6a3b10852dfcaf0ac9cfe6a460152fe809b1cf1`. The two bases are distinct, and a revision-3 measurement is
+**not** silently attributed to the revision-4 base.
 **Canonical `main`:** `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` — unmodified, verified at both boundaries.
 **Architecture authority:** `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`.
 **Design authority:** `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`
@@ -34,7 +42,7 @@ read from repository bytes or the preserved local Stage-B fixture, read-only.
 | **Durable design authority (normative for this revision)** | `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` | introduced by this revision's turn; blob and introducing commit recorded forward only by that turn's run ledger and closeout |
 | Architecture authority; revision-1 failure record; revision-2 blocker register; local-defect interaction matrix; 227-row prior-findings matrix; formal state surface | `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-final-review-closeout.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-revision-closeout.md`; `docs/agent-runs/run-20260920-gate0-build-output-identity-architecture-review/lanes/LANE-F-local-defect-interaction.md`; `docs/agent-runs/run-20260920-gate0-recovery-evidence-architecture-reset/lanes/LANE-F-findings-matrix.md`; `docs/gates/gate0/COORDINATOR_STATE.md` | byte-unchanged |
 
-### 1.1 What revision 3 changes
+### 1.1 What revisions 3 and 4 change
 
 | # | Revision-2 defect (section numbers are **revision-2** self-references and are not revision-3 numbers) | Revision-3 disposition (section numbers are **revision-3**) |
 |---|---|---|
@@ -50,9 +58,10 @@ read from repository bytes or the preserved local Stage-B fixture, read-only.
 | 10 | "the superblob ends exactly at EOF" was false | **`MB-8` closed.** The measurement is stated as what it is: the `LC_CODE_SIGNATURE` region ends at EOF; zero padding follows the superblob. The non-load-bearing padding trivia is deleted rather than preserved (§8.2) |
 | 11 | The retained superblob index was said to carry each blob's length | **`MB-9` closed.** The index carries `(type, offset)` pairs; lengths are derived from offsets, the following offset, or the superblob bounds (§8.2) |
 | 12 | Mutable repository-wide file/byte counts were presented in normative text as current | **`MB-10` closed by deletion.** Repository-wide statistics are removed from the normative specification; they belong to the run ledger/audit (§8.2, §8.5) |
-| 13 | `V-24`'s completeness domain was doubly and incompatibly defined, so the instrument was not deterministically runnable | **`MB-11` closed.** The instrument is replaced by two explicitly enumerated, deterministic closure domains with a declared normalization key (§15) |
+| 13 | `V-24`'s completeness domain was doubly and incompatibly defined, so the instrument was not deterministically runnable | **`MB-11` closed.** The instrument is replaced by two explicitly enumerated, deterministic closure domains with a declared normalization key (§16.2) |
 | 14 | Local-user-path values recurred in this line's own tracked artifacts while disclosure named only historical occurrences | **`MB-13` closed by truthful scope.** The privacy guarantee's scope is stated exactly; historical appearances are recorded as `HISTORICAL_AUDIT_PRIVACY_RESIDUAL`; no history is rewritten; no new occurrence is admitted (§12) |
 | 15 | Second-order cleanup: `S13` had no named consumer, the historical-coverage section miscounted its own tables, and a verification row matched itself | **Closed** (`TABLE-NODES` consumer column, §10.4, `TABLE-VERIFICATION-CHECKS`, §16) |
+| **16** | **Revision 4 only.** Derived counts, cross-references and coverage claims were duplicated manually in prose, so a correction could close a table while a stale echo of it survived | **Normalization.** Every derived fact now has exactly one authoritative home; load-bearing tables carry stable semantic identifiers (`TABLE-NODES`…`TABLE-VERIFICATION-CHECKS`, §17) and normative cross-references cite the identifier rather than a mutable section number; a value derivable from a table is not restated in prose without a named re-deriving check (§3.3); the `MB-A`…`MB-H` residuals of the revision-3 certification are closed (§5.2, §8.4, §12.3, §12.4, §13.1, §14.2, §15) |
 
 ### 1.2 Scope
 
@@ -174,8 +183,7 @@ consumers are the tracked run ledger and later audits, resolved by path. Rank is
 **Digest homes are single-valued.** `S1`…`S4` are pinned by the `S7` commit; the verifier computes their
 digests at `N5` and records them in `S11`, and **that is their only digest home**. `TABLE-EDGES` carries
 no `S10 ⟸ S2`/`S3`/`S4` edge, and the `N6c` permitted-record set does not admit them, so `S10` is **not** a
-digest home for any of `S1`…`S4`. The separate `S9 ⟸ S2` `RECORDS_DIGEST` edge and `S8 ⟸ S2`
-`RECORDS_IDENTITY` edge are **sealed-payload and identity bindings**, not digest homes. `S8`, `S9` and
+digest home for any of `S1`…`S4`. The separate `S9 ⟸ S2` `RECORDS_IDENTITY` edge, the `S12 ⟸ S2` `RECORDS_DIGEST` edge and the `S8 ⟸ S2` `RECORDS_IDENTITY` edge are **sealed-payload, reproducibility and identity bindings**, not additional digest homes: none of them is a recorded digest of `S2` in its own right, and none of them has to resolve to a retained home of its own. `S8`, `S9` and
 `S11`/`S12` are recorded in `S10`.
 
 **No path inside `S7`'s tree records `S7`'s own SHA**, and no path inside `B`'s tree records `B`'s own SHA
@@ -275,7 +283,7 @@ simply removes two members from rank `0` and rank `1` and leaves the ten distinc
 intact and contiguous. `V-3` checks the declared group count against the table, and `V-4`/`V-5` check
 rank discipline per edge.
 
-### 4.4 Dependency edge table (`I-1`) — the sole graph of record
+### 4.4 Dependency edge table (`TABLE-EDGES`) — the sole graph of record
 
 No dependency may be inferred from prose: this table **is** the sole graph of record. Rows that existed
 in revision 2 only for the `OD-1(b)` branch are removed; the surviving table is the complete graph.
@@ -317,7 +325,7 @@ additional dependency edges, and they are deliberately **not** rows of this tabl
 dependencies that constrain rank. Declaring them here would double-count the graph or imply rank
 constraints that the packaging rule, not the dependency law, supplies.
 
-### 4.5 Declared non-edges at shared ranks (`I-2`)
+### 4.5 Declared non-edges at shared ranks (`TABLE-NONEDGES`)
 
 Two nodes of equal rank are **mutually independent by construction**: neither `X ⟸ Y` nor `Y ⟸ X` is
 representable. Every equal-rank pair must therefore appear here with a basis.
@@ -953,11 +961,13 @@ once and governs here.
 
 ### 12.6 Scope of this privacy guarantee, and the historical residual (`MB-13`)
 
-**The guarantee is a minimization guarantee, not a claim of byte erasure.** It binds four surfaces: the
-Generation-B evidence package and seal (`S13`, `S9`); this specification and the C² rev-6 contract it
-defers to; the design-ruling record and the formal state surface; and the operational run artifacts of the
-generation, **including the tracked run ledger**. Within those surfaces the retained projection is the
-closed set of bytes and digests required by a named predicate: no human-readable certificate common name,
+**The guarantee is a minimization guarantee, not a claim of byte erasure.** **Its scope is stated exactly
+once, in this sentence:** the Generation-B evidence package and seal (`S13`, `S9`); this specification and
+the C² rev-6 contract it defers to; the design-ruling record of §2.2 and the formal state surface; and the
+operational run artifacts authored by this turn and by later turns, **including the tracked run ledger**.
+No other sentence in this document states, narrows or widens that scope; every later scope reference points
+back to this sentence. Within those surfaces the retained projection is the closed set of bytes and digests
+required by a named predicate: no human-readable certificate common name,
 email address, personal name, or designated-requirement expression is retained in any declared, textual or
 structured field; no standalone team-identifier field is retained for convenience; and the two
 personal-data-bearing signature components — the `Requirements` blob and the `CMS-Signature` blob — are
@@ -966,8 +976,7 @@ is unavailable by design. **The guarantee does not assert the absence of the tea
 projection.** The single normative statement of that rule, and of the structural residual it discloses, is
 §12.4; it is referenced here and not restated.
 
-**This guarantee's scope is exactly:** the Generation-B evidence package; this formal specification; the
-design-ruling record of §2.2; and operational run artifacts authored by the remediation and later turns.
+**The scope of this guarantee is the single statement made above; it is not restated here.**
 **Historical review and audit documents are preserved evidence and are not silently rewritten.** Any
 personal-value or local-user-path appearance inside a historical review/audit memo is recorded as
 **`HISTORICAL_AUDIT_PRIVACY_RESIDUAL`**: disclosed, scoped out of the guarantee, and **not** repaired by
@@ -1038,16 +1047,17 @@ enumeration replaced reference-resolution). `TARGET_SAFETY_NOT_VALIDATED` — it
 but the predicate that would evaluate it is **not implementable**, so retaining the code would have made
 the gate fail closed on a capability that cannot exist (§14.4).
 
-**Added in this revision.** Relative to revision 2's `TABLE-CODES`, **seven** codes are new:
-`AUTHORITY_ECHO_MISMATCH` (the producer-echo divergence condition, the `MC-3`/`RC-C` closure),
-`AUTHORITY_CONSUMPTION_NOT_RECORDED` (the design-record consumption record), `ENVELOPE_REFERENCE_NOT_ACCEPTED`
-(envelope-reference acceptance), `GATE_COVERAGE_INCOMPLETE` (the gate-coverage closure condition),
-`RAW_DISCOVERY_RETAINED` (the previously prose-only §12.3 prohibition, now coded and predicate-backed),
-`EVIDENCE_REFERENCE_UNRESOLVED` (reference closure), `S8_NOT_RETAINED_EXACTLY` (exact `S8` retention), and
-`SEAL_IDENTITY_HOME_INCOMPLETE` (the post-seal identity home); the remaining two — `GATE_COVERAGE_INCOMPLETE`
-and `ENVELOPE_REFERENCE_NOT_ACCEPTED` — are the two named immediately above. **Eleven** codes are removed; the removed set is enumerated in the two paragraphs above and its
-cardinality is re-derived from the revision-2 and revision-3 `TABLE-CODES` sets, not asserted from prose. The declared code
-count of §3.3 is a derived echo of `TABLE-CODES`.
+**Added in this revision.** Relative to revision 2's `TABLE-CODES`, **seven** codes are new, and they are
+exactly: `AUTHORITY_ECHO_MISMATCH` (the producer-echo divergence condition, the `MC-3`/`RC-C` closure),
+`AUTHORITY_CONSUMPTION_NOT_RECORDED` (the design-record consumption record),
+`ENVELOPE_REFERENCE_NOT_ACCEPTED` (envelope-reference acceptance), `GATE_COVERAGE_INCOMPLETE` (the
+gate-coverage closure condition), `RAW_DISCOVERY_RETAINED` (the previously prose-only §12.3 prohibition,
+now coded and predicate-backed), `S8_NOT_RETAINED_EXACTLY` (exact `S8` retention), and
+`SEAL_IDENTITY_HOME_INCOMPLETE` (the post-seal identity home). **Eleven** codes are removed. Both
+cardinalities are re-derived mechanically from the revision-2 and revision-4 `TABLE-CODES` sets —
+thirty-three rows minus eleven removed plus seven added equals the twenty-nine rows of `TABLE-CODES` — and
+are asserted from prose nowhere. The declared code count of §3.3 remains a derived echo of `TABLE-CODES`,
+checked by `V-11`, which counts rows and makes no claim about this list.
 
 ### 13.2 No false single-stage invariant
 
@@ -1067,18 +1077,22 @@ generation execution, a live probe, a widening, a Gate promotion, or any runtime
 
 ### 14.2 `N8` — required Tier-1 implementation phase
 
-**`GENERATION B MUST NOT EXECUTE` until every row exists and verifies.** Each row is evaluated by a **named
-command with an expected result**; a producer-authored boolean, prose statement, or caller-supplied path
+**`GENERATION B MUST NOT EXECUTE` until every row of `TABLE-TIER1-GATE` exists and verifies.** Each row is evaluated by a **named command with an expected result**; a producer-authored boolean, prose statement, or caller-supplied path
 satisfies no row. The gate is evaluated **before entry** and re-asserted before `N7`. Its evaluator is the
 **verifier role**, and its result is recorded as `tier1_gate_state` in `S11` and as the pre-entry record in
 the tracked run ledger. Neither record carries a personal value. **This table is the authority for the
 gate's row count**; §3.3's declared value is a derived echo, re-derived from this table by `V-14` and
 deliberately not restated here. Every `MACHINE_REQUIRES_TIER1` predicate of `TABLE-PREDICATES` other than
-`P23` is named by at least one row, and the check that no predicate is unguarded is `V-10`. Every **capability** row of this table names at
-least one predicate id of `TABLE-PREDICATES`; the single **aggregate** row (row 19) names `P22` and the
-single **closure** row (row 20) names `P23`. The `Exists today` column is an **availability disclosure**,
-not a §5.1 class label: `NO` means the capability does not exist at this base, and `PARTIAL` means some git
-mechanics exist but the named resolver or generator does not.
+`P23` is named by at least one row, and the check that no predicate is unguarded is `V-10`. This table has **four declared row kinds**, and every row belongs to exactly one of them: **capability**
+rows (1–18), which each name at least one predicate id of `TABLE-PREDICATES` and together form the domain
+of `P22`; the single **aggregate** row (row 19), which names `P22`; the single **closure** row (row 20),
+which names `P23`; and the single **re-verification** row (row 21), whose requirement is `§8.7`/`I-9`
+rather than a §5.2 predicate, so it names **no** predicate id and is deliberately outside `P22`'s
+capability domain. `V-10` and `P23` measure predicate-to-row coverage, not row-to-predicate coverage, so
+row 21's existence is a requirement of §8.7 and of this table rather than of any predicate. The
+`Exists today` column is an **availability disclosure**, not a §5.1 class label: `NO` means the capability
+does not exist at this base, and `PARTIAL` means some git mechanics exist but the named resolver or
+generator does not.
 
 | # | Prerequisite | Machine check | Expected | Exists today |
 |---|---|---|---|---|
@@ -1218,7 +1232,7 @@ this specification.
 
 | Class | Representative members | Structural rule in this revision |
 |---|---|---|
-| **RC-A** — unbounded artifact-graph coupling | `MC-1`; `MB-1`, `RD-7`, `E-33`; `CY-2`…`CY-6` | `I-1` plus the explicit edge table (§4.4) and `I-2`/§4.5; the anchor set is a verifier constant (`I-3`); no separate anchor artifact (§3.2) |
+| **RC-A** — unbounded artifact-graph coupling | `MC-1`; `MB-1`, `RD-7`, `E-33`; `CY-2`…`CY-6` | `I-1` (dependency rank discipline) realised by `TABLE-EDGES`, and `I-2` (same-rank independence) realised by `TABLE-NONEDGES`; the anchor set is a verifier constant (`I-3`); no separate anchor artifact (§3.2) |
 | **RC-B** — mutation-after-freeze via hybrid artifacts | `MC-2`; `MB-4`, `RD-2` | `I-4`, `I-5`, `P18a`–`P18c`, `P21`; the additive chain `S7` ≺ `S9` ≺ `S13` (§9.6) |
 | **RC-C** — producer election of a security branch | `MC-3`; `O-14`/`O-15` write-only fields | **Structurally eliminated**: there is no branch to elect. §2.2 removes the selector machinery, `I-6` states the property, and `P1`/`P2` bind every authority value to a verifier-derived value |
 | **RC-D** — a record asserts completeness it lacks | `MC-4`, `MC-5`; `MB-1`, `MB-2`, `R1-BLOCKER-1` | The two deterministic closure domains of §16.2 with a declared normalization key — the instrument is the **membership check over two finite literal sets run against this run's ledger**, as §16.2's own text states, and it is deliberately **not** a row of `TABLE-VERIFICATION-CHECKS`; §13.2 refuses the false single-stage invariant; §15 labels every check's class and refuses results it cannot produce |
@@ -1275,8 +1289,8 @@ row counts of the individual tables are **not** restated here.
 |---|---|---|
 | `TABLE-NODES` | artifact-model node table | §3.1 |
 | `TABLE-STAGES` | the stage table and the sub-stage table | §4.1, §4.2 |
-| `TABLE-EDGES` | dependency edge table (`I-1`) — the sole graph of record | §4.4 |
-| `TABLE-NONEDGES` | declared non-edges at shared ranks (`I-2`) | §4.5 |
+| `TABLE-EDGES` | dependency edge table — the sole graph of record; realises invariant `I-1` | §4.4 |
+| `TABLE-NONEDGES` | declared non-edges at shared ranks; realises invariant `I-2` | §4.5 |
 | `TABLE-PREDICATES` | predicate table | §5.2 |
 | `TABLE-CODES` | failure vocabulary | §13.1 |
 | `TABLE-TIER1-GATE` | the `N8` required Tier-1 implementation phase | §14.2 |
