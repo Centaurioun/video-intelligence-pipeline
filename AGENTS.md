@@ -190,3 +190,11 @@
     missing paths, schema-count mismatches, placeholder text, task/test matrix
     inconsistencies, and invalid references should be checked and fixed by the
     main agent before spawning certification lanes.
+
+44. For milestone Goals, follow the bounded autonomous failure-remediation loop
+    in `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`:
+    preserve failure evidence, investigate root cause before fixes, use TDD for
+    behavior changes, keep attempts digest-bound and file-backed, and retry
+    within standing authority until a hard boundary or bounded exhaustion.
+    Three confirmed failed generations in one load-bearing area require
+    architecture reconsideration; do not guess a fourth fix.

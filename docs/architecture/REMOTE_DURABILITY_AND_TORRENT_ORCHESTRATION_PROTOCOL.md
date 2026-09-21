@@ -269,6 +269,40 @@ Return to the owner only when:
 
 Do not ask the owner to continue after routine internal tasks.
 
+## 10A. Bounded Autonomous Failure-Remediation Loop
+
+An intermediate failure inside a milestone Goal is not, by itself, a
+user-return boundary. Before any mutation, preserve the failure evidence and
+route unexpected failures through the Superpowers systematic-debugging
+workflow. Do not apply a fix before root-cause investigation. Any
+behavior-changing fix uses test-driven development with a demonstrated RED
+regression followed by focused GREEN verification.
+
+Use independent child investigation and review where useful, while keeping
+detailed reasoning, commands, evidence, and candidate decisions file-backed.
+After a fix is independently verified, rerun the milestone inside the existing
+authority; a new failure re-enters this loop. Return to the owner only at an
+existing hard boundary or when bounded evidence-driven remediation is
+exhausted.
+
+Three root-cause-confirmed failed remediation generations in the same
+load-bearing area trigger architecture reconsideration rather than a fourth
+guess. Reconsideration may continue internally only when the solution remains
+within the approved design and authority; otherwise return
+`GOAL_NEEDS_ARCHITECTURE_REVIEW`.
+
+A Goal may carry an explicit **STANDING REMEDIATION AUTHORIZATION** envelope.
+Derived attempt-specific configuration and authorization artifacts inside that
+envelope do not require repeated owner interaction, but each must be
+independently digest-bound, durable, and attributable. The standing envelope
+may never silently widen source, editorial authority, temporal authority,
+provider/network/model scope, production/export scope, destructive authority,
+or Gate promotion.
+
+Six-Cycle review is not required for every individual fix attempt. Use a
+compact Six-Cycle convergence check when repeated failures cause architecture
+reconsideration or before a terminal repeated-failure BLOCKED verdict.
+
 ---
 
 ## 11. Executor neutrality

@@ -74,6 +74,17 @@ Child prompts must be self-contained and bind exact authority/dependency SHAs. O
 
 ## 4. Durable Goal Semantics
 
+Milestone Goals use the bounded autonomous failure-remediation loop defined in
+the repository-wide remote-durability protocol. Intermediate failures remain
+internal scheduler events: preserve evidence, perform systematic root-cause
+investigation, add RED coverage before behavior changes, review and verify the
+smallest fix, then retry under a fresh digest-bound attempt authorization.
+Standing remediation authority cannot widen source, timing, provider/model,
+production/export, destructive, or Gate-promotion scope. Three confirmed
+failed generations in one load-bearing area trigger architecture
+reconsideration; otherwise the controller continues to the existing hard
+boundary or terminal milestone state.
+
 Each Gate root Harness session uses at most one active durable Goal.
 
 The Goal is NOT “finish the Gate at any cost.” It means:
