@@ -70,7 +70,7 @@ def _authority_from_plan(plan_artifacts: Any, authorization: Any) -> tuple[Mappi
                         "authorization_digest": getattr(authorization, "record_digest", None)}
 
 
-def _evidence_facts(path: Path, expected_digest: str) -> tuple[Mapping[str, Any], tuple[int, ...]]:
+def _evidence_facts(path: Path, expected_digest: str, selected_stream: int | None = None) -> tuple[Mapping[str, Any], tuple[int, ...]]:
     try:
         raw = path.read_bytes()
         payload = json.loads(raw.decode("utf-8"))
@@ -88,6 +88,8 @@ def _evidence_facts(path: Path, expected_digest: str) -> tuple[Mapping[str, Any]
         if isinstance(rows, list):
             for item in rows:
                 if not isinstance(item, Mapping):
+                    continue
+                if selected_stream is not None and item.get("stream_index") is not None and item.get("stream_index") != selected_stream:
                     continue
                 for field in fields:
                     value = item.get(field)
@@ -196,7 +198,7 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
             source_evidence_path = refinement.get("evidence_artifact_ref")
         if not source_evidence_path:
             raise ValueError("SOURCE_PTS_EVIDENCE_REQUIRED")
-        evidence, independent_pts = _evidence_facts(Path(source_evidence_path), refinement.get("evidence_digest", ""))
+        evidence, independent_pts = _evidence_facts(Path(source_evidence_path), refinement.get("evidence_digest", ""), stream)
         if evidence.get("source_bytes_sha256") and evidence.get("source_bytes_sha256") != auth_values["source_sha256"]:
             raise ValueError("SOURCE_DIGEST_MISMATCH")
         if evidence.get("stream_index") is not None and evidence.get("stream_index") != stream:
@@ -215,7 +217,10 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         if start not in independent_pts or not any(value > start for value in independent_pts):
             raise ValueError("PTS_NOT_MEASURED")
         following = [value for value in independent_pts if value > start]
-        if end != following[0] and end != independent_pts[-1]:
+        if following:
+            if end != following[0]:
+                raise ValueError("PTS_NOT_MEASURED")
+        elif end <= start:
             raise ValueError("PTS_NOT_MEASURED")
         if artifact.measured_source_pts and tuple(sorted(set(artifact.measured_source_pts))) != independent_pts:
             raise ValueError("PTS_NOT_MEASURED")
