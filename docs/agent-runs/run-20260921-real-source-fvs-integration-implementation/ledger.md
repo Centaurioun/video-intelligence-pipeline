@@ -48,3 +48,11 @@
 - Task 4 hardening integrated as `e12b956`; focused decision/resume/authority suite `42 passed`. Same-lineage supersession resolution and exclusive hard-link publication now prevent arbitrary supersession and concurrent clobber.
 - Task 3 PTS fix integrated as `6b77712`; focused probe/service/prepare suite `24 passed`. Production ffprobe argv now requests frame/packet PTS and filters selected-stream evidence; missing/malformed observations remain fail-closed.
 - Task 5 review lane `review-task5` is active against `355a6a8`; Task 6/7 implementation lanes are active and must adapt to the integrated REAL-plan boundary before acceptance.
+
+## Final certification and receipt state
+
+- Task 5 review remediation integrated as `c824862a`; certification memo `cert-task5.md` verdict PASS with 37 focused tests and concurrency probes (100 same-artifact idempotent saves; 50 first-writer/50 refusal different-artifact race).
+- Task 6 review remediation integrated as `a0ec480c`; certification memo `cert-task6.md` verdict PASS_WITH_FOLLOWUPS, 6 focused tests, no blocking findings.
+- Task 7 review remediation integrated as `ad24be57` and schema-required-envelope fix as `7fe16a62`; certification blocker was closed with 8 focused tests. Real receipt remains distinct, closed, local-only, and non-exportable.
+- Integrated certification memos: `lanes/cert-task5.md`, `lanes/cert-task6.md`; prior Task 7 blocker memo and fix memo remain preserved in `lanes/review-task7.md` and `lanes/task7-review-fix.md`.
+- Current execution HEAD after final product fix: `7fe16a62`; remote checkpoint is required after receipt creation and final verification.
