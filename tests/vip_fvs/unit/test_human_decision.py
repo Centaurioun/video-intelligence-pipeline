@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -153,6 +154,65 @@ def test_changed_decision_is_new_artifact_with_explicit_supersession(tmp_path: P
     assert changed.payload["supersedes"] == original.record_digest
     assert load_human_decision(original_path).to_record() == original.to_record()
     assert load_human_decision(changed_path).to_record() == changed.to_record()
+
+
+def test_new_path_supersession_must_resolve_same_lineage_prior(tmp_path: Path):
+    b = bundle(tmp_path)
+    original = create_human_decision(bundle=b, **decision_args(b))
+    save_human_decision(original, tmp_path / "decision-v1.json")
+
+    missing = create_human_decision(
+        bundle=b,
+        **decision_args(b, decision_id="decision-missing", supersedes="0" * 64),
+    )
+    with pytest.raises(ValueError, match="superseded decision"):
+        save_human_decision(missing, tmp_path / "decision-v2.json")
+
+    other_bundle = ReviewBundle.create(
+        b.payload, run_id="run-2", bundle_id="bundle-2", created_at="2026-09-21T12:01:00Z"
+    )
+    other = create_human_decision(
+        bundle=other_bundle,
+        **decision_args(other_bundle, decision_id="decision-other", supersedes=original.record_digest),
+    )
+    with pytest.raises(ValueError, match="superseded decision"):
+        save_human_decision(other, tmp_path / "decision-v3.json")
+
+
+def test_concurrent_publishers_cannot_clobber_sealed_decision(tmp_path: Path, monkeypatch):
+    b = bundle(tmp_path)
+    path = tmp_path / "decision.json"
+    decisions = [
+        create_human_decision(bundle=b, **decision_args(b, decision_id=f"decision-{i}", rationale=f"Rationale {i}."))
+        for i in range(2)
+    ]
+
+    import vip_fvs.human_decision as module
+    original_link = module.os.link
+    entered = []
+    import threading
+    rendezvous = threading.Barrier(2)
+
+    def synchronized_link(*args, **kwargs):
+        entered.append(True)
+        rendezvous.wait(timeout=5)
+        return original_link(*args, **kwargs)
+
+    monkeypatch.setattr(module.os, "link", synchronized_link)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda value: _save_capturing(value, path), decisions))
+
+    assert len(entered) == 2
+    assert sorted(outcomes) == ["error", "ok"]
+    assert load_human_decision(path).record_digest in {d.record_digest for d in decisions}
+
+
+def _save_capturing(decision, path):
+    try:
+        save_human_decision(decision, path)
+    except ValueError:
+        return "error"
+    return "ok"
 
 
 def test_replacing_existing_path_requires_supersession_link(tmp_path: Path):

@@ -154,23 +154,69 @@ def create_human_decision(*, bundle: ReviewBundle, decision_id: str, principal_k
     return HumanDecisionArtifact(payload, _digest_record(record))
 
 
+def _same_lineage(left: HumanDecisionArtifact, right: HumanDecisionArtifact) -> bool:
+    left_payload = left.payload
+    right_payload = right.payload
+    return all(left_payload[field] == right_payload[field] for field in (
+        "bundle_record_digest", "bundle_dependency_digest", "refinement_id",
+        "refinement_evidence_digest", "source_revision_id", "source_sha256",
+    ))
+
+
+def _resolve_superseded(decision: HumanDecisionArtifact, target: Path) -> HumanDecisionArtifact:
+    superseded_digest = decision.payload["supersedes"]
+    if superseded_digest is None:
+        raise ValueError("new HumanDecisionArtifact requires an existing superseded decision")
+    for candidate in target.parent.iterdir():
+        if candidate == target or not candidate.is_file() or candidate.suffix != ".json":
+            continue
+        try:
+            prior = load_human_decision(candidate)
+        except (OSError, ValueError):
+            continue
+        if prior.record_digest == superseded_digest:
+            if not _same_lineage(decision, prior):
+                raise ValueError("superseded decision is not from the same lineage")
+            return prior
+    raise ValueError("supersedes must identify an existing superseded decision")
+
+
+def _check_existing_target(decision: HumanDecisionArtifact, target: Path) -> Path:
+    existing = load_human_decision(target)
+    if existing.record_digest == decision.record_digest:
+        return target
+    if decision.payload["supersedes"] != existing.record_digest:
+        raise ValueError("changed HumanDecisionArtifact must explicitly supersede the existing decision")
+    raise ValueError("sealed HumanDecisionArtifact already exists with a different digest")
+
+
 def save_human_decision(decision: HumanDecisionArtifact, path: str | os.PathLike[str]) -> Path:
     if not isinstance(decision, HumanDecisionArtifact):
         raise TypeError("decision must be a HumanDecisionArtifact")
     target = Path(path); target.parent.mkdir(parents=True, exist_ok=True)
-    data = _canonical(decision.to_record()) + b"\n"
     if target.exists():
-        existing = load_human_decision(target)
-        if existing.record_digest == decision.record_digest:
-            return target
-        if decision.payload["supersedes"] != existing.record_digest:
-            raise ValueError("changed HumanDecisionArtifact must explicitly supersede the existing decision")
-        raise ValueError("sealed HumanDecisionArtifact already exists with a different digest")
+        return _check_existing_target(decision, target)
+    # A distinct output path is an append-only artifact.  A supersession link
+    # is meaningful only when it resolves to a sealed, same-lineage prior
+    # decision in this artifact directory.
+    _resolve_superseded(decision, target) if decision.payload["supersedes"] is not None else None
+    data = _canonical(decision.to_record()) + b"\n"
     fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(data); stream.flush(); os.fsync(stream.fileno())
-        os.replace(temporary, target)
+        try:
+            # Hard-link publication is exclusive: it cannot overwrite a file
+            # that another writer sealed between our existence check and
+            # publication.
+            os.link(temporary, target)
+        except FileExistsError:
+            return _check_existing_target(decision, target)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
         directory_fd = os.open(target.parent, os.O_RDONLY)
         try: os.fsync(directory_fd)
         finally: os.close(directory_fd)
