@@ -2,9 +2,9 @@
 
 **Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
 **Update frequency:** only after material orchestration/design changes  
-**Last refreshed:** 2026-09-21  
+**Last refreshed:** 2026-09-22  
 **Execution authority:** none created by this document; current explicit user authorization controls  
-**Latest reconciliation:** `docs/audits/2026-09-21-local-semantic-real-pilot-completion-reconciliation.md`  
+**Latest reconciliation:** `docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md`  
 **Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`
 
 ---

@@ -23,6 +23,11 @@ to be manually synchronized after every task.
 Current verified repository evidence and explicit user authorization always supersede a
 stale handoff summary.
 
+The latest real-source FVS mainline reconciliation is
+`audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md`, with
+the durable run index at
+`agent-runs/run-20260921-real-source-fvs-mainline-integration-v1/`.
+
 ## Gate-0 architecture/specification reading order
 
 For a Gate-0 planning, remediation, review, or execution task, continue with:
