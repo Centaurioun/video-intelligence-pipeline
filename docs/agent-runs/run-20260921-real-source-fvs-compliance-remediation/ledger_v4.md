@@ -19,6 +19,10 @@ model_download=NO
 
 ## Candidate
 
-Product candidate: `cf3ad5a` (`Close V4 authorization and evidence boundaries`
-plus exact operation-scope preservation). Final review memos and terminal SHA
-will be appended before closeout.
+Product candidate: `cf3ad5a5656c484fa300e3a1aec3d2e408ab103c` (`Close V4
+authorization and evidence boundaries` plus exact operation-scope
+preservation). Independent final review is persisted at
+`lanes/v4_final_cert_b.md` with PASS verdict.
+
+Final execution branch HEAD is advanced by evidence/test/memo commits after
+the product candidate; it must be fetched and compared before terminal closeout.
