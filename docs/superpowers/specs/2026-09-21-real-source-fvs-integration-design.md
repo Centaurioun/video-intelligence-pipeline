@@ -157,9 +157,11 @@ measured refinement can enter a plan.
 ## 8. ReviewBundle and Pause/Resume Contract
 
 `review_bundle.json` is a new immutable, JSON-Schema-backed artifact owned by
-the real-source service, not a new Gate-0 artifact. It uses the repository's
-five-field envelope: `record_id`, `record_type`, `record_schema_version`,
-`record_digest`, and `payload`, with closed objects (`additionalProperties=false`).
+the real-source service, not a new Gate-0 artifact. Its record uses the
+repository's canonical five-field JSON record shape: `record_id`, `record_type`,
+`record_schema_version`, `record_digest`, and `payload`, with closed objects
+(`additionalProperties=false`). This is a record shape, not the separate
+Gate-0 `ArtifactEnvelope` dataclass/file-envelope contract.
 
 The payload contains:
 
@@ -182,26 +184,38 @@ The prepare terminal state is exactly `AWAITING_EDITORIAL_DECISION`. A bundle
 is stale if any source bytes/revision, selected stream/timebase/probe, policy or
 authorization, query, model/processor/semantic-space, index membership,
 candidate assertion, or refinement evidence changes or becomes unavailable.
-The bundle digest covers all load-bearing dependencies, but excludes paths,
-display strings, timestamps, and host timing. Identical dependencies return the
-same sealed bundle; changed dependencies create a new bundle/attempt. Resume
-loads the immutable bundle in a fresh process and does not rerun retrieval.
+Define two identities explicitly. `record_digest` covers the complete canonical
+ReviewBundle record/payload, including non-authority metadata that the schema
+retains. A separate `dependency_digest` covers only the load-bearing dependency
+projection: source revision/SHA/byte count, selected stream/timebase/probe digest,
+policy/authorization digests, query digest, model/processor/semantic-space and
+generation/index identities, candidate assertion digest, and refinement evidence
+digest. It excludes locator/path strings, display strings, creation timestamps,
+host timing, and run-local presentation metadata. `prepare` uses
+`dependency_digest` to find and return an already-sealed bundle for identical
+dependencies rather than minting another record; changed dependencies create a
+new bundle/attempt. Resume loads the immutable bundle in a fresh process and
+does not rerun retrieval.
 
 ## 9. Human Editorial Decision Contract
 
 `HumanDecisionArtifact` is separate from the ReviewBundle and is never produced
-by the model path. It contains an opaque decision ID/version, review-bundle
-digest, candidate/refinement IDs, refinement evidence digest, source revision
-and source SHA, target plan revision, stable `principal_ref`, decision class
-(`ACCEPT`, `REJECT`, `DEFER`, or `NEEDS_REFINEMENT`), non-empty rationale,
-optional accepted sub-interval/modification, run/attempt identity, policy ref,
-and its own canonical digest.
+by the model path. It contains an opaque decision ID/version, ReviewBundle
+`record_digest` and `dependency_digest`, candidate/refinement IDs, refinement
+evidence digest, source revision and source SHA, target plan revision, stable
+`principal_ref`, Gate-3 canonical decision class (`ACCEPT`, `REJECT`, or
+`MODIFY`), non-empty rationale, optional accepted sub-interval and
+`requested_modification`, run/attempt identity, policy ref, and its own canonical
+digest. A human who is not ready to decide does not mint a Gate-3 editorial
+decision: the ReviewBundle simply remains `AWAITING_EDITORIAL_DECISION`.
+Requests for further refinement are represented as `MODIFY` with an explicit
+`requested_modification`, matching the existing Gate-3 contract.
 
 Validation is closed-schema and fail-closed: all referenced payload digests must
-resolve; the source revision, refinement ID/evidence digest, and target plan
-revision must equal the bundle; intervals must be reduced, positive, half-open
-source-PTS values; and the principal must be a human reference, not a model or
-`SYNTHETIC_HUMAN`. A changed choice, rationale, principal, policy, source,
+resolve; both ReviewBundle digests, the source revision, refinement ID/evidence
+digest, and target plan revision must equal the sealed bundle; intervals must be
+reduced, positive, half-open source-PTS values; and the principal must be a human
+reference, not a model or `SYNTHETIC_HUMAN`. A changed choice, rationale, principal, policy, source,
 refinement, or bundle creates a new immutable decision that supersedes the old
 one. Replay verifies the original digest and references without re-deciding.
 The decision is `EDITORIAL_INFERENCE`; it is not timing evidence, policy
@@ -302,9 +316,10 @@ it is never substituted for an evidence class.
 
 ## 16. Failure / Staleness / Idempotency Rules
 
-Repeated prepare with identical sealed dependencies returns the existing bundle;
-source, policy, query, model, index, probe, or configuration changes create a
-new attempt and bundle. Repeating the same decision against the same bundle
+Repeated prepare with an identical `dependency_digest` returns the existing
+sealed bundle (and therefore the same `record_digest`); source, policy, query,
+model, index, probe, or load-bearing configuration changes produce a different
+`dependency_digest` and create a new attempt and bundle. Repeating the same decision against the same bundle
 digest is read-only/idempotent. A changed decision creates a superseding
 decision and plan revision. Source mutation, changed model/generation, modified
 refinement evidence, modified decision JSON, stale authorization, or changed
