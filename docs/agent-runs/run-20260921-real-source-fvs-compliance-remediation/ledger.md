@@ -61,3 +61,7 @@ than hidden.
   prepare scope, and explicitly refuse unsupported stream tails.
 - `python3 -m compileall -q src/vip_fvs` and `git diff --check` passed.
 - Pytest runtime unavailable; no dependency installation was attempted.
+- Subsequent verification found the existing `.venv-gate0`: `tests/gate0` passed
+  (179 passed) and `tests/gate3` passed (1 passed). VIP FVS and persistent-index
+  suites remain NOT_OBSERVED because numpy/Pillow are absent from that runtime.
+- Latest candidate after authorization/stream fixes: `c0d14fbaf178d5488d32452a5777bef76190ee01`.
