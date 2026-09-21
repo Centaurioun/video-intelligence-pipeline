@@ -49,7 +49,7 @@ def _closed(value: Mapping[str, Any], expected: set[str], name: str) -> None:
         raise ValueError(f"{name} keys mismatch")
 
 
-def _validate_payload(payload: Mapping[str, Any]) -> None:
+def _validate_payload(payload: Mapping[str, Any], *, reviewed_refinement_id: str | None = None) -> None:
     if not isinstance(payload, Mapping):
         raise ValueError("payload must be an object")
     _closed(payload, _PAYLOAD_FIELDS, "payload")
@@ -88,10 +88,12 @@ def _validate_payload(payload: Mapping[str, Any]) -> None:
             raise ValueError("MODIFY is planless")
         if not isinstance(payload["requested_modification"], str) or not payload["requested_modification"].strip():
             raise ValueError("MODIFY requires a requested modification")
-    if payload["accepted_sub_interval_ref"] is not None and (
-            not isinstance(payload["accepted_sub_interval_ref"], str) or
-            not payload["accepted_sub_interval_ref"].strip()):
+    accepted_ref = payload["accepted_sub_interval_ref"]
+    if accepted_ref is not None and (
+            not isinstance(accepted_ref, str) or not accepted_ref.strip()):
         raise ValueError("accepted_sub_interval_ref must be a non-empty string or null")
+    if accepted_ref is not None and reviewed_refinement_id is not None and accepted_ref != reviewed_refinement_id:
+        raise ValueError("accepted_sub_interval_ref must equal the reviewed refinement_id")
     if payload["supersedes"] is not None and not _digest(payload["supersedes"]):
         raise ValueError("supersedes must be a decision digest or null")
 
@@ -146,7 +148,7 @@ def create_human_decision(*, bundle: ReviewBundle, decision_id: str, principal_k
         "evidence_class": "EDITORIAL_INFERENCE", "requested_modification": requested_modification,
         "accepted_sub_interval_ref": accepted_sub_interval_ref, "supersedes": supersedes,
     }
-    _validate_payload(payload)
+    _validate_payload(payload, reviewed_refinement_id=bp["refinement"]["refinement_id"])
     record = {"record_id": decision_id, "record_type": RECORD_TYPE,
               "record_schema_version": SCHEMA_VERSION, "payload": payload}
     return HumanDecisionArtifact(payload, _digest_record(record))
@@ -161,6 +163,8 @@ def save_human_decision(decision: HumanDecisionArtifact, path: str | os.PathLike
         existing = load_human_decision(target)
         if existing.record_digest == decision.record_digest:
             return target
+        if decision.payload["supersedes"] != existing.record_digest:
+            raise ValueError("changed HumanDecisionArtifact must explicitly supersede the existing decision")
         raise ValueError("sealed HumanDecisionArtifact already exists with a different digest")
     fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
     try:
@@ -190,6 +194,8 @@ def load_human_decision(path: str | os.PathLike[str], *, bundle_path: str | os.P
         p = decision.payload
         if p["bundle_record_digest"] != bundle.record_digest or p["bundle_dependency_digest"] != bundle.dependency_digest:
             raise ValueError("decision bundle pins do not match sealed ReviewBundle")
+        if p["accepted_sub_interval_ref"] is not None and p["accepted_sub_interval_ref"] != bundle.payload["refinement"]["refinement_id"]:
+            raise ValueError("accepted_sub_interval_ref must equal the reviewed refinement_id")
         if bundle.payload["review_status"] != "AWAITING_EDITORIAL_DECISION" or bundle.payload["decision"] is not None:
             raise ValueError("ReviewBundle is not awaiting an editorial decision")
     return decision

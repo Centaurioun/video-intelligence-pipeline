@@ -120,3 +120,46 @@ def test_persistence_is_immutable_and_readback_validates_pins(tmp_path: Path):
     with pytest.raises(ValueError):
         save_human_decision(create_human_decision(bundle=b, **decision_args(b, rationale="changed")), path)
 
+
+def test_accepted_sub_interval_must_be_the_reviewed_refinement(tmp_path: Path):
+    b = bundle(tmp_path)
+    reviewed = b.payload["refinement"]["refinement_id"]
+    accepted = create_human_decision(
+        bundle=b, **decision_args(b, accepted_sub_interval_ref=reviewed)
+    )
+    assert accepted.payload["accepted_sub_interval_ref"] == reviewed
+    for unreviewed in ("source_pts:40-80", "semantic_seconds:1.0-2.0", "refinement:other"):
+        with pytest.raises(ValueError, match="reviewed refinement"):
+            create_human_decision(
+                bundle=b, **decision_args(b, accepted_sub_interval_ref=unreviewed)
+            )
+
+
+def test_changed_decision_is_new_artifact_with_explicit_supersession(tmp_path: Path):
+    b = bundle(tmp_path)
+    original = create_human_decision(bundle=b, **decision_args(b))
+    original_path = save_human_decision(original, tmp_path / "decision-v1.json")
+    changed = create_human_decision(
+        bundle=b,
+        **decision_args(
+            b,
+            decision_id="decision-2",
+            rationale="A revised human disposition is required.",
+            supersedes=original.record_digest,
+        ),
+    )
+    changed_path = save_human_decision(changed, tmp_path / "decision-v2.json")
+    assert changed.record_digest != original.record_digest
+    assert changed.payload["supersedes"] == original.record_digest
+    assert load_human_decision(original_path).to_record() == original.to_record()
+    assert load_human_decision(changed_path).to_record() == changed.to_record()
+
+
+def test_replacing_existing_path_requires_supersession_link(tmp_path: Path):
+    b = bundle(tmp_path)
+    path = tmp_path / "decision.json"
+    original = create_human_decision(bundle=b, **decision_args(b))
+    save_human_decision(original, path)
+    changed = create_human_decision(bundle=b, **decision_args(b, rationale="changed"))
+    with pytest.raises(ValueError, match="explicitly supersede"):
+        save_human_decision(changed, path)
