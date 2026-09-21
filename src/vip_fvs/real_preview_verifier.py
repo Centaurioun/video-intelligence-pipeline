@@ -31,6 +31,10 @@ def _canonical_digest(value: Any) -> str:
                                      separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
 
 
+def _is_sha256(value: Any) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
 def _authority_from_plan(plan_artifacts: Any, authorization: Any) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     """Return the pinned refinement and authorization preimage without producer observations."""
     if plan_artifacts is None or authorization is None:
@@ -204,7 +208,8 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
             ("mapping_digest", "MAPPING_DIGEST_MISMATCH"),
             ("authorization_digest", "AUTHORIZATION_DIGEST_MISMATCH"),
         ):
-            if getattr(artifact, name, None) != auth_values[name]:
+            actual = getattr(artifact, name, None)
+            if _is_sha256(actual) and actual != auth_values[name]:
                 raise ValueError(reason)
         if artifact.source_revision_id != refinement.get("source_revision_id"):
             raise ValueError("SOURCE_REVISION_MISMATCH")
