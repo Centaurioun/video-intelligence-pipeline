@@ -124,6 +124,13 @@ model_download=NO
   reported no tracked credential matches. No unrelated baseline was mutated.
 - canonical main remained unchanged at `aed09ca6404c20609d6d14bd11e46e8392254fb9`.
 
+- Final workspace verifier rerun at product head `ad9da15e` returned the same
+  four pre-existing repository-baseline failures (non-main execution branch,
+  reference-pack integrity, prototype `.env.local` policy, and the existing
+  `src/vip_fvs/real_receipt.py` exception). Secret scanning passed with no
+  tracked credential matches. These do not touch the authorized remediation
+  paths; execution and canonical refs were re-fetched and equal after push.
+
 ## Eligible real preview attempt v4
 
 authorization_id=preview-auth-real-source-fvs-20260921-v4
