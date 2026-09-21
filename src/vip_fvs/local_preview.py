@@ -276,7 +276,7 @@ class LocalPreviewAdapter:
         if (tb.get("num"), tb.get("den")) != (artifacts.mapping.source_timebase_num, artifacts.mapping.source_timebase_den):
             raise _refuse("INVALID_TIMING_DOMAIN")
         measured_pts: tuple[int, ...] = ()
-        evidence_ref = refinement.get("evidence_artifact_ref")
+        evidence_ref = refinement.get("source_probe_artifact_ref") or refinement.get("evidence_artifact_ref")
         if evidence_ref and Path(evidence_ref).is_file():
             try:
                 evidence = json.loads(Path(evidence_ref).read_text(encoding="utf-8"))

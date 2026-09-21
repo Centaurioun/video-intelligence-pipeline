@@ -156,9 +156,32 @@ def _real_runtime(args: Any) -> Any:
 
 def _prepare_real(args: Any) -> dict[str, Any]:
     runtime = _real_runtime(args)
+    import hashlib, json
+    source_path = Path(args.source)
+    query_digest = hashlib.sha256(json.dumps(args.query, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    source_digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    semantic_space = runtime.semantic_space
+    authorization = {
+        "authorization_id": str(args.pilot_authorization),
+        "source_path": str(source_path.resolve()),
+        "discovery_policy_ref": str(args.pilot_authorization),
+        "refinement_policy_ref": str(args.pilot_authorization),
+        "policy_digest": "0" * 64,
+        "scope_digest": "0" * 64,
+        "source_revision_id": args.source_revision_id,
+        "source_sha256": source_digest,
+        "query_digest": query_digest,
+        "model_identity": str(getattr(semantic_space, "model_identity", args.model_identity)),
+        "model_revision": str(getattr(semantic_space, "frozen_revision", args.model_revision)),
+        "weights_sha256": str(getattr(semantic_space, "weights_sha256", args.weights_sha256)),
+        "semantic_space_id": str(getattr(semantic_space, "space_id", getattr(semantic_space, "frozen_revision", args.model_revision))),
+        "index_root": str(Path(args.index_root).resolve()),
+        "index_digest": hashlib.sha256(json.dumps(str(Path(args.index_root)), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "allowed_stages": ["probe", "retrieve", "refine"],
+        "local_only": True,
+    }
     request = RealSourceRequest(source_path=Path(args.source), query=args.query,
-        authorization={"discovery_policy_ref": args.pilot_authorization,
-                       "refinement_policy_ref": args.pilot_authorization},
+        authorization=authorization,
         runtime=runtime, index_root=Path(args.index_root), output_root=Path(args.output_root),
         run_dir=Path(args.run_dir), source_revision_id=args.source_revision_id,
         attempt_id=args.attempt_id, probe_executable=Path(args.probe_executable))

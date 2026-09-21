@@ -195,10 +195,10 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         if (artifact.source_timebase_num, artifact.source_timebase_den) != (tb.get("num"), tb.get("den")):
             raise ValueError("TIMEBASE_MISMATCH")
         if not isinstance(source_evidence_path, (str, Path)):
-            source_evidence_path = refinement.get("evidence_artifact_ref")
+            source_evidence_path = refinement.get("source_probe_artifact_ref") or refinement.get("evidence_artifact_ref")
         if not source_evidence_path:
             raise ValueError("SOURCE_PTS_EVIDENCE_REQUIRED")
-        evidence, independent_pts = _evidence_facts(Path(source_evidence_path), refinement.get("evidence_digest", ""), stream)
+        evidence, independent_pts = _evidence_facts(Path(source_evidence_path), refinement.get("source_probe_digest", refinement.get("evidence_digest", "")), stream)
         if evidence.get("source_bytes_sha256") and evidence.get("source_bytes_sha256") != auth_values["source_sha256"]:
             raise ValueError("SOURCE_DIGEST_MISMATCH")
         if evidence.get("stream_index") is not None and evidence.get("stream_index") != stream:
@@ -220,8 +220,11 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         if following:
             if end != following[0]:
                 raise ValueError("PTS_NOT_MEASURED")
-        elif end <= start:
-            raise ValueError("PTS_NOT_MEASURED")
+        else:
+            # This FVS version admits only intervals with a strictly following
+            # measured presentation PTS.  A terminal interval requires the
+            # full Gate-3 duration_ts tail contract and is not accepted here.
+            raise ValueError("STREAM_TAIL_NOT_SUPPORTED")
         if artifact.measured_source_pts and tuple(sorted(set(artifact.measured_source_pts))) != independent_pts:
             raise ValueError("PTS_NOT_MEASURED")
     elif expected_stream_index is not None and artifact.selected_stream_index != expected_stream_index:

@@ -50,3 +50,14 @@ repository-wide baseline checks reported four pre-existing scope failures
 and the verifier's historical unexpected-source allowlist); its secret scan
 passed. These are not remediation-product failures and remain recorded rather
 than hidden.
+
+## V3 prepare-plan authority remediation
+
+- V3 base synchronized at `d7d5da59ba50d40b8a9b73a0492f06206c436720`.
+- Root cause: `TASK3_COMPACT_REFINEMENT_BYPASSED_AUTHORITATIVE_REFINEMENT_BOUNDARY`.
+- Independent audit lane memo integrated from `be0f0847ff452b1ebcfe92084d71eaa3db59e308`.
+- Candidate changes invoke the approved refinement adapter, persist a full Gate-3 record,
+  resolve it during plan construction, remove predicate replacement, validate exact
+  prepare scope, and explicitly refuse unsupported stream tails.
+- `python3 -m compileall -q src/vip_fvs` and `git diff --check` passed.
+- Pytest runtime unavailable; no dependency installation was attempted.

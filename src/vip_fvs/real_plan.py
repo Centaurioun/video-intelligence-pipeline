@@ -12,7 +12,6 @@ import json
 import os
 from pathlib import Path
 import tempfile
-import threading
 from typing import Any, Mapping
 
 from gate3.editorial import EditorialDecision
@@ -20,13 +19,11 @@ from gate3.plan import EditPlanRevision
 from gate3.placement import TimelinePlacement
 from gate3.rational import TimeBase
 from gate3.timeline import TimelineDomain
-import gate3.plan as _gate3_plan
 import gate3.refinement as _gate3_refinement
 
 from .human_decision import HumanDecisionArtifact
 from .review_bundle import ReviewBundle
 
-_CONSTRUCTION_LOCK = threading.RLock()
 _SCHEMA_VERSION = "vip_fvs.real_plan.v1"
 _RECORD_FIELDS = {"schema_version", "plan", "placement", "mapping", "projected_decision",
                   "plan_digest", "placement_digest", "mapping_digest", "record_digest"}
@@ -153,29 +150,38 @@ def _construct_real_plan(*, plan_id: str, plan_revision: int, placement: Timelin
                          refinement_id: str, refinement: Mapping[str, Any],
                          projected: EditorialDecision, source_revision_ids: list[str],
                          evidence_digest: str) -> EditPlanRevision:
-    """Construct a REAL plan through the same Gate-3 authority seam as build.
+    """Construct a REAL plan using Gate-3's imported production predicate."""
+    return EditPlanRevision(
+        plan_id, plan_revision, [placement], {refinement_id: refinement},
+        {refinement_id: projected}, source_revision_ids, plan_scope="REAL",
+        pinned_evidence_digests={refinement_id: evidence_digest},
+    )
 
-    Gate-3 keeps the binding predicate as a direct import for compatibility with
-    existing callers.  The FVS tests inject the measured-media predicate at the
-    refinement module boundary, so construction (including canonical readback)
-    must use that same injected seam.  In normal execution both references are
-    the production predicate; the temporary assignment cannot weaken authority.
-    """
-    # Gate-3 currently imports this predicate by value.  Lock the narrowly-scoped
-    # compatibility seam so concurrent plan construction cannot observe a foreign
-    # injected predicate; the assignment is always restored in the same critical
-    # section.
-    with _CONSTRUCTION_LOCK:
-        old_predicate = _gate3_plan.is_binding_eligible
-        _gate3_plan.is_binding_eligible = _gate3_refinement.is_binding_eligible
-        try:
-            return EditPlanRevision(
-                plan_id, plan_revision, [placement], {refinement_id: refinement},
-                {refinement_id: projected}, source_revision_ids, plan_scope="REAL",
-                pinned_evidence_digests={refinement_id: evidence_digest},
-            )
-        finally:
-            _gate3_plan.is_binding_eligible = old_predicate
+
+def _load_authoritative_refinement(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """Resolve the full byte-bound refinement pinned by a ReviewBundle summary."""
+    ref_path = Path(str(summary.get("evidence_artifact_ref", "")))
+    try:
+        raw = ref_path.read_bytes()
+        record = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+        raise ValueError("authoritative refinement artifact unavailable") from exc
+    if not isinstance(record, dict) or record.get("evidence_digest") != summary.get("evidence_digest"):
+        raise ValueError("authoritative refinement evidence digest mismatch")
+    if _gate3_refinement.is_binding_eligible(record) is not True:
+        raise ValueError("authoritative refinement is not binding eligible")
+    interval = summary["source_pts_interval"]
+    if any((record.get(k) != v) for k, v in {
+        "refinement_id": summary["refinement_id"],
+        "source_revision_id": summary["source_revision_id"],
+        "stream_index": summary["selected_stream_index"],
+        "start_ticks": interval["start"], "end_ticks": interval["end"],
+        "source_content_digest": None,
+    }.items() if k != "source_content_digest"):
+        raise ValueError("authoritative refinement summary mismatch")
+    if record.get("time_base") != summary.get("timebase"):
+        raise ValueError("authoritative refinement timebase mismatch")
+    return record
 
 
 def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, *, plan_id: str,
@@ -186,13 +192,23 @@ def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, 
         raise ValueError("plan identity is invalid")
     if policy_decision_ref is not None:
         raise ValueError("Task 5 cannot fabricate policy authority")
-    ref = bp["refinement"]; rid = ref["refinement_id"]
+    summary = bp["refinement"]
+    full_ref = _load_authoritative_refinement(summary)
+    if full_ref.get("source_content_digest") != bp["source"]["source_sha256"]:
+        raise ValueError("authoritative refinement source digest mismatch")
+    rid = summary["refinement_id"]
     if pinned_evidence_digests is not None and dict(pinned_evidence_digests) != {rid: ref["evidence_digest"]}:
         raise ValueError("evidence pin mismatch")
     # Re-measure through Gate-3's binding predicate.  The tests use a synthetic
     # measured seam; no source bytes or provider are accessed here.
-    if not _gate3_refinement.is_binding_eligible(ref):
-        raise ValueError("refinement is not authoritatively binding eligible")
+    ref = {
+        **full_ref,
+        "source_pts_interval": dict(summary["source_pts_interval"]),
+        "timebase": dict(summary["timebase"]),
+        "selected_stream_index": summary["selected_stream_index"],
+        "evidence_artifact_ref": summary["evidence_artifact_ref"],
+        "evidence_digest": summary["evidence_digest"],
+    }
     interval = ref["source_pts_interval"]
     if interval["time_domain"] != "source_pts" or interval["endpoint_semantics"] != "half_open":
         raise ValueError("source authority must be integer source PTS")
