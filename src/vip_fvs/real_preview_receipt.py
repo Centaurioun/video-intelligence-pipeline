@@ -46,6 +46,14 @@ def _sha(value: Any, name: str) -> None:
         raise ValueError(f"{name} must be a SHA-256 digest")
 
 
+def _file_sha256(path: str | os.PathLike[str]) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _scan(value: Any, path: str = "receipt") -> None:
     if isinstance(value, Mapping):
         if _FORBIDDEN.intersection(value):
@@ -99,6 +107,19 @@ class RealPreviewReceipt:
         _required_map(value["source"]["timebase"], {"num", "den"}, "source.timebase")
         if value["source"]["timebase"]["num"] < 1 or value["source"]["timebase"]["den"] < 1:
             raise ValueError("timebase must be positive")
+        if value["status"] == "SUCCEEDED":
+            if value["verifier"]["status"] != "PASS" or value["technical_qc"]["status"] != "PASS":
+                raise ValueError("SUCCEEDED preview receipt requires verifier and technical QC PASS")
+            if (value["verifier"]["attempt_id"] != value["attempt_id"]
+                    or value["technical_qc"]["attempt_id"] != value["attempt_id"]):
+                raise ValueError("SUCCEEDED preview receipt attempt identity mismatch")
+            for name in ("verifier", "technical_qc"):
+                artifact_ref = value[name]["artifact_ref"]
+                artifact = Path(artifact_ref)
+                if not artifact.is_file():
+                    raise ValueError(f"SUCCEEDED preview receipt artifact missing: {artifact_ref}")
+                if _file_sha256(artifact) != value[name]["digest"]:
+                    raise ValueError(f"SUCCEEDED preview receipt artifact digest mismatch: {artifact_ref}")
         _scan(value)
         return cls(value, receipt_digest(value))
 
@@ -189,6 +210,11 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
         return _digest(value)
     verifier_record = dict(verifier)
     qc_record = dict(technical_qc)
+    def artifact_digest(ref: str) -> str:
+        path = Path(ref)
+        if path.is_file():
+            return _file_sha256(path)
+        return digest(verifier_record if ref == verifier_ref else qc_record)
     source = {
         "source_revision_id": preview.source_revision_id,
         "source_sha256": preview.source_sha256_before,
@@ -224,9 +250,9 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
                                        "plan_digest": plan_artifacts.plan_digest}),
         },
         "verifier": {"status": verifier.get("status", "FAIL"), "attempt_id": attempt_id,
-                      "digest": digest(verifier_record), "artifact_ref": verifier_ref, "evidence_class": "MEASURED"},
+                      "digest": artifact_digest(verifier_ref), "artifact_ref": verifier_ref, "evidence_class": "MEASURED"},
         "technical_qc": {"status": technical_qc.get("status", "FAIL"), "attempt_id": attempt_id,
-                         "digest": digest(qc_record), "artifact_ref": technical_qc_ref, "evidence_class": "MEASURED"},
+                         "digest": artifact_digest(technical_qc_ref), "artifact_ref": technical_qc_ref, "evidence_class": "MEASURED"},
         "tooling": {"ffprobe_digest": preview.ffprobe_tool["sha256"], "ffmpeg_digest": preview.ffmpeg_tool["sha256"],
                      "configuration_digest": digest({"ffprobe_argv": list(preview.ffprobe_argv), "ffmpeg_argv": list(preview.ffmpeg_argv)})},
         "production_eligible": False, "export_eligible": False,

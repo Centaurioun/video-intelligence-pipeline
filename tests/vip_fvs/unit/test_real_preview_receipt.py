@@ -12,7 +12,7 @@ def valid_record():
     d = "a" * 64
     return {
         "schema": "vip_fvs.real_preview_receipt.v1", "receipt_id": "preview-receipt:a", "run_id": "run:a", "attempt_id": "attempt:a",
-        "status": "SUCCEEDED", "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW",
+        "status": "FAILED", "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW",
         "source": {"source_revision_id": "revision:a", "source_sha256": d, "source_byte_count": 10, "selected_stream_index": 0, "timebase": {"num": 1, "den": 1000}},
         "lifecycle": {"review_bundle_ref": "bundle:a", "review_bundle_digest": d, "review_bundle_dependency_digest": d, "decision_ref": "decision:a", "decision_digest": d, "plan_ref": "plan:a", "plan_digest": d, "placement_digest": d, "mapping_digest": d},
         "authorization": {"authorization_id": "auth:a", "authorization_digest": d, "policy_identity": "policy:preview", "scope": "NON_PRODUCTION_PREVIEW"},
@@ -34,7 +34,7 @@ def test_preview_receipt_is_distinct_digest_sealed_and_idempotent(tmp_path: Path
 def test_preview_receipt_rejects_mutation_and_non_preview_claims(tmp_path: Path):
     receipt = RealPreviewReceipt.create(valid_record())
     path = save_real_preview_receipt(receipt, tmp_path / "preview.json")
-    path.write_text(path.read_text().replace("SUCCEEDED", "FAILED"))
+    path.write_text(path.read_text().replace("FAILED", "SUCCEEDED"))
     with pytest.raises(ValueError):
         load_real_preview_receipt(path)
     for field in ("gate3_receipt", "M3", "synthetic", "synthetic_suite", "visual_claim", "audio_claim"):
@@ -79,3 +79,32 @@ def test_builder_rejects_unresolved_upstream_lifecycle(tmp_path: Path):
         build_real_preview_receipt(plan_artifacts=artifacts, authorization=authorization,
             preview=preview, verifier={"status": "PASS"}, technical_qc={"status": "PASS"},
             run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json")
+
+
+def test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests(tmp_path: Path):
+    verifier = tmp_path / "verifier.json"
+    qc = tmp_path / "technical-qc.json"
+    verifier.write_bytes(b'{"status":"PASS"}\n')
+    qc.write_bytes(b'{"status":"PASS"}\n')
+    record = valid_record()
+    record["status"] = "SUCCEEDED"
+    record["verifier"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(verifier),
+                                "digest": __import__("hashlib").sha256(verifier.read_bytes()).hexdigest()})
+    record["technical_qc"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(qc),
+                                    "digest": __import__("hashlib").sha256(qc.read_bytes()).hexdigest()})
+    assert RealPreviewReceipt.create(record).record["status"] == "SUCCEEDED"
+    bad = dict(record); bad["verifier"] = {**record["verifier"], "attempt_id": "other"}
+    with pytest.raises(ValueError, match="attempt identity"):
+        RealPreviewReceipt.create(bad)
+    bad = dict(record); bad["technical_qc"] = {**record["technical_qc"], "digest": "a" * 64}
+    with pytest.raises(ValueError, match="artifact digest"):
+        RealPreviewReceipt.create(bad)
+
+
+@pytest.mark.parametrize("status", ["FAILED", "REFUSED"])
+def test_failed_and_refused_receipts_remain_loadable_without_success_artifacts(tmp_path: Path, status: str):
+    record = valid_record()
+    record["status"] = status
+    receipt = RealPreviewReceipt.create(record)
+    path = save_real_preview_receipt(receipt, tmp_path / f"{status.lower()}.json")
+    assert load_real_preview_receipt(path).record["status"] == status

@@ -56,7 +56,7 @@ def _preview_real(args: Any) -> dict[str, Any]:
         producer_attempt_id=f"{args.attempt_id}:producer",
     )
     verification = verify_preview(
-        artifact, source_path=source, attempt_id=f"{args.attempt_id}:verifier",
+        artifact, source_path=source, attempt_id=args.attempt_id,
         plan_artifacts=artifacts, authorization=authorization,
         probe_runner=subprocess.run,
         source_probe_runner=subprocess.run,
