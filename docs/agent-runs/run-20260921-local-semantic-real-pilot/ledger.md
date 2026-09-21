@@ -6,6 +6,8 @@
 - Start execution SHA: `c74a5206bb234b4168a4058d081a7d7bc6d827cf`
 - Canonical main start/end target: `ec2a223cb127852bc3f1f1e1841bc04a9a66e56f`; canonical main was not modified.
 - Pre-existing main untracked state preserved: `.agents/`, prior agent-run directories, `video-intelligence-pipeline-prompt.md`.
+- Final execution SHA: `cc50175414b7ce78da591f693d0e572d64678876`; `origin/experiment/local-semantic-real-pilot-v1` matches.
+- A child-lane orchestration leak temporarily advanced local `main` to `83c298557ee787c06871e705810cd6ba4724eb4d`; that tip and its eight memo commits were preserved at `preserve/run-20260921-local-semantic-real-pilot-canonical-main`, then the canonical `main` ref was restored to `ec2a223cb127852bc3f1f1e1841bc04a9a66e56f` with an old-tip guard. The child-created memo files remain intact in the original main worktree and were not deleted.
 
 ## Authorization and preflight
 
