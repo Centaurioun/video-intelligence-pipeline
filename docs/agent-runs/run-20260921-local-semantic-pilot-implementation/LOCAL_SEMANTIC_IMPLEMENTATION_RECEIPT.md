@@ -1,7 +1,7 @@
 # Local Semantic Pilot Implementation Receipt
 
 - Branch: `integration/local-semantic-pilot-v1`
-- Head at receipt creation: `76d1a21`
+- Head at receipt creation: `9e9bf62e21a16298bb1f64bc26e238a1fa7966e9`
 - Base: `48d8889e2bc36f808128250bc67e794ff49b43f3`
 - Implementation units: 7/7 complete; historical adapter, persistent embedding/CLI, local model/offline contract, FVS seam, authorization boundary, provenance identity, synthetic acceptance, and report contract integrated.
 - Local model inventory: `VERIFIED_PRESENT_MATCHING`; frozen SigLIP weights digest `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`.
