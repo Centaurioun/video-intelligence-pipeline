@@ -25,7 +25,9 @@ provenance=INTEGRATED
 policy=INTEGRATED
 adversarial=REMEDIATED_GENERATION_1
 certification=THREE_FINAL_CERTIFIERS_PASS
-final_sync=PENDING
+final_sync=CANONICAL_MAIN_MERGED_PENDING_PUSH
+canonical_main_local_after_merge=778e28d0ec3cf719d52859c0cf0c281ac5dc4df0
+canonical_main_remote_before_push=aed09ca6404c20609d6d14bd11e46e8392254fb9
 
 final_certifier_heads=e362ccccfef7e389eadf61c9fc23391e29764340
 final_certifier_a=PASS (memo db0b09b8; lane head 916d7c9d)
