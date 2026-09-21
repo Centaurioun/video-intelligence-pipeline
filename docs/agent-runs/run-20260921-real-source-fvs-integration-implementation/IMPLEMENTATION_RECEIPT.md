@@ -2,7 +2,7 @@
 
 - run_id: `run-20260921-real-source-fvs-integration-implementation`
 - execution_ref: `integration/real-source-fvs-integration-v1`
-- final_local_head_at_receipt: `96dcfd16`
+- final_local_head_at_receipt: `14cb1586`
 - scope: approved Gate-0/Gate-3 real-source FVS integration implementation only
 - source/media activity: `SYNTHETIC_GENERATED_INJECTED_ONLY`
 - provider/model/network/cloud activity: `NONE`
@@ -37,7 +37,7 @@ All commands used the approved Python runtime:
 ```text
 PY=/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python
 PYTHONPATH=src:experiments:. $PY -m pytest tests/vip_fvs -q
-187 passed
+188 passed
 
 PYTHONPATH=src:experiments:. $PY -m pytest tests/gate0 -q
 179 passed
@@ -46,7 +46,7 @@ PYTHONPATH=src:experiments:. $PY -m pytest experiments/persistent_local_index/te
 179 passed, 10 skipped (optional torch-dependent paths)
 
 PYTHONPATH=src:experiments:. $PY -m pytest tests/gate3 tests/vip_fvs -q
-187 passed
+188 passed
 
 git diff --check
 passed
@@ -55,8 +55,8 @@ passed
 Focused implementation/certification results: Task 3 probe/service `24
 passed`; Task 4 decision/resume `42 passed`; Task 5 plan/bundle/persistence
 `37 passed` plus concurrent sealing probes; Task 6 focused authority suite `6
-passed`; Task 7 focused receipt/isolation suite `8 passed` after the final
-schema-envelope fix. No real media, provider, model, network, or cloud
+passed`; Task 7 focused receipt/isolation suite `11 passed` after the final
+schema-envelope and sealed-digest fix. No real media, provider, model, network, or cloud
 execution occurred.
 
 The repository workspace verifier was also run with `--require-pushed`. Its

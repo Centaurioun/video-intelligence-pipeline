@@ -55,4 +55,4 @@
 - Task 6 review remediation integrated as `a0ec480c`; certification memo `cert-task6.md` verdict PASS_WITH_FOLLOWUPS, 6 focused tests, no blocking findings.
 - Task 7 review remediation integrated as `ad24be57` and schema-required-envelope fix as `7fe16a62`; certification blocker was closed with 8 focused tests. Real receipt remains distinct, closed, local-only, and non-exportable.
 - Integrated certification memos: `lanes/cert-task5.md`, `lanes/cert-task6.md`; prior Task 7 blocker memo and fix memo remain preserved in `lanes/review-task7.md` and `lanes/task7-review-fix.md`.
-- Current execution HEAD after final product fix: `7fe16a62`; remote checkpoint is required after receipt creation and final verification.
+- Final certification after receipt schema fix: `f7cda08d05c9f8a851815930bc165d173a70520e`; verdict PASS. Current execution HEAD before receipt/ledger closeout: `14cb1586`.
