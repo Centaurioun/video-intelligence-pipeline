@@ -7,8 +7,8 @@ diagnostic_portfolio_head=be773e75fb6f2257a63b0cd049d066b3b4fce332
 canonical_main_expected=aed09ca6404c20609d6d14bd11e46e8392254fb9
 standing_authority=owner-approved local-real bounded envelope from pasted goal
 real_media_accessed_by_controller=NO
-real_preview_attempts_used=1
-remediation_generations_used=1
+real_preview_attempts_used=2
+remediation_generations_used=2
 process_policy_commit=5565e14e091d7937a3cf46137586390c3b1c4ca9
 
 ## Start synchronization
@@ -62,6 +62,15 @@ preexisting_dirty_state=preserved in original planning worktree; execution workt
   runtime with `PYTHONPATH=.:src:experiments`.
 - full repository suite after integration: 608 passed, 10 skipped.
 
+## Adapter-bound generated-media lifecycle closure
+
+- Added `tests/vip_fvs/integration/test_local_preview_real_tools_generated.py`.
+- The test uses the actual `LocalPreviewAdapter`, generated decodable media,
+  `/opt/homebrew/bin/ffmpeg`, and `/opt/homebrew/bin/ffprobe`; it verifies exact
+  PTS selection, one-stream output, output timebase/duration, source immutability,
+  private staging cleanup, final publication, and `OUTPUT_EXISTS` rerun refusal.
+- Adapter-bound real-tool integration test: 1 passed.
+
 ## Eligible real preview attempt v3
 
 authorization_id=preview-auth-real-source-fvs-20260921-v3
@@ -106,6 +115,7 @@ model_download=NO
 - Post-fix focused adversarial/unit suite: 30 passed. Repository suite rerun:
   607 passed, 10 skipped, with 5 unrelated environment failures requiring
   unavailable `torch` in the embedding tests; no Gate-0 files are affected.
+- Focused `tests/vip_fvs` after adapter-bound integration closure: 254 passed.
 
 - `bash scripts/verify-workspace.sh` ran after integration. It reported four
   repository-baseline failures unrelated to this lane: non-main branch,
@@ -113,3 +123,36 @@ model_download=NO
   `src/vip_fvs/real_receipt.py` workspace-verifier exception. Secret scan itself
   reported no tracked credential matches. No unrelated baseline was mutated.
 - canonical main remained unchanged at `aed09ca6404c20609d6d14bd11e46e8392254fb9`.
+
+## Eligible real preview attempt v4
+
+authorization_id=preview-auth-real-source-fvs-20260921-v4
+authorization_digest=da043998e47c5cdd69bd1392edd34f18b3981cdfa411f22b7d75fa03116d208e
+tool_configuration_digest=4bc2566601507a42c9261de173995d3b0914a5a5c20e1ffb235df17e732749f4
+attempt_id=preview-attempt-real-source-fvs-20260921-v4
+attempt_status=SUCCEEDED
+preview_path=/Users/yusuf/.codex/video-intelligence-pipeline/real-source-fvs-autonomous-remediation-20260921-v4/output/preview-real-v4/real-source-fvs-acceptance-20260921-plan-002.preview.mp4
+preview_sha256=7bd06d8661db9beb331b734a3c368ee9ed16703fb059ebecfe82719b3b0408ce
+preview_bytes=305047
+source_sha256_before=3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139
+source_sha256_after=3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139
+source_pts_start=35110
+source_pts_end=35120
+source_timebase=1/600
+selected_stream_index=0
+output_video_streams=1
+output_timebase=1/600
+output_duration_ticks=10
+output_duration_seconds=0.016667
+verifier_status=PASS
+technical_qc_status=PASS
+authoritative_receipt_revalidation=PASS
+preview_receipt_path=/Users/yusuf/.codex/video-intelligence-pipeline/real-source-fvs-autonomous-remediation-20260921-v4/output/preview-real-v4/preview-receipt.json
+preview_receipt_sha256=f357c69e6ac541470ec1306993293e610affdc18ac6eed9c88ef6111c15e6662
+preview_receipt_digest=8437337226855fd442cf49ebb3454cbc4928b08eb7e3f8accc7622451947b34d
+production_eligible=NO
+export_eligible=NO
+production_executed=NO
+export_executed=NO
+provider_network_activity=NO_OBSERVED
+model_download=NO
