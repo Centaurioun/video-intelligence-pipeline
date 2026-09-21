@@ -3,7 +3,7 @@
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/DeepSeek Harness/Codex sessions  
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-22  
-**Canonical anchor after this reconciliation refresh:** `main@c3ce4dfc1bee215d4f836b31f1facbe1c6d4443c`  
+**Canonical anchor after this reconciliation refresh:** `main@b4f9949804fc7b12f3e92c78a3c665fc9dabbff6`  
 **Latest reconciliation:** `docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md`  
 **Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
 **Reconciliation snapshot (remote Gate refs, 2026-09-15; Gate-0/1/2 refs below are unchanged from the 2026-09-13 snapshot, Gate 3 was re-fetched):**
