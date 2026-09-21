@@ -281,6 +281,12 @@ class LocalPreviewAdapter:
             try:
                 evidence = json.loads(Path(evidence_ref).read_text(encoding="utf-8"))
                 values: list[int] = []
+                def as_tick(value):
+                    if isinstance(value, int) and not isinstance(value, bool):
+                        return value
+                    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
+                        return int(value.strip())
+                    return None
                 for key, fields in (("frames", ("best_effort_timestamp", "pts", "pkt_pts")),
                                     ("packets", ("pts",))):
                     for item in evidence.get(key, []) if isinstance(evidence, Mapping) else ():
@@ -290,8 +296,9 @@ class LocalPreviewAdapter:
                             continue
                         for field in fields:
                             value = item.get(field)
-                            if isinstance(value, int) and not isinstance(value, bool):
-                                values.append(value)
+                            tick = as_tick(value)
+                            if tick is not None:
+                                values.append(tick)
                 measured_pts = tuple(sorted(set(values)))
                 if start not in measured_pts or not any(value > start for value in measured_pts):
                     raise _refuse("SOURCE_PTS_NOT_OBSERVED")

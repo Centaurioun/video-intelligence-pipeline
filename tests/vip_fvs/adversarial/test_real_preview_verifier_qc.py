@@ -169,7 +169,7 @@ def test_verifier_rejects_producer_pts_when_pinned_sparse_evidence_disagrees(tmp
     source.write_bytes(b"source"); output.write_bytes(b"preview")
     artifact = _artifact(source, output, attempt="producer-attempt")
     plan, auth, evidence_path = _authority(tmp_path, source)
-    artifact = replace(artifact, source_revision_id="rev-sealed", source_start_pts=100, source_end_pts=137,
+    artifact = replace(artifact, source_revision_id="rev-sealed", selected_stream_index=2, source_start_pts=100, source_end_pts=137,
                        measured_source_pts=(100, 101, 102))
     with pytest.raises(ValueError, match="PTS_NOT_MEASURED"):
         verify_preview(artifact, source_path=source, attempt_id="attempt-1",
@@ -199,7 +199,7 @@ def test_verifier_accepts_sparse_vfr_next_pts_without_integer_adjacency(tmp_path
     assert verified.status == "PASS"
 
 
-def test_verifier_accepts_measured_stream_tail_without_synthetic_adjacency(tmp_path: Path):
+def test_verifier_refuses_stream_tail_without_explicit_tail_support(tmp_path: Path):
     source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
     source.write_bytes(b"source"); output.write_bytes(b"preview")
     plan, auth, evidence_path = _authority(tmp_path, source)
@@ -215,11 +215,11 @@ def test_verifier_accepts_measured_stream_tail_without_synthetic_adjacency(tmp_p
                        selected_stream_index=2, source_start_pts=191, source_end_pts=200,
                        ffprobe_tool={"path": str(probe), "sha256": probe_digest},
                        ffmpeg_tool={"path": str(ffmpeg), "sha256": ffmpeg_digest})
-    verified = verify_preview(artifact, source_path=source, attempt_id="attempt-1", plan_artifacts=plan,
-                              authorization=auth, source_evidence_path=evidence_path,
-                              source_probe_runner=lambda *a, **k: SimpleNamespace(
-                                  returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
-    assert verified.status == "PASS"
+    with pytest.raises(ValueError, match="STREAM_TAIL_NOT_SUPPORTED"):
+        verify_preview(artifact, source_path=source, attempt_id="attempt-1", plan_artifacts=plan,
+                       authorization=auth, source_evidence_path=evidence_path,
+                       source_probe_runner=lambda *a, **k: SimpleNamespace(
+                           returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
 
 
 def test_verifier_rejects_tampered_pinned_evidence_digest(tmp_path: Path):

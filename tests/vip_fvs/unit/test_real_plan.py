@@ -7,6 +7,10 @@ timeline bridge that Task 5 is allowed to construct.
 from __future__ import annotations
 
 from pathlib import Path
+import copy
+import hashlib
+import json
+import tempfile
 
 import pytest
 
@@ -18,7 +22,34 @@ from vip_fvs.review_bundle import ReviewBundle
 
 
 def _bundle() -> ReviewBundle:
-    return ReviewBundle.create(payload(), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+    from gate3.fixturegen import build_mp4
+    from vip_fvs.refinement_adapter import refine_retrieval_candidate
+    source = Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4"
+    source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
+    source_sha = hashlib.sha256(source.read_bytes()).hexdigest()
+    measured = dict(refine_retrieval_candidate(
+        {"source_path": str(source), "source_sha256": source_sha, "pts": 40, "rank": 1, "score": .9},
+        source_path=source, source_revision_id="rev-1", requested_pts=(40, 80),
+        stream_index=0, selected_stream_index=0, attempt_id="attempt-1",
+    ).measured_refinement)
+    measured["refinement_id"] = "refinement-1"
+    probe = source.with_name("vip-fvs-v3-plan-probe.json")
+    probe.write_text(json.dumps({"source_bytes_sha256": source_sha, "stream_index": 0,
+                                 "media_timescale": 1000, "pts_ticks": [0, 40, 80],
+                                 "frames": [{"stream_index": 0, "best_effort_timestamp": "0"},
+                                            {"stream_index": 0, "best_effort_timestamp": "40"},
+                                            {"stream_index": 0, "best_effort_timestamp": "80"}]},
+                                sort_keys=True, separators=(",", ":")) + "\n")
+    measured["source_probe_artifact_ref"] = str(probe)
+    measured["source_probe_digest"] = hashlib.sha256(probe.read_bytes()).hexdigest()
+    artifact = source.with_name("vip-fvs-v3-plan-refinement.json")
+    artifact.write_text(json.dumps(measured, sort_keys=True, separators=(",", ":")) + "\n")
+    raw = copy.deepcopy(payload())
+    raw["source"]["source_sha256"] = source_sha
+    raw["source"]["source_byte_count"] = source.stat().st_size
+    raw["source"]["timebase"] = {"num": 1, "den": 1000}
+    raw["refinement"].update({"evidence_artifact_ref": str(artifact), "evidence_digest": measured["evidence_digest"], "timebase": {"num": 1, "den": 1000}})
+    return ReviewBundle.create(raw, run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
 
 
 def _accept(bundle: ReviewBundle, **overrides):
@@ -37,7 +68,8 @@ def _binding_fixture(monkeypatch):
     Gate-3's byte-bound predicate is a separate measured-media concern; this
     seam lets the plan tests focus on exact identity and coordinate contracts.
     """
-    monkeypatch.setattr("gate3.refinement.is_binding_eligible", lambda record: True)
+    # V3 uses the real byte-bound predicate; retained for call-site compatibility.
+    return None
 
 
 def test_source_timeline_mapping_is_exact_same_timebase_and_half_open():

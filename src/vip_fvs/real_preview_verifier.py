@@ -81,8 +81,14 @@ def _evidence_facts(path: Path, expected_digest: str, selected_stream: int | Non
     if not isinstance(payload, Mapping):
         raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
     values: list[int] = []
+    def as_tick(value: Any) -> int | None:
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.strip().lstrip("-").isdigit():
+            return int(value.strip())
+        return None
     if isinstance(payload.get("pts_ticks"), list):
-        values.extend(v for v in payload["pts_ticks"] if isinstance(v, int) and not isinstance(v, bool))
+        values.extend(v for v in (as_tick(item) for item in payload["pts_ticks"]) if v is not None)
     for key, fields in (("frames", ("best_effort_timestamp", "pts", "pkt_pts")), ("packets", ("pts",))):
         rows = payload.get(key, [])
         if isinstance(rows, list):
@@ -93,8 +99,9 @@ def _evidence_facts(path: Path, expected_digest: str, selected_stream: int | Non
                     continue
                 for field in fields:
                     value = item.get(field)
-                    if isinstance(value, int) and not isinstance(value, bool):
-                        values.append(value)
+                    tick = as_tick(value)
+                    if tick is not None:
+                        values.append(tick)
     pts = tuple(sorted(set(values)))
     if not pts:
         raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")

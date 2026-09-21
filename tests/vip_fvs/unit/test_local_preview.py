@@ -8,10 +8,11 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import tempfile
 
 import pytest
 
-from tests.vip_fvs.unit.test_review_bundle import payload
+from tests.vip_fvs.unit.test_real_plan import _bundle
 from vip_fvs.human_decision import create_human_decision
 from vip_fvs.local_preview import (LocalPreviewAdapter, PreviewAuthorization, PreviewRefusal,
                                     tool_configuration_digest)
@@ -20,8 +21,7 @@ from vip_fvs.review_bundle import ReviewBundle
 
 
 def _plan(monkeypatch):
-    monkeypatch.setattr("gate3.refinement.is_binding_eligible", lambda record: True)
-    bundle = ReviewBundle.create(payload(), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+    bundle = _bundle()
     decision = create_human_decision(
         bundle=bundle, decision_id="decision-1", principal_kind="human", principal_ref="human:editor-1",
         decision_class="ACCEPT", rationale="Reviewed measured source interval.", target_plan_revision=1,
@@ -61,7 +61,7 @@ class Runner:
 def test_preview_uses_source_pts_and_publishes_hash_bound_nonproduction_artifact(monkeypatch, tmp_path: Path):
     artifacts = _plan(monkeypatch)
     source, output = tmp_path / "source.mp4", tmp_path / "previews"
-    source.write_bytes(b"synthetic-source")
+    source.write_bytes((Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4").read_bytes())
     ffprobe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
     ffprobe.write_bytes(b"probe-tool"); ffmpeg.write_bytes(b"ffmpeg-tool")
     runner = Runner()
@@ -85,7 +85,7 @@ def test_preview_uses_source_pts_and_publishes_hash_bound_nonproduction_artifact
 def test_missing_or_stale_authorization_refuses_before_subprocess(monkeypatch, tmp_path: Path):
     artifacts = _plan(monkeypatch)
     source, output = tmp_path / "source.mp4", tmp_path / "previews"
-    source.write_bytes(b"synthetic-source")
+    source.write_bytes((Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4").read_bytes())
     ffprobe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
     ffprobe.write_bytes(b"probe-tool"); ffmpeg.write_bytes(b"ffmpeg-tool")
     runner = Runner()
@@ -107,7 +107,7 @@ def test_missing_or_stale_authorization_refuses_before_subprocess(monkeypatch, t
 def test_expired_authorization_refuses_before_source_probe(monkeypatch, tmp_path: Path):
     artifacts = _plan(monkeypatch)
     source, output = tmp_path / "source.mp4", tmp_path / "previews"
-    source.write_bytes(b"synthetic-source")
+    source.write_bytes((Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4").read_bytes())
     ffprobe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
     ffprobe.write_bytes(b"probe-tool"); ffmpeg.write_bytes(b"ffmpeg-tool")
     runner = Runner()

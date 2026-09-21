@@ -8,6 +8,7 @@ probe -> semantic candidate -> measured source-PTS refinement preparation.
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -47,6 +48,18 @@ def _runtime():
         fake=False,
         runtime_identity="test-injected-semantic-runtime/v1",
     )
+
+
+def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target phrase") -> dict:
+    space = runtime.semantic_space
+    return {"authorization_id": "auth-test", "source_path": str(source.resolve()), "source_revision_id": "rev-generated-1",
+            "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "query_digest": hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
+            "model_identity": space.model_identity, "model_revision": space.frozen_revision,
+            "weights_sha256": space.weights_sha256, "semantic_space_id": space.frozen_revision,
+            "index_root": str(index.resolve()), "index_digest": hashlib.sha256(json.dumps(str(index), separators=(",", ":")).encode()).hexdigest(),
+            "output_root": str(output.resolve()), "allowed_stages": ["probe", "retrieve", "refine"], "local_only": True,
+            "discovery_policy_ref": "discover", "refinement_policy_ref": "refine", "policy_digest": "1" * 64, "scope_digest": "2" * 64}
 
 
 def _probe(source: Path, run_dir: Path) -> RealSourceProbeBinding:
@@ -125,7 +138,7 @@ def test_real_service_never_routes_through_synthetic_probe(tmp_path, monkeypatch
     request = RealSourceRequest(
         source_path=source,
         query="target phrase",
-        authorization=object(),
+        authorization=_auth(source, tmp_path / "index", tmp_path / "out", _runtime()),
         runtime=_runtime(),
         index_root=tmp_path / "index",
         output_root=tmp_path / "out",
@@ -156,7 +169,7 @@ def test_source_mutation_between_measured_probe_and_refinement_is_quarantined(tm
     request = RealSourceRequest(
         source_path=source,
         query="target phrase",
-        authorization=Authorized(),
+        authorization=_auth(source, Authorized.index_root, Authorized.output_root, _runtime()),
         runtime=_runtime(),
         index_root=Authorized.index_root,
         output_root=Authorized.output_root,
@@ -183,7 +196,7 @@ def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
         lambda *args, **kwargs: type("Retrieved", (), {"hits": ()})(),
     )
     request = RealSourceRequest(
-        source_path=source, query="target phrase", authorization=object(), runtime=_runtime(),
+        source_path=source, query="target phrase", authorization=_auth(source, tmp_path / "index", tmp_path / "out", _runtime()), runtime=_runtime(),
         index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
         source_revision_id="rev-generated-1", attempt_id="attempt-1", probe_executable=Path("/opt/tools/ffprobe"),
     )

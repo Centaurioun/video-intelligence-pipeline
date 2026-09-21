@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import tempfile
 from subprocess import CompletedProcess
 
 import pytest
@@ -29,7 +30,7 @@ class RecordingRunner:
 
 def _paths(tmp_path: Path):
     source, output = tmp_path / "source.mp4", tmp_path / "previews"
-    source.write_bytes(b"synthetic-source")
+    source.write_bytes((Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4").read_bytes())
     ffprobe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
     ffprobe.write_bytes(b"probe-tool")
     ffmpeg.write_bytes(b"ffmpeg-tool")

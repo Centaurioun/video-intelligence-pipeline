@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,6 +25,18 @@ def _runtime():
         fake=False,
         runtime_identity="test-injected-semantic-runtime/v1",
     )
+
+
+def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target phrase") -> dict:
+    space = runtime.semantic_space
+    return {"authorization_id": "auth-test", "source_path": str(source.resolve()), "source_revision_id": "rev-generated-1",
+            "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "query_digest": hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
+            "model_identity": space.model_identity, "model_revision": space.frozen_revision,
+            "weights_sha256": space.weights_sha256, "semantic_space_id": space.frozen_revision,
+            "index_root": str(index.resolve()), "index_digest": hashlib.sha256(json.dumps(str(index), separators=(",", ":")).encode()).hexdigest(),
+            "output_root": str(output.resolve()), "allowed_stages": ["probe", "retrieve", "refine"], "local_only": True,
+            "discovery_policy_ref": "discover", "refinement_policy_ref": "refine", "policy_digest": "1" * 64, "scope_digest": "2" * 64}
 
 
 def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_probe(
@@ -53,6 +66,13 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
         "vip_fvs.source_adapter._synthetic_probe",
         lambda *a, **k: pytest.fail("real preparation used synthetic probe"),
     )
+    measured = {"refinement_id": "ref-v3-test", "evidence_digest": "b" * 64, "source_revision_id": "rev-generated-1",
+                "stream_index": 0, "source_content_digest": source_digest, "start_ticks": 40, "end_ticks": 80,
+                "time_base": {"num": 1, "den": 1000}, "produced_by_gate3_refinement_attempt": True,
+                "evidence_class": "MEASURED", "byte_authority": {"container_path": str(source)}}
+    request_runtime = _runtime()
+    monkeypatch.setattr("vip_fvs.real_source_service.refine_retrieval_candidate",
+                        lambda *a, **k: SimpleNamespace(measured_refinement=measured, binding_eligible=True))
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
         lambda *a, **k: SimpleNamespace(hits=(SimpleNamespace(
@@ -64,8 +84,8 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
     request = RealSourceRequest(
         source_path=source,
         query="target phrase",
-        authorization=object(),
-        runtime=_runtime(),
+        authorization=_auth(source, tmp_path / "index", tmp_path / "out", request_runtime),
+        runtime=request_runtime,
         index_root=tmp_path / "index",
         output_root=tmp_path / "out",
         run_dir=run_dir,
@@ -108,7 +128,7 @@ def test_prepare_real_source_fails_closed_on_retrieval_error(tmp_path: Path, mon
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("index failed")))
     request = RealSourceRequest(
-        source_path=source, query="target phrase", authorization=object(), runtime=_runtime(),
+        source_path=source, query="target phrase", authorization=_auth(source, tmp_path / "index", tmp_path / "out", _runtime()), runtime=_runtime(),
         index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=run_dir,
         source_revision_id="rev-generated-1", attempt_id="attempt-generated-1", selected_stream_index=0,
     )
