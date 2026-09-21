@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from persistent_local_index.model_space import semantic_space_id
 
 from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import RealSourcePreparationRefusal, RealSourceRequest, prepare_real_source
@@ -29,7 +30,7 @@ def _auth(source: Path, index: Path, query: str, revision: str, runtime) -> dict
         "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         "query_digest": hashlib.sha256((f'"{query}"').encode()).hexdigest(),
         "model_identity": space.model_identity, "model_revision": space.frozen_revision,
-        "weights_sha256": space.weights_sha256, "semantic_space_id": space.frozen_revision,
+        "weights_sha256": space.weights_sha256, "semantic_space_id": semantic_space_id(space),
         "index_root": str(index.resolve()), "index_digest": hashlib.sha256((f'"{str(index)}"').encode()).hexdigest(), "output_root": str((index.parent / "out").resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "local_only": True, "discovery_policy_ref": "discover-v3", "refinement_policy_ref": "refine-v3",
         "policy_digest": "1" * 64, "scope_digest": "2" * 64,
@@ -52,7 +53,7 @@ def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Pat
         {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "pts_ticks": [40, 80]},
         "a" * 64, str(run / "probe.json"), str(run / "raw.json"), str(run / "probe.json"), "policy")
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
-    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: SimpleNamespace(hits=(SimpleNamespace(source_sha256=digest, source_path=str(source), rank=1, score=.9, pts=40),)))
+    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generation-v3", hits=(SimpleNamespace(source_sha256=digest, source_path=str(source), rank=1, score=.9, pts=40),)))
     calls = []
     measured = {"refinement_id": "ref-v3", "evidence_digest": "b" * 64, "source_revision_id": "rev", "stream_index": 0,
                 "source_content_digest": digest, "start_ticks": 40, "end_ticks": 80, "time_base": {"num": 1, "den": 1000},

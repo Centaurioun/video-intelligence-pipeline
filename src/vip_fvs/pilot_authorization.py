@@ -228,6 +228,7 @@ def require_prepare_authorization(
     model_identity: str,
     model_revision: str,
     weights_sha256: str,
+    semantic_space_id: str | None = None,
     index_root: Path,
     output_root: Path,
     selected_stream_index: int | None = None,
@@ -260,6 +261,8 @@ def require_prepare_authorization(
         raise _fail("PREPARE_AUTHORIZATION_MODEL_REVISION_MISMATCH")
     if weights_sha256 != authorization.weights_sha256:
         raise _fail("PREPARE_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
+    if semantic_space_id is not None and authorization.semantic_space_id != semantic_space_id:
+        raise _fail("PREPARE_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
     if not _same_path(authorization.index_root, Path(index_root)):
         raise _fail("PREPARE_AUTHORIZATION_INDEX_ROOT_MISMATCH")
     if authorization.index_digest != hashlib.sha256(json.dumps(str(Path(index_root).resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest():

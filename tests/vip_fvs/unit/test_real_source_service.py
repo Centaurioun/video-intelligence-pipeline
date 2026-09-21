@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 from vip_fvs.local_semantic import checked_runtime
+from persistent_local_index.model_space import semantic_space_id
 from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import (
     RealSourcePreparationRefusal,
@@ -56,7 +57,7 @@ def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target
             "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "query_digest": hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
             "model_identity": space.model_identity, "model_revision": space.frozen_revision,
-            "weights_sha256": space.weights_sha256, "semantic_space_id": space.frozen_revision,
+            "weights_sha256": space.weights_sha256, "semantic_space_id": semantic_space_id(space),
             "index_root": str(index.resolve()), "index_digest": hashlib.sha256(json.dumps(str(index), separators=(",", ":")).encode()).hexdigest(),
             "output_root": str(output.resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"], "local_only": True,
             "discovery_policy_ref": "discover", "refinement_policy_ref": "refine", "policy_digest": "1" * 64, "scope_digest": "2" * 64}
@@ -183,6 +184,7 @@ def test_source_mutation_between_measured_probe_and_refinement_is_quarantined(tm
 
 def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
     source = _source(tmp_path)
+    runtime = _runtime()
     measured = _probe(source, tmp_path / "run")
     observed = {}
 
@@ -193,13 +195,32 @@ def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", probe)
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
-        lambda *args, **kwargs: type("Retrieved", (), {"hits": ()})(),
+        lambda *args, **kwargs: type("Retrieved", (), {"space_id": semantic_space_id(runtime.semantic_space), "generation_id": "generation-test", "hits": ()})(),
     )
     request = RealSourceRequest(
-        source_path=source, query="target phrase", authorization=_auth(source, tmp_path / "index", tmp_path / "out", _runtime()), runtime=_runtime(),
+        source_path=source, query="target phrase", authorization=_auth(source, tmp_path / "index", tmp_path / "out", runtime), runtime=runtime,
         index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
         source_revision_id="rev-generated-1", attempt_id="attempt-1", probe_executable=Path("/opt/tools/ffprobe"),
     )
     with pytest.raises(RealSourcePreparationRefusal, match="NO_SEMANTIC_MATCH"):
         prepare_real_source(request)
     assert observed["executable"] == Path("/opt/tools/ffprobe")
+
+
+def test_service_rejects_retrieval_space_mismatch(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    runtime = _runtime()
+    measured = _probe(source, tmp_path / "run")
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: measured)
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.retrieve_local_semantic",
+        lambda *args, **kwargs: type("Retrieved", (), {"space_id": "f" * 64, "generation_id": "generation-test", "hits": ()})(),
+    )
+    request = RealSourceRequest(
+        source_path=source, query="target phrase",
+        authorization=_auth(source, tmp_path / "index", tmp_path / "out", runtime), runtime=runtime,
+        index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
+        source_revision_id="rev-generated-1", attempt_id="attempt-1",
+    )
+    with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH"):
+        prepare_real_source(request)

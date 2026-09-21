@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
+from persistent_local_index.model_space import semantic_space_id
 from .real_source_probe import RealSourceProbeBinding, assert_source_unchanged, probe_real_source
 from .refinement_adapter import refine_retrieval_candidate
 from .review_bundle import ReviewBundle, save_review_bundle
@@ -91,11 +92,12 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
     if authorized_stream is not None and request.selected_stream_index is not None and authorized_stream != request.selected_stream_index:
         raise _refuse("PREPARE_AUTHORIZATION_STREAM_SCOPE_MISMATCH")
     semantic_space = request.runtime.semantic_space
+    canonical_space_id = semantic_space_id(semantic_space)
     runtime_values = {
         "model_identity": str(getattr(semantic_space, "model_identity", "unknown")),
         "model_revision": str(getattr(semantic_space, "frozen_revision", "")),
         "weights_sha256": str(getattr(semantic_space, "weights_sha256", "")),
-        "semantic_space_id": str(getattr(semantic_space, "space_id", getattr(semantic_space, "frozen_revision", ""))),
+        "semantic_space_id": canonical_space_id,
     }
     for key, value in runtime_values.items():
         if _value(auth, key, None) != value:
@@ -213,7 +215,15 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                 probe, request.query, request.index_root, runtime=request.runtime,
                 top_k=request.top_k, invocation_ref=f"fvs:real:{request.attempt_id}",
             )
+            retrieved_space_id = _value(retrieved, "space_id", None)
+            if retrieved_space_id != semantic_space_id(request.runtime.semantic_space):
+                raise _refuse("RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH")
+            retrieved_generation_id = _value(retrieved, "generation_id", None)
+            if not isinstance(retrieved_generation_id, str) or not retrieved_generation_id.strip():
+                raise _refuse("RETRIEVAL_GENERATION_ID_INVALID")
             hits = tuple(retrieved.hits)
+        except RealSourcePreparationRefusal:
+            raise
         except (OSError, ValueError, RuntimeError) as exc:
             raise _refuse(f"SEMANTIC_RETRIEVAL_FAILED:{type(exc).__name__}:{exc}") from exc
         assert_source_unchanged(probe)
@@ -278,7 +288,8 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     }
     semantic_space = request.runtime.semantic_space
     model_identity = str(getattr(semantic_space, "model_identity", "unknown"))
-    generation_id = str(getattr(semantic_space, "frozen_revision", request.attempt_id))
+    retrieved_space_id = str(_value(retrieved, "space_id", ""))
+    retrieved_generation_id = str(_value(retrieved, "generation_id", ""))
     payload = {
         "bundle_id": f"bundle:{request.attempt_id}", "run_id": request.attempt_id,
         "created_at": "1970-01-01T00:00:00Z", "review_status": "AWAITING_EDITORIAL_DECISION",
@@ -290,9 +301,9 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                            "policy_digest": str(_value(request.authorization, "policy_digest", _sha({"policy": request.policy_identity}))),
                            "scope_digest": str(_value(request.authorization, "scope_digest", _sha({"source": probe.source_sha256})))},
         "query": {"query_id": f"query:{request.attempt_id}", "text": request.query, "digest": _sha(request.query)},
-        "generation": {"attempt_id": request.attempt_id, "generation_id": generation_id,
-                        "semantic_space_id": str(getattr(semantic_space, "space_id", generation_id)),
-                        "model_identity": model_identity, "model_revision": str(getattr(semantic_space, "frozen_revision", generation_id)),
+        "generation": {"attempt_id": request.attempt_id, "generation_id": retrieved_generation_id,
+                        "semantic_space_id": retrieved_space_id,
+                        "model_identity": model_identity, "model_revision": str(getattr(semantic_space, "frozen_revision", retrieved_generation_id)),
                         "weights_digest": str(getattr(semantic_space, "weights_sha256", "0" * 64)),
                         "processor_digest": str(getattr(semantic_space, "processor_digest", "0" * 64)),
                         "index_ref": str(request.index_root), "index_digest": _sha(str(request.index_root)),

@@ -9,6 +9,7 @@ import os
 import stat
 
 from vip_fvs import cli
+from persistent_local_index.model_space import semantic_space_id
 
 
 def test_preview_real_dispatches_to_sealed_preview_chain(monkeypatch, tmp_path: Path, capsys):
@@ -82,7 +83,7 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
         return SimpleNamespace(returncode=0, stdout=json.dumps(probe_payload).encode(), stderr=b"")
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
-        lambda *a, **k: SimpleNamespace(hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(source), rank=1, score=.9, pts=0),)),
+        lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generated-generation", hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(source), rank=1, score=.9, pts=0),)),
     )
     auth = {
         "authorization_id": "prepare-auth-v3", "source_path": str(source.resolve()),
@@ -91,7 +92,7 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
         "model_identity": runtime.semantic_space.model_identity,
         "model_revision": runtime.semantic_space.frozen_revision,
         "weights_sha256": runtime.semantic_space.weights_sha256,
-        "semantic_space_id": runtime.semantic_space.frozen_revision,
+        "semantic_space_id": semantic_space_id(runtime.semantic_space),
         "index_root": str(index_root.resolve()), "index_digest": hashlib.sha256((f'"{index_root}"').encode()).hexdigest(),
         "output_root": str(output_root.resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "local_only": True, "discovery_policy_ref": "discover-v3", "refinement_policy_ref": "refine-v3",

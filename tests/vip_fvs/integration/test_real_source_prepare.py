@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from vip_fvs.local_semantic import checked_runtime
+from persistent_local_index.model_space import semantic_space_id
 from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import RealSourcePreparationRefusal, RealSourceRequest, prepare_real_source
 from vip_fvs.review_bundle import ReviewBundle
@@ -33,7 +34,7 @@ def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target
             "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "query_digest": hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
             "model_identity": space.model_identity, "model_revision": space.frozen_revision,
-            "weights_sha256": space.weights_sha256, "semantic_space_id": space.frozen_revision,
+            "weights_sha256": space.weights_sha256, "semantic_space_id": semantic_space_id(space),
             "index_root": str(index.resolve()), "index_digest": hashlib.sha256(json.dumps(str(index), separators=(",", ":")).encode()).hexdigest(),
             "output_root": str(output.resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"], "local_only": True,
             "discovery_policy_ref": "discover", "refinement_policy_ref": "refine", "policy_digest": "1" * 64, "scope_digest": "2" * 64}
@@ -75,7 +76,7 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
                         lambda *a, **k: SimpleNamespace(measured_refinement=measured, binding_eligible=True))
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
-        lambda *a, **k: SimpleNamespace(hits=(SimpleNamespace(
+        lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(request_runtime.semantic_space), generation_id="generated-generation-v5", hits=(SimpleNamespace(
             source_sha256=source_digest, source_path=str(source), rank=1, score=0.9, pts=40,
             timestamp_human="00:00:00.040",
         ),)),
@@ -110,6 +111,8 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
     assert payload["refinement"]["source_pts_interval"]["start"] == 40
     assert payload["refinement"]["source_pts_interval"]["end"] == 80
     assert payload["presentation"]["display_only"] is True
+    assert payload["generation"]["semantic_space_id"] == semantic_space_id(request_runtime.semantic_space)
+    assert payload["generation"]["generation_id"] == "generated-generation-v5"
 
 
 def test_prepare_real_source_fails_closed_on_retrieval_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -174,13 +174,15 @@ def _prepare_real(args: Any) -> dict[str, Any]:
         raise SystemExit(str(exc)) from exc
     runtime = _real_runtime(args)
     semantic_space = runtime.semantic_space
+    from persistent_local_index.model_space import semantic_space_id
     try:
         require_prepare_authorization(owner_authorization, source_path=Path(args.source),
             source_revision_id=args.source_revision_id, query=args.query,
             model_root=Path(args.model_root), model_identity=str(semantic_space.model_identity),
             model_revision=str(semantic_space.frozen_revision),
             weights_sha256=str(semantic_space.weights_sha256), index_root=Path(args.index_root),
-            output_root=Path(args.output_root), selected_stream_index=getattr(args, "selected_stream_index", None))
+            output_root=Path(args.output_root), selected_stream_index=getattr(args, "selected_stream_index", None),
+            semantic_space_id=semantic_space_id(semantic_space))
     except PilotAuthorizationError as exc:
         raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
     authorization = {
