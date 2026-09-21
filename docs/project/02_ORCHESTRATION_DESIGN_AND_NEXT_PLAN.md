@@ -78,6 +78,21 @@ Hard boundaries remain:
 
 Do not begin the next implementation from `ca3e1785...` alone if doing so would drop the pilot-discovered parser/model-root fixes; either base on `b1784038...` or integrate `0a1c1a0...` explicitly.
 
+### 2026-09-22 real-source FVS integration disposition
+
+The next-plan frontier has advanced to a bounded local-real, non-production
+preview milestone represented on main by the accepted FVS implementation,
+source-native measured refinement, explicit editorial/plan boundaries,
+authorization-gated preview, independent verifier/QC, digest-bound receipt,
+and the autonomous-remediation policy. The current disposition is
+`REAL_SOURCE_FVS_LOCAL_NON_PRODUCTION_PREVIEW_PASS`.
+
+This does not authorize production render/export, protected/archive expansion,
+Gate promotion, provider/cloud/model activity, or archive-scale quality claims.
+The v4 receipt and diagnostic/failure lineage remain linked in the run records;
+technical preview success does not imply visual/audio observation or an
+editorial decision.
+
   
 **Ref snapshot:** dated 2026-09-15; re-fetch the Gate controller refs before treating any SHA below as current.
 
@@ -146,6 +161,17 @@ Child prompts must be self-contained and bind exact authority/dependency SHAs. O
 ---
 
 ## 4. Durable Goal Semantics
+
+Milestone Goals use the bounded autonomous failure-remediation loop defined in
+the repository-wide remote-durability protocol. Intermediate failures remain
+internal scheduler events: preserve evidence, perform systematic root-cause
+investigation, add RED coverage before behavior changes, review and verify the
+smallest fix, then retry under a fresh digest-bound attempt authorization.
+Standing remediation authority cannot widen source, timing, provider/model,
+production/export, destructive, or Gate-promotion scope. Three confirmed
+failed generations in one load-bearing area trigger architecture
+reconsideration; otherwise the controller continues to the existing hard
+boundary or terminal milestone state.
 
 Each Gate root Harness session uses at most one active durable Goal.
 
