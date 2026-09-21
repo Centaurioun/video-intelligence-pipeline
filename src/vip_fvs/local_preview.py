@@ -1,0 +1,294 @@
+"""Authorization-gated local preview materialization for the REAL FVS path.
+
+This is deliberately a small, non-production adapter.  It consumes a sealed
+``RealPlanArtifacts`` value, invokes explicitly configured local tools through
+an injected subprocess seam, and publishes a new preview file only after all
+measurements and source-integrity checks have succeeded.  It never uses the
+synthetic renderer and never grants export or production authority.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+from datetime import datetime, timezone
+from typing import Any, Callable, Mapping
+
+from .real_plan import RealPlanArtifacts
+
+
+class PreviewRefusal(RuntimeError):
+    """Fail-closed refusal; the stable prefix is suitable for CLI/QC use."""
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _digest(value: Any) -> str:
+    return _sha(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                          ensure_ascii=False, allow_nan=False).encode())
+
+
+def _refuse(reason: str, detail: str = "") -> PreviewRefusal:
+    return PreviewRefusal(reason + ((": " + detail) if detail else ""))
+
+
+def _local_path(value: str | os.PathLike[str], name: str) -> Path:
+    raw = str(value)
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw) or "://" in raw:
+        raise _refuse("LOCAL_SOURCE_REQUIRED", name)
+    path = Path(value)
+    if not path.is_absolute():
+        raise _refuse("ABSOLUTE_PATH_REQUIRED", name)
+    return path
+
+
+def _inside(path: Path, root: Path) -> bool:
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def _tool_identity(path: Path, label: str) -> dict[str, Any]:
+    if not path.is_absolute() or not path.is_file():
+        raise _refuse("MISSING_TOOL_IDENTITY", label)
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise _refuse("MISSING_TOOL_IDENTITY", str(exc)) from exc
+    return {"path": str(path), "sha256": _sha(data), "version": "INJECTED_OR_NOT_OBSERVED"}
+
+
+@dataclass(frozen=True)
+class PreviewAuthorization:
+    """Closed, digest-bound authorization for one non-production preview."""
+
+    authorization_id: str
+    policy_identity: str
+    scope: str
+    plan_digest: str
+    source_revision_id: str
+    source_sha256: str
+    placement_digest: str
+    mapping_digest: str
+    output_root: Path
+    issued_at: str = ""
+    expires_at: str | None = None
+    revoked: bool = False
+    production_eligible: bool = False
+    export_eligible: bool = False
+    timeout_seconds: float = 60.0
+    max_output_bytes: int = 100_000_000
+    record_digest: str = field(default="")
+
+    def __post_init__(self) -> None:
+        if not self.authorization_id.strip() or not self.policy_identity.strip():
+            raise ValueError("authorization identity is required")
+        if self.scope != "NON_PRODUCTION_PREVIEW":
+            raise ValueError("authorization scope must be NON_PRODUCTION_PREVIEW")
+        for name in ("plan_digest", "source_sha256", "placement_digest", "mapping_digest"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                raise ValueError(f"{name} must be a SHA-256 digest")
+        if self.production_eligible or self.export_eligible:
+            raise ValueError("preview authorization cannot grant production/export authority")
+        if not isinstance(self.output_root, Path) or not self.output_root.is_absolute():
+            raise ValueError("output_root must be an absolute Path")
+        if self.timeout_seconds <= 0 or self.max_output_bytes <= 0:
+            raise ValueError("preview limits must be positive")
+        expected = self.compute_digest()
+        if self.record_digest and self.record_digest != expected:
+            raise ValueError("authorization digest mismatch")
+        object.__setattr__(self, "record_digest", expected)
+
+    def _preimage(self) -> dict[str, Any]:
+        return {"authorization_id": self.authorization_id, "policy_identity": self.policy_identity,
+                "scope": self.scope, "plan_digest": self.plan_digest,
+                "source_revision_id": self.source_revision_id, "source_sha256": self.source_sha256,
+                "placement_digest": self.placement_digest, "mapping_digest": self.mapping_digest,
+                "output_root": str(self.output_root), "issued_at": self.issued_at,
+                "expires_at": self.expires_at, "revoked": self.revoked,
+                "production_eligible": self.production_eligible, "export_eligible": self.export_eligible,
+                "timeout_seconds": self.timeout_seconds, "max_output_bytes": self.max_output_bytes}
+
+    def compute_digest(self) -> str:
+        return _digest(self._preimage())
+
+
+@dataclass(frozen=True)
+class PreviewArtifact:
+    output_path: Path
+    output_bytes: int
+    output_sha256: str
+    source_sha256_before: str
+    source_sha256_after: str
+    source_byte_count_before: int
+    source_byte_count_after: int
+    source_revision_id: str
+    selected_stream_index: int
+    source_timebase_num: int
+    source_timebase_den: int
+    source_start_pts: int
+    source_end_pts: int
+    plan_digest: str
+    placement_digest: str
+    mapping_digest: str
+    authorization_digest: str
+    ffprobe_argv: tuple[str, ...]
+    ffmpeg_argv: tuple[str, ...]
+    ffprobe_tool: Mapping[str, Any]
+    ffmpeg_tool: Mapping[str, Any]
+    production_eligible: bool = False
+    export_eligible: bool = False
+    mapping_state: str = "NOT_OBSERVED"
+
+
+def _completed(result: Any) -> tuple[int, bytes]:
+    code = getattr(result, "returncode", 1)
+    stdout = getattr(result, "stdout", b"")
+    if isinstance(stdout, str):
+        stdout = stdout.encode()
+    return int(code), stdout if isinstance(stdout, bytes) else b""
+
+
+class LocalPreviewAdapter:
+    """Materialize one bounded, local-only preview with injected tools."""
+
+    def __init__(self, *, runner: Callable[..., Any] | None = None):
+        self.runner = runner or subprocess.run
+
+    def render_preview(self, artifacts: RealPlanArtifacts, *, authorization: PreviewAuthorization,
+                       source_path: str | os.PathLike[str], output_root: str | os.PathLike[str],
+                       ffprobe_executable: str | os.PathLike[str],
+                       ffmpeg_executable: str | os.PathLike[str],
+                       timeout_seconds: float | None = None) -> PreviewArtifact:
+        if not isinstance(artifacts, RealPlanArtifacts) or not isinstance(authorization, PreviewAuthorization):
+            raise _refuse("MISSING_AUTHORIZATION")
+        if authorization.revoked:
+            raise _refuse("STALE")
+        if authorization.expires_at is not None:
+            try:
+                expiry = datetime.fromisoformat(authorization.expires_at.replace("Z", "+00:00"))
+                if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+                    raise _refuse("STALE")
+            except ValueError as exc:
+                raise _refuse("STALE", "invalid expiry") from exc
+        if artifacts.plan.export_eligible or authorization.production_eligible or authorization.export_eligible:
+            raise _refuse("INVALID_SCOPE")
+        if authorization.plan_digest != artifacts.plan.digest:
+            raise _refuse("STALE", "plan digest")
+        if authorization.placement_digest != _digest(artifacts.placement.to_record()):
+            raise _refuse("STALE", "placement digest")
+        if authorization.mapping_digest != artifacts.mapping.record_digest:
+            raise _refuse("STALE", "mapping digest")
+        source = _local_path(source_path, "source")
+        root = _local_path(output_root, "output_root")
+        if root != authorization.output_root:
+            raise _refuse("PATH_ESCAPE", "output root is not authorized")
+        root.mkdir(parents=True, exist_ok=True)
+        if not source.is_file() or _inside(source, root):
+            raise _refuse("PATH_ESCAPE", "source/output roles overlap")
+        probe = _local_path(ffprobe_executable, "ffprobe")
+        ffmpeg = _local_path(ffmpeg_executable, "ffmpeg")
+        probe_id, ffmpeg_id = _tool_identity(probe, "ffprobe"), _tool_identity(ffmpeg, "ffmpeg")
+        timeout = authorization.timeout_seconds if timeout_seconds is None else timeout_seconds
+        if timeout <= 0 or timeout > authorization.timeout_seconds:
+            raise _refuse("UNSUPPORTED_OPTIONS", "timeout")
+
+        refinement = artifacts.plan.pinned_refinements.get(artifacts.mapping.source_refinement_id)
+        if not isinstance(refinement, Mapping):
+            raise _refuse("INVALID_TIMING_DOMAIN")
+        if refinement.get("source_revision_id") != authorization.source_revision_id:
+            raise _refuse("STALE", "source revision")
+        interval = refinement.get("source_pts_interval", {})
+        if (interval.get("time_domain") != "source_pts" or interval.get("endpoint_semantics") != "half_open"
+                or any(isinstance(interval.get(k), bool) or not isinstance(interval.get(k), int) for k in ("start", "end"))):
+            raise _refuse("INVALID_TIMING_DOMAIN")
+        start, end = interval["start"], interval["end"]
+        if end <= start:
+            raise _refuse("INVALID_TIMING_DOMAIN")
+        tb = refinement.get("timebase", {})
+        if (tb.get("num"), tb.get("den")) != (artifacts.mapping.source_timebase_num, artifacts.mapping.source_timebase_den):
+            raise _refuse("INVALID_TIMING_DOMAIN")
+        try:
+            before_bytes = source.read_bytes()
+        except OSError as exc:
+            raise _refuse("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
+        before = _sha(before_bytes)
+        if before != authorization.source_sha256:
+            raise _refuse("SOURCE_DIGEST_MISMATCH")
+        stream_index = int(refinement["selected_stream_index"])
+        ffprobe_argv = (str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(source))
+        try:
+            result = self.runner(list(ffprobe_argv), shell=False, capture_output=True, check=False, timeout=timeout)
+        except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
+            raise _refuse("PROBE_FAILED", str(exc)) from exc
+        code, stdout = _completed(result)
+        if code != 0:
+            raise _refuse("PROBE_FAILED")
+        try:
+            payload = json.loads(stdout.decode("utf-8"))
+            streams = [s for s in payload["streams"] if s.get("codec_type") == "video"]
+            selected = next(s for s in streams if int(s["index"]) == stream_index)
+            if str(selected.get("time_base")) != f"{tb['num']}/{tb['den']}":
+                raise ValueError("timebase mismatch")
+        except (KeyError, StopIteration, TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise _refuse("PROBE_MISMATCH", str(exc)) from exc
+        start_s, end_s = f"{start * tb['num']}/{tb['den']}", f"{end * tb['num']}/{tb['den']}"
+        final = root / f"{artifacts.plan.plan_id}.preview.mp4"
+        fd, temp_name = tempfile.mkstemp(prefix=f".{final.name}.", suffix=".tmp", dir=str(root))
+        os.close(fd); temp = Path(temp_name)
+        ffmpeg_argv = (str(ffmpeg), "-v", "error", "-nostdin", "-i", str(source), "-map", f"0:{stream_index}",
+                       "-ss", start_s, "-to", end_s, "-c", "copy", "-f", "mp4", str(temp))
+        try:
+            try:
+                result = self.runner(list(ffmpeg_argv), shell=False, capture_output=True, check=False, timeout=timeout)
+            except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
+                raise _refuse("RENDER_FAILED", str(exc)) from exc
+            code, _ = _completed(result)
+            if code != 0 or not temp.is_file() or temp.stat().st_size <= 0 or temp.stat().st_size > authorization.max_output_bytes:
+                raise _refuse("RENDER_FAILED")
+            output_probe_argv = (str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(temp))
+            try:
+                output_probe = self.runner(list(output_probe_argv), shell=False, capture_output=True, check=False, timeout=timeout)
+            except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
+                raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
+            output_code, output_stdout = _completed(output_probe)
+            if output_code != 0:
+                raise _refuse("OUTPUT_PROBE_FAILED")
+            try:
+                output_payload = json.loads(output_stdout.decode("utf-8"))
+                if not any(s.get("codec_type") == "video" for s in output_payload["streams"]):
+                    raise ValueError("output has no video stream")
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+                raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
+            after_bytes = source.read_bytes(); after = _sha(after_bytes)
+            if after != before or len(after_bytes) != len(before_bytes):
+                raise _refuse("SOURCE_DIGEST_MISMATCH")
+            output_bytes = temp.read_bytes(); output_hash = _sha(output_bytes)
+            # Hard-link publication never overwrites an existing authoritative preview.
+            try:
+                os.link(temp, final)
+            except FileExistsError as exc:
+                raise _refuse("OUTPUT_EXISTS") from exc
+            temp.unlink(missing_ok=True)
+            return PreviewArtifact(final, len(output_bytes), output_hash, before, after,
+                                   len(before_bytes), len(after_bytes),
+                                   authorization.source_revision_id, stream_index, tb["num"], tb["den"],
+                                   start, end, artifacts.plan.digest,
+                                   authorization.placement_digest, artifacts.mapping.record_digest,
+                                   authorization.record_digest, ffprobe_argv, ffmpeg_argv,
+                                   probe_id, ffmpeg_id)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+__all__ = ["LocalPreviewAdapter", "PreviewAuthorization", "PreviewArtifact", "PreviewRefusal"]
