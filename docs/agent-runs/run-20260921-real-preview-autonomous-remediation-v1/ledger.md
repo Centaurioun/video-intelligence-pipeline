@@ -60,6 +60,7 @@ preexisting_dirty_state=preserved in original planning worktree; execution workt
   sealed interval. This is measured source evidence, not visual/audio evidence.
 - focused post-remediation suite: 37 passed under the bundled Python 3.14
   runtime with `PYTHONPATH=.:src:experiments`.
+- full repository suite after integration: 608 passed, 10 skipped.
 
 ## Eligible real preview attempt v3
 
