@@ -1,0 +1,12 @@
+{
+  "run_id": "run-20260921-real-source-fvs-mainline-integration-v1",
+  "canonical_main": "c3ce4dfc1bee215d4f836b31f1facbe1c6d4443c",
+  "integration_candidate": "2c4f4cae49c24e25485bbf4e76974c12c12b0d87",
+  "source_remediation": "29d79d0c5ea63fe1fe1fe0096d92d862b9d9d504",
+  "policy_commit": "5565e14e091d7937a3cf46137586390c3b1c4ca9",
+  "status": "VERIFIED_SUCCESS",
+  "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW",
+  "real_media_accessed": false,
+  "production_executed": false,
+  "export_executed": false
+}
