@@ -43,6 +43,7 @@ All lanes were created from the exact common base and assigned `gpt-5.6-luna` wi
 - Required portfolio artifact existence check: PASS (`PORTFOLIO_FILES_OK`).
 - High-confidence tracked-secret scan: PASS (no matches).
 - Repository workspace verifier: ran and reported four pre-existing/baseline failures unrelated to this docs-only portfolio: non-main branch, reference-pack source/map integrity, absent prototype `.env.local`, and pre-existing unauthorized `src/vip_fvs/real_receipt.py`. These were not changed or “fixed” in this diagnostic branch.
+- Portfolio branch checkpoint before final ledger update: `731030bd94c838b4766ad309fc49565b6b70c7d7`; pushed to `origin/diagnostic/real-preview-failure-portfolio-v1`.
 
 ## Controller observations before synthesis
 
