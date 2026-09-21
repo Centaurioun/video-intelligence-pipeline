@@ -180,7 +180,8 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
                    plan_artifacts: Any | None = None,
                    authorization: Any | None = None,
                    source_evidence_path: str | Path | None = None,
-                   source_probe_runner: Any | None = None) -> PreviewVerification:
+                   source_probe_runner: Any | None = None,
+                   strict_artifact_digests: bool = False) -> PreviewVerification:
     """Re-read and verify one preview; raise a stable refusal on any mismatch."""
     if not isinstance(artifact, PreviewArtifact):
         raise ValueError("ARTIFACT_TYPE_INVALID")
@@ -209,7 +210,10 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
             ("authorization_digest", "AUTHORIZATION_DIGEST_MISMATCH"),
         ):
             actual = getattr(artifact, name, None)
-            if _is_sha256(actual) and actual != auth_values[name]:
+            # The producer artifact is untrusted: once sealed authority is
+            # available, malformed, missing, and substituted digests all fail
+            # closed rather than being treated as legacy placeholders.
+            if (strict_artifact_digests or _is_sha256(actual)) and actual != auth_values[name]:
                 raise ValueError(reason)
         if artifact.source_revision_id != refinement.get("source_revision_id"):
             raise ValueError("SOURCE_REVISION_MISMATCH")

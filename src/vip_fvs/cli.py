@@ -60,6 +60,7 @@ def _preview_real(args: Any) -> dict[str, Any]:
         plan_artifacts=artifacts, authorization=authorization,
         probe_runner=subprocess.run,
         source_probe_runner=subprocess.run,
+        strict_artifact_digests=True,
     )
     verifier = verification.to_record()
     qc_report = TechnicalQC.evaluate(verification)

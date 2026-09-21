@@ -211,6 +211,25 @@ def test_verifier_binds_artifact_digests_to_sealed_authority(
         )
 
 
+@pytest.mark.parametrize("bad_value", [None, "", "short"])
+def test_verifier_rejects_malformed_authority_digests(tmp_path: Path, bad_value):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    artifact = replace(_artifact(source, output, attempt="producer-attempt"),
+                       source_revision_id="rev-sealed", selected_stream_index=2,
+                       source_timebase_num=1, source_timebase_den=1000,
+                       source_start_pts=100, source_end_pts=137,
+                       plan_digest=bad_value)
+    with pytest.raises(ValueError, match="PLAN_DIGEST_MISMATCH"):
+        verify_preview(artifact, source_path=source, attempt_id="attempt-1",
+                       plan_artifacts=plan, authorization=auth,
+                       source_evidence_path=evidence_path,
+                       strict_artifact_digests=True,
+                       source_probe_runner=lambda *a, **k: SimpleNamespace(
+                           returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
+
+
 def test_verifier_rejects_producer_pts_when_pinned_sparse_evidence_disagrees(tmp_path: Path):
     source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
     source.write_bytes(b"source"); output.write_bytes(b"preview")

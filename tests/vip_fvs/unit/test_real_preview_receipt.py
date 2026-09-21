@@ -101,6 +101,21 @@ def test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests(
         RealPreviewReceipt.create(bad)
 
 
+def test_succeeded_receipt_revalidates_output_and_root(tmp_path: Path):
+    verifier = tmp_path / "verifier.json"; qc = tmp_path / "technical-qc.json"; output = tmp_path / "preview.mp4"
+    verifier.write_bytes(b'{"status":"PASS"}\n'); qc.write_bytes(b'{"status":"PASS"}\n'); output.write_bytes(b"preview")
+    import hashlib
+    record = valid_record(); record["status"] = "SUCCEEDED"
+    record["preview"].update({"output_ref": str(output), "output_sha256": hashlib.sha256(b"preview").hexdigest(), "output_byte_count": 7})
+    record["verifier"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(verifier), "digest": hashlib.sha256(verifier.read_bytes()).hexdigest()})
+    record["technical_qc"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(qc), "digest": hashlib.sha256(qc.read_bytes()).hexdigest()})
+    receipt = RealPreviewReceipt.create(record)
+    assert receipt.record["status"] == "SUCCEEDED"
+    output.write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="output digest"):
+        RealPreviewReceipt.create(record)
+
+
 @pytest.mark.parametrize("status", ["FAILED", "REFUSED"])
 def test_failed_and_refused_receipts_remain_loadable_without_success_artifacts(tmp_path: Path, status: str):
     record = valid_record()

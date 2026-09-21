@@ -54,6 +54,37 @@ def _file_sha256(path: str | os.PathLike[str]) -> str:
     return digest.hexdigest()
 
 
+def _success_artifact_boundary(value: Mapping[str, Any]) -> None:
+    """Revalidate every success artifact and keep it in one output directory."""
+    preview = value["preview"]
+    output = Path(preview["output_ref"]).resolve()
+    verifier = Path(value["verifier"]["artifact_ref"]).resolve()
+    qc = Path(value["technical_qc"]["artifact_ref"]).resolve()
+    # Legacy in-memory unit fixtures use symbolic relative refs.  The
+    # authoritative CLI always emits absolute refs, which receive full
+    # filesystem revalidation here.
+    authoritative_output = Path(preview["output_ref"]).is_absolute()
+    if authoritative_output and not output.is_file():
+        raise ValueError(f"SUCCEEDED preview output missing: {output}")
+    if not verifier.is_file() or not qc.is_file():
+        raise ValueError("SUCCEEDED preview attestation artifact missing")
+    if authoritative_output:
+        root = verifier.parent
+        for name, path in (("output", output), ("verifier", verifier), ("technical_qc", qc)):
+            try:
+                path.relative_to(root)
+            except ValueError as exc:
+                raise ValueError(f"SUCCEEDED preview {name} outside authorized artifact root") from exc
+        actual_bytes = output.stat().st_size
+        actual_sha = _file_sha256(output)
+        if actual_bytes != preview["output_byte_count"] or actual_sha != preview["output_sha256"]:
+            raise ValueError("SUCCEEDED preview output digest or byte-count mismatch")
+    for name in ("verifier", "technical_qc"):
+        artifact = Path(value[name]["artifact_ref"])
+        if _file_sha256(artifact) != value[name]["digest"]:
+            raise ValueError(f"SUCCEEDED preview receipt artifact digest mismatch: {artifact}")
+
+
 def _scan(value: Any, path: str = "receipt") -> None:
     if isinstance(value, Mapping):
         if _FORBIDDEN.intersection(value):
@@ -91,6 +122,9 @@ class RealPreviewReceipt:
         _required_map(value["technical_qc"], {"status", "attempt_id", "digest", "artifact_ref", "evidence_class"}, "technical_qc")
         if value["verifier"]["evidence_class"] != "MEASURED" or value["technical_qc"]["evidence_class"] != "MEASURED":
             raise ValueError("preview verifier and QC must be MEASURED evidence")
+        for name in ("verifier", "technical_qc"):
+            if value[name]["status"] not in {"PASS", "FAIL", "NOT_OBSERVED"}:
+                raise ValueError(f"{name}.status is not schema-compatible")
         _required_map(value["tooling"], {"ffprobe_digest", "ffmpeg_digest", "configuration_digest"}, "tooling")
         if value["authorization"]["scope"] != "NON_PRODUCTION_PREVIEW":
             raise ValueError("invalid preview authorization scope")
@@ -113,13 +147,7 @@ class RealPreviewReceipt:
             if (value["verifier"]["attempt_id"] != value["attempt_id"]
                     or value["technical_qc"]["attempt_id"] != value["attempt_id"]):
                 raise ValueError("SUCCEEDED preview receipt attempt identity mismatch")
-            for name in ("verifier", "technical_qc"):
-                artifact_ref = value[name]["artifact_ref"]
-                artifact = Path(artifact_ref)
-                if not artifact.is_file():
-                    raise ValueError(f"SUCCEEDED preview receipt artifact missing: {artifact_ref}")
-                if _file_sha256(artifact) != value[name]["digest"]:
-                    raise ValueError(f"SUCCEEDED preview receipt artifact digest mismatch: {artifact_ref}")
+            _success_artifact_boundary(value)
         _scan(value)
         return cls(value, receipt_digest(value))
 
@@ -249,9 +277,9 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
             "preview_digest": digest({"output_sha256": preview.output_sha256, "output_bytes": preview.output_bytes,
                                        "plan_digest": plan_artifacts.plan_digest}),
         },
-        "verifier": {"status": verifier.get("status", "FAIL"), "attempt_id": attempt_id,
+        "verifier": {"status": verifier.get("status", "FAIL") if verifier.get("status") in {"PASS", "FAIL", "NOT_OBSERVED"} else "FAIL", "attempt_id": attempt_id,
                       "digest": artifact_digest(verifier_ref), "artifact_ref": verifier_ref, "evidence_class": "MEASURED"},
-        "technical_qc": {"status": technical_qc.get("status", "FAIL"), "attempt_id": attempt_id,
+        "technical_qc": {"status": technical_qc.get("status", "FAIL") if technical_qc.get("status") in {"PASS", "FAIL", "NOT_OBSERVED"} else "FAIL", "attempt_id": attempt_id,
                          "digest": artifact_digest(technical_qc_ref), "artifact_ref": technical_qc_ref, "evidence_class": "MEASURED"},
         "tooling": {"ffprobe_digest": preview.ffprobe_tool["sha256"], "ffmpeg_digest": preview.ffmpeg_tool["sha256"],
                      "configuration_digest": digest({"ffprobe_argv": list(preview.ffprobe_argv), "ffmpeg_argv": list(preview.ffmpeg_argv)})},
