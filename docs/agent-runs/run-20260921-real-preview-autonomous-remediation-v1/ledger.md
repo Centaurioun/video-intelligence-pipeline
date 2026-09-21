@@ -7,8 +7,8 @@ diagnostic_portfolio_head=be773e75fb6f2257a63b0cd049d066b3b4fce332
 canonical_main_expected=aed09ca6404c20609d6d14bd11e46e8392254fb9
 standing_authority=owner-approved local-real bounded envelope from pasted goal
 real_media_accessed_by_controller=NO
-real_preview_attempts_used=0
-remediation_generations_used=0
+real_preview_attempts_used=1
+remediation_generations_used=1
 process_policy_commit=5565e14e091d7937a3cf46137586390c3b1c4ca9
 
 ## Start synchronization
@@ -60,3 +60,36 @@ preexisting_dirty_state=preserved in original planning worktree; execution workt
   sealed interval. This is measured source evidence, not visual/audio evidence.
 - focused post-remediation suite: 37 passed under the bundled Python 3.14
   runtime with `PYTHONPATH=.:src:experiments`.
+
+## Eligible real preview attempt v3
+
+authorization_id=preview-auth-real-source-fvs-20260921-v3
+authorization_digest=02203abb127ad07d098b8e6556eb6530dec036ed878754f8a93d26427e04253a
+tool_configuration_digest=4bc2566601507a42c9261de173995d3b0914a5a5c20e1ffb235df17e732749f4
+attempt_id=preview-attempt-real-source-fvs-20260921-v3
+attempt_status=SUCCEEDED
+preview_path=/Users/yusuf/.codex/video-intelligence-pipeline/real-source-fvs-autonomous-remediation-20260921-v3/output/preview-real-v3/real-source-fvs-acceptance-20260921-plan-002.preview.mp4
+preview_sha256=7bd06d8661db9beb331b734a3c368ee9ed16703fb059ebecfe82719b3b0408ce
+preview_bytes=305047
+source_sha256_before=3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139
+source_sha256_after=3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139
+source_pts_start=35110
+source_pts_end=35120
+source_timebase=1/600
+selected_stream_index=0
+output_video_streams=1
+output_timebase=1/600
+output_duration_ticks=10
+output_duration_seconds=0.016667
+verifier_status=PASS
+technical_qc_status=PASS
+authoritative_receipt_revalidation=PASS
+preview_receipt_path=/Users/yusuf/.codex/video-intelligence-pipeline/real-source-fvs-autonomous-remediation-20260921-v3/output/preview-real-v3/preview-receipt.json
+preview_receipt_sha256=c18cff45db062e266bb0fba140f7c619c60fabd0163733344e8607a412630e7d
+preview_receipt_digest=669f086413b6c1ef49430b35b4afe2308af9aa6dead8237437d729e05b665926
+production_eligible=NO
+export_eligible=NO
+production_executed=NO
+export_executed=NO
+provider_network_activity=NO_OBSERVED
+model_download=NO
