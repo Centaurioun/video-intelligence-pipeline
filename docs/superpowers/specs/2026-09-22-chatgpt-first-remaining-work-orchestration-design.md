@@ -1,6 +1,6 @@
 # ChatGPT-First Remaining-Work Orchestration Design
 
-**Status:** DRAFT FOR OWNER REVIEW  
+**Status:** OWNER-APPROVED DESIGN — EXECUTION PLAN PACKAGE UNDER FINAL REVIEW  
 **Base:** canonical `main@12e3b199591511f46c9e885008ad69237f462fb7`  
 **Purpose:** redesign the remaining Video Intelligence Pipeline work so GPT-5.6 Sol/High performs all work that does not require the owner's exact Mac/runtime/real-media environment, while Codex is reserved for the residual local-runtime execution graph.
 
@@ -113,7 +113,11 @@ Provisional branches:
 - `chatgpt/cross-cutting-portable-v1`
 - `chatgpt/portfolio-synthesis-v1`
 
-All branches start from a freshly verified canonical main unless a lane's approved design explicitly binds another immutable authority ref.
+All A–F work branches start from a freshly verified canonical main unless a lane's approved design explicitly binds another immutable authority ref.
+
+The planning/specification documents do **not** need to be inherited into lane history. Each launch prompt pins an immutable planning commit on `planning/chatgpt-first-remaining-work-v1`; the lane reads its plan/spec from that pinned ref while creating its own work branch from canonical main. This keeps product diffs clean while preserving exact planning provenance.
+
+Review work also uses isolated branches. No two fresh reviewers concurrently write the same review branch.
 
 Candidate code on lane branches is evidence/candidate work, not canonical authority. Accepted work is integrated only through a separately reviewed integration step.
 
@@ -167,8 +171,12 @@ For each ChatGPT lane:
 1. produce durable branch artifacts;
 2. run portable checks where relevant;
 3. perform lane self-review;
-4. have at least one fresh Sol/High cold review before synthesis if the lane creates load-bearing design/code;
+4. receive fresh Sol/High cold review before synthesis whenever the lane creates load-bearing design/code;
 5. preserve raw findings, rejected alternatives, and limitations.
+
+Cold review is isolated from author branches. To reduce coordination overhead without sacrificing independence, two fresh review workstreams may cover A–E (for example R1: A/C/E, R2: B/D), provided no reviewer evaluates work it authored. Each reviewer writes only its own review branch.
+
+F receives both the frozen lane heads and the frozen review heads. F itself then receives a fresh cold review from a reviewer that did not author A–F.
 
 Portfolio synthesis must not silently upgrade a lane's inference to fact.
 
@@ -185,11 +193,27 @@ Codex Goals should:
 - keep intermediate failures internal;
 - return only at verified milestone success or a genuine hard boundary.
 
-## 11. Hard boundaries
+## 11. Candidate implementation boundary
 
-This design itself authorizes no product implementation, real-media execution, provider/model activity, Gate promotion, production/export, destructive Git, or canonical-main mutation.
+ChatGPT lanes may author candidate code/tests when the behavior is already authorized by an approved repository specification/design or when the change is purely test/diagnostic coverage for existing behavior.
 
-## 12. Approval sequence
+Any proposed new architecture, subsystem, interface contract, or authority expansion must stop at a design proposal and return for owner approval before implementation planning.
+
+Behavior-changing candidate fixes use TDD. Candidate code remains non-canonical until reviewed and, where environment-sensitive, validated in the required environment.
+
+## 12. Repository / network access boundary
+
+GitHub repository access and Project-file access required for this workflow are allowed.
+
+This design does **not** authorize provider/model inference calls, arbitrary external service egress, model downloads, or other network activity unrelated to retrieving the repository/planning evidence already required by the workflow.
+
+Portable execution should use an exact commit snapshot. The lane records the snapshot SHA and environment. If a full runnable snapshot cannot be materialized safely in the ChatGPT sandbox, runtime coverage remains `NOT_OBSERVED`; static review may continue.
+
+## 13. Hard boundaries
+
+This design itself authorizes no real-media execution, provider/model activity, Gate promotion, production/export, destructive Git, or canonical-main mutation. Candidate repository code/tests are permitted only under Section 11.
+
+## 14. Approval sequence
 
 1. Owner reviews this written orchestration design.
 2. After approval, create the detailed master remaining-work plan and lane execution plans using `writing-plans`.

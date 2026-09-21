@@ -17,7 +17,7 @@
 - F is downstream of A–E and must not start early.
 - ChatGPT Linux evidence never silently becomes macOS evidence.
 - Existing evidence classes remain `MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`, `EDITORIAL_INFERENCE`; `NOT_OBSERVED` remains a state marker.
-- No real/protected-media execution, provider/cloud calls, model downloads/changes, Gate promotion, production/export, destructive Git, or canonical-main mutation.
+- No real/protected-media execution, provider/model inference/API calls, model downloads/changes, Gate promotion, production/export, destructive Git, or canonical-main mutation. GitHub repository access and Project-file access required by the plan are allowed.
 - Large binaries, media, weights, venvs, caches, secrets and credentials stay out of Git.
 - Raw lane findings and cold-review findings remain durable even when rejected.
 - Candidate code/tests written by ChatGPT remain candidate work until reviewed and, where environment-specific, Mac-validated.
@@ -48,7 +48,7 @@
 - [ ] Re-fetch Gate-0/1/2/3 controller refs and record exact observed SHAs or explicit `NOT_OBSERVED` if the connector cannot expose a ref SHA directly.
 - [ ] Record A–F branch names and corresponding plan paths.
 - [ ] Record environment/tooling assets available to ChatGPT, including exact uploaded archive hashes already measured.
-- [ ] Commit the execution manifest on the execution coordinator branch before launching A–E.
+- [ ] Commit the launch manifest on the planning branch before launching A–E. The launch manifest is written by one coordinator only and pins the immutable planning ref consumed by all five lanes.
 
 ### Task 2: Launch A–E as five independent fresh ChatGPT/Sol/High workstreams
 
@@ -70,15 +70,19 @@
 
 ### Task 3: Cold-review A–E outputs
 
+**Branches:**
+- Fresh reviewer R1: `review/chatgpt-a-c-e-v1`
+- Fresh reviewer R2: `review/chatgpt-b-d-v1`
+
 **Files:**
-- Create per lane: `docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/<lane>-cold-review.md`
+- Each reviewer creates separate per-lane review memos under `docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/` on its own review branch.
 
 **Interfaces:**
 - Consumes: frozen terminal head from one A–E lane.
 - Produces: independent PASS / PASS_WITH_FINDINGS / NEEDS_WORK review.
 
 - [ ] Freeze each lane head before review.
-- [ ] Use a fresh Sol/High reviewer that did not author the lane.
+- [ ] Use fresh Sol/High reviewers that did not author the reviewed lanes. R1 and R2 may each review multiple lanes to reduce coordination overhead while preserving independence.
 - [ ] Check authority, factual currentness, environment labeling, evidence strength, dependency claims and branch scope.
 - [ ] Persist review findings in Git.
 - [ ] If findings are bounded and within lane authority, return them to the original lane for one correction generation.
@@ -101,6 +105,9 @@
 - [ ] Require a proposed integration ordering rather than automatic merge instructions.
 
 ### Task 5: Fresh Sol/High synthesis challenge
+
+**Branch:**
+- `review/chatgpt-f-synthesis-v1`
 
 **Files:**
 - Create: `docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/portfolio-synthesis-cold-review.md`
@@ -148,9 +155,9 @@
 Execution method is already supplied by the owner:
 
 1. fresh ChatGPT/Sol/High A–E in parallel;
-2. fresh Sol/High reviews;
+2. two fresh Sol/High cold-review workstreams covering A–E;
 3. fresh F synthesis;
-4. fresh synthesis review;
+4. one fresh synthesis cold review;
 5. owner approval;
 6. residual Codex milestone Goals;
 7. final Sol reconciliation.

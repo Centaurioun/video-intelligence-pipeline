@@ -10,6 +10,23 @@
 
 **Spec:** `docs/superpowers/specs/2026-09-22-chatgpt-first-remaining-work-orchestration-design.md`
 
+## Launch / branch contract
+
+- Create `chatgpt/gate1-prep-v1` from the freshly verified canonical `main`, never from the planning branch.
+- Read this plan and the approved design from the immutable planning ref supplied in the launch Goal.
+- Record `PLANNING_REF` and `BASE_MAIN` in the run manifest.
+- GitHub repository access and Project-file access required for this lane are allowed.
+- Provider/model inference/API calls and unrelated external egress are not authorized.
+- For portable execution, materialize an exact repository commit snapshot in the sandbox and record the acquisition method and SHA. If that cannot be done safely, mark runtime coverage `NOT_OBSERVED`.
+
+## Candidate implementation authority
+
+This lane may write candidate code/tests only when the behavior is already authorized by approved repository authority, or when adding diagnostic/test coverage for existing behavior.
+
+Any new architecture, subsystem, interface, or authority expansion stops at a design proposal and requires owner approval before implementation planning.
+
+Behavior-changing candidate fixes use TDD.
+
 ## Global Constraints
 
 - Preserve provider neutrality.
@@ -86,3 +103,20 @@
 ## Execution Handoff
 
 Fresh cold review is mandatory before lane B enters synthesis.
+
+## Terminal Contract
+
+Return only a compact summary:
+
+`LANE_STATUS=<READY_FOR_COLD_REVIEW|BLOCKED>`
+`LANE_ID=B`
+`PLANNING_REF=<sha>`
+`BASE_MAIN=<sha>`
+`BRANCH=chatgpt/gate1-prep-v1`
+`HEAD=<sha>`
+`PORTABLE_EXECUTION=<summary|NOT_OBSERVED>`
+`CHATGPT_COMPLETE_NODES=<short ids>`
+`CODEX_RESIDUAL_NODES=<short ids>`
+`OWNER_REQUIRED_NODES=<short ids>`
+`DURABLE_RUN_PATH=docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/`
+`CANONICAL_MAIN_CHANGED=NO`

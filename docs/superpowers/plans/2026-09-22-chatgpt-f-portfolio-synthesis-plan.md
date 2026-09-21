@@ -10,6 +10,15 @@
 
 **Spec:** `docs/superpowers/specs/2026-09-22-chatgpt-first-remaining-work-orchestration-design.md`
 
+## Launch / branch contract
+
+- Create `chatgpt/portfolio-synthesis-v1` from the freshly verified canonical `main`.
+- Read this plan/design from the immutable planning ref supplied in the launch Goal.
+- Do not start until frozen A–E lane heads and frozen R1/R2 review heads are supplied.
+- Record all input refs in `input-manifest.md`.
+- F may read every lane/review branch but writes only its own branch.
+- GitHub repository access required for synthesis is allowed; no provider/model inference/API execution is authorized.
+
 ## Global Constraints
 
 - F does not rerun A–E merely because it disagrees.
@@ -115,3 +124,25 @@
 ## Execution Handoff
 
 F itself requires a fresh Sol/High cold review before any residual Codex Goal is authored or any lane branch is integrated.
+
+## Terminal Contract
+
+Return only:
+
+`SYNTHESIS_STATUS=<READY_FOR_COLD_REVIEW|BLOCKED>`
+`PLANNING_REF=<sha>`
+`BASE_MAIN=<sha>`
+`BRANCH=chatgpt/portfolio-synthesis-v1`
+`HEAD=<sha>`
+`A_HEAD=<sha>`
+`B_HEAD=<sha>`
+`C_HEAD=<sha>`
+`D_HEAD=<sha>`
+`E_HEAD=<sha>`
+`R1_REVIEW_HEAD=<sha>`
+`R2_REVIEW_HEAD=<sha>`
+`CHATGPT_COMPLETE_NODES=<short ids>`
+`CODEX_RESIDUAL_GOALS=<short ids>`
+`OWNER_REQUIRED_NODES=<short ids>`
+`DURABLE_RUN_PATH=docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/`
+`CANONICAL_MAIN_CHANGED=NO`
