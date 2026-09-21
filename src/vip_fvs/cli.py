@@ -162,7 +162,7 @@ def _prepare_real(args: Any) -> dict[str, Any]:
     except (OSError, ValueError, PilotAuthorizationError) as exc:
         raise SystemExit(f"PREPARE_AUTHORIZATION_INVALID:{exc}") from exc
     if any(getattr(owner_authorization, field, None) is None for field in
-           ("authorization_id", "source_revision_id", "query_digest", "semantic_space_id", "index_digest", "local_only")):
+           ("authorization_id", "source_revision_id", "query_digest", "semantic_space_id", "model_identity", "index_digest", "local_only", "policy_digest", "scope_digest", "record_digest")):
         raise SystemExit("PREPARE_AUTHORIZATION_EXACT_SCOPE_REQUIRED")
     runtime = _real_runtime(args)
     import hashlib, json
@@ -180,9 +180,9 @@ def _prepare_real(args: Any) -> dict[str, Any]:
         "source_revision_id": owner_authorization.source_revision_id,
         "source_sha256": owner_authorization.source_sha256,
         "query_digest": owner_authorization.query_digest,
-        "model_identity": str(getattr(semantic_space, "model_identity", args.model_identity)),
-        "model_revision": str(getattr(semantic_space, "frozen_revision", args.model_revision)),
-        "weights_sha256": str(getattr(semantic_space, "weights_sha256", args.weights_sha256)),
+        "model_identity": owner_authorization.model_identity,
+        "model_revision": owner_authorization.model_revision,
+        "weights_sha256": owner_authorization.weights_sha256,
         "semantic_space_id": owner_authorization.semantic_space_id,
         "index_root": str(owner_authorization.index_root.resolve()),
         "index_digest": owner_authorization.index_digest,
@@ -190,11 +190,13 @@ def _prepare_real(args: Any) -> dict[str, Any]:
         "local_only": owner_authorization.local_only,
         "expires_at": owner_authorization.expires_at,
         "revoked": owner_authorization.revoked,
+        "selected_stream_index": owner_authorization.selected_stream_index,
     }
     request = RealSourceRequest(source_path=Path(args.source), query=args.query,
         authorization=authorization,
         runtime=runtime, index_root=Path(args.index_root), output_root=Path(args.output_root),
-        run_dir=Path(args.run_dir), source_revision_id=args.source_revision_id,
+        run_dir=Path(args.run_dir), source_revision_id=owner_authorization.source_revision_id,
+        selected_stream_index=owner_authorization.selected_stream_index,
         attempt_id=args.attempt_id, probe_executable=Path(args.probe_executable))
     result = prepare_real_source(request)
     receipt = build_preparation_receipt(result, run_id=args.attempt_id, attempt_id=args.attempt_id)

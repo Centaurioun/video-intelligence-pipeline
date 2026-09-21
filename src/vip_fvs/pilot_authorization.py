@@ -32,7 +32,7 @@ _FIELDS = frozenset(
         "allowed_stages",
     }
 )
-_PREPARE_FIELDS = frozenset({"authorization_id", "source_revision_id", "query_digest", "semantic_space_id",
+_PREPARE_FIELDS = frozenset({"authorization_id", "source_revision_id", "query_digest", "semantic_space_id", "model_identity",
                              "index_digest", "local_only", "expires_at", "revoked", "selected_stream_index",
                              "record_digest", "policy_digest", "scope_digest"})
 _SHA256 = 64
@@ -76,6 +76,7 @@ class PilotAuthorization:
     allowed_stages: tuple[str, ...]
     authorization_id: str | None = None
     source_revision_id: str | None = None
+    model_identity: str | None = None
     query_digest: str | None = None
     semantic_space_id: str | None = None
     index_digest: str | None = None
@@ -150,6 +151,7 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
         output_root=_absolute_path(raw["output_root"], "output_root"),
         allowed_stages=tuple(stages),
         authorization_id=raw.get("authorization_id"), source_revision_id=raw.get("source_revision_id"),
+        model_identity=raw.get("model_identity"),
         query_digest=raw.get("query_digest"), semantic_space_id=raw.get("semantic_space_id"),
         index_digest=raw.get("index_digest"), local_only=raw.get("local_only"),
         expires_at=raw.get("expires_at"), revoked=bool(raw.get("revoked", False)),

@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -102,8 +103,13 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
     if not isinstance(stages, (tuple, list, set)) or not {"probe", "retrieve", "refine"}.issubset(stages):
         raise _refuse("PREPARE_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
     expiry = _value(auth, "expires_at", None)
-    if expiry is not None and str(expiry) <= "1970-01-01T00:00:00Z":
-        raise _refuse("PREPARE_AUTHORIZATION_EXPIRED")
+    if expiry is not None:
+        try:
+            expires = datetime.fromisoformat(str(expiry).replace("Z", "+00:00"))
+            if expires.tzinfo is None or expires <= datetime.now(timezone.utc):
+                raise _refuse("PREPARE_AUTHORIZATION_EXPIRED")
+        except ValueError as exc:
+            raise _refuse("PREPARE_AUTHORIZATION_EXPIRY_INVALID") from exc
     if _value(auth, "revoked", False) is True:
         raise _refuse("PREPARE_AUTHORIZATION_REVOKED")
 
