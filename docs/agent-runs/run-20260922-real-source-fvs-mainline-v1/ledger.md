@@ -1,0 +1,28 @@
+# Real-source FVS mainline integration ledger
+
+run_id=run-20260922-real-source-fvs-mainline-v1
+integration_branch=integration/real-source-fvs-mainline-v1
+start_base_sha=aed09ca6404c20609d6d14bd11e46e8392254fb9
+canonical_main_remote_start=aed09ca6404c20609d6d14bd11e46e8392254fb9
+remediation_ref=origin/remediation/real-preview-autonomous-v1@29d79d0c5ea63fe1fe1fe0096d92d862b9d9d504
+diagnostic_ref=origin/diagnostic/real-preview-failure-portfolio-v1@be773e75fb6f2257a63b0cd049d066b3b4fce332
+policy_commit=5565e14e091d7937a3cf46137586390c3b1c4ca9
+
+## Start synchronization
+
+canonical_main_local=aed09ca6404c20609d6d14bd11e46e8392254fb9
+canonical_main_remote=aed09ca6404c20609d6d14bd11e46e8392254fb9
+divergence_merge_base=e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b
+remediation_ahead_by=264
+remediation_behind_by=11
+preexisting_dirty_state=untracked files preserved in canonical worktree
+
+## Integration status
+
+surface_selection=PENDING
+implementation=PENDING
+provenance=PENDING
+policy=PENDING
+adversarial=PENDING
+certification=PENDING
+final_sync=PENDING
