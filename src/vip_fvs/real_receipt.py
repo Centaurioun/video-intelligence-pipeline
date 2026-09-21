@@ -92,24 +92,47 @@ class RealReceipt:
             raise ValueError("real receipt must remain non-production and local-only")
         if not isinstance(value["NOT_OBSERVED"], list) or not value["NOT_OBSERVED"]:
             raise ValueError("NOT_OBSERVED must be explicit")
-        _closed_mapping(value["source"], _SOURCE_FIELDS, "source", allow_empty=True)
-        # A hand-authored minimal receipt may carry one local policy label, but
-        # all receipts emitted by the REAL builders use the closed ReviewBundle
-        # authorization projection below.
+        _closed_mapping(value["source"], _SOURCE_FIELDS, "source")
         auth = value["authorization"]
-        if not (isinstance(auth, Mapping) and (set(auth) == _AUTHORIZATION_FIELDS or set(auth) == {"policy"})):
-            raise ValueError("authorization keys mismatch")
+        _closed_mapping(auth, _AUTHORIZATION_FIELDS, "authorization")
         _closed_mapping(value["artifacts"], _ARTIFACT_FIELDS, "artifacts", allow_empty=True)
         source = value["source"]
+        if not isinstance(source["source_byte_count"], int) or isinstance(source["source_byte_count"], bool) or source["source_byte_count"] < 0:
+            raise ValueError("source.source_byte_count must be a non-negative integer")
+        if not isinstance(source["selected_stream_index"], int) or isinstance(source["selected_stream_index"], bool) or source["selected_stream_index"] < 0:
+            raise ValueError("source.selected_stream_index must be a non-negative integer")
+        _closed_mapping(source["timebase"], {"num", "den"}, "source.timebase")
+        for key in ("num", "den"):
+            if not isinstance(source["timebase"][key], int) or isinstance(source["timebase"][key], bool) or source["timebase"][key] < 1:
+                raise ValueError(f"source.timebase.{key} must be a positive integer")
+        for key in ("probe_artifact_ref",):
+            _id(source[key], f"source.{key}")
         if "source_sha256" in source:
             _digest(source["source_sha256"], "source.source_sha256")
+        _digest(auth["policy_digest"], "authorization.policy_digest")
+        _digest(auth["scope_digest"], "authorization.scope_digest")
+        for key in ("discovery_policy_ref", "refinement_policy_ref"):
+            _id(auth[key], f"authorization.{key}")
+        for key in ("probe_digest",):
+            _digest(source[key], f"source.{key}")
+        for key in ("review_bundle_ref", "probe_ref"):
+            if key in value["artifacts"]:
+                _id(value["artifacts"][key], f"artifacts.{key}")
         for key in ("review_bundle_digest", "review_bundle_dependency_digest"):
             if key in value["artifacts"] and value["artifacts"][key] is not None:
                 _digest(value["artifacts"][key], f"artifacts.{key}")
         if value["decision"] is not None:
             _closed_mapping(value["decision"], _DECISION_FIELDS, "decision")
+            _id(value["decision"]["decision_ref"], "decision.decision_ref")
+            _digest(value["decision"]["decision_digest"], "decision.decision_digest")
+            if value["decision"]["decision_class"] not in {"ACCEPT", "REJECT", "MODIFY"}:
+                raise ValueError("decision.decision_class is invalid")
+            _id(value["decision"]["disposition"], "decision.disposition")
         if value["plan"] is not None:
             _closed_mapping(value["plan"], _PLAN_FIELDS, "plan")
+            _id(value["plan"]["plan_ref"], "plan.plan_ref")
+            for key in ("plan_digest", "mapping_digest", "placement_digest"):
+                _digest(value["plan"][key], f"plan.{key}")
         if value["refusal"] is not None:
             _closed_mapping(value["refusal"], _REFUSAL_FIELDS, "refusal")
         # Gate-3 and synthetic orchestration claims have no place in this

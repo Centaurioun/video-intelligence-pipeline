@@ -29,3 +29,26 @@ Result: `7 passed`.
 `git diff --check`: PASS.
 
 No real media, provider, model download, network, or cloud execution was used.
+
+## Certification blocker fix (task7-cert-fix)
+
+- Base requested by parent: `ad24be57` (implemented on the task7 review-fix
+  lane head containing the Task7 receipt changes).
+- Closed `schemas/vip_fvs/real_receipt.v1.json` for emitted artifact,
+  decision, plan, and refusal envelopes, including required base artifact refs
+  and digest/scalar constraints.
+- Removed the runtime's contradictory minimal `source` and `authorization`
+  forms. `RealReceipt.create` now requires and validates every schema-required
+  source/authorization field, nested timebase bounds, and decision/plan digest
+  fields.
+- Added schema-subset regression coverage for missing authorization fields and
+  unknown nested artifact properties.
+
+Verification:
+
+`PYTHONPATH=src:experiments:. /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python -m pytest tests/vip_fvs/unit/test_real_receipt.py tests/vip_fvs/adversarial/test_real_cli_isolation.py -q`
+
+Result: `8 passed`.
+
+`git diff --check`: PASS. No real media, provider, model download, network,
+or cloud execution was used.
