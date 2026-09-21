@@ -41,6 +41,12 @@
   scope excludes test paths; the condition is intentionally narrow and covered
   by static compilation. The parent should add/run the regression in its
   integration lane.
+- Incremental real-service wiring: the built-in synthetic service now consumes
+  an injected checked runtime by passing its image/text embedders and semantic
+  space to retrieval with `fake_embedder=False`. The coordinator may
+  default-configure this built-in service for the bounded synthetic source
+  recipes when a checked real runtime exists; authorization remains the first
+  real-mode gate. No model/media execution was performed in this lane.
 
 ## Verdict
 

@@ -99,8 +99,21 @@ class SyntheticVerticalSliceServices:
                         "revision_id": binding.revision_id, "source_path": str(source),
                         "inventory_digest": binding.inventory.inventory_digest, "policy_decision_ref": binding.policy_decision_ref}
         from vip_fvs.retrieval_adapter import retrieve
-        retrieval_result = retrieve(binding, query, root / "index", fake_embedder=fake_embedder,
-                                    invocation_ref="fvs:retrieval")
+        retrieval_kwargs: dict[str, Any] = {
+            "fake_embedder": fake_embedder,
+            "invocation_ref": "fvs:retrieval",
+        }
+        if local_semantic_runtime is not None:
+            # A checked real runtime is authoritative; pass its explicit
+            # embedders and semantic-space identity through without allowing
+            # the synthetic fallback seam to replace them.
+            retrieval_kwargs.update(
+                image_embedder=local_semantic_runtime.image_embedder,
+                text_embedder=local_semantic_runtime.text_embedder,
+                semantic_space=local_semantic_runtime.semantic_space,
+                fake_embedder=False,
+            )
+        retrieval_result = retrieve(binding, query, root / "index", **retrieval_kwargs)
         retrieval = {"generation_id": retrieval_result.generation_id, "space_id": retrieval_result.space_id,
                      "fake_embedder_used": retrieval_result.fake_embedder_used,
                      "hits": [getattr(hit, "__dict__", hit) for hit in retrieval_result.hits]}
@@ -402,7 +415,9 @@ def run_vertical_slice(source: str | Path, query: str, index_root: str | Path, *
         if runtime.fake:
             raise ValueError("REAL_RUNTIME_MUST_NOT_BE_FAKE")
     if _services is None:
-        if config.fake_embedder and config.scenario in {"cfr_4s_shape", "vfr_nonuniform"} and config.source.name.endswith(".source.json"):
+        if ((config.fake_embedder or runtime is not None)
+                and config.scenario in {"cfr_4s_shape", "vfr_nonuniform"}
+                and config.source.name.endswith(".source.json")):
             configure_services(SyntheticVerticalSliceServices())
         else:
             raise CoordinatorNotConfigured("vertical-slice services are not configured")
