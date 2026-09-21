@@ -237,6 +237,8 @@ class LocalPreviewAdapter:
                        producer_attempt_id: str = "") -> PreviewArtifact:
         if not isinstance(artifacts, RealPlanArtifacts) or not isinstance(authorization, PreviewAuthorization):
             raise _refuse("MISSING_AUTHORIZATION")
+        if authorization.record_digest != authorization.compute_digest():
+            raise _refuse("STALE", "authorization digest")
         if authorization.revoked:
             raise _refuse("STALE")
         if authorization.expires_at is not None:
@@ -291,9 +293,16 @@ class LocalPreviewAdapter:
             raise _refuse("INVALID_TIMING_DOMAIN")
         measured_pts: tuple[int, ...] = ()
         evidence_ref = refinement.get("source_probe_artifact_ref") or refinement.get("evidence_artifact_ref")
-        if evidence_ref and Path(evidence_ref).is_file():
+        expected_evidence_digest = refinement.get("source_probe_digest") if refinement.get("source_probe_artifact_ref") else refinement.get("evidence_digest")
+        if not evidence_ref or not expected_evidence_digest or not Path(evidence_ref).is_file():
+            raise _refuse("SOURCE_PTS_EVIDENCE_REQUIRED")
+        if evidence_ref:
             try:
-                evidence = json.loads(Path(evidence_ref).read_text(encoding="utf-8"))
+                evidence_path = Path(evidence_ref)
+                evidence_bytes = evidence_path.read_bytes()
+                if _sha(evidence_bytes) != expected_evidence_digest:
+                    raise _refuse("SOURCE_PTS_EVIDENCE_INVALID", "digest mismatch")
+                evidence = json.loads(evidence_bytes.decode("utf-8"))
                 values: list[int] = []
                 def as_tick(value):
                     if isinstance(value, int) and not isinstance(value, bool):
@@ -314,7 +323,7 @@ class LocalPreviewAdapter:
                             if tick is not None:
                                 values.append(tick)
                 measured_pts = tuple(sorted(set(values)))
-                if start not in measured_pts or not any(value > start for value in measured_pts):
+                if start not in measured_pts or end not in measured_pts:
                     raise _refuse("SOURCE_PTS_NOT_OBSERVED")
             except PreviewRefusal:
                 raise
@@ -347,7 +356,13 @@ class LocalPreviewAdapter:
                 raise ValueError("timebase mismatch")
         except (KeyError, StopIteration, TypeError, ValueError, json.JSONDecodeError) as exc:
             raise _refuse("PROBE_MISMATCH", str(exc)) from exc
-        final = root / f"{artifacts.plan.plan_id}.preview.mp4"
+        plan_id = artifacts.plan.plan_id
+        if (not isinstance(plan_id, str) or not plan_id or Path(plan_id).name != plan_id
+                or plan_id in {".", ".."} or any(ch in plan_id for ch in ("/", "\\"))):
+            raise _refuse("PATH_ESCAPE", "unsafe plan id")
+        final = root / f"{plan_id}.preview.mp4"
+        if not _inside(final, root):
+            raise _refuse("PATH_ESCAPE", "final output")
         fd, temp_name = tempfile.mkstemp(prefix=f".{final.name}.", suffix=".tmp", dir=str(root))
         os.close(fd); temp = Path(temp_name)
         filter_expr = f"trim=start_pts={start}:end_pts={end},setpts=PTS-STARTPTS"
