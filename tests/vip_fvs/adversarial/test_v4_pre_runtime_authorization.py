@@ -71,7 +71,11 @@ def auth_boundary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         ("source_revision_id", "revision-other", "SOURCE_REVISION_ID_MISMATCH"),
         ("query_digest", "0" * 64, "QUERY_DIGEST_MISMATCH"),
         ("model_identity", "other-model", "MODEL_IDENTITY_MISMATCH"),
+        ("model_root", Path("/other/model"), "MODEL_ROOT_MISMATCH"),
+        ("model_revision", "revision-other", "MODEL_REVISION_MISMATCH"),
+        ("weights_sha256", "e" * 64, "WEIGHTS_DIGEST_MISMATCH"),
         ("index_root", Path("/other/index"), "INDEX_ROOT_MISMATCH"),
+        ("output_root", Path("/other/output"), "OUTPUT_ROOT_MISMATCH"),
     ],
 )
 def test_scope_mismatch_is_rejected_before_real_runtime(
@@ -93,6 +97,21 @@ def test_scope_mismatch_is_rejected_before_real_runtime(
     ],
 )
 def test_expiry_revocation_and_operation_scope_fail_before_real_runtime(
+    auth_boundary, monkeypatch: pytest.MonkeyPatch, field: str, value: object, reason: str
+) -> None:
+    args, owner = auth_boundary
+    setattr(owner, field, value)
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("_real_runtime reached"))
+    with pytest.raises(SystemExit, match=reason):
+        cli._prepare_real(args)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "reason"),
+    [("expires_at", "not-a-timestamp", "EXPIRY_INVALID"), ("local_only", False, "LOCAL_ONLY_REQUIRED"),
+     ("selected_stream_index", 2, "STREAM_SCOPE")],
+)
+def test_malformed_locality_and_stream_scope_fail_before_real_runtime(
     auth_boundary, monkeypatch: pytest.MonkeyPatch, field: str, value: object, reason: str
 ) -> None:
     args, owner = auth_boundary
