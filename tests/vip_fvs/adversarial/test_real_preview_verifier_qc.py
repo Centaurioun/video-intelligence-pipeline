@@ -199,6 +199,29 @@ def test_verifier_accepts_sparse_vfr_next_pts_without_integer_adjacency(tmp_path
     assert verified.status == "PASS"
 
 
+def test_verifier_accepts_measured_stream_tail_without_synthetic_adjacency(tmp_path: Path):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    refinement = plan.plan.pinned_refinements["ref-1"]
+    refinement["source_pts_interval"]["start"] = 191
+    refinement["source_pts_interval"]["end"] = 200
+    plan.mapping.source_start_pts = 191; plan.mapping.source_end_pts = 200
+    probe = tmp_path / "ffprobe"; ffmpeg = tmp_path / "ffmpeg"
+    probe.write_bytes(b"probe"); ffmpeg.write_bytes(b"ffmpeg")
+    probe_digest = hashlib.sha256(probe.read_bytes()).hexdigest(); ffmpeg_digest = hashlib.sha256(ffmpeg.read_bytes()).hexdigest()
+    auth.ffprobe_tool_digest = probe_digest; auth.ffmpeg_tool_digest = ffmpeg_digest
+    artifact = replace(_artifact(source, output, attempt="producer-attempt"), source_revision_id="rev-sealed",
+                       selected_stream_index=2, source_start_pts=191, source_end_pts=200,
+                       ffprobe_tool={"path": str(probe), "sha256": probe_digest},
+                       ffmpeg_tool={"path": str(ffmpeg), "sha256": ffmpeg_digest})
+    verified = verify_preview(artifact, source_path=source, attempt_id="attempt-1", plan_artifacts=plan,
+                              authorization=auth, source_evidence_path=evidence_path,
+                              source_probe_runner=lambda *a, **k: SimpleNamespace(
+                                  returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
+    assert verified.status == "PASS"
+
+
 def test_verifier_rejects_tampered_pinned_evidence_digest(tmp_path: Path):
     source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
     source.write_bytes(b"source"); output.write_bytes(b"preview")

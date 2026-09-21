@@ -214,7 +214,7 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         if measured_timebase != f"{tb.get('num')}/{tb.get('den')}" :
             raise ValueError("TIMEBASE_MISMATCH")
         start, end = interval.get("start"), interval.get("end")
-        if start not in independent_pts or not any(value > start for value in independent_pts):
+        if start not in independent_pts:
             raise ValueError("PTS_NOT_MEASURED")
         following = [value for value in independent_pts if value > start]
         if following:
