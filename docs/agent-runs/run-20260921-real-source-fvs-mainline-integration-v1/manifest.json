@@ -1,6 +1,6 @@
 {
   "run_id": "run-20260921-real-source-fvs-mainline-integration-v1",
-  "canonical_main": "b4f9949804fc7b12f3e92c78a3c665fc9dabbff6",
+  "canonical_main": "verified by final fetch; see current main HEAD",
   "integration_candidate": "2c4f4cae49c24e25485bbf4e76974c12c12b0d87",
   "source_remediation": "29d79d0c5ea63fe1fe1fe0096d92d862b9d9d504",
   "policy_commit": "5565e14e091d7937a3cf46137586390c3b1c4ca9",

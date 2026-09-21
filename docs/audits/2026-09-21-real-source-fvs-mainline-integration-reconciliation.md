@@ -2,8 +2,9 @@
 
 **Disposition:** `REAL_SOURCE_FVS_MAINLINE_INTEGRATION=VERIFIED_SUCCESS`
 
-**Canonical final:** `main@b4f9949804fc7b12f3e92c78a3c665fc9dabbff6`, equal to
-`origin/main` after the final non-force push.
+**Canonical final:** `main` and `origin/main` were equal at the final fetch;
+the current hashes are read from Git rather than self-recorded inside the
+commit that changes them.
 
 ## Verified
 
