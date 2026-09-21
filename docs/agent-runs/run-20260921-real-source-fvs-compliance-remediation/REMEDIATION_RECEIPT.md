@@ -1,6 +1,8 @@
 # Real-source FVS compliance remediation receipt
 
-Disposition: READY pending final independent review and canonical execution-branch synchronization.
+Disposition: READY. Final independent certification wave passed and the execution branch is synchronized to origin.
+
+Final execution head: `a408c6e5101d2194098540233dd062199ea83fff`.
 
 Root cause: `TASK7_SCOPE_NARROWING_OVERRAN_APPROVED_SPEC_PLAN`.
 
