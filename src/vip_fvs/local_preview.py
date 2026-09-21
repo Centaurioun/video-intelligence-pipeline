@@ -84,6 +84,7 @@ def tool_configuration_digest(probe_id: Mapping[str, Any], ffmpeg_id: Mapping[st
             "argv_options": ["-v", "error", "-of", "json", "-show_streams", "-show_format"],
         },
         "ffmpeg": {
+            "temporary_output_policy": "private_nonexistent_child_v1",
             "identity_sha256": ffmpeg_id["sha256"],
             "argv_options": ["-v", "error", "-nostdin", "-i", "<source>", "-map", "0:<stream>",
                              "-copyts", "-vf", "trim=start_pts=<start_pts>:end_pts=<end_pts>,setpts=PTS-STARTPTS",
@@ -227,6 +228,18 @@ def _failure_detail(code: int, stderr: bytes, *, limit: int = 512) -> str:
 def _exception_detail(exc: BaseException, *, limit: int = 256) -> str:
     """Bound exception text so injected/runtime failures cannot leak unbounded data."""
     return f"exception={type(exc).__name__}; detail={str(exc)[:limit]}"
+
+
+def _render_failure_detail(code: int, stderr: bytes, temp: Path,
+                           ffmpeg_argv: tuple[str, ...]) -> str:
+    """Capture bounded subprocess and staging state before cleanup."""
+    try:
+        exists = temp.is_file()
+        size = temp.stat().st_size if exists else 0
+    except OSError:
+        exists, size = False, 0
+    return (f"{_failure_detail(code, stderr)}; temp_exists={exists}; temp_bytes={size}; "
+            f"ffmpeg_argv_sha256={_digest(list(ffmpeg_argv))}")
 
 
 class LocalPreviewAdapter:
@@ -388,7 +401,7 @@ class LocalPreviewAdapter:
                 raise _refuse("RENDER_FAILED", _exception_detail(exc)) from exc
             code, _, stderr = _completed(result)
             if code != 0 or not temp.is_file() or temp.stat().st_size <= 0 or temp.stat().st_size > authorization.max_output_bytes:
-                detail = _failure_detail(code, stderr) if code != 0 else "output_state=missing_or_invalid"
+                detail = _render_failure_detail(code, stderr, temp, ffmpeg_argv)
                 raise _refuse("RENDER_FAILED", detail)
             output_probe_argv = (str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(temp))
             try:

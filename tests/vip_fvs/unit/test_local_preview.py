@@ -110,6 +110,28 @@ def test_ffmpeg_failure_preserves_bounded_diagnostic(monkeypatch, tmp_path: Path
     assert len(message) < 1400
 
 
+def test_zero_code_invalid_output_preserves_temp_state_and_argv_digest(monkeypatch, tmp_path: Path):
+    artifacts = _plan(monkeypatch)
+    source, output = tmp_path / "source.mp4", tmp_path / "previews"
+    source.write_bytes((Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4").read_bytes())
+    ffprobe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
+    ffprobe.write_bytes(b"probe-tool"); ffmpeg.write_bytes(b"ffmpeg-tool")
+
+    class MissingOutputRunner(Runner):
+        def __call__(self, argv, **kwargs):
+            self.calls.append(list(argv))
+            from subprocess import CompletedProcess
+            if argv[0].endswith("ffprobe"):
+                return CompletedProcess(argv, 0, stdout=json.dumps({"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}]}).encode(), stderr=b"")
+            return CompletedProcess(argv, 0, stdout=b"", stderr=b"")
+
+    with pytest.raises(PreviewRefusal, match=r"temp_exists=False"):
+        LocalPreviewAdapter(runner=MissingOutputRunner()).render_preview(
+            artifacts, authorization=_auth(artifacts, source, output), source_path=source,
+            output_root=output, ffprobe_executable=ffprobe, ffmpeg_executable=ffmpeg,
+        )
+
+
 def test_missing_or_stale_authorization_refuses_before_subprocess(monkeypatch, tmp_path: Path):
     artifacts = _plan(monkeypatch)
     source, output = tmp_path / "source.mp4", tmp_path / "previews"
