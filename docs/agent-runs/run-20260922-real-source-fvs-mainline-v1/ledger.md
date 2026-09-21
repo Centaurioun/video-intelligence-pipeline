@@ -19,10 +19,35 @@ preexisting_dirty_state=untracked files preserved in canonical worktree
 
 ## Integration status
 
-surface_selection=PENDING
-implementation=PENDING
-provenance=PENDING
-policy=PENDING
-adversarial=PENDING
-certification=PENDING
+surface_selection=INTEGRATED
+implementation=INTEGRATED
+provenance=INTEGRATED
+policy=INTEGRATED
+adversarial=REMEDIATED_GENERATION_1
+certification=THREE_CERTIFIERS_PASS_PENDING_FRESH_WAVE
 final_sync=PENDING
+
+## Accepted integration surface
+
+- additive runtime: `src/gate3/**`, `src/vip_fvs/**`, `experiments/persistent_local_index/**`;
+- schemas and tests under `schemas/vip_fvs/**`, `tests/vip_fvs/**`, and Gate-3 FVS tests;
+- textual provenance/run evidence under the selected `docs/agent-runs/run-20260921-*` trees;
+- current-main reconciliation audits preserved;
+- bounded remediation policy transplanted into `AGENTS.md`, the remote-durability protocol, and the next-plan document;
+- generated media, model weights, caches, credentials, and archive outputs excluded.
+
+## Verification evidence
+
+- FVS focused suite: `265 passed` after strict-boundary remediation generation 1;
+- Gate-0/Gate-3 suite: `180 passed`;
+- persistent-index suite excluding unavailable torch module: `160 passed, 10 skipped`;
+- strict-boundary RED/GREEN coverage added for digest, receipt path/root, timebase, and stream-scoped PTS checks;
+- workspace verifier: four pre-existing/environment failures remain (non-main execution branch, reference-pack integrity, prototype `.env.local` policy, and legacy allowlist for `src/vip_fvs/real_receipt.py`); secret scan passed;
+- `git diff --check` against the synchronized main base: PASS after evidence-format normalization.
+
+## Certification dispositions
+
+- initial certifier A: PASS;
+- initial certifier B: BLOCKED on five direct-boundary findings; remediation generation 1 applied at `ff67c06e421147266497efe58f3e83f95f1ecc87` and integrated at `a32f363b`;
+- initial certifier C: NEEDS_WORK for formatting/ledger completeness; formatting normalized and this ledger updated;
+- fresh three-certifier wave: required before canonical promotion.
