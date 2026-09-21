@@ -78,11 +78,12 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
         "query_digest": _sha(request.query),
         "index_root": str(request.index_root.resolve()),
         "index_digest": _sha(str(request.index_root)),
+        "output_root": str(request.output_root.resolve()),
         "local_only": True,
     }
     for key, value in expected.items():
         actual = _value(auth, key, None)
-        if key in {"index_root", "source_path"}:
+        if key in {"index_root", "source_path", "output_root"}:
             actual = str(Path(str(actual)).resolve()) if actual is not None else None
         if actual != value:
             raise _refuse(f"PREPARE_AUTHORIZATION_{key.upper()}_MISMATCH")

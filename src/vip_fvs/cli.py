@@ -185,6 +185,7 @@ def _prepare_real(args: Any) -> dict[str, Any]:
         "weights_sha256": owner_authorization.weights_sha256,
         "semantic_space_id": owner_authorization.semantic_space_id,
         "index_root": str(owner_authorization.index_root.resolve()),
+        "output_root": str(owner_authorization.output_root.resolve()),
         "index_digest": owner_authorization.index_digest,
         "allowed_stages": ["probe", "retrieve", "refine"],
         "local_only": owner_authorization.local_only,
