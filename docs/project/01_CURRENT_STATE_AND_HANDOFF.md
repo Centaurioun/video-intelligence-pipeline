@@ -145,6 +145,40 @@ The next design must preserve:
 
 Provider/cloud activity was not observed in the pilot and model download did not occur; do not upgrade this to OS-level egress proof.
 
+## 0A. 2026-09-22 Real-Source FVS Mainline Integration Overlay
+
+The bounded local-real preview milestone is now represented by the accepted
+implementation, remediation evidence, and policy surface integrated from the
+verified remediation lineage. Its disposition is:
+
+`REAL_SOURCE_FVS_LOCAL_NON_PRODUCTION_PREVIEW_PASS`
+
+The terminal bounded attempt is the v4 authorization and receipt lineage in
+`docs/agent-runs/run-20260921-real-preview-autonomous-remediation-v1/`.
+The checked-in evidence records a developer-local source SHA, stream 0,
+timebase `1/600`, and measured source interval `[35110,35120)`; the output
+records one video stream, matching timebase, and a measured 10-tick duration.
+These are `MEASURED` technical facts. Semantic timestamps remain candidate
+evidence and are not binding edit boundaries.
+
+Independent verifier, technical QC, and authoritative receipt revalidation are
+recorded as `PASS` for the v4 attempt. Focused `tests/vip_fvs` evidence is 254
+passed; the broader remediation ledger records Gate-0 179 passed, persistent
+index 179 passed/10 skipped, and the documented generic workspace-verifier
+baseline exclusions. These counts are evidence records, not a claim that every
+suite was rerun during this reconciliation.
+
+The human editorial `ACCEPT` belongs to the preceding acceptance record and is
+not inferred from the technical preview. Visual/audio observation remains
+`NOT_OBSERVED`. `production_eligible=false`, `export_eligible=false`, no
+production/export execution occurred, and provider/network/model activity is
+`NO_OBSERVED` only—not OS-level egress proof.
+
+The failed v2 attempt and diagnostic portfolio remain preserved as historical
+failure/root-cause evidence; they do not define current status. Protected or
+archive-wide execution, Gate promotion, archive-scale quality, and production
+readiness remain `NOT_OBSERVED` and unauthorized.
+
 
 
 ---

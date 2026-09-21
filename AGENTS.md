@@ -191,6 +191,14 @@
     inconsistencies, and invalid references should be checked and fixed by the
     main agent before spawning certification lanes.
 
+51. For milestone Goals, follow the bounded autonomous failure-remediation loop
+    in `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`:
+    preserve failure evidence, investigate root cause before fixes, use TDD for
+    behavior changes, keep attempts digest-bound and file-backed, and retry
+    within standing authority until a hard boundary or bounded exhaustion.
+    Three confirmed failed generations in one load-bearing area require
+    architecture reconsideration; do not guess a fourth fix.
+
 44. **OWNER-APPROVED REMOTE DURABILITY + TORRENT ORCHESTRATION (2026-09-21).**
     Follow `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
     for substantial Codex/DeepSeek Goals. User-facing Goals are milestone-sized;
@@ -228,4 +236,3 @@
     closed when supported, otherwise marked `TERMINAL_INACTIVE` and never
     reused. Per-child remote branches remain unnecessary by default; accepted
     work becomes remotely visible through frequent execution-branch checkpoints.
-
