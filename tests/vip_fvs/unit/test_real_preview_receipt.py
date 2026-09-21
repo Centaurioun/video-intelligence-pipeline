@@ -14,10 +14,10 @@ def valid_record():
         "schema": "vip_fvs.real_preview_receipt.v1", "receipt_id": "preview-receipt:a", "run_id": "run:a", "attempt_id": "attempt:a",
         "status": "SUCCEEDED", "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW",
         "source": {"source_revision_id": "revision:a", "source_sha256": d, "source_byte_count": 10, "selected_stream_index": 0, "timebase": {"num": 1, "den": 1000}},
-        "lifecycle": {"review_bundle_ref": "bundle:a", "review_bundle_digest": d, "decision_ref": "decision:a", "decision_digest": d, "plan_ref": "plan:a", "plan_digest": d, "placement_digest": d, "mapping_digest": d},
+        "lifecycle": {"review_bundle_ref": "bundle:a", "review_bundle_digest": d, "review_bundle_dependency_digest": d, "decision_ref": "decision:a", "decision_digest": d, "plan_ref": "plan:a", "plan_digest": d, "placement_digest": d, "mapping_digest": d},
         "authorization": {"authorization_id": "auth:a", "authorization_digest": d, "policy_identity": "policy:preview", "scope": "NON_PRODUCTION_PREVIEW"},
         "preview": {"output_ref": "preview.mp4", "output_sha256": d, "output_byte_count": 12, "source_sha256_before": d, "source_sha256_after": d, "source_byte_count_before": 10, "source_byte_count_after": 10, "source_start_pts": 0, "source_end_pts": 1000, "preview_digest": d},
-        "verifier": {"status": "PASS", "attempt_id": "attempt:a", "digest": d}, "technical_qc": {"status": "PASS", "attempt_id": "attempt:a", "digest": d},
+        "verifier": {"status": "PASS", "attempt_id": "attempt:a", "digest": d, "artifact_ref": "verifier.json", "evidence_class": "MEASURED"}, "technical_qc": {"status": "PASS", "attempt_id": "attempt:a", "digest": d, "artifact_ref": "technical-qc.json", "evidence_class": "MEASURED"},
         "tooling": {"ffprobe_digest": d, "ffmpeg_digest": d, "configuration_digest": d},
         "production_eligible": False, "export_eligible": False, "NOT_OBSERVED": ["visual inspection", "audio inspection", "production export"],
     }

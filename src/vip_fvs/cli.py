@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import subprocess
 import sys
@@ -20,11 +19,6 @@ from .real_source_service import RealSourceRequest, prepare_real_source
 from .review_bundle import load_review_bundle
 
 
-def _canonical_digest(value: Any) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
-                                   ensure_ascii=False, allow_nan=False).encode()).hexdigest()
-
-
 def _load_preview_authorization(path: Path, *, output_root: Path):
     """Load the exact, digest-bound preview authorization envelope."""
     from .local_preview import PreviewAuthorization
@@ -38,33 +32,6 @@ def _load_preview_authorization(path: Path, *, output_root: Path):
     record = dict(record)
     record["output_root"] = Path(record.get("output_root", output_root))
     return PreviewAuthorization(**record)
-
-
-def _verify_preview_artifact(artifact: Any, *, source: Path, attempt_id: str) -> dict[str, Any]:
-    """Independently re-read bytes and reconcile the adapter's envelope."""
-    source_bytes = source.read_bytes()
-    output_bytes = artifact.output_path.read_bytes()
-    checks = {
-        "source_digest": hashlib.sha256(source_bytes).hexdigest() == artifact.source_sha256_after == artifact.source_sha256_before,
-        "source_bytes": len(source_bytes) == artifact.source_byte_count_after == artifact.source_byte_count_before,
-        "output_digest": hashlib.sha256(output_bytes).hexdigest() == artifact.output_sha256,
-        "output_bytes": len(output_bytes) == artifact.output_bytes and len(output_bytes) > 0,
-        "attempt_bound": bool(attempt_id.strip()),
-        "non_production": artifact.production_eligible is False and artifact.export_eligible is False,
-    }
-    return {"status": "PASS" if all(checks.values()) else "FAIL", "checks": checks,
-            "output_sha256": artifact.output_sha256, "output_bytes": len(output_bytes)}
-
-
-def _save_preview_receipt(record: dict[str, Any], path: Path) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    data = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    if path.exists():
-        if path.read_text(encoding="utf-8").rstrip("\n") != data:
-            raise ValueError("sealed preview receipt differs")
-        return path
-    path.write_text(data + "\n", encoding="utf-8")
-    return path
 
 
 def _preview_real(args: Any) -> dict[str, Any]:
@@ -96,15 +63,21 @@ def _preview_real(args: Any) -> dict[str, Any]:
         expected_authorization_digest=authorization.record_digest,
         expected_stream_index=artifact.selected_stream_index,
         expected_timebase=(artifact.source_timebase_num, artifact.source_timebase_den),
+        measured_source_pts=artifact.measured_source_pts,
         probe_runner=subprocess.run,
     )
     verifier = verification.to_record()
     qc_report = TechnicalQC.evaluate(verification)
     qc = qc_report.to_record()
+    verifier_path = output_root / "verifier.json"
+    qc_path = output_root / "technical-qc.json"
+    verifier_path.write_text(json.dumps(verifier, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+    qc_path.write_text(json.dumps(qc, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
     receipt = build_real_preview_receipt(plan_artifacts=artifacts, authorization=authorization,
                                          preview=artifact, verifier=verifier, technical_qc=qc,
                                          run_id=args.run_id, attempt_id=args.attempt_id,
-                                         plan_ref=str(plan_path))
+                                         plan_ref=str(plan_path), verifier_ref=str(verifier_path),
+                                         technical_qc_ref=str(qc_path))
     receipt_path = save_real_preview_receipt(receipt, Path(args.receipt_path).resolve()
                                              if args.receipt_path else output_root / "preview-receipt.json")
     status = "PASS" if receipt.record["status"] == "SUCCEEDED" else "FAIL"

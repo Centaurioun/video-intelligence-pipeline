@@ -72,11 +72,13 @@ class RealPreviewReceipt:
         if value["production_eligible"] is not False or value["export_eligible"] is not False:
             raise ValueError("preview receipt cannot grant production/export authority")
         _required_map(value["source"], {"source_revision_id", "source_sha256", "source_byte_count", "selected_stream_index", "timebase"}, "source")
-        _required_map(value["lifecycle"], {"review_bundle_ref", "review_bundle_digest", "decision_ref", "decision_digest", "plan_ref", "plan_digest", "placement_digest", "mapping_digest"}, "lifecycle")
+        _required_map(value["lifecycle"], {"review_bundle_ref", "review_bundle_digest", "review_bundle_dependency_digest", "decision_ref", "decision_digest", "plan_ref", "plan_digest", "placement_digest", "mapping_digest"}, "lifecycle")
         _required_map(value["authorization"], {"authorization_id", "authorization_digest", "policy_identity", "scope"}, "authorization")
         _required_map(value["preview"], {"output_ref", "output_sha256", "output_byte_count", "source_sha256_before", "source_sha256_after", "source_byte_count_before", "source_byte_count_after", "source_start_pts", "source_end_pts", "preview_digest"}, "preview")
-        _required_map(value["verifier"], {"status", "attempt_id", "digest"}, "verifier")
-        _required_map(value["technical_qc"], {"status", "attempt_id", "digest"}, "technical_qc")
+        _required_map(value["verifier"], {"status", "attempt_id", "digest", "artifact_ref", "evidence_class"}, "verifier")
+        _required_map(value["technical_qc"], {"status", "attempt_id", "digest", "artifact_ref", "evidence_class"}, "technical_qc")
+        if value["verifier"]["evidence_class"] != "MEASURED" or value["technical_qc"]["evidence_class"] != "MEASURED":
+            raise ValueError("preview verifier and QC must be MEASURED evidence")
         _required_map(value["tooling"], {"ffprobe_digest", "ffmpeg_digest", "configuration_digest"}, "tooling")
         if value["authorization"]["scope"] != "NON_PRODUCTION_PREVIEW":
             raise ValueError("invalid preview authorization scope")
@@ -138,7 +140,8 @@ def load_real_preview_receipt(path: str | os.PathLike[str]) -> RealPreviewReceip
 def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, preview: Any,
                                verifier: Mapping[str, Any], technical_qc: Mapping[str, Any],
                                run_id: str, attempt_id: str,
-                               plan_ref: str) -> RealPreviewReceipt:
+                               plan_ref: str, verifier_ref: str = "verifier.json",
+                               technical_qc_ref: str = "technical-qc.json") -> RealPreviewReceipt:
     """Compose the closed preview receipt from measured chain observations."""
     for name in ("review_bundle_record_digest", "review_bundle_dependency_digest", "human_decision_digest"):
         if not getattr(authorization, name, ""):
@@ -161,6 +164,7 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
         "lifecycle": {
             "review_bundle_ref": getattr(authorization, "review_bundle_ref", "review-bundle:sealed"),
             "review_bundle_digest": authorization.review_bundle_record_digest,
+            "review_bundle_dependency_digest": authorization.review_bundle_dependency_digest,
             "decision_ref": getattr(authorization, "decision_ref", "human-decision:sealed"),
             "decision_digest": authorization.human_decision_digest,
             "plan_ref": plan_ref, "plan_digest": plan_artifacts.plan_digest,
@@ -180,8 +184,10 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
             "preview_digest": digest({"output_sha256": preview.output_sha256, "output_bytes": preview.output_bytes,
                                        "plan_digest": plan_artifacts.plan_digest}),
         },
-        "verifier": {"status": verifier.get("status", "FAIL"), "attempt_id": attempt_id, "digest": digest(verifier_record)},
-        "technical_qc": {"status": technical_qc.get("status", "FAIL"), "attempt_id": attempt_id, "digest": digest(qc_record)},
+        "verifier": {"status": verifier.get("status", "FAIL"), "attempt_id": attempt_id,
+                      "digest": digest(verifier_record), "artifact_ref": verifier_ref, "evidence_class": "MEASURED"},
+        "technical_qc": {"status": technical_qc.get("status", "FAIL"), "attempt_id": attempt_id,
+                         "digest": digest(qc_record), "artifact_ref": technical_qc_ref, "evidence_class": "MEASURED"},
         "tooling": {"ffprobe_digest": preview.ffprobe_tool["sha256"], "ffmpeg_digest": preview.ffmpeg_tool["sha256"],
                      "configuration_digest": digest({"ffprobe_argv": list(preview.ffprobe_argv), "ffmpeg_argv": list(preview.ffmpeg_argv)})},
         "production_eligible": False, "export_eligible": False,

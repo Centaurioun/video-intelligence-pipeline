@@ -198,6 +198,7 @@ class PreviewArtifact:
     export_eligible: bool = False
     mapping_state: str = "NOT_OBSERVED"
     producer_attempt_id: str = ""
+    measured_source_pts: tuple[int, ...] = ()
 
 
 def _completed(result: Any) -> tuple[int, bytes]:
@@ -274,6 +275,30 @@ class LocalPreviewAdapter:
         tb = refinement.get("timebase", {})
         if (tb.get("num"), tb.get("den")) != (artifacts.mapping.source_timebase_num, artifacts.mapping.source_timebase_den):
             raise _refuse("INVALID_TIMING_DOMAIN")
+        measured_pts: tuple[int, ...] = ()
+        evidence_ref = refinement.get("evidence_artifact_ref")
+        if evidence_ref and Path(evidence_ref).is_file():
+            try:
+                evidence = json.loads(Path(evidence_ref).read_text(encoding="utf-8"))
+                values: list[int] = []
+                for key, fields in (("frames", ("best_effort_timestamp", "pts", "pkt_pts")),
+                                    ("packets", ("pts",))):
+                    for item in evidence.get(key, []) if isinstance(evidence, Mapping) else ():
+                        if not isinstance(item, Mapping):
+                            continue
+                        if item.get("stream_index") is not None and int(item["stream_index"]) != int(refinement["selected_stream_index"]):
+                            continue
+                        for field in fields:
+                            value = item.get(field)
+                            if isinstance(value, int) and not isinstance(value, bool):
+                                values.append(value)
+                measured_pts = tuple(sorted(set(values)))
+                if start not in measured_pts or not any(value > start for value in measured_pts):
+                    raise _refuse("SOURCE_PTS_NOT_OBSERVED")
+            except PreviewRefusal:
+                raise
+            except (OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
+                raise _refuse("SOURCE_PTS_EVIDENCE_INVALID", str(exc)) from exc
         try:
             before_bytes = source.read_bytes()
         except OSError as exc:
@@ -345,7 +370,7 @@ class LocalPreviewAdapter:
                                    start, end, artifacts.plan.digest,
                                    authorization.placement_digest, artifacts.mapping.record_digest,
                                    authorization.record_digest, ffprobe_argv, ffmpeg_argv,
-                                   probe_id, ffmpeg_id, False, False, "NOT_OBSERVED", producer_attempt_id)
+                                   probe_id, ffmpeg_id, False, False, "NOT_OBSERVED", producer_attempt_id, measured_pts)
         finally:
             temp.unlink(missing_ok=True)
 
