@@ -54,6 +54,11 @@ quarantine via `SOURCE_DIGEST_MISMATCH`.
 
 None observed at preflight.
 
+## Candidate commit
+
+Initial candidate commit: `1f24789755002b196e0f14a5c3ec88658f87b599`.
+This memo update is amended into the final candidate commit below.
+
 ## Verdict
 
 COMPLETE — Task 1 adversarial RED tests are syntactically valid and fail at
