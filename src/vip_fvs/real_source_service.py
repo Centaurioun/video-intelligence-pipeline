@@ -101,7 +101,7 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
         if _value(auth, key, None) != value:
             raise _refuse(f"PREPARE_AUTHORIZATION_{key.upper()}_MISMATCH")
     stages = _value(auth, "allowed_stages", ())
-    if not isinstance(stages, (tuple, list, set)) or not {"probe", "retrieve", "refine"}.issubset(stages):
+    if not isinstance(stages, (tuple, list, set)) or not {"decode", "embed", "index", "probe", "retrieve", "refine"}.issubset(stages):
         raise _refuse("PREPARE_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
     expiry = _value(auth, "expires_at", None)
     if expiry is not None:

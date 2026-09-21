@@ -30,7 +30,7 @@ def _auth(source: Path, index: Path, query: str, revision: str, runtime) -> dict
         "query_digest": hashlib.sha256((f'"{query}"').encode()).hexdigest(),
         "model_identity": space.model_identity, "model_revision": space.frozen_revision,
         "weights_sha256": space.weights_sha256, "semantic_space_id": space.frozen_revision,
-        "index_root": str(index.resolve()), "index_digest": hashlib.sha256((f'"{str(index)}"').encode()).hexdigest(), "output_root": str((index.parent / "out").resolve()), "allowed_stages": ["probe", "retrieve", "refine"],
+        "index_root": str(index.resolve()), "index_digest": hashlib.sha256((f'"{str(index)}"').encode()).hexdigest(), "output_root": str((index.parent / "out").resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "local_only": True, "discovery_policy_ref": "discover-v3", "refinement_policy_ref": "refine-v3",
         "policy_digest": "1" * 64, "scope_digest": "2" * 64,
     }

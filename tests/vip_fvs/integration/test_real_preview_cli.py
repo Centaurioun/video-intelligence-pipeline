@@ -93,7 +93,7 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
         "weights_sha256": runtime.semantic_space.weights_sha256,
         "semantic_space_id": runtime.semantic_space.frozen_revision,
         "index_root": str(index_root.resolve()), "index_digest": hashlib.sha256((f'"{index_root}"').encode()).hexdigest(),
-        "output_root": str(output_root.resolve()), "allowed_stages": ["probe", "retrieve", "refine"],
+        "output_root": str(output_root.resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "local_only": True, "discovery_policy_ref": "discover-v3", "refinement_policy_ref": "refine-v3",
         "policy_digest": "1" * 64, "scope_digest": "2" * 64,
     }

@@ -35,7 +35,7 @@ def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target
             "model_identity": space.model_identity, "model_revision": space.frozen_revision,
             "weights_sha256": space.weights_sha256, "semantic_space_id": space.frozen_revision,
             "index_root": str(index.resolve()), "index_digest": hashlib.sha256(json.dumps(str(index), separators=(",", ":")).encode()).hexdigest(),
-            "output_root": str(output.resolve()), "allowed_stages": ["probe", "retrieve", "refine"], "local_only": True,
+            "output_root": str(output.resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"], "local_only": True,
             "discovery_policy_ref": "discover", "refinement_policy_ref": "refine", "policy_digest": "1" * 64, "scope_digest": "2" * 64}
 
 
