@@ -1,0 +1,17 @@
+# Candidate matrix — bounded diagnostic options
+
+All candidates below are recorded for owner adjudication only. None was implemented or run against protected media. Synthetic status is not production validation.
+
+| ID | Candidate / intended property | Tested status | Evidence class | Benefits | Risks / unresolved policy | Authority status |
+|---|---|---|---|---|---|---|
+| C1 | Use a private temp directory and a non-existent FFmpeg output pathname; keep size/probe/source recheck and hard-link publication | Reproduced need; candidate not applied | `MEASURED` synthetic, `MATCHED` code | Addresses v2 pre-created-path refusal while preserving non-overwriting publication | Crash cleanup, permissions, root races untested | Potentially plan-bounded, but requires owner authorization |
+| C2 | Keep pre-created temp but pass `-y` only to unique temp | Synthetically viable; not applied | `MEASURED` synthetic | Small change | Less explicit ownership; can mask path reuse; does not address crash cleanup | Requires owner authorization; do not use on final path |
+| C3 | Decode/filter `trim=start_pts/end_pts`, normalize with `setpts`, re-encode H.264, passthrough VFR timing | Frame-aligned synthetic success | `MEASURED` synthetic | Parser-safe and avoids keyframe-only selection | Non-frame-aligned duration; zero-frame intervals; real source PTS unknown | Requires explicit timing-contract decision and new authorization/config digest |
+| C4 | C3 plus measured selected-frame policy (`FRAME_ALIGNED` vs `BOUNDARY_ROUNDED_TO_OBSERVED_PTS`) | Policy tested only through synthetic observations | `MEASURED` synthetic | Makes representability explicit and fail-closed | Exact policy, receipt fields, and consumer semantics unresolved | Owner decision required |
+| C5 | Convert rational ticks to fixed decimal seek values | Syntax tested | `MEASURED` synthetic | Operationally simple | Rounding/seek authority; weaker source-native exactness; still not stream-copy-safe | Requires revised contract/config authorization |
+| C6 | Decimal seek plus stream copy | Rejected by synthetic controls | `MEASURED` synthetic | None sufficient | Keyframe/packet boundaries; changed timescale; out-of-window/empty output | Rejected |
+| C7 | Preserve source PTS (omit `setpts`) | Diagnostic variant tested | `MEASURED` synthetic | Retains source-coordinate evidence | Not a zero-based preview; consumer mapping needed | Requires revised output contract |
+| C8 | Add adapter-bound generated-media integration and receipt/publication tests | Not implemented; gap specified | `MATCHED` audit, proposed test | Closes current false-green seam | Still synthetic, not owner-source validation | Within a future test change authorization |
+| C9 | Bind verifier artifact digests to sealed plan/authorization and authoritative receipt revalidation | Not implemented | `MATCHED` source inspection | Prevents future false success | API/consumer design and failed-receipt compatibility unresolved | Separate downstream hardening scope |
+| C10 | Broaden/pad/shift sealed interval or synthesize boundary frames | Not tested | `NOT_OBSERVED`; authority constraint | Could force an output | Changes requested evidence and editorial meaning | Authority-violating; reject |
+| C11 | New codec/container/hardware/PyAV dependency | Not tested | `NOT_OBSERVED` | May change compatibility | Changes tool/runtime/configuration identity and evidence basis | Out of scope |
