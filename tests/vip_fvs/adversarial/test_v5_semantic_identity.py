@@ -10,7 +10,9 @@ import pytest
 from types import SimpleNamespace
 
 from persistent_local_index.model_space import semantic_space_id
+from persistent_local_index.model_space import build_generation_spec
 from vip_fvs.pilot_authorization import PilotAuthorizationError, require_prepare_authorization
+from vip_fvs.review_bundle import ReviewBundle
 from vip_fvs.real_source_service import RealSourceRequest, _validate_prepare_authorization
 
 
@@ -109,3 +111,28 @@ def test_post_runtime_owner_check_requires_canonical_semantic_space_id(tmp_path:
     with pytest.raises(PilotAuthorizationError, match="SEMANTIC_SPACE_ID_MISMATCH"):
         require_prepare_authorization(**common, semantic_space_id=space.frozen_revision)
     require_prepare_authorization(**common, semantic_space_id=semantic_space_id(space))
+
+
+def test_preprocessing_identity_changes_review_bundle_dependency_identity():
+    from tests.vip_fvs.unit.test_review_bundle import payload
+
+    space_a = _runtime_space()
+    space_b = replace(space_a, processor_digest="1" * 64)
+    generation_a = build_generation_spec(space_a)
+    generation_b = build_generation_spec(space_b)
+
+    payload_a = payload()
+    payload_a["generation"].update(
+        semantic_space_id=generation_a.space_id,
+        generation_id=generation_a.generation_id,
+    )
+    payload_b = payload()
+    payload_b["generation"].update(
+        semantic_space_id=generation_b.space_id,
+        generation_id=generation_b.generation_id,
+    )
+    bundle_a = ReviewBundle.create(payload_a, run_id="run-a", bundle_id="bundle-a", created_at="2026-09-21T12:00:00Z")
+    bundle_b = ReviewBundle.create(payload_b, run_id="run-b", bundle_id="bundle-b", created_at="2026-09-21T12:00:00Z")
+
+    assert generation_a.space_id != generation_b.space_id
+    assert bundle_a.dependency_digest != bundle_b.dependency_digest
