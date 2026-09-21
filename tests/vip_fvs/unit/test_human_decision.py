@@ -1,0 +1,122 @@
+"""RED contracts for immutable human editorial decisions."""
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from tests.vip_fvs.unit.test_review_bundle import payload
+from vip_fvs.review_bundle import ReviewBundle, save_review_bundle
+from vip_fvs.human_decision import (
+    create_human_decision,
+    load_human_decision,
+    save_human_decision,
+)
+
+ZERO = "0" * 64
+
+
+def bundle(tmp_path: Path) -> ReviewBundle:
+    value = ReviewBundle.create(payload(), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+    save_review_bundle(value, tmp_path / "bundle.json")
+    return value
+
+
+def decision_args(value: ReviewBundle, **overrides):
+    result = {
+        "decision_id": "decision-1", "principal_kind": "human", "principal_ref": "human:editor-1",
+        "decision_class": "ACCEPT", "rationale": "The reviewed refinement is suitable for planning.",
+        "target_plan_revision": 1, "requested_modification": None, "accepted_sub_interval_ref": None,
+    }
+    result.update(overrides)
+    return result
+
+
+def test_exact_classes_principal_rationale_and_pins(tmp_path: Path):
+    b = bundle(tmp_path)
+    d = create_human_decision(bundle=b, **decision_args(b))
+    record = d.to_record()
+    assert set(record) == {"record_id", "record_type", "record_schema_version", "record_digest", "payload"}
+    p = record["payload"]
+    assert p["decision_class"] == "ACCEPT"
+    assert p["principal_kind"] == "human" and p["principal_ref"] == "human:editor-1"
+    assert p["rationale"]
+    assert p["bundle_record_digest"] == b.record_digest
+    assert p["bundle_dependency_digest"] == b.dependency_digest
+    assert p["refinement_id"] == b.payload["refinement"]["refinement_id"]
+    assert p["refinement_evidence_digest"] == b.payload["refinement"]["evidence_digest"]
+    assert p["source_revision_id"] == b.payload["source"]["source_revision_id"]
+    assert p["source_sha256"] == b.payload["source"]["source_sha256"]
+    assert p["evidence_class"] == "EDITORIAL_INFERENCE"
+
+
+@pytest.mark.parametrize("decision_class", ["DEFER", "", "MODEL_ACCEPT"])
+def test_only_accept_reject_modify_are_admitted(tmp_path: Path, decision_class: str):
+    with pytest.raises((ValueError, TypeError)):
+        create_human_decision(bundle=bundle(tmp_path), **decision_args(bundle(tmp_path), decision_class=decision_class))
+
+
+@pytest.mark.parametrize("principal_kind", ["model", "tool", "SYNTHETIC_HUMAN"])
+def test_model_or_synthetic_principal_is_rejected(tmp_path: Path, principal_kind: str):
+    b = bundle(tmp_path)
+    with pytest.raises((ValueError, TypeError)):
+        create_human_decision(bundle=b, **decision_args(b, principal_kind=principal_kind))
+    with pytest.raises((ValueError, TypeError)):
+        create_human_decision(bundle=b, **decision_args(b, principal_ref="fixture:editor"))
+
+
+@pytest.mark.parametrize("rationale", ["", "   ", "\t\n"])
+def test_empty_rationale_is_rejected(tmp_path: Path, rationale: str):
+    b = bundle(tmp_path)
+    with pytest.raises((ValueError, TypeError)):
+        create_human_decision(bundle=b, **decision_args(b, rationale=rationale))
+
+
+def test_modify_requires_request_and_reject_is_planless(tmp_path: Path):
+    b = bundle(tmp_path)
+    with pytest.raises((ValueError, TypeError)):
+        create_human_decision(bundle=b, **decision_args(b, decision_class="MODIFY"))
+    modify = create_human_decision(bundle=b, **decision_args(b, decision_class="MODIFY", requested_modification="Review the endpoint.") )
+    reject = create_human_decision(bundle=b, **decision_args(b, decision_class="REJECT"))
+    assert modify.to_record()["payload"]["plan_action"] == "NONE"
+    assert modify.to_record()["payload"]["disposition"] == "MODIFICATION_REQUESTED"
+    assert reject.to_record()["payload"]["plan_action"] == "NONE"
+    assert reject.to_record()["payload"]["disposition"] == "REJECTED"
+
+
+def test_accept_is_plan_action_only_and_bundle_stays_awaiting(tmp_path: Path):
+    b = bundle(tmp_path)
+    d = create_human_decision(bundle=b, **decision_args(b))
+    assert d.to_record()["payload"]["plan_action"] == "BUILD_REAL_PLAN"
+    assert b.to_record()["payload"]["review_status"] == "AWAITING_EDITORIAL_DECISION"
+    assert b.to_record()["payload"]["decision"] is None
+
+
+@pytest.mark.parametrize("field", ["refinement_id", "refinement_evidence_digest", "source_revision_id", "source_sha256"])
+def test_dependency_pin_substitution_is_rejected(tmp_path: Path, field: str):
+    b = bundle(tmp_path)
+    value = decision_args(b)
+    value[field] = "different" if field in {"refinement_id", "source_revision_id"} else "1" * 64
+    with pytest.raises((ValueError, TypeError)):
+        create_human_decision(bundle=b, **value)
+
+
+@pytest.mark.parametrize("revision", [0, -1, True, False, "1"])
+def test_target_plan_revision_must_be_positive_integer(tmp_path: Path, revision):
+    b = bundle(tmp_path)
+    with pytest.raises((ValueError, TypeError)):
+        create_human_decision(bundle=b, **decision_args(b, target_plan_revision=revision))
+
+
+def test_persistence_is_immutable_and_readback_validates_pins(tmp_path: Path):
+    b = bundle(tmp_path)
+    d = create_human_decision(bundle=b, **decision_args(b))
+    path = save_human_decision(d, tmp_path / "decision.json")
+    loaded = load_human_decision(path, bundle_path=tmp_path / "bundle.json")
+    assert loaded.record_digest == d.record_digest
+    assert loaded.to_record() == d.to_record()
+    with pytest.raises(ValueError):
+        save_human_decision(create_human_decision(bundle=b, **decision_args(b, rationale="changed")), path)
+
