@@ -223,6 +223,11 @@ def _failure_detail(code: int, stderr: bytes, *, limit: int = 512) -> str:
     return f"returncode={code}; stderr_sha256={digest}; stderr_excerpt={excerpt}"
 
 
+def _exception_detail(exc: BaseException, *, limit: int = 256) -> str:
+    """Bound exception text so injected/runtime failures cannot leak unbounded data."""
+    return f"exception={type(exc).__name__}; detail={str(exc)[:limit]}"
+
+
 class LocalPreviewAdapter:
     """Materialize one bounded, local-only preview with injected tools."""
 
@@ -341,7 +346,7 @@ class LocalPreviewAdapter:
         try:
             result = self.runner(list(ffprobe_argv), shell=False, capture_output=True, check=False, timeout=timeout)
         except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
-            raise _refuse("PROBE_FAILED", str(exc)) from exc
+            raise _refuse("PROBE_FAILED", _exception_detail(exc)) from exc
         code, stdout, stderr = _completed(result)
         if code != 0:
             raise _refuse("PROBE_FAILED", _failure_detail(code, stderr))
@@ -375,7 +380,7 @@ class LocalPreviewAdapter:
             try:
                 result = self.runner(list(ffmpeg_argv), shell=False, capture_output=True, check=False, timeout=timeout)
             except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
-                raise _refuse("RENDER_FAILED", str(exc)) from exc
+                raise _refuse("RENDER_FAILED", _exception_detail(exc)) from exc
             code, _, stderr = _completed(result)
             if code != 0 or not temp.is_file() or temp.stat().st_size <= 0 or temp.stat().st_size > authorization.max_output_bytes:
                 detail = _failure_detail(code, stderr) if code != 0 else "output_state=missing_or_invalid"
@@ -384,7 +389,7 @@ class LocalPreviewAdapter:
             try:
                 output_probe = self.runner(list(output_probe_argv), shell=False, capture_output=True, check=False, timeout=timeout)
             except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
-                raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
+                raise _refuse("OUTPUT_PROBE_FAILED", _exception_detail(exc)) from exc
             output_code, output_stdout, output_stderr = _completed(output_probe)
             if output_code != 0:
                 raise _refuse("OUTPUT_PROBE_FAILED", _failure_detail(output_code, output_stderr))
