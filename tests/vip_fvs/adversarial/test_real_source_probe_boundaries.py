@@ -178,3 +178,28 @@ def test_source_mutation_after_probe_is_quarantined(tmp_path, monkeypatch):
     source.write_bytes(b"mutated after measured probe")
     with pytest.raises(MeasuredProbeRefusal, match="SOURCE_DIGEST_MISMATCH"):
         assert_source_unchanged(binding)
+
+
+def test_source_mutation_during_artifact_publication_fails_closed(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *args, **kwargs: _completed(_probe_json(_video())),
+    )
+    original_write_bytes = Path.write_bytes
+
+    def write_and_mutate(path, data):
+        result = original_write_bytes(path, data)
+        if path.name == "probe-canonical.json":
+            source.write_bytes(b"mutated during artifact publication")
+        return result
+
+    monkeypatch.setattr(Path, "write_bytes", write_and_mutate)
+    with pytest.raises(MeasuredProbeRefusal, match="SOURCE_DIGEST_MISMATCH"):
+        probe_real_source(
+            source,
+            executable=tmp_path / "ffprobe",
+            source_revision_id="rev-publication-mutation",
+            policy_identity="policy-publication-mutation",
+            run_dir=tmp_path / "run",
+        )

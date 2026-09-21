@@ -118,11 +118,11 @@ def _select_stream(payload: Mapping[str, Any], selected: int | None) -> tuple[Ma
 def probe_real_source(
     source_path: str | Path,
     *,
-    executable: str | Path = "ffprobe",
+    executable: str | Path,
     timeout_seconds: float = 30.0,
     selected_stream_index: int | None = None,
-    source_revision_id: str = "unassigned",
-    policy_identity: str | None = None,
+    source_revision_id: str,
+    policy_identity: str,
     run_dir: str | Path | None = None,
     runner: Callable[..., Any] | None = None,
 ) -> RealSourceProbeBinding:
@@ -138,11 +138,21 @@ def probe_real_source(
     path = Path(source_path)
     if not path.is_file():
         raise _refusal("LOCAL_SOURCE_REQUIRED")
+    executable_path = Path(executable)
+    # A bare executable name delegates resolution to the ambient PATH.  The
+    # measured boundary accepts only a caller-provided path (absolute or
+    # explicitly relative with at least one path component).
+    if not str(executable).strip() or executable_path.name == str(executable).strip():
+        raise _refusal("EXPLICIT_EXECUTABLE_REQUIRED")
+    if not isinstance(source_revision_id, str) or not source_revision_id.strip():
+        raise _refusal("SOURCE_REVISION_REQUIRED")
+    if not isinstance(policy_identity, str) or not policy_identity.strip():
+        raise _refusal("POLICY_IDENTITY_REQUIRED")
     if timeout_seconds <= 0:
         raise _refusal("INVALID_PROBE_TIMEOUT")
 
     before, source_digest = _read_source(path)
-    argv = [str(executable), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(path)]
+    argv = [str(executable_path), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(path)]
     invoke = runner or subprocess.run
     try:
         completed = invoke(argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds)
@@ -182,6 +192,11 @@ def probe_real_source(
     canonical_ref = artifact_root / "probe-canonical.json"
     raw_ref.write_bytes(raw_probe)
     canonical_ref.write_bytes(canonical)
+    # Publication is part of the measured boundary: a source mutation during
+    # artifact creation invalidates the entire observation and fails closed.
+    published, published_digest = _read_source(path)
+    if published != before or published_digest != source_digest:
+        raise _refusal("SOURCE_DIGEST_MISMATCH")
     return RealSourceProbeBinding(
         source_path=path,
         source_revision_id=source_revision_id,

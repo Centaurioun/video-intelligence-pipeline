@@ -54,7 +54,9 @@ def test_real_probe_captures_pinned_ffprobe_evidence_without_mutating_source(tmp
         calls.append(list(argv))
         return _completed_probe(observed)(argv, **kwargs)
 
-    result = probe_real_source(source, runner=runner)
+    result = probe_real_source(
+        source, executable=tmp_path / "ffprobe", source_revision_id="rev-unit", policy_identity="policy-unit", runner=runner
+    )
 
     assert result.ffprobe_json == observed
     assert result.selected_stream_index == 0
@@ -75,7 +77,35 @@ def test_real_probe_rejects_probe_process_failure(tmp_path):
         stderr = b"synthetic ffprobe failure"
 
     with pytest.raises(ProbeFailure, match="SOURCE_PROBE_FAILED"):
-        probe_real_source(source, runner=lambda *args, **kwargs: Failed())
+        probe_real_source(
+            source, executable=tmp_path / "ffprobe", source_revision_id="rev-failure", policy_identity="policy-failure",
+            runner=lambda *args, **kwargs: Failed(),
+        )
+
+
+def test_real_probe_requires_an_explicit_executable_path(tmp_path):
+    source = _synthetic_source(tmp_path)
+    observed = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/600"}]}
+
+    with pytest.raises(TypeError, match="executable"):
+        probe_real_source(source, runner=_completed_probe(observed))
+
+    with pytest.raises(ProbeFailure, match="EXPLICIT_EXECUTABLE_REQUIRED"):
+        probe_real_source(
+            source, executable="ffprobe", source_revision_id="rev-explicit", policy_identity="policy-explicit",
+            runner=_completed_probe(observed),
+        )
+
+
+def test_real_probe_requires_nonempty_revision_and_policy_identity(tmp_path):
+    source = _synthetic_source(tmp_path)
+    observed = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/600"}]}
+    runner = _completed_probe(observed)
+
+    with pytest.raises(ProbeFailure, match="SOURCE_REVISION_REQUIRED"):
+        probe_real_source(source, executable=tmp_path / "ffprobe", source_revision_id="", policy_identity="policy", runner=runner)
+    with pytest.raises(ProbeFailure, match="POLICY_IDENTITY_REQUIRED"):
+        probe_real_source(source, executable=tmp_path / "ffprobe", source_revision_id="rev", policy_identity=" ", runner=runner)
 
 
 def test_real_probe_rejects_malformed_probe_json(tmp_path):
@@ -87,7 +117,10 @@ def test_real_probe_rejects_malformed_probe_json(tmp_path):
         stderr = b""
 
     with pytest.raises(ProbeFailure, match="SOURCE_PROBE_MALFORMED"):
-        probe_real_source(source, runner=lambda *args, **kwargs: Malformed())
+        probe_real_source(
+            source, executable=tmp_path / "ffprobe", source_revision_id="rev-malformed", policy_identity="policy-malformed",
+            runner=lambda *args, **kwargs: Malformed(),
+        )
 
 
 def test_real_probe_fails_closed_when_no_video_stream_is_eligible(tmp_path):
@@ -95,4 +128,7 @@ def test_real_probe_fails_closed_when_no_video_stream_is_eligible(tmp_path):
     payload = {"streams": [{"index": 0, "codec_type": "audio"}], "format": {}}
 
     with pytest.raises(ProbeFailure, match="NO_ELIGIBLE_VIDEO_STREAM"):
-        probe_real_source(source, runner=_completed_probe(payload))
+        probe_real_source(
+            source, executable=tmp_path / "ffprobe", source_revision_id="rev-no-video", policy_identity="policy-no-video",
+            runner=_completed_probe(payload),
+        )
