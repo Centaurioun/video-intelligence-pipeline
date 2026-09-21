@@ -13,7 +13,8 @@ import pytest
 
 from tests.vip_fvs.unit.test_review_bundle import payload
 from vip_fvs.human_decision import create_human_decision
-from vip_fvs.local_preview import LocalPreviewAdapter, PreviewAuthorization, PreviewRefusal
+from vip_fvs.local_preview import (LocalPreviewAdapter, PreviewAuthorization, PreviewRefusal,
+                                    tool_configuration_digest)
 from vip_fvs.real_plan import build_real_edit_plan
 from vip_fvs.review_bundle import ReviewBundle
 
@@ -30,12 +31,16 @@ def _plan(monkeypatch):
 
 def _auth(artifacts, source: Path, output: Path) -> PreviewAuthorization:
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    probe_id = {"sha256": hashlib.sha256(b"probe-tool").hexdigest()}
+    ffmpeg_id = {"sha256": hashlib.sha256(b"ffmpeg-tool").hexdigest()}
     return PreviewAuthorization(
         authorization_id="preview-auth-1", policy_identity="policy-preview-1",
         scope="NON_PRODUCTION_PREVIEW", plan_digest=artifacts.plan.digest,
         source_revision_id="rev-1", source_sha256=digest,
         placement_digest=hashlib.sha256(json.dumps(artifacts.placement.to_record(), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
         mapping_digest=artifacts.mapping.record_digest, output_root=output,
+        ffprobe_tool_digest=probe_id["sha256"], ffmpeg_tool_digest=ffmpeg_id["sha256"],
+        tool_config_digest=tool_configuration_digest(probe_id, ffmpeg_id),
         expires_at="2099-01-01T00:00:00Z",
     )
 
@@ -91,6 +96,7 @@ def test_missing_or_stale_authorization_refuses_before_subprocess(monkeypatch, t
                 scope="NON_PRODUCTION_PREVIEW", plan_digest="0" * 64,
                 source_revision_id="rev-1", source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
                 placement_digest="0" * 64, mapping_digest="0" * 64, output_root=output,
+                ffprobe_tool_digest="0" * 64, ffmpeg_tool_digest="0" * 64, tool_config_digest="0" * 64,
                 expires_at="2099-01-01T00:00:00Z",
             ), source_path=source, output_root=output, ffprobe_executable=ffprobe,
             ffmpeg_executable=ffmpeg,

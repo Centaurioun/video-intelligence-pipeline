@@ -67,6 +67,30 @@ def _tool_identity(path: Path, label: str) -> dict[str, Any]:
     return {"path": str(path), "sha256": _sha(data), "version": "INJECTED_OR_NOT_OBSERVED"}
 
 
+def tool_configuration_digest(probe_id: Mapping[str, Any], ffmpeg_id: Mapping[str, Any]) -> str:
+    """Digest the closed argv/configuration surface used by this adapter.
+
+    Source, temporary-output, and measured PTS values are deliberately not
+    included: those are request data, not authorization configuration.  Tool
+    identity is included so an authorization cannot be replayed with the same
+    options but a different executable.
+    """
+    return _digest({
+        "network_allowed": False,
+        "shell": False,
+        "ffprobe": {
+            "identity_sha256": probe_id["sha256"],
+            "argv_options": ["-v", "error", "-of", "json", "-show_streams", "-show_format"],
+        },
+        "ffmpeg": {
+            "identity_sha256": ffmpeg_id["sha256"],
+            "argv_options": ["-v", "error", "-nostdin", "-i", "<source>", "-map", "0:<stream>",
+                             "-ss", "<start_pts/timebase>", "-to", "<end_pts/timebase>",
+                             "-c", "copy", "-f", "mp4", "<temporary_output>"],
+        },
+    })
+
+
 @dataclass(frozen=True)
 class PreviewAuthorization:
     """Closed, digest-bound authorization for one non-production preview."""
@@ -87,6 +111,9 @@ class PreviewAuthorization:
     export_eligible: bool = False
     timeout_seconds: float = 60.0
     max_output_bytes: int = 100_000_000
+    ffprobe_tool_digest: str = ""
+    ffmpeg_tool_digest: str = ""
+    tool_config_digest: str = ""
     record_digest: str = field(default="")
 
     def __post_init__(self) -> None:
@@ -95,6 +122,10 @@ class PreviewAuthorization:
         if self.scope != "NON_PRODUCTION_PREVIEW":
             raise ValueError("authorization scope must be NON_PRODUCTION_PREVIEW")
         for name in ("plan_digest", "source_sha256", "placement_digest", "mapping_digest"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                raise ValueError(f"{name} must be a SHA-256 digest")
+        for name in ("ffprobe_tool_digest", "ffmpeg_tool_digest", "tool_config_digest"):
             value = getattr(self, name)
             if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
                 raise ValueError(f"{name} must be a SHA-256 digest")
@@ -117,7 +148,10 @@ class PreviewAuthorization:
                 "output_root": str(self.output_root), "issued_at": self.issued_at,
                 "expires_at": self.expires_at, "revoked": self.revoked,
                 "production_eligible": self.production_eligible, "export_eligible": self.export_eligible,
-                "timeout_seconds": self.timeout_seconds, "max_output_bytes": self.max_output_bytes}
+                "timeout_seconds": self.timeout_seconds, "max_output_bytes": self.max_output_bytes,
+                "ffprobe_tool_digest": self.ffprobe_tool_digest,
+                "ffmpeg_tool_digest": self.ffmpeg_tool_digest,
+                "tool_config_digest": self.tool_config_digest}
 
     def compute_digest(self) -> str:
         return _digest(self._preimage())
@@ -199,6 +233,12 @@ class LocalPreviewAdapter:
         probe = _local_path(ffprobe_executable, "ffprobe")
         ffmpeg = _local_path(ffmpeg_executable, "ffmpeg")
         probe_id, ffmpeg_id = _tool_identity(probe, "ffprobe"), _tool_identity(ffmpeg, "ffmpeg")
+        if probe_id["sha256"] != authorization.ffprobe_tool_digest:
+            raise _refuse("TOOL_IDENTITY_MISMATCH", "ffprobe")
+        if ffmpeg_id["sha256"] != authorization.ffmpeg_tool_digest:
+            raise _refuse("TOOL_IDENTITY_MISMATCH", "ffmpeg")
+        if tool_configuration_digest(probe_id, ffmpeg_id) != authorization.tool_config_digest:
+            raise _refuse("TOOL_CONFIG_MISMATCH")
         timeout = authorization.timeout_seconds if timeout_seconds is None else timeout_seconds
         if timeout <= 0 or timeout > authorization.timeout_seconds:
             raise _refuse("UNSUPPORTED_OPTIONS", "timeout")
@@ -237,7 +277,10 @@ class LocalPreviewAdapter:
         try:
             payload = json.loads(stdout.decode("utf-8"))
             streams = [s for s in payload["streams"] if s.get("codec_type") == "video"]
-            selected = next(s for s in streams if int(s["index"]) == stream_index)
+            matches = [s for s in streams if int(s["index"]) == stream_index]
+            if len(matches) != 1:
+                raise ValueError("selected stream is absent or duplicated")
+            selected = matches[0]
             if str(selected.get("time_base")) != f"{tb['num']}/{tb['den']}":
                 raise ValueError("timebase mismatch")
         except (KeyError, StopIteration, TypeError, ValueError, json.JSONDecodeError) as exc:
@@ -291,4 +334,5 @@ class LocalPreviewAdapter:
             temp.unlink(missing_ok=True)
 
 
-__all__ = ["LocalPreviewAdapter", "PreviewAuthorization", "PreviewArtifact", "PreviewRefusal"]
+__all__ = ["LocalPreviewAdapter", "PreviewAuthorization", "PreviewArtifact", "PreviewRefusal",
+           "tool_configuration_digest"]
