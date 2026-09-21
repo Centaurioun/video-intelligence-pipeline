@@ -13,6 +13,10 @@ from pathlib import Path
 import tempfile
 from typing import Any, Mapping
 
+from .human_decision import load_human_decision
+from .real_plan import load_real_plan
+from .review_bundle import load_review_bundle
+
 SCHEMA = "vip_fvs.real_preview_receipt.v1"
 SCOPE = "LOCAL_REAL_NON_PRODUCTION_PREVIEW"
 _FIELDS = {"schema", "receipt_id", "run_id", "attempt_id", "status", "scope", "source", "lifecycle", "authorization", "preview", "verifier", "technical_qc", "tooling", "production_eligible", "export_eligible", "NOT_OBSERVED"}
@@ -146,6 +150,41 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
     for name in ("review_bundle_record_digest", "review_bundle_dependency_digest", "human_decision_digest"):
         if not getattr(authorization, name, ""):
             raise ValueError("PREVIEW_PROVENANCE_REQUIRED:" + name)
+    if verifier.get("status") == "PASS" and technical_qc.get("status") == "PASS":
+        bundle_ref = getattr(authorization, "review_bundle_ref", "")
+        decision_ref = getattr(authorization, "decision_ref", "")
+        if (not bundle_ref or not decision_ref or not Path(bundle_ref).is_file()
+                or not Path(decision_ref).is_file() or not Path(plan_ref).is_file()):
+            raise ValueError("UPSTREAM_LIFECYCLE_UNRESOLVED")
+        sealed_plan = load_real_plan(plan_ref)
+        if (sealed_plan.plan_digest != plan_artifacts.plan_digest
+                or sealed_plan.placement_digest != plan_artifacts.placement_digest
+                or sealed_plan.mapping_digest != plan_artifacts.mapping_digest):
+            raise ValueError("PLAN_DIGEST_MISMATCH")
+        bundle = load_review_bundle(bundle_ref)
+        decision = load_human_decision(decision_ref, bundle_path=bundle_ref)
+        if bundle.record_digest != authorization.review_bundle_record_digest or bundle.dependency_digest != authorization.review_bundle_dependency_digest:
+            raise ValueError("REVIEW_BUNDLE_DIGEST_MISMATCH")
+        if decision.record_digest != authorization.human_decision_digest:
+            raise ValueError("HUMAN_DECISION_DIGEST_MISMATCH")
+        bp, dp = bundle.payload, decision.payload
+        refinement_id = getattr(plan_artifacts.mapping, "source_refinement_id", "")
+        refinement = plan_artifacts.plan.pinned_refinements.get(refinement_id)
+        if (dp.get("decision_class") != "ACCEPT" or dp.get("disposition") != "ACCEPTED_FOR_PLAN"
+                or dp.get("bundle_record_digest") != bundle.record_digest
+                or dp.get("bundle_dependency_digest") != bundle.dependency_digest
+                or dp.get("refinement_id") != refinement_id
+                or dp.get("source_revision_id") != bp["source"]["source_revision_id"]
+                or dp.get("source_sha256") != bp["source"]["source_sha256"]
+                or bp["source"]["source_sha256"] != getattr(authorization, "source_sha256", None)
+                or refinement is None
+                or refinement.get("evidence_digest") != bp["refinement"]["evidence_digest"]
+                or dp.get("refinement_evidence_digest") != bp["refinement"]["evidence_digest"]
+                or refinement.get("source_revision_id") != bp["source"]["source_revision_id"]
+                or refinement.get("selected_stream_index") != bp["source"]["selected_stream_index"]
+                or refinement.get("timebase") != bp["source"]["timebase"]
+                or getattr(plan_artifacts.projected_decision, "decision_id", None) != decision.payload["decision_id"]):
+            raise ValueError("UPSTREAM_LIFECYCLE_LINEAGE_MISMATCH")
     def digest(value: Any) -> str:
         return _digest(value)
     verifier_record = dict(verifier)

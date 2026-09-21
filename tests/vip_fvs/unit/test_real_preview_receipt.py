@@ -58,7 +58,7 @@ def test_preview_schema_validates_sealed_record():
     assert validate(RealPreviewReceipt.create(valid_record()).to_record(), schema) == []
 
 
-def test_builder_records_measured_preview_and_keeps_nonproduction_scope(tmp_path: Path):
+def test_builder_rejects_unresolved_upstream_lifecycle(tmp_path: Path):
     d = "a" * 64
     preview = SimpleNamespace(
         source_revision_id="revision:a", source_sha256_before=d, source_sha256_after=d,
@@ -75,10 +75,7 @@ def test_builder_records_measured_preview_and_keeps_nonproduction_scope(tmp_path
         review_bundle_ref="bundle.json", decision_ref="decision.json",
     )
     artifacts = SimpleNamespace(plan_digest=d, placement_digest=d, mapping_digest=d)
-    receipt = build_real_preview_receipt(plan_artifacts=artifacts, authorization=authorization,
-        preview=preview, verifier={"status": "PASS"}, technical_qc={"status": "PASS"},
-        run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json")
-    assert receipt.record["status"] == "SUCCEEDED"
-    assert receipt.record["production_eligible"] is False
-    assert receipt.record["export_eligible"] is False
-    assert receipt.record["preview"]["output_sha256"] == d
+    with pytest.raises(ValueError, match="UPSTREAM_LIFECYCLE_UNRESOLVED"):
+        build_real_preview_receipt(plan_artifacts=artifacts, authorization=authorization,
+            preview=preview, verifier={"status": "PASS"}, technical_qc={"status": "PASS"},
+            run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json")

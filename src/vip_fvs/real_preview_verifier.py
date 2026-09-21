@@ -13,7 +13,7 @@ import hashlib
 import json
 import subprocess
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 from .local_preview import PreviewArtifact
 
@@ -24,6 +24,96 @@ def _sha256(path: Path) -> tuple[int, str]:
     except OSError as exc:
         raise ValueError(f"LOCAL_ARTIFACT_UNREADABLE: {path}") from exc
     return len(payload), hashlib.sha256(payload).hexdigest()
+
+
+def _canonical_digest(value: Any) -> str:
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
+                                     separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+
+
+def _authority_from_plan(plan_artifacts: Any, authorization: Any) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
+    """Return the pinned refinement and authorization preimage without producer observations."""
+    if plan_artifacts is None or authorization is None:
+        raise ValueError("SOURCE_AUTHORITY_REQUIRED")
+    mapping = getattr(plan_artifacts, "mapping", None)
+    plan = getattr(plan_artifacts, "plan", None)
+    refinement_id = getattr(mapping, "source_refinement_id", None)
+    refinements = getattr(plan, "pinned_refinements", None)
+    refinement = refinements.get(refinement_id) if isinstance(refinements, Mapping) else None
+    if not isinstance(refinement, Mapping):
+        raise ValueError("REFINEMENT_AUTHORITY_MISSING")
+    expected_revision = refinement.get("source_revision_id")
+    if expected_revision != getattr(authorization, "source_revision_id", None):
+        raise ValueError("SOURCE_REVISION_MISMATCH")
+    if getattr(plan_artifacts, "plan_digest", None) != getattr(plan, "digest", None):
+        raise ValueError("PLAN_DIGEST_MISMATCH")
+    placement = getattr(plan_artifacts, "placement", None)
+    if placement is None or _canonical_digest(placement.to_record()) != getattr(plan_artifacts, "placement_digest", None):
+        raise ValueError("PLACEMENT_DIGEST_MISMATCH")
+    mapping_record = mapping.to_record() if hasattr(mapping, "to_record") else None
+    if mapping_record is None or mapping_record.get("record_digest") != getattr(plan_artifacts, "mapping_digest", None):
+        raise ValueError("MAPPING_DIGEST_MISMATCH")
+    if getattr(authorization, "plan_digest", None) != getattr(plan_artifacts, "plan_digest", None):
+        raise ValueError("AUTHORIZATION_PLAN_MISMATCH")
+    if getattr(authorization, "placement_digest", None) != getattr(plan_artifacts, "placement_digest", None):
+        raise ValueError("AUTHORIZATION_PLACEMENT_MISMATCH")
+    if getattr(authorization, "mapping_digest", None) != getattr(plan_artifacts, "mapping_digest", None):
+        raise ValueError("AUTHORIZATION_MAPPING_MISMATCH")
+    interval = refinement.get("source_pts_interval", {})
+    if (getattr(mapping, "source_start_pts", None), getattr(mapping, "source_end_pts", None)) != (interval.get("start"), interval.get("end")):
+        raise ValueError("MAPPING_INTERVAL_MISMATCH")
+    compute = getattr(authorization, "compute_digest", None)
+    if not callable(compute) or getattr(authorization, "record_digest", "") != compute():
+        raise ValueError("AUTHORIZATION_DIGEST_MISMATCH")
+    return refinement, {"source_revision_id": expected_revision,
+                        "source_sha256": getattr(authorization, "source_sha256", None),
+                        "authorization_digest": getattr(authorization, "record_digest", None)}
+
+
+def _evidence_facts(path: Path, expected_digest: str) -> tuple[Mapping[str, Any], tuple[int, ...]]:
+    try:
+        raw = path.read_bytes()
+        payload = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+        raise ValueError("SOURCE_PTS_EVIDENCE_INVALID") from exc
+    if hashlib.sha256(raw).hexdigest() != expected_digest:
+        raise ValueError("EVIDENCE_DIGEST_MISMATCH")
+    if not isinstance(payload, Mapping):
+        raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
+    values: list[int] = []
+    if isinstance(payload.get("pts_ticks"), list):
+        values.extend(v for v in payload["pts_ticks"] if isinstance(v, int) and not isinstance(v, bool))
+    for key, fields in (("frames", ("best_effort_timestamp", "pts", "pkt_pts")), ("packets", ("pts",))):
+        rows = payload.get(key, [])
+        if isinstance(rows, list):
+            for item in rows:
+                if not isinstance(item, Mapping):
+                    continue
+                for field in fields:
+                    value = item.get(field)
+                    if isinstance(value, int) and not isinstance(value, bool):
+                        values.append(value)
+    pts = tuple(sorted(set(values)))
+    if not pts:
+        raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
+    return payload, pts
+
+
+def _probe_source(*, source: Path, executable: Path, runner: Any) -> tuple[int, str]:
+    argv = [str(executable), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(source)]
+    try:
+        result = runner(argv, shell=False, capture_output=True, check=False, timeout=60)
+        if getattr(result, "returncode", 1) != 0:
+            raise ValueError("SOURCE_PROBE_FAILED")
+        payload = json.loads(getattr(result, "stdout", b"{}").decode("utf-8"))
+        streams = [s for s in payload.get("streams", []) if s.get("codec_type") == "video"]
+        if len(streams) != 1:
+            raise ValueError("SOURCE_STREAM_AMBIGUOUS")
+        return int(streams[0]["index"]), str(streams[0]["time_base"])
+    except (OSError, subprocess.SubprocessError, TimeoutError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        if isinstance(exc, ValueError) and str(exc) in {"SOURCE_PROBE_FAILED", "SOURCE_STREAM_AMBIGUOUS"}:
+            raise
+        raise ValueError("SOURCE_PROBE_FAILED") from exc
 
 
 @dataclass(frozen=True)
@@ -42,6 +132,8 @@ class PreviewVerification:
     export_eligible: bool = False
     measured_output_streams: int | None = None
     measured_output_timebase: str | None = None
+    measured_output_duration_ticks: int | None = None
+    expected_output_duration_ticks: int | None = None
 
     def to_record(self) -> dict[str, Any]:
         return {
@@ -53,6 +145,8 @@ class PreviewVerification:
             "production_eligible": self.production_eligible, "export_eligible": self.export_eligible,
             "measured_output_streams": self.measured_output_streams,
             "measured_output_timebase": self.measured_output_timebase,
+            "measured_output_duration_ticks": self.measured_output_duration_ticks,
+            "expected_output_duration_ticks": self.expected_output_duration_ticks,
         }
 
 
@@ -64,7 +158,11 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
                    expected_stream_index: int | None = None,
                    expected_timebase: tuple[int, int] | None = None,
                    measured_source_pts: Sequence[int] | None = None,
-                   probe_runner: Any | None = None) -> PreviewVerification:
+                   probe_runner: Any | None = None,
+                   plan_artifacts: Any | None = None,
+                   authorization: Any | None = None,
+                   source_evidence_path: str | Path | None = None,
+                   source_probe_runner: Any | None = None) -> PreviewVerification:
     """Re-read and verify one preview; raise a stable refusal on any mismatch."""
     if not isinstance(artifact, PreviewArtifact):
         raise ValueError("ARTIFACT_TYPE_INVALID")
@@ -80,13 +178,52 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
     ):
         if expected is not None and expected != actual:
             raise ValueError(name)
-    if expected_stream_index is not None and artifact.selected_stream_index != expected_stream_index:
+    independent_pts: tuple[int, ...] | None = None
+    if plan_artifacts is not None or authorization is not None:
+        refinement, auth_values = _authority_from_plan(plan_artifacts, authorization)
+        if artifact.source_revision_id != refinement.get("source_revision_id"):
+            raise ValueError("SOURCE_REVISION_MISMATCH")
+        interval = refinement.get("source_pts_interval", {})
+        tb = refinement.get("timebase", {})
+        stream = refinement.get("selected_stream_index")
+        if (artifact.source_start_pts, artifact.source_end_pts) != (interval.get("start"), interval.get("end")):
+            raise ValueError("PTS_INTERVAL_MISMATCH")
+        if (artifact.source_timebase_num, artifact.source_timebase_den) != (tb.get("num"), tb.get("den")):
+            raise ValueError("TIMEBASE_MISMATCH")
+        if not isinstance(source_evidence_path, (str, Path)):
+            source_evidence_path = refinement.get("evidence_artifact_ref")
+        if not source_evidence_path:
+            raise ValueError("SOURCE_PTS_EVIDENCE_REQUIRED")
+        evidence, independent_pts = _evidence_facts(Path(source_evidence_path), refinement.get("evidence_digest", ""))
+        if evidence.get("source_bytes_sha256") and evidence.get("source_bytes_sha256") != auth_values["source_sha256"]:
+            raise ValueError("SOURCE_DIGEST_MISMATCH")
+        if evidence.get("stream_index") is not None and evidence.get("stream_index") != stream:
+            raise ValueError("STREAM_MISMATCH")
+        if evidence.get("media_timescale") is not None and evidence.get("media_timescale") != tb.get("den"):
+            raise ValueError("TIMEBASE_MISMATCH")
+        source_probe_runner = source_probe_runner or probe_runner
+        if source_probe_runner is None:
+            raise ValueError("SOURCE_PROBE_REQUIRED")
+        measured_stream, measured_timebase = _probe_source(source=Path(source_path), executable=Path(artifact.ffprobe_tool.get("path", "ffprobe")), runner=source_probe_runner)
+        if measured_stream != stream:
+            raise ValueError("STREAM_MISMATCH")
+        if measured_timebase != f"{tb.get('num')}/{tb.get('den')}" :
+            raise ValueError("TIMEBASE_MISMATCH")
+        start, end = interval.get("start"), interval.get("end")
+        if start not in independent_pts or not any(value > start for value in independent_pts):
+            raise ValueError("PTS_NOT_MEASURED")
+        following = [value for value in independent_pts if value > start]
+        if end != following[0] and end != independent_pts[-1]:
+            raise ValueError("PTS_NOT_MEASURED")
+        if artifact.measured_source_pts and tuple(sorted(set(artifact.measured_source_pts))) != independent_pts:
+            raise ValueError("PTS_NOT_MEASURED")
+    elif expected_stream_index is not None and artifact.selected_stream_index != expected_stream_index:
         raise ValueError("STREAM_MISMATCH")
-    if expected_timebase is not None and (artifact.source_timebase_num, artifact.source_timebase_den) != expected_timebase:
+    elif expected_timebase is not None and (artifact.source_timebase_num, artifact.source_timebase_den) != expected_timebase:
         raise ValueError("TIMEBASE_MISMATCH")
-    if measured_source_pts is not None:
+    elif measured_source_pts is not None:
         pts = set(measured_source_pts)
-        if artifact.source_start_pts not in pts or (artifact.source_end_pts - 1) not in pts:
+        if artifact.source_start_pts not in pts or not any(value > artifact.source_start_pts for value in pts):
             raise ValueError("PTS_NOT_MEASURED")
     source = Path(source_path)
     output = artifact.output_path
@@ -94,7 +231,19 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         raise ValueError("SOURCE_OUTPUT_COLLISION")
     source_size, source_digest = _sha256(source)
     output_size, output_digest = _sha256(output)
+    if plan_artifacts is not None:
+        for label, tool in (("ffprobe", artifact.ffprobe_tool), ("ffmpeg", artifact.ffmpeg_tool)):
+            tool_path = Path(str(tool.get("path", "")))
+            _, tool_digest = _sha256(tool_path)
+            if tool_digest != tool.get("sha256"):
+                raise ValueError(f"{label.upper()}_TOOL_DIGEST_MISMATCH")
+        if auth_values.get("authorization_digest") and getattr(authorization, "ffprobe_tool_digest", "") != artifact.ffprobe_tool.get("sha256"):
+            raise ValueError("FFPROBE_TOOL_BINDING_MISMATCH")
+        if getattr(authorization, "ffmpeg_tool_digest", "") != artifact.ffmpeg_tool.get("sha256"):
+            raise ValueError("FFMPEG_TOOL_BINDING_MISMATCH")
     if source_digest != artifact.source_sha256_before or source_digest != artifact.source_sha256_after:
+        raise ValueError("SOURCE_DIGEST_MISMATCH")
+    if plan_artifacts is not None and source_digest != auth_values["source_sha256"]:
         raise ValueError("SOURCE_DIGEST_MISMATCH")
     if source_size != artifact.source_byte_count_before or source_size != artifact.source_byte_count_after:
         raise ValueError("SOURCE_BYTE_COUNT_MISMATCH")
@@ -110,6 +259,8 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         raise ValueError("MAPPING_STATE_INVALID")
     measured_streams = None
     measured_timebase = None
+    measured_duration_ticks = None
+    expected_duration_ticks = artifact.source_end_pts - artifact.source_start_pts
     if probe_runner is not None:
         probe = Path(artifact.ffprobe_tool.get("path", "ffprobe"))
         argv = [str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(output)]
@@ -125,6 +276,12 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
             measured_timebase = str(streams[0].get("time_base", ""))
             if measured_timebase != f"{artifact.source_timebase_num}/{artifact.source_timebase_den}":
                 raise ValueError("OUTPUT_TIMEBASE_MISMATCH")
+            duration_value = streams[0].get("duration_ts")
+            if duration_value is not None:
+                try:
+                    measured_duration_ticks = int(duration_value)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("OUTPUT_TIMING_INVALID") from exc
         except (OSError, subprocess.SubprocessError, TimeoutError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
             if isinstance(exc, ValueError) and str(exc) in {"OUTPUT_STREAM_AMBIGUOUS", "OUTPUT_TIMEBASE_MISMATCH", "OUTPUT_PROBE_FAILED"}:
                 raise
@@ -138,7 +295,9 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
               {"check": "nonproduction_scope", "result": "PASS"})
     return PreviewVerification("PASS", attempt_id, source_digest, output_digest, source_size,
                                output_size, identity, checks, measured_output_streams=measured_streams,
-                               measured_output_timebase=measured_timebase)
+                               measured_output_timebase=measured_timebase,
+                               measured_output_duration_ticks=measured_duration_ticks,
+                               expected_output_duration_ticks=expected_duration_ticks)
 
 
 verify_real_preview = verify_preview

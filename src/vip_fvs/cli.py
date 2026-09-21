@@ -57,14 +57,9 @@ def _preview_real(args: Any) -> dict[str, Any]:
     )
     verification = verify_preview(
         artifact, source_path=source, attempt_id=f"{args.attempt_id}:verifier",
-        expected_plan_digest=artifacts.plan_digest,
-        expected_placement_digest=artifacts.placement_digest,
-        expected_mapping_digest=artifacts.mapping_digest,
-        expected_authorization_digest=authorization.record_digest,
-        expected_stream_index=artifact.selected_stream_index,
-        expected_timebase=(artifact.source_timebase_num, artifact.source_timebase_den),
-        measured_source_pts=artifact.measured_source_pts,
+        plan_artifacts=artifacts, authorization=authorization,
         probe_runner=subprocess.run,
+        source_probe_runner=subprocess.run,
     )
     verifier = verification.to_record()
     qc_report = TechnicalQC.evaluate(verification)

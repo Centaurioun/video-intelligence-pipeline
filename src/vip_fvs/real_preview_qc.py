@@ -39,9 +39,13 @@ class TechnicalQC:
         observed_streams = verification.measured_output_streams if measured_output_streams is None else measured_output_streams
         if observed_streams != 1:
             reasons.append("OUTPUT_STREAM_NOT_OBSERVED")
+        if (verification.measured_output_duration_ticks is not None
+                and verification.expected_output_duration_ticks is not None
+                and verification.measured_output_duration_ticks != verification.expected_output_duration_ticks):
+            reasons.append("OUTPUT_TIMING_CONTRADICTION")
         status = "PASS" if not reasons else "BLOCKED"
         checks = tuple({"check": name, "result": "PASS" if not reasons else "BLOCKED"}
-                       for name in ("independent_verification", "output_stream_identity", "nonproduction_scope"))
+                       for name in ("independent_verification", "output_stream_identity", "output_timing", "nonproduction_scope"))
         return TechnicalQCReport(status, verification.artifact_id, tuple(reasons), checks)
 
 
