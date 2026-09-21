@@ -1,0 +1,32 @@
+{
+  "source_path": "/Users/yusuf/Movies/kolaj-1-uzun.mp4",
+  "source_sha256": "3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139",
+  "purpose": "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE",
+  "model_root": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "model_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+  "runtime_root": "/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv",
+  "index_root": "/Users/yusuf/.codex/video-intelligence-pipeline/real-source-fvs-acceptance-20260921-150cfa60/index",
+  "output_root": "/Users/yusuf/.codex/video-intelligence-pipeline/real-source-fvs-acceptance-20260921-150cfa60/output",
+  "allowed_stages": [
+    "decode",
+    "embed",
+    "index",
+    "probe",
+    "retrieve",
+    "refine"
+  ],
+  "authorization_id": "auth-real-source-fvs-acceptance-20260921-v1",
+  "source_revision_id": "real-source-acceptance:kolaj-1-uzun:3834a376ecdb0358",
+  "model_identity": "google/siglip-base-patch16-224",
+  "query_digest": "432c54d25d964e15b80f2c79d93df73d0682530eaaed2986096abd9be7def71d",
+  "semantic_space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+  "index_digest": "ed20ba5b35cc500ae5f96c6f80cafa7c70c7d696c1b86f1100b9009a84865894",
+  "local_only": true,
+  "expires_at": "2026-09-21T18:00:00Z",
+  "revoked": false,
+  "selected_stream_index": 0,
+  "policy_digest": "6d0f613a4668b08ad331f90016ed02410dd4556998b98df66a25274fb7e461de",
+  "scope_digest": "dd542434577647418e27f77162c35145aab90c1a7a1dd107a9935cefc778b3a3",
+  "record_digest": "275144d5f49a3efd4cd2b24dbac5bbe04e6fd8074ce6e3a6c875fc0be2931e73"
+}

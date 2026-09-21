@@ -90,3 +90,31 @@ The repository cannot safely infer the exact current source identity, query,
 owner policy/scope/expiry, output/run namespace, probe executable, or stream
 selection. A completed owner authorization record containing those values is
 required before Phase B can begin.
+
+## Owner-selected exact envelope for review
+
+The owner has now supplied the source/query/model/scope values in the active
+session. The exact JSON bytes are in
+`owner-authorization-envelope.json`; the digest preimages are in
+`authorization-digest-preimages.md`. This package remains review-only and is
+not loaded by the product.
+
+```text
+query = a line of ballet students standing in a dance studio
+query_digest = 432c54d25d964e15b80f2c79d93df73d0682530eaaed2986096abd9be7def71d
+index_digest = ed20ba5b35cc500ae5f96c6f80cafa7c70c7d696c1b86f1100b9009a84865894
+policy_digest = 6d0f613a4668b08ad331f90016ed02410dd4556998b98df66a25274fb7e461de
+scope_digest = dd542434577647418e27f77162c35145aab90c1a7a1dd107a9935cefc778b3a3
+record_digest = 275144d5f49a3efd4cd2b24dbac5bbe04e6fd8074ce6e3a6c875fc0be2931e73
+expires_at = 2026-09-21T18:00:00Z
+probe_executable = /opt/homebrew/bin/ffprobe
+probe_sha256 = 0ecd5e1affb1466b129b4f65bee261e9ab625c4d4a2e7c3e9089f63d44808605
+probe_version = ffprobe version 9.0.1
+device = mps
+selected_stream_index = 0
+```
+
+The current product artifact intentionally does not include `query`, device,
+probe path, or probe digest as authorization JSON fields; those are bound by
+the prepare CLI invocation and the retained probe/tool evidence. The source
+path has not been opened or inspected in preparing this package.
