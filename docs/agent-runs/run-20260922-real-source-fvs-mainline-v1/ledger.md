@@ -48,6 +48,9 @@ final_sync=PENDING
 | `docs/agent-runs/run-20260921-real-preview-autonomous-remediation-v1/` | RETAINED_TERMINAL_EVIDENCE | v4 is current bounded terminal attempt; v3 is prior lineage |
 | `docs/agent-runs/run-20260921-local-semantic-pilot-implementation/` | RETAINED_DEPENDENCY_PROVENANCE | local semantic implementation history used by accepted closure |
 | `docs/agent-runs/run-20260921-local-semantic-real-pilot/` | RETAINED_HISTORICAL | bounded one-file pilot; not Gate promotion or archive-wide evidence |
+| `docs/agent-runs/run-20260921-functional-vertical-slice-milestone/` | RETAINED_HISTORICAL | prior functional vertical-slice evidence; excluded from current terminal claim |
+| `docs/agent-runs/run-20260921-fvs-closure-v1/` | RETAINED_HISTORICAL | prior FVS closure evidence; excluded from current terminal claim |
+| `docs/agent-runs/run-20260921-preview-debug-v1/` | RETAINED_HISTORICAL | prior preview-debug evidence; excluded from current terminal claim |
 | generated media, model/runtime files, caches, credentials, absolute output dirs | REJECTED_NOT_TRACKED | excluded from the integration tree |
 | unselected branches, rejected lane code, stale authorizations | PARKED_OR_REJECTED | preserved only by source refs/receipts where applicable |
 
