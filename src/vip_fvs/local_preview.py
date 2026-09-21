@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 from datetime import datetime, timezone
@@ -368,8 +369,12 @@ class LocalPreviewAdapter:
         final = root / f"{plan_id}.preview.mp4"
         if not _inside(final, root):
             raise _refuse("PATH_ESCAPE", "final output")
-        fd, temp_name = tempfile.mkstemp(prefix=f".{final.name}.", suffix=".tmp", dir=str(root))
-        os.close(fd); temp = Path(temp_name)
+        # FFmpeg refuses an existing output pathname when -y is absent. Keep
+        # the private staging directory, but pass a genuinely non-existent
+        # child pathname so the tool owns creation and publication remains
+        # hard-link based and non-overwriting.
+        temp_dir = Path(tempfile.mkdtemp(prefix=f".{final.name}.", dir=str(root)))
+        temp = temp_dir / "render.mp4"
         filter_expr = f"trim=start_pts={start}:end_pts={end},setpts=PTS-STARTPTS"
         ffmpeg_argv = (str(ffmpeg), "-v", "error", "-nostdin", "-copyts", "-i", str(source),
                        "-map", f"0:{stream_index}", "-vf", filter_expr, "-c:v", "libx264",
@@ -426,6 +431,7 @@ class LocalPreviewAdapter:
                                    probe_id, ffmpeg_id, False, False, "NOT_OBSERVED", producer_attempt_id, measured_pts)
         finally:
             temp.unlink(missing_ok=True)
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 __all__ = ["LocalPreviewAdapter", "PreviewAuthorization", "PreviewArtifact", "PreviewRefusal",
