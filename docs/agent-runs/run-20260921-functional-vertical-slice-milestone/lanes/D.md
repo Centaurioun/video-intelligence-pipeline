@@ -36,4 +36,3 @@ tree under `external/` was changed.
 The commit containing this closure is the lane head reported in the compact handoff.
 The canonical integrator must independently verify the commit and run the FVS-focused
 Gate-3 regression subset once the integration environment provides pytest.
-

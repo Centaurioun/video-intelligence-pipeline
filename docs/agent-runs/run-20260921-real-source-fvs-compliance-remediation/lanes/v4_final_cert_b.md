@@ -32,4 +32,3 @@ The V4 auth tests patch `_real_runtime` with a trap for invalid source/revision/
 ## Disposition
 
 PASS. No blocker identified against the V4 packet's two residual boundaries. This certification does not authorize real-media execution or preview; those remain separately owner-gated. The candidate reviewed is `cf3ad5a5`, not the earlier pre-scope-fix `ae8f694` alone.
-

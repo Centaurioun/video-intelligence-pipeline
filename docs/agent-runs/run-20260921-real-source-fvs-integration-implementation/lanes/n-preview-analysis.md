@@ -192,4 +192,3 @@ synthetic adapter unchanged; if owner direction later authorizes local real-sour
 preview, implement a separate fail-closed `LocalPreviewAdapter` under the
 authorization, measured source-PTS, explicit local-tool, output-probe, and
 non-production receipt contract above.
-

@@ -28,4 +28,3 @@
 ## Verdict
 
 **NEEDS_WORK / REJECTED for whole-branch certification** pending a concrete, bounded real-service implementation/wiring that consumes the checked runtime through coordinator retrieval. Findings 2–4 are remediated. No claim of real-media execution, provider behavior, or process-level egress denial is made.
-

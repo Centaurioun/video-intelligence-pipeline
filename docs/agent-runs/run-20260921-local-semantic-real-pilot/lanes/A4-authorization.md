@@ -92,4 +92,3 @@ that dependency or any model.
 `PASS — owner authorization is internally valid and exactly binds the observed
 local source/model contract plus the requested index/output roots; no processing
 was executed.`
-

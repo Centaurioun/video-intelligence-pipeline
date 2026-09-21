@@ -155,4 +155,3 @@ command above plus the FVS suite.
 - `RESOURCE_CONTENTION`: heavy local/model/FFmpeg execution must remain serial; Gate-3
   global lease is concurrency 1 and fail-closed.
 - verdict: `COMPLETE — review-only command/resource map recorded; no canonical production files changed.`
-

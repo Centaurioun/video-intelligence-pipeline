@@ -39,4 +39,3 @@ The historical package uses absolute imports such as `persistent_local_index.mod
 ## Commit
 
 `86b98c2eb9cbf8ec85cdabbe9a44748597f05da4` — `feat: import persistent local index closure for fvs`
-

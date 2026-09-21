@@ -198,4 +198,3 @@ separate authorized one-file CLI pilot, not for this service-boundary test.
 
 `NEEDS_WORK`: implement the explicit real-source service boundary and its injected
 contract tests before accepting Task 3. This review made no product changes.
-

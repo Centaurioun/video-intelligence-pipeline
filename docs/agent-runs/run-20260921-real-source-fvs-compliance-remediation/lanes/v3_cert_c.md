@@ -45,4 +45,3 @@ It manually builds a bundle whose refinement points at a probe-evidence fixture 
 `NEEDS_WORK`
 
 The Gate-3 refinement boundary and explicit unsupported-tail behavior are present, but the required producer stream cross-check and no-monkeypatch full generated vertical integration are not demonstrated at this base.
-

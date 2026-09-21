@@ -50,4 +50,3 @@ public preview command and the downstream independent verifier, technical QC,
 and digest-bound real-preview receipt. The remediation must restore only that
 missing boundary, preserve `vip_fvs.real_receipt.v1` as preparation/decision
 history, and keep all synthetic Gate-3/M3 paths isolated.
-

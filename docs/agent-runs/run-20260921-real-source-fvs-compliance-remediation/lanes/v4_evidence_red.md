@@ -23,4 +23,3 @@ PYTHONPATH=/tmp/vip-v4-evidence-red/src:/tmp/vip-v4-evidence-red:/tmp/vip-v4-evi
 ```
 
 Observed result at the V3 base: `3 failed` (all newly added tests), each failing with `Failed: DID NOT RAISE ValueError`. This is the intended RED state demonstrating the current implementation accepts each forged/mutated artifact.
-

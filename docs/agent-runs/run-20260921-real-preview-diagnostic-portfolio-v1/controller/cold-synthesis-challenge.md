@@ -123,4 +123,3 @@ zero-code/invalid-output hypothesis, not as the selected explanation or fix.
 
 This memo is a challenge record, not an authorization, remediation, or
 production-readiness certification.
-

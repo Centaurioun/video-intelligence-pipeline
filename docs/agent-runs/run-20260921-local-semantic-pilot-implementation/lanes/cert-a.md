@@ -41,4 +41,3 @@
 - Existing temporal handling remains typed in the reviewed synthetic/adversarial tests; no finding promotes semantic seconds to source PTS/frame coordinates.
 - Source-preservation and provenance claims are not accepted as certification of real execution because the real coordinator/CLI path is blocked as above.
 - Certification disposition: **REJECTED pending remediation of findings 1–4**. Findings 5–6 may remain deferred only with an explicit non-claim.
-

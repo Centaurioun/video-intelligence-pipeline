@@ -155,4 +155,3 @@ CLI behavior.
 
 candidate_files_changed=NONE (review-only; memo only)
 unresolved_blockers=NONE beyond the implementation work assigned to Task 7
-

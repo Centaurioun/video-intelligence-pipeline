@@ -180,4 +180,3 @@ the FVS schemas/tests, the explicitly selected evidence chain, and a semantic
 transplant of bounded autonomous-remediation policy. Preserve current-main
 work and exclude media, models/runtime artifacts, experimental variants, and
 diverged branch history.
-

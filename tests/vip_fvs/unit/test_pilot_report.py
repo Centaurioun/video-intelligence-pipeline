@@ -145,4 +145,3 @@ def test_missing_measurements_are_not_observed_and_never_zero_as_evidence():
 def test_non_synthetic_report_requires_explicit_real_pilot_authorization():
     with pytest.raises((ValueError, TypeError)):
         _build(synthetic=False)
-

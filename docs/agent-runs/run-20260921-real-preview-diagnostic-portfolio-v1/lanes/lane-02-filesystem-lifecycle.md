@@ -178,4 +178,3 @@ they cannot make ffmpeg accept an existing output path.
 - `NOT_OBSERVED`: real archive behavior, provider/cloud behavior, crash recovery,
   filesystem permission failures, VFR/frame truth, and any production eligibility.
 - No code fix was made. This lane report is the only changed path.
-
