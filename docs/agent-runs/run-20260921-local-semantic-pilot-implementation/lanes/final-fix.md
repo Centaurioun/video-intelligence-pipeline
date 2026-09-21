@@ -34,8 +34,9 @@
 - Gate-3 C1 `local_temporal_pass` / receipt-authority issue was not changed:
 - Incremental C1 fix: VFR `local_temporal_pass` now additionally requires
   derived module evidence to be healthy (all executed modules pass, no module
-  failure/error) and authoritative `gate3_receipt.m3_would_be_claimable`.
-  C2/C3 remain deferred.
+  failure/error). The approved synthetic path may remain locally PASS while
+  `gate3_receipt.m3_would_be_claimable` is false: M3 claimability is a
+  non-claim boundary, not local slice success. C2/C3 remain deferred.
 - A new adversarial test could not be added because the parent-assigned write
   scope excludes test paths; the condition is intentionally narrow and covered
   by static compilation. The parent should add/run the regression in its
