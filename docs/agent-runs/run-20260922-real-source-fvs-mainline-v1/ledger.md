@@ -24,8 +24,13 @@ implementation=INTEGRATED
 provenance=INTEGRATED
 policy=INTEGRATED
 adversarial=REMEDIATED_GENERATION_1
-certification=THREE_CERTIFIERS_PASS_PENDING_FRESH_WAVE
+certification=THREE_FINAL_CERTIFIERS_PASS
 final_sync=PENDING
+
+final_certifier_heads=e362ccccfef7e389eadf61c9fc23391e29764340
+final_certifier_a=PASS (memo db0b09b8; lane head 916d7c9d)
+final_certifier_b=PASS (memo a87f3400; lane head b4d2407c)
+final_certifier_c=PASS_WITH_QUALIFICATIONS (memo 0642dc9a; lane head ec04d760)
 
 ## Accepted integration surface
 
