@@ -115,3 +115,30 @@ For substantial tasks, the run ledger or final task report should capture:
 - verifier/pushed-state result.
 
 This protocol intentionally makes every main-agent repo turn begin and end from a known canonical state without turning synchronization into a destructive automation primitive.
+
+---
+
+## 10. Owner-approved execution-branch durability extension (2026-09-21)
+
+For milestone Goals, synchronization applies to **both**:
+
+1. canonical `main` / `origin/main`; and
+2. the active execution branch / its origin counterpart.
+
+Follow
+`docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`.
+
+Key extension:
+
+- start by fetching and reconciling any safe local-only execution-branch commits
+  so previous progress is remotely visible before new substantive work;
+- checkpoint the active execution branch to origin after coherent integration
+  batches;
+- a blocked terminal state still pushes all safe integrated work before reply;
+- before final response, require local execution HEAD == remote execution HEAD
+  unless synchronization itself is the reported blocker;
+- canonical `main` is verified separately and is not automatically merged.
+
+This extension supersedes this document's earlier implication that remote
+durability is satisfied only through canonical-main integration.
+
