@@ -36,7 +36,8 @@ class TechnicalQC:
             reasons.append("VERIFIER_NOT_INDEPENDENT")
         if verification.production_eligible or verification.export_eligible:
             reasons.append("INVALID_SCOPE")
-        if measured_output_streams != 1:
+        observed_streams = verification.measured_output_streams if measured_output_streams is None else measured_output_streams
+        if observed_streams != 1:
             reasons.append("OUTPUT_STREAM_NOT_OBSERVED")
         status = "PASS" if not reasons else "BLOCKED"
         checks = tuple({"check": name, "result": "PASS" if not reasons else "BLOCKED"}

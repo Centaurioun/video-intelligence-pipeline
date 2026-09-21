@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import json
+import subprocess
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -38,6 +40,8 @@ class PreviewVerification:
     independent_of_producer: bool = True
     production_eligible: bool = False
     export_eligible: bool = False
+    measured_output_streams: int | None = None
+    measured_output_timebase: str | None = None
 
     def to_record(self) -> dict[str, Any]:
         return {
@@ -47,6 +51,8 @@ class PreviewVerification:
             "artifact_id": self.artifact_id, "checks": list(self.checks),
             "reason_codes": list(self.reason_codes), "independent_of_producer": self.independent_of_producer,
             "production_eligible": self.production_eligible, "export_eligible": self.export_eligible,
+            "measured_output_streams": self.measured_output_streams,
+            "measured_output_timebase": self.measured_output_timebase,
         }
 
 
@@ -57,7 +63,8 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
                    expected_authorization_digest: str | None = None,
                    expected_stream_index: int | None = None,
                    expected_timebase: tuple[int, int] | None = None,
-                   measured_source_pts: Sequence[int] | None = None) -> PreviewVerification:
+                   measured_source_pts: Sequence[int] | None = None,
+                   probe_runner: Any | None = None) -> PreviewVerification:
     """Re-read and verify one preview; raise a stable refusal on any mismatch."""
     if not isinstance(artifact, PreviewArtifact):
         raise ValueError("ARTIFACT_TYPE_INVALID")
@@ -101,7 +108,27 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         raise ValueError("INVALID_TIMING_DOMAIN")
     if artifact.mapping_state not in {"MEASURED", "NOT_OBSERVED"}:
         raise ValueError("MAPPING_STATE_INVALID")
-    import json
+    measured_streams = None
+    measured_timebase = None
+    if probe_runner is not None:
+        probe = Path(artifact.ffprobe_tool.get("path", "ffprobe"))
+        argv = [str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(output)]
+        try:
+            result = probe_runner(argv, shell=False, capture_output=True, check=False, timeout=60)
+            if getattr(result, "returncode", 1) != 0:
+                raise ValueError("OUTPUT_PROBE_FAILED")
+            payload = json.loads(getattr(result, "stdout", b"{}").decode("utf-8"))
+            streams = [s for s in payload.get("streams", []) if s.get("codec_type") == "video"]
+            measured_streams = len(streams)
+            if measured_streams != 1:
+                raise ValueError("OUTPUT_STREAM_AMBIGUOUS")
+            measured_timebase = str(streams[0].get("time_base", ""))
+            if measured_timebase != f"{artifact.source_timebase_num}/{artifact.source_timebase_den}":
+                raise ValueError("OUTPUT_TIMEBASE_MISMATCH")
+        except (OSError, subprocess.SubprocessError, TimeoutError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            if isinstance(exc, ValueError) and str(exc) in {"OUTPUT_STREAM_AMBIGUOUS", "OUTPUT_TIMEBASE_MISMATCH", "OUTPUT_PROBE_FAILED"}:
+                raise
+            raise ValueError("OUTPUT_PROBE_FAILED") from exc
     identity = hashlib.sha256(json.dumps({"attempt_id": attempt_id, "output": output_digest,
                                           "source": source_digest, "plan": artifact.plan_digest},
                                          sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -110,7 +137,8 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
               {"check": "source_output_distinct", "result": "PASS"},
               {"check": "nonproduction_scope", "result": "PASS"})
     return PreviewVerification("PASS", attempt_id, source_digest, output_digest, source_size,
-                               output_size, identity, checks)
+                               output_size, identity, checks, measured_output_streams=measured_streams,
+                               measured_output_timebase=measured_timebase)
 
 
 verify_real_preview = verify_preview

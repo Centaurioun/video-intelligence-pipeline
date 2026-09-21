@@ -85,3 +85,17 @@ def test_verifier_rejects_bound_digest_and_pts_mismatches(tmp_path: Path):
         verify_preview(artifact, source_path=source, attempt_id="attempt-1", expected_plan_digest="x" * 64)
     with pytest.raises(ValueError, match="PTS_NOT_MEASURED"):
         verify_preview(artifact, source_path=source, attempt_id="attempt-1", measured_source_pts=[0, 1])
+
+
+def test_verifier_fails_closed_on_independently_measured_multi_stream_output(tmp_path: Path):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source")
+    output.write_bytes(b"preview")
+    artifact = _artifact(source, output, attempt="producer-attempt")
+
+    class Result:
+        returncode = 0
+        stdout = b'{"streams":[{"codec_type":"video","time_base":"1/1000"},{"codec_type":"video","time_base":"1/1000"}]}'
+
+    with pytest.raises(ValueError, match="OUTPUT_STREAM_AMBIGUOUS"):
+        verify_preview(artifact, source_path=source, attempt_id="attempt-1", probe_runner=lambda *a, **k: Result())

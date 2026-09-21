@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -95,9 +96,10 @@ def _preview_real(args: Any) -> dict[str, Any]:
         expected_authorization_digest=authorization.record_digest,
         expected_stream_index=artifact.selected_stream_index,
         expected_timebase=(artifact.source_timebase_num, artifact.source_timebase_den),
+        probe_runner=subprocess.run,
     )
     verifier = verification.to_record()
-    qc_report = TechnicalQC.evaluate(verification, measured_output_streams=1)
+    qc_report = TechnicalQC.evaluate(verification)
     qc = qc_report.to_record()
     receipt = build_real_preview_receipt(plan_artifacts=artifacts, authorization=authorization,
                                          preview=artifact, verifier=verifier, technical_qc=qc,
