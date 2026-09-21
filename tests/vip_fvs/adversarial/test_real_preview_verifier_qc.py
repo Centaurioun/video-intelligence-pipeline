@@ -88,7 +88,7 @@ def test_qc_rejects_measured_output_timing_contradiction(tmp_path: Path):
     source.write_bytes(b"source"); output.write_bytes(b"preview")
     verification = replace(
         verify_preview(_artifact(source, output, attempt="producer-attempt"), source_path=source, attempt_id="attempt-1"),
-        measured_output_streams=1, measured_output_duration_ticks=99,
+        measured_output_streams=1, measured_output_timebase="1/1000", measured_output_duration_ticks=99,
         expected_output_duration_ticks=30,
     )
     report = TechnicalQC.evaluate(verification)
