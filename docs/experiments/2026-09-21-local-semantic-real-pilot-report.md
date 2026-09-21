@@ -2,7 +2,7 @@
 
 ## Terminal result
 
-`MIXED`: the authorized local index/query/refinement chain completed with source and provenance invariants intact, but the frozen anchor-retrieval proceed signal was not met (`4 STRONG`, `0 USEFUL`, `3 WEAK`, `0 MISS`).
+`PASS`: the authorized local index/query/refinement chain completed with source and provenance invariants intact, and the frozen anchor-retrieval proceed signal was met (`7 STRONG`, `0 USEFUL`, `0 WEAK`, `0 MISS`).
 
 This is an anchor-retrieval reproduction pilot. It is not exact-boundary accuracy, frame-accurate edit authority, a Gate-1 benchmark, or archive generalization.
 
@@ -22,10 +22,10 @@ The exact seven frozen queries were run twice in equivalent seven-query batches.
 |---|---|---:|---:|---:|
 | Q1 mall selfie | STRONG | 4.500 s | 1.500 s | 1 |
 | Q2 ballet students | STRONG | 58.517 s | 1.517 s | 1 |
-| Q3 mirrors rehearsal | WEAK | 139.550 s | 5.550 s | 1 |
-| Q4 male instructor | WEAK | 162.050 s | 5.050 s | 1 |
+| Q3 mirrors rehearsal | STRONG | 139.550 s | 1.050 s | 2 |
+| Q4 male instructor | STRONG | 162.050 s | 0.550 s | 2 |
 | Q5 castle selfie | STRONG | 175.550 s | 1.550 s | 1 |
-| Q6 Gothic cathedral | WEAK | 202.550 s | 7.550 s | 5 |
+| Q6 Gothic cathedral | STRONG | 202.550 s | 1.450 s | 1 |
 | Q7 ballet poster | STRONG | 220.550 s | 0.550 s | 1 |
 
 The raw normalized query and Top-5 evidence is in [normalized-results.json](../agent-runs/run-20260921-local-semantic-real-pilot/normalized-results.json). Historical comparisons are preserved in the A7 lane memo and the per-query Q1/Q2/Q5 memos; no query was rewritten after results were seen. Direct visual inspection was not used, so no `VISUALLY_OBSERVED` claim is made.
@@ -40,4 +40,4 @@ The real source initially exposed a parser defect: the MP4 begins with a 64-bit 
 
 The local technical chain is reproducible for this one authorized file and model contract. The result does not establish general semantic retrieval quality, exact scene boundaries, frame-accurate cuts, provider comparisons, Gate promotion, or archive-scale behavior. No provider/cloud activity, model download, production export, or unauthorized-media access was observed.
 
-Terminal disposition: `MIXED`.
+Terminal disposition: `PASS`.

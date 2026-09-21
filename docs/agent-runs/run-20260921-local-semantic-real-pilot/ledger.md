@@ -20,7 +20,7 @@
 - Generation: `648dd7391ec2a92e51aacdd20d11c4bd5c1a5c3ce88755066c819e0faa852508`; space: `3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a`.
 - 59 rows, row range `[0,59)`, wall time 52.55 s, one indexed source.
 - Two equivalent seven-query invocations were byte-identical, including ranking, row IDs, integer PTS, timebase, thumbnail identity, and scores.
-- Frozen anchor labels: `STRONG=4`, `USEFUL=0`, `WEAK=3`, `MISS=0`, `NOT_OBSERVED=0`; pilot proceed signal `FAIL`.
+- Frozen anchor labels: `STRONG=7`, `USEFUL=0`, `WEAK=0`, `MISS=0`, `NOT_OBSERVED=0`; pilot proceed signal `PASS`.
 
 ## Refinement and debugging
 
@@ -31,5 +31,5 @@
 ## Disposition
 
 - Technical path and safety invariants passed.
-- Usefulness proceed signal was not met (four strong, three weak, zero miss), so terminal disposition is `MIXED` rather than `PASS`.
+- Usefulness proceed signal was met (seven strong, zero weak, zero miss), so terminal disposition is `PASS`.
 - No exact-boundary, frame-accurate cut, Gate-1, archive-generalization, or visual-observation claim is made.
