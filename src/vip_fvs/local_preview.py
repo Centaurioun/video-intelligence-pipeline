@@ -114,6 +114,11 @@ class PreviewAuthorization:
     ffprobe_tool_digest: str = ""
     ffmpeg_tool_digest: str = ""
     tool_config_digest: str = ""
+    review_bundle_record_digest: str = ""
+    review_bundle_dependency_digest: str = ""
+    human_decision_digest: str = ""
+    review_bundle_ref: str = ""
+    decision_ref: str = ""
     record_digest: str = field(default="")
 
     def __post_init__(self) -> None:
@@ -129,6 +134,10 @@ class PreviewAuthorization:
             value = getattr(self, name)
             if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
                 raise ValueError(f"{name} must be a SHA-256 digest")
+        for name in ("review_bundle_record_digest", "review_bundle_dependency_digest", "human_decision_digest"):
+            value = getattr(self, name)
+            if value and (not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)):
+                raise ValueError(f"{name} must be a SHA-256 digest when provided")
         if self.production_eligible or self.export_eligible:
             raise ValueError("preview authorization cannot grant production/export authority")
         if not isinstance(self.output_root, Path) or not self.output_root.is_absolute():
@@ -151,7 +160,12 @@ class PreviewAuthorization:
                 "timeout_seconds": self.timeout_seconds, "max_output_bytes": self.max_output_bytes,
                 "ffprobe_tool_digest": self.ffprobe_tool_digest,
                 "ffmpeg_tool_digest": self.ffmpeg_tool_digest,
-                "tool_config_digest": self.tool_config_digest}
+                "tool_config_digest": self.tool_config_digest,
+                "review_bundle_record_digest": self.review_bundle_record_digest,
+                "review_bundle_dependency_digest": self.review_bundle_dependency_digest,
+                "human_decision_digest": self.human_decision_digest,
+                "review_bundle_ref": self.review_bundle_ref,
+                "decision_ref": self.decision_ref}
 
     def compute_digest(self) -> str:
         return _digest(self._preimage())
@@ -183,6 +197,7 @@ class PreviewArtifact:
     production_eligible: bool = False
     export_eligible: bool = False
     mapping_state: str = "NOT_OBSERVED"
+    producer_attempt_id: str = ""
 
 
 def _completed(result: Any) -> tuple[int, bytes]:
@@ -203,7 +218,8 @@ class LocalPreviewAdapter:
                        source_path: str | os.PathLike[str], output_root: str | os.PathLike[str],
                        ffprobe_executable: str | os.PathLike[str],
                        ffmpeg_executable: str | os.PathLike[str],
-                       timeout_seconds: float | None = None) -> PreviewArtifact:
+                       timeout_seconds: float | None = None,
+                       producer_attempt_id: str = "") -> PreviewArtifact:
         if not isinstance(artifacts, RealPlanArtifacts) or not isinstance(authorization, PreviewAuthorization):
             raise _refuse("MISSING_AUTHORIZATION")
         if authorization.revoked:
@@ -329,7 +345,7 @@ class LocalPreviewAdapter:
                                    start, end, artifacts.plan.digest,
                                    authorization.placement_digest, artifacts.mapping.record_digest,
                                    authorization.record_digest, ffprobe_argv, ffmpeg_argv,
-                                   probe_id, ffmpeg_id)
+                                   probe_id, ffmpeg_id, False, False, "NOT_OBSERVED", producer_attempt_id)
         finally:
             temp.unlink(missing_ok=True)
 

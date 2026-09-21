@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from .local_preview import PreviewArtifact
 
@@ -51,12 +51,36 @@ class PreviewVerification:
 
 
 def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
-                   attempt_id: str) -> PreviewVerification:
+                   attempt_id: str, expected_plan_digest: str | None = None,
+                   expected_placement_digest: str | None = None,
+                   expected_mapping_digest: str | None = None,
+                   expected_authorization_digest: str | None = None,
+                   expected_stream_index: int | None = None,
+                   expected_timebase: tuple[int, int] | None = None,
+                   measured_source_pts: Sequence[int] | None = None) -> PreviewVerification:
     """Re-read and verify one preview; raise a stable refusal on any mismatch."""
     if not isinstance(artifact, PreviewArtifact):
         raise ValueError("ARTIFACT_TYPE_INVALID")
     if not isinstance(attempt_id, str) or not attempt_id.strip():
         raise ValueError("ATTEMPT_REQUIRED")
+    if artifact.producer_attempt_id and artifact.producer_attempt_id == attempt_id:
+        raise ValueError("ATTEMPT_MISMATCH")
+    for name, expected, actual in (
+        ("PLAN_DIGEST_MISMATCH", expected_plan_digest, artifact.plan_digest),
+        ("PLACEMENT_DIGEST_MISMATCH", expected_placement_digest, artifact.placement_digest),
+        ("MAPPING_DIGEST_MISMATCH", expected_mapping_digest, artifact.mapping_digest),
+        ("AUTHORIZATION_DIGEST_MISMATCH", expected_authorization_digest, artifact.authorization_digest),
+    ):
+        if expected is not None and expected != actual:
+            raise ValueError(name)
+    if expected_stream_index is not None and artifact.selected_stream_index != expected_stream_index:
+        raise ValueError("STREAM_MISMATCH")
+    if expected_timebase is not None and (artifact.source_timebase_num, artifact.source_timebase_den) != expected_timebase:
+        raise ValueError("TIMEBASE_MISMATCH")
+    if measured_source_pts is not None:
+        pts = set(measured_source_pts)
+        if artifact.source_start_pts not in pts or (artifact.source_end_pts - 1) not in pts:
+            raise ValueError("PTS_NOT_MEASURED")
     source = Path(source_path)
     output = artifact.output_path
     if source.resolve() == output.resolve():

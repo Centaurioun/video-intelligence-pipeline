@@ -135,4 +135,59 @@ def load_real_preview_receipt(path: str | os.PathLike[str]) -> RealPreviewReceip
     return receipt
 
 
-__all__ = ["RealPreviewReceipt", "receipt_digest", "save_real_preview_receipt", "load_real_preview_receipt"]
+def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, preview: Any,
+                               verifier: Mapping[str, Any], technical_qc: Mapping[str, Any],
+                               run_id: str, attempt_id: str,
+                               plan_ref: str) -> RealPreviewReceipt:
+    """Compose the closed preview receipt from measured chain observations."""
+    for name in ("review_bundle_record_digest", "review_bundle_dependency_digest", "human_decision_digest"):
+        if not getattr(authorization, name, ""):
+            raise ValueError("PREVIEW_PROVENANCE_REQUIRED:" + name)
+    def digest(value: Any) -> str:
+        return _digest(value)
+    verifier_record = dict(verifier)
+    qc_record = dict(technical_qc)
+    source = {
+        "source_revision_id": preview.source_revision_id,
+        "source_sha256": preview.source_sha256_before,
+        "source_byte_count": preview.source_byte_count_before,
+        "selected_stream_index": preview.selected_stream_index,
+        "timebase": {"num": preview.source_timebase_num, "den": preview.source_timebase_den},
+    }
+    record = {
+        "schema": SCHEMA, "receipt_id": f"preview-receipt:{attempt_id}", "run_id": run_id,
+        "attempt_id": attempt_id, "status": "SUCCEEDED" if verifier.get("status") == "PASS" and technical_qc.get("status") == "PASS" else "FAILED",
+        "scope": SCOPE, "source": source,
+        "lifecycle": {
+            "review_bundle_ref": getattr(authorization, "review_bundle_ref", "review-bundle:sealed"),
+            "review_bundle_digest": authorization.review_bundle_record_digest,
+            "decision_ref": getattr(authorization, "decision_ref", "human-decision:sealed"),
+            "decision_digest": authorization.human_decision_digest,
+            "plan_ref": plan_ref, "plan_digest": plan_artifacts.plan_digest,
+            "placement_digest": plan_artifacts.placement_digest, "mapping_digest": plan_artifacts.mapping_digest,
+        },
+        "authorization": {"authorization_id": authorization.authorization_id,
+                           "authorization_digest": authorization.record_digest,
+                           "policy_identity": authorization.policy_identity,
+                           "scope": authorization.scope},
+        "preview": {
+            "output_ref": str(preview.output_path), "output_sha256": preview.output_sha256,
+            "output_byte_count": preview.output_bytes, "source_sha256_before": preview.source_sha256_before,
+            "source_sha256_after": preview.source_sha256_after,
+            "source_byte_count_before": preview.source_byte_count_before,
+            "source_byte_count_after": preview.source_byte_count_after,
+            "source_start_pts": preview.source_start_pts, "source_end_pts": preview.source_end_pts,
+            "preview_digest": digest({"output_sha256": preview.output_sha256, "output_bytes": preview.output_bytes,
+                                       "plan_digest": plan_artifacts.plan_digest}),
+        },
+        "verifier": {"status": verifier.get("status", "FAIL"), "attempt_id": attempt_id, "digest": digest(verifier_record)},
+        "technical_qc": {"status": technical_qc.get("status", "FAIL"), "attempt_id": attempt_id, "digest": digest(qc_record)},
+        "tooling": {"ffprobe_digest": preview.ffprobe_tool["sha256"], "ffmpeg_digest": preview.ffmpeg_tool["sha256"],
+                     "configuration_digest": digest({"ffprobe_argv": list(preview.ffprobe_argv), "ffmpeg_argv": list(preview.ffmpeg_argv)})},
+        "production_eligible": False, "export_eligible": False,
+        "NOT_OBSERVED": ["VISUALLY_OBSERVED", "AUDIO_OBSERVED", "provider/cloud inference", "production/export authority"],
+    }
+    return RealPreviewReceipt.create(record)
+
+
+__all__ = ["RealPreviewReceipt", "receipt_digest", "save_real_preview_receipt", "load_real_preview_receipt", "build_real_preview_receipt"]

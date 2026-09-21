@@ -70,6 +70,9 @@ def _preview_real(args: Any) -> dict[str, Any]:
     """Run the explicitly authorized local REAL preview chain."""
     from .local_preview import LocalPreviewAdapter
     from .real_plan import load_real_plan
+    from .real_preview_qc import TechnicalQC
+    from .real_preview_receipt import build_real_preview_receipt, save_real_preview_receipt
+    from .real_preview_verifier import verify_preview
 
     plan_path = Path(args.plan).resolve()
     source = Path(args.source).resolve()
@@ -82,40 +85,30 @@ def _preview_real(args: Any) -> dict[str, Any]:
         artifacts, authorization=authorization, source_path=source,
         output_root=output_root, ffprobe_executable=Path(args.ffprobe_executable).resolve(),
         ffmpeg_executable=Path(args.ffmpeg_executable).resolve(),
+        producer_attempt_id=f"{args.attempt_id}:producer",
     )
-    verifier = _verify_preview_artifact(artifact, source=source, attempt_id=args.attempt_id)
-    qc_checks = {
-        "verifier_pass": verifier["status"] == "PASS",
-        "source_preserved": artifact.source_sha256_before == artifact.source_sha256_after,
-        "bounded_output": 0 < artifact.output_bytes <= authorization.max_output_bytes,
-        "mapping_state_explicit": artifact.mapping_state == "NOT_OBSERVED",
-    }
-    qc = {"status": "PASS" if all(qc_checks.values()) else "FAIL", "checks": qc_checks}
-    status = "PASS" if verifier["status"] == "PASS" and qc["status"] == "PASS" else "FAIL"
-    receipt = {
-        "schema": "vip_fvs.real_preview_receipt.v1",
-        "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW", "status": status,
-        "run_id": args.run_id, "attempt_id": args.attempt_id,
-        "source": {"path": str(source), "revision_id": artifact.source_revision_id,
-                    "sha256": artifact.source_sha256_after, "byte_count": artifact.source_byte_count_after},
-        "plan": {"path": str(plan_path), "digest": artifact.plan_digest},
-        "placement_digest": artifact.placement_digest, "mapping_digest": artifact.mapping_digest,
-        "authorization_digest": artifact.authorization_digest,
-        "preview": {"path": str(artifact.output_path), "sha256": artifact.output_sha256,
-                    "byte_count": artifact.output_bytes, "start_pts": artifact.source_start_pts,
-                    "end_pts": artifact.source_end_pts, "mapping_state": artifact.mapping_state},
-        "verifier": verifier, "technical_qc": qc,
-        "production_eligible": False, "export_eligible": False,
-        "network_allowed": False, "synthetic": False,
-        "NOT_OBSERVED": ["visual observation", "audio observation", "production render correctness",
-                          "editorial suitability", "rendered-output source-frame mapping"],
-    }
-    receipt["receipt_digest"] = _canonical_digest(receipt)
-    receipt_path = _save_preview_receipt(receipt, Path(args.receipt_path).resolve()
-                                         if args.receipt_path else output_root / "preview-receipt.json")
-    return {"scope": receipt["scope"], "status": status, "receipt_path": str(receipt_path),
-            "receipt_digest": receipt["receipt_digest"], "preview_path": str(artifact.output_path),
-            "verifier_status": verifier["status"], "technical_qc_status": qc["status"]}
+    verification = verify_preview(
+        artifact, source_path=source, attempt_id=f"{args.attempt_id}:verifier",
+        expected_plan_digest=artifacts.plan_digest,
+        expected_placement_digest=artifacts.placement_digest,
+        expected_mapping_digest=artifacts.mapping_digest,
+        expected_authorization_digest=authorization.record_digest,
+        expected_stream_index=artifact.selected_stream_index,
+        expected_timebase=(artifact.source_timebase_num, artifact.source_timebase_den),
+    )
+    verifier = verification.to_record()
+    qc_report = TechnicalQC.evaluate(verification, measured_output_streams=1)
+    qc = qc_report.to_record()
+    receipt = build_real_preview_receipt(plan_artifacts=artifacts, authorization=authorization,
+                                         preview=artifact, verifier=verifier, technical_qc=qc,
+                                         run_id=args.run_id, attempt_id=args.attempt_id,
+                                         plan_ref=str(plan_path))
+    receipt_path = save_real_preview_receipt(receipt, Path(args.receipt_path).resolve()
+                                             if args.receipt_path else output_root / "preview-receipt.json")
+    status = "PASS" if receipt.record["status"] == "SUCCEEDED" else "FAIL"
+    return {"scope": receipt.record["scope"], "status": status, "receipt_path": str(receipt_path),
+            "receipt_digest": receipt.record_digest, "preview_path": str(artifact.output_path),
+            "verifier_status": verification.status, "technical_qc_status": qc_report.status}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -160,7 +153,7 @@ def _parser() -> argparse.ArgumentParser:
     resume.add_argument("--plan-revision", type=int, default=1)
     preview = subparsers.add_parser("preview-real", help="materialize one authorized local REAL preview")
     preview.add_argument("--plan", required=True, help="sealed REAL plan JSON")
-    preview.add_argument("--authorization", required=True, help="exact preview authorization JSON")
+    preview.add_argument("--authorization", "--preview-authorization", required=True, help="exact preview authorization JSON")
     preview.add_argument("--source", required=True, help="local source path")
     preview.add_argument("--output-root", required=True, help="authorized preview output root")
     preview.add_argument("--ffprobe-executable", "--ffprobe", required=True)

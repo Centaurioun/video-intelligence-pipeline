@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import inspect
 from pathlib import Path
 
 from vip_fvs import cli
@@ -36,3 +37,10 @@ def test_preview_real_is_not_synthetic_run(monkeypatch, tmp_path: Path):
         "--output-root", str(tmp_path), "--ffprobe-executable", "probe",
         "--ffmpeg-executable", "ffmpeg", "--run-id", "r", "--attempt-id", "a1",
     ]) == 0
+
+
+def test_preview_real_implementation_uses_distinct_receipt_and_no_synthetic_claims():
+    source = inspect.getsource(cli._preview_real)
+    assert "save_real_preview_receipt" in source
+    assert "synthetic" not in source.lower()
+    assert "gate3" not in source.lower()

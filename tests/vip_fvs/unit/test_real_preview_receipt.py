@@ -2,8 +2,10 @@ import json
 from pathlib import Path
 
 import pytest
+from types import SimpleNamespace
 
-from vip_fvs.real_preview_receipt import RealPreviewReceipt, load_real_preview_receipt, save_real_preview_receipt
+from vip_fvs.real_preview_receipt import (RealPreviewReceipt, build_real_preview_receipt,
+                                          load_real_preview_receipt, save_real_preview_receipt)
 
 
 def valid_record():
@@ -54,3 +56,29 @@ def test_preview_schema_validates_sealed_record():
     from gate3.schema_subset import validate
     schema = json.loads(Path("schemas/vip_fvs/real_preview_receipt.v1.json").read_text())
     assert validate(RealPreviewReceipt.create(valid_record()).to_record(), schema) == []
+
+
+def test_builder_records_measured_preview_and_keeps_nonproduction_scope(tmp_path: Path):
+    d = "a" * 64
+    preview = SimpleNamespace(
+        source_revision_id="revision:a", source_sha256_before=d, source_sha256_after=d,
+        source_byte_count_before=10, source_byte_count_after=10, selected_stream_index=0,
+        source_timebase_num=1, source_timebase_den=1000, output_path=tmp_path / "preview.mp4",
+        output_sha256=d, output_bytes=12, source_start_pts=0, source_end_pts=1000,
+        ffprobe_tool={"sha256": d}, ffmpeg_tool={"sha256": d}, ffprobe_argv=("probe",),
+        ffmpeg_argv=("ffmpeg",),
+    )
+    authorization = SimpleNamespace(
+        authorization_id="auth:a", record_digest=d, policy_identity="policy:preview",
+        scope="NON_PRODUCTION_PREVIEW", review_bundle_record_digest=d,
+        review_bundle_dependency_digest=d, human_decision_digest=d,
+        review_bundle_ref="bundle.json", decision_ref="decision.json",
+    )
+    artifacts = SimpleNamespace(plan_digest=d, placement_digest=d, mapping_digest=d)
+    receipt = build_real_preview_receipt(plan_artifacts=artifacts, authorization=authorization,
+        preview=preview, verifier={"status": "PASS"}, technical_qc={"status": "PASS"},
+        run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json")
+    assert receipt.record["status"] == "SUCCEEDED"
+    assert receipt.record["production_eligible"] is False
+    assert receipt.record["export_eligible"] is False
+    assert receipt.record["preview"]["output_sha256"] == d
