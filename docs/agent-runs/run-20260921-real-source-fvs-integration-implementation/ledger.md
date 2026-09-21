@@ -30,3 +30,14 @@
 - `task2-bundle-impl`: HANDOFF_READY -> INTEGRATED; commit `03d30afc78f7f241719eb48df1e9e3ca8bedb6f1`, integrated as `4f1d2865`; focused ReviewBundle suite `15 passed` under the approved runtime.
 - `review-task2`: ACTIVE review-only lane against `4f1d2865`.
 - Initial frontier remains active; all other lanes are pending handoff.
+
+## Integrated frontier updates
+
+- Task 1 review/fix/re-review: integrated through `ae17aad9` and `eff208c9`; verdict PASS_WITH_FOLLOWUPS. Remaining non-blocking provenance/quarantine follow-ups are deferred to the receipt unless later gates require them.
+- Task 2 review/fix/re-review: integrated through `2701d066` and `304be5bd`; verdict ACCEPTED, focused suite 21 passed and concurrent sealing race exercised.
+- Task 3 implementation/review/fix: integrated through `8009bc15`, `87bbfcc3`, and `d1990838`; residual re-review blocker is production ffprobe not collecting frame/packet PTS. Fix lane `task3-pts-fix` is dispatched from `f5976c9`.
+- Task 4 implementation/review/fix: integrated through `51fb24aa`, `0da80c5c`, and `777db452`; residual re-review blockers are same-lineage supersession resolution and concurrent immutable save. Fix lane `task4-hardening` is dispatched from `f5976c9`.
+- Task 5 implementation: integrated as `8c2055f5`; focused suite currently reports 6 failures/7 passes. Fix lane `task5-fix` is dispatched for systematic diagnosis without weakening sealed decision-digest checks.
+- Task 6 analysis memo: persisted at `lanes/task6-analysis.md`, copied from child handoff; no product edits, dependency/media/provider activity absent.
+- Task 7 analysis memo: persisted at `lanes/task7-analysis.md`, copied from child handoff; real CLI/resume and separate receipt boundary remain to implement.
+- Re-review memos persisted at `lanes/rereview-task3.md` and `lanes/rereview-task4.md`; child branches are completed-inactive pending no further reuse.
