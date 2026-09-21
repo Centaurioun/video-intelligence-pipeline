@@ -178,6 +178,39 @@ def test_verifier_rederives_source_authority_from_sealed_plan_and_evidence(tmp_p
                            returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
 
 
+@pytest.mark.parametrize(
+    ("field", "reason"),
+    (("plan_digest", "PLAN_DIGEST_MISMATCH"),
+     ("placement_digest", "PLACEMENT_DIGEST_MISMATCH"),
+     ("mapping_digest", "MAPPING_DIGEST_MISMATCH"),
+     ("authorization_digest", "AUTHORIZATION_DIGEST_MISMATCH")),
+)
+def test_verifier_binds_artifact_digests_to_sealed_authority(
+    tmp_path: Path, field: str, reason: str,
+):
+    """A forged artifact cannot pass when caller supplies sealed plan/auth data."""
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    artifact = replace(
+        _artifact(source, output, attempt="producer-attempt"),
+        source_revision_id="rev-sealed", selected_stream_index=2,
+        source_timebase_num=1, source_timebase_den=1000,
+        source_start_pts=100, source_end_pts=137,
+        **{field: "f" * 64},
+    )
+    with pytest.raises(ValueError, match=reason):
+        verify_preview(
+            artifact, source_path=source, attempt_id="attempt-1",
+            plan_artifacts=plan, authorization=auth,
+            source_evidence_path=evidence_path,
+            source_probe_runner=lambda *a, **k: SimpleNamespace(
+                returncode=0,
+                stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}',
+            ),
+        )
+
+
 def test_verifier_rejects_producer_pts_when_pinned_sparse_evidence_disagrees(tmp_path: Path):
     source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
     source.write_bytes(b"source"); output.write_bytes(b"preview")

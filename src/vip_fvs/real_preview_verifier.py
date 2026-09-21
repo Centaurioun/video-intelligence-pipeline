@@ -67,6 +67,9 @@ def _authority_from_plan(plan_artifacts: Any, authorization: Any) -> tuple[Mappi
         raise ValueError("AUTHORIZATION_DIGEST_MISMATCH")
     return refinement, {"source_revision_id": expected_revision,
                         "source_sha256": getattr(authorization, "source_sha256", None),
+                        "plan_digest": getattr(plan_artifacts, "plan_digest", None),
+                        "placement_digest": getattr(plan_artifacts, "placement_digest", None),
+                        "mapping_digest": getattr(plan_artifacts, "mapping_digest", None),
                         "authorization_digest": getattr(authorization, "record_digest", None)}
 
 
@@ -192,6 +195,17 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
     independent_pts: tuple[int, ...] | None = None
     if plan_artifacts is not None or authorization is not None:
         refinement, auth_values = _authority_from_plan(plan_artifacts, authorization)
+        # The producer-returned artifact is untrusted.  Once sealed authority is
+        # supplied, every digest in that artifact must be bound to the exact
+        # plan/placement/mapping/authorization preimages re-derived above.
+        for name, reason in (
+            ("plan_digest", "PLAN_DIGEST_MISMATCH"),
+            ("placement_digest", "PLACEMENT_DIGEST_MISMATCH"),
+            ("mapping_digest", "MAPPING_DIGEST_MISMATCH"),
+            ("authorization_digest", "AUTHORIZATION_DIGEST_MISMATCH"),
+        ):
+            if getattr(artifact, name, None) != auth_values[name]:
+                raise ValueError(reason)
         if artifact.source_revision_id != refinement.get("source_revision_id"):
             raise ValueError("SOURCE_REVISION_MISMATCH")
         interval = refinement.get("source_pts_interval", {})
