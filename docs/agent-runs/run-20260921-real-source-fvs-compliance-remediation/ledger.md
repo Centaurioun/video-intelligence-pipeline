@@ -35,9 +35,9 @@ Independent-probe remediation commit: `7f8a5a7056ff71f044619fd2e42da2326debf059`
 
 Evidence-binding hardening commit: `c516de64fc7f9e60a972b15b104d1599e1d5a1fd`.
 
-V2 residual correction product commits: `8b39c69a052a5bab3d1f09f11e50e50bffca78c7`, `de19709760974e97cc47e539870a9cb2789eec05`, `4a94879c630cf4d8f3a19f5cbec37f6ea57d67bc`.
+V2 residual correction product commits: `8b39c69a052a5bab3d1f09f11e50e50bffca78c7`, `de19709760974e97cc47e539870a9cb2789eec05`, `4a94879c630cf4d8f3a19f5cbec37f6ea57d67bc`, `9e5e9921f68e5ad233691aebc0d29122cc0fa2e5`.
 
-V2 residual RED/GREEN focus: `12 passed` verifier/QC adversarial tests and `4 passed` full public preview CLI tests. Fresh full `tests/vip_fvs`: `209 passed`.
+V2 residual RED/GREEN focus: `13 passed` verifier/QC adversarial tests and `4 passed` full public preview CLI tests. Fresh full `tests/vip_fvs`: `210 passed`.
 
 Final certification wave from that frozen base: certifier A `PASS`
 (`b0c0bce49162e1e878b22f0c56066bf1599ccc06`), certifier B `PASS`
