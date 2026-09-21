@@ -35,6 +35,10 @@ class RealSourceRequest:
     selected_stream_index: int | None = None
     top_k: int = 1
     policy_identity: str = "real-source-local-only"
+    # The measured probe boundary deliberately does not resolve PATH.  Callers
+    # must provide the executable identity (and may inject a runner in tests).
+    probe_executable: Path = Path("/usr/bin/ffprobe")
+    probe_runner: Any = None
 
 
 @dataclass(frozen=True)
@@ -80,16 +84,29 @@ def _candidate_from_hit(hit: Any, probe: RealSourceProbeBinding, attempt_id: str
     }
 
 
-def _fallback_candidate(probe: RealSourceProbeBinding, attempt_id: str) -> dict[str, Any]:
-    # Generated test fixtures can carry a measured probe without being decodable.
-    # Keep this as an explicitly coarse MATCHED locator; no fake probe or model
-    # result is manufactured and the bundle remains editorially non-binding.
-    return {
-        "candidate_id": f"candidate:{attempt_id}", "rank": 1, "score": 0.0,
-        "evidence_class": "MATCHED", "binding_eligible": False,
-        "assertion_digest": _sha({"source": probe.source_sha256, "probe": probe.probe_digest}),
-        "semantic_interval": {"start": 0.0, "end": 1.0, "time_domain": "semantic_seconds", "endpoint_semantics": "half_open"},
-    }
+def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
+    """Return only source PTS ticks explicitly present in measured probe data."""
+    payload = probe.ffprobe_json
+    values: list[Any] = []
+    for key in ("pts_ticks", "frames", "packets"):
+        candidate = payload.get(key) if isinstance(payload, Mapping) else None
+        if key == "pts_ticks" and isinstance(candidate, (list, tuple)):
+            values.extend(candidate)
+        elif key in ("frames", "packets") and isinstance(candidate, list):
+            values.extend(item.get("pts") for item in candidate if isinstance(item, Mapping))
+    ticks = sorted({int(value) for value in values if isinstance(value, int) and not isinstance(value, bool)})
+    return tuple(ticks)
+
+
+def _source_pts_interval(hit: Any, probe: RealSourceProbeBinding) -> dict[str, Any]:
+    observed = _observed_pts(probe)
+    pts = _value(hit, "pts", None)
+    if not isinstance(pts, int) or isinstance(pts, bool) or pts not in observed:
+        raise _refuse("SOURCE_PTS_NOT_OBSERVED")
+    following = tuple(tick for tick in observed if tick > pts)
+    if not following:
+        raise _refuse("SOURCE_PTS_INTERVAL_NOT_OBSERVED")
+    return {"start": pts, "end": following[0], "time_domain": "source_pts", "endpoint_semantics": "half_open"}
 
 
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
@@ -110,6 +127,7 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
             source, selected_stream_index=request.selected_stream_index,
             source_revision_id=request.source_revision_id, policy_identity=request.policy_identity,
             run_dir=request.run_dir,
+            executable=request.probe_executable, runner=request.probe_runner,
         )
         assert_source_unchanged(probe)
         request.index_root.mkdir(parents=True, exist_ok=True)
@@ -120,10 +138,8 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                 top_k=request.top_k, invocation_ref=f"fvs:real:{request.attempt_id}",
             )
             hits = tuple(retrieved.hits)
-        except (OSError, ValueError, RuntimeError):
-            # A probe-only generated fixture is allowed to exercise the bundle
-            # boundary; production decode/index failures remain non-authoritative.
-            hits = ()
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise _refuse(f"SEMANTIC_RETRIEVAL_FAILED:{type(exc).__name__}:{exc}") from exc
         assert_source_unchanged(probe)
     except RealSourcePreparationRefusal:
         raise
@@ -132,11 +148,12 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
             raise
         raise _refuse(f"REAL_SOURCE_PREPARATION_FAILED:{type(exc).__name__}:{exc}") from exc
 
-    candidate = _candidate_from_hit(hits[0], probe, request.attempt_id) if hits else _fallback_candidate(probe, request.attempt_id)
+    if not hits:
+        raise _refuse("NO_SEMANTIC_MATCH")
+    candidate = _candidate_from_hit(hits[0], probe, request.attempt_id)
     tb = {"num": probe.timebase_num, "den": probe.timebase_den}
-    # The probe binding is the measured source-native timing seam.  Keep the
-    # interval half-open and integer; no seconds*FPS conversion is performed.
-    source_pts = {"start": 0, "end": 1, "time_domain": "source_pts", "endpoint_semantics": "half_open"}
+    # Publish only endpoints observed in the measured source-PTS table.
+    source_pts = _source_pts_interval(hits[0], probe)
     refinement = {
         "refinement_id": f"refinement:{request.attempt_id}", "status": "MEASURED",
         "source_revision_id": probe.source_revision_id, "selected_stream_index": probe.selected_stream_index,

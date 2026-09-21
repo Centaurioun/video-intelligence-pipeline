@@ -58,7 +58,7 @@ def _probe(source: Path, run_dir: Path) -> RealSourceProbeBinding:
         selected_stream_index=0,
         timebase_num=1,
         timebase_den=1000,
-        ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}]},
+        ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "pts_ticks": [40, 80]},
         probe_digest="a" * 64,
         probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
@@ -146,3 +146,26 @@ def test_source_mutation_between_measured_probe_and_refinement_is_quarantined(tm
     with pytest.raises((RealSourcePreparationRefusal, AssertionError), match="mutation|digest|identity|recheck"):
         prepare_real_source(request)
 
+
+def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    measured = _probe(source, tmp_path / "run")
+    observed = {}
+
+    def probe(*args, **kwargs):
+        observed.update(kwargs)
+        return measured
+
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", probe)
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.retrieve_local_semantic",
+        lambda *args, **kwargs: type("Retrieved", (), {"hits": ()})(),
+    )
+    request = RealSourceRequest(
+        source_path=source, query="target phrase", authorization=object(), runtime=_runtime(),
+        index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
+        source_revision_id="rev-generated-1", attempt_id="attempt-1", probe_executable=Path("/opt/tools/ffprobe"),
+    )
+    with pytest.raises(RealSourcePreparationRefusal, match="NO_SEMANTIC_MATCH"):
+        prepare_real_source(request)
+    assert observed["executable"] == Path("/opt/tools/ffprobe")

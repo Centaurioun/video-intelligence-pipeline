@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from vip_fvs.local_semantic import checked_runtime
 from vip_fvs.real_source_probe import RealSourceProbeBinding
-from vip_fvs.real_source_service import RealSourceRequest, prepare_real_source
+from vip_fvs.real_source_service import RealSourcePreparationRefusal, RealSourceRequest, prepare_real_source
 from vip_fvs.review_bundle import ReviewBundle
 
 
@@ -40,7 +41,7 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
         selected_stream_index=0,
         timebase_num=1,
         timebase_den=1000,
-        ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}]},
+        ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "pts_ticks": [40, 80]},
         probe_digest="b" * 64,
         probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
@@ -51,6 +52,13 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
     monkeypatch.setattr(
         "vip_fvs.source_adapter._synthetic_probe",
         lambda *a, **k: pytest.fail("real preparation used synthetic probe"),
+    )
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.retrieve_local_semantic",
+        lambda *a, **k: SimpleNamespace(hits=(SimpleNamespace(
+            source_sha256=source_digest, source_path=str(source), rank=1, score=0.9, pts=40,
+            timestamp_human="00:00:00.040",
+        ),)),
     )
 
     request = RealSourceRequest(
@@ -79,5 +87,30 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
     assert payload["refinement"]["evidence_class"] == "MEASURED"
     assert payload["refinement"]["source_pts_interval"]["time_domain"] == "source_pts"
     assert payload["refinement"]["timebase"] == {"num": 1, "den": 1000}
+    assert payload["refinement"]["source_pts_interval"]["start"] == 40
+    assert payload["refinement"]["source_pts_interval"]["end"] == 80
     assert payload["presentation"]["display_only"] is True
 
+
+def test_prepare_real_source_fails_closed_on_retrieval_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = tmp_path / "generated-real-source.mp4"
+    source.write_bytes(b"generated fixture bytes for retrieval failure")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    run_dir = tmp_path / "run"
+    probe = RealSourceProbeBinding(
+        source_path=source, source_revision_id="rev-generated-1", source_sha256=digest,
+        source_byte_count=source.stat().st_size, selected_stream_index=0, timebase_num=1,
+        timebase_den=1000, ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "pts_ticks": [40, 80]},
+        probe_digest="c" * 64, probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+        raw_probe_artifact_ref=str(run_dir / "probe-raw.json"), canonical_probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+        policy_identity="policy-real-source-test",
+    )
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
+    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("index failed")))
+    request = RealSourceRequest(
+        source_path=source, query="target phrase", authorization=object(), runtime=_runtime(),
+        index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=run_dir,
+        source_revision_id="rev-generated-1", attempt_id="attempt-generated-1", selected_stream_index=0,
+    )
+    with pytest.raises(RealSourcePreparationRefusal, match="SEMANTIC_RETRIEVAL_FAILED"):
+        prepare_real_source(request)
