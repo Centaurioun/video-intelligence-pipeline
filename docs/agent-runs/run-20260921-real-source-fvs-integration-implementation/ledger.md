@@ -24,4 +24,5 @@
 
 ## Frontier
 
-Pending initial shard dispatch.
+- `a-probe-tests`: HANDOFF_READY -> INTEGRATED; commit `9d319b7d09bfc65df4320e9fbd1d045b12d3749d`, integrated as `abe881eb`; focused pytest unavailable in child runtime, py_compile passed.
+- Initial frontier remains active; all other lanes are pending handoff.
