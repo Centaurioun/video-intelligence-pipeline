@@ -27,4 +27,6 @@
 - `a-probe-tests`: HANDOFF_READY -> INTEGRATED; commit `9d319b7d09bfc65df4320e9fbd1d045b12d3749d`, integrated as `abe881eb`; focused pytest unavailable in child runtime, py_compile passed.
 - `task1-probe-impl`: HANDOFF_READY -> INTEGRATED; commit `4b9becda4ec154284c0cfb747a979ed683d7d409`, integrated as `277d8399`; focused probe suite `13 passed` under the approved runtime.
 - `review-task1`: ACTIVE review-only lane against `277d8399`.
+- `task2-bundle-impl`: HANDOFF_READY -> INTEGRATED; commit `03d30afc78f7f241719eb48df1e9e3ca8bedb6f1`, integrated as `4f1d2865`; focused ReviewBundle suite `15 passed` under the approved runtime.
+- `review-task2`: ACTIVE review-only lane against `4f1d2865`.
 - Initial frontier remains active; all other lanes are pending handoff.
