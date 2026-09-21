@@ -99,7 +99,7 @@ def _evidence_facts(path: Path, expected_digest: str) -> tuple[Mapping[str, Any]
     return payload, pts
 
 
-def _probe_source(*, source: Path, executable: Path, runner: Any) -> tuple[int, str]:
+def _probe_source(*, source: Path, executable: Path, runner: Any, selected_stream: int | None = None) -> tuple[int, str]:
     argv = [str(executable), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(source)]
     try:
         result = runner(argv, shell=False, capture_output=True, check=False, timeout=60)
@@ -107,6 +107,8 @@ def _probe_source(*, source: Path, executable: Path, runner: Any) -> tuple[int, 
             raise ValueError("SOURCE_PROBE_FAILED")
         payload = json.loads(getattr(result, "stdout", b"{}").decode("utf-8"))
         streams = [s for s in payload.get("streams", []) if s.get("codec_type") == "video"]
+        if selected_stream is not None:
+            streams = [s for s in streams if s.get("index") == selected_stream]
         if len(streams) != 1:
             raise ValueError("SOURCE_STREAM_AMBIGUOUS")
         return int(streams[0]["index"]), str(streams[0]["time_base"])
@@ -204,7 +206,7 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         source_probe_runner = source_probe_runner or probe_runner
         if source_probe_runner is None:
             raise ValueError("SOURCE_PROBE_REQUIRED")
-        measured_stream, measured_timebase = _probe_source(source=Path(source_path), executable=Path(artifact.ffprobe_tool.get("path", "ffprobe")), runner=source_probe_runner)
+        measured_stream, measured_timebase = _probe_source(source=Path(source_path), executable=Path(artifact.ffprobe_tool.get("path", "ffprobe")), runner=source_probe_runner, selected_stream=stream)
         if measured_stream != stream:
             raise ValueError("STREAM_MISMATCH")
         if measured_timebase != f"{tb.get('num')}/{tb.get('den')}" :
