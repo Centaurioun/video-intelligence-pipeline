@@ -155,6 +155,15 @@ def _real_runtime(args: Any) -> Any:
 
 
 def _prepare_real(args: Any) -> dict[str, Any]:
+    from .pilot_authorization import PilotAuthorizationError, load_pilot_authorization
+    authorization_path = Path(args.pilot_authorization)
+    try:
+        owner_authorization = load_pilot_authorization(authorization_path)
+    except (OSError, ValueError, PilotAuthorizationError) as exc:
+        raise SystemExit(f"PREPARE_AUTHORIZATION_INVALID:{exc}") from exc
+    if any(getattr(owner_authorization, field, None) is None for field in
+           ("authorization_id", "source_revision_id", "query_digest", "semantic_space_id", "index_digest", "local_only")):
+        raise SystemExit("PREPARE_AUTHORIZATION_EXACT_SCOPE_REQUIRED")
     runtime = _real_runtime(args)
     import hashlib, json
     source_path = Path(args.source)
@@ -162,23 +171,25 @@ def _prepare_real(args: Any) -> dict[str, Any]:
     source_digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
     semantic_space = runtime.semantic_space
     authorization = {
-        "authorization_id": str(args.pilot_authorization),
-        "source_path": str(source_path.resolve()),
-        "discovery_policy_ref": str(args.pilot_authorization),
-        "refinement_policy_ref": str(args.pilot_authorization),
-        "policy_digest": "0" * 64,
-        "scope_digest": "0" * 64,
-        "source_revision_id": args.source_revision_id,
-        "source_sha256": source_digest,
-        "query_digest": query_digest,
+        "authorization_id": owner_authorization.authorization_id,
+        "source_path": str(owner_authorization.source_path.resolve()),
+        "discovery_policy_ref": str(owner_authorization.authorization_id),
+        "refinement_policy_ref": str(owner_authorization.authorization_id),
+        "policy_digest": owner_authorization.policy_digest,
+        "scope_digest": owner_authorization.scope_digest,
+        "source_revision_id": owner_authorization.source_revision_id,
+        "source_sha256": owner_authorization.source_sha256,
+        "query_digest": owner_authorization.query_digest,
         "model_identity": str(getattr(semantic_space, "model_identity", args.model_identity)),
         "model_revision": str(getattr(semantic_space, "frozen_revision", args.model_revision)),
         "weights_sha256": str(getattr(semantic_space, "weights_sha256", args.weights_sha256)),
-        "semantic_space_id": str(getattr(semantic_space, "space_id", getattr(semantic_space, "frozen_revision", args.model_revision))),
-        "index_root": str(Path(args.index_root).resolve()),
-        "index_digest": hashlib.sha256(json.dumps(str(Path(args.index_root)), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "semantic_space_id": owner_authorization.semantic_space_id,
+        "index_root": str(owner_authorization.index_root.resolve()),
+        "index_digest": owner_authorization.index_digest,
         "allowed_stages": ["probe", "retrieve", "refine"],
-        "local_only": True,
+        "local_only": owner_authorization.local_only,
+        "expires_at": owner_authorization.expires_at,
+        "revoked": owner_authorization.revoked,
     }
     request = RealSourceRequest(source_path=Path(args.source), query=args.query,
         authorization=authorization,

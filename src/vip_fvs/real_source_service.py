@@ -85,6 +85,9 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
             actual = str(Path(str(actual)).resolve()) if actual is not None else None
         if actual != value:
             raise _refuse(f"PREPARE_AUTHORIZATION_{key.upper()}_MISMATCH")
+    authorized_stream = _value(auth, "selected_stream_index", None)
+    if authorized_stream is not None and request.selected_stream_index is not None and authorized_stream != request.selected_stream_index:
+        raise _refuse("PREPARE_AUTHORIZATION_STREAM_SCOPE_MISMATCH")
     semantic_space = request.runtime.semantic_space
     runtime_values = {
         "model_identity": str(getattr(semantic_space, "model_identity", "unknown")),

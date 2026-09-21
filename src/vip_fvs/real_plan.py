@@ -197,7 +197,7 @@ def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, 
     if full_ref.get("source_content_digest") != bp["source"]["source_sha256"]:
         raise ValueError("authoritative refinement source digest mismatch")
     rid = summary["refinement_id"]
-    if pinned_evidence_digests is not None and dict(pinned_evidence_digests) != {rid: ref["evidence_digest"]}:
+    if pinned_evidence_digests is not None and dict(pinned_evidence_digests) != {rid: summary["evidence_digest"]}:
         raise ValueError("evidence pin mismatch")
     # Re-measure through Gate-3's binding predicate.  The tests use a synthetic
     # measured seam; no source bytes or provider are accessed here.

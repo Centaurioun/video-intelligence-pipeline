@@ -211,6 +211,8 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         measured_stream, measured_timebase = _probe_source(source=Path(source_path), executable=Path(artifact.ffprobe_tool.get("path", "ffprobe")), runner=source_probe_runner, selected_stream=stream)
         if measured_stream != stream:
             raise ValueError("STREAM_MISMATCH")
+        if artifact.selected_stream_index != measured_stream:
+            raise ValueError("PRODUCER_STREAM_MISMATCH")
         if measured_timebase != f"{tb.get('num')}/{tb.get('den')}" :
             raise ValueError("TIMEBASE_MISMATCH")
         start, end = interval.get("start"), interval.get("end")

@@ -32,6 +32,9 @@ _FIELDS = frozenset(
         "allowed_stages",
     }
 )
+_PREPARE_FIELDS = frozenset({"authorization_id", "source_revision_id", "query_digest", "semantic_space_id",
+                             "index_digest", "local_only", "expires_at", "revoked", "selected_stream_index",
+                             "record_digest", "policy_digest", "scope_digest"})
 _SHA256 = 64
 _REQUIRED_STAGES = frozenset({"decode", "embed", "index"})
 
@@ -71,6 +74,18 @@ class PilotAuthorization:
     index_root: Path
     output_root: Path
     allowed_stages: tuple[str, ...]
+    authorization_id: str | None = None
+    source_revision_id: str | None = None
+    query_digest: str | None = None
+    semantic_space_id: str | None = None
+    index_digest: str | None = None
+    local_only: bool | None = None
+    expires_at: str | None = None
+    revoked: bool = False
+    selected_stream_index: int | None = None
+    record_digest: str | None = None
+    policy_digest: str | None = None
+    scope_digest: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("source_path", "model_root", "runtime_root", "index_root", "output_root"):
@@ -91,6 +106,14 @@ class PilotAuthorization:
             raise _fail("PILOT_AUTHORIZATION_ALLOWED_STAGES_DUPLICATED")
         if not _REQUIRED_STAGES.issubset(self.allowed_stages):
             raise _fail("PILOT_AUTHORIZATION_REQUIRED_STAGE_ABSENT")
+        if self.query_digest is not None: _digest(self.query_digest, "query_digest")
+        if self.index_digest is not None: _digest(self.index_digest, "index_digest")
+        if self.policy_digest is not None: _digest(self.policy_digest, "policy_digest")
+        if self.scope_digest is not None: _digest(self.scope_digest, "scope_digest")
+        if self.local_only is not None and self.local_only is not True:
+            raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+        if self.selected_stream_index is not None and (isinstance(self.selected_stream_index, bool) or self.selected_stream_index < 0):
+            raise _fail("PILOT_AUTHORIZATION_STREAM_INVALID")
 
 
 def load_pilot_authorization(path: Path) -> PilotAuthorization:
@@ -103,8 +126,15 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
         raw = json.loads(candidate.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise _fail("PILOT_AUTHORIZATION_UNREADABLE") from exc
-    if not isinstance(raw, Mapping) or set(raw) != _FIELDS:
+    extended = isinstance(raw, Mapping) and set(raw) == (_FIELDS | _PREPARE_FIELDS)
+    if not isinstance(raw, Mapping) or set(raw) not in (_FIELDS, _FIELDS | _PREPARE_FIELDS):
         raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
+    if extended:
+        supplied = raw.get("record_digest")
+        body = dict(raw); body.pop("record_digest", None)
+        expected = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+        if supplied != expected:
+            raise _fail("PILOT_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
     stages = raw["allowed_stages"]
     if not isinstance(stages, list) or any(not isinstance(item, str) for item in stages):
         raise _fail("PILOT_AUTHORIZATION_ALLOWED_STAGES_INVALID")
@@ -119,6 +149,12 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
         index_root=_absolute_path(raw["index_root"], "index_root"),
         output_root=_absolute_path(raw["output_root"], "output_root"),
         allowed_stages=tuple(stages),
+        authorization_id=raw.get("authorization_id"), source_revision_id=raw.get("source_revision_id"),
+        query_digest=raw.get("query_digest"), semantic_space_id=raw.get("semantic_space_id"),
+        index_digest=raw.get("index_digest"), local_only=raw.get("local_only"),
+        expires_at=raw.get("expires_at"), revoked=bool(raw.get("revoked", False)),
+        selected_stream_index=raw.get("selected_stream_index"), record_digest=raw.get("record_digest"),
+        policy_digest=raw.get("policy_digest"), scope_digest=raw.get("scope_digest"),
     )
 
 
