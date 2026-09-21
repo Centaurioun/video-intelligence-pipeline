@@ -29,6 +29,12 @@
 
 All lanes were created from the exact common base and assigned `gpt-5.6-luna` with `medium` reasoning. Detailed findings remain file-backed in lane branches; no lane writes the controller branch.
 
+## Synthesis and challenge
+
+- Synthesis lane: `diagnostic/real-preview/synthesis`, base `74597e097eb41c0069fd5494df203e4d8f849609`, head `74a8c9671165f5bdfcd0a95a8d90beced4abc896`; its four artifacts were copied into the controller branch and reviewed.
+- Cold synthesis challenger: `diagnostic/real-preview/cold-challenge`, base `d43161c330982dd5548e150cc921c6a500df4337`, head `17d013e459cf0031f9adda4605504bd828f159b3`; challenge report copied into `controller/cold-synthesis-challenge.md`.
+- Challenger disposition: `INTEGRATED_AS_CAUSAL_WORDING_CORRECTION`. The temp-path result is retained as a measured synthetic hazard, not the selected explanation of the owner-run v2 event; the zero-code/invalid-output branch remains separately unresolved.
+
 ## Controller observations before synthesis
 
 - Existing committed failure record reports `RENDER_FAILED: output_state=missing_or_invalid` with no downstream artifacts.

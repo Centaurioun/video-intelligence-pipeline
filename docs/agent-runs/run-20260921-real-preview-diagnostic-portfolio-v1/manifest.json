@@ -9,5 +9,16 @@
   "initial_lanes": 6,
   "followup_lanes": 0,
   "lane_cap": 10,
-  "status": "INITIAL_INVESTIGATION_DISPATCHED"
+  "status": "READY_FOR_OWNER_REVIEW",
+  "synthesis_complete": true,
+  "cold_challenge_complete": true,
+  "causal_wording_correction_integrated": true,
+  "portfolio_artifacts": {
+    "synthesis": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/synthesis/diagnostic-synthesis.md",
+    "candidate_matrix": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/synthesis/candidate-matrix.md",
+    "contradictions": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/synthesis/contradictions.md",
+    "unresolved_questions": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/synthesis/unresolved-questions.md",
+    "six_cycle_review": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/controller/six-cycle-convergence-review.md",
+    "cold_challenge": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/controller/cold-synthesis-challenge.md"
+  }
 }

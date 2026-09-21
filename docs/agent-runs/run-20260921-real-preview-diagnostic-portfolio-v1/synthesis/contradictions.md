@@ -4,9 +4,9 @@ This file records disagreements rather than silently collapsing them. The lanes 
 
 ## Conflict 1 — what exactly caused v2?
 
-- Lane 02 calls the pre-created `mkstemp` output a **confirmed primary root cause**, reproducing FFmpeg refusal and the same `output_state=missing_or_invalid` mapping on synthetic media.
-- Lane 01 says the v2 stable record cannot distinguish nonzero FFmpeg return, missing/zero output, or other subprocess state because return code, stderr, temp existence, and byte count were not preserved; it therefore marks the exact production cause unresolved.
-- Synthesis resolution: both are retained. The pre-created path is a confirmed implementation-level sufficient cause and leading explanation (`MEASURED` synthetic + `MATCHED` code), while the exact owner-run subprocess event remains `NOT_OBSERVED`. This is not a contradiction in evidence level.
+- Lane 02 calls the pre-created `mkstemp` output a **confirmed synthetic sufficient cause**, reproducing FFmpeg refusal.
+- Lane 01 says the v2 stable record cannot distinguish nonzero FFmpeg return, missing/zero output, or other subprocess state because return code, stderr, temp existence, and byte count were not preserved; the adapter's control flow points away from mapping a normal nonzero refusal to `output_state=missing_or_invalid`.
+- Synthesis resolution: retain both as separate hypotheses. `H_temp_path` is a measured implementation hazard with production causal status `NOT_OBSERVED`; `H_v2_zero_code_invalid_output` is consistent with the committed status string but also unresolved. The portfolio must not call the temp-path result the leading explanation or the same observed failure.
 
 ## Conflict 2 — should exact duration equal requested tick width?
 
@@ -30,4 +30,4 @@ This file records disagreements rather than silently collapsing them. The lanes 
 
 - V1 rational parser failure and stream-copy exactness are confirmed historical blockers, not explanations of the changed v2 command.
 - Verifier/receipt digest-binding weaknesses are downstream acceptance risks; they did not execute because v2 failed before artifact production.
-- Hard-link publication is intentionally non-overwriting and behaved as designed under synthetic concurrency; it is not the render failure.
+- Hard-link publication is intentionally non-overwriting and behaved as designed under synthetic concurrency; it is not established as the render failure.

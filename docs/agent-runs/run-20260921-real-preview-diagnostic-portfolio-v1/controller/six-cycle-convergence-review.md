@@ -23,11 +23,12 @@ does not select or apply an authoritative remediation.
 ## Cycle 2 — cross-evidence consistency
 
 - Lane 02's `mkstemp` experiment and Lane 01's independent control-flow trace
-  agree that a pre-created output is a sufficient implementation-level cause.
-- Lane 01 correctly retains the contradiction that the owner-run v2 record did
-  not preserve return code/stderr/temp byte state. The synthesis resolves this
-  as **leading/sufficient synthetic cause, production runtime confirmation
-  NOT_OBSERVED**, not as an observed real-source fact.
+  agree that a pre-created output is a sufficient synthetic implementation
+  hazard, but the cold challenger correctly found that its nonzero FFmpeg
+  refusal does not match the committed v2 `output_state=missing_or_invalid`
+  branch. The synthesis now keeps `H_temp_path` and
+  `H_v2_zero_code_invalid_output` separate; both production causal statuses are
+  `NOT_OBSERVED`.
 - Lanes 03 and 06 agree that parser-safe decode/trim still leaves zero-frame
   and non-frame-aligned duration policy hazards; no lane promotes these to the
   observed v2 cause.
@@ -72,17 +73,17 @@ does not select or apply an authoritative remediation.
 ## Cycle 6 — handoff / convergence readiness
 
 The evidence is converged enough for a fresh remediation controller to begin
-with a narrow, owner-reviewed hypothesis: eliminate the pre-created FFmpeg
-output path while preserving hard-link publication and then add adapter-bound
-synthetic media tests. Before any real retry, that controller must resolve the
-non-frame-aligned timing policy, zero-frame refusal behavior, subprocess
-diagnostic retention, and downstream verifier/receipt coupling. The portfolio
-does not choose among those policy decisions and does not authorize a real
-operation.
+with a bounded, owner-reviewed experiment matrix: capture the missing
+subprocess state; test the pre-created-path hazard and the zero-code invalid-
+output hypothesis separately; then add adapter-bound synthetic media tests.
+Before any real retry, that controller must resolve the non-frame-aligned
+timing policy, zero-frame refusal behavior, subprocess diagnostic retention,
+and downstream verifier/receipt coupling. The portfolio does not choose among
+those policy decisions and does not authorize a real operation.
 
 ## Review disposition
 
-`CONVERGED_FOR_OWNER_REVIEW_WITH_EXPLICIT_UNRESOLVEDS`
+`CONVERGED_FOR_OWNER_REVIEW_AFTER_CAUSAL_WORDING_CORRECTION_WITH_EXPLICIT_UNRESOLVEDS`
 
 No targeted follow-up lane is required: remaining unknowns either require the
 owner's timing/authority decision or forbidden real-media runtime evidence.

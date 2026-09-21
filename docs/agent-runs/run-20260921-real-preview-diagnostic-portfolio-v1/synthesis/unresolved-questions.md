@@ -8,6 +8,11 @@ These questions remain deliberately open. None authorizes access to protected me
 2. Did FFmpeg refuse the already-existing temp path, or did another failure produce the same stable refusal code?
 3. Was the temporary path removed by the adapter's `finally` block after the failure, or was it already absent/zero before cleanup?
 
+The cold challenge makes the causal split explicit: `H_temp_path` is a
+measured synthetic implementation hazard, while `H_v2_zero_code_invalid_output`
+is the hypothesis most consistent with the recorded status string. Neither is
+production-confirmed without the missing subprocess fields.
+
 ## Source timing and media facts not observed
 
 4. Does the sealed real source contain any decoded presentation frame PTS in `[35110,35120)` at its measured timebase?

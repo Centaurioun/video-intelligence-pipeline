@@ -20,11 +20,13 @@ The owner-run v2 record reports `RENDER_FAILED: output_state=missing_or_invalid`
 
 ### Confirmed root causes / blockers
 
-1. **V2 sufficient implementation cause: pre-created FFmpeg output path.** `LocalPreviewAdapter` calls `mkstemp`, closes but retains the existing empty pathname, then invokes FFmpeg with `-nostdin` and no `-y`. Lane 02 reproduced the same failure with a generated MP4: FFmpeg refused the existing path, left it zero bytes, and emitted “File already exists. Exiting.” The adapter maps this state to `RENDER_FAILED: output_state=missing_or_invalid`. This is `MEASURED` synthetic evidence plus `MATCHED` control-flow evidence. It is the leading explanation of the v2 event, but the production return code/stderr were discarded, so the exact v2 subprocess observation is `NOT_OBSERVED`.
+1. **V2 implementation hazard: pre-created FFmpeg output path.** `LocalPreviewAdapter` calls `mkstemp`, closes but retains the existing empty pathname, then invokes FFmpeg with `-nostdin` and no `-y`. Lane 02 reproduced a sufficient synthetic refusal: FFmpeg rejected the existing path and emitted “File already exists. Exiting.” This is `MEASURED` synthetic evidence plus `MATCHED` control-flow evidence, but it is not established as the cause of the owner-run v2 status. The implementation maps a nonzero subprocess result to a return-code/stderr detail, whereas the committed v2 record says `output_state=missing_or_invalid`, which is the zero-code invalid-output branch. The production causal status of this hypothesis is therefore `NOT_OBSERVED`.
 
-2. **V1 literal-rational parser failure.** The earlier stream-copy argv passed `35110/600` and `35120/600` as FFmpeg duration-option text. Committed owner-run stderr and independent synthetic reproduction show FFmpeg 9.0.1 rejects this syntax before demux/mux (`Invalid duration for option ss`). This is `MEASURED` committed/synthetic evidence and explains v1, not the changed v2 argv.
+2. **V2 zero-code invalid-output hypothesis.** The committed stable detail is consistent with FFmpeg returning zero while the temporary output was absent, zero-byte, or over-limit, or with an unrecorded wrapper/normalization step. The exact subprocess return code, stderr, argv, temp state, and byte count were not preserved. This remains unresolved and must be tested alongside the temp-path hazard in any future authorized remediation.
 
-3. **V1 stream-copy cannot guarantee arbitrary source-PTS membership.** Keyframe/packet-boundary controls show that syntactically valid decimal seek plus `-c copy` can be empty, out of window, or remuxed onto a different timescale. This is `MEASURED` synthetic evidence. It remains a blocker even if rational spelling is changed.
+3. **V1 literal-rational parser failure.** The earlier stream-copy argv passed `35110/600` and `35120/600` as FFmpeg duration-option text. Committed owner-run stderr and independent synthetic reproduction show FFmpeg 9.0.1 rejects this syntax before demux/mux (`Invalid duration for option ss`). This is `MEASURED` committed/synthetic evidence and explains v1, not the changed v2 argv.
+
+4. **V1 stream-copy cannot guarantee arbitrary source-PTS membership.** Keyframe/packet-boundary controls show that syntactically valid decimal seek plus `-c copy` can be empty, out of window, or remuxed onto a different timescale. This is `MEASURED` synthetic evidence. It remains a blocker even if rational spelling is changed.
 
 ### Likely secondary blockers and contract hazards
 
@@ -44,8 +46,8 @@ The owner-run v2 record reports `RENDER_FAILED: output_state=missing_or_invalid`
 
 | Candidate | Status | Evidence / boundary |
 |---|---|---|
-| Private non-existent temp output (private temp directory/name), retain probe/source recheck/hard-link publish | Tested synthetic and preferred candidate; not applied | Lane 02; minimal lifecycle change, but owner authorization required |
-| Add `-y` to unique temp only | Syntheticly viable alternative; not preferred | Lane 02; must never apply to final publication path |
+| Private non-existent temp output (private temp directory/name), retain probe/source recheck/hard-link publish | Direct filesystem hypothesis test only; adapter-bound behavior untested | Lane 02; minimal lifecycle candidate, but owner authorization required |
+| Add `-y` to unique temp only | Untested plausibility alternative; not preferred | Lane 02 reasoning only; must never apply to final publication path |
 | Decode/filter on measured source PTS, `setpts`, `fps_mode=passthrough`, explicit observed-frame policy | Tested synthetic and contract candidate | Lanes 03/06; requires owner decision for non-frame-aligned intervals |
 | Rational-to-decimal conversion | Tested syntactically; unselected | Lane 06; rounding and seek authority weaken source-PTS exactness; new config/authorization needed |
 | Keep stream copy with decimal `-ss/-to` | Rejected | Lanes 03/06; does not solve keyframe/PTS membership |
@@ -55,7 +57,7 @@ The owner-run v2 record reports `RENDER_FAILED: output_state=missing_or_invalid`
 
 ## Verdict
 
-`DIAGNOSTIC_PORTFOLIO_COMPLETE; V2_PRIMARY_CAUSE_CONFIRMED_SYNTHETICALLY; PRODUCTION_SUBPROCESS_DETAILS_UNRESOLVED; OWNER_DECISION_REQUIRED`
+`DIAGNOSTIC_PORTFOLIO_COMPLETE; V2_CAUSAL_SIGNATURE_UNRESOLVED_WITH_TESTABLE_TEMP_PATH_HAZARD; PRODUCTION_SUBPROCESS_DETAILS_UNRESOLVED; OWNER_DECISION_REQUIRED`
 
 No claim of real-source renderability, successful preview, frame accuracy, visual/audio quality, export eligibility, or production readiness is supported.
 
