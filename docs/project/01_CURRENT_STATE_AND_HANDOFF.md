@@ -4,7 +4,7 @@
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-21  
 **Canonical anchor before this reconciliation refresh:** `main@483aa6737df128486d1592b9d7334fce9506fb23`  
-**Latest reconciliation:** `docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md`  
+**Latest reconciliation:** `docs/audits/2026-09-21-local-semantic-real-pilot-completion-reconciliation.md`  
 **Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
 **Reconciliation snapshot (remote Gate refs, 2026-09-15; Gate-0/1/2 refs below are unchanged from the 2026-09-13 snapshot, Gate 3 was re-fetched):**
 
@@ -81,29 +81,69 @@ Repository-wide execution policy is now:
 
 User-facing Goals are milestone-sized. Main agents act primarily as schedulers/integrators/verifiers; dependency-safe work is decomposed into many isolated child lanes with compact file-backed handoffs. Active execution branches are synchronized to origin at Goal start, coherent integration checkpoints, and Goal end. Routine formal certification is not the default.
 
+### Local semantic implementation + real pilot
+
+Implementation readiness branch:
+
+`integration/local-semantic-pilot-v1@ca3e1785b8a590f0952bf1760260be5f9eeb0866`
+
+Exact one-file real-pilot branch:
+
+`experiment/local-semantic-real-pilot-v1@b1784038e3f5a3e648ce5c8d5470c41fd286e2a9`
+
+Independent reconciliation:
+
+`docs/audits/2026-09-21-local-semantic-real-pilot-completion-reconciliation.md`
+
+Reconciled real-pilot disposition:
+
+`LOCAL_SEMANTIC_REAL_PILOT_PASS`
+
+Fresh bounded evidence on the exact authorized developer-local source:
+
+- frozen local SigLIP model: verified and used on Apple MPS;
+- source SHA unchanged before/after;
+- persistent index: 59 rows at 4.5 s sampling, 52.55 s wall time;
+- two equivalent seven-query invocations: byte-identical;
+- frozen anchor-retrieval rubric: 7 STRONG / 0 USEFUL / 0 WEAK / 0 MISS;
+- source-native deterministic refinement: 7/7 Top-1 candidates binding-eligible;
+- semantic timestamps remained non-binding candidate evidence.
+
+This is a one-file local pilot. It is not Gate-1 winner evidence, archive-wide quality evidence, production readiness, or Gate promotion.
+
+The pilot exposed bounded real-world parser/runtime defects. Tested fixes are remotely durable on the experiment branch at `0a1c1a0218643b05d6c3652d1d08ac6d201d7094` in:
+
+- `src/gate3/container.py`;
+- `experiments/persistent_local_index/local_model.py`.
+
+Future real-source continuation must not silently restart from the pre-pilot implementation tip and lose these fixes.
+
 ### Current global frontier
 
 The old Gate-by-Gate Stage-B-plan frontier is no longer the project's primary day-to-day execution path.
 
-The next recommended product design target is a **Local Semantic Pilot** that advances from synthetic integration toward useful local-media retrieval while preserving hard authorization boundaries:
+The next recommended product design target is **Real-Source FVS Integration**:
 
-- reuse the proven FVS;
-- restore/wire the real local embedding path from the persistent-index lineage;
-- use an already-present local model only if one is verified locally;
-- no model download without explicit current authorization;
-- no provider/cloud call;
-- no protected/archive-media execution without explicit current authorization;
-- keep Gate-1 winner selection and Gate-2 scale mechanisms deferred until measured pilot evidence justifies them.
+`authorized developer-local media -> real local semantic retrieval -> source-native measured refinement -> explicit editorial decision -> versioned plan -> non-production render/QC -> receipt`
+
+The next design must preserve:
+- source immutability;
+- semantic candidate non-binding status;
+- exact measured PTS/timebase authority;
+- no production export without separate authorization;
+- no protected/archive-media expansion without separate authorization;
+- no Gate-1 winner or Gate-2 promotion claim.
 
 ### Still NOT_OBSERVED / not authorized
 
 - protected/archive-media execution;
-- real local semantic model inference in the integrated FVS;
-- provider/cloud inference or provider transport;
-- model download/change;
-- production render/export;
+- production render/export on real media;
 - Gate promotion;
-- archive-scale reliability.
+- archive-wide semantic quality;
+- archive-scale end-to-end reliability;
+- OS/process-level egress denial.
+
+Provider/cloud activity was not observed in the pilot and model download did not occur; do not upgrade this to OS-level egress proof.
 
 
 
