@@ -33,6 +33,11 @@ model_download=NO
 
 Independent-probe remediation commit: `7f8a5a7056ff71f044619fd2e42da2326debf059`.
 
+Final certification wave from that frozen base: certifier A `PASS`
+(`b0c0bce49162e1e878b22f0c56066bf1599ccc06`), certifier B `PASS`
+(`9ef0f419c19fe4ec61c5134bd26d84371f93c3e4`), and certifier C `PASS`
+(`2e4487a92d81ca34ed8e43fe72312f1d75821a78`).
+
 The generic workspace verifier was run from the execution worktree. Its
 repository-wide baseline checks reported four pre-existing scope failures
 (non-main branch, reference-pack integrity, prototype `.env.local` policy,
