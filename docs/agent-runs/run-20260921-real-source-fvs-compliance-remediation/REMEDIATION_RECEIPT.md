@@ -22,12 +22,13 @@ Implemented artifacts:
 
 Verification evidence:
 
-- `tests/vip_fvs`: 202 passed;
+- `tests/vip_fvs`: 203 passed;
 - `tests/gate0`: 179 passed;
 - `experiments/persistent_local_index/tests`: 179 passed, 10 skipped;
 - focused Gate-3 synthetic regression: 16 passed;
 - focused remediation tests: 14 passed;
 - `git diff --check`: passed;
+- independent verifier fresh-output-probe and multi-stream adversarial test: 15 focused tests passed;
 - generic workspace secret scan: passed.
 
 Explicit non-claims:
@@ -38,4 +39,3 @@ Explicit non-claims:
 - no production export or Gate promotion occurred;
 - visual/audio observation remains `NOT_OBSERVED` absent human inspection;
 - canonical `main` was not modified.
-

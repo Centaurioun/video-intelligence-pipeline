@@ -23,12 +23,15 @@ model_download=NO
 ## Integrated verification
 
 - focused preview remediation: `14 passed`
-- `tests/vip_fvs`: `202 passed`
+- focused preview remediation after independent-probe fix: `15 passed`
+- `tests/vip_fvs`: `203 passed`
 - `tests/gate0`: `179 passed`
 - `experiments/persistent_local_index/tests`: `179 passed, 10 skipped`
 - Gate-3 synthetic regression focus: `16 passed`
 - `git diff --check`: passed
 - no real media, provider/network, model download, or dependency install
+
+Independent-probe remediation commit: `7f8a5a7056ff71f044619fd2e42da2326debf059`.
 
 The generic workspace verifier was run from the execution worktree. Its
 repository-wide baseline checks reported four pre-existing scope failures
