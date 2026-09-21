@@ -35,6 +35,15 @@ All lanes were created from the exact common base and assigned `gpt-5.6-luna` wi
 - Cold synthesis challenger: `diagnostic/real-preview/cold-challenge`, base `d43161c330982dd5548e150cc921c6a500df4337`, head `17d013e459cf0031f9adda4605504bd828f159b3`; challenge report copied into `controller/cold-synthesis-challenge.md`.
 - Challenger disposition: `INTEGRATED_AS_CAUSAL_WORDING_CORRECTION`. The temp-path result is retained as a measured synthetic hazard, not the selected explanation of the owner-run v2 event; the zero-code/invalid-output branch remains separately unresolved.
 
+## Final verification evidence
+
+- `git diff --check`: PASS.
+- `bash -n scripts/verify-workspace.sh`: PASS.
+- JSON manifest parse: PASS.
+- Required portfolio artifact existence check: PASS (`PORTFOLIO_FILES_OK`).
+- High-confidence tracked-secret scan: PASS (no matches).
+- Repository workspace verifier: ran and reported four pre-existing/baseline failures unrelated to this docs-only portfolio: non-main branch, reference-pack source/map integrity, absent prototype `.env.local`, and pre-existing unauthorized `src/vip_fvs/real_receipt.py`. These were not changed or “fixed” in this diagnostic branch.
+
 ## Controller observations before synthesis
 
 - Existing committed failure record reports `RENDER_FAILED: output_state=missing_or_invalid` with no downstream artifacts.
