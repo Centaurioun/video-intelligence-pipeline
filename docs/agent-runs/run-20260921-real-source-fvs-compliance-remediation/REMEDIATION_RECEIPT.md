@@ -2,7 +2,7 @@
 
 Disposition: READY. Final independent certification wave passed and the execution branch is synchronized to origin.
 
-Final execution head: `a408c6e5101d2194098540233dd062199ea83fff`.
+Final execution head: `c516de64fc7f9e60a972b15b104d1599e1d5a1fd`.
 
 Root cause: `TASK7_SCOPE_NARROWING_OVERRAN_APPROVED_SPEC_PLAN`.
 
@@ -20,7 +20,7 @@ Implemented artifacts:
 - `real_preview_receipt.py` plus closed JSON schema, atomic/idempotent sealed
   persistence, and explicit non-production/non-export invariants;
 - generated-fixture tests for CLI isolation, verifier/QC contradictions,
-  receipt schema/claims, and idempotent readback.
+  measured-PTS evidence, receipt schema/claims, and idempotent readback.
 
 Verification evidence:
 
@@ -28,7 +28,7 @@ Verification evidence:
 - `tests/gate0`: 179 passed;
 - `experiments/persistent_local_index/tests`: 179 passed, 10 skipped;
 - focused Gate-3 synthetic regression: 16 passed;
-- focused remediation tests: 14 passed;
+- focused remediation tests: 19 passed;
 - `git diff --check`: passed;
 - independent verifier fresh-output-probe and multi-stream adversarial test: 15 focused tests passed;
 - generic workspace secret scan: passed.
