@@ -18,6 +18,7 @@ from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import (
     RealSourcePreparationRefusal,
     RealSourceRequest,
+    _observed_pts,
     prepare_real_source,
 )
 
@@ -65,6 +66,26 @@ def _probe(source: Path, run_dir: Path) -> RealSourceProbeBinding:
         canonical_probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         policy_identity="policy-real-source-test",
     )
+
+
+def test_observed_pts_accepts_ffprobe_frame_and_packet_presentation_fields(tmp_path):
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    probe = RealSourceProbeBinding(
+        **{
+            **probe.__dict__,
+            "ffprobe_json": {
+                "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+                "frames": [
+                    {"stream_index": 0, "best_effort_timestamp": "40"},
+                    {"stream_index": 0, "best_effort_timestamp": "80"},
+                    {"stream_index": 1, "best_effort_timestamp": "999"},
+                ],
+                "packets": [{"stream_index": 0, "pts": "120"}],
+            },
+        }
+    )
+    assert _observed_pts(probe) == (40, 80, 120)
 
 
 def test_real_service_refuses_missing_or_fake_authorization_before_runtime(tmp_path, monkeypatch):

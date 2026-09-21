@@ -88,13 +88,38 @@ def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     """Return only source PTS ticks explicitly present in measured probe data."""
     payload = probe.ffprobe_json
     values: list[Any] = []
+
+    def as_tick(value: Any) -> int | None:
+        # ffprobe emits timestamp fields as JSON strings in some output modes;
+        # accept only lossless integer forms and never coerce floats/DTS.
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.strip().lstrip("-").isdigit():
+            return int(value.strip())
+        return None
+
     for key in ("pts_ticks", "frames", "packets"):
         candidate = payload.get(key) if isinstance(payload, Mapping) else None
         if key == "pts_ticks" and isinstance(candidate, (list, tuple)):
             values.extend(candidate)
         elif key in ("frames", "packets") and isinstance(candidate, list):
-            values.extend(item.get("pts") for item in candidate if isinstance(item, Mapping))
-    ticks = sorted({int(value) for value in values if isinstance(value, int) and not isinstance(value, bool)})
+            for item in candidate:
+                if not isinstance(item, Mapping):
+                    continue
+                stream_index = item.get("stream_index")
+                if stream_index is not None:
+                    try:
+                        if int(stream_index) != probe.selected_stream_index:
+                            continue
+                    except (TypeError, ValueError):
+                        continue
+                # Frames prefer best_effort_timestamp, which is ffprobe's
+                # presentation-order timestamp; packets use pts.  The other
+                # explicit presentation aliases are retained for injected
+                # probe contracts and older ffprobe versions.
+                fields = ("best_effort_timestamp", "pts", "pkt_pts") if key == "frames" else ("pts",)
+                values.extend(item.get(field) for field in fields)
+    ticks = sorted({tick for value in values if (tick := as_tick(value)) is not None})
     return tuple(ticks)
 
 

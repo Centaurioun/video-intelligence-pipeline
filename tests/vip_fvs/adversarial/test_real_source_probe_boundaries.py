@@ -72,6 +72,11 @@ def test_probe_uses_explicit_argv_and_persists_raw_and_canonical_evidence(tmp_pa
     assert argv[0] == str(executable)
     assert str(source) in argv
     assert "-of" in argv and "json" in argv
+    # Real-source preparation derives source-native intervals only from
+    # measured frame/packet presentation timestamps.  The production probe
+    # command must therefore request those records, not only stream metadata.
+    assert "-show_frames" in argv
+    assert "-show_packets" in argv
     assert all(isinstance(item, str) for item in argv)
     assert invocation["shell"] is False
     assert invocation["timeout"] == 2.5
@@ -86,6 +91,32 @@ def test_probe_uses_explicit_argv_and_persists_raw_and_canonical_evidence(tmp_pa
     artifact_root = Path(binding.probe_artifact_ref).parent
     assert any(path.is_file() and "raw" in path.name for path in artifact_root.iterdir())
     assert any(path.is_file() and "canonical" in path.name for path in artifact_root.iterdir())
+
+
+def test_probe_retains_measured_frame_and_packet_pts_evidence(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    executable = tmp_path / "ffprobe-test-double"
+    executable.write_text("synthetic executable", encoding="utf-8")
+    payload = json.dumps({
+        "streams": [_video()],
+        "frames": [{"stream_index": 0, "best_effort_timestamp": "40"}],
+        "packets": [{"stream_index": 0, "pts": "80"}],
+    })
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda argv, **kwargs: _completed(payload),
+    )
+
+    binding = probe_real_source(
+        source,
+        executable=executable,
+        source_revision_id="rev-synthetic-pts",
+        policy_identity="policy-synthetic-pts",
+        run_dir=tmp_path / "run",
+    )
+
+    assert binding.ffprobe_json["frames"][0]["best_effort_timestamp"] == "40"
+    assert binding.ffprobe_json["packets"][0]["pts"] == "80"
 
 
 def test_probe_rejects_url_like_source_without_invoking_subprocess(tmp_path, monkeypatch):

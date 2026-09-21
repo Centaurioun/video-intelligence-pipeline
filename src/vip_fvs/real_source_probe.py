@@ -152,7 +152,15 @@ def probe_real_source(
         raise _refusal("INVALID_PROBE_TIMEOUT")
 
     before, source_digest = _read_source(path)
-    argv = [str(executable_path), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(path)]
+    # Stream metadata alone cannot support a source-native interval.  Request
+    # the presentation records in the same measured payload so downstream
+    # preparation can bind its endpoints to observed frame/packet PTS rather
+    # than inventing them from a nominal rate or semantic timestamp.
+    argv = [
+        str(executable_path), "-v", "error", "-of", "json",
+        "-show_streams", "-show_format", "-show_frames", "-show_packets",
+        str(path),
+    ]
     invoke = runner or subprocess.run
     try:
         completed = invoke(argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds)
