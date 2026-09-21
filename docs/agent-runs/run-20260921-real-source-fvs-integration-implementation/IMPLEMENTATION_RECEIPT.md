@@ -59,6 +59,14 @@ passed`; Task 7 focused receipt/isolation suite `8 passed` after the final
 schema-envelope fix. No real media, provider, model, network, or cloud
 execution occurred.
 
+The repository workspace verifier was also run with `--require-pushed`. Its
+four failures were recorded rather than hidden: this execution checkout is
+intentionally the non-main integration branch; the pre-existing reference-pack
+and prototype-environment integrity checks are outside this milestone; and the
+verifier's legacy authorized-path allowlist does not yet include the newly
+authorized `src/vip_fvs/real_receipt.py`. The verifier's secret scan itself
+passed, and no credential or secret was introduced.
+
 ## Non-claims and deferred state
 
 This receipt does not claim successful execution on a real archive, provider
