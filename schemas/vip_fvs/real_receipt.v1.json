@@ -4,9 +4,10 @@
   "title": "VIP FVS local REAL lifecycle receipt",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "receipt_id", "run_id", "attempt_id", "status", "scope", "source", "authorization", "artifacts", "decision", "plan", "export_eligible", "network_allowed", "model_download_allowed", "NOT_OBSERVED", "refusal"],
+  "required": ["schema", "receipt_id", "run_id", "attempt_id", "status", "scope", "source", "authorization", "artifacts", "decision", "plan", "export_eligible", "network_allowed", "model_download_allowed", "NOT_OBSERVED", "refusal", "record_digest"],
   "properties": {
     "schema": {"const": "vip_fvs.real_receipt.v1"},
+    "record_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "receipt_id": {"type": "string", "minLength": 1}, "run_id": {"type": "string", "minLength": 1}, "attempt_id": {"type": "string", "minLength": 1},
     "scope": {"const": "REAL_LOCAL_ONLY"},
     "status": {"enum": ["PREPARED", "AWAITING_EDITORIAL_DECISION", "DECISION_RECORDED", "PLAN_BUILT", "REJECTED", "MODIFICATION_REQUESTED", "REFUSED"]},

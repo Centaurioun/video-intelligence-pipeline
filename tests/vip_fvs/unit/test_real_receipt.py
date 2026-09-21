@@ -91,8 +91,30 @@ def test_real_receipt_schema_closes_nested_envelopes_and_requires_authority():
               "artifacts": _valid_artifacts(), "decision": None, "plan": None,
               "export_eligible": False, "network_allowed": False, "model_download_allowed": False,
               "NOT_OBSERVED": ["rendering"], "refusal": None}
+    record = RealReceipt.create(record).to_record()
     assert validate(record, schema) == []
     bad = json.loads(json.dumps(record)); bad["authorization"].pop("scope_digest")
     assert validate(bad, schema)
     bad = json.loads(json.dumps(record)); bad["artifacts"]["nested_unknown"] = {"status": "PASS"}
     assert validate(bad, schema)
+
+
+def test_sealed_real_receipt_record_validates_against_checked_in_schema():
+    import json
+    from gate3.schema_subset import validate
+
+    source = {"source_revision_id": "revision:a", "source_sha256": "a" * 64,
+              "source_byte_count": 1, "selected_stream_index": 0,
+              "timebase": {"num": 1, "den": 1000}, "probe_artifact_ref": "probe:a",
+              "probe_digest": "b" * 64}
+    receipt = RealReceipt.create({
+        "schema": "vip_fvs.real_receipt.v1", "receipt_id": "receipt:a", "run_id": "a",
+        "attempt_id": "a", "status": "AWAITING_EDITORIAL_DECISION", "scope": "REAL_LOCAL_ONLY",
+        "source": source, "authorization": {"discovery_policy_ref": "policy:discover",
+        "refinement_policy_ref": "policy:refine", "policy_digest": "c" * 64, "scope_digest": "d" * 64},
+        "artifacts": _valid_artifacts(), "decision": None, "plan": None,
+        "export_eligible": False, "network_allowed": False, "model_download_allowed": False,
+        "NOT_OBSERVED": ["rendering"], "refusal": None,
+    })
+    schema = json.loads(Path("schemas/vip_fvs/real_receipt.v1.json").read_text())
+    assert validate(receipt.to_record(), schema) == []
