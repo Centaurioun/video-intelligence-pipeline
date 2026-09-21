@@ -1,8 +1,8 @@
 # Real-source FVS mainline integration run index
 
 run_id=run-20260921-real-source-fvs-mainline-integration-v1
-canonical_main_final=b4f9949804fc7b12f3e92c78a3c665fc9dabbff6
-origin_main_final=b4f9949804fc7b12f3e92c78a3c665fc9dabbff6
+canonical_main_final=verified by final fetch; see current main HEAD
+origin_main_final=verified by final fetch; see current origin/main HEAD
 integration_branch=integration/real-source-fvs-mainline-v1
 integration_remote_final=2c4f4cae49c24e25485bbf4e76974c12c12b0d87
 source_remediation=origin/remediation/real-preview-autonomous-v1@29d79d0c5ea63fe1fe1fe0096d92d862b9d9d504
