@@ -47,3 +47,7 @@ records with explicit non-production flags.
 
 Full pytest GREEN is `NOT_OBSERVED` in this lane because the assigned runtime
 does not have pytest/PIL installed; no dependency installation was authorized.
+
+## Handoff
+
+Candidate implementation commit: `22c0e94607f6fd14a0be28c3640536ff6c4f447b`.
