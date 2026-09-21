@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections.abc import Sequence
@@ -16,6 +17,105 @@ from .real_receipt import (build_decision_receipt, build_preparation_receipt,
                            load_real_receipt, save_real_receipt)
 from .real_source_service import RealSourceRequest, prepare_real_source
 from .review_bundle import load_review_bundle
+
+
+def _canonical_digest(value: Any) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                   ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+
+
+def _load_preview_authorization(path: Path, *, output_root: Path):
+    """Load the exact, digest-bound preview authorization envelope."""
+    from .local_preview import PreviewAuthorization
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("preview authorization must be an object")
+    # Accept either the sealed record itself or a deliberately explicit wrapper.
+    record = raw.get("authorization", raw)
+    if not isinstance(record, dict):
+        raise ValueError("preview authorization record is missing")
+    record = dict(record)
+    record["output_root"] = Path(record.get("output_root", output_root))
+    return PreviewAuthorization(**record)
+
+
+def _verify_preview_artifact(artifact: Any, *, source: Path, attempt_id: str) -> dict[str, Any]:
+    """Independently re-read bytes and reconcile the adapter's envelope."""
+    source_bytes = source.read_bytes()
+    output_bytes = artifact.output_path.read_bytes()
+    checks = {
+        "source_digest": hashlib.sha256(source_bytes).hexdigest() == artifact.source_sha256_after == artifact.source_sha256_before,
+        "source_bytes": len(source_bytes) == artifact.source_byte_count_after == artifact.source_byte_count_before,
+        "output_digest": hashlib.sha256(output_bytes).hexdigest() == artifact.output_sha256,
+        "output_bytes": len(output_bytes) == artifact.output_bytes and len(output_bytes) > 0,
+        "attempt_bound": bool(attempt_id.strip()),
+        "non_production": artifact.production_eligible is False and artifact.export_eligible is False,
+    }
+    return {"status": "PASS" if all(checks.values()) else "FAIL", "checks": checks,
+            "output_sha256": artifact.output_sha256, "output_bytes": len(output_bytes)}
+
+
+def _save_preview_receipt(record: dict[str, Any], path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    if path.exists():
+        if path.read_text(encoding="utf-8").rstrip("\n") != data:
+            raise ValueError("sealed preview receipt differs")
+        return path
+    path.write_text(data + "\n", encoding="utf-8")
+    return path
+
+
+def _preview_real(args: Any) -> dict[str, Any]:
+    """Run the explicitly authorized local REAL preview chain."""
+    from .local_preview import LocalPreviewAdapter
+    from .real_plan import load_real_plan
+
+    plan_path = Path(args.plan).resolve()
+    source = Path(args.source).resolve()
+    output_root = Path(args.output_root).resolve()
+    artifacts = load_real_plan(plan_path)
+    authorization = _load_preview_authorization(Path(args.authorization).resolve(), output_root=output_root)
+    if authorization.output_root != output_root:
+        raise ValueError("preview authorization output root mismatch")
+    artifact = LocalPreviewAdapter().render_preview(
+        artifacts, authorization=authorization, source_path=source,
+        output_root=output_root, ffprobe_executable=Path(args.ffprobe_executable).resolve(),
+        ffmpeg_executable=Path(args.ffmpeg_executable).resolve(),
+    )
+    verifier = _verify_preview_artifact(artifact, source=source, attempt_id=args.attempt_id)
+    qc_checks = {
+        "verifier_pass": verifier["status"] == "PASS",
+        "source_preserved": artifact.source_sha256_before == artifact.source_sha256_after,
+        "bounded_output": 0 < artifact.output_bytes <= authorization.max_output_bytes,
+        "mapping_state_explicit": artifact.mapping_state == "NOT_OBSERVED",
+    }
+    qc = {"status": "PASS" if all(qc_checks.values()) else "FAIL", "checks": qc_checks}
+    status = "PASS" if verifier["status"] == "PASS" and qc["status"] == "PASS" else "FAIL"
+    receipt = {
+        "schema": "vip_fvs.real_preview_receipt.v1",
+        "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW", "status": status,
+        "run_id": args.run_id, "attempt_id": args.attempt_id,
+        "source": {"path": str(source), "revision_id": artifact.source_revision_id,
+                    "sha256": artifact.source_sha256_after, "byte_count": artifact.source_byte_count_after},
+        "plan": {"path": str(plan_path), "digest": artifact.plan_digest},
+        "placement_digest": artifact.placement_digest, "mapping_digest": artifact.mapping_digest,
+        "authorization_digest": artifact.authorization_digest,
+        "preview": {"path": str(artifact.output_path), "sha256": artifact.output_sha256,
+                    "byte_count": artifact.output_bytes, "start_pts": artifact.source_start_pts,
+                    "end_pts": artifact.source_end_pts, "mapping_state": artifact.mapping_state},
+        "verifier": verifier, "technical_qc": qc,
+        "production_eligible": False, "export_eligible": False,
+        "network_allowed": False, "synthetic": False,
+        "NOT_OBSERVED": ["visual observation", "audio observation", "production render correctness",
+                          "editorial suitability", "rendered-output source-frame mapping"],
+    }
+    receipt["receipt_digest"] = _canonical_digest(receipt)
+    receipt_path = _save_preview_receipt(receipt, Path(args.receipt_path).resolve()
+                                         if args.receipt_path else output_root / "preview-receipt.json")
+    return {"scope": receipt["scope"], "status": status, "receipt_path": str(receipt_path),
+            "receipt_digest": receipt["receipt_digest"], "preview_path": str(artifact.output_path),
+            "verifier_status": verifier["status"], "technical_qc_status": qc["status"]}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -58,6 +158,16 @@ def _parser() -> argparse.ArgumentParser:
     resume.add_argument("--attempt-id", required=True)
     resume.add_argument("--plan-id", default=None)
     resume.add_argument("--plan-revision", type=int, default=1)
+    preview = subparsers.add_parser("preview-real", help="materialize one authorized local REAL preview")
+    preview.add_argument("--plan", required=True, help="sealed REAL plan JSON")
+    preview.add_argument("--authorization", required=True, help="exact preview authorization JSON")
+    preview.add_argument("--source", required=True, help="local source path")
+    preview.add_argument("--output-root", required=True, help="authorized preview output root")
+    preview.add_argument("--ffprobe-executable", "--ffprobe", required=True)
+    preview.add_argument("--ffmpeg-executable", "--ffmpeg", required=True)
+    preview.add_argument("--run-id", required=True)
+    preview.add_argument("--attempt-id", required=True)
+    preview.add_argument("--receipt-path", default=None)
     return parser
 
 
@@ -129,6 +239,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = _resume_real(args)
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))
             return 0
+        if args.command == "preview-real":
+            result = _preview_real(args)
+            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+            return 0 if result.get("status") == "PASS" else 1
         if args.command != "run":  # pragma: no cover - argparse enforces this
             return 2
         from .coordinator import run_vertical_slice
