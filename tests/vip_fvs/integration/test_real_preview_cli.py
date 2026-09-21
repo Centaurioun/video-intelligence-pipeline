@@ -116,7 +116,7 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
     save_real_plan(artifacts, plan_path)
 
     ffprobe = tmp_path / "ffprobe.py"
-    ffprobe.write_text("#!/usr/bin/env python3\nimport json\nprint(json.dumps({'streams':[{'index':0,'codec_type':'video','time_base':'1/25'}], 'format':{}}))\n")
+    ffprobe.write_text("#!/usr/bin/env python3\nimport json\nprint(json.dumps({'streams':[{'index':0,'codec_type':'video','time_base':'1/25','duration_ts':13}], 'format':{}}))\n")
     ffmpeg = tmp_path / "ffmpeg.py"
     ffmpeg.write_text("#!/usr/bin/env python3\nfrom pathlib import Path\nimport sys\nPath(sys.argv[-1]).write_bytes(b'generated-preview')\n")
     ffprobe.chmod(ffprobe.stat().st_mode | stat.S_IXUSR); ffmpeg.chmod(ffmpeg.stat().st_mode | stat.S_IXUSR)
