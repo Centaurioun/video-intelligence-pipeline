@@ -116,6 +116,39 @@ def test_succeeded_receipt_revalidates_output_and_root(tmp_path: Path):
         RealPreviewReceipt.create(record)
 
 
+def test_succeeded_receipt_rejects_relative_output_ref(tmp_path: Path):
+    verifier = tmp_path / "verifier.json"; qc = tmp_path / "technical-qc.json"
+    verifier.write_bytes(b'{"status":"PASS"}\n'); qc.write_bytes(b'{"status":"PASS"}\n')
+    record = valid_record(); record["status"] = "SUCCEEDED"
+    digest = __import__("hashlib").sha256
+    record["verifier"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(verifier), "digest": digest(verifier.read_bytes()).hexdigest()})
+    record["technical_qc"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(qc), "digest": digest(qc.read_bytes()).hexdigest()})
+    with pytest.raises(ValueError, match="output_ref"):
+        RealPreviewReceipt.create(record)
+
+
+def test_succeeded_receipt_requires_owner_authorized_output_root(tmp_path: Path):
+    owner_root = tmp_path / "owner-output"; attacker_root = tmp_path / "attacker-output"
+    owner_root.mkdir(); attacker_root.mkdir()
+    verifier = owner_root / "verifier.json"; qc = owner_root / "technical-qc.json"; output = attacker_root / "preview.mp4"
+    verifier.write_bytes(b'{"status":"PASS"}\n'); qc.write_bytes(b'{"status":"PASS"}\n'); output.write_bytes(b"preview")
+    import hashlib
+    record = valid_record(); record["status"] = "SUCCEEDED"
+    record["preview"].update({"output_ref": str(output), "output_sha256": hashlib.sha256(b"preview").hexdigest(), "output_byte_count": 7})
+    record["verifier"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(verifier), "digest": hashlib.sha256(verifier.read_bytes()).hexdigest()})
+    record["technical_qc"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(qc), "digest": hashlib.sha256(qc.read_bytes()).hexdigest()})
+    with pytest.raises(ValueError, match="authorized output root"):
+        RealPreviewReceipt.create(record, authorized_output_root=owner_root)
+
+
+@pytest.mark.parametrize("timebase", [{"num": 0, "den": 1000}, {"num": 1, "den": "1000"}, {"num": True, "den": 1000}])
+def test_preview_receipt_rejects_malformed_timebase(timebase):
+    record = valid_record()
+    record["source"]["timebase"] = timebase
+    with pytest.raises(ValueError, match="timebase"):
+        RealPreviewReceipt.create(record)
+
+
 @pytest.mark.parametrize("status", ["FAILED", "REFUSED"])
 def test_failed_and_refused_receipts_remain_loadable_without_success_artifacts(tmp_path: Path, status: str):
     record = valid_record()

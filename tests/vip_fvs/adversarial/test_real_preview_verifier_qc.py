@@ -230,6 +230,68 @@ def test_verifier_rejects_malformed_authority_digests(tmp_path: Path, bad_value)
                            returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
 
 
+@pytest.mark.parametrize("field", ["plan_digest", "placement_digest", "mapping_digest", "authorization_digest"])
+def test_verifier_requires_sealed_authority_digests_by_default(tmp_path: Path, field: str):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    artifact = replace(
+        _artifact(source, output, attempt="producer-attempt"),
+        source_revision_id="rev-sealed", selected_stream_index=2,
+        source_timebase_num=1, source_timebase_den=1000,
+        source_start_pts=100, source_end_pts=137,
+        **{field: ""},
+    )
+    with pytest.raises(ValueError, match=field.upper().replace("_", "_") + "_MISMATCH"):
+        verify_preview(
+            artifact, source_path=source, attempt_id="attempt-1",
+            plan_artifacts=plan, authorization=auth,
+            source_evidence_path=evidence_path,
+            source_probe_runner=lambda *a, **k: SimpleNamespace(
+                returncode=0,
+                stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}',
+            ),
+        )
+
+
+def test_verifier_rejects_malformed_sealed_timebase(tmp_path: Path):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    plan.plan.pinned_refinements["ref-1"]["timebase"] = {"num": 1, "den": "1000"}
+    artifact = replace(_artifact(source, output, attempt="producer-attempt"),
+                       source_revision_id="rev-sealed", selected_stream_index=2,
+                       source_timebase_num=1, source_timebase_den=1000,
+                       source_start_pts=100, source_end_pts=137)
+    with pytest.raises(ValueError, match="TIMEBASE_INVALID"):
+        verify_preview(artifact, source_path=source, attempt_id="attempt-1",
+                       plan_artifacts=plan, authorization=auth,
+                       source_evidence_path=evidence_path,
+                       source_probe_runner=lambda *a, **k: SimpleNamespace(
+                           returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
+
+
+def test_verifier_rejects_pts_rows_without_stream_scope(tmp_path: Path):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    evidence_path.write_text(json.dumps({
+        "source_bytes_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "stream_index": 2, "media_timescale": 1000,
+        "frames": [{"best_effort_timestamp": 100}, {"best_effort_timestamp": 137}],
+    }, sort_keys=True, separators=(",", ":")) + "\n")
+    artifact = replace(_artifact(source, output, attempt="producer-attempt"),
+                       source_revision_id="rev-sealed", selected_stream_index=2,
+                       source_timebase_num=1, source_timebase_den=1000,
+                       source_start_pts=100, source_end_pts=137)
+    with pytest.raises(ValueError, match="SOURCE_PTS_EVIDENCE_INVALID"):
+        verify_preview(artifact, source_path=source, attempt_id="attempt-1",
+                       plan_artifacts=plan, authorization=auth,
+                       source_evidence_path=evidence_path,
+                       source_probe_runner=lambda *a, **k: SimpleNamespace(
+                           returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
+
+
 def test_verifier_rejects_producer_pts_when_pinned_sparse_evidence_disagrees(tmp_path: Path):
     source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
     source.write_bytes(b"source"); output.write_bytes(b"preview")
