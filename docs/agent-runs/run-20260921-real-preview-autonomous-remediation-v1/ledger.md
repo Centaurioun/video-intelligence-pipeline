@@ -94,3 +94,12 @@ production_executed=NO
 export_executed=NO
 provider_network_activity=NO_OBSERVED
 model_download=NO
+
+## Certification and repository verifier notes
+
+- `bash scripts/verify-workspace.sh` ran after integration. It reported four
+  repository-baseline failures unrelated to this lane: non-main branch,
+  reference-pack integrity, prototype `.env.local` policy, and the pre-existing
+  `src/vip_fvs/real_receipt.py` workspace-verifier exception. Secret scan itself
+  reported no tracked credential matches. No unrelated baseline was mutated.
+- canonical main remained unchanged at `aed09ca6404c20609d6d14bd11e46e8392254fb9`.
