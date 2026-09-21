@@ -31,6 +31,7 @@
 - Durable lane memo writers observed: `3` (`probe_tool_identity`, `owner_envelope`, `index_output_policy`); these are supporting evidence only and are not integrated product changes.
 - Deferred/blocked lane: real-source execution, blocked by absent current owner authorization.
 - Concurrency stopped at the completed no-media frontier; further lanes would duplicate already-covered authority, schema, CLI, provenance, network, receipt, test, and adversarial questions.
+- Exact owner-facing request: `OWNER_AUTHORIZATION_REQUEST.md` (local commit `a738317`).
 
 ## Preflight conclusions
 
