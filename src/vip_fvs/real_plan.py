@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import threading
 from typing import Any, Mapping
 
 from gate3.editorial import EditorialDecision
@@ -24,6 +25,11 @@ import gate3.refinement as _gate3_refinement
 
 from .human_decision import HumanDecisionArtifact
 from .review_bundle import ReviewBundle
+
+_CONSTRUCTION_LOCK = threading.RLock()
+_SCHEMA_VERSION = "vip_fvs.real_plan.v1"
+_RECORD_FIELDS = {"schema_version", "plan", "placement", "mapping", "projected_decision",
+                  "plan_digest", "placement_digest", "mapping_digest", "record_digest"}
 
 
 def _canonical(value: Any) -> bytes:
@@ -127,6 +133,9 @@ def _validate_pins(bundle: ReviewBundle, decision: HumanDecisionArtifact) -> dic
     for field, expected in checks:
         if dp[field] != expected:
             raise ValueError(f"decision {field} pin mismatch")
+    accepted = dp.get("accepted_sub_interval_ref")
+    if accepted is not None and accepted != bp["refinement"]["refinement_id"]:
+        raise ValueError("accepted_sub_interval_ref must equal the reviewed refinement_id")
     return bp
 
 
@@ -152,16 +161,21 @@ def _construct_real_plan(*, plan_id: str, plan_revision: int, placement: Timelin
     must use that same injected seam.  In normal execution both references are
     the production predicate; the temporary assignment cannot weaken authority.
     """
-    old_predicate = _gate3_plan.is_binding_eligible
-    _gate3_plan.is_binding_eligible = _gate3_refinement.is_binding_eligible
-    try:
-        return EditPlanRevision(
-            plan_id, plan_revision, [placement], {refinement_id: refinement},
-            {refinement_id: projected}, source_revision_ids, plan_scope="REAL",
-            pinned_evidence_digests={refinement_id: evidence_digest},
-        )
-    finally:
-        _gate3_plan.is_binding_eligible = old_predicate
+    # Gate-3 currently imports this predicate by value.  Lock the narrowly-scoped
+    # compatibility seam so concurrent plan construction cannot observe a foreign
+    # injected predicate; the assignment is always restored in the same critical
+    # section.
+    with _CONSTRUCTION_LOCK:
+        old_predicate = _gate3_plan.is_binding_eligible
+        _gate3_plan.is_binding_eligible = _gate3_refinement.is_binding_eligible
+        try:
+            return EditPlanRevision(
+                plan_id, plan_revision, [placement], {refinement_id: refinement},
+                {refinement_id: projected}, source_revision_ids, plan_scope="REAL",
+                pinned_evidence_digests={refinement_id: evidence_digest},
+            )
+        finally:
+            _gate3_plan.is_binding_eligible = old_predicate
 
 
 def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, *, plan_id: str,
@@ -204,26 +218,54 @@ def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, 
 
 def save_real_plan(artifacts: RealPlanArtifacts, path: str | os.PathLike[str]) -> Path:
     if not isinstance(artifacts, RealPlanArtifacts): raise TypeError("artifacts required")
-    record = {"schema_version": "vip_fvs.real_plan.v1", "plan": artifacts.plan.to_record(),
+    record = {"schema_version": _SCHEMA_VERSION, "plan": artifacts.plan.to_record(),
               "placement": artifacts.placement.to_record(), "mapping": artifacts.mapping.to_record(),
               "projected_decision": artifacts.projected_decision.to_record(), "plan_digest": artifacts.plan_digest,
               "placement_digest": artifacts.placement_digest, "mapping_digest": artifacts.mapping_digest}
     record["record_digest"] = _digest(record)
     target = Path(path); target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
-        if json.loads(target.read_text()) != record: raise ValueError("sealed real plan differs")
-        return target
+        existing = load_real_plan(target)
+        if existing.plan_digest == artifacts.plan_digest and existing.placement_digest == artifacts.placement_digest and existing.mapping_digest == artifacts.mapping_digest:
+            return target
+        raise ValueError("sealed real plan differs")
     fd, tmp = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"); fh.flush(); os.fsync(fh.fileno())
-    os.replace(tmp, target)
+    try:
+        os.link(tmp, target)
+    except FileExistsError:
+        existing = load_real_plan(target)
+        if existing.plan_digest == artifacts.plan_digest and existing.placement_digest == artifacts.placement_digest and existing.mapping_digest == artifacts.mapping_digest:
+            return target
+        raise ValueError("sealed real plan differs")
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+    directory_fd = os.open(target.parent, os.O_RDONLY)
+    try:
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
     return target
 
 
 def load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts:
     raw = Path(path).read_bytes()
     if not raw.endswith(b"\n"): raise ValueError("real plan is not sealed canonical JSON")
-    record = json.loads(raw[:-1].decode("utf-8")); supplied = record.pop("record_digest", None)
+    try:
+        record = json.loads(raw[:-1].decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("invalid real plan JSON") from exc
+    if not isinstance(record, dict) or set(record) != _RECORD_FIELDS:
+        raise ValueError("real plan envelope keys mismatch")
+    if record.get("schema_version") != _SCHEMA_VERSION:
+        raise ValueError("unexpected real plan schema version")
+    if not raw.endswith(b"\n") or _canonical(record) + b"\n" != raw:
+        raise ValueError("real plan is not canonical sealed JSON")
+    supplied = record.pop("record_digest", None)
     if supplied != _digest(record): raise ValueError("real plan record digest mismatch")
     m = record["mapping"]; domain = m["timeline_domain"]; tb = domain["time_base"]
     mapping = SourceTimelineMapping(m["mapping_id"], m["source_refinement_id"], m["source_timebase_num"], m["source_timebase_den"], m["source_start_pts"], m["source_end_pts"], TimelineDomain(domain["domain_id"], TimeBase(tb["num"], tb["den"]), domain["domain_name"]), m["offset_ticks"], m["scale_num"], m["scale_den"], m["record_digest"])
@@ -239,6 +281,25 @@ def load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts:
         evidence_digest=pr["pinned_evidence_digests"][rid],
     )
     if plan.to_record() != record["plan"]: raise ValueError("plan readback mismatch")
+    if record["plan_digest"] != plan.digest: raise ValueError("plan digest mismatch")
+    expected_placement_digest = _digest(placement.to_record())
+    if record["placement_digest"] != expected_placement_digest: raise ValueError("placement digest mismatch")
+    if record["mapping_digest"] != mapping.record_digest: raise ValueError("mapping digest mismatch")
+    if placement.mapping_artifact_ref != mapping.mapping_id:
+        raise ValueError("placement mapping link mismatch")
+    if placement.plan_id != plan.plan_id or placement.plan_revision != plan.plan_revision:
+        raise ValueError("placement plan link mismatch")
+    if placement.source_interval_ref != mapping.source_refinement_id:
+        raise ValueError("placement refinement link mismatch")
+    if placement.editorial_decision_ref != projected.decision_id:
+        raise ValueError("placement decision link mismatch")
+    if placement.timeline_domain != mapping.timeline_domain:
+        raise ValueError("placement timeline domain mismatch")
+    if not any(getattr(item, "placement_id", None) == placement.placement_id for item in plan.placements):
+        raise ValueError("placement is not pinned by plan")
+    rid = mapping.source_refinement_id
+    if rid not in plan.pinned_refinements or rid not in plan.pinned_decisions:
+        raise ValueError("plan authority links mismatch")
     return RealPlanArtifacts(plan, placement, mapping, projected, record["plan_digest"], record["placement_digest"], record["mapping_digest"])
 
 

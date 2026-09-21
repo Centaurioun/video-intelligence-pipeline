@@ -109,6 +109,40 @@ def test_real_plan_retains_digests_and_canonical_readback(monkeypatch, tmp_path:
     assert loaded.plan.to_record() == artifacts.plan.to_record()
 
 
+def test_real_plan_readback_recomputes_retained_digests_and_links(monkeypatch, tmp_path: Path):
+    _binding_fixture(monkeypatch)
+    from hashlib import sha256
+    import json
+    from vip_fvs.real_plan import build_real_edit_plan, load_real_plan, save_real_plan
+
+    bundle = _bundle()
+    artifacts = build_real_edit_plan(bundle, _accept(bundle), plan_id="plan-1", plan_revision=1)
+    path = save_real_plan(artifacts, tmp_path / "real-plan.json")
+    record = json.loads(path.read_text())
+    record["placement_digest"] = "0" * 64
+    preimage = {key: record[key] for key in record if key != "record_digest"}
+    record["record_digest"] = sha256(json.dumps(preimage, ensure_ascii=False, sort_keys=True,
+                                                  separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+    path.write_text(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
+    with pytest.raises(ValueError, match="placement digest"):
+        load_real_plan(path)
+
+
+def test_real_plan_readback_rejects_unknown_or_noncanonical_envelope(monkeypatch, tmp_path: Path):
+    _binding_fixture(monkeypatch)
+    import json
+    from vip_fvs.real_plan import build_real_edit_plan, load_real_plan, save_real_plan
+
+    bundle = _bundle()
+    artifacts = build_real_edit_plan(bundle, _accept(bundle), plan_id="plan-1", plan_revision=1)
+    path = save_real_plan(artifacts, tmp_path / "real-plan.json")
+    record = json.loads(path.read_text())
+    record["unknown"] = True
+    path.write_text(json.dumps(record, indent=2) + "\n")
+    with pytest.raises(ValueError):
+        load_real_plan(path)
+
+
 def test_plan_rejects_semantic_interval_as_source_authority(monkeypatch):
     _binding_fixture(monkeypatch)
     raw = payload()

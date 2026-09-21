@@ -39,6 +39,25 @@ def test_mismatched_bundle_decision_pins_are_not_authority(monkeypatch):
         build_real_edit_plan(second, decision, plan_id="plan-1", plan_revision=1)
 
 
+def test_digest_valid_decision_with_unreviewed_subinterval_is_not_authority(monkeypatch):
+    """A digest-valid envelope must still be rebound to the sealed refinement."""
+    _binding_fixture(monkeypatch)
+    from hashlib import sha256
+    import json
+    from vip_fvs.human_decision import HumanDecisionArtifact
+    from vip_fvs.real_plan import build_real_edit_plan
+
+    bundle = _bundle()
+    record = _accept(bundle).to_record()
+    record["payload"]["accepted_sub_interval_ref"] = "semantic:0.1-0.2"
+    preimage = {key: record[key] for key in ("record_id", "record_type", "record_schema_version", "payload")}
+    record["record_digest"] = sha256(json.dumps(preimage, ensure_ascii=False, sort_keys=True,
+                                                  separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+    decision = HumanDecisionArtifact.from_record(record)
+    with pytest.raises(ValueError, match="accepted_sub_interval_ref"):
+        build_real_edit_plan(bundle, decision, plan_id="plan-1", plan_revision=1)
+
+
 def test_fabricated_human_principal_authority_does_not_make_plan_exportable(monkeypatch):
     _binding_fixture(monkeypatch)
     from vip_fvs.real_plan import build_real_edit_plan
