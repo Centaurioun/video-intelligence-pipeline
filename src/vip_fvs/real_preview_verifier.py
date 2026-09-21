@@ -296,13 +296,14 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
             if measured_timebase != f"{artifact.source_timebase_num}/{artifact.source_timebase_den}":
                 raise ValueError("OUTPUT_TIMEBASE_MISMATCH")
             duration_value = streams[0].get("duration_ts")
-            if duration_value is not None:
-                try:
-                    measured_duration_ticks = int(duration_value)
-                except (TypeError, ValueError) as exc:
-                    raise ValueError("OUTPUT_TIMING_INVALID") from exc
+            if duration_value is None:
+                raise ValueError("OUTPUT_TIMING_INVALID")
+            try:
+                measured_duration_ticks = int(duration_value)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("OUTPUT_TIMING_INVALID") from exc
         except (OSError, subprocess.SubprocessError, TimeoutError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
-            if isinstance(exc, ValueError) and str(exc) in {"OUTPUT_STREAM_AMBIGUOUS", "OUTPUT_TIMEBASE_MISMATCH", "OUTPUT_PROBE_FAILED"}:
+            if isinstance(exc, ValueError) and str(exc) in {"OUTPUT_STREAM_AMBIGUOUS", "OUTPUT_TIMEBASE_MISMATCH", "OUTPUT_TIMING_INVALID", "OUTPUT_PROBE_FAILED"}:
                 raise
             raise ValueError("OUTPUT_PROBE_FAILED") from exc
     identity = hashlib.sha256(json.dumps({"attempt_id": attempt_id, "output": output_digest,

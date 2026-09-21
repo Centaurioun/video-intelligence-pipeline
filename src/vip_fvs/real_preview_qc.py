@@ -39,9 +39,10 @@ class TechnicalQC:
         observed_streams = verification.measured_output_streams if measured_output_streams is None else measured_output_streams
         if observed_streams != 1:
             reasons.append("OUTPUT_STREAM_NOT_OBSERVED")
-        if (verification.measured_output_duration_ticks is not None
-                and verification.expected_output_duration_ticks is not None
-                and verification.measured_output_duration_ticks != verification.expected_output_duration_ticks):
+        if verification.measured_output_timebase is None or verification.measured_output_duration_ticks is None:
+            reasons.append("OUTPUT_TIMING_NOT_OBSERVED")
+        elif (verification.expected_output_duration_ticks is not None
+              and verification.measured_output_duration_ticks != verification.expected_output_duration_ticks):
             reasons.append("OUTPUT_TIMING_CONTRADICTION")
         status = "PASS" if not reasons else "BLOCKED"
         checks = tuple({"check": name, "result": "PASS" if not reasons else "BLOCKED"}

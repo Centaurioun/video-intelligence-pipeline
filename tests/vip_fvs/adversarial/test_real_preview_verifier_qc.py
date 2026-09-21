@@ -73,7 +73,11 @@ def test_qc_pass_requires_verified_nonproduction_artifact(tmp_path: Path):
     source.write_bytes(b"source")
     output.write_bytes(b"preview")
     verification = verify_preview(_artifact(source, output, attempt="producer-attempt"), source_path=source, attempt_id="attempt-1")
-    report = TechnicalQC.evaluate(verification, measured_output_streams=1)
+    verification = replace(verification, measured_output_streams=1,
+                           measured_output_timebase="1/1000",
+                           measured_output_duration_ticks=30,
+                           expected_output_duration_ticks=30)
+    report = TechnicalQC.evaluate(verification)
     assert report.status == "PASS"
     assert report.production_eligible is False
     assert report.export_eligible is False
@@ -90,6 +94,16 @@ def test_qc_rejects_measured_output_timing_contradiction(tmp_path: Path):
     report = TechnicalQC.evaluate(verification)
     assert report.status == "BLOCKED"
     assert "OUTPUT_TIMING_CONTRADICTION" in report.reason_codes
+
+
+def test_qc_blocks_missing_output_timing_observation(tmp_path: Path):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    verification = verify_preview(_artifact(source, output, attempt="producer-attempt"), source_path=source, attempt_id="attempt-1")
+    verification = replace(verification, measured_output_streams=1)
+    report = TechnicalQC.evaluate(verification)
+    assert report.status == "BLOCKED"
+    assert "OUTPUT_TIMING_NOT_OBSERVED" in report.reason_codes
 
 
 def test_verifier_rejects_bound_digest_and_pts_mismatches(tmp_path: Path):
