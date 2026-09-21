@@ -31,9 +31,14 @@ archive-scale reliability, restart/recovery, throughput or infrastructure-justif
 
 The certified synthetic apparatus correctly supports M3 synthetic readiness and preserves the clean
 negative. For a future scored real workload, however, current synthetic precondition/schema checks must not
-be mistaken for full semantic real-run admission: P1/P2/P4/P6 need stronger semantic proof than
-non-empty/presence/boolean checks. This is a future authorization/design issue, not a measured reliability
-deficit and not a basis for infrastructure adoption.
+be mistaken for full semantic real-run admission: P1/P2 are reversed against the approved design; P4 does
+not prove effective `ALLOW`; P6 is a boolean not itself bound into the freeze payload; and P7/P8 have
+fail-open defaults for omitted producer/concurrency fields. This is a future authorization/design issue,
+not a measured reliability deficit and not a basis for infrastructure adoption.
+
+A second bookkeeping finding is preserved: DEP-4 is substantively parked on missing Gate-0 rebuild
+capability, but approved design/M3 closeout call it `PARKED_UPSTREAM_GATE0` while current coordinator/main
+handoff prose groups it under `PARKED_GATE0_REMEDIATION`. This lane does not silently rewrite that history.
 
 ## Portable execution
 
@@ -54,8 +59,9 @@ Historical 233-test evidence is attributed to the certified candidate, not rerun
 
 ### Cycle 2 — consistency
 
-PASS: current main handoff, Gate-2 controller state and FVS reconciliation agree that Gate 2 remains parked
-at M3 synthetic readiness and that FVS does not imply archive-scale outcome evidence.
+PASS WITH RECORDED FINDING: substantive Gate-2/FVS state agrees, but DEP-4 carries the parked-label
+inconsistency described above. The inconsistency does not change the dependency or authorize work and is
+handed to cold review / synthesis rather than guessed away.
 
 ### Cycle 3 — contract integrity
 
