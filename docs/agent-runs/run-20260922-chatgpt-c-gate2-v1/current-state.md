@@ -58,13 +58,20 @@ Gate-2 workload and does not become archive-scale reliability evidence.
 | DEP-1 | `PARKED_UPSTREAM_GATE0` | DOES NOT SATISFY | FVS proves a bounded integrated real-source path, not the complete honest Gate-0 B0 serial baseline required by Gate-2. |
 | DEP-2 | `PARKED_GATE0_REMEDIATION` | DOES NOT SATISFY | FVS does not repair retry-as-new-attempt ordering semantics. |
 | DEP-3 | `PARKED_GATE0_REMEDIATION` | DOES NOT SATISFY | FVS does not make retry legality reconstructible from persisted Gate-0 records. |
-| DEP-4 | `PARKED_UPSTREAM_GATE0` | DOES NOT SATISFY | FVS does not provide the Gate-0 projection-rebuild entrypoint required by this dependency. |
+| DEP-4 | `PARKED` — status-label conflict preserved | DOES NOT SATISFY | FVS does not provide the Gate-0 projection-rebuild entrypoint. Approved design §21.3 and the M3 closeout call this `PARKED_UPSTREAM_GATE0`; current `COORDINATOR_STATE.md`/main handoff group it with `PARKED_GATE0_REMEDIATION`. The lane does not silently choose between those labels. |
 | DEP-5 | `PARKED_UPSTREAM_DEPENDENCY` | DOES NOT SATISFY | A separately authorized one-source FVS attempt is not an exact authorized Gate-2 reliability/scale workload. |
 | DEP-6 | `PARKED_UPSTREAM_DEPENDENCY` | DOES NOT SATISFY | Gate-0 remains open and no exact real Gate-2 upstream dependency set has been frozen; Gate-1 has no real winner. |
 | DEP-7 | `PARKED_FOR_REAL_OUTCOME_PROTOCOL` | NOT APPLICABLE | FVS does not define the future experiment-local Gate-2 numeric bounds. |
 | DEP-8 | resolved for synthetic Gate-2 artifact surface only | NOT APPLICABLE | FVS neither widens nor converts the synthetic-only resolution into real-outcome authority. |
 | DEP-9 | `PARKED_UPSTREAM_DEPENDENCY` | DOES NOT SATISFY | FVS execution does not constitute an accepted Gate-2 real runtime/sandbox identity bound to a real Gate-2 protocol. |
 | DEP-10 | `PARKED_GATE0_REMEDIATION` | DOES NOT SATISFY | FVS does not repair transition-to-attempt referential integrity in Gate-0 state. |
+
+### Dependency-state consistency finding
+
+`DEP-4` has a bookkeeping/status-label inconsistency in current repository authority. Its substantive
+condition is consistent — Gate 0 lacks the projection-rebuild entrypoint and Gate 2 may not repair it — but
+two current records use different parked labels. This does not unblock real Gate-2 work and is carried to
+cold review / portfolio synthesis rather than rewritten by this lane.
 
 ### FVS non-upgrades
 
