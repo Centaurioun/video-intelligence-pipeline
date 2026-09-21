@@ -2,7 +2,7 @@
 
 ## Terminal result
 
-`MIXED`: the authorized local index/query/refinement chain completed with source and provenance invariants intact, but the frozen anchor-retrieval proceed signal was not met (`4 STRONG`, `0 USEFUL`, `2 WEAK`, `1 MISS`).
+`MIXED`: the authorized local index/query/refinement chain completed with source and provenance invariants intact, but the frozen anchor-retrieval proceed signal was not met (`4 STRONG`, `0 USEFUL`, `3 WEAK`, `0 MISS`).
 
 This is an anchor-retrieval reproduction pilot. It is not exact-boundary accuracy, frame-accurate edit authority, a Gate-1 benchmark, or archive generalization.
 
@@ -23,7 +23,7 @@ The exact seven frozen queries were run twice in equivalent seven-query batches.
 | Q1 mall selfie | STRONG | 4.500 s | 1.500 s | 1 |
 | Q2 ballet students | STRONG | 58.517 s | 1.517 s | 1 |
 | Q3 mirrors rehearsal | WEAK | 139.550 s | 5.550 s | 1 |
-| Q4 male instructor | MISS | 162.050 s | 57.050 s | 3 |
+| Q4 male instructor | WEAK | 162.050 s | 5.050 s | 1 |
 | Q5 castle selfie | STRONG | 175.550 s | 1.550 s | 1 |
 | Q6 Gothic cathedral | WEAK | 202.550 s | 7.550 s | 5 |
 | Q7 ballet poster | STRONG | 220.550 s | 0.550 s | 1 |
