@@ -15,7 +15,24 @@ model_download=NO
 
 | lane | model/reasoning | base | write set | status |
 |---|---|---|---|---|
-| verifier-qc | gpt-5.6-luna/medium | 2af808cf1a16a0fb8384bc45569e6a20ea6e0f66 | verifier/QC modules, tests, memo | ACTIVE |
-| preview-receipt | gpt-5.6-luna/medium | 2af808cf1a16a0fb8384bc45569e6a20ea6e0f66 | preview receipt module/schema/tests, memo | ACTIVE |
-| preview-cli | gpt-5.6-luna/medium | 2af808cf1a16a0fb8384bc45569e6a20ea6e0f66 | CLI/tests, memo | ACTIVE |
+| verifier-qc | gpt-5.6-luna/medium | 2af808cf1a16a0fb8384bc45569e6a20ea6e0f66 | verifier/QC modules, tests, memo | INTEGRATED (22c0e946 + f57fd18) |
+| preview-receipt | gpt-5.6-luna/medium | 2af808cf1a16a0fb8384bc45569e6a20ea6e0f66 | preview receipt module/schema/tests, memo | INTEGRATED (b54f70d6) |
+| preview-cli | gpt-5.6-luna/medium | 2af808cf1a16a0fb8384bc45569e6a20ea6e0f66 | CLI/tests, memo | REJECTED/BLOCKED (canonical preflight); replacement integrated (f6cb8bd6) |
+| preview-cli-isolated | gpt-5.6-luna/medium | 2af808cf1a16a0fb8384bc45569e6a20ea6e0f66 | CLI/tests, memo | INTEGRATED (f6cb8bd6) |
 
+## Integrated verification
+
+- focused preview remediation: `14 passed`
+- `tests/vip_fvs`: `202 passed`
+- `tests/gate0`: `179 passed`
+- `experiments/persistent_local_index/tests`: `179 passed, 10 skipped`
+- Gate-3 synthetic regression focus: `16 passed`
+- `git diff --check`: passed
+- no real media, provider/network, model download, or dependency install
+
+The generic workspace verifier was run from the execution worktree. Its
+repository-wide baseline checks reported four pre-existing scope failures
+(non-main branch, reference-pack integrity, prototype `.env.local` policy,
+and the verifier's historical unexpected-source allowlist); its secret scan
+passed. These are not remediation-product failures and remain recorded rather
+than hidden.
