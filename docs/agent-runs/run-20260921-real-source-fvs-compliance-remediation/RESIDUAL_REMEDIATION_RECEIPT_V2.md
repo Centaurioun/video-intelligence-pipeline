@@ -1,6 +1,6 @@
 # V2 residual remediation receipt
 
-Disposition: `REAL_SOURCE_FVS_RESIDUAL_REMEDIATION_READY` pending final independent review and final synchronization.
+Disposition: `REAL_SOURCE_FVS_RESIDUAL_REMEDIATION_READY`.
 
 Residual root cause: `TASK7_SCOPE_NARROWING_OVERRAN_APPROVED_SPEC_PLAN`.
 
