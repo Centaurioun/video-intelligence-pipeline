@@ -334,7 +334,9 @@ class LocalPreviewAdapter:
                     for item in evidence.get(key, []) if isinstance(evidence, Mapping) else ():
                         if not isinstance(item, Mapping):
                             continue
-                        if item.get("stream_index") is not None and int(item["stream_index"]) != int(refinement["selected_stream_index"]):
+                        if item.get("stream_index") is None:
+                            continue
+                        if int(item["stream_index"]) != int(refinement["selected_stream_index"]):
                             continue
                         for field in fields:
                             value = item.get(field)

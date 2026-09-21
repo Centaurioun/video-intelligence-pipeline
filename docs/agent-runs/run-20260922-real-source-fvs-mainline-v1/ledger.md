@@ -36,6 +36,21 @@ final_sync=PENDING
 - bounded remediation policy transplanted into `AGENTS.md`, the remote-durability protocol, and the next-plan document;
 - generated media, model weights, caches, credentials, and archive outputs excluded.
 
+## Evidence-tree dispositions
+
+| Evidence surface | Disposition | Boundary |
+|---|---|---|
+| `docs/agent-runs/run-20260921-real-source-fvs-acceptance/` | RETAINED_HISTORICAL | owner acceptance/preflight lineage; stale authorization and failed v2 records are not current status |
+| `docs/agent-runs/run-20260921-real-source-fvs-implementation/` | RETAINED_PROVENANCE | implementation lane evidence only; no runtime authority by itself |
+| `docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/` | RETAINED_PROVENANCE | accepted implementation receipt and task reviews; no production/export claim |
+| `docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/` | RETAINED_HISTORICAL | v1-v4 remediation lineage; superseded receipts remain explicitly non-current |
+| `docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/` | RETAINED_DIAGNOSTIC | root-cause/failure evidence; not implementation authorization |
+| `docs/agent-runs/run-20260921-real-preview-autonomous-remediation-v1/` | RETAINED_TERMINAL_EVIDENCE | v4 is current bounded terminal attempt; v3 is prior lineage |
+| `docs/agent-runs/run-20260921-local-semantic-pilot-implementation/` | RETAINED_DEPENDENCY_PROVENANCE | local semantic implementation history used by accepted closure |
+| `docs/agent-runs/run-20260921-local-semantic-real-pilot/` | RETAINED_HISTORICAL | bounded one-file pilot; not Gate promotion or archive-wide evidence |
+| generated media, model/runtime files, caches, credentials, absolute output dirs | REJECTED_NOT_TRACKED | excluded from the integration tree |
+| unselected branches, rejected lane code, stale authorizations | PARKED_OR_REJECTED | preserved only by source refs/receipts where applicable |
+
 ## Verification evidence
 
 - FVS focused suite: `265 passed` after strict-boundary remediation generation 1;

@@ -71,7 +71,9 @@ def _success_artifact_boundary(value: Mapping[str, Any], *, authorized_output_ro
         raise ValueError(f"SUCCEEDED preview output missing: {output}")
     if not verifier.is_file() or not qc.is_file():
         raise ValueError("SUCCEEDED preview attestation artifact missing")
-    root = Path(authorized_output_root).resolve() if authorized_output_root is not None else verifier.parent
+    if authorized_output_root is None:
+        raise ValueError("SUCCEEDED preview authorized_output_root is required")
+    root = Path(authorized_output_root).resolve()
     for name, path in (("output", output), ("verifier", verifier), ("technical_qc", qc)):
         try:
             path.relative_to(root)
@@ -159,13 +161,14 @@ class RealPreviewReceipt:
         return {**self.record, "record_digest": self.record_digest}
 
 
-def save_real_preview_receipt(receipt: RealPreviewReceipt, path: str | os.PathLike[str]) -> Path:
+def save_real_preview_receipt(receipt: RealPreviewReceipt, path: str | os.PathLike[str], *, authorized_output_root: str | os.PathLike[str] | None = None) -> Path:
     if not isinstance(receipt, RealPreviewReceipt):
         raise TypeError("receipt must be RealPreviewReceipt")
     target = Path(path); target.parent.mkdir(parents=True, exist_ok=True)
+    root = authorized_output_root if authorized_output_root is not None else target.parent
     data = _canonical(receipt.to_record()) + b"\n"
     if target.exists():
-        if load_real_preview_receipt(target).record_digest != receipt.record_digest:
+        if load_real_preview_receipt(target, authorized_output_root=root).record_digest != receipt.record_digest:
             raise ValueError("sealed preview receipt differs")
         return target
     fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
@@ -174,7 +177,7 @@ def save_real_preview_receipt(receipt: RealPreviewReceipt, path: str | os.PathLi
     try:
         os.link(temporary, target)
     except FileExistsError:
-        if load_real_preview_receipt(target).record_digest != receipt.record_digest:
+        if load_real_preview_receipt(target, authorized_output_root=root).record_digest != receipt.record_digest:
             raise ValueError("sealed preview receipt differs")
     finally:
         try: os.unlink(temporary)

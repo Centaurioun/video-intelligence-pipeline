@@ -50,7 +50,7 @@ def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Pat
     runtime = _runtime(); index = tmp_path / "index"; run = tmp_path / "run"
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     probe = RealSourceProbeBinding(source, "rev", digest, source.stat().st_size, 0, 1, 1000,
-        {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "pts_ticks": [40, 80]},
+        {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0, "pts_ticks": [40, 80]},
         "a" * 64, str(run / "probe.json"), str(run / "raw.json"), str(run / "probe.json"), "policy")
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generation-v3", hits=(SimpleNamespace(source_sha256=digest, source_path=str(source), rank=1, score=.9, pts=40),)))

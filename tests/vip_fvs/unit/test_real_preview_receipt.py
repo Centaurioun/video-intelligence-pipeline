@@ -96,13 +96,15 @@ def test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests(
                                 "digest": __import__("hashlib").sha256(verifier.read_bytes()).hexdigest()})
     record["technical_qc"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(qc),
                                     "digest": __import__("hashlib").sha256(qc.read_bytes()).hexdigest()})
-    assert RealPreviewReceipt.create(record).record["status"] == "SUCCEEDED"
+    with pytest.raises(ValueError, match="authorized_output_root"):
+        RealPreviewReceipt.create(record)
+    assert RealPreviewReceipt.create(record, authorized_output_root=tmp_path).record["status"] == "SUCCEEDED"
     bad = dict(record); bad["verifier"] = {**record["verifier"], "attempt_id": "other"}
     with pytest.raises(ValueError, match="attempt identity"):
-        RealPreviewReceipt.create(bad)
+        RealPreviewReceipt.create(bad, authorized_output_root=tmp_path)
     bad = dict(record); bad["technical_qc"] = {**record["technical_qc"], "digest": "a" * 64}
     with pytest.raises(ValueError, match="artifact digest"):
-        RealPreviewReceipt.create(bad)
+        RealPreviewReceipt.create(bad, authorized_output_root=tmp_path)
 
 
 def test_succeeded_receipt_revalidates_output_and_root(tmp_path: Path):
@@ -113,11 +115,11 @@ def test_succeeded_receipt_revalidates_output_and_root(tmp_path: Path):
     record["preview"].update({"output_ref": str(output), "output_sha256": hashlib.sha256(b"preview").hexdigest(), "output_byte_count": 7})
     record["verifier"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(verifier), "digest": hashlib.sha256(verifier.read_bytes()).hexdigest()})
     record["technical_qc"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(qc), "digest": hashlib.sha256(qc.read_bytes()).hexdigest()})
-    receipt = RealPreviewReceipt.create(record)
+    receipt = RealPreviewReceipt.create(record, authorized_output_root=tmp_path)
     assert receipt.record["status"] == "SUCCEEDED"
     output.write_bytes(b"tampered")
     with pytest.raises(ValueError, match="output digest"):
-        RealPreviewReceipt.create(record)
+        RealPreviewReceipt.create(record, authorized_output_root=tmp_path)
 
 
 def test_succeeded_receipt_rejects_relative_output_ref(tmp_path: Path):

@@ -82,10 +82,10 @@ def _timebase(value: Any) -> tuple[int, int]:
             raise _refusal("INVALID_TIMEBASE")
         num, den = (int(match.group(1)), int(match.group(2)))
     elif isinstance(value, Mapping):
-        try:
-            num, den = int(value["num"]), int(value["den"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise _refusal("INVALID_TIMEBASE") from exc
+        num, den = value.get("num"), value.get("den")
+        if (isinstance(num, bool) or not isinstance(num, int)
+                or isinstance(den, bool) or not isinstance(den, int)):
+            raise _refusal("INVALID_TIMEBASE")
     else:
         raise _refusal("INVALID_TIMEBASE")
     if num <= 0 or den <= 0:
