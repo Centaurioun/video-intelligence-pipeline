@@ -39,3 +39,17 @@ def test_resume_receipt_records_accept_without_gate3_fields(tmp_path: Path):
     assert receipt.record["status"] == "PLAN_BUILT"
     assert "gate3_receipt" not in receipt.record
     assert receipt.record["export_eligible"] is False
+
+
+@pytest.mark.parametrize("field", ["gate3_receipt", "synthetic", "render", "technical_qc"])
+def test_real_receipt_rejects_non_real_claims(field):
+    record = {
+        "schema": "vip_fvs.real_receipt.v1", "receipt_id": "receipt:a", "run_id": "a",
+        "attempt_id": "a", "status": "AWAITING_EDITORIAL_DECISION", "scope": "REAL_LOCAL_ONLY",
+        "source": {"source_sha256": "a" * 64}, "authorization": {"policy": "local"},
+        "artifacts": {field: {"status": "PASS"}}, "decision": None, "plan": None,
+        "export_eligible": False, "network_allowed": False, "model_download_allowed": False,
+        "NOT_OBSERVED": ["rendering or export"], "refusal": None,
+    }
+    with pytest.raises(ValueError, match="non-REAL|unknown"):
+        RealReceipt.create(record)

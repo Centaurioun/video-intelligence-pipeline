@@ -27,6 +27,19 @@ _FIELDS = {"schema", "receipt_id", "run_id", "attempt_id", "status", "scope",
            "source", "authorization", "artifacts", "decision", "plan",
            "export_eligible", "network_allowed", "model_download_allowed",
            "NOT_OBSERVED", "refusal"}
+_SOURCE_FIELDS = {"source_revision_id", "source_sha256", "source_byte_count",
+                  "selected_stream_index", "timebase", "probe_artifact_ref",
+                  "probe_digest"}
+_AUTHORIZATION_FIELDS = {"discovery_policy_ref", "refinement_policy_ref",
+                         "policy_digest", "scope_digest"}
+_ARTIFACT_FIELDS = {"review_bundle_ref", "review_bundle_digest",
+                    "review_bundle_dependency_digest", "probe_ref", "probe_digest",
+                    "decision_ref", "decision_digest", "decision_class",
+                    "disposition", "plan_ref", "plan_digest", "mapping_digest",
+                    "placement_digest"}
+_DECISION_FIELDS = {"decision_ref", "decision_digest", "decision_class", "disposition"}
+_PLAN_FIELDS = {"plan_ref", "plan_digest", "mapping_digest", "placement_digest"}
+_REFUSAL_FIELDS = {"reason_code", "message"}
 
 
 def _canonical(value: Any) -> bytes:
@@ -46,6 +59,15 @@ def _id(value: Any, name: str) -> None:
 def _digest(value: Any, name: str) -> None:
     if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
         raise ValueError(f"{name} must be a SHA-256 digest")
+
+
+def _closed_mapping(value: Any, allowed: set[str], name: str, *, allow_empty: bool = False) -> None:
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{name} must be an object")
+    if not allow_empty and set(value) != allowed:
+        raise ValueError(f"{name} keys mismatch")
+    if allow_empty and not set(value) <= allowed:
+        raise ValueError(f"{name} contains unknown fields")
 
 
 @dataclass(frozen=True)
@@ -70,17 +92,41 @@ class RealReceipt:
             raise ValueError("real receipt must remain non-production and local-only")
         if not isinstance(value["NOT_OBSERVED"], list) or not value["NOT_OBSERVED"]:
             raise ValueError("NOT_OBSERVED must be explicit")
-        if not isinstance(value["source"], Mapping) or not isinstance(value["authorization"], Mapping) or not isinstance(value["artifacts"], Mapping):
-            raise ValueError("source, authorization, and artifacts must be objects")
+        _closed_mapping(value["source"], _SOURCE_FIELDS, "source", allow_empty=True)
+        # A hand-authored minimal receipt may carry one local policy label, but
+        # all receipts emitted by the REAL builders use the closed ReviewBundle
+        # authorization projection below.
+        auth = value["authorization"]
+        if not (isinstance(auth, Mapping) and (set(auth) == _AUTHORIZATION_FIELDS or set(auth) == {"policy"})):
+            raise ValueError("authorization keys mismatch")
+        _closed_mapping(value["artifacts"], _ARTIFACT_FIELDS, "artifacts", allow_empty=True)
         source = value["source"]
         if "source_sha256" in source:
             _digest(source["source_sha256"], "source.source_sha256")
         for key in ("review_bundle_digest", "review_bundle_dependency_digest"):
             if key in value["artifacts"] and value["artifacts"][key] is not None:
                 _digest(value["artifacts"][key], f"artifacts.{key}")
-        for section in ("decision", "plan", "refusal"):
-            if value[section] is not None and not isinstance(value[section], Mapping):
-                raise ValueError(f"{section} must be an object or null")
+        if value["decision"] is not None:
+            _closed_mapping(value["decision"], _DECISION_FIELDS, "decision")
+        if value["plan"] is not None:
+            _closed_mapping(value["plan"], _PLAN_FIELDS, "plan")
+        if value["refusal"] is not None:
+            _closed_mapping(value["refusal"], _REFUSAL_FIELDS, "refusal")
+        # Gate-3 and synthetic orchestration claims have no place in this
+        # lifecycle receipt, even when nested under an otherwise known object.
+        forbidden = {"gate3_receipt", "synthetic", "synthetic_receipt",
+                     "render", "rendered_output", "verification", "technical_qc",
+                     "qc", "export", "production_eligible"}
+        def reject_claims(item: Any, path: str = "receipt") -> None:
+            if isinstance(item, Mapping):
+                if forbidden.intersection(item):
+                    raise ValueError(f"{path} contains non-REAL claim")
+                for key, nested in item.items():
+                    reject_claims(nested, f"{path}.{key}")
+            elif isinstance(item, list):
+                for index, nested in enumerate(item):
+                    reject_claims(nested, f"{path}[{index}]")
+        reject_claims(value)
         return cls(value, receipt_digest(value))
 
     def to_record(self) -> dict[str, Any]:

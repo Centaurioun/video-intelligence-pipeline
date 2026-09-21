@@ -3,18 +3,22 @@
   "$id": "https://video-intelligence-pipeline.invalid/schema/vip_fvs/real_receipt.v1.json",
   "title": "VIP FVS local REAL lifecycle receipt",
   "type": "object",
-  "additionalProperties": true,
+  "additionalProperties": false,
   "required": ["schema", "receipt_id", "run_id", "attempt_id", "status", "scope", "source", "authorization", "artifacts", "decision", "plan", "export_eligible", "network_allowed", "model_download_allowed", "NOT_OBSERVED", "refusal"],
   "properties": {
     "schema": {"const": "vip_fvs.real_receipt.v1"},
+    "receipt_id": {"type": "string", "minLength": 1}, "run_id": {"type": "string", "minLength": 1}, "attempt_id": {"type": "string", "minLength": 1},
     "scope": {"const": "REAL_LOCAL_ONLY"},
     "status": {"enum": ["PREPARED", "AWAITING_EDITORIAL_DECISION", "DECISION_RECORDED", "PLAN_BUILT", "REJECTED", "MODIFICATION_REQUESTED", "REFUSED"]},
     "export_eligible": {"const": false},
     "network_allowed": {"const": false},
     "model_download_allowed": {"const": false},
-    "NOT_OBSERVED": {"type": "array", "minItems": 1},
-    "decision": {"type": ["object", "null"]},
-    "plan": {"type": ["object", "null"]},
-    "refusal": {"type": ["object", "null"]}
+    "NOT_OBSERVED": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "source": {"type": "object", "additionalProperties": false, "required": ["source_revision_id", "source_sha256", "source_byte_count", "selected_stream_index", "timebase", "probe_artifact_ref", "probe_digest"], "properties": {"source_revision_id": {"type": "string", "minLength": 1}, "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "source_byte_count": {"type": "integer", "minimum": 0}, "selected_stream_index": {"type": "integer", "minimum": 0}, "timebase": {"type": "object", "additionalProperties": false, "required": ["num", "den"], "properties": {"num": {"type": "integer", "minimum": 1}, "den": {"type": "integer", "minimum": 1}}}, "probe_artifact_ref": {"type": "string", "minLength": 1}, "probe_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}},
+    "authorization": {"type": "object", "additionalProperties": false, "required": ["discovery_policy_ref", "refinement_policy_ref", "policy_digest", "scope_digest"], "properties": {"discovery_policy_ref": {"type": "string", "minLength": 1}, "refinement_policy_ref": {"type": "string", "minLength": 1}, "policy_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "scope_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}},
+    "artifacts": {"type": "object", "additionalProperties": false},
+    "decision": {"type": ["object", "null"], "additionalProperties": false},
+    "plan": {"type": ["object", "null"], "additionalProperties": false},
+    "refusal": {"type": ["object", "null"], "additionalProperties": false}
   }
 }
