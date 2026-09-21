@@ -2,7 +2,7 @@
 
 - run_id: `run-20260921-real-source-fvs-integration-implementation`
 - execution_ref: `integration/real-source-fvs-integration-v1`
-- final_local_head_at_receipt: `0ae5756d`
+- final_local_head_at_receipt: `96dcfd16`
 - scope: approved Gate-0/Gate-3 real-source FVS integration implementation only
 - source/media activity: `SYNTHETIC_GENERATED_INJECTED_ONLY`
 - provider/model/network/cloud activity: `NONE`
