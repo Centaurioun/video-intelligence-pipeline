@@ -61,8 +61,16 @@ def _boxes(raw,start=0,end=None):
     end=len(raw) if end is None else end;pos=start
     while pos+8<=end:
         size,typ=struct.unpack_from(">I4s",raw,pos)
-        if size<8 or pos+size>end:raise ValueError("invalid box")
-        yield typ,pos+8,pos+size,pos
+        header=8
+        if size == 1:
+            if pos + 16 > end:
+                raise ValueError("invalid large-size box")
+            size=struct.unpack_from(">Q",raw,pos+8)[0]
+            header=16
+        elif size == 0:
+            size=end-pos
+        if size<header or pos+size>end:raise ValueError("invalid box")
+        yield typ,pos+header,pos+size,pos
         pos+=size
 def _find(raw,typ,start=0,end=None):
     for t,a,b,p in _boxes(raw,start,end):
@@ -173,7 +181,11 @@ def parse_iso_bmff_timing(path,*,selected_stream_index=None):
     el=_find_path(raw,[b"edts",b"elst"],a,b)
     origin=_parse_elst(raw,el[0]) if el else 0
     return {"media_timescale":ts,"duration_ts":dur,"duration_consistency":"MATCH" if dur==computed else "MISMATCH",
-            "pts_ticks":tuple(pts),"presentation_pts_ticks":tuple(presentation),"dts_ticks":tuple(dts),
+            # ``pts_ticks`` is the retained presentation-order enumeration used
+            # by PtsTable and refinement.  Keep decode-order evidence separate
+            # in ``dts_ticks``; callers must not feed decode order to a
+            # presentation-time table when composition offsets reorder frames.
+            "pts_ticks":tuple(presentation),"presentation_pts_ticks":tuple(presentation),"dts_ticks":tuple(dts),
             "composition_offsets":tuple(offsets),"has_b_frames":1 if reordered else 0,
             "pts_equals_dts":not reordered,"tail_duration_ticks":tail,"nb_frames":len(pts),
             "media_time_offset":origin,"presentation_origin_ticks":origin,"stream_index":stream_index,

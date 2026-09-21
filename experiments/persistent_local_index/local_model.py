@@ -134,6 +134,12 @@ def validate_local_model(spec: LocalModelSpec) -> tuple[str, str, str]:
     if observed_processor != spec.processor_digest:
         raise ValueError("MODEL_PROCESSOR_DIGEST_MISMATCH")
     observed_revision = _revision_on_disk(root)
+    # Some approved immutable acquisition roots carry the revision in their
+    # canonical directory name rather than a mutable sidecar file.  Accept
+    # that form only when it exactly equals the explicit frozen revision;
+    # arbitrary roots without revision metadata remain fail-closed.
+    if observed_revision is None and root.name == spec.frozen_revision:
+        observed_revision = spec.frozen_revision
     if observed_revision is None:
         raise ValueError("MODEL_REVISION_NOT_FOUND")
     if observed_revision != spec.frozen_revision:
@@ -205,6 +211,8 @@ def _validate_compat_identity(
     # Keep the exact processor error for this public compatibility seam.
     observed_processor = digest_processor_assets(root)
     observed_revision = _revision_on_disk(root)
+    if observed_revision is None and root.name == expected_revision:
+        observed_revision = expected_revision
     if observed_revision is None:
         raise ValueError("MODEL_REVISION_NOT_FOUND")
     if observed_revision != expected_revision:
