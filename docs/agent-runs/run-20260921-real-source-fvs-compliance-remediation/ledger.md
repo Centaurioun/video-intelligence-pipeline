@@ -64,4 +64,7 @@ than hidden.
 - Subsequent verification found the existing `.venv-gate0`: `tests/gate0` passed
   (179 passed) and `tests/gate3` passed (1 passed). VIP FVS and persistent-index
   suites remain NOT_OBSERVED because numpy/Pillow are absent from that runtime.
-- Latest candidate after authorization/stream fixes: `c0d14fbaf178d5488d32452a5777bef76190ee01`.
+- Latest candidate after authorization/stream fixes and the full-chain test: `8817596cdd22994eac28e1c080130dd74a42c115`.
+- Workspace verifier: four pre-existing failures (non-main branch, reference-pack
+  source/map integrity, prototype `.env.local`, historical `real_receipt.py`
+  allowlist); tracked-secret scan passed.
