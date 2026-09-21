@@ -47,3 +47,13 @@ runtime_state=READY
 | R-offline-analysis | COMPLETE | INTEGRATED | 76100c9 | lanes/R-offline-analysis.md |
 | S-fvs-integration | COMPLETE | INTEGRATED | 55415de | lanes/S-fvs-integration.md |
 | T-compliance-watch | COMPLETE | INTEGRATED | fa4d1c8 | lanes/T-compliance-watch.md |
+| final-fix | COMPLETE | INTEGRATED | ce5fb26 | lanes/final-fix.md |
+| recert-a | COMPLETE | INTEGRATED | e0fd2bb | lanes/recert-a.md |
+| recert-b | COMPLETE | INTEGRATED | ebf6622 | lanes/recert-b.md |
+| recert-c | COMPLETE | INTEGRATED | 072d366 | lanes/recert-c.md |
+
+## Final verification
+
+- Aggregate authorized local/synthetic suites: 442 passed, 10 skipped.
+- FVS suite: 83 passed; persistent-index suite: 179 passed, 10 skipped; Gate-0: 179 passed; Gate-3 synthetic: 1 passed.
+- No model/media/provider/network execution or dependency installation performed.
