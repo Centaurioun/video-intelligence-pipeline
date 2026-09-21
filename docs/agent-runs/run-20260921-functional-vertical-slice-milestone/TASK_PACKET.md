@@ -1,11 +1,11 @@
 # TASK PACKET — Functional Vertical Slice Milestone Implementation
 
-**Packet ID:** `VIP-FVS-MILESTONE-IMPLEMENTATION-20260921`  
-**Executor:** fresh Codex main orchestrator  
-**Execution branch:** `integration/functional-vertical-slice-v1`  
-**Base:** `main@e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`  
-**Owner-approved design:** `fa4faddbbc1e579fba516259ac5c61709046b331`  
-**Implementation plan:** `58e7ff113676f3b7852d2c0037d5c76bf75cb2e5`  
+**Packet ID:** `VIP-FVS-MILESTONE-IMPLEMENTATION-20260921`
+**Executor:** fresh Codex main orchestrator
+**Execution branch:** `integration/functional-vertical-slice-v1`
+**Base:** `main@e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b`
+**Owner-approved design:** `fa4faddbbc1e579fba516259ac5c61709046b331`
+**Implementation plan:** `58e7ff113676f3b7852d2c0037d5c76bf75cb2e5`
 **Throughput protocol:** `controller/gate0/portfolio-v1@246bc4abadbc74a7ff0690cd45b7b606c5354bbc`
 
 ---

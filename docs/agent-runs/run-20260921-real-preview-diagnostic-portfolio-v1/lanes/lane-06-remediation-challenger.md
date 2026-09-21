@@ -1,9 +1,9 @@
 # Lane 06 — remediation challenger: real-preview render failure
 
-Run: `run-20260921-real-preview-diagnostic-portfolio-v1`  
-Lane: `lane-06-remediation-challenger`  
-Base SHA: `a4ca08817dc8c5df07d43166cf6248f746abd681`  
-Working branch: `diagnostic/real-preview/lane-06`  
+Run: `run-20260921-real-preview-diagnostic-portfolio-v1`
+Lane: `lane-06-remediation-challenger`
+Base SHA: `a4ca08817dc8c5df07d43166cf6248f746abd681`
+Working branch: `diagnostic/real-preview/lane-06`
 Status: `DIAGNOSTIC_COMPLETE; CANDIDATES_PROPOSED; NO_PRODUCT_FIX`
 
 ## Scope and safety boundary
@@ -187,7 +187,7 @@ verifier result was created. No approach is a production/export recommendation.
 
 ## Lane state
 
-Changed paths: this memo only. Experimental code: none.  
-Head SHA before report commit: `a4ca08817dc8c5df07d43166cf6248f746abd681`.  
-Report content commit SHA: `9cf3cdee7880104922fa4408c1ba8b07cdad20cd` (metadata follow-up commit is the final lane head and is reported in the handoff).  
+Changed paths: this memo only. Experimental code: none.
+Head SHA before report commit: `a4ca08817dc8c5df07d43166cf6248f746abd681`.
+Report content commit SHA: `9cf3cdee7880104922fa4408c1ba8b07cdad20cd` (metadata follow-up commit is the final lane head and is reported in the handoff).
 Verdict: `CHALLENGE_COMPLETE; PREFERRED_APPROACH_IS_MEASURED_PTS_DECODE_FILTER; OWNER_DECISION_REQUIRED_FOR_NON_FRAME_ALIGNED_POLICY`.

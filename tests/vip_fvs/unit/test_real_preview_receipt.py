@@ -84,10 +84,14 @@ def test_builder_rejects_unresolved_upstream_lifecycle(tmp_path: Path):
 def test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests(tmp_path: Path):
     verifier = tmp_path / "verifier.json"
     qc = tmp_path / "technical-qc.json"
+    output = tmp_path / "preview.mp4"
     verifier.write_bytes(b'{"status":"PASS"}\n')
     qc.write_bytes(b'{"status":"PASS"}\n')
+    output.write_bytes(b"preview")
     record = valid_record()
     record["status"] = "SUCCEEDED"
+    import hashlib
+    record["preview"].update({"output_ref": str(output), "output_sha256": hashlib.sha256(output.read_bytes()).hexdigest(), "output_byte_count": output.stat().st_size})
     record["verifier"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(verifier),
                                 "digest": __import__("hashlib").sha256(verifier.read_bytes()).hexdigest()})
     record["technical_qc"].update({"attempt_id": record["attempt_id"], "artifact_ref": str(qc),

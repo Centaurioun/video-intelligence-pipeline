@@ -1,7 +1,7 @@
 # V3 certification lane C — temporal/vertical-chain audit
 
-**Base SHA:** `49b7617de731edc7071e9169ee440c27fb5625b0`  
-**Scope:** Gate-3 refinement shape, stream-tail refusal, producer/authority stream cross-check, generated fixture vertical chain.  
+**Base SHA:** `49b7617de731edc7071e9169ee440c27fb5625b0`
+**Scope:** Gate-3 refinement shape, stream-tail refusal, producer/authority stream cross-check, generated fixture vertical chain.
 **Mode:** read-only certification; no real/archive/protected media accessed.
 
 ## Evidence reviewed
