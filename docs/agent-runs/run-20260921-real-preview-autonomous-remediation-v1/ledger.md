@@ -97,6 +97,16 @@ model_download=NO
 
 ## Certification and repository verifier notes
 
+- Certification B initially returned `NEEDS_WORK` for malformed authority
+  digest bypass and success-receipt output/root revalidation. Remediation
+  generation 2 closed both: authoritative CLI verification now fails closed on
+  malformed digests, and SUCCEEDED receipt loading rechecks output bytes,
+  digest, artifact existence, and common authorized artifact-root containment.
+  Schema-incompatible `BLOCKED` attestation statuses are projected to `FAIL`.
+- Post-fix focused adversarial/unit suite: 30 passed. Repository suite rerun:
+  607 passed, 10 skipped, with 5 unrelated environment failures requiring
+  unavailable `torch` in the embedding tests; no Gate-0 files are affected.
+
 - `bash scripts/verify-workspace.sh` ran after integration. It reported four
   repository-baseline failures unrelated to this lane: non-main branch,
   reference-pack integrity, prototype `.env.local` policy, and the pre-existing
