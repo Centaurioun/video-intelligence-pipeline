@@ -29,16 +29,21 @@ Current synthetic code has a digest-sealed `ProtocolInputs` carrier and rejects 
 mechanism preselection. This transfers well as a carrier concept.
 
 **Real-workload limitation:** `check_preconditions()` currently treats several preconditions as simple
-presence/boolean checks:
+presence/default/boolean checks, and two labels are reversed relative to the approved design:
 
-- its P1 check is non-empty `workload_identity`;
-- its P2 check is non-empty `configuration_identity`;
-- its P4 check is presence of `policy_decision_id`;
-- its P6 check is the boolean `upstream_bindings_frozen`.
+- approved P1 is the simplest admissible configuration, but code records P1 from non-empty `workload_identity`;
+- approved P2 is the exact bounded authorized workload, but code records P2 from non-empty `configuration_identity`;
+- P4 checks only presence of `policy_decision_id`, not a currently effective dispatch-time `ALLOW`;
+- P6 checks only the boolean `upstream_bindings_frozen`; that boolean is **not included** in
+  `ProtocolInputs.canonical_payload()` and therefore is not itself bound by the freeze digest;
+- P7 defaults a missing `producer` to `deterministic_tool`, so omission can satisfy the synthetic check;
+- P8 defaults missing `concurrency` to 1, so omission can satisfy the synthetic check.
 
-The approved real protocol requires stronger semantics: simplest admissible baseline, exact bounded
-authorized workload, an effective dispatch-time `ALLOW`, and exact frozen upstream identities.
-Therefore the synthetic checker must not be treated as sufficient proof of real P1/P2/P4/P6.
+The exact `bindings` mapping is included in the freeze payload, which is useful, but the current P6 check
+does not verify that it contains the required real upstream identities or that they have been accepted.
+The approved real protocol requires semantic proof of simplest baseline, exact authorized workload,
+effective authority, exact upstream SHAs, deterministic producer and explicit resource settings. Therefore
+the synthetic checker must not be treated as sufficient proof of real P1/P2/P4/P6/P7/P8.
 
 ## 2. Failure classes and fault injection
 
@@ -148,8 +153,11 @@ must not be misreported as evidence that the simple baseline passed.
 
 ### G2-R1 — Real precondition semantics
 
-Before a scored real run, P1/P2/P4/P6 require semantic verification, not merely non-empty fields/booleans.
-Current synthetic `check_preconditions()` is not sufficient as the sole real admission gate.
+Before a scored real run, P1/P2/P4/P6/P7/P8 require semantic verification, not merely non-empty fields,
+defaults or booleans. Current synthetic `check_preconditions()` is not sufficient as the sole real
+admission gate. In addition, P1/P2 are reversed relative to the approved design and the P6 boolean is not
+itself freeze-digest-bound. These are static contract-integrity findings to carry into cold review; they are
+not repaired under exhausted Gate-2 implementation authority.
 
 ### G2-R2 — Schema carrier versus semantic validation
 
