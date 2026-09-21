@@ -17,6 +17,7 @@ from gate0.identity import digest_bytes, opaque_id
 from gate0.inventory import InventoryPayload, ProbeEvidence, RevisionRef, SourceOccurrence
 from gate0.policy import PolicyDecision
 from gate0.stages.inventory import inventory
+from .real_source_probe import ProbeFailure, probe_real_source
 
 
 @dataclass(frozen=True)
