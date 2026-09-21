@@ -85,8 +85,11 @@ def tool_configuration_digest(probe_id: Mapping[str, Any], ffmpeg_id: Mapping[st
         "ffmpeg": {
             "identity_sha256": ffmpeg_id["sha256"],
             "argv_options": ["-v", "error", "-nostdin", "-i", "<source>", "-map", "0:<stream>",
-                             "-ss", "<start_pts/timebase>", "-to", "<end_pts/timebase>",
-                             "-c", "copy", "-f", "mp4", "<temporary_output>"],
+                             "-copyts", "-vf", "trim=start_pts=<start_pts>:end_pts=<end_pts>,setpts=PTS-STARTPTS",
+                             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+                             "-pix_fmt", "yuv420p", "-fps_mode", "passthrough",
+                             "-video_track_timescale", "<source_timebase_den>", "-an", "-f", "mp4",
+                             "<temporary_output>"],
         },
     })
 
@@ -201,12 +204,23 @@ class PreviewArtifact:
     measured_source_pts: tuple[int, ...] = ()
 
 
-def _completed(result: Any) -> tuple[int, bytes]:
+def _completed(result: Any) -> tuple[int, bytes, bytes]:
     code = getattr(result, "returncode", 1)
     stdout = getattr(result, "stdout", b"")
+    stderr = getattr(result, "stderr", b"")
     if isinstance(stdout, str):
         stdout = stdout.encode()
-    return int(code), stdout if isinstance(stdout, bytes) else b""
+    if isinstance(stderr, str):
+        stderr = stderr.encode()
+    return (int(code), stdout if isinstance(stdout, bytes) else b"",
+            stderr if isinstance(stderr, bytes) else b"")
+
+
+def _failure_detail(code: int, stderr: bytes, *, limit: int = 512) -> str:
+    """Return bounded, stable subprocess detail without publishing raw output."""
+    excerpt = stderr.decode("utf-8", errors="replace")[:limit].replace("\n", "\\n")
+    digest = _sha(stderr)
+    return f"returncode={code}; stderr_sha256={digest}; stderr_excerpt={excerpt}"
 
 
 class LocalPreviewAdapter:
@@ -319,9 +333,9 @@ class LocalPreviewAdapter:
             result = self.runner(list(ffprobe_argv), shell=False, capture_output=True, check=False, timeout=timeout)
         except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
             raise _refuse("PROBE_FAILED", str(exc)) from exc
-        code, stdout = _completed(result)
+        code, stdout, stderr = _completed(result)
         if code != 0:
-            raise _refuse("PROBE_FAILED")
+            raise _refuse("PROBE_FAILED", _failure_detail(code, stderr))
         try:
             payload = json.loads(stdout.decode("utf-8"))
             streams = [s for s in payload["streams"] if s.get("codec_type") == "video"]
@@ -333,32 +347,44 @@ class LocalPreviewAdapter:
                 raise ValueError("timebase mismatch")
         except (KeyError, StopIteration, TypeError, ValueError, json.JSONDecodeError) as exc:
             raise _refuse("PROBE_MISMATCH", str(exc)) from exc
-        start_s, end_s = f"{start * tb['num']}/{tb['den']}", f"{end * tb['num']}/{tb['den']}"
         final = root / f"{artifacts.plan.plan_id}.preview.mp4"
         fd, temp_name = tempfile.mkstemp(prefix=f".{final.name}.", suffix=".tmp", dir=str(root))
         os.close(fd); temp = Path(temp_name)
-        ffmpeg_argv = (str(ffmpeg), "-v", "error", "-nostdin", "-i", str(source), "-map", f"0:{stream_index}",
-                       "-ss", start_s, "-to", end_s, "-c", "copy", "-f", "mp4", str(temp))
+        filter_expr = f"trim=start_pts={start}:end_pts={end},setpts=PTS-STARTPTS"
+        ffmpeg_argv = (str(ffmpeg), "-v", "error", "-nostdin", "-copyts", "-i", str(source),
+                       "-map", f"0:{stream_index}", "-vf", filter_expr, "-c:v", "libx264",
+                       "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p",
+                       "-fps_mode", "passthrough", "-video_track_timescale", str(tb["den"]),
+                       "-an", "-f", "mp4", str(temp))
         try:
             try:
                 result = self.runner(list(ffmpeg_argv), shell=False, capture_output=True, check=False, timeout=timeout)
             except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
                 raise _refuse("RENDER_FAILED", str(exc)) from exc
-            code, _ = _completed(result)
+            code, _, stderr = _completed(result)
             if code != 0 or not temp.is_file() or temp.stat().st_size <= 0 or temp.stat().st_size > authorization.max_output_bytes:
-                raise _refuse("RENDER_FAILED")
+                detail = _failure_detail(code, stderr) if code != 0 else "output_state=missing_or_invalid"
+                raise _refuse("RENDER_FAILED", detail)
             output_probe_argv = (str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(temp))
             try:
                 output_probe = self.runner(list(output_probe_argv), shell=False, capture_output=True, check=False, timeout=timeout)
             except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
                 raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
-            output_code, output_stdout = _completed(output_probe)
+            output_code, output_stdout, output_stderr = _completed(output_probe)
             if output_code != 0:
-                raise _refuse("OUTPUT_PROBE_FAILED")
+                raise _refuse("OUTPUT_PROBE_FAILED", _failure_detail(output_code, output_stderr))
             try:
                 output_payload = json.loads(output_stdout.decode("utf-8"))
-                if not any(s.get("codec_type") == "video" for s in output_payload["streams"]):
-                    raise ValueError("output has no video stream")
+                videos = [s for s in output_payload["streams"] if s.get("codec_type") == "video"]
+                if len(videos) != 1:
+                    raise ValueError("output must contain exactly one video stream")
+                if str(videos[0].get("time_base")) != f"{tb['num']}/{tb['den']}":
+                    raise ValueError("output timebase mismatch")
+                duration_ts = videos[0].get("duration_ts")
+                if isinstance(duration_ts, bool) or not isinstance(duration_ts, (int, str)):
+                    raise ValueError("output duration is missing")
+                if int(duration_ts) != end - start:
+                    raise ValueError("output duration mismatch")
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
                 raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
             after_bytes = source.read_bytes(); after = _sha(after_bytes)

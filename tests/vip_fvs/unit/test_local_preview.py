@@ -53,7 +53,7 @@ class Runner:
         self.calls.append(list(argv))
         from subprocess import CompletedProcess
         if argv[0].endswith("ffprobe"):
-            return CompletedProcess(argv, 0, stdout=json.dumps({"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}]}).encode(), stderr=b"")
+            return CompletedProcess(argv, 0, stdout=json.dumps({"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000", "duration_ts": 40}]}).encode(), stderr=b"")
         Path(argv[-1]).write_bytes(b"preview-bytes")
         return CompletedProcess(argv, 0, stdout=b"", stderr=b"")
 
@@ -77,9 +77,37 @@ def test_preview_uses_source_pts_and_publishes_hash_bound_nonproduction_artifact
     assert artifact.mapping_state == "NOT_OBSERVED"
     assert len(runner.calls) == 3
     ffmpeg_call = runner.calls[1]
-    assert "-ss" in ffmpeg_call and "40/1000" in ffmpeg_call
-    assert "-to" in ffmpeg_call and "80/1000" in ffmpeg_call
-    assert "-filter_complex" not in ffmpeg_call
+    assert "-copyts" in ffmpeg_call
+    assert "-vf" in ffmpeg_call
+    assert "trim=start_pts=40:end_pts=80,setpts=PTS-STARTPTS" in ffmpeg_call
+    assert "-c:v" in ffmpeg_call and "libx264" in ffmpeg_call
+    assert "-video_track_timescale" in ffmpeg_call and "1000" in ffmpeg_call
+    assert "-c" not in ffmpeg_call
+
+
+def test_ffmpeg_failure_preserves_bounded_diagnostic(monkeypatch, tmp_path: Path):
+    artifacts = _plan(monkeypatch)
+    source, output = tmp_path / "source.mp4", tmp_path / "previews"
+    source.write_bytes((Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4").read_bytes())
+    ffprobe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
+    ffprobe.write_bytes(b"probe-tool"); ffmpeg.write_bytes(b"ffmpeg-tool")
+
+    class FailingRunner(Runner):
+        def __call__(self, argv, **kwargs):
+            self.calls.append(list(argv))
+            from subprocess import CompletedProcess
+            if argv[0].endswith("ffprobe"):
+                return CompletedProcess(argv, 0, stdout=json.dumps({"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}]}).encode(), stderr=b"")
+            return CompletedProcess(argv, 234, stdout=b"", stderr=b"Invalid duration for option ss: 40/1000\n" * 100)
+
+    with pytest.raises(PreviewRefusal, match=r"^RENDER_FAILED") as excinfo:
+        LocalPreviewAdapter(runner=FailingRunner()).render_preview(
+            artifacts, authorization=_auth(artifacts, source, output), source_path=source,
+            output_root=output, ffprobe_executable=ffprobe, ffmpeg_executable=ffmpeg,
+        )
+    message = str(excinfo.value)
+    assert "returncode=234" in message
+    assert len(message) < 1400
 
 
 def test_missing_or_stale_authorization_refuses_before_subprocess(monkeypatch, tmp_path: Path):
