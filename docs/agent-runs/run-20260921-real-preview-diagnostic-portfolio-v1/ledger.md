@@ -20,12 +20,12 @@
 
 | lane | role | branch | worktree | write mode | status |
 |---|---|---|---|---|---|
-| lane-01-cold-systematic-debugger | independent root-cause investigation | `diagnostic/real-preview/lane-01` | `/Users/yusuf/.codex/worktrees/real-preview-lane-01/video-intelligence-pipeline` | review + lane memo / marked experiments | ACTIVE |
-| lane-02-filesystem-lifecycle | temp/output publication lifecycle | `diagnostic/real-preview/lane-02` | `/Users/yusuf/.codex/worktrees/real-preview-lane-02/video-intelligence-pipeline` | review + lane memo / marked experiments | ACTIVE |
-| lane-03-ffmpeg-pts | ffmpeg/PTS/muxer semantics | `diagnostic/real-preview/lane-03` | `/Users/yusuf/.codex/worktrees/real-preview-lane-03/video-intelligence-pipeline` | review + lane memo / marked experiments | ACTIVE |
-| lane-04-test-gap-audit | production/test false-GREEN audit | `diagnostic/real-preview/lane-04` | `/Users/yusuf/.codex/worktrees/real-preview-lane-04/video-intelligence-pipeline` | review + lane memo / marked tests | ACTIVE |
-| lane-05-verifier-contract | verifier/QC/authorization contract | `diagnostic/real-preview/lane-05` | `/Users/yusuf/.codex/worktrees/real-preview-lane-05/video-intelligence-pipeline` | review + lane memo / marked experiments | ACTIVE |
-| lane-06-remediation-challenger | independent candidate design challenge | `diagnostic/real-preview/lane-06` | `/Users/yusuf/.codex/worktrees/real-preview-lane-06/video-intelligence-pipeline` | review + lane memo / marked experiments | ACTIVE |
+| lane-01-cold-systematic-debugger | independent root-cause investigation | `diagnostic/real-preview/lane-01` | `/Users/yusuf/.codex/worktrees/real-preview-lane-01/video-intelligence-pipeline` | review + lane memo / marked experiments | HANDOFF_READY; head `9c350b282cb68bb44164f6c780e7241f1ecaa411` |
+| lane-02-filesystem-lifecycle | temp/output publication lifecycle | `diagnostic/real-preview/lane-02` | `/Users/yusuf/.codex/worktrees/real-preview-lane-02/video-intelligence-pipeline` | review + lane memo / marked experiments | HANDOFF_READY; head `7898ed91d581642fa7aeb7324f72c4cb3efe63d1` |
+| lane-03-ffmpeg-pts | ffmpeg/PTS/muxer semantics | `diagnostic/real-preview/lane-03` | `/Users/yusuf/.codex/worktrees/real-preview-lane-03/video-intelligence-pipeline` | review + lane memo / marked experiments | HANDOFF_READY; head `bc9401adcce0eeea1e5df733e580f37e40204f13` |
+| lane-04-test-gap-audit | production/test false-GREEN audit | `diagnostic/real-preview/lane-04` | `/Users/yusuf/.codex/worktrees/real-preview-lane-04/video-intelligence-pipeline` | review + lane memo / marked tests | HANDOFF_READY; head `1b0afc2d55b290cfa0ebeac21c798867fc7f8d61` |
+| lane-05-verifier-contract | verifier/QC/authorization contract | `diagnostic/real-preview/lane-05` | `/Users/yusuf/.codex/worktrees/real-preview-lane-05/video-intelligence-pipeline` | review + lane memo / marked experiments | HANDOFF_READY; head `067ace8f665c3f9620c4cdfd2c24cc0691ca1d25` |
+| lane-06-remediation-challenger | independent candidate design challenge | `diagnostic/real-preview/lane-06` | `/Users/yusuf/.codex/worktrees/real-preview-lane-06/video-intelligence-pipeline` | review + lane memo / marked experiments | HANDOFF_READY; head `89cc575a6c43c761b97a4e2dddff9e63d51d2938` |
 
 All lanes were created from the exact common base and assigned `gpt-5.6-luna` with `medium` reasoning. Detailed findings remain file-backed in lane branches; no lane writes the controller branch.
 
