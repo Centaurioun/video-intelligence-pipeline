@@ -4,6 +4,7 @@ from __future__ import annotations
 import pytest
 
 from tests.vip_fvs.unit.test_real_plan import _accept, _binding_fixture, _bundle
+from vip_fvs.review_bundle import ReviewBundle
 
 
 @pytest.mark.parametrize("decision_class, kwargs", [
@@ -25,7 +26,14 @@ def test_mismatched_bundle_decision_pins_are_not_authority(monkeypatch):
     from vip_fvs.real_plan import build_real_edit_plan
 
     first = _bundle()
-    second = _bundle()
+    # A distinct bundle identity is required for this boundary test.  The
+    # fixture payload is otherwise intentionally identical, so using the
+    # helper defaults would create the same sealed record and cannot represent
+    # a mismatch.
+    second = ReviewBundle.create(
+        _bundle().payload, run_id="run-1", bundle_id="bundle-2",
+        created_at="2026-09-21T12:00:00Z",
+    )
     decision = _accept(first)
     with pytest.raises((ValueError, TypeError)):
         build_real_edit_plan(second, decision, plan_id="plan-1", plan_revision=1)
@@ -52,6 +60,8 @@ def test_exact_decision_pins_cannot_be_substituted(monkeypatch, field):
     record = decision.to_record()
     record["payload"][field] = "1" * 64 if field.endswith(("digest", "sha256")) else "substituted"
     from vip_fvs.human_decision import HumanDecisionArtifact
-    tampered = HumanDecisionArtifact.from_record(record)
-    with pytest.raises((ValueError, TypeError)):
-        build_real_edit_plan(bundle, tampered, plan_id="plan-1", plan_revision=1)
+    # The tamper is rejected at the sealed decision envelope boundary before a
+    # plan can be built.  Do not weaken that digest check merely to exercise a
+    # later plan-level check.
+    with pytest.raises(ValueError, match="record digest mismatch"):
+        HumanDecisionArtifact.from_record(record)

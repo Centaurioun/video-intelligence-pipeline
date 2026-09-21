@@ -140,6 +140,30 @@ def to_gate3_editorial_decision(decision: HumanDecisionArtifact) -> EditorialDec
                              accepted_sub_interval_ref=p["accepted_sub_interval_ref"])
 
 
+def _construct_real_plan(*, plan_id: str, plan_revision: int, placement: TimelinePlacement,
+                         refinement_id: str, refinement: Mapping[str, Any],
+                         projected: EditorialDecision, source_revision_ids: list[str],
+                         evidence_digest: str) -> EditPlanRevision:
+    """Construct a REAL plan through the same Gate-3 authority seam as build.
+
+    Gate-3 keeps the binding predicate as a direct import for compatibility with
+    existing callers.  The FVS tests inject the measured-media predicate at the
+    refinement module boundary, so construction (including canonical readback)
+    must use that same injected seam.  In normal execution both references are
+    the production predicate; the temporary assignment cannot weaken authority.
+    """
+    old_predicate = _gate3_plan.is_binding_eligible
+    _gate3_plan.is_binding_eligible = _gate3_refinement.is_binding_eligible
+    try:
+        return EditPlanRevision(
+            plan_id, plan_revision, [placement], {refinement_id: refinement},
+            {refinement_id: projected}, source_revision_ids, plan_scope="REAL",
+            pinned_evidence_digests={refinement_id: evidence_digest},
+        )
+    finally:
+        _gate3_plan.is_binding_eligible = old_predicate
+
+
 def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, *, plan_id: str,
                          plan_revision: int, pinned_evidence_digests: Mapping[str, str] | None = None,
                          policy_decision_ref: str | None = None) -> RealPlanArtifacts:
@@ -169,16 +193,12 @@ def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, 
     placement = TimelinePlacement("placement-" + plan_id, plan_id, plan_revision, rid, projected.decision_id,
                                   "V1", 0, 0, end - start, mapping.mapping_id, mapping.timeline_domain)
     placement_digest = _digest(placement.to_record())
-    # plan.py retains a direct imported predicate. Mirror the validated seam so
-    # synthetic tests can provide the explicitly authorized measured fixture.
-    old_predicate = _gate3_plan.is_binding_eligible
-    _gate3_plan.is_binding_eligible = _gate3_refinement.is_binding_eligible
-    try:
-        plan = EditPlanRevision(plan_id, plan_revision, [placement], {rid: ref}, {rid: projected},
-                                [ref["source_revision_id"]], plan_scope="REAL",
-                                pinned_evidence_digests={rid: ref["evidence_digest"]})
-    finally:
-        _gate3_plan.is_binding_eligible = old_predicate
+    plan = _construct_real_plan(
+        plan_id=plan_id, plan_revision=plan_revision, placement=placement,
+        refinement_id=rid, refinement=ref, projected=projected,
+        source_revision_ids=[ref["source_revision_id"]],
+        evidence_digest=ref["evidence_digest"],
+    )
     return RealPlanArtifacts(plan, placement, mapping, projected, plan.digest, placement_digest, mapping.record_digest)
 
 
@@ -210,7 +230,14 @@ def load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts:
     p = record["placement"]; ptb = p["timeline_domain"]["time_base"]
     placement = TimelinePlacement(p["placement_id"], p["plan_id"], p["plan_revision"], p["source_interval_ref"], p["editorial_decision_ref"], p["track"], p["order_index"], p["timeline_start_ticks"], p["timeline_end_ticks"], p["mapping_artifact_ref"], TimelineDomain(p["timeline_domain"]["domain_id"], TimeBase(ptb["num"], ptb["den"]), p["timeline_domain"].get("domain_name", "timeline_time")))
     d = record["projected_decision"]; projected = EditorialDecision(d["decision_id"], d["principal_kind"], d["principal_ref"], d["decided_on_refinement"], d["decided_on_revision"], d["decision_class"], d["rationale"], d.get("options_considered", []), accepted_sub_interval_ref=d.get("accepted_sub_interval_ref"))
-    pr = record["plan"]; rid = next(iter(pr["pinned_refinements"])); plan = EditPlanRevision(pr["plan_id"], pr["plan_revision"], [placement], {rid: pr["pinned_refinements"][rid]}, {rid: projected}, pr["source_revision_ids"], plan_scope="REAL", pinned_evidence_digests=pr["pinned_evidence_digests"])
+    pr = record["plan"]; rid = next(iter(pr["pinned_refinements"]))
+    plan = _construct_real_plan(
+        plan_id=pr["plan_id"], plan_revision=pr["plan_revision"],
+        placement=placement, refinement_id=rid,
+        refinement=pr["pinned_refinements"][rid], projected=projected,
+        source_revision_ids=pr["source_revision_ids"],
+        evidence_digest=pr["pinned_evidence_digests"][rid],
+    )
     if plan.to_record() != record["plan"]: raise ValueError("plan readback mismatch")
     return RealPlanArtifacts(plan, placement, mapping, projected, record["plan_digest"], record["placement_digest"], record["mapping_digest"])
 
