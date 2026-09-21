@@ -34,7 +34,7 @@ def _owner(tmp_path: Path, source: Path, **overrides: object) -> SimpleNamespace
         "model_root": model.resolve(), "model_identity": "model-v4", "model_revision": "weights-v4",
         "weights_sha256": "a" * 64, "runtime_root": runtime_root.resolve(), "index_root": index.resolve(),
         "index_digest": hashlib.sha256(json.dumps(str(index.resolve()), separators=(",", ":")).encode()).hexdigest(),
-        "output_root": output.resolve(), "allowed_stages": ("probe", "retrieve", "refine"),
+        "output_root": output.resolve(), "allowed_stages": ("decode", "embed", "index", "probe", "retrieve", "refine"),
         "query_digest": hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
         "semantic_space_id": "space-v4", "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00",
         "revoked": False, "selected_stream_index": 0, "policy_digest": "b" * 64,
@@ -50,7 +50,7 @@ def _args(tmp_path: Path, source: Path) -> SimpleNamespace:
         output_root=str(tmp_path / "out"), run_dir=str(tmp_path / "run"), source_revision_id="revision-v4",
         attempt_id="attempt-v4", pilot_authorization=str(tmp_path / "owner.json"),
         model_root=str(tmp_path / "model"), model_identity="model-v4", model_revision="weights-v4",
-        weights_sha256="a" * 64, probe_executable="/usr/bin/ffprobe", device="cpu",
+        weights_sha256="a" * 64, selected_stream_index=0, probe_executable="/usr/bin/ffprobe", device="cpu",
     )
 
 
@@ -67,11 +67,11 @@ def auth_boundary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 @pytest.mark.parametrize(
     ("field", "value", "reason"),
     [
-        ("source_path", Path("/other/source.mp4"), "SOURCE_SCOPE"),
-        ("source_revision_id", "revision-other", "REVISION_SCOPE"),
-        ("query_digest", "0" * 64, "QUERY_SCOPE"),
-        ("model_identity", "other-model", "MODEL_SCOPE"),
-        ("index_root", Path("/other/index"), "INDEX_SCOPE"),
+        ("source_path", Path("/other/source.mp4"), "SOURCE_PATH_MISMATCH"),
+        ("source_revision_id", "revision-other", "SOURCE_REVISION_ID_MISMATCH"),
+        ("query_digest", "0" * 64, "QUERY_DIGEST_MISMATCH"),
+        ("model_identity", "other-model", "MODEL_IDENTITY_MISMATCH"),
+        ("index_root", Path("/other/index"), "INDEX_ROOT_MISMATCH"),
     ],
 )
 def test_scope_mismatch_is_rejected_before_real_runtime(

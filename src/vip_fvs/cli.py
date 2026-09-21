@@ -111,6 +111,7 @@ def _parser() -> argparse.ArgumentParser:
     prepare.add_argument("--model-identity", required=True)
     prepare.add_argument("--model-revision", required=True)
     prepare.add_argument("--weights-sha256", required=True)
+    prepare.add_argument("--selected-stream-index", type=int, default=None)
     prepare.add_argument("--probe-executable", required=True)
     prepare.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     resume = subparsers.add_parser("resume-real", help="resume a sealed REAL editorial decision")
@@ -155,21 +156,33 @@ def _real_runtime(args: Any) -> Any:
 
 
 def _prepare_real(args: Any) -> dict[str, Any]:
-    from .pilot_authorization import PilotAuthorizationError, load_pilot_authorization
+    from .pilot_authorization import (PilotAuthorizationError, load_pilot_authorization,
+                                      require_prepare_authorization)
     authorization_path = Path(args.pilot_authorization)
     try:
         owner_authorization = load_pilot_authorization(authorization_path)
     except (OSError, ValueError, PilotAuthorizationError) as exc:
         raise SystemExit(f"PREPARE_AUTHORIZATION_INVALID:{exc}") from exc
-    if any(getattr(owner_authorization, field, None) is None for field in
-           ("authorization_id", "source_revision_id", "query_digest", "semantic_space_id", "model_identity", "index_digest", "local_only", "policy_digest", "scope_digest", "record_digest")):
-        raise SystemExit("PREPARE_AUTHORIZATION_EXACT_SCOPE_REQUIRED")
+    try:
+        require_prepare_authorization(owner_authorization, source_path=Path(args.source),
+            source_revision_id=args.source_revision_id, query=args.query,
+            model_root=Path(args.model_root), model_identity=args.model_identity,
+            model_revision=args.model_revision, weights_sha256=args.weights_sha256,
+            index_root=Path(args.index_root), output_root=Path(args.output_root),
+            selected_stream_index=getattr(args, "selected_stream_index", None))
+    except PilotAuthorizationError as exc:
+        raise SystemExit(str(exc)) from exc
     runtime = _real_runtime(args)
-    import hashlib, json
-    source_path = Path(args.source)
-    query_digest = hashlib.sha256(json.dumps(args.query, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    source_digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
     semantic_space = runtime.semantic_space
+    try:
+        require_prepare_authorization(owner_authorization, source_path=Path(args.source),
+            source_revision_id=args.source_revision_id, query=args.query,
+            model_root=Path(args.model_root), model_identity=str(semantic_space.model_identity),
+            model_revision=str(semantic_space.frozen_revision),
+            weights_sha256=str(semantic_space.weights_sha256), index_root=Path(args.index_root),
+            output_root=Path(args.output_root), selected_stream_index=getattr(args, "selected_stream_index", None))
+    except PilotAuthorizationError as exc:
+        raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
     authorization = {
         "authorization_id": owner_authorization.authorization_id,
         "source_path": str(owner_authorization.source_path.resolve()),
@@ -187,7 +200,7 @@ def _prepare_real(args: Any) -> dict[str, Any]:
         "index_root": str(owner_authorization.index_root.resolve()),
         "output_root": str(owner_authorization.output_root.resolve()),
         "index_digest": owner_authorization.index_digest,
-        "allowed_stages": ["probe", "retrieve", "refine"],
+        "allowed_stages": list(owner_authorization.allowed_stages),
         "local_only": owner_authorization.local_only,
         "expires_at": owner_authorization.expires_at,
         "revoked": owner_authorization.revoked,
@@ -197,7 +210,7 @@ def _prepare_real(args: Any) -> dict[str, Any]:
         authorization=authorization,
         runtime=runtime, index_root=Path(args.index_root), output_root=Path(args.output_root),
         run_dir=Path(args.run_dir), source_revision_id=owner_authorization.source_revision_id,
-        selected_stream_index=owner_authorization.selected_stream_index,
+        selected_stream_index=getattr(args, "selected_stream_index", None) if getattr(args, "selected_stream_index", None) is not None else owner_authorization.selected_stream_index,
         attempt_id=args.attempt_id, probe_executable=Path(args.probe_executable))
     result = prepare_real_source(request)
     receipt = build_preparation_receipt(result, run_id=args.attempt_id, attempt_id=args.attempt_id)

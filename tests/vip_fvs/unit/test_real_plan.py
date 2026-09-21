@@ -48,6 +48,8 @@ def _bundle() -> ReviewBundle:
     raw["source"]["source_sha256"] = source_sha
     raw["source"]["source_byte_count"] = source.stat().st_size
     raw["source"]["timebase"] = {"num": 1, "den": 1000}
+    raw["source"]["probe_artifact_ref"] = str(probe)
+    raw["source"]["probe_digest"] = measured["source_probe_digest"]
     raw["refinement"].update({"evidence_artifact_ref": str(artifact), "evidence_digest": measured["evidence_digest"], "timebase": {"num": 1, "den": 1000}})
     return ReviewBundle.create(raw, run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
 

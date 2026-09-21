@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -217,4 +218,68 @@ def require_pilot_authorization(
         raise _fail("PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
 
 
-__all__ = ["PilotAuthorization", "PilotAuthorizationError", "load_pilot_authorization", "require_pilot_authorization"]
+def require_prepare_authorization(
+    authorization: PilotAuthorization | None,
+    *,
+    source_path: Path,
+    source_revision_id: str,
+    query: str,
+    model_root: Path,
+    model_identity: str,
+    model_revision: str,
+    weights_sha256: str,
+    index_root: Path,
+    output_root: Path,
+    selected_stream_index: int | None = None,
+    now: datetime | None = None,
+) -> None:
+    """Validate the extended REAL prepare envelope before model construction."""
+    if authorization is None or authorization.record_digest is None:
+        raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_REQUIRED")
+    required = ("authorization_id", "source_revision_id", "query_digest", "semantic_space_id",
+                "model_identity", "index_digest", "local_only", "expires_at", "policy_digest", "scope_digest")
+    if any(getattr(authorization, field, None) is None for field in required):
+        raise _fail("PREPARE_AUTHORIZATION_EXACT_SCOPE_REQUIRED")
+    if not authorization.local_only or authorization.revoked:
+        raise _fail("PREPARE_AUTHORIZATION_REVOKED" if authorization.revoked else "PREPARE_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+    source = Path(source_path)
+    if not _same_path(authorization.source_path, source):
+        raise _fail("PREPARE_AUTHORIZATION_SOURCE_PATH_MISMATCH")
+    if _sha256(source) != authorization.source_sha256:
+        raise _fail("PREPARE_AUTHORIZATION_SOURCE_DIGEST_MISMATCH")
+    if source_revision_id != authorization.source_revision_id:
+        raise _fail("PREPARE_AUTHORIZATION_SOURCE_REVISION_ID_MISMATCH")
+    query_digest = hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    if query_digest != authorization.query_digest:
+        raise _fail("PREPARE_AUTHORIZATION_QUERY_DIGEST_MISMATCH")
+    if not _same_path(authorization.model_root, Path(model_root)):
+        raise _fail("PREPARE_AUTHORIZATION_MODEL_ROOT_MISMATCH")
+    if model_identity != authorization.model_identity:
+        raise _fail("PREPARE_AUTHORIZATION_MODEL_IDENTITY_MISMATCH")
+    if model_revision != authorization.model_revision:
+        raise _fail("PREPARE_AUTHORIZATION_MODEL_REVISION_MISMATCH")
+    if weights_sha256 != authorization.weights_sha256:
+        raise _fail("PREPARE_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
+    if not _same_path(authorization.index_root, Path(index_root)):
+        raise _fail("PREPARE_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+    if authorization.index_digest != hashlib.sha256(json.dumps(str(Path(index_root).resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest():
+        raise _fail("PREPARE_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
+    if not _same_path(authorization.output_root, Path(output_root)):
+        raise _fail("PREPARE_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
+    if selected_stream_index is not None and authorization.selected_stream_index != selected_stream_index:
+        raise _fail("PREPARE_AUTHORIZATION_STREAM_SCOPE_MISMATCH")
+    try:
+        expiry = datetime.fromisoformat(str(authorization.expires_at).replace("Z", "+00:00"))
+    except (TypeError, ValueError) as exc:
+        raise _fail("PREPARE_AUTHORIZATION_EXPIRY_INVALID") from exc
+    if expiry.tzinfo is None:
+        raise _fail("PREPARE_AUTHORIZATION_EXPIRY_INVALID")
+    if expiry <= (now or datetime.now(timezone.utc)):
+        raise _fail("PREPARE_AUTHORIZATION_EXPIRED")
+    stages = set(authorization.allowed_stages)
+    required_stages = {"decode", "embed", "index", "probe", "retrieve", "refine"}
+    if not required_stages.issubset(stages):
+        raise _fail("PREPARE_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
+
+
+__all__ = ["PilotAuthorization", "PilotAuthorizationError", "load_pilot_authorization", "require_pilot_authorization", "require_prepare_authorization"]

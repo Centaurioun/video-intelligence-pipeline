@@ -20,6 +20,7 @@ from gate3.placement import TimelinePlacement
 from gate3.rational import TimeBase
 from gate3.timeline import TimelineDomain
 import gate3.refinement as _gate3_refinement
+import gate3.authority as _gate3_authority
 
 from .human_decision import HumanDecisionArtifact
 from .review_bundle import ReviewBundle
@@ -158,7 +159,7 @@ def _construct_real_plan(*, plan_id: str, plan_revision: int, placement: Timelin
     )
 
 
-def _load_authoritative_refinement(summary: Mapping[str, Any]) -> dict[str, Any]:
+def _load_authoritative_refinement(summary: Mapping[str, Any], source: Mapping[str, Any]) -> dict[str, Any]:
     """Resolve the full byte-bound refinement pinned by a ReviewBundle summary."""
     ref_path = Path(str(summary.get("evidence_artifact_ref", "")))
     try:
@@ -166,8 +167,14 @@ def _load_authoritative_refinement(summary: Mapping[str, Any]) -> dict[str, Any]
         record = json.loads(raw.decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
         raise ValueError("authoritative refinement artifact unavailable") from exc
-    if not isinstance(record, dict) or record.get("evidence_digest") != summary.get("evidence_digest"):
+    if not isinstance(record, dict):
         raise ValueError("authoritative refinement evidence digest mismatch")
+    recomputed = _gate3_authority.assert_evidence_digest(_gate3_authority.RECORD_KIND_REFINEMENT, record)
+    if not isinstance(recomputed, str) or recomputed != record.get("evidence_digest") or recomputed != summary.get("evidence_digest"):
+        raise ValueError("authoritative refinement evidence digest mismatch")
+    if (record.get("source_probe_artifact_ref") != source.get("probe_artifact_ref") or
+            record.get("source_probe_digest") != source.get("probe_digest")):
+        raise ValueError("authoritative refinement source probe authority mismatch")
     if _gate3_refinement.is_binding_eligible(record) is not True:
         raise ValueError("authoritative refinement is not binding eligible")
     interval = summary["source_pts_interval"]
@@ -193,7 +200,7 @@ def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, 
     if policy_decision_ref is not None:
         raise ValueError("Task 5 cannot fabricate policy authority")
     summary = bp["refinement"]
-    full_ref = _load_authoritative_refinement(summary)
+    full_ref = _load_authoritative_refinement(summary, bp["source"])
     if full_ref.get("source_content_digest") != bp["source"]["source_sha256"]:
         raise ValueError("authoritative refinement source digest mismatch")
     rid = summary["refinement_id"]
