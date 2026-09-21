@@ -41,3 +41,10 @@
 - Task 6 analysis memo: persisted at `lanes/task6-analysis.md`, copied from child handoff; no product edits, dependency/media/provider activity absent.
 - Task 7 analysis memo: persisted at `lanes/task7-analysis.md`, copied from child handoff; real CLI/resume and separate receipt boundary remain to implement.
 - Re-review memos persisted at `lanes/rereview-task3.md` and `lanes/rereview-task4.md`; child branches are completed-inactive pending no further reuse.
+
+## Remediation checkpoints
+
+- Task 5 fix integrated as `355a6a8`; focused REAL-plan suite `13 passed`, full `tests/vip_fvs` reported `166 passed` in the fix lane. The lane corrected synthetic seam round-trip and made RED tests assert sealed-digest rejection rather than bypassing integrity.
+- Task 4 hardening integrated as `e12b956`; focused decision/resume/authority suite `42 passed`. Same-lineage supersession resolution and exclusive hard-link publication now prevent arbitrary supersession and concurrent clobber.
+- Task 3 PTS fix integrated as `6b77712`; focused probe/service/prepare suite `24 passed`. Production ffprobe argv now requests frame/packet PTS and filters selected-stream evidence; missing/malformed observations remain fail-closed.
+- Task 5 review lane `review-task5` is active against `355a6a8`; Task 6/7 implementation lanes are active and must adapt to the integrated REAL-plan boundary before acceptance.
