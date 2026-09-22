@@ -122,10 +122,7 @@ exact test.
 1. **A producer path (or TOCTOU swap) selects the measurement subject.** No `O_EXCL` exists anywhere in the
    current tree, `--app` is still a required caller argument
    (`scripts/stage-b-signed-controller.py:544`), and the verifier has no bundle argument at all. Owning
-   task: **Task 8** (seal) + **Task 15** (CLI). Tests:
-   `test_evidence_dag_seal.py::test_seal_destination_is_exclusive_and_refuses_existing_path`,
-   `test_evidence_dag_seal.py::test_measurement_subject_is_the_seal_commit_and_no_path_argument`,
-   `test_stage_b_evidence_dag_cli.py::test_measure_takes_no_bundle_path_argument`.
+   task: **Task 8** (seal). Tests:\n   `test_evidence_dag_seal.py::test_seal_destination_is_exclusive_and_refuses_existing_path`,\n   `test_evidence_dag_seal.py::test_measurement_subject_is_the_seal_commit_and_no_path_argument`,\n   `test_evidence_dag_orchestrator.py::test_measure_has_no_bundle_or_path_parameter`.
 2. **`S9` self-reference / hash fixed point.** The current tree contains no `git cat-file`, no tree/blob
    resolution and no self-identity guard. Owning task: **Task 8**. Test:
    `test_evidence_dag_seal.py::test_seal_tree_carries_no_self_identity_field`.
@@ -188,7 +185,7 @@ handoff (Task 16), which is confined to `N4a` and is included in this plan.
 
 | File | Single responsibility |
 |---|---|
-| `scripts/stage-b-evidence-dag.py` | Thin CLI: `prebuild`, `seal`, `measure`, `results`, `package`, `tier1-gate`. Argument validation only; all logic lives in the modules. |
+| `scripts/stage-b-evidence-dag.py` | Verifier-only CLI: `tier1-gate`, `verify-package`, `inspect-seal`. Each dispatches to a real EvidenceDagRun method; no live/build/sign command and no permanent sentinel. |
 
 **Create — tests (`tests/gate0/unit/`)**
 
@@ -4063,33 +4060,48 @@ Stop/refusal: any missing predicate, any P23 gap, or any attempt to make a missi
 
 ---
 
-## Task 15: Stage machine `N1…N8` and the Evidence-DAG CLI
+## Task 15: N1…N8 orchestration facade and verifier-only CLI
+
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task never builds, signs, launches a signed app, runs Generation B, or performs provider/network activity.
 
 **Files:**
-- Create: `src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py`
-- Create: `scripts/stage-b-evidence-dag.py`
-- Test: `tests/gate0/unit/test_evidence_dag_orchestrator.py`
-- Test: `tests/gate0/unit/test_stage_b_evidence_dag_cli.py`
+- Create: src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py
+- Create: scripts/stage-b-evidence-dag.py
+- Test: tests/gate0/unit/test_evidence_dag_orchestrator.py
+- Test: tests/gate0/unit/test_stage_b_evidence_dag_cli.py
 
-**Interfaces:**
-- Consumes: every module from Tasks 1–14.
-- Produces (orchestrator): `STAGE_ORDER = ("N0","N1","N2","N3","N4","N5","N6","N7","N8")`;
-  `SUBSTAGE_ORDER = {"N4": ("N4a","N4b"), "N6": ("N6a","N6b","N6c")}`; `StageOrderError`;
-  `EvidenceDagRun(store, *, base_commit, s0_commit)` with methods `authority()`, `snapshot(s1, s2,
-  s3, s4)`, `anchor()`, `seal(...)`, `measure(...)`, `results(...)`, `package(...)`,
-  `tier1_state()`; `register_predicates(registry)`.
-- Produces (CLI): `build_parser() -> argparse.ArgumentParser`; `main(argv) -> int`; subcommands
-  `prebuild`, `seal`, `measure`, `results`, `package`, `tier1-gate`.
+**Governing design:** TABLE-STAGES/TABLE-EDGES/TABLE-NONEDGES, N4a≺N4b, N6a≺N6b≺N6c, P6 verifier-derived subject, N8 Tier-1 gate. The CLI is verifier-only. Build/sign remains Task 16 and later owner-gated; live Stage B has no CLI command here.
 
-- [ ] **Step 1: Write the failing tests**
+**Declared and implemented EvidenceDagRun methods — exactly one owner, Task 15:**
+- enter(stage)
+- enter_substage(substage)
+- authority(ancestry_commit)
+- snapshot(...)
+- anchor(snapshot)
+- seal(projection, bundle_identifier)
+- measure(capture, embedded_payload)
+- results(...)
+- package(result_artifacts)
+- verify_package(package_commit, anchor_commit, seal_commit)
+- tier1_state()
+- execute_generation_b() — hard refusal only.
 
-```python
-"""The N1..N8 stage machine: order enforcement, sub-stage order, no Tier-0 escape."""
+No other EvidenceDagRun method is declared. Registry population belongs only to Task 14.
+
+**CLI commands and real method ownership:**
+- tier1-gate → EvidenceDagRun.tier1_state
+- verify-package → EvidenceDagRun.verify_package
+- inspect-seal → EvidenceDagRun.inspect_seal, added below as a read-only method calling seal_member_bytes
+There is no prebuild/seal/measure/results/package CLI command in this revision. Those operations are typed Python orchestration methods, preventing a caller-authored bundle path surface. No command is a permanent sentinel.
+
+- [ ] **Step 1 — RED**
+
+Write tests/gate0/unit/test_evidence_dag_orchestrator.py:
+
+~~~python
 from __future__ import annotations
-
-import subprocess
+import inspect, subprocess
 from pathlib import Path
-
 import pytest
 
 from gate0.feasibility.macos_stage_b_evidence_constants import STAGE_IDS, SUBSTAGE_IDS
@@ -4098,126 +4110,83 @@ from gate0.feasibility.macos_stage_b_evidence_orchestrator import (
     STAGE_ORDER, SUBSTAGE_ORDER, EvidenceDagRun, StageOrderError,
 )
 
-
 @pytest.fixture
 def run(tmp_path: Path):
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
-    store = GitObjectStore(repo)
-    s0_blob = store.write_blob(b"head\n")
-    s0 = store.create_commit(store.create_tree({"README.md": s0_blob}), (), "s0")
+    p = tmp_path / "repo"; p.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(p)], check=True)
+    store = GitObjectStore(p)
+    s0 = store.create_commit(store.create_tree({"README.md": store.write_blob(b"head\n")}), (), "s0")
     return EvidenceDagRun(store, base_commit=s0, s0_commit=s0)
 
-
-def test_stage_and_substage_vocabularies_match_the_certified_tables():
+def test_stage_and_substage_order_is_exact(run):
     assert STAGE_ORDER == STAGE_IDS
     assert SUBSTAGE_ORDER == {"N4": ("N4a", "N4b"), "N6": ("N6a", "N6b", "N6c")}
-    assert set(SUBSTAGE_IDS) == {s for stages in SUBSTAGE_ORDER.values() for s in stages}
-
-
-def test_stage_machine_refuses_out_of_order_transitions(run: EvidenceDagRun):
-    with pytest.raises(StageOrderError):
-        run.enter("N4")
-    run.enter("N0")
-    run.enter("N1")
-    with pytest.raises(StageOrderError):
-        run.enter("N5")
-    assert run.completed == ("N0", "N1")
-
-
-def test_substage_order_is_enforced_inside_n4_and_n6(run: EvidenceDagRun):
-    for stage in ("N0", "N1", "N2", "N3"):
-        run.enter(stage)
+    with pytest.raises(StageOrderError): run.enter("N4")
+    for stage in ("N0", "N1", "N2", "N3"): run.enter(stage)
     run.enter("N4")
-    with pytest.raises(StageOrderError):
-        run.enter_substage("N4b")
-    run.enter_substage("N4a")
-    run.enter_substage("N4b")
-    assert run.substages == ("N4a", "N4b")
+    with pytest.raises(StageOrderError): run.enter_substage("N4b")
+    run.enter_substage("N4a"); run.enter_substage("N4b")
 
+def test_declared_method_set_is_implemented_once_on_evidence_dag_run():
+    expected = {"enter", "enter_substage", "authority", "snapshot", "anchor", "seal", "measure",
+                "results", "package", "verify_package", "inspect_seal", "tier1_state",
+                "execute_generation_b"}
+    actual = {name for name, value in vars(EvidenceDagRun).items()
+              if callable(value) and not name.startswith("_")}
+    assert actual == expected
 
-def test_generation_b_is_never_entered_and_has_no_tier0_path(run: EvidenceDagRun):
-    assert run.tier1_state() in ("NOT_OBSERVED", "SATISFIED", "FAILED")
-    with pytest.raises(StageOrderError):
+def test_measure_has_no_bundle_or_path_parameter():
+    params = set(inspect.signature(EvidenceDagRun.measure).parameters)
+    assert params == {"self", "capture", "embedded_payload"}
+    assert not {"app", "bundle", "bundle_path", "path"} & params
+
+def test_generation_b_execution_is_hard_refusal(run):
+    with pytest.raises(StageOrderError, match="GENERATION_B_MUST_NOT_EXECUTE"):
         run.execute_generation_b()
-```
+~~~
 
-```python
-"""The Evidence-DAG CLI: no bundle argument on the measurement path, absolute paths only."""
-from __future__ import annotations
+Write tests/gate0/unit/test_stage_b_evidence_dag_cli.py:
 
+~~~python
 import importlib.util
 from pathlib import Path
 
 ROOT = Path(__file__).parents[3]
+spec = importlib.util.spec_from_file_location("stage_b_evidence_dag",
+                                               ROOT / "scripts/stage-b-evidence-dag.py")
+cli = importlib.util.module_from_spec(spec); spec.loader.exec_module(cli)
 
-
-def _load(name: str, relative: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / relative)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-cli = _load("stage_b_evidence_dag", "scripts/stage-b-evidence-dag.py")
-
-
-def test_measure_takes_no_bundle_path_argument():
+def test_cli_has_only_real_verifier_methods():
     parser = cli.build_parser()
-    measure = next(action for action in parser._actions
-                   if getattr(action, "choices", None) and "measure" in action.choices)
-    subparser = measure.choices["measure"]
-    flags = {option for action in subparser._actions for option in action.option_strings}
-    assert "--seal-commit" in flags and "--anchor-commit" in flags
-    assert "--app" not in flags and "--bundle" not in flags and "--bundle-path" not in flags
+    sub = next(a for a in parser._actions if getattr(a, "choices", None))
+    assert set(sub.choices) == {"tier1-gate", "verify-package", "inspect-seal"}
+    assert "NOT_WIRED" not in (ROOT / "scripts/stage-b-evidence-dag.py").read_text()
 
+def test_cli_has_no_live_or_bundle_path_surface():
+    text = (ROOT / "scripts/stage-b-evidence-dag.py").read_text()
+    for forbidden in ("--app", "--bundle", "--bundle-path", "live-probe", "execute-generation-b"):
+        assert forbidden not in text
+~~~
 
-def test_tier1_gate_subcommand_exits_nonzero_while_capabilities_are_absent():
-    assert cli.main(["tier1-gate"]) in (0, 20)
-
-
-def test_relative_paths_are_refused():
-    assert cli.main(["measure", "--seal-commit", "0" * 40, "--anchor-commit", "0" * 40,
-                     "--package-repo", "relative/path"]) == 20
-```
-
-- [ ] **Step 2: Run tests to verify they fail**
-
-```bash
+RED commands:
+~~~bash
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_orchestrator.py -q
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_evidence_dag_cli.py -q
-```
-Expected: both FAIL — `ModuleNotFoundError`
+~~~
+Expected: modules absent.
 
-- [ ] **Step 3: Write minimal implementations**
+- [ ] **Step 2 — minimal orchestrator**
 
-```python
-# src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py
-"""The N1..N8 stage machine: one dependency chain, enforced order, no Generation-B execution.
-
-``N8`` is an eligibility precondition, never an execution path: this module can compute the Tier-1
-gate state and can refuse to enter Generation B, but it never runs a generation, a probe, a build or
-a provider call.
-"""
+~~~python
 from __future__ import annotations
-
-from collections.abc import Mapping, MutableMapping
-from typing import Any, Callable
-
-from gate0.feasibility.macos_stage_b_evidence_constants import (
-    EVIDENCE_DAG_PREDICATE_IDS, PredicateResult, STAGE_IDS, SUBSTAGE_IDS, failed, satisfied,
-)
-from gate0.feasibility.macos_stage_b_evidence_gate import evaluate_tier1_gate
+from typing import Any
 from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
+from gate0.feasibility.macos_stage_b_evidence_gate import evaluate_tier1_gate
 
-STAGE_ORDER = STAGE_IDS
-SUBSTAGE_ORDER: dict[str, tuple[str, ...]] = {"N4": ("N4a", "N4b"), "N6": ("N6a", "N6b", "N6c")}
+STAGE_ORDER = ("N0","N1","N2","N3","N4","N5","N6","N7","N8")
+SUBSTAGE_ORDER = {"N4": ("N4a","N4b"), "N6": ("N6a","N6b","N6c")}
 
-
-class StageOrderError(RuntimeError):
-    """Raised when a stage or sub-stage is entered out of the governed order."""
-
+class StageOrderError(RuntimeError): pass
 
 class EvidenceDagRun:
     def __init__(self, store: GitObjectStore, *, base_commit: str, s0_commit: str) -> None:
@@ -4229,167 +4198,153 @@ class EvidenceDagRun:
         self.artifacts: dict[str, Any] = {}
 
     def enter(self, stage: str) -> None:
-        if stage not in STAGE_ORDER:
-            raise StageOrderError(f"UNKNOWN_STAGE:{stage}")
-        expected = STAGE_ORDER[len(self.completed)]
-        if stage != expected:
-            raise StageOrderError(f"STAGE_OUT_OF_ORDER:expected {expected}, got {stage}")
+        if stage not in STAGE_ORDER or stage != STAGE_ORDER[len(self.completed)]:
+            raise StageOrderError(f"STAGE_OUT_OF_ORDER:{stage}")
         if stage == "N8":
             raise StageOrderError("GENERATION_B_MUST_NOT_EXECUTE")
         self.completed = (*self.completed, stage)
 
     def enter_substage(self, substage: str) -> None:
-        if substage not in SUBSTAGE_IDS:
-            raise StageOrderError(f"UNKNOWN_SUBSTAGE:{substage}")
-        parent = next(stage for stage, subs in SUBSTAGE_ORDER.items() if substage in subs)
-        if parent not in self.completed:
-            raise StageOrderError(f"SUBSTAGE_PARENT_NOT_ENTERED:{parent}")
-        expected = SUBSTAGE_ORDER[parent][len([s for s in self.substages if s in SUBSTAGE_ORDER[parent]])]
-        if substage != expected:
-            raise StageOrderError(f"SUBSTAGE_OUT_OF_ORDER:expected {expected}, got {substage}")
+        parent = next((p for p, xs in SUBSTAGE_ORDER.items() if substage in xs), None)
+        if parent is None or parent not in self.completed:
+            raise StageOrderError(f"SUBSTAGE_PARENT_NOT_ENTERED:{substage}")
+        done = [x for x in self.substages if x in SUBSTAGE_ORDER[parent]]
+        expected = SUBSTAGE_ORDER[parent][len(done)]
+        if substage != expected: raise StageOrderError(f"SUBSTAGE_OUT_OF_ORDER:{substage}")
         self.substages = (*self.substages, substage)
+
+    def authority(self, ancestry_commit: str):
+        from gate0.feasibility.macos_stage_b_evidence_authority import derive_authority
+        value = derive_authority(self.store, self.base_commit, ancestry_commit=ancestry_commit)
+        self.artifacts["authority"] = value
+        return value
+
+    def snapshot(self, *, discovery, renderer, argv, declared_output_root, provenance_token,
+                 execution_mode, target_safety_validation_ref, bundle_identifier, signing_policy,
+                 ancestry_commit: str):
+        from gate0.feasibility import macos_stage_b_evidence_snapshot as snap
+        authority = self.authority(ancestry_commit)
+        s1 = snap.build_s1(discovery); s2 = snap.render_s2(s1, renderer)
+        s3 = snap.build_s3(argv=argv, declared_output_root=declared_output_root,
+                           provenance_token=provenance_token, execution_mode=execution_mode,
+                           target_safety_validation_ref=target_safety_validation_ref,
+                           authority_echo=authority.as_dict())
+        s4 = snap.build_s4(bundle_identifier=bundle_identifier, signing_policy=signing_policy)
+        value = {"S1": s1, "S2": s2, "S3": s3, "S4": s4}
+        self.artifacts["snapshot"] = value
+        return value
+
+    def anchor(self, snapshot):
+        from gate0.feasibility.macos_stage_b_evidence_anchor import create_anchor
+        value = create_anchor(self.store, s0_commit=self.s0_commit, inputs=snapshot)
+        self.artifacts["anchor"] = value
+        return value
+
+    def seal(self, projection, bundle_identifier: str):
+        from gate0.feasibility.macos_stage_b_evidence_seal import create_seal_commit
+        anchor = self.artifacts["anchor"]; authority = self.artifacts["authority"]
+        value = create_seal_commit(self.store, anchor_commit=anchor.commit_sha,
+                                   projection=projection, authority_tuple=authority.as_dict(),
+                                   bundle_identifier=bundle_identifier)
+        self.artifacts["seal"] = value
+        return value
+
+    def measure(self, capture: bytes, embedded_payload: bytes):
+        from gate0.feasibility.macos_stage_b_evidence_s8 import capture_s8_bytes, evaluate_p7
+        s8, capture_result = capture_s8_bytes(capture)
+        if capture_result[0] != "SATISFIED" or s8 is None:
+            return {"s8": None, "capture": capture_result, "p7": capture_result}
+        value = {"s8": s8, "capture": capture_result, "p7": evaluate_p7(s8),
+                 "embedded_payload": embedded_payload}
+        self.artifacts["measurement"] = value
+        return value
+
+    def results(self, *, verification_record: bytes, reproducibility_attestation: bytes,
+                result_manifest: bytes):
+        value = {"S11": verification_record, "S12": reproducibility_attestation,
+                 "S10": result_manifest}
+        self.artifacts["results"] = value
+        return value
+
+    def package(self, result_artifacts):
+        from gate0.feasibility.macos_stage_b_evidence_package import create_evidence_package
+        anchor = self.artifacts["anchor"]; seal = self.artifacts["seal"]
+        measurement = self.artifacts["measurement"]
+        value = create_evidence_package(self.store, seal_commit=seal.commit_sha,
+                                        anchor_commit=anchor.commit_sha,
+                                        result_artifacts=result_artifacts,
+                                        s8_bytes=measurement["s8"])
+        self.artifacts["package"] = value
+        return value
+
+    def verify_package(self, *, package_commit: str, anchor_commit: str, seal_commit: str):
+        from gate0.feasibility.macos_stage_b_evidence_package import evaluate_p21, evaluate_p25
+        return {"P21": evaluate_p21(self.store, package_commit=package_commit,
+                                    anchor_commit=anchor_commit, seal_commit=seal_commit),
+                "P25": evaluate_p25(self.store, package_commit=package_commit)}
+
+    def inspect_seal(self, *, seal_commit: str):
+        from gate0.feasibility.macos_stage_b_evidence_seal import seal_member_bytes
+        return seal_member_bytes(self.store, seal_commit)
 
     def tier1_state(self) -> str:
         return evaluate_tier1_gate().tier1_gate_state()
 
     def execute_generation_b(self) -> None:
         raise StageOrderError("GENERATION_B_MUST_NOT_EXECUTE")
+~~~
 
+The results method accepts bytes built by Task 12's three exact builder functions; Task 12 remains sole owner of their content schema. Task 15 only sequences them.
 
-def register_predicates(registry: MutableMapping[str, Callable[..., PredicateResult]]) -> None:
-    """Wire the Evidence-DAG predicate implementations into the Tier-1 registry."""
-    from gate0.feasibility import (
-        macos_stage_b_evidence_anchor as anchor,
-        macos_stage_b_evidence_authority as authority,
-        macos_stage_b_evidence_package as package,
-        macos_stage_b_evidence_projection as projection,
-        macos_stage_b_evidence_references as references,
-        macos_stage_b_evidence_retention as retention,
-        macos_stage_b_evidence_results as results,
-        macos_stage_b_evidence_s8 as s8,
-        macos_stage_b_evidence_seal as seal,
-        macos_stage_b_evidence_snapshot as snapshot,
-    )
-    registry.setdefault("P1", authority.evaluate_p1)
-    registry.setdefault("P2", authority.evaluate_p2)
-    registry.setdefault("P3a", snapshot.evaluate_p3a)
-    registry.setdefault("P3b", snapshot.evaluate_p3b)
-    registry.setdefault("P4", snapshot.evaluate_p4)
-    registry.setdefault("P5a", seal.evaluate_p5a)
-    registry.setdefault("P5b", seal.evaluate_p5b)
-    registry.setdefault("P6", seal.evaluate_p6)
-    registry.setdefault("P7", s8.evaluate_p7)
-    registry.setdefault("P8", s8.evaluate_p8)
-    registry.setdefault("P9", s8.evaluate_p9)
-    registry.setdefault("P11", projection.evaluate_p11)
-    registry.setdefault("P12", projection.evaluate_p12)
-    registry.setdefault("P13", projection.evaluate_p13)
-    registry.setdefault("P14", results.evaluate_p14)
-    registry.setdefault("P15", results.evaluate_p15)
-    registry.setdefault("P16", results.evaluate_p16)
-    registry.setdefault("P17", results.evaluate_p17)
-    registry.setdefault("P18a", anchor.evaluate_p18a)
-    registry.setdefault("P18b", anchor.evaluate_p18b)
-    registry.setdefault("P18c", anchor.evaluate_p18c)
-    registry.setdefault("P19", references.evaluate_p19)
-    registry.setdefault("P20", retention.evaluate_p20)
-    registry.setdefault("P21", package.evaluate_p21)
-    registry.setdefault("P25", package.evaluate_p25)
-```
+- [ ] **Step 3 — real CLI method wiring**
 
-```python
-#!/usr/bin/env python3
-"""Thin CLI over the Evidence-DAG orchestrator.
+Implement scripts/stage-b-evidence-dag.py as a thin loader:
+- all three commands require absolute --package-repo, --base-commit and --s0-commit;
+- verify-package additionally requires --package-commit, --anchor-commit, --seal-commit and calls run.verify_package;
+- inspect-seal requires --seal-commit and calls run.inspect_seal;
+- tier1-gate calls run.tier1_state and returns 0 only for SATISFIED, otherwise 20;
+- any GitError/ValueError is rendered BLOCKED:<reason> and returns 20;
+- no command accepts any filesystem path to a signed app/bundle and no command performs N4a.
 
-The measurement path takes NO bundle, app or path argument: the subject is the seal commit,
-resolved from the object database (P6).  This CLI never builds, signs, probes or promotes.
-"""
-from __future__ import annotations
+Required dispatch core:
 
-import argparse
-import sys
-from pathlib import Path
+~~~python
+handlers = {
+    "tier1-gate": lambda run, args: run.tier1_state(),
+    "verify-package": lambda run, args: run.verify_package(
+        package_commit=args.package_commit, anchor_commit=args.anchor_commit,
+        seal_commit=args.seal_commit),
+    "inspect-seal": lambda run, args: run.inspect_seal(seal_commit=args.seal_commit),
+}
+assert set(handlers) == {"tier1-gate", "verify-package", "inspect-seal"}
+~~~
 
-ROOT = Path(__file__).resolve().parents[1]
-_SRC = ROOT / "src"
-if str(_SRC) not in sys.path:
-    sys.path.insert(0, str(_SRC))
+There is no NOT_WIRED sentinel.
 
-from gate0.feasibility.macos_stage_b_evidence_gate import evaluate_tier1_gate  # noqa: E402
-from gate0.feasibility.macos_stage_b_evidence_git import GitError, GitObjectStore  # noqa: E402
+- [ ] **Step 4 — GREEN**
 
-
-def _absolute(value: str, label: str) -> Path:
-    path = Path(value)
-    if not path.is_absolute():
-        raise ValueError(f"{label.upper()}_MUST_BE_ABSOLUTE")
-    return path
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
-    subparsers = parser.add_subparsers(dest="command", required=True)
-    for name in ("prebuild", "seal", "measure", "results", "package"):
-        sub = subparsers.add_parser(name)
-        sub.add_argument("--package-repo", required=True)
-        sub.add_argument("--seal-commit")
-        sub.add_argument("--anchor-commit")
-        if name == "prebuild":
-            sub.add_argument("--discovery", required=True)
-            sub.add_argument("--output-root", required=True)
-    subparsers.add_parser("tier1-gate")
-    return parser
-
-
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    if args.command == "tier1-gate":
-        state = evaluate_tier1_gate().tier1_gate_state()
-        print(state)
-        return 0 if state == "SATISFIED" else 20
-    try:
-        repo_root = _absolute(args.package_repo, "package_repo")
-        store = GitObjectStore(repo_root)
-        if args.command == "measure":
-            if not args.seal_commit or not args.anchor_commit:
-                raise ValueError("SEAL_AND_ANCHOR_COMMIT_REQUIRED")
-            store.rev_parse(args.seal_commit)
-            store.rev_parse(args.anchor_commit)
-        if args.command == "prebuild":
-            _absolute(args.discovery, "discovery")
-            _absolute(args.output_root, "output_root")
-    except (ValueError, GitError) as exc:
-        print(f"BLOCKED:{exc}", file=sys.stderr)
-        return 20
-    print(f"{args.command}: NOT_WIRED_UNTIL_TASK_16_AUTHORIZATION")
-    return 20
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
-```
-
-- [ ] **Step 4: Run tests to verify they pass**
-
-```bash
+~~~bash
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_orchestrator.py -q
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_evidence_dag_cli.py -q
-```
-Expected: PASS (4 passed and 3 passed)
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
+~~~
+Expected: exit 0; record actual counts rather than a hand-maintained cumulative total.
 
-- [ ] **Step 5: Run the regression subset**
+- [ ] **Step 5 — commit boundary**
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1126 passed, 2 deselected`
+Changed-file set equals commit-file set:
+- src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py
+- scripts/stage-b-evidence-dag.py
+- tests/gate0/unit/test_evidence_dag_orchestrator.py
+- tests/gate0/unit/test_stage_b_evidence_dag_cli.py
 
-- [ ] **Step 6: Commit**
+~~~bash
+git add src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py scripts/stage-b-evidence-dag.py tests/gate0/unit/test_evidence_dag_orchestrator.py tests/gate0/unit/test_stage_b_evidence_dag_cli.py
+git diff --cached --name-only
+git commit -m "feat(evidence-dag): wire typed stage facade and verifier-only CLI"
+~~~
 
-```bash
-git add src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py \
-        scripts/stage-b-evidence-dag.py tests/gate0/unit/test_evidence_dag_orchestrator.py \
-        tests/gate0/unit/test_stage_b_evidence_dag_cli.py
-git commit -m "feat(evidence-dag): add N1..N8 stage machine and the Evidence-DAG CLI"
-```
+Stop/refusal: adding a live-probe command, caller-authored bundle path, Generation-B execution path, or N4a execution to this CLI requires separate architecture/authority review.
 
 ---
 
