@@ -4449,16 +4449,14 @@ def test_b1_cannot_be_retargeted_by_signature_or_value():
 def test_p20_public_api_cannot_accept_subset_or_elision_override(
         incomplete_retention_generation):
     params = set(inspect.signature(evaluate_p20).parameters)
-    assert params == {
-        "store", "package_commit", "seal_commit", "durable_ref_commit"}
+    assert params == {"store", "package_commit", "seal_commit"}
     assert params.isdisjoint({
         "values", "recorded_values", "elision_bindings",
-        "unbound_state", "retention_modes"})
-    store, package, seal, durable = incomplete_retention_generation
+        "unbound_state", "retention_modes", "durable_ref", "durable_ref_commit"})
+    store, package, seal = incomplete_retention_generation
     assert evaluate_p20(
         store, package_commit=package,
-        seal_commit=seal, durable_ref_commit=durable)[2] == (
-            "EVIDENCE_NOT_RETAINED")
+        seal_commit=seal)[2] == "EVIDENCE_NOT_RETAINED"
 
 def test_row21_is_required_even_if_rows_1_through_20_are_satisfied():
     rows = {n: Tier1RowRecord(n, "SATISFIED", None, "a" * 64)
