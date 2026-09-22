@@ -101,7 +101,10 @@ reason: NOT_OBSERVED
 retry_permitted_by_frozen_rule: NOT_OBSERVED
 config_changed_after_failure: false
 retained_artifact_refs: NOT_OBSERVED
-evidence_class: NOT_OBSERVED
+state: NOT_OBSERVED
+evidence_class: null
+# When populated, evidence_class must be one of:
+# MEASURED | MATCHED | VISUALLY_OBSERVED | AUDIO_OBSERVED | EDITORIAL_INFERENCE
 ```
 
 ## Assertion-level evidence record
@@ -110,7 +113,8 @@ evidence_class: NOT_OBSERVED
 assertion_id: NOT_OBSERVED
 assertion: NOT_OBSERVED
 state: NOT_OBSERVED
-evidence_class: NOT_OBSERVED
+evidence_class: null
+# When populated, evidence_class must be one of:
 # MEASURED | MATCHED | VISUALLY_OBSERVED | AUDIO_OBSERVED | EDITORIAL_INFERENCE
 environment: NOT_OBSERVED
 source_ref: NOT_OBSERVED
@@ -118,7 +122,7 @@ exact_identity_or_digest: NOT_OBSERVED
 limitations: NOT_OBSERVED
 ```
 
-`NOT_OBSERVED` remains an availability/state marker, not an evidence class.
+`NOT_OBSERVED` remains an availability/state marker, not an evidence class. An unobserved assertion/failure record therefore carries `state: NOT_OBSERVED` and an unset/null evidence class; no sixth evidence class is introduced.
 
 ## Candidate comparison matrix
 
