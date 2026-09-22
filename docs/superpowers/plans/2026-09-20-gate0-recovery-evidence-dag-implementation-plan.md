@@ -4233,156 +4233,110 @@ Stop/refusal: implementation authorization permits only this code/static/shim wo
 
 ---
 
-## Task 17: Adversarial falsifier suite
+## Task 17: Cross-surface adversarial falsifier suite
 
 **Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. Test-only; no production edits.
 
 **Files:**
-- Create: tests/gate0/unit/test_evidence_dag_adversarial.py
+- Create: `tests/gate0/unit/test_evidence_dag_adversarial.py`
 
-**Consumes:** Tasks 1-15 and signed_image_builder. **Produces:** no production code.
+**Consumes:** Tasks 1–16. **Produces:** no production code.
 
-- [ ] **Step 1 — RED/falsifier surface**
+- [ ] **Step 1 — RED/falsifier surface (7 tests)**
 
-Write tests/gate0/unit/test_evidence_dag_adversarial.py:
+```python
+def test_forged_marker_directory_cannot_become_verifier_destination(tmp_path):
+    lookalike = tmp_path / "lookalike"; lookalike.mkdir()
+    (lookalike / ".exclusive").write_text("a" * 64)
+    forged = VerifierDestination(lookalike, "e" * 64, "a" * 64, object())
+    assert verify_issued_destination(forged) is False
 
-~~~python
-from __future__ import annotations
-import hashlib, subprocess
-from pathlib import Path
-import pytest
+def test_swapped_projection_member_fails_exact_p5a(sealed_fixture):
+    store, anchor, record, sealed_bytes = sealed_fixture
+    swapped = dict(sealed_bytes)
+    key = next(k for k in swapped if k.endswith("Entitlements.blob"))
+    swapped[key] += b"tamper"
+    assert evaluate_p5a(
+        store, record, anchor_commit=anchor.commit_sha,
+        sealed_bytes=swapped)[2] == "BUILD_OUTPUT_SEAL_NOT_FROZEN"
 
-from gate0.feasibility.macos_stage_b_evidence_anchor import create_anchor, evaluate_p18b
-from gate0.feasibility.macos_stage_b_evidence_constants import MODE_A
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-from gate0.feasibility.macos_stage_b_evidence_macho import parse_signed_executable_bytes
-from gate0.feasibility.macos_stage_b_evidence_package import create_evidence_package, evaluate_p21
-from gate0.feasibility.macos_stage_b_evidence_projection import build_projection, evaluate_p12
-from gate0.feasibility.macos_stage_b_evidence_retention import RecordedValue, assign_retention_mode, evaluate_p20
-from gate0.feasibility.macos_stage_b_evidence_s8 import capture_s8_bytes, evaluate_p7, evaluate_p8
-from gate0.feasibility.macos_stage_b_evidence_seal import create_seal_commit, evaluate_p5a, evaluate_p6
+def test_b1_cannot_be_retargeted_by_signature_or_value():
+    assert set(inspect.signature(evaluate_p7).parameters) == {"s8_bytes"}
+    assert evaluate_p7(b"not-the-certified-S8")[2] == (
+        "BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE")
 
-AUTHORITY = {"base_controller_commit":"a"*40, "applicable_spec_blob":"b"*40,
-             "applicable_plan_blob":"c"*40, "design_record_blob":"d"*40,
-             "decision_record_id":"GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
-             "generation_ordinal":1, "generation_identity":"e"*64}
-PLIST = (b'<?xml version="1.0"?><plist version="1.0"><dict>'
-         b'<key>com.apple.security.app-sandbox</key><true/></dict></plist>\n')
-def _blob(magic: str, payload: bytes) -> bytes:
-    return bytes.fromhex(magic) + (8 + len(payload)).to_bytes(4, "big") + payload
-REQUIREMENTS_BLOB = _blob("fade0c01", b"requirements-bytes")
-ENTITLEMENTS_BLOB = _blob("fade7171", b"<plist>ent</plist>")
-DER_ENTITLEMENTS_BLOB = _blob("fade7172", b"der-bytes")
+def test_p20_public_api_cannot_accept_subset_or_elision_override(
+        incomplete_retention_generation):
+    params = set(inspect.signature(evaluate_p20).parameters)
+    assert params == {
+        "store", "package_commit", "seal_commit", "durable_ref_commit"}
+    assert params.isdisjoint({
+        "values", "recorded_values", "elision_bindings",
+        "unbound_state", "retention_modes"})
+    store, package, seal, durable = incomplete_retention_generation
+    assert evaluate_p20(
+        store, package_commit=package,
+        seal_commit=seal, durable_ref_commit=durable)[2] == (
+            "EVIDENCE_NOT_RETAINED")
 
-@pytest.fixture
-def sealed(tmp_path: Path, signed_image_builder):
-    p=tmp_path/"repo"; p.mkdir(); subprocess.run(["git","init","-q","-b","main",str(p)],check=True)
-    store=GitObjectStore(p)
-    slots={-1:b"info-plist",-2:REQUIREMENTS_BLOB,-3:b"code-resources",
-           -5:ENTITLEMENTS_BLOB,-7:DER_ENTITLEMENTS_BLOB,-4:b"",-6:b""}
-    data=signed_image_builder(special_slots=slots)
-    image=parse_signed_executable_bytes(data)
-    projection=build_projection(image,code_region=data[:image.fields.code_limit],
-                                bundle_members={"Info.plist":b"info-plist","CodeResources":b"code-resources"})
-    s0=store.create_commit(store.create_tree({"README.md":store.write_blob(b"head\n")}),(),"s0")
-    anchor=create_anchor(store,s0_commit=s0,inputs={"S1":b"{}\n","S2":b"<plist/>",
-                                                    "S3":b"{}\n","S4":b"{}\n"})
-    seal=create_seal_commit(store,anchor_commit=anchor.commit_sha,projection=projection,
-                            authority_tuple=AUTHORITY,bundle_identifier=image.fields.identifier)
-    return store,anchor,seal,projection,image,data
+def test_row21_is_required_even_if_rows_1_through_20_are_satisfied():
+    rows = {n: Tier1RowRecord(n, "SATISFIED", None, "a" * 64)
+            for n in range(1, 21)}
+    rows[21] = Tier1RowRecord(
+        21, "FAILED", "SEAL_PROJECTION_ELISION_INVALID", "b" * 64)
+    result = Tier1Result(rows)
+    assert result.pre_n7_state() == "SATISFIED"
+    assert result.final_state() == "FAILED"
 
-def test_wrong_subject_cannot_replace_seal_commit(sealed):
-    store,_anchor,seal,_projection,_image,_data=sealed
-    assert evaluate_p6(seal.commit_sha,seal.commit_sha)[0]=="SATISFIED"
-    assert evaluate_p6(str(store.repo_root/"StageBSandboxRunner.app"),seal.commit_sha)[2] == (
-        "SIGNED_BYTES_NOT_VERIFIER_DERIVED")
+def test_missing_generation_ledger_fails_p25(package_without_ledger):
+    store, package_commit, generation_identity, unrelated_commit = package_without_ledger
+    assert evaluate_p25(
+        store, package_commit=package_commit,
+        ledger_commit=unrelated_commit,
+        generation_identity=generation_identity)[2] == "RAW_DISCOVERY_RETAINED"
 
-def test_swapped_projection_member_fails_p5a(sealed):
-    store,_anchor,seal,_projection,_image,_data=sealed
-    from gate0.feasibility.macos_stage_b_evidence_seal import seal_member_bytes
-    original=seal_member_bytes(store,seal.commit_sha)
-    swapped=dict(original); key=next(k for k in swapped if k.endswith("Entitlements.blob"))
-    swapped[key]=original[key]+b"tamper"
-    assert evaluate_p5a(store,seal.commit_sha,swapped)[2]=="BUILD_OUTPUT_SEAL_NOT_FROZEN"
+def test_load_bearing_stage_operation_cannot_run_out_of_order(fresh_run):
+    with pytest.raises(StageOrderError):
+        fresh_run.seal()
+    with pytest.raises(StageOrderError):
+        fresh_run.measure()
+    with pytest.raises(StageOrderError):
+        fresh_run.results(
+            rerender=lambda _: b"", effective_perturbation=lambda _: b"",
+            non_effective_perturbation=lambda _: b"")
+    with pytest.raises(StageOrderError):
+        fresh_run.package()
+    assert fresh_run.state == "INIT"
+```
 
-def test_post_seal_hybrid_mutation_fails_p21(sealed):
-    store,anchor,seal,_projection,_image,_data=sealed
-    package=create_evidence_package(store,seal_commit=seal.commit_sha,anchor_commit=anchor.commit_sha,
-        result_artifacts={"S11":b"v\n","S12":b"a\n","S10":b"m\n"},s8_bytes=PLIST)
-    assert evaluate_p21(store,package_commit=package.commit_sha,anchor_commit=anchor.commit_sha,
-                        seal_commit=seal.commit_sha)[0]=="SATISFIED"
-    tree=dict(store.list_tree(package.commit_sha))
-    tree["inputs/S1.render-input.json"]=store.write_blob(b"mutated\n")
-    hybrid=store.create_commit(store.create_tree(tree),(package.commit_sha,),"hybrid")
-    assert evaluate_p21(store,package_commit=hybrid,anchor_commit=anchor.commit_sha,
-                        seal_commit=seal.commit_sha)[2]=="EVIDENCE_PACKAGE_NOT_ADDITIVE"
+Fixture obligations:
+- `sealed_fixture` uses Task 3's validated synthetic signed-image builder, Task 6 S7 creation, Task 7 projection and Task 8 `create_seal_commit`, which returns `(SealRecord, sealed_bytes)`;
+- `incomplete_retention_generation` deliberately omits one registered S10/S11/S12 recorded-value field while keeping Git objects syntactically valid, proving the total P20 collector fails rather than treating absence as an empty caller subset;
+- `package_without_ledger` creates a syntactically valid S13 and an unrelated tracked commit that does not contain the generation-derived ledger path;
+- `fresh_run` has only `evaluation_commit` and `s0_commit`; no operation may self-advance.
 
-def test_nonzero_unbound_slot_fails_closed(signed_image_builder):
-    req = _blob("fade0c01", b"r")
-    der = _blob("fade7172", b"d")
-    bad=signed_image_builder(special_slots={-1:b"i",-2:req,-3:b"c",-5:ENTITLEMENTS_BLOB,
-                                            -7:der,-4:b"smuggled",-6:b""},unbound_nonzero=True)
-    image=parse_signed_executable_bytes(bad)
-    projection=build_projection(image,code_region=bad[:image.fields.code_limit],
-                                bundle_members={"Info.plist":b"i","CodeResources":b"c"})
-    assert evaluate_p12(projection,image)[2]=="SEAL_PROJECTION_ELISION_INVALID"
+No Task-17 helper may call a private test-only gate aggregator to create tracked evidence.
 
-def test_s8_byte_mismatch_fails_before_parsed_equality_can_launder(sealed):
-    store,anchor,seal,_projection,_image,_data=sealed
-    s8,result=capture_s8_bytes(PLIST); assert result[0]=="SATISFIED" and s8 is not None
-    assert evaluate_p7(s8,expected_sha256=hashlib.sha256(s8).hexdigest())[0]=="SATISFIED"
-    package=create_evidence_package(store,seal_commit=seal.commit_sha,anchor_commit=anchor.commit_sha,
-        result_artifacts={"S11":b"v\n","S12":b"a\n","S10":b"m\n"},s8_bytes=b"not-the-capture")
-    assert evaluate_p8(store,package_commit=package.commit_sha,expected_extraction_bytes=s8,
-                       embedded_payload=PLIST)[2]=="S8_NOT_RETAINED_EXACTLY"
+- [ ] **Step 2 — execute targeted and full portable verification**
 
-def test_retention_classifier_cannot_launder_retained_preimage_into_mode_b(sealed):
-    store,anchor,seal,_projection,_image,_data=sealed
-    retained=RecordedValue(key="requirements_blob_sha256",
-                           value=hashlib.sha256(b"info-plist").hexdigest(),kind="content_sha256")
-    assert assign_retention_mode(store,retained,package_commit=seal.commit_sha,
-                                 evaluation_commit=anchor.commit_sha,
-                                 elision_bindings={"requirements_blob_sha256":retained.value})==MODE_A
-    missing=RecordedValue(key="some_other_sha256",value="b"*64,kind="content_sha256")
-    assert assign_retention_mode(store,missing,package_commit=seal.commit_sha,
-                                 evaluation_commit=anchor.commit_sha,elision_bindings={}) is None
-    assert evaluate_p20(store,[missing],package_commit=seal.commit_sha,evaluation_commit=anchor.commit_sha,
-                        elision_bindings={},unbound_state={-4:"ALL_ZERO",-6:"ALL_ZERO"})[2] == (
-        "EVIDENCE_NOT_RETAINED")
-
-def test_anchor_substitution_is_detected_by_content_sha(sealed):
-    store,anchor,_seal,_projection,_image,_data=sealed
-    frozen={p:store.read_bytes(anchor.commit_sha,p) for p in store.list_tree(anchor.commit_sha)}
-    substituted={**frozen,"inputs/S3.run-config.json":b'{"argv":["--swapped"]}\n'}
-    assert evaluate_p18b(store,anchor.commit_sha,substituted)[2]=="FROZEN_EVIDENCE_MUTATED_BY_BUILD"
-~~~
-
-Run:
-~~~bash
+```bash
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_adversarial.py -q
-~~~
-
-A failure means an adversarial defect or an incorrect falsifier; diagnose with systematic-debugging. **Do not repair production code in Task 17.** If a production defect is confirmed, STOP with GATE0_EVIDENCE_DAG_ADVERSARIAL_DEFECT:<predicate>. Reopen the actual owning task in a new commit so its changed-file and commit-file sets include the focused RED/GREEN fix, then rerun Task 17 from that new head. Task 17 remains test-only.
-
-- [ ] **Step 2 — full portable verification**
-
-~~~bash
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
-PYTHONPATH=src "$GATE0_PY" scripts/stage-b-evidence-dag.py tier1-gate --package-repo "$PWD" --base-commit HEAD --s0-commit HEAD; test "$?" -eq 20
-~~~
+PYTHONPATH=src "$GATE0_PY" scripts/stage-b-evidence-dag.py   tier1-gate --package-repo "$PWD" --evaluation-commit HEAD
+test "$?" -eq 20
+```
 
-Expected: pytest exits 0. Tier-1 reports NOT_OBSERVED or FAILED and exit 20 until all machine-required capabilities are admissibly satisfied. This is not a live Stage-B probe and does not execute Generation B. Record actual pytest counts mechanically; do not use a hand-maintained total.
+Expected: adversarial/full tests exit 0. The read-only CLI returns NOT_OBSERVED/FAILED and exit 20 without a complete package+ledger; it does not execute N4a, N5, Generation B or a live Stage-B probe.
 
-- [ ] **Step 3 — commit boundary**
+A failure means either an incorrect falsifier or a production-plan defect. Apply `systematic-debugging`. **Do not repair production code in Task 17.** If a production defect is confirmed, stop Task 17, return to the actual owning task in a new implementation commit, then rerun Task 17. Task 17 remains test-only.
 
-Changed-file set and commit-file set are exactly:
-- tests/gate0/unit/test_evidence_dag_adversarial.py
+- [ ] **Step 3 — commit**
 
-~~~bash
+```bash
 git add tests/gate0/unit/test_evidence_dag_adversarial.py
 git diff --cached --name-only
-git commit -m "test(evidence-dag): add revision-7 adversarial falsifiers"
-~~~
+git commit -m "test(evidence-dag): add cross-surface revision-7 falsifiers"
+```
 
 ---
 
