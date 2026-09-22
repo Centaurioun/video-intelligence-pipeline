@@ -261,13 +261,7 @@ No new blocking regression was found.
 
 **PASS_WITH_FINDINGS**
 
-The original non-blocking findings remain informative:
-
-- E-N1 stale workspace verifier false-red;
-- E-N2 exact 9.0.1 build-boundary interpretation;
-- E-N3 generated-media portability/test-only path-injection boundary;
-- E-N4 false-GREEN seam audit;
-- E-N5 workspace-verifier/current-main contradiction as previously recorded.
+The original non-blocking findings remain exactly as recorded in the original Lane-E cold-review memo; this targeted re-review does not renumber or reinterpret them.
 
 No new non-blocking finding is added by this targeted correction review.
 
