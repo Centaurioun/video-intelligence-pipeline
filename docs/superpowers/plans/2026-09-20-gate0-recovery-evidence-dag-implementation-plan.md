@@ -3866,6 +3866,8 @@ These declarations are part of Task 15 and are implemented in the orchestrator m
 authority surfaces.
 
 ```python
+import secrets
+
 @dataclass(frozen=True)
 class VerifierBoundSubject:
     commit_sha: str
