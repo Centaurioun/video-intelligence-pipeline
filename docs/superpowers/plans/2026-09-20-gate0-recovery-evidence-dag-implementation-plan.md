@@ -230,9 +230,9 @@ placeholder and so reviewers can see exactly where the plan had to choose.
 | # | Spec-silent point | Decision |
 |---|---|---|
 | D1 | `P2`'s hash function and encoding | `sha256` over `canonical_bytes(...)` of a JSON array `[base_controller_commit, applicable_spec_blob, applicable_plan_blob, generation_ordinal]`, hex-encoded. |
-| D2 | `P2`'s `generation_ordinal` traversal domain | The distinct `generation_identity` values recorded in committed `S10` artifacts that are **ancestors of the evaluation point's `S7` commit**, in `git rev-list <s7>` order; `generation_ordinal = 1 + |distinct|`. |
+| D2 | `P2`'s `generation_ordinal` traversal domain | The **current verifier-controlled repository evaluation commit**, resolved before `N1`, is the sole traversal anchor. The verifier counts distinct `authority_tuple.generation_identity` values already recorded in committed canonical `S10.result-manifest.json` artifacts reachable from that evaluation commit; `generation_ordinal = 1 + |distinct|`. No `S7`, producer echo, or caller-supplied ancestry value participates. |
 | D3 | §8.3 projection member file names | Fixed literal names: `code-region.bin`, `Info.plist`, `CodeResources`, `superblob-index.bin`, `CodeDirectory.bin`, `Entitlements.blob`, `DER-Entitlements.blob`, `identity.json`. The bundle-relative mapping lives inside `identity.json`. |
-| D4 | `P13`/`P25` closed personal-value pattern set | `FORBIDDEN_PERSONAL_CLASSES` = `EMAIL_ADDRESS`, `CERTIFICATE_COMMON_NAME`, `DESIGNATED_REQUIREMENT_EXPRESSION`, `STANDALONE_TEAM_IDENTIFIER_FIELD`, `PERSONAL_NAME_FIELD_KEY`, each with an exact regex or exact key name (Task 1). The scan is declared-or-textual-member scoped, never over the opaque `CodeDirectory`. |
+| D4 | `P13`/`P25` privacy implementation discipline | Revision-7 §12.4 semantic prohibited classes remain authoritative; this plan does **not** redefine them as a closed regex vocabulary. The implementation uses an explicit typed scan-surface registry: structured JSON/plist fields are parsed and inspected by semantic field role, permitted textual surfaces receive value-pattern checks, elided member names are scanned as names, and opaque binary surfaces (`CodeDirectory`, code region, DER, raw superblob bytes) are never UTF-8/ignore decoded. Regex/name stems are deterministic aids only, not the definition of a prohibited class. |
 | D5 | `V-20`'s unfilled-work marker tokens | The plan fixes `PLACEHOLDER_TOKENS = ("TBD", "TODO", "FIXME", "XXX", "LOREM")` for the Evidence-DAG test-side scanner only; `V-20` itself remains a spec-document check and is not re-implemented. |
 | D6 | `identity.json` field names/types | `IDENTITY_MANIFEST_FIELDS` (Task 1): the §8.2 enumeration, closed, with JSON types. Unknown keys are rejected. |
 | D7 | `S1`'s canonical serialization | UTF-8, no BOM, keys sorted, no insignificant whitespace, one trailing newline — via `canonical_text` + UTF-8, i.e. the spec's §12.2 rule expressed with the project's existing canonical helper. |
@@ -1361,198 +1361,110 @@ git commit -m "feat(evidence-dag): add read-only Mach-O/CodeDirectory parser and
 
 ---
 
-## Task 4: Verifier-derived authority tuple, echo coherence, generation identity
+## Task 4: Verifier-derived authority tuple, pre-N1 generation identity, and echo coherence
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. No target-Mac evidence and no live Stage-B action.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_authority.py`
 - Test: `tests/gate0/unit/test_evidence_dag_authority.py`
 
-**Interfaces:**
-- Consumes: `macos_stage_b_evidence_git.GitObjectStore`, `macos_stage_b_evidence_constants`
-  (`AUTHORITY_PATHS`, `failed`, `satisfied`, `PredicateResult`).
-- Produces: `AuthorityTuple` dataclass (`base_controller_commit`, `applicable_spec_blob`,
-  `applicable_plan_blob`, `design_record_blob`, `decision_record_id`, `generation_ordinal`,
-  `generation_identity`) with `as_dict()`; `DESIGN_DECISION_RECORD_ID`; `derive_generation_ordinal(store, evaluation_commit) -> int`; `derive_generation_identity(authority, ordinal) -> str`; `derive_authority(store, base_commit, *, ancestry_commit) -> AuthorityTuple`; `evaluate_p1(store, base_commit, s3_echo, *, ancestry_commit) -> PredicateResult`; `evaluate_p2(store, authority, ancestry_commit) -> PredicateResult`; `resolve_design_record_digest(store, base_commit) -> str`. One ordinal routine owns both production and verification.
+**Governing design:** Revision-7 §5.2 P1/P2 and §7.1–§7.3. The current repository evaluation commit exists before N1 and is the only ordinal traversal anchor. S7 is created later and is forbidden from authority derivation.
 
-- [ ] **Step 1: Write the failing test**
+**Interfaces:**
+- `AuthorityTuple(base_controller_commit, applicable_spec_blob, applicable_plan_blob, design_record_blob, decision_record_id, generation_ordinal, generation_identity)`
+- `derive_generation_ordinal(store, evaluation_commit) -> int`
+- `derive_generation_identity(authority_without_identity, ordinal) -> str`
+- `derive_authority(store, evaluation_commit) -> AuthorityTuple`
+- `evaluate_p1(store, evaluation_commit, s3_echo) -> PredicateResult`
+- `evaluate_p2(store, evaluation_commit, authority) -> PredicateResult`
+- `resolve_design_record_digest(store, evaluation_commit) -> str`
+
+No production function accepts an ancestry/S7 selector.
+
+- [ ] **Step 1 — RED**
 
 ```python
-"""Verifier-derived authority tuple, S3 echo coherence (P1), generation identity (P2)."""
-from __future__ import annotations
-
-import subprocess
-from pathlib import Path
-
-import pytest
-
-from gate0.feasibility.macos_stage_b_evidence_authority import (
-    DESIGN_DECISION_RECORD_ID, derive_authority, derive_generation_identity,
-    evaluate_p1, evaluate_p2, resolve_design_record_digest,
-)
-from gate0.feasibility.macos_stage_b_evidence_constants import AUTHORITY_PATHS
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-
-
-@pytest.fixture
-def authority_repo(tmp_path: Path) -> GitObjectStore:
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
-    for key, path in AUTHORITY_PATHS.items():
-        target = repo / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(f"{key}\n", encoding="utf-8")
-    (repo / "README.md").write_text("root\n", encoding="utf-8")
-    return GitObjectStore(repo)
-
-
-def _commit(store: GitObjectStore, message: str, parents: tuple[str, ...] = ()) -> str:
-    entries = {p.relative_to(store.repo_root).as_posix(): store.write_blob(p.read_bytes())
-               for p in store.repo_root.rglob("*") if p.is_file() and ".git" not in p.parts}
-    return store.create_commit(store.create_tree(entries), parents, message)
-
-
-def test_authority_tuple_is_derived_from_repository_authority(authority_repo: GitObjectStore):
-    head = _commit(authority_repo, "root")
-    authority = derive_authority(authority_repo, head, ancestry_commit=head)
-    assert authority.base_controller_commit == head
-    assert authority.applicable_spec_blob == authority_repo.blob_at(
-        head, AUTHORITY_PATHS["evidence_dag_spec"])
-    assert authority.applicable_plan_blob == authority_repo.blob_at(head, AUTHORITY_PATHS["rev9_plan"])
-    assert authority.design_record_blob == authority_repo.blob_at(head, AUTHORITY_PATHS["design_record"])
-    assert authority.decision_record_id == DESIGN_DECISION_RECORD_ID
+def test_authority_is_frozen_from_the_current_pre_n1_evaluation_point(authority_repo):
+    evaluation = _commit(authority_repo, "evaluation-1")
+    authority = derive_authority(authority_repo, evaluation)
+    assert authority.base_controller_commit == evaluation
     assert authority.generation_ordinal == 1
+    assert authority.applicable_spec_blob == authority_repo.blob_at(
+        evaluation, AUTHORITY_PATHS["evidence_dag_spec"])
     assert len(authority.generation_identity) == 64
 
+def test_next_evaluation_point_counts_distinct_committed_s10_identities(authority_repo):
+    first = _commit(authority_repo, "evaluation-1")
+    a1 = derive_authority(authority_repo, first)
+    manifest = authority_repo.write_blob(canonical_bytes({
+        "authority_tuple": a1.as_dict()}))
+    second_tree = authority_repo.create_tree({
+        **authority_repo.list_tree(first),
+        "results/S10.result-manifest.json": manifest})
+    second = authority_repo.create_commit(second_tree, (first,), "evaluation-2")
+    a2 = derive_authority(authority_repo, second)
+    assert a2.generation_ordinal == 2
+    assert a2.generation_identity != a1.generation_identity
+    assert evaluate_p2(authority_repo, second, a2) == ("SATISFIED", None, None)
 
-def test_generation_identity_is_derived_and_collision_fails_closed(authority_repo: GitObjectStore):
-    head = _commit(authority_repo, "root")
-    authority = derive_authority(authority_repo, head, ancestry_commit=head)
-    assert derive_generation_identity(authority, authority.generation_ordinal) == authority.generation_identity
-    # A second generation whose S10 records the first identity must get ordinal 2.
-    manifest = authority_repo.write_blob(
-        b'{"generation_identity":"' + authority.generation_identity.encode() + b'"}')
-    tree = authority_repo.create_tree({**authority_repo.list_tree(head),
-                                       "S10/result-manifest.json": manifest})
-    second = authority_repo.create_commit(tree, (head,), "second")
-    later = derive_authority(authority_repo, head, ancestry_commit=second)
-    assert later.generation_ordinal == 2
-    assert evaluate_p2(authority_repo, later, second)[0] == "SATISFIED"
-    # Reusing the first generation authority against altered ancestry must fail closed.
-    assert evaluate_p2(authority_repo, authority, second)[2] == "GENERATION_IDENTITY_COLLISION"
+def test_reused_identity_or_altered_evaluation_point_fails_closed(authority_repo):
+    first = _commit(authority_repo, "evaluation-1")
+    a1 = derive_authority(authority_repo, first)
+    manifest = authority_repo.write_blob(canonical_bytes({"authority_tuple": a1.as_dict()}))
+    second = authority_repo.create_commit(
+        authority_repo.create_tree({**authority_repo.list_tree(first),
+                                    "results/S10.result-manifest.json": manifest}),
+        (first,), "evaluation-2")
+    forged = replace(a1, base_controller_commit=second)
+    assert evaluate_p2(authority_repo, second, forged)[2] == "GENERATION_IDENTITY_COLLISION"
+    assert evaluate_p2(authority_repo, second, a1)[2] == "GENERATION_IDENTITY_COLLISION"
 
-
-def test_p1_fails_closed_on_any_divergent_echo(authority_repo: GitObjectStore):
-    head = _commit(authority_repo, "root")
-    authority = derive_authority(authority_repo, head, ancestry_commit=head)
-    good = authority.as_dict()
-    assert evaluate_p1(authority_repo, head, good, ancestry_commit=head) == ("SATISFIED", None, None)
-    for field in ("base_controller_commit", "applicable_spec_blob", "applicable_plan_blob",
-                  "design_record_blob", "generation_identity"):
-        divergent = {**good, field: "0" * 64}
-        status, _detail, code = evaluate_p1(authority_repo, head, divergent, ancestry_commit=head)
-        assert (status, code) == ("FAILED", "AUTHORITY_ECHO_MISMATCH")
-
-
-def test_design_record_digest_is_the_blob_bytes_digest(authority_repo: GitObjectStore):
-    head = _commit(authority_repo, "root")
-    blob = authority_repo.blob_at(head, AUTHORITY_PATHS["design_record"])
-    assert resolve_design_record_digest(authority_repo, head) == blob
+def test_p1_checks_every_echo_and_design_record_digest(authority_repo):
+    evaluation = _commit(authority_repo, "evaluation")
+    authority = derive_authority(authority_repo, evaluation)
+    assert evaluate_p1(authority_repo, evaluation, authority.as_dict()) == ("SATISFIED", None, None)
+    for field in authority.as_dict():
+        divergent = {**authority.as_dict(), field: ("0" * 64 if field != "generation_ordinal" else 99)}
+        assert evaluate_p1(authority_repo, evaluation, divergent)[2] == "AUTHORITY_ECHO_MISMATCH"
+    assert resolve_design_record_digest(authority_repo, evaluation) == authority.design_record_blob
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+Expected RED: module absent. These tests deliberately never create S7.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_authority.py -q`
-Expected: FAIL — `ModuleNotFoundError`
-
-- [ ] **Step 3: Write minimal implementation**
+- [ ] **Step 2 — minimal implementation**
 
 ```python
-"""Verifier-derived authority values, producer-echo coherence, generation identity.
+RESULT_MANIFEST_NAME = "S10.result-manifest.json"
 
-Nothing here is producer-authored.  ``S3`` may only echo what this module derives, and any
-mismatch fails closed with ``AUTHORITY_ECHO_MISMATCH`` (§7.1/§7.3, P1).  There is no branch
-selector and no owner-ruling machinery (§2.2, DR-9).
-"""
-from __future__ import annotations
-
-import json
-from collections.abc import Mapping
-from dataclasses import asdict, dataclass
-from typing import Any
-
-from gate0.canonical_json import canonical_bytes
-from gate0.feasibility.macos_stage_b_evidence_constants import (
-    AUTHORITY_PATHS, PredicateResult, failed, satisfied,
-)
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-
-DESIGN_DECISION_RECORD_ID = "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20"
-
-GENERATION_IDENTITY_TERMS = ("base_controller_commit", "applicable_spec_blob",
-                             "applicable_plan_blob", "generation_ordinal")
-
-
-@dataclass(frozen=True)
-class AuthorityTuple:
-    base_controller_commit: str
-    applicable_spec_blob: str
-    applicable_plan_blob: str
-    design_record_blob: str
-    decision_record_id: str
-    generation_ordinal: int
-    generation_identity: str
-
-    def as_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
-
-def _resolve(store: GitObjectStore, commit: str, path: str) -> str:
-    blob = store.blob_at(commit, path)
-    if blob is None:
-        raise ValueError(f"AUTHORITY_PATH_UNRESOLVED:{path}")
-    return blob
-
-
-def resolve_design_record_digest(store: GitObjectStore, base_commit: str) -> str:
-    return _resolve(store, base_commit, AUTHORITY_PATHS["design_record"])
-
-
-def _recorded_generation_identities(store: GitObjectStore, ancestry_commit: str) -> set[str]:
-    """Distinct generation identities recorded in committed S10 artifacts reachable from the
-    evaluation point's anchor (plan decision D2)."""
-    found: set[str] = set()
-    for commit in store.ancestor_commits(ancestry_commit):
-        for path, _blob in store.list_tree(commit).items():
-            if not path.endswith("result-manifest.json"):
+def _recorded_generation_identities(store, evaluation_commit):
+    found = set()
+    for commit in store.ancestor_commits(store.rev_parse(evaluation_commit)):
+        for repo_path in store.list_tree(commit):
+            if repo_path.rsplit("/", 1)[-1] != RESULT_MANIFEST_NAME:
                 continue
             try:
-                payload = json.loads(store.read_bytes(commit, path))
-            except (ValueError, TypeError):
+                value = json.loads(store.read_bytes(commit, repo_path))
+            except (ValueError, TypeError, UnicodeDecodeError):
                 continue
-            value = payload.get("generation_identity") if isinstance(payload, Mapping) else None
-            if isinstance(value, str):
-                found.add(value)
-    return found
+            authority = value.get("authority_tuple") if isinstance(value, Mapping) else None
+            identity = authority.get("generation_identity") if isinstance(authority, Mapping) else None
+            if isinstance(identity, str) and identity:
+                found.add(identity)
+    return frozenset(found)
 
+def derive_generation_ordinal(store, evaluation_commit):
+    resolved = store.rev_parse(evaluation_commit)
+    return 1 + len(_recorded_generation_identities(store, resolved))
 
-def derive_generation_ordinal(store: GitObjectStore, evaluation_commit: str) -> int:
-    return 1 + len(_recorded_generation_identities(store, evaluation_commit))
-
-
-def derive_generation_identity(authority: AuthorityTuple, ordinal: int) -> str:
-    import hashlib
+def derive_generation_identity(authority, ordinal):
     terms = [authority.base_controller_commit, authority.applicable_spec_blob,
              authority.applicable_plan_blob, ordinal]
     return hashlib.sha256(canonical_bytes(terms)).hexdigest()
 
-
-def derive_authority(store: GitObjectStore, base_commit: str, *,
-                     ancestry_commit: str) -> AuthorityTuple:
-    resolved = store.rev_parse(base_commit)
-    ordinal = derive_generation_ordinal(store, ancestry_commit)
+def derive_authority(store, evaluation_commit):
+    resolved = store.rev_parse(evaluation_commit)
+    ordinal = derive_generation_ordinal(store, resolved)
     draft = AuthorityTuple(
         base_controller_commit=resolved,
         applicable_spec_blob=_resolve(store, resolved, AUTHORITY_PATHS["evidence_dag_spec"]),
@@ -1561,336 +1473,176 @@ def derive_authority(store: GitObjectStore, base_commit: str, *,
         decision_record_id=DESIGN_DECISION_RECORD_ID,
         generation_ordinal=ordinal,
         generation_identity="")
-    return AuthorityTuple(**{**draft.as_dict(),
-                             "generation_identity": derive_generation_identity(draft, ordinal)})
+    return replace(draft, generation_identity=derive_generation_identity(draft, ordinal))
 
+def evaluate_p1(store, evaluation_commit, s3_echo):
+    expected = derive_authority(store, evaluation_commit).as_dict()
+    return satisfied() if dict(s3_echo) == expected else failed(
+        "AUTHORITY_ECHO_MISMATCH", "S3 authority echo differs from pre-N1 verifier authority")
 
-def evaluate_p1(store: GitObjectStore, base_commit: str,
-                s3_echo: Mapping[str, Any], *, ancestry_commit: str) -> PredicateResult:
-    derived = derive_authority(store, base_commit, ancestry_commit=ancestry_commit).as_dict()
-    for field, expected in derived.items():
-        if s3_echo.get(field) != expected:
-            return failed("AUTHORITY_ECHO_MISMATCH", f"{field} differs from the verifier-derived value")
-    return satisfied()
-
-
-def evaluate_p2(store: GitObjectStore, authority: AuthorityTuple,
-                ancestry_commit: str) -> PredicateResult:
-    ordinal = derive_generation_ordinal(store, ancestry_commit)
-    if authority.generation_ordinal != ordinal:
-        return failed("GENERATION_IDENTITY_COLLISION", "generation ordinal differs from verifier derivation")
-    expected = derive_generation_identity(authority, ordinal)
-    if authority.generation_identity != expected:
-        return failed("GENERATION_IDENTITY_COLLISION", "generation identity differs from verifier derivation")
+def evaluate_p2(store, evaluation_commit, authority):
+    expected = derive_authority(store, evaluation_commit)
+    if authority.base_controller_commit != store.rev_parse(evaluation_commit):
+        return failed("GENERATION_IDENTITY_COLLISION", "authority belongs to another evaluation point")
+    if authority.generation_ordinal != expected.generation_ordinal:
+        return failed("GENERATION_IDENTITY_COLLISION", "ordinal mismatch/reuse")
+    if authority.generation_identity != expected.generation_identity:
+        return failed("GENERATION_IDENTITY_COLLISION", "identity mismatch/reuse")
     return satisfied()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+`EvidenceDagRun` freezes `evaluation_commit` once at construction from the resolved Gate-0 controller and calls `derive_authority(store, self.evaluation_commit)`; no later stage can substitute it.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_authority.py -q`
-Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
-
-- [ ] **Step 5: Run the regression subset**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 3 — GREEN**
 
 ```bash
-git add src/gate0/feasibility/macos_stage_b_evidence_authority.py \
-        tests/gate0/unit/test_evidence_dag_authority.py
-git commit -m "feat(evidence-dag): add verifier-derived authority tuple, P1 echo coherence, P2 identity"
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_authority.py -q
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 ```
+
+- [ ] **Step 4 — commit**
+
+```bash
+git add src/gate0/feasibility/macos_stage_b_evidence_authority.py tests/gate0/unit/test_evidence_dag_authority.py
+git diff --cached --name-only
+git commit -m "feat(evidence-dag): derive authority from the pre-N1 evaluation point"
+```
+
+Stop/refusal: any implementation that derives the tuple from S7, S3, a producer path, or a caller-selected ancestry value is out of contract.
 
 ---
 
-## Task 5: Pre-build snapshot `S1`…`S4` (P3a, P3b, P4, P24)
+## Task 5: Pre-build snapshot `S1`…`S4` — P3a/P3b/P4/P24
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_snapshot.py`
 - Test: `tests/gate0/unit/test_evidence_dag_snapshot.py`
 
-**Interfaces:**
-- Consumes: `macos_stage_b_evidence_constants`; `gate0.canonical_json.canonical_text`;
-  `gate0.feasibility.macos_stage_b_v3_schema.EXECUTION_MODES` (the governing closed vocabulary).
-- Produces: `S1_ROOT_KEYS`, `S1_DEPENDENCY_LIST_KEYS`, `S1_WRITE_ROOT_KEY`, `S1_FIELDS`;
-  `ANCHOR_MEMBER_PATHS`; `SnapshotError`; `canonical_snapshot_bytes(value) -> bytes`;
-  `build_s1(discovery: Mapping[str, Any]) -> bytes`; `render_s2(s1_bytes: bytes, renderer: Callable[[Mapping[str, Any], str], Mapping[str, Any]]) -> bytes`;
-  `build_s3(*, argv, declared_output_root, provenance_token, execution_mode, target_safety_validation_ref, authority_echo) -> bytes`;
-  `build_s4(*, bundle_identifier, signing_policy) -> bytes`; `parse_s1(bytes) -> dict`;
-  `effective_write_root(s1_bytes: bytes) -> str`; `evaluate_p3a(frozen_s1: bytes, render_input_used: bytes) -> PredicateResult`;
-  `evaluate_p3b(s3_bytes: bytes, effective_root: str) -> PredicateResult`;
-  `evaluate_p4(scratch_signing_bytes: bytes, s2_bytes: bytes) -> PredicateResult`;
-  `evaluate_p24(s3_bytes: bytes) -> PredicateResult`.
+**Governing design:** §12.2, P3a/P3b/P4/P24, plus the already-governing v3 execution-mode vocabulary and target-safety artifact validator. P24 checks envelope **acceptance**, not target-safety `VALIDATED` and not a resurrected target-safety predicate.
 
-- [ ] **Step 1: Write the failing test**
+**Interfaces:**
+- existing S1/S2/S3/S4 builders remain as before;
+- `OUTPUT_ROOT_PROVENANCE = "S1_ROOTS_OUTPUT"`;
+- `output_root_provenance_token(root) -> str` returns `"S1_ROOTS_OUTPUT:" + sha256(root UTF-8)`;
+- `evaluate_p3b(s1_bytes, s3_bytes) -> PredicateResult`;
+- `evaluate_p24(store, s3_bytes, *, evaluation_commit) -> PredicateResult`.
+P24 resolves `target_safety_validation_ref` from the evaluation commit, parses that tracked JSON, runs the existing `validate_target_safety_artifact`, requires its v3 `configuration_binding.execution_mode` to equal S3's mode, and requires the mode to be in the same `EXECUTION_MODES` vocabulary consumed by the existing v3 envelope validator. It never requires `derive_target_safety_state(...) == VALIDATED`.
+
+- [ ] **Step 1 — RED (nine tests; count preserved)**
 
 ```python
-"""S1..S4 pre-build snapshot and P3a/P3b/P4/P24."""
-from __future__ import annotations
+def test_s1_is_canonical_and_closed_over_the_renderer_effective_fields(): ...
+def test_s1_rejects_unresolved_or_tilde_bearing_values(): ...
+def test_render_s2_is_deterministic_and_plist_canonical(): ...
+def test_anchor_member_paths_are_exactly_the_four_inputs(): ...
+def test_p3a_fails_when_render_input_is_not_the_frozen_s1(): ...
 
-import json
-import plistlib
-
-from gate0.feasibility.macos_stage_b_evidence_snapshot import (
-    ANCHOR_MEMBER_PATHS, S1_FIELDS, SnapshotError, build_s1, build_s3, build_s4,
-    canonical_snapshot_bytes, effective_write_root, evaluate_p3a, evaluate_p3b, evaluate_p4,
-    evaluate_p24, render_s2,
-)
-
-AUTHORITY_ECHO = {
-    "base_controller_commit": "a" * 40, "applicable_spec_blob": "b" * 40,
-    "applicable_plan_blob": "c" * 40, "design_record_blob": "d" * 40,
-    "decision_record_id": "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
-    "generation_ordinal": 1, "generation_identity": "e" * 64}
-
-
-def _discovery(root="/tmp/gate0"):
-    return {
-        "roots": {"worktree": f"{root}", "worktree_src": f"{root}/src", "python": f"{root}/py",
-                  "python_runtime": f"{root}/pyrt", "model": f"{root}/model",
-                  "synthetic": f"{root}/syn", "ffmpeg": f"{root}/ffmpeg",
-                  "ffprobe": f"{root}/ffprobe", "output": f"{root}/out"},
-        "tool_dependency_roots": [f"{root}/tool-dep"],
-        "python_dependency_roots": [f"{root}/py-dep"]}
-
-
-def test_s1_is_canonical_and_closed_over_the_renderer_effective_fields():
-    raw = build_s1(_discovery())
-    text = raw.decode("utf-8")
-    assert text.endswith("\n") and not text.endswith("\n\n")
-    payload = json.loads(text)
-    assert set(payload) == set(S1_FIELDS)
-    assert text == canonical_snapshot_bytes(payload).decode("utf-8")
-    assert effective_write_root(raw) == "/tmp/gate0/out"
-
-
-def test_s1_rejects_unresolved_or_tilde_bearing_values():
-    bad = _discovery()
-    bad["roots"]["model"] = "~/models"
-    try:
-        build_s1(bad)
-    except SnapshotError as exc:
-        assert "UNRESOLVED_PATH" in str(exc)
-    else:
-        raise AssertionError("unresolved path accepted")
-
-
-def test_render_s2_is_deterministic_and_plist_canonical():
-    def renderer(discovery: dict, output_root: str) -> dict:
-        return {"com.apple.security.app-sandbox": True,
-                "com.apple.security.temporary-exception.files.absolute-path.read-write":
-                    [output_root + "/"]}
+def test_p3b_requires_unique_effective_root_declared_root_and_provenance_token():
     s1 = build_s1(_discovery())
-    first, second = render_s2(s1, renderer), render_s2(s1, renderer)
-    assert first == second
-    assert plistlib.loads(first)["com.apple.security.app-sandbox"] is True
-
-
-def test_anchor_member_paths_are_exactly_the_four_inputs():
-    assert ANCHOR_MEMBER_PATHS == {
-        "S1": "inputs/S1.render-input.json", "S2": "inputs/S2.entitlements.plist",
-        "S3": "inputs/S3.run-config.json", "S4": "inputs/S4.source-identity.json"}
-
-
-def test_p3a_fails_when_render_input_is_not_the_frozen_s1():
-    s1 = build_s1(_discovery())
-    assert evaluate_p3a(s1, s1) == ("SATISFIED", None, None)
-    status, _detail, code = evaluate_p3a(s1, build_s1(_discovery("/tmp/other")))
-    assert (status, code) == ("FAILED", "RENDER_INPUT_NOT_FROZEN")
-
-
-def test_p3b_fails_when_declared_root_disagrees_with_effective_root():
-    s3 = build_s3(argv=("--output-root", "/tmp/gate0/out"), declared_output_root="/tmp/gate0/out",
-                  provenance_token="DECLARED_OUTPUT_ROOT", execution_mode="STAGE_B_NETWORK_EVIDENCE_ONLY",
-                  target_safety_validation_ref="target-safety.json", authority_echo=AUTHORITY_ECHO)
-    assert evaluate_p3b(s3, "/tmp/gate0/out") == ("SATISFIED", None, None)
-    status, _detail, code = evaluate_p3b(s3, "/tmp/elsewhere")
-    assert (status, code) == ("FAILED", "OUTPUT_ROOT_AMBIGUOUS")
-
-
-def test_p4_fails_when_scratch_bytes_differ_from_s2():
-    s2 = b"<plist/>"
-    assert evaluate_p4(s2, s2) == ("SATISFIED", None, None)
-    status, _detail, code = evaluate_p4(b"<plist>other</plist>", s2)
-    assert (status, code) == ("FAILED", "SIGNING_ENTITLEMENTS_NOT_FROZEN")
-
-
-def test_p24_rejects_unknown_execution_mode_and_missing_target_safety_ref():
-    good = build_s3(argv=(), declared_output_root="/tmp/gate0/out",
-                    provenance_token="DECLARED_OUTPUT_ROOT",
+    root = effective_write_root(s1)
+    good = build_s3(argv=("--output-root", root), declared_output_root=root,
+                    provenance_token=output_root_provenance_token(root),
                     execution_mode="STAGE_B_NETWORK_EVIDENCE_ONLY",
-                    target_safety_validation_ref="ts.json", authority_echo=AUTHORITY_ECHO)
-    assert evaluate_p24(good) == ("SATISFIED", None, None)
-    for mutate in ({"execution_mode": "SOMETHING_ELSE"}, {"target_safety_validation_ref": ""}):
-        broken = json.loads(good)
-        broken.update(mutate)
-        status, _detail, code = evaluate_p24(canonical_snapshot_bytes(broken))
-        assert (status, code) == ("FAILED", "ENVELOPE_REFERENCE_NOT_ACCEPTED")
+                    target_safety_validation_ref="docs/gate0/target-safety/valid.json",
+                    authority_echo=AUTHORITY_ECHO)
+    assert evaluate_p3b(s1, good) == ("SATISFIED", None, None)
+    for mutate in (
+        {"declared_output_root": "/tmp/other"},
+        {"output_root_provenance": "S1_ROOTS_OUTPUT:" + "0" * 64},
+    ):
+        payload = {**json.loads(good), **mutate}
+        assert evaluate_p3b(s1, canonical_snapshot_bytes(payload))[2] == "OUTPUT_ROOT_AMBIGUOUS"
 
+def test_p4_fails_when_scratch_bytes_differ_from_s2(): ...
 
-def test_s3_records_the_authority_echo_and_s4_carries_only_prebuild_values():
-    s3 = json.loads(build_s3(argv=("--a",), declared_output_root="/tmp/gate0/out",
-                             provenance_token="DECLARED_OUTPUT_ROOT",
+def test_p24_requires_governing_envelope_acceptance_not_presence(repo_with_target_safety):
+    store, evaluation, valid_ref, invalid_ref = repo_with_target_safety
+    good = build_s3(argv=(), declared_output_root="/tmp/gate0/out",
+                    provenance_token=output_root_provenance_token("/tmp/gate0/out"),
+                    execution_mode="STAGE_B_NETWORK_EVIDENCE_ONLY",
+                    target_safety_validation_ref=valid_ref, authority_echo=AUTHORITY_ECHO)
+    assert evaluate_p24(store, good, evaluation_commit=evaluation) == ("SATISFIED", None, None)
+    rejected = {**json.loads(good), "target_safety_validation_ref": invalid_ref}
+    assert evaluate_p24(store, canonical_snapshot_bytes(rejected),
+                        evaluation_commit=evaluation)[2] == "ENVELOPE_REFERENCE_NOT_ACCEPTED"
+    mismatched = {**json.loads(good), "execution_mode": "STAGE_A_AND_STAGE_B"}
+    assert evaluate_p24(store, canonical_snapshot_bytes(mismatched),
+                        evaluation_commit=evaluation)[2] == "ENVELOPE_REFERENCE_NOT_ACCEPTED"
+
+def test_s3_records_authority_echo_and_s4_only_prebuild_signing_policy():
+    s3 = json.loads(build_s3(argv=(), declared_output_root="/tmp/gate0/out",
+                             provenance_token=output_root_provenance_token("/tmp/gate0/out"),
                              execution_mode="STAGE_B_NETWORK_EVIDENCE_ONLY",
-                             target_safety_validation_ref="ts.json", authority_echo=AUTHORITY_ECHO))
+                             target_safety_validation_ref="docs/gate0/target-safety/valid.json",
+                             authority_echo=AUTHORITY_ECHO))
     assert s3["authority_echo"] == AUTHORITY_ECHO
-    s4 = json.loads(build_s4(bundle_identifier="org.example.app",
-                             signing_policy={"identity_class": "APPLE_DEVELOPMENT"}))
+    s4 = json.loads(build_s4(
+        bundle_identifier="org.example.app",
+        signing_policy={"code_directory_identity_class":
+                        "SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY"}))
     assert set(s4) == {"bundle_identifier", "signing_policy"}
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+The fixture `repo_with_target_safety` creates two **tracked** target-safety artifacts under the temporary evaluation commit: one structurally valid v3-bound artifact and one present-but-rejected artifact (bad digest/unknown field). It uses the existing target-safety artifact schema; no new target-safety state is invented.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_snapshot.py -q`
-Expected: FAIL — `ModuleNotFoundError`
-
-- [ ] **Step 3: Write minimal implementation**
+- [ ] **Step 2 — minimal implementation corrections**
 
 ```python
-"""Pre-build snapshot: S1 render input, S2 rendered entitlements, S3 run config, S4 source identity.
+def output_root_provenance_token(root):
+    resolved = _resolved(root, "roots.output")
+    return OUTPUT_ROOT_PROVENANCE + ":" + hashlib.sha256(resolved.encode("utf-8")).hexdigest()
 
-S1 is the renderer-effective field set only (§12.2); every path value is already resolved
-absolute.  S3 carries producer-authored argv, the declared output root and provenance token, and
-``execution_mode``; everything else in S3 is an echo of verifier-derived authority.  S4 carries
-pre-build declared values only -- no post-build value may appear in it (§12.4, P11).
-"""
-from __future__ import annotations
-
-import json
-import plistlib
-from collections.abc import Callable, Mapping, Sequence
-from typing import Any
-
-from gate0.canonical_json import canonical_text
-from gate0.feasibility.macos_stage_b_evidence_constants import PredicateResult, failed, satisfied
-from gate0.feasibility.macos_stage_b_v3_schema import EXECUTION_MODES
-
-S1_ROOT_KEYS = ("roots.worktree", "roots.worktree_src", "roots.python", "roots.python_runtime",
-                "roots.model", "roots.synthetic", "roots.ffmpeg", "roots.ffprobe")
-S1_DEPENDENCY_LIST_KEYS = ("tool_dependency_roots", "python_dependency_roots")
-S1_WRITE_ROOT_KEY = "roots.output"
-S1_FIELDS = S1_ROOT_KEYS + S1_DEPENDENCY_LIST_KEYS + (S1_WRITE_ROOT_KEY,)
-
-ANCHOR_MEMBER_PATHS = {"S1": "inputs/S1.render-input.json", "S2": "inputs/S2.entitlements.plist",
-                       "S3": "inputs/S3.run-config.json", "S4": "inputs/S4.source-identity.json"}
-
-
-class SnapshotError(ValueError):
-    """Raised when a snapshot cannot be built from the values presented."""
-
-
-def canonical_snapshot_bytes(value: Any) -> bytes:
-    return canonical_text(value).encode("utf-8")
-
-
-def _resolved(value: str, label: str) -> str:
-    if not isinstance(value, str) or not value:
-        raise SnapshotError(f"MISSING_PATH:{label}")
-    if value.startswith("~") or "$" in value or not value.startswith("/"):
-        raise SnapshotError(f"UNRESOLVED_PATH:{label}")
-    return value
-
-
-def build_s1(discovery: Mapping[str, Any]) -> bytes:
-    roots = discovery.get("roots") or {}
-    payload: dict[str, Any] = {}
-    for key in S1_ROOT_KEYS:
-        field = key.split(".", 1)[1]
-        payload[key] = _resolved(roots.get(field), key)
-    for key in S1_DEPENDENCY_LIST_KEYS:
-        entries = discovery.get(key) or []
-        payload[key] = [_resolved(entry, key) for entry in entries]
-    payload[S1_WRITE_ROOT_KEY] = _resolved(roots.get("output"), S1_WRITE_ROOT_KEY)
-    return canonical_snapshot_bytes(payload)
-
-
-def parse_s1(s1_bytes: bytes) -> dict[str, Any]:
-    payload = json.loads(s1_bytes.decode("utf-8"))
-    if set(payload) != set(S1_FIELDS):
-        raise SnapshotError("S1_NOT_CLOSED_OVER_THE_RENDERER_FIELD_SET")
-    return payload
-
-
-def effective_write_root(s1_bytes: bytes) -> str:
-    return parse_s1(s1_bytes)[S1_WRITE_ROOT_KEY]
-
-
-def render_s2(s1_bytes: bytes,
-              renderer: Callable[[Mapping[str, Any], str], Mapping[str, Any]]) -> bytes:
-    payload = parse_s1(s1_bytes)
-    discovery = {"roots": {key.split(".", 1)[1]: payload[key] for key in S1_ROOT_KEYS},
-                 "tool_dependency_roots": payload["tool_dependency_roots"],
-                 "python_dependency_roots": payload["python_dependency_roots"]}
-    rendered = renderer(discovery, payload[S1_WRITE_ROOT_KEY])
-    return plistlib.dumps(dict(rendered), sort_keys=True)
-
-
-def build_s3(*, argv: Sequence[str], declared_output_root: str, provenance_token: str,
-             execution_mode: str, target_safety_validation_ref: str,
-             authority_echo: Mapping[str, Any]) -> bytes:
-    return canonical_snapshot_bytes({
-        "argv": list(argv),
-        "declared_output_root": _resolved(declared_output_root, "declared_output_root"),
-        "output_root_provenance": provenance_token,
-        "execution_mode": execution_mode,
-        "target_safety_validation_ref": target_safety_validation_ref,
-        "authority_echo": dict(authority_echo)})
-
-
-def build_s4(*, bundle_identifier: str, signing_policy: Mapping[str, Any]) -> bytes:
-    return canonical_snapshot_bytes({"bundle_identifier": bundle_identifier,
-                                     "signing_policy": dict(signing_policy)})
-
-
-def evaluate_p3a(frozen_s1: bytes, render_input_used: bytes) -> PredicateResult:
-    if frozen_s1 != render_input_used:
-        return failed("RENDER_INPUT_NOT_FROZEN", "render input is not the frozen S1")
+def evaluate_p3b(s1_bytes, s3_bytes):
+    s1 = parse_s1(s1_bytes)                  # closed S1 => exactly one roots.output
+    effective = _resolved(s1[S1_WRITE_ROOT_KEY], S1_WRITE_ROOT_KEY)
+    s3 = json.loads(s3_bytes)
+    if s3.get("declared_output_root") != effective:
+        return failed("OUTPUT_ROOT_AMBIGUOUS", "declared/effective root mismatch")
+    if s3.get("output_root_provenance") != output_root_provenance_token(effective):
+        return failed("OUTPUT_ROOT_AMBIGUOUS", "root provenance token mismatch")
     return satisfied()
 
-
-def evaluate_p3b(s3_bytes: bytes, effective_root: str) -> PredicateResult:
-    declared = json.loads(s3_bytes.decode("utf-8")).get("declared_output_root")
-    if declared != effective_root:
-        return failed("OUTPUT_ROOT_AMBIGUOUS", "declared root disagrees with the effective root")
-    return satisfied()
-
-
-def evaluate_p4(scratch_signing_bytes: bytes, s2_bytes: bytes) -> PredicateResult:
-    if scratch_signing_bytes != s2_bytes:
-        return failed("SIGNING_ENTITLEMENTS_NOT_FROZEN", "scratch bytes differ from S2")
-    return satisfied()
-
-
-def evaluate_p24(s3_bytes: bytes) -> PredicateResult:
-    payload = json.loads(s3_bytes.decode("utf-8"))
-    if payload.get("execution_mode") not in EXECUTION_MODES:
-        return failed("ENVELOPE_REFERENCE_NOT_ACCEPTED", "execution_mode not accepted by the envelope")
-    if not payload.get("target_safety_validation_ref"):
-        return failed("ENVELOPE_REFERENCE_NOT_ACCEPTED", "target_safety_validation_ref absent")
+def evaluate_p24(store, s3_bytes, *, evaluation_commit):
+    s3 = json.loads(s3_bytes)
+    mode = s3.get("execution_mode")
+    if mode not in EXECUTION_MODES:
+        return failed("ENVELOPE_REFERENCE_NOT_ACCEPTED", "execution_mode rejected")
+    ref = s3.get("target_safety_validation_ref")
+    if not isinstance(ref, str) or not ref or store.blob_at(evaluation_commit, ref) is None:
+        return failed("ENVELOPE_REFERENCE_NOT_ACCEPTED", "target-safety reference unresolved")
+    try:
+        artifact = json.loads(store.read_bytes(evaluation_commit, ref))
+        accepted = validate_target_safety_artifact(artifact)
+    except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return failed("ENVELOPE_REFERENCE_NOT_ACCEPTED", f"target-safety envelope rejected:{exc}")
+    binding = accepted.get("configuration_binding", {})
+    if binding.get("receipt_schema_version") != STAGE_B_SCHEMA_VERSION_V3:
+        return failed("ENVELOPE_REFERENCE_NOT_ACCEPTED", "not a v3 envelope binding")
+    if binding.get("execution_mode") != mode:
+        return failed("ENVELOPE_REFERENCE_NOT_ACCEPTED", "execution-mode binding mismatch")
     return satisfied()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+All unchanged S1/S2/P3a/P4/builders from the previous candidate remain in this task verbatim except that `build_s3` stores the closed provenance token and `build_s4` uses the privacy-minimal CodeDirectory identity-class policy.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_snapshot.py -q`
-Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
-
-- [ ] **Step 5: Run the regression subset**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 3 — GREEN**
 
 ```bash
-git add src/gate0/feasibility/macos_stage_b_evidence_snapshot.py \
-        tests/gate0/unit/test_evidence_dag_snapshot.py
-git commit -m "feat(evidence-dag): add S1..S4 pre-build snapshot with P3a/P3b/P4/P24"
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_snapshot.py -q
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 ```
+
+- [ ] **Step 4 — commit**
+
+```bash
+git add src/gate0/feasibility/macos_stage_b_evidence_snapshot.py tests/gate0/unit/test_evidence_dag_snapshot.py
+git diff --cached --name-only
+git commit -m "feat(evidence-dag): enforce root provenance and envelope acceptance"
+```
+
+Stop/refusal: do not add `TARGET_SAFETY_NOT_VALIDATED`, require `VALIDATED`, or invent a new target-safety predicate.
 
 ---
 
