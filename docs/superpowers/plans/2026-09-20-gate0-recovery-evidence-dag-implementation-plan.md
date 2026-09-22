@@ -5119,9 +5119,9 @@ Before this plan is frozen for independent review, the authoring run must execut
 | 15 | 7 |
 | 16 | 3 |
 | 17 | 7 |
-| **Total** | **116** |
+| **Total** | **117** |
 
-The observed pre-plan baseline is 1028 passing tests with 2 deselected, so the static expected collection delta is +116 new test functions and a nominal 1144 passing tests if one function maps to one collected node and no pre-existing collection cardinality changes. Runtime pytest collection/output remains authoritative; implementation must record and reconcile any parametrization/collection delta rather than editing the arithmetic by hand.
+The observed pre-plan baseline is 1028 passing tests with 2 deselected, so the static expected collection delta is +117 new test functions and a nominal 1145 passing tests if one function maps to one collected node and no pre-existing collection cardinality changes. Runtime pytest collection/output remains authoritative; implementation must record and reconcile any parametrization/collection delta rather than editing the arithmetic by hand.
 
 The authoring audit derives the table with this parser over the exact plan text:
 
@@ -5137,7 +5137,7 @@ for task in range(1, 18):
     counts[task] = len(re.findall(r"^def test_[A-Za-z0-9_]+\(", plan[start:end], re.M))
 assert counts == {1:11,2:8,3:8,4:4,5:9,6:5,7:11,8:6,9:7,10:5,11:9,12:4,
                   13:6,14:7,15:7,16:3,17:7}
-assert sum(counts.values()) == 116
+assert sum(counts.values()) == 117
 ~~~
 
 9. **Nested Git tree proof.** Task 2 contains one tree with inputs/deep/S1.json and seal/identity.json and its create_tree recursively emits leaf-only mktree entries.
