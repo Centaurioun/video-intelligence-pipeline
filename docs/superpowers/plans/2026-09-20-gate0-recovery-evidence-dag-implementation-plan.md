@@ -3266,7 +3266,8 @@ def _mode_a(store, recorded, *, package_commit, seal_commit, durable_ref):
             seal_commit=seal_commit, durable_ref=durable_ref)
     if recorded.kind == "blob_oid":
         return retained_blob_reference(
-            store, recorded, package_commit=package_commit, seal_commit=seal_commit)
+            store, recorded, package_commit=package_commit, seal_commit=seal_commit,
+            durable_ref=durable_ref)
     if recorded.kind in {"commit_oid", "tree_oid"}:
         return store.object_reachable_from_ref(
             str(recorded.value),
