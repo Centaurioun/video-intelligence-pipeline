@@ -81,19 +81,16 @@ It must test at least:
 
 ## 5. Independent review portfolio
 
-Use four read-only lanes on exactly the same proposed review subject.
+Use three read-only lanes on exactly the same proposed review subject.
 
-### RR10-1 — Authority / C² / supersession
-Owner-delegated scope, OD-1(b)-only authority, historical B1 supersession, higher-authority C² compatibility, authority bootstrap/circularity, non-authorization boundaries.
+### RR10-1 — Authority / C² / mechanical-reference closure
+Owner-delegated scope, OD-1(b)-only authority, historical B1 supersession, higher-authority C² compatibility, authority bootstrap/circularity, non-authorization boundaries; plus fresh counts, graph closure, P19/P20 counts, arm-(d) mechanics, stale references and placeholder/static closure.
 
 ### RR10-2 — Measurement-origin continuity
-RR9-2-F01 closure, production measure-and-handoff boundary, test-only sentinel oracle, replay/recompute/forgery bypasses, P3a/P3b/P4 preservation.
+RR9-2-F01 closure, production measure-and-handoff boundary, test-only sentinel oracle, replay/recompute/forgery bypasses, P3a/P3b/P4 preservation, capability-versus-event evidence discipline.
 
 ### RR10-3 — Policy closure / canonical roles / privacy
-Verifier-derived expected policy independence, exact key/value closure, canonical-role completeness, dependency-list semantics, P7/P8/P10/P25 interactions, historical B1 non-resurrection.
-
-### RR10-4 — Mechanical / graph / reference-retention closure
-Fresh counts, edges/non-edges, predicate/code bijection, Tier-1 coverage, P19/P20 counts, arm-(d) mechanics, stale refs, placeholders, changed-region regression.
+Verifier-derived expected-policy independence, exact key/value closure, canonical-role completeness, dependency-list semantics, P7/P8/P10/P25 interactions, historical B1 non-resurrection, privacy/retention consequences.
 
 All lanes:
 - review `47f4456ef813c081f26297237a0801358b5da7fe` only;
