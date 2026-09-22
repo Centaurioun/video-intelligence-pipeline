@@ -2,7 +2,7 @@
 
 **Lane:** `RR9-1`  
 **Role:** `AUTHORITY_SCOPE_MECHANICAL`  
-**State:** `CHECKPOINT_IN_PROGRESS`  
+**State:** `FINAL`  
 **Review subject:** `44efd6276193590f21ad17620ed8e33111ee579a`  
 **Review subject spec blob:** `b241a73a80a51ab2bc477dae0730e62beaf8c65f`  
 **Branch:** `review/gate0-rev9-r1-authority-scope-v1`  
@@ -187,6 +187,46 @@ runtime evidence and are not promoted to `MEASURED` runtime facts. This lane doe
 Generation B, N5, a Mac runtime property, a live probe, a provider/model call, or protected-media
 processing occurred.
 
-This checkpoint is intentionally not the terminal lane verdict. A fresh final verification pass must
-re-read branch ancestry, the frozen spec/ruling/plan blobs, the mechanical closure surfaces, V-20,
-changed paths and canonical-main non-mutation before a terminal handoff is emitted.
+## 9. Final verification pass
+
+The required in-progress checkpoint was committed first at
+`aab9c1fac16228012d31d5015f2192ee296f5284`. A separate fresh verification pass then re-read the
+frozen candidate and independently reproduced the review-critical results:
+
+- review-subject spec blob = `b241a73a80a51ab2bc477dae0730e62beaf8c65f`;
+- graph/count tuple =
+  `nodes=12, conditional=0, stages=9, sub-stages=5, ranks=10, edges=28, non-edges=3, predicates=29, codes=29, checks=21, Tier-1 rows=21, load-bearing tables=8`;
+- zero self/future/rank-mismatch/duplicate edges;
+- exact equal-rank-pair / non-edge set equality;
+- exact predicate↔failure-code bijection and zero uncovered predicates in the Tier-1 predicate-bearing rows;
+- V-20 token counts outside its own row = `TODO 0 / TBD 0 / FIXME 0 / XXX 0`, with zero empty headings;
+- CR-02 anchors re-resolved at N1/P1 → §7.2 and DR-6 → §12.4;
+- CR-03 anchors re-resolved at S3 node/§7.3/P24/Tier-1 row 17/V-12, with the explicit no-P3a/P3b-`argv` claim intact;
+- historical B+D1 ruling blob =
+  `82f035fbe45f4af99a72174b7af7bdb54609789e`;
+- convergence successor ruling blob =
+  `9570052f5b3af5a180f13bbdcd1dc246566e2c1d`;
+- recovery implementation-plan blob =
+  `827ad4e19f56812562dc93376a36f33204800a8d`;
+- `CANONICAL_CONTRACTS.md` and governing C² rev-6 retain their declared immutable blobs;
+- current Gate-0 controller still resolves to
+  `246bc4abadbc74a7ff0690cd45b7b606c5354bbc`;
+- canonical `main` still resolves to
+  `12e3b199591511f46c9e885008ad69237f462fb7`, the same value observed before the lane's memo writes.
+
+The final memo commit itself is intentionally not self-recorded here; its commit/blob identities are
+forward-only handoff evidence and will be re-read after this write.
+
+## 10. Final lane verdict
+
+`LANE_VERDICT = PASS`
+
+`MATERIAL_FINDINGS = NONE`
+
+`NONBLOCKING_FINDINGS = NONE`
+
+`ARCHITECTURE_DECISION_FINDINGS = NONE`
+
+This is only the RR9-1 lane verdict over authority/scope/mechanical closure. It is not a whole-candidate
+certification, owner approval, implementation authorization, runtime policy decision, Gate promotion, or
+evidence that Generation B / N5 / live Stage B occurred.
