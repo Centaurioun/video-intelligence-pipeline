@@ -19,7 +19,7 @@ projection.
 | `decision_scope` | `REPOSITORY_LOCAL_GATE0_REV13_A2R_ARCHITECTURE_SPECIFICATION_REMEDIATION_ONLY` |
 | `decision_time` | `2026-09-22` |
 | `authority` | `EXPLICIT_OWNER_USER_DELEGATION_ARCHITECTURE_SPECIFICATION_CONVERGENCE_ONLY` |
-| `authority_evidence_class` | `DURABLY_RECORDED_OWNER_DECISIONS+REPOSITORY_RESOLVABLE` |
+| `authority_evidence_class` | `EXPLICIT_CURRENT_OWNER_DELEGATION+DURABLY_RECORDED_OWNER_DECISIONS+REPOSITORY_RESOLVABLE` |
 | `supersedes` | `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` |
 | `supersession_scope` | `REVISION_13_A2R_SEED_AUTHORITY_AND_RR12_DIRECTLY_DEPENDENT_CLOSURE_PROVISIONS_ONLY` |
 | `governed_spec_path` | `docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md` |
@@ -37,7 +37,7 @@ projection.
 | `a2r_owner_decision_blob` | `591c525ce8d517d8d44e2fa9f8803a19167c2102` |
 | `dependency_architecture` | `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1` |
 | `seed_authority` | `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1` |
-| `optional_seed_registry` | `EMPTY_CLOSED_SET` |
+| `optional_tool_seed_registry_v1` | `[]` |
 | `python_profile` | `CPython-3.14.7/arm64/python@3.14` |
 | `python_executable_sha256` | `87d4df53fd91304be5bac391fb204643c36b7df2023c04a0953bcbc7d4fdf634` |
 | `python_lock_path` | `requirements/gate0-macos-stage-a.lock` |
@@ -63,7 +63,7 @@ projection.
   "decision_scope": "REPOSITORY_LOCAL_GATE0_REV13_A2R_ARCHITECTURE_SPECIFICATION_REMEDIATION_ONLY",
   "decision_time": "2026-09-22",
   "authority": "EXPLICIT_OWNER_USER_DELEGATION_ARCHITECTURE_SPECIFICATION_CONVERGENCE_ONLY",
-  "authority_evidence_class": "DURABLY_RECORDED_OWNER_DECISIONS+REPOSITORY_RESOLVABLE",
+  "authority_evidence_class": "EXPLICIT_CURRENT_OWNER_DELEGATION+DURABLY_RECORDED_OWNER_DECISIONS+REPOSITORY_RESOLVABLE",
   "supersedes": "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
   "supersession_scope": "REVISION_13_A2R_SEED_AUTHORITY_AND_RR12_DIRECTLY_DEPENDENT_CLOSURE_PROVISIONS_ONLY",
   "governed_spec_path": "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md",
@@ -81,7 +81,7 @@ projection.
   "a2r_owner_decision_blob": "591c525ce8d517d8d44e2fa9f8803a19167c2102",
   "dependency_architecture": "G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1",
   "seed_authority": "G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1",
-  "optional_seed_registry": "EMPTY_CLOSED_SET",
+  "optional_tool_seed_registry_v1": [],
   "python_profile": "CPython-3.14.7/arm64/python@3.14",
   "python_executable_sha256": "87d4df53fd91304be5bac391fb204643c36b7df2023c04a0953bcbc7d4fdf634",
   "python_lock_path": "requirements/gate0-macos-stage-a.lock",
