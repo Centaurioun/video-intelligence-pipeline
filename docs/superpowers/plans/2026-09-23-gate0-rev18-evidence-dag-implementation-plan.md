@@ -22,6 +22,7 @@
 - `GENERATION_B_ELIGIBILITY = BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE` remains true until a separately authorized real profile-freeze measurement produces MEASURED digest/count evidence and a later owner-approved seed-profile record pins it.
 - Tests MUST NOT run `otool`, `file`, Homebrew, pip, dependency installation, `codesign`, real build/sign, live Stage B, Generation B, provider/model calls, protected/archive media, or host-wide scans.
 - All runtime-profile, filesystem, Mach-O, signing, Git-object, S1/S2/S3/S4, seal and package tests use synthetic fixtures under `tmp_path` or an isolated temporary Git repository.
+- Test interpreter precondition: before Task 1, the implementation controller resolves an **already available** Python interpreter as `GATE0_PY` and verifies `"$GATE0_PY" -m pytest --version` reports `pytest 8.3.3`, matching `requirements/gate0.lock`. This plan does not authorize installing Python or pytest. The test interpreter is tooling only and is never evidence for the frozen A2R CPython 3.14.7 runtime subject.
 - Existing v1/v2/v3 Gate-0 tests and behavior remain unchanged unless a task explicitly lists a file to modify.
 - No producer/config/runtime field may select verifier security truth: authority tuple, generation identity, runtime roots, native baseline, optional seeds, parser policy, dependency inventory, retention mode, or oracle.
 - `OPTIONAL_TOOL_SEED_REGISTRY_V1 = []`.
@@ -680,7 +681,7 @@ Do not hand-copy 316 test functions. Use explicit fixture families keyed by cate
 
 - [ ] **Step 5: Add document/table count check test**
 
-Load the approved spec bytes from the pinned implementation branch only as a static test fixture and verify 12/28/29/29/21/316/54/43/43/8 derived echoes. This is document consistency, not runtime evidence.
+Load the approved spec bytes by immutable Git-object read from `b4619eb4a9ea37d63ed3f1e459a690648a4c52cb:docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md` and verify the resolved blob is exactly `21e651503bff6dc2b369ad45923d16a3af8adf1c` before checking 12/28/29/29/21/316/54/43/43/8 derived echoes. This is document consistency, not runtime evidence.
 
 - [ ] **Step 6: GREEN + commit**
 
@@ -712,7 +713,7 @@ Inspect parser actions and assert no `--app`, `--bundle`, `--signed-app` or equi
 
 - [ ] **Step 4: Implement thin CLI**
 
-Provide commands such as `static-check`, `tier1-preentry`, `verify-package` over already-present synthetic/repository evidence. Any command requiring an unauthorized live act exits with a distinct blocked status rather than performing it.
+Provide exactly three non-live subcommands: `static-check`, `tier1-preentry`, and `verify-package`, operating only over already-present synthetic/repository evidence. Any command requiring an unauthorized live act exits with a distinct blocked status rather than performing it.
 
 - [ ] **Step 5: GREEN + commit**
 
@@ -735,11 +736,11 @@ Read script text/AST-like shell tokens and prove it no longer re-runs discovery 
 
 - [ ] **Step 2: RED — sealed destination is required and caller-generic retargeting is absent**
 
-The script must consume one verifier-defined environment contract name owned by the orchestrator/boundary module; tests prove no fallback to arbitrary `$PWD`/caller path.
+The script contract is exactly three required verifier-owned environment variables: `GATE0_STAGE_B_FROZEN_S1`, `GATE0_STAGE_B_FROZEN_S2`, and `GATE0_STAGE_B_SEALED_DESTINATION`. Tests prove all three are required and there is no fallback to arbitrary `$PWD`, caller bundle path, rediscovery output or alternate entitlement file.
 
 - [ ] **Step 3: Modify script minimally**
 
-Keep existing build commands, but replace rediscovery/render-input creation with exact pre-frozen input paths/FDs and destination supplied by the verifier boundary. Do not add any new network/tool discovery behavior.
+Keep existing build commands, but replace rediscovery/render-input creation with the exact bytes/files named by `GATE0_STAGE_B_FROZEN_S1` and `GATE0_STAGE_B_FROZEN_S2`; write only to `GATE0_STAGE_B_SEALED_DESTINATION`. The boundary/orchestrator owns those values; the script must not derive or override them. Do not add any new network/tool discovery behavior.
 
 - [ ] **Step 4: Static GREEN only**
 
@@ -752,7 +753,7 @@ Run the unit test and `bash -n scripts/stage-b-build-app.sh`. Do **not** execute
 ### Task 16: Full synthetic regression, authority guards and implementation receipt
 
 **Files:**
-- Create: `docs/agent-runs/<implementation-run-id>/implementation-receipt.md` during the authorized implementation run.
+- Create: `docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md` during the authorized implementation run.
 - Modify no runtime files unless a test-driven blocker is found and adjudicated through systematic debugging.
 
 **Interfaces:** final implementation candidate only.
