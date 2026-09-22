@@ -2784,7 +2784,7 @@ Stop/refusal: no fifth reference class, no generic mandatory `value` field, and 
 
 ---
 
-## Task 11: Total `P20` retention closure and semantic `V-18`
+## Task 11: Total P20 retention closure and semantic V-18
 
 **Environment classification:** CHATGPT_PORTABLE_EXECUTABLE.
 
@@ -2792,104 +2792,142 @@ Stop/refusal: no fifth reference class, no generic mandatory `value` field, and 
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_retention.py`
 - Test: `tests/gate0/unit/test_evidence_dag_retention.py`
 
-**Governing design:** §9.5 P20 and §15 V-18. Public P20 derives its own complete evidence-value domain from this generation's S8/S9/S11/S12/S10. Slots −4/−6 never enter this domain. The design-record reference/digest exemption remains the explicit §9.5 exemption, not a third retention mode.
+**Governing design:** §9.5 P20 and §15 V-18. Production P20 derives the **complete recorded-evidence-value set** from this generation's S8/S9/S11/S12/S10. No caller supplies values, retention modes, elision bindings, exemptions, or a durable commit/ref. The package durable ref is derived from S10's verifier-bound authority tuple and must point exactly to S13. Slots −4/−6 remain structural state outside P20. The design-record reference/digest exemption is the one explicit §9.5 exemption, not a third mode.
 
 **Interfaces:**
-- `RecordedValue(artifact, field_path, key, value, kind)`
+- `RecordedValue(artifact, artifact_path, field_path, key, value, kind)`
 - `DeclaredFieldSemantic(artifact, name, field_type, source, purpose, consumer)`
 - `collect_recorded_values(store, *, package_commit, seal_commit) -> tuple[RecordedValue,...]`
-- private `_assign_retention_mode(store, recorded, *, package_commit, seal_commit, durable_ref_commit)`
-- `evaluate_p20(store, *, package_commit, seal_commit, durable_ref_commit) -> PredicateResult`
+- private `_assign_retention_mode(store, recorded, *, package_commit, seal_commit, durable_ref)`
+- `evaluate_p20(store, *, package_commit, seal_commit) -> PredicateResult`
 - `evaluate_v18(field_inventory, *, graph_semantics=()) -> PredicateResult`
 
-The recorded-value collector is driven by a closed field registry for S9/S11/S12/S10 plus the retained exact S8 digest. Unknown digest/OID-shaped fields in those JSON artifacts fail collection rather than being silently omitted.
+### Total-value enumeration
+
+The collector parses:
+- exact S8 bytes from `S13:s8/codesign-entitlements.txt`;
+- `S9:seal/identity.json`;
+- S11, S12 and S10 from their exact package paths.
+
+It recursively enumerates **every scalar leaf** of S9/S11/S12/S10. Each leaf is classified by a finite semantic field registry into:
+- `content_sha256`;
+- `blob_oid`;
+- `commit_oid`;
+- `tree_oid`;
+- `retained_structured_value`.
+
+The only excluded leaf paths are:
+1. S9 `unbound_special_slot_state.-4` and `.-6`, because Revision-7 explicitly places them outside P20's evidence-value domain;
+2. the §9.5 design-record reference/digest exemption in S10/S11.
+
+Any other scalar leaf with no registry classification is `RECORDED_VALUE_DOMAIN_INCOMPLETE` and P20 fails. This makes completeness mechanical rather than dependent on a hand-maintained digest-only subset.
 
 - [ ] **Step 1 — RED (9 tests)**
 
 ```python
-def test_collector_derives_complete_domain_and_excludes_unbound_slot_state(generation):
-    repo, seal, package, durable = generation
+def test_collector_enumerates_every_registered_scalar_and_excludes_only_governed_exceptions(
+        generation):
+    repo, seal, package, _ref = generation
     values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
     assert values
-    assert not any(v.key in {"-4", "-6"} for v in values)
+    assert not any(v.field_path[-1:] in {("-4",), ("-6",)}
+                   and v.artifact == "S9" for v in values)
     assert {v.key for v in values} >= {
         "s8_sha256", "requirements_blob_sha256", "cms_signature_blob_sha256",
-        "seal_commit", "seal_tree"}
+        "seal_commit", "seal_tree", "tier1_gate_state", "bundle_identifier"}
+    assert _all_nonexempt_scalar_paths(generation) == {
+        (v.artifact, *v.field_path) for v in values}
 
-def test_mode_a_content_digest_resolves_from_retained_bytes(generation):
-    repo, seal, package, durable = generation
-    value = next(v for v in collect_recorded_values(
-        repo, package_commit=package, seal_commit=seal) if v.key == "s8_sha256")
-    assert _assign_retention_mode(repo, value, package_commit=package,
-                                  seal_commit=seal,
-                                  durable_ref_commit=durable) == MODE_A
+def test_mode_a_resolves_retained_content_and_structured_values(generation):
+    repo, seal, package, durable_ref = generation
+    values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
+    for key in ("s8_sha256", "bundle_identifier", "tier1_gate_state"):
+        value = next(v for v in values if v.key == key)
+        assert _assign_retention_mode(
+            repo, value, package_commit=package,
+            seal_commit=seal, durable_ref=durable_ref) == MODE_A
 
-def test_mode_b_requires_closed_key_p12_binding_measurement_record_and_absent_preimage(generation):
-    repo, seal, package, durable = generation
+def test_mode_b_requires_closed_key_p12_binding_measurement_record_and_absent_preimage(
+        generation):
+    repo, seal, package, durable_ref = generation
     values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
     for key in MEASUREMENT_ONLY_DIGEST_KEYS:
         value = next(v for v in values if v.key == key)
-        assert _assign_retention_mode(repo, value, package_commit=package,
-                                      seal_commit=seal,
-                                      durable_ref_commit=durable) == MODE_B
+        assert _assign_retention_mode(
+            repo, value, package_commit=package,
+            seal_commit=seal, durable_ref=durable_ref) == MODE_B
 
-def test_mode_b_is_refused_when_preimage_is_retained(generation):
-    repo, seal, package, durable = generation
-    values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
-    measurement = next(v for v in values if v.key == "requirements_blob_sha256")
-    injected = repo.write_blob(bytes.fromhex(measurement.value))
-    # The fixture helper rebuilds an S13 whose additional retained object hashes to the
-    # measurement digest; _assign must refuse Mode B rather than laundering it.
-    package2, durable2 = _package_with_digest_preimage(repo, seal, package, measurement.value)
-    assert _assign_retention_mode(repo, measurement, package_commit=package2,
-                                  seal_commit=seal,
-                                  durable_ref_commit=durable2) is None
+def test_mode_b_is_refused_when_measurement_preimage_is_retained(generation):
+    repo, seal, package, durable_ref = generation
+    measurement = next(v for v in collect_recorded_values(
+        repo, package_commit=package, seal_commit=seal)
+        if v.key == "requirements_blob_sha256")
+    package2, durable_ref2 = _package_with_actual_digest_preimage(
+        repo, seal, package, measurement.value)
+    assert content_sha256(_fixture_preimage()) == measurement.value
+    assert _assign_retention_mode(
+        repo, measurement, package_commit=package2,
+        seal_commit=seal, durable_ref=durable_ref2) is None
 
-def test_commit_tree_and_blob_ids_require_type_and_durable_reachability(generation):
-    repo, seal, package, durable = generation
+def test_commit_tree_and_blob_ids_require_type_and_package_ref_reachability(generation):
+    repo, seal, package, durable_ref = generation
     values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
     for key in ("seal_commit", "seal_tree"):
         value = next(v for v in values if v.key == key)
-        assert _assign_retention_mode(repo, value, package_commit=package,
-                                      seal_commit=seal,
-                                      durable_ref_commit=durable) == MODE_A
+        assert _assign_retention_mode(
+            repo, value, package_commit=package,
+            seal_commit=seal, durable_ref=durable_ref) == MODE_A
     orphan = repo.create_commit(repo.create_tree({}), (), "orphan")
-    fake = RecordedValue("S10", ("orphan",), "seal_commit", orphan, "commit_oid")
-    assert _assign_retention_mode(repo, fake, package_commit=package,
-                                  seal_commit=seal,
-                                  durable_ref_commit=durable) is None
+    fake = RecordedValue(
+        "S10", PACKAGE_RESULT_PATHS["S10"], ("orphan",),
+        "seal_commit", orphan, "commit_oid")
+    assert _assign_retention_mode(
+        repo, fake, package_commit=package,
+        seal_commit=seal, durable_ref=durable_ref) is None
 
-def test_p20_cannot_pass_an_empty_or_incomplete_generation(generation):
-    repo, seal, package, durable = generation
-    assert evaluate_p20(repo, package_commit=package, seal_commit=seal,
-                        durable_ref_commit=durable) == ("SATISFIED", None, None)
-    broken = _remove_required_result_field(repo, package, "results/S10.result-manifest.json",
-                                           "s8_digest")
-    assert evaluate_p20(repo, package_commit=broken, seal_commit=seal,
-                        durable_ref_commit=durable)[2] == "EVIDENCE_NOT_RETAINED"
+def test_public_p20_derives_domain_and_durable_ref_and_fails_on_incomplete_generation(
+        generation):
+    repo, seal, package, durable_ref = generation
+    assert repo.resolve_ref(durable_ref) == package
+    assert set(inspect.signature(evaluate_p20).parameters) == {
+        "store", "package_commit", "seal_commit"}
+    assert evaluate_p20(
+        repo, package_commit=package,
+        seal_commit=seal) == ("SATISFIED", None, None)
+    broken = _remove_required_result_field(
+        repo, package, PACKAGE_RESULT_PATHS["S10"], "s8_digest")
+    assert evaluate_p20(
+        repo, package_commit=broken,
+        seal_commit=seal)[2] == "EVIDENCE_NOT_RETAINED"
 
 def test_v18_class_a_rejects_security_branch_semantics():
-    inventory = [DeclaredFieldSemantic("S3", "scope", "str", "producer",
-                                       "select security branch", "verifier")]
+    inventory = [DeclaredFieldSemantic(
+        "S3", "scope", "str", "producer",
+        "select security branch", "verifier")]
     assert evaluate_v18(inventory)[0] == "FAILED"
-    assert evaluate_v18([], graph_semantics=("supersession machinery",))[0] == "FAILED"
+    assert evaluate_v18(
+        [], graph_semantics=("supersession machinery",))[0] == "FAILED"
 
-def test_v18_class_b_rejects_differently_named_retention_selector():
-    safe = [DeclaredFieldSemantic("S9", "code_limit", "int", "verifier",
-                                  "record CodeDirectory code limit", "P12")]
+def test_v18_class_b_rejects_differently_named_semantic_retention_selector():
+    safe = [DeclaredFieldSemantic(
+        "S9", "code_limit", "int", "verifier",
+        "record CodeDirectory code limit", "P12")]
     assert evaluate_v18(safe) == ("SATISFIED", None, None)
-    disguised = [DeclaredFieldSemantic("S11", "storage_hint", "str", "producer",
-                                       "select Mode B retention for a recorded digest", "P20")]
+    disguised = [DeclaredFieldSemantic(
+        "S11", "storage_hint", "str", "producer",
+        "choose whether this digest uses measurement-only retention",
+        "P20 retention assignment")]
     assert evaluate_v18(disguised)[2] == "EVIDENCE_NOT_RETAINED"
 
 def test_v18_rejects_promoting_measurement_only_constant_into_artifact_field():
     inventory = [DeclaredFieldSemantic(
         "S11", "measurement_keys", "list", "producer",
-        "carry MEASUREMENT_ONLY_DIGEST_KEYS into artifact", "P20")]
+        "carry MEASUREMENT_ONLY_DIGEST_KEYS into artifact",
+        "P20")]
     assert evaluate_v18(inventory)[2] == "EVIDENCE_NOT_RETAINED"
 ```
 
-The Mode-B retained-preimage fixture uses bytes whose SHA-256 is deliberately constructed by fixture helper; it must not confuse raw digest bytes with a preimage. The helper asserts `content_sha256(preimage) == measurement.value` before invoking P20.
+The retained-preimage fixture uses an actual preimage and asserts its SHA-256 equals the recorded measurement before invoking the retention classifier; it never treats raw digest bytes as a preimage.
 
 - [ ] **Step 2 — minimal implementation**
 
@@ -2897,9 +2935,10 @@ The Mode-B retained-preimage fixture uses bytes whose SHA-256 is deliberately co
 @dataclass(frozen=True)
 class RecordedValue:
     artifact: str
+    artifact_path: str
     field_path: tuple[str, ...]
     key: str
-    value: str
+    value: object
     kind: str
 
 @dataclass(frozen=True)
@@ -2913,54 +2952,91 @@ class DeclaredFieldSemantic:
 
 P20_EXEMPT_FIELD_PATHS = frozenset({
     ("S10", "design_record", "digest"),
+    ("S10", "design_record", "decision_record_id"),
     ("S11", "design_record", "digest"),
+    ("S11", "design_record", "decision_record_id"),
+    ("S9", "unbound_special_slot_state", "-4"),
+    ("S9", "unbound_special_slot_state", "-6"),
 })
-RECORDED_VALUE_FIELDS = {
-    # artifact, JSON path, semantic key, kind
-    ("S9", ("bound_special_slot_digests", "*")): ("bound_special_slot_digest", "content_sha256"),
-    ("S9", ("elided_blob_digests", "requirements_blob_sha256", "digest")):
+
+EXACT_TYPED_FIELDS = {
+    ("S9", "elided_blob_digests", "requirements_blob_sha256", "digest"):
         ("requirements_blob_sha256", "content_sha256"),
-    ("S9", ("elided_blob_digests", "cms_signature_blob_sha256", "digest")):
+    ("S9", "elided_blob_digests", "cms_signature_blob_sha256", "digest"):
         ("cms_signature_blob_sha256", "content_sha256"),
-    ("S10", ("s8_digest",)): ("s8_sha256", "content_sha256"),
-    ("S10", ("seal_commit",)): ("seal_commit", "commit_oid"),
-    ("S10", ("seal_tree",)): ("seal_tree", "tree_oid"),
-    ("S10", ("s11_digest",)): ("s11_digest", "content_sha256"),
-    ("S10", ("s12_digest",)): ("s12_digest", "content_sha256"),
-    ("S11", ("anchored_digests", "*")): ("anchored_digest", "content_sha256"),
-    ("S11", ("baseline_entitlement_identity", "measured_sha256")):
+    ("S10", "s8_digest"): ("s8_sha256", "content_sha256"),
+    ("S10", "seal_commit"): ("seal_commit", "commit_oid"),
+    ("S10", "seal_tree"): ("seal_tree", "tree_oid"),
+    ("S10", "s11_digest"): ("s11_digest", "content_sha256"),
+    ("S10", "s12_digest"): ("s12_digest", "content_sha256"),
+    ("S11", "baseline_entitlement_identity", "measured_sha256"):
         ("s8_sha256", "content_sha256"),
-    ("S12", ("s1_digest",)): ("s1_digest", "content_sha256"),
-    ("S12", ("s2_digest",)): ("s2_digest", "content_sha256"),
-    ("S12", ("rerender_digest",)): ("rerender_digest", "content_sha256"),
 }
-# member_blob_ids.* and authority repository blob/commit identities are added by
-# dedicated typed extractors; design-record digest uses the explicit §9.5 exemption.
+WILDCARD_TYPED_FIELDS = {
+    ("S9", "bound_special_slot_digests", "*"):
+        ("bound_special_slot_digest", "content_sha256"),
+    ("S10", "member_blob_ids", "*"):
+        ("member_blob_id", "blob_oid"),
+    ("S11", "anchored_digests", "*"):
+        ("anchored_digest", "content_sha256"),
+}
+# All other non-exempt scalar leaves of the closed schemas are classified as
+# retained_structured_value; unknown field names outside those closed schemas fail
+# during artifact-schema validation before leaf enumeration.
 
 def collect_recorded_values(store, *, package_commit, seal_commit):
     artifacts = load_and_validate_generation_artifacts(
         store, package_commit=package_commit, seal_commit=seal_commit)
-    values = extract_registered_values(artifacts, RECORDED_VALUE_FIELDS)
-    values += extract_member_blob_ids(artifacts["S10"])
-    values += extract_repository_authority_object_ids(artifacts)
-    values += [RecordedValue("S8", ("sha256",), "s8_sha256",
-                             content_sha256(artifacts["S8"]), "content_sha256")]
-    reject_unregistered_digest_or_oid_fields(artifacts, registered=values,
-                                             exemptions=P20_EXEMPT_FIELD_PATHS)
-    if not values:
-        raise ValueError("RECORDED_VALUE_DOMAIN_EMPTY")
-    return tuple(dedupe_same_value_home(values))
+    leaves = list(walk_generation_scalar_leaves(artifacts))
+    values = []
+    seen_paths = set()
+    for artifact, artifact_path, field_path, scalar in leaves:
+        full = (artifact, *field_path)
+        if full in P20_EXEMPT_FIELD_PATHS:
+            continue
+        classification = classify_registered_field(
+            artifact, field_path, EXACT_TYPED_FIELDS, WILDCARD_TYPED_FIELDS)
+        if classification is None:
+            classification = (field_path[-1], "retained_structured_value")
+        key, kind = classification
+        values.append(RecordedValue(
+            artifact, artifact_path, tuple(field_path), key, scalar, kind))
+        seen_paths.add(full)
 
-def _mode_a(store, recorded, *, package_commit, seal_commit, durable_ref_commit):
+    # S8's exact retained bytes are represented by the verifier-computed content
+    # identity recorded in S10; add a direct cross-check but not a second home.
+    s8 = artifacts["S8"]
+    s10_digest = artifacts["S10"]["s8_digest"]
+    if content_sha256(s8) != s10_digest:
+        raise ValueError("S8_DIGEST_RECORD_MISMATCH")
+
+    expected = all_nonexempt_scalar_paths(artifacts, P20_EXEMPT_FIELD_PATHS)
+    if seen_paths != expected or not values:
+        raise ValueError("RECORDED_VALUE_DOMAIN_INCOMPLETE")
+    return tuple(values)
+
+def _retained_structured_home_matches(store, recorded, *, package_commit, seal_commit):
+    commit = seal_commit if recorded.artifact == "S9" else package_commit
+    raw = store.read_bytes(commit, recorded.artifact_path)
+    parsed = parse_by_declared_artifact_type(recorded.artifact_path, raw)
+    return read_field_path(parsed, recorded.field_path) == recorded.value
+
+def _mode_a(store, recorded, *, package_commit, seal_commit, durable_ref):
+    if recorded.kind == "retained_structured_value":
+        return _retained_structured_home_matches(
+            store, recorded, package_commit=package_commit, seal_commit=seal_commit)
     if recorded.kind == "content_sha256":
         return retained_preimage_reference(
-            store, recorded.value, package_commit=package_commit,
-            seal_commit=seal_commit, durable_ref_commit=durable_ref_commit)
+            store, str(recorded.value), package_commit=package_commit,
+            seal_commit=seal_commit, durable_ref=durable_ref)
     if recorded.kind == "blob_oid":
-        return retained_blob_reference(store, recorded, package_commit=package_commit)
+        return retained_blob_reference(
+            store, recorded, package_commit=package_commit, seal_commit=seal_commit)
     if recorded.kind in {"commit_oid", "tree_oid"}:
-        return object_is_typed_and_reachable(
-            store, recorded.value, recorded.kind, durable_ref_commit)
+        return store.object_reachable_from_ref(
+            str(recorded.value),
+            "commit" if recorded.kind == "commit_oid" else "tree",
+            durable_ref)
     return False
 
 def _mode_b(store, recorded, *, package_commit, seal_commit):
@@ -2968,74 +3044,95 @@ def _mode_b(store, recorded, *, package_commit, seal_commit):
         return False
     identity = load_identity_json(store, seal_commit)
     measurement = identity["elided_blob_digests"].get(recorded.key)
-    if not measurement:
+    if not isinstance(measurement, Mapping):
         return False
-    if measurement != {
+    expected = {
         "subject": recorded.key.removesuffix("_sha256"),
         "measurement_class": "RETAINED_SEAL_TIME_MEASUREMENT_ONLY",
         "digest_algorithm": "sha256",
         "digest": recorded.value,
         "reason": "INTENTIONALLY_ELIDED_PRIVACY_REDUCTION",
-        "seal_parent": identity["parent_commit"]}:
+        "seal_parent": identity["parent_commit"],
+    }
+    if dict(measurement) != expected:
         return False
     if not p12_lawful_elision_from_retained_seal(
-            store, seal_commit, recorded.key, recorded.value):
+            store, seal_commit, recorded.key, str(recorded.value)):
         return False
-    if preimage_exists_in_package_or_tracked_repository(
-            store, recorded.value, package_commit=package_commit):
+    if preimage_exists_in_s13_or_tracked_paths(
+            store, str(recorded.value), package_commit=package_commit):
         return False
     return True
 
-def _assign_retention_mode(store, recorded, *, package_commit, seal_commit,
-                           durable_ref_commit):
-    a = _mode_a(store, recorded, package_commit=package_commit,
-                seal_commit=seal_commit, durable_ref_commit=durable_ref_commit)
-    b = _mode_b(store, recorded, package_commit=package_commit,
-                seal_commit=seal_commit)
-    if a == b:          # both true or both false violates exactly-one assignment
+def _assign_retention_mode(store, recorded, *, package_commit, seal_commit, durable_ref):
+    a = _mode_a(
+        store, recorded, package_commit=package_commit,
+        seal_commit=seal_commit, durable_ref=durable_ref)
+    b = _mode_b(
+        store, recorded, package_commit=package_commit,
+        seal_commit=seal_commit)
+    if a == b:
         return None
     return MODE_A if a else MODE_B
 
-def evaluate_p20(store, *, package_commit, seal_commit, durable_ref_commit):
+def _package_durable_ref(store, package_commit):
+    s10 = json.loads(store.read_bytes(
+        package_commit, PACKAGE_RESULT_PATHS["S10"]))
+    generation_identity = s10["authority_tuple"]["generation_identity"]
+    durable_ref = evidence_package_ref(generation_identity)
+    if store.resolve_ref(durable_ref) != store.rev_parse(package_commit):
+        raise ValueError("PACKAGE_DURABLE_REF_MISMATCH")
+    return durable_ref
+
+def evaluate_p20(store, *, package_commit, seal_commit):
     try:
         values = collect_recorded_values(
             store, package_commit=package_commit, seal_commit=seal_commit)
+        durable_ref = _package_durable_ref(store, package_commit)
     except (ValueError, KeyError, GitError) as exc:
-        return failed("EVIDENCE_NOT_RETAINED", f"recorded-value enumeration failed:{exc}")
+        return failed(
+            "EVIDENCE_NOT_RETAINED",
+            f"recorded-value closure failed:{exc}")
     for recorded in values:
         if _assign_retention_mode(
                 store, recorded, package_commit=package_commit,
-                seal_commit=seal_commit,
-                durable_ref_commit=durable_ref_commit) is None:
-            return failed("EVIDENCE_NOT_RETAINED",
-                          f"{recorded.artifact}:{'.'.join(recorded.field_path)}")
+                seal_commit=seal_commit, durable_ref=durable_ref) is None:
+            return failed(
+                "EVIDENCE_NOT_RETAINED",
+                f"{recorded.artifact}:{'.'.join(recorded.field_path)}")
     return satisfied()
 
 SECURITY_BRANCH_PURPOSE_TERMS = (
     "select security branch", "supersession", "choose baseline policy")
 RETENTION_SELECTOR_PURPOSE_TERMS = (
-    "select mode a", "select mode b", "select retention", "override retention",
-    "exempt retention", "retention mode", "retention class")
+    "select mode a", "select mode b", "select retention",
+    "override retention", "exempt retention", "retention mode",
+    "retention class", "measurement-only retention",
+    "retention assignment")
 
 def evaluate_v18(field_inventory, *, graph_semantics=()):
     for field in field_inventory:
-        combined = " ".join((field.name, field.source, field.purpose, field.consumer)).lower()
-        if field.name.lower() in SECURITY_BRANCH_SELECTOR_NAMES or any(
-                term in combined for term in SECURITY_BRANCH_PURPOSE_TERMS):
-            return failed("GATE_COVERAGE_INCOMPLETE",
-                          f"security selector:{field.artifact}.{field.name}")
+        semantic = " ".join((
+            field.name, field.source, field.purpose, field.consumer)).lower()
+        if (field.name.lower() in SECURITY_BRANCH_SELECTOR_NAMES
+                or any(term in semantic for term in SECURITY_BRANCH_PURPOSE_TERMS)):
+            return failed(
+                "GATE_COVERAGE_INCOMPLETE",
+                f"security selector:{field.artifact}.{field.name}")
         if (field.name.lower() in FORBIDDEN_FIELD_TOKENS
-                or any(term in combined for term in RETENTION_SELECTOR_PURPOSE_TERMS)
-                or "measurement_only_digest_keys" in combined):
-            return failed("EVIDENCE_NOT_RETAINED",
-                          f"retention selector:{field.artifact}.{field.name}")
+                or any(term in semantic for term in RETENTION_SELECTOR_PURPOSE_TERMS)
+                or "measurement_only_digest_keys" in semantic):
+            return failed(
+                "EVIDENCE_NOT_RETAINED",
+                f"retention selector:{field.artifact}.{field.name}")
     graph = " ".join(graph_semantics).lower()
     if any(term in graph for term in SECURITY_BRANCH_PURPOSE_TERMS):
-        return failed("GATE_COVERAGE_INCOMPLETE", "security-branch graph machinery")
+        return failed(
+            "GATE_COVERAGE_INCOMPLETE", "security-branch graph machinery")
     return satisfied()
 ```
 
-Helper functions named above are all private Task-11 helpers and are implemented in the same file. `load_and_validate_generation_artifacts` requires the exact S8/S9/S11/S12/S10 paths and parses their closed schemas. `reject_unregistered_digest_or_oid_fields` recursively walks structured artifacts and fails on an unclassified digest/OID-shaped field, which mechanically prevents an incomplete P20 domain. It does not inspect opaque binary bytes as text.
+`load_and_validate_generation_artifacts` requires exact S8/S9/S11/S12/S10 paths and closed schemas. It never scans opaque binary evidence as text. `walk_generation_scalar_leaves` walks parsed structured artifacts only. Unknown fields fail schema validation; they are not silently admitted as generic structured values.
 
 - [ ] **Step 3 — GREEN**
 
@@ -3049,10 +3146,10 @@ PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 ```bash
 git add src/gate0/feasibility/macos_stage_b_evidence_retention.py tests/gate0/unit/test_evidence_dag_retention.py
 git diff --cached --name-only
-git commit -m "feat(evidence-dag): derive total P20 retention and semantic V18"
+git commit -m "feat(evidence-dag): derive total P20 value closure and semantic V18"
 ```
 
-Stop/refusal: no public P20 API accepts a value list, retention-mode label, exemption label, elision-binding map, or −4/−6 slot state.
+Stop/refusal: no public P20 API accepts a value list, retention-mode label, exemption label, elision-binding map, unbound-slot state, or durable-ref selector.
 
 ---
 
