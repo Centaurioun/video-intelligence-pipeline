@@ -1573,8 +1573,8 @@ Stop/refusal: any implementation that derives the tuple from S7, S3, a producer 
 
 **Interfaces:**
 - existing S1/S2/S3/S4 builders remain as before;
-- `OUTPUT_ROOT_PROVENANCE = "S1_ROOTS_OUTPUT"`;
-- `output_root_provenance_token(root) -> str` returns `"S1_ROOTS_OUTPUT:" + sha256(root UTF-8)`;
+- `OUTPUT_ROOT_PROVENANCE_TOKEN = "S1.roots.output"` — one closed-vocabulary token naming the effective-root source in S1; it carries no variable digest;
+
 - `evaluate_p3b(s1_bytes, s3_bytes) -> PredicateResult`;
 - `evaluate_p24(store, s3_bytes, *, evaluation_commit) -> PredicateResult`.
 P24 resolves `target_safety_validation_ref` from the evaluation commit, parses that tracked JSON, runs the existing `validate_target_safety_artifact`, requires its v3 `configuration_binding.execution_mode` to equal S3's mode, and requires the mode to be in the same `EXECUTION_MODES` vocabulary consumed by the existing v3 envelope validator. It never requires `derive_target_safety_state(...) == VALIDATED`.
@@ -1592,14 +1592,14 @@ def test_p3b_requires_unique_effective_root_declared_root_and_provenance_token()
     s1 = build_s1(_discovery())
     root = effective_write_root(s1)
     good = build_s3(argv=("--output-root", root), declared_output_root=root,
-                    provenance_token=output_root_provenance_token(root),
+                    provenance_token=OUTPUT_ROOT_PROVENANCE_TOKEN,
                     execution_mode="STAGE_B_NETWORK_EVIDENCE_ONLY",
                     target_safety_validation_ref="docs/gate0/target-safety/valid.json",
                     authority_echo=AUTHORITY_ECHO)
     assert evaluate_p3b(s1, good) == ("SATISFIED", None, None)
     for mutate in (
         {"declared_output_root": "/tmp/other"},
-        {"output_root_provenance": "S1_ROOTS_OUTPUT:" + "0" * 64},
+        {"output_root_provenance": "OTHER_PROVENANCE_SOURCE"},
     ):
         payload = {**json.loads(good), **mutate}
         assert evaluate_p3b(s1, canonical_snapshot_bytes(payload))[2] == "OUTPUT_ROOT_AMBIGUOUS"
@@ -1609,7 +1609,7 @@ def test_p4_fails_when_scratch_bytes_differ_from_s2(): ...
 def test_p24_requires_governing_envelope_acceptance_not_presence(repo_with_target_safety):
     store, evaluation, valid_ref, invalid_ref = repo_with_target_safety
     good = build_s3(argv=(), declared_output_root="/tmp/gate0/out",
-                    provenance_token=output_root_provenance_token("/tmp/gate0/out"),
+                    provenance_token=OUTPUT_ROOT_PROVENANCE_TOKEN,
                     execution_mode="STAGE_B_NETWORK_EVIDENCE_ONLY",
                     target_safety_validation_ref=valid_ref, authority_echo=AUTHORITY_ECHO)
     assert evaluate_p24(store, good, evaluation_commit=evaluation) == ("SATISFIED", None, None)
@@ -1622,7 +1622,7 @@ def test_p24_requires_governing_envelope_acceptance_not_presence(repo_with_targe
 
 def test_s3_records_authority_echo_and_s4_only_prebuild_signing_policy():
     s3 = json.loads(build_s3(argv=(), declared_output_root="/tmp/gate0/out",
-                             provenance_token=output_root_provenance_token("/tmp/gate0/out"),
+                             provenance_token=OUTPUT_ROOT_PROVENANCE_TOKEN,
                              execution_mode="STAGE_B_NETWORK_EVIDENCE_ONLY",
                              target_safety_validation_ref="docs/gate0/target-safety/valid.json",
                              authority_echo=AUTHORITY_ECHO))
@@ -1639,9 +1639,7 @@ The fixture `repo_with_target_safety` creates two **tracked** target-safety arti
 - [ ] **Step 2 — minimal implementation corrections**
 
 ```python
-def output_root_provenance_token(root):
-    resolved = _resolved(root, "roots.output")
-    return OUTPUT_ROOT_PROVENANCE + ":" + hashlib.sha256(resolved.encode("utf-8")).hexdigest()
+OUTPUT_ROOT_PROVENANCE_TOKEN = "S1.roots.output"
 
 def evaluate_p3b(s1_bytes, s3_bytes):
     s1 = parse_s1(s1_bytes)                  # closed S1 => exactly one roots.output
@@ -1649,7 +1647,7 @@ def evaluate_p3b(s1_bytes, s3_bytes):
     s3 = json.loads(s3_bytes)
     if s3.get("declared_output_root") != effective:
         return failed("OUTPUT_ROOT_AMBIGUOUS", "declared/effective root mismatch")
-    if s3.get("output_root_provenance") != output_root_provenance_token(effective):
+    if s3.get("output_root_provenance") != OUTPUT_ROOT_PROVENANCE_TOKEN:
         return failed("OUTPUT_ROOT_AMBIGUOUS", "root provenance token mismatch")
     return satisfied()
 
@@ -1674,7 +1672,7 @@ def evaluate_p24(store, s3_bytes, *, evaluation_commit):
     return satisfied()
 ```
 
-All unchanged S1/S2/P3a/P4/builders from the previous candidate remain in this task verbatim except that `build_s3` stores the closed provenance token and `build_s4` uses the privacy-minimal CodeDirectory identity-class policy.
+All unchanged S1/S2/P3a/P4/builders from the previous candidate remain in this task verbatim except that `build_s3` stores the exact closed-vocabulary `OUTPUT_ROOT_PROVENANCE_TOKEN` and `build_s4` uses the privacy-minimal CodeDirectory identity-class policy. The token names provenance source only; it does not duplicate or hash the root value.
 
 - [ ] **Step 3 — GREEN**
 
