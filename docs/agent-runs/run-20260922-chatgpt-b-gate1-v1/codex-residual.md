@@ -6,45 +6,53 @@
 
 Codex/Mac-local work is not justified merely because the preparation package exists. It starts only after the un-park event in `node-register.md`.
 
-## Why local execution remains residual
+## What actually remains Mac/local
 
-The unresolved real Gate-1 questions depend on facts unavailable to repository-static review:
+Only evidence whose truth depends on the owner's exact authorized local runtime remains `CODEX_MAC_LOCAL_REQUIRED`:
 
-- exact owner-local model/runtime identity;
-- real authorized source/corpus materialization;
-- Apple Silicon/MPS or other machine-specific behavior where relevant;
-- real wall-time/resource observations;
-- actual inference outputs;
-- provider/API behavior if a provider arm is separately authorized.
+- **B-C01** — bind the already repository-verified accepted Gate-0 receipt identity into the exact owner-local execution packet and verify that local packet preserves it;
+- **B-C02** — verify exact Mac/local model/runtime identities for authorized local arm(s);
+- **B-C03** — materialize the authorized real corpus/query package locally with exact source/split/query identities;
+- **B-C04** — execute frozen local arm(s), seal local output identities, and capture machine/runtime/resource measurements.
 
-These nodes are local-required because their evidence depends on the exact local runtime, not because Codex historically executed similar work.
+These nodes are local-required because their evidence depends on the target local environment, not because Codex historically executed similar work.
 
-## Required residual sequence
+## Repository-native and portable residuals
 
-After upstream closure and owner authorization:
+The following work is explicitly **not** reserved to Codex:
 
-1. verify that the bound Gate-0 SHA resolves to the **accepted terminal validity-bearing result/receipt**, not merely a 40-hex object;
-2. materialize the owner-approved preregistration packet and confirm all digests before inference;
-3. verify exact arm identities, model/runtime/configuration, policy decisions, corpus/split/query digests, retry/resource limits, and label firewall;
-4. execute only frozen arm operations; no fallback, model substitution, provider substitution, or changed preprocessing;
-5. persist all attempts, failures, omissions, coverage, resource observations, and governed result references;
-6. expose judgments only to the evaluation stage;
-7. deterministically derive and independently verify the report;
-8. return comparison-specific evidence without automatic Gate promotion.
+- **B-N08 — CHATGPT_NATIVE:** verify that a supplied Gate-0 SHA resolves to the accepted terminal validity-bearing Gate-0 result/receipt and correct repository provenance;
+- **B-P03 — CHATGPT_PORTABLE_EXECUTABLE:** verify schemas/contracts, artifact closure, and label-firewall constraints over an exact frozen benchmark artifact snapshot;
+- **B-P04 — CHATGPT_PORTABLE_EXECUTABLE:** deterministically replay ranking/evaluation/report/verifier logic over frozen artifacts when exact inputs are materializable;
+- **B-N09 — CHATGPT_NATIVE:** assemble the durable comparison package and perform repository-static provenance, failure, and coverage cross-checks.
 
-## Residual nodes
+Measured local inputs may originate on Mac without making later deterministic packaging or verification Mac-specific.
 
-`CODEX_MAC_LOCAL_REQUIRED`:
-- B-C01 accepted Gate-0 receipt provenance binding;
-- B-C02 exact local model/runtime preflight;
-- B-C03 authorized real corpus/query materialization;
-- B-C04 local real arm execution and resource observations;
-- B-C05 provider arm execution only if separately owner-authorized;
-- B-C06 evaluation/verifier execution with label firewall;
-- B-C07 durable real benchmark evidence package.
+## Provider execution boundary
+
+Provider execution is **not intrinsically macOS-required**.
+
+- B-O06 remains `OWNER_REQUIRED` for any provider/API arm, endpoint/model, policy, input/egress, and retention scope.
+- Until that authorization exists, provider activity is prohibited.
+- If authorization later exists, execution must occur in an explicitly authorized provider-capable environment with an eligible executor selected at that time.
+- This lane does not authorize ChatGPT to call a provider and does not preassign provider execution to Codex.
+
+The former B-C05 mixed classification is therefore retired rather than relabeled as portable.
+
+## Required residual sequence after un-park
+
+1. **B-N08:** repository-statically prove the accepted Gate-0 terminal receipt/result identity and provenance.
+2. Owner approval freezes the real Gate-1 preregistration/execution scope.
+3. **B-C01:** bind that already-verified Gate-0 identity into the owner-local execution packet.
+4. **B-C02/B-C03:** verify local runtime/arm identities and materialize the authorized corpus/query package.
+5. **B-C04:** execute authorized local arm(s), preserving output digests, failures, coverage, and resource observations.
+6. If B-O06 separately authorizes a provider arm, execute it only in the then-authorized provider-capable environment; executor remains environment/policy dependent.
+7. **B-P03/B-P04:** run portable contract/label-firewall checks and deterministic evaluation/report/verifier work over exact frozen artifacts where materializable.
+8. **B-N09:** assemble and statically cross-check the durable comparison evidence package.
+9. Return comparison-specific evidence without automatic Gate promotion.
 
 ## Non-authorizations
 
 This memo does not authorize any current real benchmark, model download/change, provider/API call, protected/archive-media access, production/export, or Gate promotion.
 
-If the eligible Gate-0 terminal result/receipt has not appeared, the residual executor remains parked.
+If the eligible Gate-0 terminal result/receipt has not appeared, all real-execution residuals remain parked.
