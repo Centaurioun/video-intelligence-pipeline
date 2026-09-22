@@ -166,7 +166,7 @@ Every case fails closed.
 
 ### DR11-05 — verifier-derived dependency inventory and S1 provenance
 
-Dependency-list membership, cardinality and order are verifier-derived before S1 is frozen.
+Under `VERIFIER_DERIVED_DEPENDENCY_INVENTORY_V1`, dependency-list membership, cardinality and order are verifier-derived before S1 is frozen.
 
 The verifier independently derives the exact ordered dependency inventory from the exact
 verifier-governed tool/runtime subjects used for the generation under one closed deterministic
