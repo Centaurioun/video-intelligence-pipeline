@@ -712,7 +712,7 @@ git commit -m "feat(evidence-dag): add closed constants, predicate registry and 
 
 **Interfaces:**
 - Consumes: nothing from prior tasks.
-- Produces: `GitError`; `GitObjectStore(repo_root: Path)` with `rev_parse(rev: str) -> str`, `exists(sha: str) -> bool`, `object_type(sha: str) -> str`, `parent_of(commit: str) -> str | None`, `tree_of(commit: str) -> str`, `list_tree(commit: str) -> dict[str, str]`, `blob_at(commit: str, path: str) -> GitBlobOID | None`, `read_bytes(commit: str, path: str) -> bytes`, `content_sha256(data: bytes) -> ContentSHA256`, `hash_blob(data: bytes) -> GitBlobOID`, `write_blob(data: bytes) -> GitBlobOID`, `create_tree(entries: Mapping[str, GitBlobOID]) -> GitTreeOID`, `create_commit(tree_sha: GitTreeOID, parents: Sequence[str], message: str, *, author: str = "gate0-evidence-dag") -> GitCommitOID`, `diff_name_status(left: str, right: str, *, diff_filter: str | None = None) -> dict[str, str]`, `ancestor_commits(commit: str) -> tuple[str, ...]`, `tracked_blob_ids(commit: str = "HEAD") -> dict[str, GitBlobOID]`. Domain aliases are NewType wrappers: ContentSHA256, GitBlobOID, GitTreeOID, GitCommitOID.
+- Produces: `GitError`; `GitObjectStore(repo_root: Path)` with `rev_parse(rev: str) -> str`, `exists(sha: str) -> bool`, `object_type(sha: str) -> str`, `parent_of(commit: str) -> str | None`, `tree_of(commit: str) -> str`, `list_tree(commit: str) -> dict[str, str]`, `blob_at(commit: str, path: str) -> GitBlobOID | None`, `read_bytes(commit: str, path: str) -> bytes`, `content_sha256(data: bytes) -> ContentSHA256`, `hash_blob(data: bytes) -> GitBlobOID`, `write_blob(data: bytes) -> GitBlobOID`, `create_tree(entries: Mapping[str, GitBlobOID]) -> GitTreeOID`, `create_commit(tree_sha: GitTreeOID, parents: Sequence[str], message: str, *, author: str = "gate0-evidence-dag") -> GitCommitOID`, `diff_name_status(left: str, right: str, *, diff_filter: str | None = None) -> dict[str, str]`, `ancestor_commits(commit: str) -> tuple[str, ...]`, `tracked_blob_ids(commit: str = "HEAD") -> dict[str, GitBlobOID]`, `resolve_ref(ref_name: str) -> str`, `create_ref(ref_name: str, commit: str) -> None`, `update_ref(ref_name: str, new_commit: str, old_commit: str) -> None`, `object_reachable_from_ref(object_id: str, object_kind: str, ref_name: str) -> bool`; plus `evidence_package_ref(generation_identity)` and `evidence_ledger_ref(generation_identity)`. Domain aliases are NewType wrappers: ContentSHA256, GitBlobOID, GitTreeOID, GitCommitOID. Domain aliases are NewType wrappers: ContentSHA256, GitBlobOID, GitTreeOID, GitCommitOID.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -725,7 +725,9 @@ from pathlib import Path
 
 import pytest
 
-from gate0.feasibility.macos_stage_b_evidence_git import GitError, GitObjectStore
+from gate0.feasibility.macos_stage_b_evidence_git import (
+    GitError, GitObjectStore, evidence_package_ref,
+)
 
 
 @pytest.fixture
@@ -781,6 +783,13 @@ def test_parent_and_ancestor_order(store: GitObjectStore):
     second = _commit(store, {"a.txt": b"alpha", "b.txt": b"beta"}, "second", (first,))
     assert store.parent_of(second) == first
     assert store.ancestor_commits(second) == (second, first)
+    package_ref = evidence_package_ref("e" * 64)
+    store.create_ref(package_ref, second)
+    assert store.resolve_ref(package_ref) == second
+    assert store.object_reachable_from_ref(first, "commit", package_ref)
+    assert store.object_reachable_from_ref(store.tree_of(first), "tree", package_ref)
+    assert not store.object_reachable_from_ref(
+        _commit(store, {"orphan.txt": b"x"}, "orphan"), "commit", package_ref)
 
 
 def test_diff_name_status_reports_modification_and_addition(store: GitObjectStore):
@@ -832,6 +841,21 @@ ContentSHA256 = NewType("ContentSHA256", str)
 GitBlobOID = NewType("GitBlobOID", str)
 GitTreeOID = NewType("GitTreeOID", str)
 GitCommitOID = NewType("GitCommitOID", str)
+
+EVIDENCE_PACKAGE_REF_ROOT = "refs/heads/gate0/evidence-package"
+EVIDENCE_LEDGER_REF_ROOT = "refs/heads/gate0/evidence-ledger"
+
+def _generation_ref(root: str, generation_identity: str) -> str:
+    if len(generation_identity) != 64 or any(
+            c not in "0123456789abcdef" for c in generation_identity):
+        raise GitError("INVALID_GENERATION_IDENTITY")
+    return f"{root}/{generation_identity}"
+
+def evidence_package_ref(generation_identity: str) -> str:
+    return _generation_ref(EVIDENCE_PACKAGE_REF_ROOT, generation_identity)
+
+def evidence_ledger_ref(generation_identity: str) -> str:
+    return _generation_ref(EVIDENCE_LEDGER_REF_ROOT, generation_identity)
 
 _DETERMINISTIC_ENV = {
     "GIT_AUTHOR_NAME": "gate0-evidence-dag", "GIT_AUTHOR_EMAIL": "evidence-dag@invalid",
@@ -915,7 +939,31 @@ class GitObjectStore:
     def tracked_blob_ids(self, commit: str = "HEAD") -> dict[str, GitBlobOID]:
         return self.list_tree(commit)
 
-    # -- create (new objects only) -----------------------------------------------------------
+    def resolve_ref(self, ref_name: str) -> str:
+        return self._run("rev-parse", "--verify", f"{ref_name}^{{commit}}").decode().strip()
+
+    def object_reachable_from_ref(self, object_id: str, object_kind: str,
+                                  ref_name: str) -> bool:
+        try:
+            head = self.resolve_ref(ref_name)
+        except GitError:
+            return False
+        commits = self.ancestor_commits(head)
+        if object_kind == "commit":
+            return self.exists(object_id) and self.object_type(object_id) == "commit" and object_id in commits
+        if object_kind == "tree":
+            return (self.exists(object_id) and self.object_type(object_id) == "tree"
+                    and object_id in {str(self.tree_of(c)) for c in commits})
+        return False
+
+    # -- create (new objects/refs only; no destructive rewrite) -----------------------------
+    def create_ref(self, ref_name: str, commit: str) -> None:
+        resolved = self.rev_parse(commit)
+        self._run("update-ref", ref_name, resolved, "0" * 40)
+
+    def update_ref(self, ref_name: str, new_commit: str, old_commit: str) -> None:
+        self._run("update-ref", ref_name, self.rev_parse(new_commit), self.rev_parse(old_commit))
+
     def write_blob(self, data: bytes) -> GitBlobOID:
         return GitBlobOID(self._run("hash-object", "-w", "-t", "blob", "--stdin", input_bytes=data).decode().strip())
 
