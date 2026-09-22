@@ -212,7 +212,8 @@ handoff (Task 16), which is confined to `N4a` and is included in this plan.
 `..._os_evidence.py`, `..._receipt.py`, `..._network.py`, `..._probe_entrypoint.py`,
 `scripts/stage-b-signed-controller.py`, `scripts/verify-stage-b-sandbox.py`,
 `scripts/target-safety-validate.py`, `scripts/stage-b-discover-host.py`,
-`scripts/stage-b-render-entitlements.py`, `scripts/verify-workspace.sh`, all `macos/stage_b/**` Swift\nsources, `schemas/**`, and every existing test file except tests/gate0/unit/test_stage_b_build_script.py, which Task 16 explicitly owns. The Evidence-DAG surface is new and independent: the
+`scripts/stage-b-render-entitlements.py`, `scripts/verify-workspace.sh`, all `macos/stage_b/**` Swift
+sources, `schemas/**`, and every existing test file except tests/gate0/unit/test_stage_b_build_script.py, which Task 16 explicitly owns. The Evidence-DAG surface is new and independent: the
 frozen v1/v2/v3 evaluation keeps working unchanged, and no Evidence-DAG predicate is added to
 `V3_PREDICATE_ORDER`.
 
@@ -236,6 +237,27 @@ placeholder and so reviewers can see exactly where the plan had to choose.
 | D7 | `S1`'s canonical serialization | UTF-8, no BOM, keys sorted, no insignificant whitespace, one trailing newline — via `canonical_text` + UTF-8, i.e. the spec's §12.2 rule expressed with the project's existing canonical helper. |
 | D8 | P20 Mode B condition 3 no-tracked-preimage rule | The verifier enumerates the finite union of every path in S13's tree and every tracked path at the evaluation commit, reads each blob's bytes, computes content SHA-256, and compares ContentSHA256 to the recorded content digest. GitBlobOID, GitTreeOID and GitCommitOID are distinct domains and are never compared to ContentSHA256. |
 | D9 | The seal-schema contract's scope | The parser requires `nSpecialSlots == 7` **for the supported seal schema** and fails closed with `SEAL_PROJECTION_ELISION_INVALID` for any other count, asserting nothing about other schemas (§8.3's explicit scoping). |
+
+---
+
+## PB-1..PB-12 Repair Ownership
+
+| PB | Plan owner | Mechanical closure |
+|---|---|---|
+| PB-1 | Task 2 | Bottom-up recursive Git-tree builder; RED/GREEN fixture includes inputs/deep/S1.json and seal/identity.json in one tree. |
+| PB-2 | Tasks 1, 14 | Certified count is 29; Task 14 parses the frozen spec table and proves spec ids = constants ids = populated registry ids. |
+| PB-3 | Task 3 | Synthetic CodeDirectory stores 32 raw digest bytes, uses correct ident/team/nSpecialSlots offsets, and has direct parser plus exact fixture-length assertions before higher-level use. |
+| PB-4 | Task 4 | derive_generation_ordinal and derive_generation_identity are the single producer/verifier derivation path; altered-ancestry reuse is a required negative test. |
+| PB-5 | Tasks 2, 6, 11 | ContentSHA256, GitBlobOID, GitTreeOID and GitCommitOID are distinct domains; P18b/P20 read governed bytes and hash content before comparison. |
+| PB-6 | Task 7 | -4/-6 are explicit unbound_state entries with no preimage member; P13 scans identity.json/textual members and excludes opaque CodeDirectory; leak and false-positive tests are explicit. |
+| PB-7 | Task 9 | N5 capture maps extraction failure to S8_NOT_RETAINED_EXACTLY; P8 compares retained bytes to the exact capture; optional helper is byte-preserving and monkeypatched to prove non-use. |
+| PB-8 | Tasks 2, 13 | New tree objects use hash-object -w; P21 uses --diff-filter=MDRT; S13 added set is exactly S8+S11+S12+S10; lawful-addition and mutation/deletion/rename/type-change coverage is required. |
+| PB-9 | Tasks 3, 14 | P10 is implemented; P22/P23/P24 are registered; P23 covers every predicate-bearing gate row except itself, including P22. |
+| PB-10 | Task 16 | Full-file shell replacement preserves BUILD_ROOT and requires absolute injected Swift/codesign seams; unit tests prove no literal/reachable real codesign path. |
+| PB-11 | Tasks 3, 11, 14 | P10/P24 registry closure, V-18 Class-A + Class-B selector checks, and mechanically derived zero-gap coverage. |
+| PB-12 | Tasks 1-17 | EvidenceDagRun method set is exact; CLI commands call real methods; file edit/leave lists and commit sets are non-conflicting; Task 17 is test-only; test totals are mechanically derived. |
+
+No PB row is considered closed by this table alone; the cited RED/GREEN/static instrument is the closure mechanism.
 
 ---
 
@@ -315,6 +337,8 @@ design mechanisms are mapped; §"Plan Self-Review A" reports the residual gap co
 ---
 
 ## Task 1: Closed design constants and registries
+
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_constants.py`
@@ -678,6 +702,8 @@ git commit -m "feat(evidence-dag): add closed constants, predicate registry and 
 
 ## Task 2: Git object plumbing
 
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_git.py`
 - Test: `tests/gate0/unit/test_evidence_dag_git.py`
@@ -946,6 +972,8 @@ git commit -m "feat(evidence-dag): add non-destructive git object plumbing"
 ---
 
 ## Task 3: Read-only Mach-O / CodeDirectory parser
+
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_macho.py`
@@ -1317,6 +1345,8 @@ git commit -m "feat(evidence-dag): add read-only Mach-O/CodeDirectory parser and
 
 ## Task 4: Verifier-derived authority tuple, echo coherence, generation identity
 
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_authority.py`
 - Test: `tests/gate0/unit/test_evidence_dag_authority.py`
@@ -1557,6 +1587,8 @@ git commit -m "feat(evidence-dag): add verifier-derived authority tuple, P1 echo
 ---
 
 ## Task 5: Pre-build snapshot `S1`…`S4` (P3a, P3b, P4, P24)
+
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_snapshot.py`
@@ -1845,6 +1877,8 @@ git commit -m "feat(evidence-dag): add S1..S4 pre-build snapshot with P3a/P3b/P4
 
 ## Task 6: Immutable pre-build anchor `S7` (P18a, P18b, P18c)
 
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_anchor.py`
 - Test: `tests/gate0/unit/test_evidence_dag_anchor.py`
@@ -2074,6 +2108,8 @@ git commit -m "feat(evidence-dag): add S7 prebuild anchor with P18a/P18b/P18c"
 ---
 
 ## Task 7: Seal projection, `identity.json`, `P12`/`P13`/`P11`
+
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_projection.py`
@@ -2463,6 +2499,8 @@ git commit -m "feat(evidence-dag): add seal projection, closed identity.json, P1
 ---
 
 ## Task 8: Verifier-owned seal `S9` (P5a, P5b, P6)
+
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_seal.py`
@@ -2949,6 +2987,8 @@ Stop/refusal: any proposal to derive authoritative S8 from embedded payload byte
 
 ## Task 10: Reference classes, resolution arms and `P19`
 
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_references.py`
 - Test: `tests/gate0/unit/test_evidence_dag_references.py`
@@ -3149,6 +3189,8 @@ git commit -m "feat(evidence-dag): add reference classes, resolution arms and P1
 ---
 
 ## Task 11: Retention closure `P20` and the no-selector rule (`V-18`)
+
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_retention.py`
@@ -3389,6 +3431,8 @@ git commit -m "feat(evidence-dag): add P20 two-mode retention closure and the no
 
 ## Task 12: Result artifacts `S11`, `S12`, `S10` (P14, P15, P16, P17)
 
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_results.py`
 - Test: `tests/gate0/unit/test_evidence_dag_results.py`
@@ -3611,6 +3655,8 @@ git commit -m "feat(evidence-dag): add S11/S12/S10 result artifacts with P14/P15
 ---
 
 ## Task 13: Additive evidence package `S13` (P21, P25)
+
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_package.py`
@@ -4508,185 +4554,161 @@ Stop/refusal: if BUILD_ROOT becomes unbound, a unit fixture can reach a real sys
 
 ## Task 17: Adversarial falsifier suite
 
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. Test-only; no production edits.
+
 **Files:**
-- Test: `tests/gate0/unit/test_evidence_dag_adversarial.py`
+- Create: tests/gate0/unit/test_evidence_dag_adversarial.py
 
-**Interfaces:**
-- Consumes: every module from Tasks 1–15 and the `signed_image_builder` fixture.
-- Produces: no new production code. If an attack succeeds, the fix belongs in the owning module and
-  must be committed **in the owning task's file**, with the failing test left in this suite. Do not
-  weaken a test to make an attack pass.
+**Consumes:** Tasks 1-15 and signed_image_builder. **Produces:** no production code.
 
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 1 — RED/falsifier surface**
 
-```python
-"""Revision-7 adversarial falsifiers: substituted subjects, laundering, mutation, reuse."""
+Write tests/gate0/unit/test_evidence_dag_adversarial.py:
+
+~~~python
 from __future__ import annotations
-
-import subprocess
+import hashlib, subprocess
 from pathlib import Path
-
 import pytest
 
 from gate0.feasibility.macos_stage_b_evidence_anchor import create_anchor, evaluate_p18b
+from gate0.feasibility.macos_stage_b_evidence_constants import MODE_A
 from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
 from gate0.feasibility.macos_stage_b_evidence_macho import parse_signed_executable_bytes
 from gate0.feasibility.macos_stage_b_evidence_package import create_evidence_package, evaluate_p21
 from gate0.feasibility.macos_stage_b_evidence_projection import build_projection, evaluate_p12
-from gate0.feasibility.macos_stage_b_evidence_retention import (
-    RecordedValue, assign_retention_mode, evaluate_p20,
-)
-from gate0.feasibility.macos_stage_b_evidence_s8 import extract_s8_bytes, evaluate_p7, evaluate_p8
+from gate0.feasibility.macos_stage_b_evidence_retention import RecordedValue, assign_retention_mode, evaluate_p20
+from gate0.feasibility.macos_stage_b_evidence_s8 import capture_s8_bytes, evaluate_p7, evaluate_p8
 from gate0.feasibility.macos_stage_b_evidence_seal import create_seal_commit, evaluate_p5a, evaluate_p6
 
-AUTHORITY = {"base_controller_commit": "a" * 40, "applicable_spec_blob": "b" * 40,
-             "applicable_plan_blob": "c" * 40, "design_record_blob": "d" * 40,
-             "decision_record_id": "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
-             "generation_ordinal": 1, "generation_identity": "e" * 64}
+AUTHORITY = {"base_controller_commit":"a"*40, "applicable_spec_blob":"b"*40,
+             "applicable_plan_blob":"c"*40, "design_record_blob":"d"*40,
+             "decision_record_id":"GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
+             "generation_ordinal":1, "generation_identity":"e"*64}
+PLIST = (b'<?xml version="1.0"?><plist version="1.0"><dict>'
+         b'<key>com.apple.security.app-sandbox</key><true/></dict></plist>\n')
 ENTITLEMENTS_BLOB = b"\xfa\xde\x71\x71\x00\x00\x00\x10<plist>ent</plist>"
-
 
 @pytest.fixture
 def sealed(tmp_path: Path, signed_image_builder):
-    repo_path = tmp_path / "repo"
-    repo_path.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(repo_path)], check=True)
-    store = GitObjectStore(repo_path)
-    slots = {-1: b"info-plist", -2: b"requirements-bytes", -3: b"code-resources",
-             -5: ENTITLEMENTS_BLOB, -7: b"der-bytes", -4: b"", -6: b""}
-    data = signed_image_builder(special_slots=slots)
-    image = parse_signed_executable_bytes(data)
-    projection = build_projection(image, code_region=data[:image.fields.code_limit],
-                                  bundle_members={"Info.plist": b"info-plist",
-                                                  "CodeResources": b"code-resources"})
-    s0 = store.create_commit(store.create_tree({"README.md": store.write_blob(b"head\n")}), (), "s0")
-    anchor = create_anchor(store, s0_commit=s0,
-                           inputs={"S1": b"{}\n", "S2": b"<plist/>", "S3": b"{}\n", "S4": b"{}\n"})
-    seal = create_seal_commit(store, anchor_commit=anchor.commit_sha, projection=projection,
-                              authority_tuple=AUTHORITY,
-                              bundle_identifier=image.fields.identifier)
-    return store, anchor, seal, projection, image, data
+    p=tmp_path/"repo"; p.mkdir(); subprocess.run(["git","init","-q","-b","main",str(p)],check=True)
+    store=GitObjectStore(p)
+    slots={-1:b"info-plist",-2:b"requirements-bytes",-3:b"code-resources",
+           -5:ENTITLEMENTS_BLOB,-7:b"der-bytes",-4:b"",-6:b""}
+    data=signed_image_builder(special_slots=slots)
+    image=parse_signed_executable_bytes(data)
+    projection=build_projection(image,code_region=data[:image.fields.code_limit],
+                                bundle_members={"Info.plist":b"info-plist","CodeResources":b"code-resources"})
+    s0=store.create_commit(store.create_tree({"README.md":store.write_blob(b"head\n")}),(),"s0")
+    anchor=create_anchor(store,s0_commit=s0,inputs={"S1":b"{}\n","S2":b"<plist/>",
+                                                    "S3":b"{}\n","S4":b"{}\n"})
+    seal=create_seal_commit(store,anchor_commit=anchor.commit_sha,projection=projection,
+                            authority_tuple=AUTHORITY,bundle_identifier=image.fields.identifier)
+    return store,anchor,seal,projection,image,data
 
+def test_wrong_subject_cannot_replace_seal_commit(sealed):
+    store,_anchor,seal,_projection,_image,_data=sealed
+    assert evaluate_p6(seal.commit_sha,seal.commit_sha)[0]=="SATISFIED"
+    assert evaluate_p6(str(store.repo_root/"StageBSandboxRunner.app"),seal.commit_sha)[2] == (
+        "SIGNED_BYTES_NOT_VERIFIER_DERIVED")
 
-def test_wrong_bundle_cannot_be_substituted_for_the_seal(sealed):
-    store, _anchor, seal, projection, image, _data = sealed
-    other = create_evidence_package  # a different object, used only to prove identity matters
-    assert evaluate_p6(seal.commit_sha, seal.commit_sha)[0] == "SATISFIED"
-    assert evaluate_p6(str(store.repo_root / "StageBSandboxRunner.app"),
-                       seal.commit_sha)[2] == "SIGNED_BYTES_NOT_VERIFIER_DERIVED"
-
-
-def test_symlinked_or_swapped_projection_member_fails_p5a(sealed, tmp_path: Path):
-    store, _anchor, seal, projection, image, _data = sealed
+def test_swapped_projection_member_fails_p5a(sealed):
+    store,_anchor,seal,_projection,_image,_data=sealed
     from gate0.feasibility.macos_stage_b_evidence_seal import seal_member_bytes
-    swapped = dict(seal_member_bytes(store, seal.commit_sha))
-    key = next(k for k in swapped if k.endswith("Entitlements.blob"))
-    swapped[key] = replaced = swapped[key].replace(b"ent", b"ENT")
-    assert replaced != swapped[key]
-    assert evaluate_p5a(store, seal.commit_sha, swapped)[2] == "BUILD_OUTPUT_SEAL_NOT_FROZEN"
+    original=seal_member_bytes(store,seal.commit_sha)
+    swapped=dict(original); key=next(k for k in swapped if k.endswith("Entitlements.blob"))
+    swapped[key]=original[key]+b"tamper"
+    assert evaluate_p5a(store,seal.commit_sha,swapped)[2]=="BUILD_OUTPUT_SEAL_NOT_FROZEN"
 
+def test_post_seal_hybrid_mutation_fails_p21(sealed):
+    store,anchor,seal,_projection,_image,_data=sealed
+    package=create_evidence_package(store,seal_commit=seal.commit_sha,anchor_commit=anchor.commit_sha,
+        result_artifacts={"S11":b"v\n","S12":b"a\n","S10":b"m\n"},s8_bytes=PLIST)
+    assert evaluate_p21(store,package_commit=package.commit_sha,anchor_commit=anchor.commit_sha,
+                        seal_commit=seal.commit_sha)[0]=="SATISFIED"
+    tree=dict(store.list_tree(package.commit_sha))
+    tree["inputs/S1.render-input.json"]=store.write_blob(b"mutated\n")
+    hybrid=store.create_commit(store.create_tree(tree),(package.commit_sha,),"hybrid")
+    assert evaluate_p21(store,package_commit=hybrid,anchor_commit=anchor.commit_sha,
+                        seal_commit=seal.commit_sha)[2]=="EVIDENCE_PACKAGE_NOT_ADDITIVE"
 
-def test_post_seal_mutation_is_caught_per_hop(sealed):
-    store, anchor, seal, _projection, _image, _data = sealed
-    package = create_evidence_package(store, seal_commit=seal.commit_sha,
-                                      anchor_commit=anchor.commit_sha,
-                                      result_artifacts={"S11": b"v\n", "S12": b"a\n", "S10": b"m\n"},
-                                      s8_bytes=b"<plist/>\n")
-    assert evaluate_p21(store, package_commit=package.commit_sha, anchor_commit=anchor.commit_sha,
-                        seal_commit=seal.commit_sha)[0] == "SATISFIED"
-    # Rewrite an anchored path inside the package: the per-hop diff must catch it.
-    tree = {**store.list_tree(package.commit_sha),
-            "inputs/S1.render-input.json": store.write_blob(b"mutated\n")}
-    hybrid = store.create_commit(store.create_tree(tree), (package.commit_sha,), "hybrid")
-    assert evaluate_p21(store, package_commit=hybrid, anchor_commit=anchor.commit_sha,
-                        seal_commit=seal.commit_sha)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
+def test_nonzero_unbound_slot_fails_closed(signed_image_builder):
+    bad=signed_image_builder(special_slots={-1:b"i",-2:b"r",-3:b"c",-5:ENTITLEMENTS_BLOB,
+                                            -7:b"d",-4:b"smuggled",-6:b""},unbound_nonzero=True)
+    image=parse_signed_executable_bytes(bad)
+    projection=build_projection(image,code_region=bad[:image.fields.code_limit],
+                                bundle_members={"Info.plist":b"i","CodeResources":b"c"})
+    assert evaluate_p12(projection,image)[2]=="SEAL_PROJECTION_ELISION_INVALID"
 
+def test_s8_byte_mismatch_fails_before_parsed_equality_can_launder(sealed):
+    store,anchor,seal,_projection,_image,_data=sealed
+    s8,result=capture_s8_bytes(PLIST); assert result[0]=="SATISFIED" and s8 is not None
+    assert evaluate_p7(s8,expected_sha256=hashlib.sha256(s8).hexdigest())[0]=="SATISFIED"
+    package=create_evidence_package(store,seal_commit=seal.commit_sha,anchor_commit=anchor.commit_sha,
+        result_artifacts={"S11":b"v\n","S12":b"a\n","S10":b"m\n"},s8_bytes=b"not-the-capture")
+    assert evaluate_p8(store,package_commit=package.commit_sha,expected_extraction_bytes=s8,
+                       embedded_payload=PLIST)[2]=="S8_NOT_RETAINED_EXACTLY"
 
-def test_nonzero_unbound_slot_and_smuggled_object_are_both_refused(sealed, signed_image_builder):
-    _store, _anchor, _seal, _projection, _image, _data = sealed
-    bad = signed_image_builder(special_slots={-1: b"info-plist", -2: b"req", -3: b"cr",
-                                              -5: ENTITLEMENTS_BLOB, -7: b"der",
-                                              -4: b"smuggled-object", -6: b""},
-                               unbound_nonzero=True)
-    image = parse_signed_executable_bytes(bad)
-    projection = build_projection(image, code_region=bad[:image.fields.code_limit],
-                                  bundle_members={"Info.plist": b"info-plist",
-                                                  "CodeResources": b"cr"})
-    assert evaluate_p12(projection, image)[2] == "SEAL_PROJECTION_ELISION_INVALID"
-
-
-def test_s8_byte_mismatch_and_parsed_entitlement_mismatch_are_distinct_codes(sealed):
-    store, anchor, _seal, _projection, _image, _data = sealed
-    s8 = extract_s8_bytes(ENTITLEMENTS_BLOB.decode("utf-8", "ignore").encode() + b"</plist>") \
-        if False else extract_s8_bytes(
-            b'<?xml version="1.0"?><plist version="1.0"><dict>'
-            b'<key>com.apple.security.app-sandbox</key><true/></dict></plist>\n')
-    assert evaluate_p7(s8, expected_sha256=__import__("hashlib").sha256(s8).hexdigest())[0] == (
-        "SATISFIED")
-    package = create_evidence_package(store, seal_commit=_seal.commit_sha,
-                                      anchor_commit=anchor.commit_sha,
-                                      result_artifacts={"S11": b"v\n", "S12": b"a\n", "S10": b"m\n"},
-                                      s8_bytes=b"not-the-retained-slice")
-    assert evaluate_p8(store, package_commit=package.commit_sha,
-                       embedded_payload=ENTITLEMENTS_BLOB)[2] == "S8_NOT_RETAINED_EXACTLY"
-
-
-def test_retention_laundering_and_missing_evidence_stay_closed(sealed):
-    store, anchor, _seal, _projection, _image, _data = sealed
-    smuggled = RecordedValue(key="requirements_blob_sha256",
-                             digest=__import__("hashlib").sha256(b"info-plist").hexdigest(),
-                             kind="digest")
-    assert assign_retention_mode(store, smuggled, package_commit=_seal.commit_sha,
+def test_retention_classifier_cannot_launder_retained_preimage_into_mode_b(sealed):
+    store,anchor,seal,_projection,_image,_data=sealed
+    retained=RecordedValue(key="requirements_blob_sha256",
+                           digest=hashlib.sha256(b"info-plist").hexdigest(),kind="digest")
+    assert assign_retention_mode(store,retained,package_commit=seal.commit_sha,
                                  anchor_commit=anchor.commit_sha,
-                                 elision_bindings={"requirements_blob_sha256": smuggled.digest}) is None
-    assert evaluate_p20(store, [smuggled], package_commit=_seal.commit_sha,
-                        anchor_commit=anchor.commit_sha,
-                        elision_bindings={"requirements_blob_sha256": smuggled.digest},
-                        unbound_state={-4: "ALL_ZERO", -6: "ALL_ZERO"})[2] == "EVIDENCE_NOT_RETAINED"
+                                 elision_bindings={"requirements_blob_sha256":retained.digest})==MODE_A
+    missing=RecordedValue(key="some_other_sha256",digest="b"*64,kind="digest")
+    assert assign_retention_mode(store,missing,package_commit=seal.commit_sha,
+                                 anchor_commit=anchor.commit_sha,elision_bindings={}) is None
+    assert evaluate_p20(store,[missing],package_commit=seal.commit_sha,anchor_commit=anchor.commit_sha,
+                        elision_bindings={},unbound_state={-4:"ALL_ZERO",-6:"ALL_ZERO"})[2] == (
+        "EVIDENCE_NOT_RETAINED")
 
+def test_anchor_substitution_is_detected_by_content_sha(sealed):
+    store,anchor,_seal,_projection,_image,_data=sealed
+    frozen={p:store.read_bytes(anchor.commit_sha,p) for p in store.list_tree(anchor.commit_sha)}
+    substituted={**frozen,"inputs/S3.run-config.json":b'{"argv":["--swapped"]}\n'}
+    assert evaluate_p18b(store,anchor.commit_sha,substituted)[2]=="FROZEN_EVIDENCE_MUTATED_BY_BUILD"
+~~~
 
-def test_anchor_substitution_is_detected(sealed):
-    store, anchor, _seal, _projection, _image, _data = sealed
-    frozen = {path: store.read_bytes(anchor.commit_sha, path)
-              for path in store.list_tree(anchor.commit_sha)}
-    substituted = {**frozen, "inputs/S3.run-config.json": b'{"argv":["--swapped"]}\n'}
-    assert evaluate_p18b(store, anchor.commit_sha, substituted)[2] == (
-        "FROZEN_EVIDENCE_MUTATED_BY_BUILD")
-```
+Run:
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_adversarial.py -q
+~~~
 
-- [ ] **Step 2: Run tests to verify they fail**
+A failure means an adversarial defect or an incorrect falsifier; diagnose with systematic-debugging. **Do not repair production code in Task 17.** If a production defect is confirmed, STOP with GATE0_EVIDENCE_DAG_ADVERSARIAL_DEFECT:<predicate>. Reopen the actual owning task in a new commit so its changed-file and commit-file sets include the focused RED/GREEN fix, then rerun Task 17 from that new head. Task 17 remains test-only.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_adversarial.py -q`
-Expected: FAIL only if an attack succeeds or a module is missing. A clean run means the defences
-already hold; the tests are still required as the permanent falsifier surface.
+- [ ] **Step 2 — full portable verification**
 
-- [ ] **Step 3: Fix any successful attack in its owning module**
-
-For each failing test, the fix goes into the module named in the traceability table for that
-predicate, not into this test file. If a test itself is wrong (it asserts something the certified
-spec does not require), correct the test and record why in the commit message.
-
-- [ ] **Step 4: Run tests to verify they pass**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_adversarial.py -q`
-Expected: PASS (7 passed), or fewer only if a documented `pytest.skip("PRESERVED_FIXTURE_ABSENT")`
-was used for a fixture-dependent check.
-
-- [ ] **Step 5: Run the full regression and the Tier-1 preflight**
-
-```bash
+~~~bash
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
-PYTHONPATH=src "$GATE0_PY" scripts/stage-b-evidence-dag.py tier1-gate; echo "exit=$?"
-```
-Expected: `1133 passed, 2 deselected`; the preflight prints `NOT_OBSERVED` and exits `20`
-(capabilities absent at this base — the gate correctly blocks Generation B).
+PYTHONPATH=src "$GATE0_PY" scripts/stage-b-evidence-dag.py tier1-gate --package-repo "$PWD" --base-commit HEAD --s0-commit HEAD; test "$?" -eq 20
+~~~
 
-- [ ] **Step 6: Commit**
+Expected: pytest exits 0. Tier-1 reports NOT_OBSERVED or FAILED and exit 20 until all machine-required capabilities are admissibly satisfied. This is not a live Stage-B probe and does not execute Generation B. Record actual pytest counts mechanically; do not use a hand-maintained total.
 
-```bash
+- [ ] **Step 3 — commit boundary**
+
+Changed-file set and commit-file set are exactly:
+- tests/gate0/unit/test_evidence_dag_adversarial.py
+
+~~~bash
 git add tests/gate0/unit/test_evidence_dag_adversarial.py
-git commit -m "test(evidence-dag): add the adversarial falsifier suite"
-```
+git diff --cached --name-only
+git commit -m "test(evidence-dag): add revision-7 adversarial falsifiers"
+~~~
+
+---
+
+## Authority Separation for Future Execution
+
+A. **Plan approval** — independent plan review followed by owner approval of this exact frozen plan candidate.
+B. **Implementation authorization** — a separate explicit owner node, G0-O01B-IMPLEMENTATION-AUTH. It is not granted by plan approval and is currently NO.
+C. **Generation-B runtime policy** — a separate owner-governed runtime decision. It is not granted by implementation authorization.
+D. **Live Stage-B probe authorization** — a separate explicit owner authorization. It is currently NO.
+E. **Model/download/dependency/entitlement exceptions** — each requires separate explicit owner authorization if later needed; none is granted here.
+F. **Gate promotion** — a separate owner decision after admissible evidence; it is not implied by any earlier authority.
+
+Actual signed build identity, CodeDirectory/CDHash/codesign-derived facts, App-Sandbox denial, target-local runtime/tool facts and live Stage-B attempts are OWNER_GATED_RUNTIME evidence. They are downstream of effective runtime policy and explicit live-probe authorization, never an early preflight task.
 
 ---
 
