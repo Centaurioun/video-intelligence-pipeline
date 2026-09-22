@@ -3126,7 +3126,7 @@ Stop/refusal: S10 must never record S13's future commit SHA; S11 must never inve
 
 ---
 
-## Task 13: Additive `S13`, mandatory tracked ledger, P21/P25
+## Task 13: Additive S13, generation ledger, P21/P25
 
 **Environment classification:** CHATGPT_PORTABLE_EXECUTABLE.
 
@@ -3134,154 +3134,183 @@ Stop/refusal: S10 must never record S13's future commit SHA; S11 must never inve
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_package.py`
 - Test: `tests/gate0/unit/test_evidence_dag_package.py`
 
-**Governing design:** §9.6/P21, §12.3/P25, §14.2. The tracked ledger is not in S13 (its SHA does not yet exist); it is a forward-only tracked commit immediately after S13. Task 13 is the single owner of that forward record.
+**Governing design:** §9.6, §12.3, P21/P25. The tracked run ledger is mandatory from N1 onward. Its path is derived solely from the verifier-frozen generation identity. S13's own SHA is added only in a later forward ledger commit; S10 never names S13.
 
-**Verifier-derived ledger location:**
 ```
 RUN_LEDGER_ROOT = "docs/gate0/runs/evidence-dag"
 ledger_path(generation_identity) =
     f"{RUN_LEDGER_ROOT}/{generation_identity}/ledger.json"
 ```
-`generation_identity` is the frozen verifier-derived authority value; no caller path parameter exists.
 
 **Interfaces:**
 - `PackageRecord(commit_sha, parent_sha, added_paths)`
-- `LedgerRecord(commit_sha, path, package_commit)`
-- `create_evidence_package(store, *, seal_commit, anchor_commit, result_artifacts, s8_bytes)`
-- `create_forward_ledger(store, *, package_record, authority, preentry_gate_record, pren7_gate_record)`
+- `LedgerRecord(commit_sha, path, generation_identity)`
+- `create_initial_ledger(store, *, authority, evaluation_commit) -> LedgerRecord`
+- `append_s13_ledger_record(store, *, previous, package_record, authority, pren7_gate_record) -> LedgerRecord`
+- `finalize_tier1_ledger_record(store, *, previous, final_gate_record) -> LedgerRecord`
+- `create_evidence_package(...)`
 - `evaluate_p21(...)`
-- `typed_generation_scan_surfaces(store, *, package_commit, ledger_commit, generation_identity)`
-- `evaluate_p25(store, *, package_commit, ledger_commit, generation_identity)`
+- `typed_generation_scan_surfaces(...)`
+- `evaluate_p25(store, *, package_commit=None, ledger_commit, generation_identity) -> PredicateResult`
+
+The ledger is a repository-tracked artifact. No API accepts a ledger path. Every update is a new commit preserving the previous commit in ancestry.
 
 - [ ] **Step 1 — RED (6 tests)**
 
 ```python
-def test_package_parent_and_exact_additions_are_preserved(graph):
-    repo, anchor, seal = graph
-    record = _package(repo, anchor, seal)
-    assert repo.parent_of(record.commit_sha) == seal
-    assert set(record.added_paths) == ({S8_PATH} | set(PACKAGE_RESULT_PATHS.values()))
-    assert evaluate_p21(repo, package_commit=record.commit_sha,
-                        anchor_commit=anchor, seal_commit=seal) == ("SATISFIED", None, None)
+def test_initial_ledger_path_is_generation_derived_and_tracked(repo, authority):
+    record = create_initial_ledger(repo, authority=authority, evaluation_commit=authority.base_controller_commit)
+    assert record.path == ledger_path(authority.generation_identity)
+    assert repo.blob_at(record.commit_sha, record.path) is not None
+    value = json.loads(repo.read_bytes(record.commit_sha, record.path))
+    assert value["generation_identity"] == authority.generation_identity
+    assert "s13_commit" not in value
 
-def test_p21_rejects_modification_deletion_rename_or_type_change(graph):
+def test_s13_is_pure_addition_and_p21_checks_all_three_hops(graph):
+    repo, anchor, seal = graph
+    package = _package(repo, anchor, seal)
+    assert repo.parent_of(package.commit_sha) == seal
+    assert evaluate_p21(repo, package_commit=package.commit_sha,
+                        anchor_commit=anchor, seal_commit=seal) == ("SATISFIED", None, None)
+    assert set(package.added_paths) == ({S8_PATH} | set(PACKAGE_RESULT_PATHS.values()))
+
+def test_p21_rejects_modification_deletion_rename_and_type_change(graph):
     repo, anchor, seal = graph
     for bad in _mdrt_mutations(repo, anchor, seal):
         assert evaluate_p21(repo, package_commit=bad.package,
-                            anchor_commit=anchor,
-                            seal_commit=bad.seal)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
+                            anchor_commit=anchor, seal_commit=bad.seal)[2] == (
+            "EVIDENCE_PACKAGE_NOT_ADDITIVE")
 
-def test_lawful_additions_remain_allowed(graph):
+def test_s13_identity_is_recorded_forward_only_in_ledger(graph, authority):
     repo, anchor, seal = graph
-    record = _package(repo, anchor, seal)
-    assert repo.diff_name_status(anchor, seal, diff_filter="MDRT") == {}
-    assert repo.diff_name_status(seal, record.commit_sha, diff_filter="MDRT") == {}
+    initial = create_initial_ledger(repo, authority=authority,
+                                    evaluation_commit=authority.base_controller_commit)
+    package = _package(repo, anchor, seal)
+    forward = append_s13_ledger_record(
+        repo, previous=initial, package_record=package, authority=authority,
+        pren7_gate_record={"state":"SATISFIED","record_id":"verifier:pren7"})
+    value = json.loads(repo.read_bytes(forward.commit_sha, forward.path))
+    assert value["s13_commit"] == package.commit_sha
+    assert "s13_commit" not in json.loads(
+        repo.read_bytes(package.commit_sha, PACKAGE_RESULT_PATHS["S10"]))
+    assert repo.parent_of(forward.commit_sha) == initial.commit_sha
 
-def test_forward_ledger_path_and_s13_identity_are_verifier_derived(graph):
+def test_p25_requires_clean_ledger_and_never_decodes_opaque_binary(graph, authority):
     repo, anchor, seal = graph
-    record = _package(repo, anchor, seal)
-    authority = SimpleNamespace(generation_identity="e" * 64)
-    ledger = create_forward_ledger(
-        repo, package_record=record, authority=authority,
-        preentry_gate_record={"state": "SATISFIED", "record_id": "verifier:pre"},
-        pren7_gate_record={"state": "SATISFIED", "record_id": "verifier:pren7"})
-    assert ledger.path == ledger_path("e" * 64)
-    value = json.loads(repo.read_bytes(ledger.commit_sha, ledger.path))
-    assert value["s13_commit"] == record.commit_sha
-    assert value["generation_identity"] == "e" * 64
-    assert repo.parent_of(ledger.commit_sha) == record.commit_sha
+    ledger = create_initial_ledger(repo, authority=authority,
+                                   evaluation_commit=authority.base_controller_commit)
+    package = _package(repo, anchor, seal)
+    surfaces = typed_generation_scan_surfaces(
+        repo, package_commit=package.commit_sha,
+        ledger_commit=ledger.commit_sha,
+        generation_identity=authority.generation_identity)
+    assert any(x.kind == "OPAQUE_BINARY" for x in surfaces)
+    assert evaluate_p25(
+        repo, package_commit=package.commit_sha,
+        ledger_commit=ledger.commit_sha,
+        generation_identity=authority.generation_identity) == ("SATISFIED", None, None)
 
-def test_p25_requires_clean_typed_package_and_clean_ledger(graph):
+def test_p25_fails_on_missing_unresolved_or_tainted_ledger(graph, authority):
     repo, anchor, seal = graph
-    record = _package(repo, anchor, seal)
-    ledger = _ledger(repo, record, generation_identity="e" * 64)
-    assert evaluate_p25(repo, package_commit=record.commit_sha,
-                        ledger_commit=ledger.commit_sha,
-                        generation_identity="e" * 64) == ("SATISFIED", None, None)
-    assert all(surface.kind != "TEXT_DECODED_BINARY" for surface in
-               typed_generation_scan_surfaces(
-                   repo, package_commit=record.commit_sha,
-                   ledger_commit=ledger.commit_sha,
-                   generation_identity="e" * 64))
-
-def test_p25_fails_on_tainted_or_missing_ledger(graph):
-    repo, anchor, seal = graph
-    record = _package(repo, anchor, seal)
-    tainted = _ledger(repo, record, generation_identity="e" * 64,
-                      extra={"raw_discovery_sha256": "a" * 64})
-    assert evaluate_p25(repo, package_commit=record.commit_sha,
-                        ledger_commit=tainted.commit_sha,
-                        generation_identity="e" * 64)[2] == "RAW_DISCOVERY_RETAINED"
-    missing = repo.create_commit(repo.create_tree(repo.list_tree(record.commit_sha)),
-                                 (record.commit_sha,), "no-ledger")
-    assert evaluate_p25(repo, package_commit=record.commit_sha,
-                        ledger_commit=missing,
-                        generation_identity="e" * 64)[2] == "RAW_DISCOVERY_RETAINED"
+    package = _package(repo, anchor, seal)
+    missing = repo.create_commit(repo.create_tree(repo.list_tree(package.commit_sha)),
+                                 (package.commit_sha,), "missing-ledger")
+    assert evaluate_p25(
+        repo, package_commit=package.commit_sha, ledger_commit=missing,
+        generation_identity=authority.generation_identity)[2] == "RAW_DISCOVERY_RETAINED"
+    tainted = _ledger_with_extra(repo, authority, {"raw_discovery_sha256":"a"*64})
+    assert evaluate_p25(
+        repo, package_commit=package.commit_sha, ledger_commit=tainted.commit_sha,
+        generation_identity=authority.generation_identity)[2] == "RAW_DISCOVERY_RETAINED"
 ```
 
 - [ ] **Step 2 — minimal implementation**
-
-The previous candidate's `create_evidence_package` and MDRT P21 implementation remain unchanged except the unused `ledger_path` parameter is removed.
 
 ```python
 RUN_LEDGER_ROOT = "docs/gate0/runs/evidence-dag"
 
 def ledger_path(generation_identity):
-    if not re.fullmatch(r"[0-9a-f]{64}", generation_identity):
+    if re.fullmatch(r"[0-9a-f]{64}", generation_identity) is None:
         raise ValueError("INVALID_GENERATION_IDENTITY")
     return f"{RUN_LEDGER_ROOT}/{generation_identity}/ledger.json"
 
-def create_forward_ledger(store, *, package_record, authority,
-                          preentry_gate_record, pren7_gate_record):
+def _commit_ledger(store, previous_commit, path, body, message):
+    previous_tree = store.list_tree(previous_commit)
+    tree = store.create_tree({**previous_tree, path: store.write_blob(canonical_text(body).encode())})
+    commit = store.create_commit(tree, (store.rev_parse(previous_commit),), message)
+    return LedgerRecord(commit, path, body["generation_identity"])
+
+def create_initial_ledger(store, *, authority, evaluation_commit):
     path = ledger_path(authority.generation_identity)
-    if any(record.get("record_id", "").startswith("verifier:") is False
-           for record in (preentry_gate_record, pren7_gate_record)):
-        raise ValueError("LEDGER_GATE_RECORD_NOT_VERIFIER_DERIVED")
-    body = canonical_text({
+    body = {
         "generation_identity": authority.generation_identity,
-        "s13_commit": package_record.commit_sha,
-        "preentry_tier1": dict(preentry_gate_record),
-        "pren7_tier1": dict(pren7_gate_record)}).encode()
-    tree = {**store.list_tree(package_record.commit_sha),
-            path: store.write_blob(body)}
-    commit = store.create_commit(store.create_tree(tree),
-                                 (package_record.commit_sha,),
-                                 "gate0: forward evidence ledger")
-    return LedgerRecord(commit, path, package_record.commit_sha)
+        "authority_evaluation_commit": store.rev_parse(evaluation_commit),
+        "events": [{"event":"AUTHORITY_DERIVED","stage":"N1"}],
+    }
+    return _commit_ledger(store, evaluation_commit, path, body,
+                          "gate0: initialize evidence-dag ledger")
+
+def append_s13_ledger_record(store, *, previous, package_record, authority,
+                             pren7_gate_record):
+    if previous.path != ledger_path(authority.generation_identity):
+        raise ValueError("LEDGER_IDENTITY_MISMATCH")
+    body = json.loads(store.read_bytes(previous.commit_sha, previous.path))
+    body["s13_commit"] = package_record.commit_sha
+    body["pren7_tier1"] = dict(pren7_gate_record)
+    body["events"] = [*body["events"], {"event":"S13_RECORDED","stage":"N7"}]
+    return _commit_ledger(store, previous.commit_sha, previous.path, body,
+                          "gate0: record S13 forward identity")
+
+def finalize_tier1_ledger_record(store, *, previous, final_gate_record):
+    body = json.loads(store.read_bytes(previous.commit_sha, previous.path))
+    body["final_tier1"] = dict(final_gate_record)
+    body["events"] = [*body["events"], {"event":"FINAL_TIER1_RECORDED","stage":"N7"}]
+    return _commit_ledger(store, previous.commit_sha, previous.path, body,
+                          "gate0: finalize verifier gate record")
+
+def evaluate_p21(store, *, package_commit, anchor_commit, seal_commit):
+    for left, right in ((anchor_commit, seal_commit),
+                        (seal_commit, package_commit),
+                        (anchor_commit, package_commit)):
+        if store.diff_name_status(left, right, diff_filter="MDRT"):
+            return failed("EVIDENCE_PACKAGE_NOT_ADDITIVE",
+                          f"{left[:8]}..{right[:8]} contains MDRT")
+    for path, oid in store.list_tree(anchor_commit).items():
+        if store.blob_at(package_commit, path) != oid:
+            return failed("EVIDENCE_PACKAGE_NOT_ADDITIVE", f"anchor path:{path}")
+    for path, oid in store.list_tree(seal_commit).items():
+        if store.blob_at(package_commit, path) != oid:
+            return failed("EVIDENCE_PACKAGE_NOT_ADDITIVE", f"seal path:{path}")
+    return satisfied()
 
 def typed_generation_scan_surfaces(store, *, package_commit, ledger_commit,
                                    generation_identity):
-    expected_ledger = ledger_path(generation_identity)
-    if store.parent_of(ledger_commit) != package_commit:
-        raise ValueError("LEDGER_NOT_FORWARD_CHILD_OF_S13")
-    if store.blob_at(ledger_commit, expected_ledger) is None:
+    path = ledger_path(generation_identity)
+    if store.blob_at(ledger_commit, path) is None:
         raise ValueError("TRACKED_RUN_LEDGER_MISSING")
-    # The registry is path/type based. JSON/plist members are parsed structurally.
-    # CodeDirectory, code region, DER and superblob index are OPAQUE_BINARY and
-    # never decoded. Unknown generation-owned paths fail closed.
-    return build_typed_surface_registry(
-        store, package_commit=package_commit,
-        ledger_commit=ledger_commit, ledger_path=expected_ledger)
+    if package_commit is not None and package_commit not in set(store.ancestor_commits(ledger_commit)):
+        raise ValueError("LEDGER_NOT_DESCENDED_FROM_PACKAGE_OR_EVALUATION_CHAIN")
+    return build_closed_typed_surface_registry(
+        store, package_commit=package_commit, ledger_commit=ledger_commit,
+        ledger_path=path)
 
-def evaluate_p25(store, *, package_commit, ledger_commit, generation_identity):
+def evaluate_p25(store, *, package_commit=None, ledger_commit, generation_identity):
     try:
         surfaces = typed_generation_scan_surfaces(
-            store, package_commit=package_commit,
-            ledger_commit=ledger_commit,
+            store, package_commit=package_commit, ledger_commit=ledger_commit,
             generation_identity=generation_identity)
     except (ValueError, GitError) as exc:
-        return failed("RAW_DISCOVERY_RETAINED", f"tracked ledger/surface unresolved:{exc}")
+        return failed("RAW_DISCOVERY_RETAINED", f"required ledger unresolved:{exc}")
     for surface in surfaces:
         if surface.kind == "OPAQUE_BINARY":
             continue
         violation = semantic_raw_discovery_or_personal_violation(surface)
-        if violation:
-            return failed("RAW_DISCOVERY_RETAINED",
-                          f"{surface.name}:{violation}")
+        if violation is not None:
+            return failed("RAW_DISCOVERY_RETAINED", f"{surface.name}:{violation}")
     return satisfied()
 ```
 
-`build_typed_surface_registry` covers every path owned by S7, S9 and S13 plus the one derived ledger path. S1/S3/S4/S11/S12/S10/ledger are JSON; S2/S8/Info.plist/CodeResources/Entitlements are parsed plist surfaces; elided-member names are names; CodeDirectory/code-region/DER/superblob index are opaque binary. A new/unknown generation-owned tracked path is a failure, not silently skipped.
+`build_closed_typed_surface_registry` has an explicit path/type registry. JSON/plist/text/name surfaces are parsed according to type; CodeDirectory, code region, DER, superblob index and other declared opaque binary evidence are byte/structure-only. Unknown generation-owned tracked paths fail closed rather than being blindly decoded or ignored.
 
 - [ ] **Step 3 — GREEN**
 
@@ -3295,10 +3324,10 @@ PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 ```bash
 git add src/gate0/feasibility/macos_stage_b_evidence_package.py tests/gate0/unit/test_evidence_dag_package.py
 git diff --cached --name-only
-git commit -m "feat(evidence-dag): require tracked ledger in P25 and record S13 forward"
+git commit -m "feat(evidence-dag): make tracked ledger mandatory and record S13 forward"
 ```
 
-Stop/refusal: the ledger path is never optional/caller-selected; missing/unresolved ledger fails P25. S10 remains unable to name S13.
+Stop/refusal: no optional/caller-selected ledger path; no empty-bytes substitute; no S13 SHA in S10.
 
 ---
 
