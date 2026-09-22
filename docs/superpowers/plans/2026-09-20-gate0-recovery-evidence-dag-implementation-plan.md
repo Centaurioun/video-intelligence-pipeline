@@ -2729,39 +2729,41 @@ git commit -m "feat(evidence-dag): add S9 verifier-owned seal with P5a/P5b/P6"
 
 ---
 
-## Task 9: Exact `S8` extraction, retention and `B1` (P7, P8, P9)
+## Task 9: Exact S8 extraction, retention and B1 — P7, P8, P9
+
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. No codesign execution. Raw capture bytes are synthetic in unit tests.
 
 **Files:**
-- Create: `src/gate0/feasibility/macos_stage_b_evidence_s8.py`
-- Test: `tests/gate0/unit/test_evidence_dag_s8.py`
+- Create: src/gate0/feasibility/macos_stage_b_evidence_s8.py
+- Test: tests/gate0/unit/test_evidence_dag_s8.py
 
-**Interfaces:**
-- Consumes: `macos_stage_b_evidence_git.GitObjectStore`; `macos_stage_b_evidence_constants`
-  (`B1_S8_EXTRACTION_SHA256`, `failed`, `satisfied`).
-- Produces: `S8_PACKAGE_PATH`; `CONSTANT` (the B1 constant); `extract_s8_bytes(capture: bytes) -> bytes`;
-  `parse_entitlement_keys(payload: bytes) -> frozenset[str]`;
-  `evaluate_p7(s8_bytes: bytes, *, expected_sha256: str = B1_S8_EXTRACTION_SHA256) -> PredicateResult`;
-  `evaluate_p8(store, *, package_commit: str, embedded_payload: bytes) -> PredicateResult`;
-  `evaluate_p9(s11_record: Mapping[str, Any], *, measured_digest: str) -> PredicateResult`;
-  `payload_to_s8_reference(payload: bytes) -> bytes`.
+**Governing design:** §8.4, §9.3, §10.2, §11; P7/P8/P9. S8 is the exact verifier-derived N5 extraction bytes, retained byte-for-byte in S13. B1 hashes those retained bytes. Parsed equality with the embedded entitlement payload is a separate control. Any optional payload helper is non-load-bearing and byte-preserving only.
 
-- [ ] **Step 1: Write the failing test**
+**Owned interfaces:**
+- S8_PACKAGE_PATH
+- _extract_s8_bytes(capture: bytes) -> bytes — private parser; may raise ValueError.
+- capture_s8_bytes(capture: bytes) -> tuple[bytes | None, PredicateResult] — governed fail-closed N5 seam.
+- parse_entitlement_keys(payload: bytes) -> frozenset[str]
+- evaluate_p7(s8_bytes, expected_sha256=...) -> PredicateResult
+- evaluate_p8(store, package_commit, expected_extraction_bytes, embedded_payload) -> PredicateResult
+- evaluate_p9(s11_record, measured_digest) -> PredicateResult
+- payload_to_s8_reference(payload) -> bytes — optional identity helper only; no predicate imports/calls it.
 
-```python
-"""Exact S8 extraction and retention, B1, parsed equality, P9, the inert transform."""
+- [ ] **Step 1 — RED**
+
+Write tests/gate0/unit/test_evidence_dag_s8.py:
+
+~~~python
 from __future__ import annotations
-
 import hashlib
-import struct
 import subprocess
 from pathlib import Path
-
 import pytest
 
 from gate0.feasibility.macos_stage_b_evidence_constants import B1_S8_EXTRACTION_SHA256
 from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
 from gate0.feasibility.macos_stage_b_evidence_s8 import (
-    S8_PACKAGE_PATH, extract_s8_bytes, evaluate_p7, evaluate_p8, evaluate_p9,
+    S8_PACKAGE_PATH, capture_s8_bytes, evaluate_p7, evaluate_p8, evaluate_p9,
     parse_entitlement_keys, payload_to_s8_reference,
 )
 
@@ -2772,97 +2774,87 @@ PAYLOAD = (b'<?xml version="1.0" encoding="UTF-8"?>\n'
            b'<key>com.apple.security.app-sandbox</key><true/>'
            b'</dict></plist>\n')
 
-
 @pytest.fixture
 def repo(tmp_path: Path) -> GitObjectStore:
-    path = tmp_path / "repo"
-    path.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True)
-    return GitObjectStore(path)
+    p = tmp_path / "repo"; p.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(p)], check=True)
+    return GitObjectStore(p)
 
+def test_capture_is_exact_slice_plus_one_newline():
+    capture = b"Executable=/tmp/app\nwarning\n" + PAYLOAD + b"trailing\n"
+    s8, result = capture_s8_bytes(capture)
+    assert result == ("SATISFIED", None, None)
+    assert s8 == PAYLOAD
+    assert b"warning" not in s8 and b"trailing" not in s8
 
-def test_capture_is_the_stripped_plist_slice_plus_one_newline():
-    capture = b"Executable=/tmp/app\nwarning: noise\n" + PAYLOAD + b"trailing noise\n"
-    s8 = extract_s8_bytes(capture)
-    assert s8.startswith(b'<?xml') and s8.endswith(b'</plist>\n')
-    assert s8.count(b"\n") == PAYLOAD.count(b"\n")
-    assert b"trailing noise" not in s8 and b"warning" not in s8
+def test_extraction_failure_maps_to_governed_fail_closed_code():
+    s8, result = capture_s8_bytes(b"no plist here")
+    assert s8 is None
+    assert result[0] == "FAILED"
+    assert result[2] == "S8_NOT_RETAINED_EXACTLY"
 
-
-def test_extraction_fails_closed_without_a_plist_slice():
-    with pytest.raises(ValueError) as excinfo:
-        extract_s8_bytes(b"no plist here")
-    assert "S8_SLICE_ABSENT" in str(excinfo.value)
-
-
-def test_b1_uses_the_retained_bytes_with_an_injected_expected_value():
-    s8 = extract_s8_bytes(PAYLOAD)
-    own_digest = hashlib.sha256(s8).hexdigest()
-    assert evaluate_p7(s8, expected_sha256=own_digest) == ("SATISFIED", None, None)
-    status, _detail, code = evaluate_p7(s8, expected_sha256="0" * 64)
-    assert (status, code) == ("FAILED", "BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE")
+def test_b1_hashes_exact_retained_bytes():
+    s8, result = capture_s8_bytes(PAYLOAD)
+    assert result[0] == "SATISFIED" and s8 is not None
+    own = hashlib.sha256(s8).hexdigest()
+    assert evaluate_p7(s8, expected_sha256=own) == ("SATISFIED", None, None)
+    assert evaluate_p7(s8, expected_sha256="0" * 64)[2] == (
+        "BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE")
     assert B1_S8_EXTRACTION_SHA256 == (
         "c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4")
 
-
-def test_parsed_equality_is_separate_from_byte_identity(repo: GitObjectStore):
-    payload = PAYLOAD
-    s8 = extract_s8_bytes(PAYLOAD)
-    assert s8 != payload                                  # serializations differ
+def test_p8_requires_byte_exact_retention_and_separate_parsed_equality(repo: GitObjectStore):
+    s8, result = capture_s8_bytes(PAYLOAD)
+    assert result[0] == "SATISFIED" and s8 is not None
     blob = repo.write_blob(s8)
     package = repo.create_commit(repo.create_tree({S8_PACKAGE_PATH: blob}), (), "package")
-    assert parse_entitlement_keys(payload) == frozenset({"com.apple.security.app-sandbox"})
-    assert evaluate_p8(repo, package_commit=package, embedded_payload=payload) == (
-        "SATISFIED", None, None)
+    assert parse_entitlement_keys(PAYLOAD) == frozenset({"com.apple.security.app-sandbox"})
+    assert evaluate_p8(repo, package_commit=package, expected_extraction_bytes=s8,
+                       embedded_payload=PAYLOAD) == ("SATISFIED", None, None)
+    other = PAYLOAD.replace(b"<true/>", b"<false/>")
+    assert evaluate_p8(repo, package_commit=package, expected_extraction_bytes=s8,
+                       embedded_payload=other)[2] == "S8_NOT_RETAINED_EXACTLY"
 
-
-def test_p8_fails_when_the_exact_s8_bytes_are_not_retained(repo: GitObjectStore):
+def test_p8_fails_when_retained_bytes_differ_from_n5_capture(repo: GitObjectStore):
+    expected, result = capture_s8_bytes(PAYLOAD)
+    assert result[0] == "SATISFIED" and expected is not None
     blob = repo.write_blob(b"parsed-only-record")
     package = repo.create_commit(repo.create_tree({S8_PACKAGE_PATH: blob}), (), "package")
-    status, _detail, code = evaluate_p8(repo, package_commit=package, embedded_payload=PAYLOAD)
-    assert (status, code) == ("FAILED", "S8_NOT_RETAINED_EXACTLY")
-
+    assert evaluate_p8(repo, package_commit=package, expected_extraction_bytes=expected,
+                       embedded_payload=PAYLOAD)[2] == "S8_NOT_RETAINED_EXACTLY"
 
 def test_p9_records_the_applied_b1_result():
-    measured = hashlib.sha256(extract_s8_bytes(PAYLOAD)).hexdigest()
-    record = {"baseline_entitlement_identity": {"constant": B1_S8_EXTRACTION_SHA256,
-                                                "measured_sha256": measured, "applied": True}}
+    s8, result = capture_s8_bytes(PAYLOAD)
+    assert result[0] == "SATISFIED" and s8 is not None
+    measured = hashlib.sha256(s8).hexdigest()
+    record = {"baseline_entitlement_identity": {
+        "constant": B1_S8_EXTRACTION_SHA256, "measured_sha256": measured, "applied": True}}
     assert evaluate_p9(record, measured_digest=measured) == ("SATISFIED", None, None)
     assert evaluate_p9({}, measured_digest=measured)[2] == "BASELINE_ANCHOR_NOT_APPLIED"
 
-
-def test_transform_is_inert_and_never_consulted_by_b1():
-    s8 = extract_s8_bytes(PAYLOAD)
-    transformed = payload_to_s8_reference(PAYLOAD)
-    assert transformed == s8                                # MATCHED on this fixture only
-    # The transform is NON_LOAD_BEARING: B1 ignores it, and a wrong transform cannot move B1.
+def test_non_load_bearing_helper_is_byte_preserving_and_not_consulted(monkeypatch):
+    s8, result = capture_s8_bytes(PAYLOAD)
+    assert result[0] == "SATISFIED" and s8 is not None
+    assert payload_to_s8_reference(PAYLOAD) == PAYLOAD
+    import gate0.feasibility.macos_stage_b_evidence_s8 as module
+    monkeypatch.setattr(module, "payload_to_s8_reference",
+                        lambda _payload: (_ for _ in ()).throw(AssertionError("consulted")))
     assert evaluate_p7(s8, expected_sha256=hashlib.sha256(s8).hexdigest())[0] == "SATISFIED"
-    assert payload_to_s8_reference(b"not a plist") != s8
-```
+~~~
 
-- [ ] **Step 2: Run test to verify it fails**
+Expected RED command:
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_s8.py -q
+~~~
+Expected RED reason: module does not exist.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_s8.py -q`
-Expected: FAIL — `ModuleNotFoundError`
+- [ ] **Step 2 — minimal implementation**
 
-- [ ] **Step 3: Write minimal implementation**
-
-```python
-"""Exact S8 retention and B1 (§8.4, §10.2, §11).
-
-``S8_VERIFIER_EXTRACTION_BYTES`` are the bytes the verifier captures: the whitespace-stripped
-``<?xml``...``</plist>`` slice plus exactly one trailing newline.  Those exact bytes are retained
-byte-exact and B1 hashes THOSE bytes.  The payload-to-S8 transformation is OPTIONAL, NON_LOAD_BEARING
-extra evidence: no predicate, gate row or verdict may consult it.
-"""
+~~~python
 from __future__ import annotations
-
-import hashlib
-import plistlib
-import re
+import hashlib, plistlib
 from collections.abc import Mapping
 from typing import Any
-
 from gate0.feasibility.macos_stage_b_evidence_constants import (
     B1_S8_EXTRACTION_SHA256, PredicateResult, failed, satisfied,
 )
@@ -2870,18 +2862,19 @@ from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
 
 CONSTANT = B1_S8_EXTRACTION_SHA256
 S8_PACKAGE_PATH = "s8/codesign-entitlements.txt"
-_OPEN = b"<?xml"
-_CLOSE = b"</plist>"
+_OPEN, _CLOSE = b"<?xml", b"</plist>"
 
-
-def extract_s8_bytes(capture: bytes) -> bytes:
-    start = capture.find(_OPEN)
-    end = capture.find(_CLOSE)
+def _extract_s8_bytes(capture: bytes) -> bytes:
+    start, end = capture.find(_OPEN), capture.find(_CLOSE)
     if start == -1 or end == -1 or end < start:
         raise ValueError("S8_SLICE_ABSENT")
-    slice_bytes = capture[start:end + len(_CLOSE)].strip()
-    return slice_bytes + b"\n"
+    return capture[start:end + len(_CLOSE)].strip() + b"\n"
 
+def capture_s8_bytes(capture: bytes) -> tuple[bytes | None, PredicateResult]:
+    try:
+        return _extract_s8_bytes(capture), satisfied()
+    except ValueError as exc:
+        return None, failed("S8_NOT_RETAINED_EXACTLY", str(exc))
 
 def parse_entitlement_keys(payload: bytes) -> frozenset[str]:
     parsed = plistlib.loads(payload)
@@ -2889,63 +2882,60 @@ def parse_entitlement_keys(payload: bytes) -> frozenset[str]:
         raise ValueError("ENTITLEMENT_PAYLOAD_NOT_A_DICTIONARY")
     return frozenset(str(key) for key in parsed)
 
-
-def evaluate_p7(s8_bytes: bytes, *,
-                expected_sha256: str = B1_S8_EXTRACTION_SHA256) -> PredicateResult:
+def evaluate_p7(s8_bytes: bytes, *, expected_sha256: str = CONSTANT) -> PredicateResult:
     measured = hashlib.sha256(s8_bytes).hexdigest()
-    if measured != expected_sha256:
-        return failed("BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE", measured)
-    return satisfied()
-
+    return satisfied() if measured == expected_sha256 else failed(
+        "BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE", measured)
 
 def evaluate_p8(store: GitObjectStore, *, package_commit: str,
-                embedded_payload: bytes) -> PredicateResult:
-    retained = store.blob_at(package_commit, S8_PACKAGE_PATH)
-    if retained is None:
-        return failed("S8_NOT_RETAINED_EXACTLY", "S8 bytes are not retained in the package tree")
-    s8_bytes = store.read_bytes(package_commit, S8_PACKAGE_PATH)
-    if extract_s8_bytes(s8_bytes) != s8_bytes:
-        return failed("S8_NOT_RETAINED_EXACTLY", "retained bytes are not the exact extraction")
-    if parse_entitlement_keys(s8_bytes) != parse_entitlement_keys(embedded_payload):
-        return failed("S8_NOT_RETAINED_EXACTLY", "parsed S8 differs from the embedded payload")
+                expected_extraction_bytes: bytes, embedded_payload: bytes) -> PredicateResult:
+    if store.blob_at(package_commit, S8_PACKAGE_PATH) is None:
+        return failed("S8_NOT_RETAINED_EXACTLY", "S8 missing from package")
+    retained = store.read_bytes(package_commit, S8_PACKAGE_PATH)
+    if retained != expected_extraction_bytes:
+        return failed("S8_NOT_RETAINED_EXACTLY", "retained bytes differ from N5 extraction")
+    try:
+        if parse_entitlement_keys(retained) != parse_entitlement_keys(embedded_payload):
+            return failed("S8_NOT_RETAINED_EXACTLY", "parsed payload differs")
+    except (ValueError, plistlib.InvalidFileException) as exc:
+        return failed("S8_NOT_RETAINED_EXACTLY", f"parse failed:{exc}")
     return satisfied()
-
 
 def evaluate_p9(s11_record: Mapping[str, Any], *, measured_digest: str) -> PredicateResult:
     applied = s11_record.get("baseline_entitlement_identity") or {}
     if not applied.get("applied"):
-        return failed("BASELINE_ANCHOR_NOT_APPLIED", "no applied B1 result recorded")
+        return failed("BASELINE_ANCHOR_NOT_APPLIED", "no applied B1 result")
     if applied.get("constant") != CONSTANT or applied.get("measured_sha256") != measured_digest:
-        return failed("BASELINE_ANCHOR_NOT_APPLIED", "recorded B1 result is not the measured one")
+        return failed("BASELINE_ANCHOR_NOT_APPLIED", "recorded B1 differs")
     return satisfied()
 
-
 def payload_to_s8_reference(payload: bytes) -> bytes:
-    """OPTIONAL, NON_LOAD_BEARING: a deterministic exact transformation, demonstrated on a
-    retained fixture during design.  No predicate consults it; it can never move B1."""
-    text = payload.decode("utf-8")
-    text = text.replace("http://www.apple.com/DTDs/PropertyList-1.0.dtd",
-                        "https://www.apple.com/DTDs/PropertyList-1.0.dtd")
-    text = re.sub(r">\s+<", "><", text)
-    return text.strip().encode("utf-8") + b"\n"
-```
+    return bytes(payload)
+~~~
 
-- [ ] **Step 4: Run test to verify it passes**
+N5 must call capture_s8_bytes, never the private parser. Extraction failure is therefore a governed FAILED result, not an uncaught exception. No predicate or gate imports payload_to_s8_reference.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_s8.py -q`
-Expected: PASS (8 passed)
+- [ ] **Step 3 — GREEN**
 
-- [ ] **Step 5: Run the regression subset**
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_s8.py -q
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
+~~~
+Expected: exit 0. Record actual pytest counts; do not hand-maintain a cumulative total.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1091 passed, 2 deselected`
+- [ ] **Step 4 — commit boundary**
 
-- [ ] **Step 6: Commit**
+Changed-file set equals commit-file set exactly:
+- src/gate0/feasibility/macos_stage_b_evidence_s8.py
+- tests/gate0/unit/test_evidence_dag_s8.py
 
-```bash
+~~~bash
 git add src/gate0/feasibility/macos_stage_b_evidence_s8.py tests/gate0/unit/test_evidence_dag_s8.py
-git commit -m "feat(evidence-dag): add exact S8 retention, B1, parsed equality and inert transform"
-```
+git diff --cached --name-only
+git commit -m "feat(evidence-dag): retain exact S8 bytes and fail closed on capture errors"
+~~~
+
+Stop/refusal: any proposal to derive authoritative S8 from embedded payload bytes instead of N5 extraction is a design change and must stop for architecture review.
 
 ---
 
