@@ -2862,7 +2862,7 @@ P20_EXEMPT_FIELD_PATHS = frozenset({
 })
 RECORDED_VALUE_FIELDS = {
     # artifact, JSON path, semantic key, kind
-    ("S9", ("code_directory_sha256",)): ("code_directory_sha256", "content_sha256"),
+    ("S9", ("bound_special_slot_digests", "*")): ("bound_special_slot_digest", "content_sha256"),
     ("S9", ("elided_blob_digests", "requirements_blob_sha256", "digest")):
         ("requirements_blob_sha256", "content_sha256"),
     ("S9", ("elided_blob_digests", "cms_signature_blob_sha256", "digest")):
@@ -3527,14 +3527,22 @@ def reverification_row_21(store, *, seal_commit, package_commit):
     s10 = json.loads(store.read_bytes(package_commit, PACKAGE_RESULT_PATHS["S10"]))
 
     fields, special_digests, code_slot_digests = parse_retained_code_directory(cd)
-    if hashlib.sha256(cd).hexdigest() != identity["code_directory_sha256"]:
-        return failed("SEAL_PROJECTION_ELISION_INVALID", "CodeDirectory identity mismatch")
+    if identity.get("code_directory_identity_class") != (
+            "SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY"):
+        return failed("SEAL_PROJECTION_ELISION_INVALID", "CodeDirectory identity class mismatch")
+    if identity.get("code_limit") != fields.code_limit:
+        return failed("SEAL_PROJECTION_ELISION_INVALID", "codeLimit mismatch")
+    if identity.get("page_size") != (1 << fields.page_size_log2):
+        return failed("SEAL_PROJECTION_ELISION_INVALID", "page size mismatch")
+    bound = {str(k): v for k, v in identity.get("bound_special_slot_digests", {}).items()}
     for slot, payload in ((-1, info), (-3, resources), (-5, entitlements_blob), (-7, der_blob)):
-        if hashlib.sha256(payload).hexdigest() != special_digests[slot]:
+        actual = hashlib.sha256(payload).hexdigest()
+        if actual != special_digests[slot] or bound.get(str(slot)) != actual:
             return failed("SEAL_PROJECTION_ELISION_INVALID", f"special slot {slot} mismatch")
+    unbound = {str(k): v for k, v in identity.get("unbound_special_slot_state", {}).items()}
     for slot in (-4, -6):
-        if special_digests[slot] != "0" * 64:
-            return failed("SEAL_PROJECTION_ELISION_INVALID", f"unbound slot {slot} nonzero")
+        if special_digests[slot] != "0" * 64 or unbound.get(str(slot)) != "ALL_ZERO":
+            return failed("SEAL_PROJECTION_ELISION_INVALID", f"unbound slot {slot} invalid")
     page = 1 << fields.page_size_log2
     for i, expected in enumerate(code_slot_digests):
         if hashlib.sha256(region[i*page:(i+1)*page]).hexdigest() != expected:
