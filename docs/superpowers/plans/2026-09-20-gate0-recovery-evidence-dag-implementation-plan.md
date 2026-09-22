@@ -1879,406 +1879,266 @@ git commit -m "feat(evidence-dag): add S7 prebuild anchor with P18a/P18b/P18c"
 
 ---
 
-## Task 7: Seal projection, `identity.json`, `P12`/`P13`/`P11`
+## Task 7: Seal projection, typed privacy scan, `P12`/`P13`/`P11`
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. No target-Mac runtime evidence is produced.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_projection.py`
 - Test: `tests/gate0/unit/test_evidence_dag_projection.py`
 
-**Interfaces:**
-- Consumes: `macos_stage_b_evidence_macho` (`SignedExecutableImage`, `sha256_hex`);
-  `macos_stage_b_evidence_constants` (`PROJECTION_MEMBER_NAMES`, `IDENTITY_MANIFEST_FIELDS`,
-  `SPECIAL_SLOT_DISPOSITION`, `BOUND_RETAINED_SLOTS`, `BOUND_ELIDED_SLOT`, `UNBOUND_SPECIAL_SLOTS`,
-  `FORBIDDEN_PERSONAL_CLASSES`, `FORBIDDEN_FIELD_TOKENS`, `failed`, `satisfied`).
-- Produces: `BUNDLE_MEMBER_PATHS`; `SUPERBLOB_INDEX_BYTES`; `ProjectionMember` dataclass
-  (`member_name`, `slot`, `kind`, `blob_bytes`, `digest`, `bundle_path`); `SealProjection` dataclass
-  (`members`, `code_region`, `superblob_index`, `code_directory`, `elided_digests`, `unbound_state`);
-  `ProjectionError`; `build_projection(image, *, code_region, bundle_members) -> SealProjection`;
-  `build_identity_manifest(projection, *, authority_tuple, parent_commit) -> dict[str, Any]`;
-  `manifest_bytes(manifest) -> bytes`; `evaluate_p12(projection, image) -> PredicateResult`;
-  `evaluate_p13(projection, identity_json: bytes) -> PredicateResult`; `evaluate_p11(s4_bytes, image) -> PredicateResult`.
+**Governing design:** §8.2–§8.7, §12.4, P11/P12/P13. Requirements and CMS bytes remain elided; slots −4/−6 remain all-zero structural state outside P20. Privacy classes are semantic. Opaque binary evidence is never decoded as privacy text.
 
-- [ ] **Step 1: Write the failing test**
+**Interfaces:**
+- `ProjectionMember(member_name, slot, kind, blob_bytes, digest, bundle_path)`
+- `SealProjection(members, code_region, superblob_index, code_directory, elided_digests, unbound_state)`
+- `ScanSurface(name, kind, payload)`, with `kind in {"TEXT","JSON","PLIST","NAME_SET","OPAQUE_BINARY"}`
+- `build_projection(image, *, code_region, bundle_members) -> SealProjection`
+- `build_identity_manifest(projection, *, authority_tuple, bundle_identifier, parent_commit) -> dict`
+- `projection_scan_surfaces(projection, identity_json) -> tuple[ScanSurface,...]`
+- `evaluate_p12(projection, image) -> PredicateResult`
+- `evaluate_p13(projection, identity_json) -> PredicateResult`
+- `evaluate_p11(s4_bytes, identity_json) -> PredicateResult`
+
+`identity.json.code_directory_identity_class` is the verifier-derived, privacy-minimal signing-policy class used by P11. No certificate common name, email, personal name, designated requirement expression, or standalone team-id field is introduced.
+
+- [ ] **Step 1 — RED (11 tests, replacing the prior 11 one-for-one)**
 
 ```python
-"""Seal projection, closed identity.json manifest, P12/P13/P11."""
-from __future__ import annotations
-
-import json
-from dataclasses import replace
-
-import pytest
-
-from gate0.feasibility.macos_stage_b_evidence_projection import (
-    BUNDLE_MEMBER_PATHS, ProjectionError, build_identity_manifest, build_projection,
-    evaluate_p11, evaluate_p12, evaluate_p13, manifest_bytes,
-)
-from gate0.feasibility.macos_stage_b_evidence_constants import PROJECTION_MEMBER_NAMES
-from gate0.feasibility.macos_stage_b_evidence_macho import parse_signed_executable_bytes
-
-AUTHORITY = {"base_controller_commit": "a" * 40, "applicable_spec_blob": "b" * 40,
-             "applicable_plan_blob": "c" * 40, "design_record_blob": "d" * 40,
-             "decision_record_id": "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
-             "generation_ordinal": 1, "generation_identity": "e" * 64}
-def _blob(magic: str, payload: bytes) -> bytes:
-    return bytes.fromhex(magic) + (8 + len(payload)).to_bytes(4, "big") + payload
-
-
-REQUIREMENTS_BLOB = _blob("fade0c01", b"requirements-bytes")
-ENTITLEMENTS_BLOB = _blob("fade7171", b"<plist>ent</plist>")
-DER_ENTITLEMENTS_BLOB = _blob("fade7172", b"der-bytes")
-
-
-def _slots():
-    return {-1: b"info-plist", -2: REQUIREMENTS_BLOB, -3: b"code-resources",
-            -5: ENTITLEMENTS_BLOB, -7: DER_ENTITLEMENTS_BLOB, -4: b"", -6: b""}
-
-
-def _image(signed_image_builder, **kwargs):
-    data = signed_image_builder(special_slots=_slots(), **kwargs)
-    return data, parse_signed_executable_bytes(data)
-
-
-def _bundle():
-    return {"Info.plist": b"info-plist", "CodeResources": b"code-resources"}
-
-
 def test_projection_retains_and_elides_exactly_the_designed_members(signed_image_builder):
     data, image = _image(signed_image_builder)
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
-    kinds = {member.slot: member.kind for member in projection.members}
+    kinds = {m.slot: m.kind for m in projection.members if m.slot is not None}
     assert kinds[-1] == kinds[-3] == kinds[-5] == kinds[-7] == "RETAINED_OBJECT"
-    assert kinds[-2] == "ELIDED_WITH_DIGEST"
+    assert -2 not in kinds
     assert projection.elided_digests["requirements_blob_sha256"] == image.special_slot_digests[-2]
+    assert set(projection.elided_digests) == {
+        "requirements_blob_sha256", "cms_signature_blob_sha256"}
     assert projection.unbound_state == {-4: "ALL_ZERO", -6: "ALL_ZERO"}
-    assert set(projection.member_names()) == set(PROJECTION_MEMBER_NAMES) - {"identity.json"}
 
-
-def test_p12_holds_for_the_supported_schema(signed_image_builder):
+def test_p12_holds_for_supported_schema(signed_image_builder):
     data, image = _image(signed_image_builder)
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
     assert evaluate_p12(projection, image) == ("SATISFIED", None, None)
 
-
-def test_p12_fails_closed_when_unbound_slot_minus_four_is_non_zero(signed_image_builder):
+def test_p12_fails_closed_when_unbound_slot_is_nonzero(signed_image_builder):
     data, image = _image(signed_image_builder, unbound_nonzero=True)
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
-    status, detail, code = evaluate_p12(projection, image)
-    assert (status, code) == ("FAILED", "SEAL_PROJECTION_ELISION_INVALID")
-    assert "-4" in (detail or "")
+    assert evaluate_p12(projection, image)[2] == "SEAL_PROJECTION_ELISION_INVALID"
 
-
-def test_unbound_slot_state_cannot_reference_a_preimage(signed_image_builder):
+def test_unbound_slots_have_state_but_no_preimage_member(signed_image_builder):
     data, image = _image(signed_image_builder)
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
     for slot in (-4, -6):
         assert projection.unbound_state[slot] == "ALL_ZERO"
-        assert all(member.slot != slot for member in projection.members)
-        assert member.bundle_path is None
-
+        assert all(m.slot != slot for m in projection.members)
+    assert all(m.bundle_path is not None for m in projection.members if m.slot in (-1, -3))
 
 def test_identity_manifest_is_closed_and_excludes_self_identity(signed_image_builder):
     data, image = _image(signed_image_builder)
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
-    manifest = build_identity_manifest(projection, authority_tuple=AUTHORITY,
-                                       bundle_identifier=image.fields.identifier,
-                                       parent_commit="f" * 40)
-    assert set(manifest) == {"code_directory_identity_class", "code_limit", "page_size",
-                             "bound_special_slot_digests", "unbound_special_slot_state",
-                             "elided_blob_digests", "bundle_identifier", "authority_tuple",
-                             "parent_commit", "projection_paths"}
+    manifest = build_identity_manifest(
+        projection, authority_tuple=AUTHORITY,
+        bundle_identifier=image.fields.identifier, parent_commit="f" * 40)
+    assert set(manifest) == set(IDENTITY_MANIFEST_FIELDS)
+    assert manifest["code_directory_identity_class"] == (
+        "SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY")
     assert manifest["bundle_identifier"] == image.fields.identifier
-    assert manifest["unbound_special_slot_state"] == {"-4": "ALL_ZERO", "-6": "ALL_ZERO"}
-    assert set(manifest["bound_special_slot_digests"]) == {"-1", "-3", "-5", "-7"}
-    assert set(manifest["elided_blob_digests"]) == {"requirements_blob_sha256",
-                                                    "cms_signature_blob_sha256"}
-    assert manifest_bytes(manifest).endswith(b"\n")
-    assert json.loads(manifest_bytes(manifest))["parent_commit"] == "f" * 40
-
+    assert set(manifest["elided_blob_digests"]) == {
+        "requirements_blob_sha256", "cms_signature_blob_sha256"}
 
 def test_identity_manifest_rejects_unknown_and_selector_fields(signed_image_builder):
     data, image = _image(signed_image_builder)
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
     for injected in ({"retention_mode": "RETAINED_OBJECT"}, {"extra": 1}):
-        with pytest.raises(ProjectionError) as excinfo:
-            build_identity_manifest(projection, authority_tuple=AUTHORITY,
-                                    bundle_identifier=image.fields.identifier,
-                                    parent_commit="f" * 40, extra_fields=injected)
-        assert "IDENTITY_MANIFEST_FIELD_SET_VIOLATION" in str(excinfo.value)
+        with pytest.raises(ProjectionError, match="IDENTITY_MANIFEST_FIELD_SET_VIOLATION"):
+            build_identity_manifest(
+                projection, authority_tuple=AUTHORITY,
+                bundle_identifier=image.fields.identifier, parent_commit="f" * 40,
+                extra_fields=injected)
 
-
-def test_p13_flags_forbidden_personal_classes_in_declared_members(signed_image_builder):
+def test_p13_detects_semantic_personal_fields_in_structured_text(signed_image_builder):
     data, image = _image(signed_image_builder)
-    clean = build_projection(image, code_region=data[:image.fields.code_limit],
-                             bundle_members=_bundle())
-    assert evaluate_p13(clean, b'{"projection":"clean"}\n') == ("SATISFIED", None, None)
-    tainted = build_projection(image, code_region=data[:image.fields.code_limit],
-                               bundle_members={**_bundle(),
-                                               "Info.plist": b"Apple Development: a.person@example.com"})
-    status, _detail, code = evaluate_p13(tainted, b'{"projection":"tainted"}\n')
-    assert (status, code) == ("FAILED", "SEAL_PROJECTION_PRIVACY_VIOLATION")
+    info = plistlib.dumps({"CFBundleIdentifier": image.fields.identifier,
+                           "NSHumanReadableCopyright": "Ada Person"})
+    projection = build_projection(
+        image, code_region=data[:image.fields.code_limit],
+        bundle_members={"Info.plist": info, "CodeResources": plistlib.dumps({})})
+    assert evaluate_p13(projection, b'{"projection_paths":{}}\n')[2] == (
+        "SEAL_PROJECTION_PRIVACY_VIOLATION")
 
+def test_p13_scans_identity_json_and_elided_names(signed_image_builder):
+    data, image = _image(signed_image_builder)
+    projection = build_projection(image, code_region=data[:image.fields.code_limit],
+                                  bundle_members=_bundle())
+    assert evaluate_p13(projection, b'{"personal_name":"Ada"}\n')[2] == (
+        "SEAL_PROJECTION_PRIVACY_VIOLATION")
+    tainted = replace(projection, elided_digests={
+        **projection.elided_digests, "Ada Person certificate": "0" * 64})
+    assert evaluate_p13(tainted, b'{"projection_paths":{}}\n')[2] == (
+        "SEAL_PROJECTION_PRIVACY_VIOLATION")
 
-def test_p13_does_not_scan_the_opaque_code_directory(signed_image_builder):
+def test_p13_never_text_decodes_opaque_binary_members(signed_image_builder):
     data, image = _image(signed_image_builder)
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
     members = tuple(
-        replace(member, blob_bytes=member.blob_bytes + b"personal_name=OPAQUE_BINARY")
-        if member.member_name == "CodeDirectory.bin" else member
-        for member in projection.members)
+        replace(m, blob_bytes=(m.blob_bytes or b"") + b"personal_name=Ada")
+        if m.member_name in {"CodeDirectory.bin", "DER-Entitlements.blob"} else m
+        for m in projection.members)
     opaque = replace(projection, members=members,
-                     code_directory=projection.code_directory + b"personal_name=OPAQUE_BINARY")
-    assert evaluate_p13(opaque, b'{"projection":"opaque-test"}\n') == ("SATISFIED", None, None)
+                     code_directory=projection.code_directory + b"personal_name=Ada")
+    surfaces = projection_scan_surfaces(opaque, b'{"projection_paths":{}}\n')
+    assert {x.name for x in surfaces if x.kind == "OPAQUE_BINARY"} >= {
+        "CodeDirectory.bin", "DER-Entitlements.blob", "code-region.bin"}
+    assert evaluate_p13(opaque, b'{"projection_paths":{}}\n') == ("SATISFIED", None, None)
 
-
-def test_p11_fails_on_prebuild_declared_bundle_identifier_drift(signed_image_builder):
+def test_p11_checks_bundle_identifier_and_signing_policy_class(signed_image_builder):
     data, image = _image(signed_image_builder)
-    good = json.dumps({"bundle_identifier": image.fields.identifier,
-                       "signing_policy": {"identity_class": "APPLE_DEVELOPMENT"}}).encode()
-    bad = json.dumps({"bundle_identifier": "org.example.other",
-                      "signing_policy": {"identity_class": "APPLE_DEVELOPMENT"}}).encode()
-    assert evaluate_p11(good, image) == ("SATISFIED", None, None)
-    status, _detail, code = evaluate_p11(bad, image)
-    assert (status, code) == ("FAILED", "SIGNING_IDENTITY_DRIFT")
+    projection = build_projection(image, code_region=data[:image.fields.code_limit],
+                                  bundle_members=_bundle())
+    identity = manifest_bytes(build_identity_manifest(
+        projection, authority_tuple=AUTHORITY,
+        bundle_identifier=image.fields.identifier, parent_commit="f" * 40))
+    good = canonical_text({
+        "bundle_identifier": image.fields.identifier,
+        "signing_policy": {"code_directory_identity_class":
+                           "SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY"}}).encode()
+    assert evaluate_p11(good, identity) == ("SATISFIED", None, None)
+    drift = json.loads(good)
+    drift["signing_policy"]["code_directory_identity_class"] = "OTHER_CLASS"
+    assert evaluate_p11(canonical_text(drift).encode(), identity)[2] == "SIGNING_IDENTITY_DRIFT"
+
+def test_p11_rejects_postbuild_value_in_s4(signed_image_builder):
+    data, image = _image(signed_image_builder)
+    projection = build_projection(image, code_region=data[:image.fields.code_limit],
+                                  bundle_members=_bundle())
+    identity = manifest_bytes(build_identity_manifest(
+        projection, authority_tuple=AUTHORITY,
+        bundle_identifier=image.fields.identifier, parent_commit="f" * 40))
+    s4 = canonical_text({
+        "bundle_identifier": image.fields.identifier,
+        "signing_policy": {"code_directory_identity_class":
+                           "SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY"},
+        "code_directory_sha256": "0" * 64}).encode()
+    assert evaluate_p11(s4, identity)[2] == "SIGNING_IDENTITY_DRIFT"
 ```
 
-Additional required RED cases:
+Fixtures retain the previous structurally valid signed-image builder. `_bundle()` uses valid plist bytes for structured fields in privacy tests; binary DER/CodeDirectory fixtures remain binary.
 
-~~~python
-def test_p13_scans_identity_json_and_ignores_opaque_code_directory(signed_image_builder):
-    image = parse_signed_executable_bytes(signed_image_builder(special_slots=_slots()))
-    projection = build_projection(image, code_region=b"personal_name=OPAQUE",
-                                  bundle_members={"Info.plist": b"<plist/>",
-                                                  "CodeResources": b"<plist/>"})
-    assert evaluate_p13(projection, b'{"projection":"clean"}\n')[0] == "SATISFIED"
-    assert evaluate_p13(projection, b'{"personal_name":"Ada"}\n')[2] == (
-        "SEAL_PROJECTION_PRIVACY_VIOLATION")
+- [ ] **Step 2 — minimal implementation**
 
-def test_unbound_entries_are_explicit_and_have_no_preimage(signed_image_builder):
-    image = parse_signed_executable_bytes(signed_image_builder(special_slots=_slots()))
-    projection = build_projection(image, code_region=b"x",
-                                  bundle_members={"Info.plist": b"<plist/>",
-                                                  "CodeResources": b"<plist/>"})
-    assert projection.unbound_state == {-4: "ALL_ZERO", -6: "ALL_ZERO"}
-    assert all(m.slot not in (-4, -6) for m in projection.members)
-~~~
-
-- [ ] **Step 2: Run test to verify it fails**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_projection.py -q`
-Expected: FAIL — `ModuleNotFoundError`
-
-- [ ] **Step 3: Write minimal implementation**
+The existing byte-exact `build_projection`, P12 special-slot logic, manifest field set, and elision rules from the previous candidate remain. Replace only the privacy/P11 surfaces below:
 
 ```python
-"""The privacy-reduced seal projection and its closed identity.json manifest (§8.2/§8.3/§8.7).
-
-Retained byte-exact: the code region, Info.plist, CodeResources, the superblob structural index,
-the CodeDirectory, the Entitlements blob and the DER-Entitlements blob.  Elided with digest: the
-Requirements blob (special slot -2) and the CMS-Signature blob.  Unbound: slots -4 and -6, recorded
-as all-zero structural state and outside P20's evidence-value domain.
-"""
-from __future__ import annotations
-
-import json
-import re
-from collections.abc import Mapping
-from dataclasses import dataclass, field
-from typing import Any
-
-from gate0.canonical_json import canonical_text
-from gate0.feasibility.macos_stage_b_evidence_constants import (
-    BOUND_ELIDED_SLOT, BOUND_RETAINED_SLOTS, FORBIDDEN_FIELD_TOKENS, FORBIDDEN_PERSONAL_CLASSES,
-    IDENTITY_MANIFEST_FIELDS, PROJECTION_MEMBER_NAMES, SPECIAL_SLOT_DISPOSITION,
-    UNBOUND_SPECIAL_SLOTS, PredicateResult, failed, satisfied,
-)
-from gate0.feasibility.macos_stage_b_evidence_macho import SignedExecutableImage, sha256_hex
-
-BUNDLE_MEMBER_PATHS = {"Info.plist": "Contents/Info.plist",
-                       "CodeResources": "Contents/_CodeSignature/CodeResources"}
-SUPERBLOB_INDEX_BYTES = 12 + 8 * 5
-MEMBER_FILE_NAMES = {"code_region": "code-region.bin", "Info.plist": "Info.plist",
-                     "CodeResources": "CodeResources", "superblob_index": "superblob-index.bin",
-                     "code_directory": "CodeDirectory.bin",
-                     "Entitlements": "Entitlements.blob", "DER-Entitlements": "DER-Entitlements.blob",
-                     "identity.json": "identity.json"}
-_ELIDED_SLOT_KEYS = {BOUND_ELIDED_SLOT: "requirements_blob_sha256"}
-_CMS_KEY = "cms_signature_blob_sha256"
-
-
-class ProjectionError(ValueError):
-    """Raised when the projection or its manifest would violate the closed design."""
-
-
 @dataclass(frozen=True)
-class ProjectionMember:
-    member_name: str
-    slot: int | None
+class ScanSurface:
+    name: str
     kind: str
-    blob_bytes: bytes | None = None
-    digest: str | None = None
-    bundle_path: str | None = None
+    payload: object
 
+def projection_scan_surfaces(projection, identity_json):
+    by_name = {m.member_name: m for m in projection.members}
+    return (
+        ScanSurface("Info.plist", "PLIST", by_name["Info.plist"].blob_bytes),
+        ScanSurface("CodeResources", "PLIST", by_name["CodeResources"].blob_bytes),
+        ScanSurface("Entitlements.blob", "PLIST_BLOB", by_name["Entitlements.blob"].blob_bytes),
+        ScanSurface("identity.json", "JSON", identity_json),
+        ScanSurface("elided_member_names", "NAME_SET", tuple(sorted(projection.elided_digests))),
+        ScanSurface("CodeDirectory.bin", "OPAQUE_BINARY", projection.code_directory),
+        ScanSurface("DER-Entitlements.blob", "OPAQUE_BINARY",
+                    by_name["DER-Entitlements.blob"].blob_bytes),
+        ScanSurface("code-region.bin", "OPAQUE_BINARY", projection.code_region),
+        ScanSurface("superblob-index.bin", "OPAQUE_BINARY", projection.superblob_index),
+    )
 
-@dataclass(frozen=True)
-class SealProjection:
-    members: tuple[ProjectionMember, ...]
-    code_region: bytes
-    superblob_index: bytes
-    code_directory: bytes
-    elided_digests: dict[str, str] = field(default_factory=dict)
-    unbound_state: dict[int, str] = field(default_factory=dict)  # exactly {-4: ALL_ZERO, -6: ALL_ZERO} for a valid supported projection
+PERSONAL_FIELD_KEYS = frozenset({
+    "personal_name", "certificate_common_name", "email", "email_address",
+    "designated_requirement", "team_identifier"})
+HUMAN_TEXT_FIELD_KEYS = frozenset({
+    "NSHumanReadableCopyright", "author", "owner", "person", "name"})
 
-    def member_names(self) -> tuple[str, ...]:
-        return tuple(member.member_name for member in self.members)
+def _semantic_privacy_violation(name, kind, payload):
+    if kind == "OPAQUE_BINARY":
+        return None
+    if kind == "NAME_SET":
+        values = [str(v) for v in payload]
+        return "PERSONAL_NAME" if any(_looks_like_personal_value(v) for v in values) else None
+    if kind == "PLIST_BLOB":
+        if not isinstance(payload, (bytes, bytearray)) or len(payload) < 8:
+            return "MALFORMED_STRUCTURED_TEXT"
+        payload = bytes(payload)[8:]
+        kind = "PLIST"
+    if kind == "PLIST":
+        try: value = plistlib.loads(payload)
+        except Exception: return "MALFORMED_STRUCTURED_TEXT"
+    elif kind == "JSON":
+        try: value = json.loads(bytes(payload).decode("utf-8"))
+        except Exception: return "MALFORMED_STRUCTURED_TEXT"
+    else:
+        value = bytes(payload).decode("utf-8")
+    for field_path, scalar in walk_structured_scalars(value):
+        key = field_path[-1].lower() if field_path else ""
+        if key in PERSONAL_FIELD_KEYS or key in {x.lower() for x in HUMAN_TEXT_FIELD_KEYS}:
+            if scalar not in (None, "", False):
+                return "SEMANTIC_PERSONAL_FIELD"
+        if isinstance(scalar, str) and (
+                EMAIL_RE.search(scalar) or DESIGNATED_REQUIREMENT_RE.search(scalar)
+                or CERTIFICATE_CN_RE.search(scalar)):
+            return "SEMANTIC_PERSONAL_VALUE"
+    return None
 
-
-def build_projection(image: SignedExecutableImage, *, code_region: bytes,
-                     bundle_members: Mapping[str, bytes]) -> SealProjection:
-    missing = [name for name in BUNDLE_MEMBER_PATHS if name not in bundle_members]
-    if missing:
-        raise ProjectionError(f"BUNDLE_MEMBER_MISSING:{missing}")
-    members = [
-        ProjectionMember(MEMBER_FILE_NAMES["code_region"], None, "RETAINED_OBJECT",
-                         blob_bytes=code_region),
-        ProjectionMember(MEMBER_FILE_NAMES["Info.plist"], -1, "RETAINED_OBJECT",
-                         blob_bytes=bundle_members["Info.plist"],
-                         bundle_path=BUNDLE_MEMBER_PATHS["Info.plist"]),
-        ProjectionMember(MEMBER_FILE_NAMES["CodeResources"], -3, "RETAINED_OBJECT",
-                         blob_bytes=bundle_members["CodeResources"],
-                         bundle_path=BUNDLE_MEMBER_PATHS["CodeResources"]),
-        ProjectionMember(MEMBER_FILE_NAMES["superblob_index"], None, "RETAINED_OBJECT",
-                         blob_bytes=image.superblob_bytes[:SUPERBLOB_INDEX_BYTES]),
-        ProjectionMember(MEMBER_FILE_NAMES["code_directory"], None, "RETAINED_OBJECT",
-                         blob_bytes=image.code_directory_bytes),
-        ProjectionMember(MEMBER_FILE_NAMES["Entitlements"], -5, "RETAINED_OBJECT",
-                         blob_bytes=image.members[0x5]),
-        ProjectionMember(MEMBER_FILE_NAMES["DER-Entitlements"], -7, "RETAINED_OBJECT",
-                         blob_bytes=image.members[0x7]),
-    ]
-    elided = {_ELIDED_SLOT_KEYS[BOUND_ELIDED_SLOT]: image.special_slot_digests[BOUND_ELIDED_SLOT],
-              _CMS_KEY: sha256_hex(image.members[0x10000])}
-    unbound = {slot: ("ALL_ZERO" if image.special_slot_digests[slot] == "0" * 64 else "NON_ZERO")
-               for slot in UNBOUND_SPECIAL_SLOTS}
-    return SealProjection(tuple(members), code_region, image.superblob_bytes[:SUPERBLOB_INDEX_BYTES],
-                          image.code_directory_bytes, elided, unbound)
-
-
-def evaluate_p12(projection: SealProjection, image: SignedExecutableImage) -> PredicateResult:
-    if image.fields.n_special_slots != 7:
-        return failed("SEAL_PROJECTION_ELISION_INVALID", "unsupported special-slot count")
-    expected_slots = set(BOUND_RETAINED_SLOTS) | {BOUND_ELIDED_SLOT} | set(UNBOUND_SPECIAL_SLOTS)
-    if set(SPECIAL_SLOT_DISPOSITION) != expected_slots:
-        return failed("SEAL_PROJECTION_ELISION_INVALID", "special-slot disposition is not exhaustive")
-    for slot in UNBOUND_SPECIAL_SLOTS:
-        if image.special_slot_digests[slot] != "0" * 64:
-            return failed("SEAL_PROJECTION_ELISION_INVALID",
-                          f"unbound special slot {slot} is non-zero")
-    for slot in BOUND_RETAINED_SLOTS:
-        member = next((m for m in projection.members if m.slot == slot), None)
-        if member is None or member.blob_bytes is None:
-            return failed("SEAL_PROJECTION_ELISION_INVALID", f"slot {slot} is not retained")
-        if sha256_hex(member.blob_bytes) != image.special_slot_digests[slot]:
-            return failed("SEAL_PROJECTION_ELISION_INVALID", f"slot {slot} digest mismatch")
-    if projection.elided_digests[_ELIDED_SLOT_KEYS[BOUND_ELIDED_SLOT]] != (
-            image.special_slot_digests[BOUND_ELIDED_SLOT]):
-        return failed("SEAL_PROJECTION_ELISION_INVALID", "Requirements elision digest mismatch")
-    if not projection.elided_digests.get(_CMS_KEY):
-        return failed("SEAL_PROJECTION_ELISION_INVALID", "CMS elision digest absent")
+def evaluate_p13(projection, identity_json):
+    for surface in projection_scan_surfaces(projection, identity_json):
+        violation = _semantic_privacy_violation(surface.name, surface.kind, surface.payload)
+        if violation:
+            return failed("SEAL_PROJECTION_PRIVACY_VIOLATION",
+                          f"{surface.name}:{violation}")
     return satisfied()
 
-
-def build_identity_manifest(projection: SealProjection, *, authority_tuple: Mapping[str, Any],
-                            bundle_identifier: str, parent_commit: str,
-                            extra_fields: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    manifest: dict[str, Any] = {
-        "code_directory_identity_class": "SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY",
-        "code_limit": len(projection.code_region),
-        "page_size": 2 ** 14,
-        "bound_special_slot_digests": {
-            str(member.slot): sha256_hex(member.blob_bytes)
-            for member in projection.members if member.slot in BOUND_RETAINED_SLOTS},
-        "unbound_special_slot_state": {str(slot): state
-                                       for slot, state in sorted(projection.unbound_state.items())},
-        "elided_blob_digests": dict(projection.elided_digests),
-        "bundle_identifier": bundle_identifier,
-        "authority_tuple": dict(authority_tuple),
-        "parent_commit": parent_commit,
-        "projection_paths": {member.member_name: member.bundle_path or member.member_name
-                             for member in projection.members},
-    }
-    if extra_fields:
-        manifest.update(dict(extra_fields))
-    _assert_closed_manifest(manifest)
-    return manifest
-
-
-def _assert_closed_manifest(manifest: Mapping[str, Any]) -> None:
-    if set(manifest) != set(IDENTITY_MANIFEST_FIELDS):
-        raise ProjectionError(f"IDENTITY_MANIFEST_FIELD_SET_VIOLATION:{sorted(manifest)}")
-    for key, expected_type in IDENTITY_MANIFEST_FIELDS.items():
-        if not isinstance(manifest[key], expected_type):
-            raise ProjectionError(f"IDENTITY_MANIFEST_TYPE_VIOLATION:{key}")
-    lowered = {key.lower() for key in manifest}
-    for token in FORBIDDEN_FIELD_TOKENS:
-        if token in lowered:
-            raise ProjectionError(f"IDENTITY_MANIFEST_SELECTOR_FIELD_VIOLATION:{token}")
-
-
-def manifest_bytes(manifest: Mapping[str, Any]) -> bytes:
-    _assert_closed_manifest(manifest)
-    return canonical_text(manifest).encode("utf-8")
-
-
-def evaluate_p13(projection: SealProjection, identity_json: bytes) -> PredicateResult:
-    """Scan declared/textual projection surfaces. Opaque CodeDirectory.bin is excluded."""
-    textual_names = {"Info.plist", "CodeResources", "Entitlements.blob", "DER-Entitlements.blob"}
-    textual = {member.member_name: member.blob_bytes for member in projection.members
-               if member.member_name in textual_names and member.blob_bytes is not None}
-    textual["identity.json"] = identity_json
-    textual["elided_member_names"] = " ".join(sorted(projection.elided_digests)).encode("utf-8")
-    for member_name, payload in textual.items():
-        text = payload.decode("utf-8", "ignore")
-        for class_name, pattern in FORBIDDEN_PERSONAL_CLASSES.items():
-            if re.search(pattern, text, re.IGNORECASE):
-                return failed("SEAL_PROJECTION_PRIVACY_VIOLATION",
-                              f"{member_name}:{class_name}")
-    return satisfied()
-
-
-def evaluate_p11(s4_bytes: bytes, image: SignedExecutableImage) -> PredicateResult:
-    declared = json.loads(s4_bytes.decode("utf-8")).get("bundle_identifier")
-    if declared != image.fields.identifier:
-        return failed("SIGNING_IDENTITY_DRIFT", "declared bundle identifier differs from the seal")
+def evaluate_p11(s4_bytes, identity_json):
+    try:
+        s4 = json.loads(s4_bytes)
+        identity = json.loads(identity_json)
+    except Exception as exc:
+        return failed("SIGNING_IDENTITY_DRIFT", f"malformed identity input:{exc}")
+    if set(s4) != {"bundle_identifier", "signing_policy"}:
+        return failed("SIGNING_IDENTITY_DRIFT", "S4 carries a post-build/unknown field")
+    policy = s4.get("signing_policy")
+    if not isinstance(policy, Mapping):
+        return failed("SIGNING_IDENTITY_DRIFT", "signing policy absent")
+    if s4.get("bundle_identifier") != identity.get("bundle_identifier"):
+        return failed("SIGNING_IDENTITY_DRIFT", "bundle identifier drift")
+    if policy.get("code_directory_identity_class") != identity.get(
+            "code_directory_identity_class"):
+        return failed("SIGNING_IDENTITY_DRIFT", "signing-policy identity-class drift")
     return satisfied()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+`walk_structured_scalars` recursively yields JSON/plist key paths and scalar values. `_looks_like_personal_value` is a conservative deterministic detector for human-readable names on **permitted textual/name surfaces only**; it is an implementation aid and is never described as the semantic definition. Malformed structured textual surfaces fail P13 closed. No opaque surface is decoded.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_projection.py -q`
-Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
-
-- [ ] **Step 5: Run the regression subset**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 3 — GREEN**
 
 ```bash
-git add src/gate0/feasibility/macos_stage_b_evidence_projection.py \
-        tests/gate0/unit/test_evidence_dag_projection.py
-git commit -m "feat(evidence-dag): add seal projection, closed identity.json, P12/P13/P11"
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_projection.py -q
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 ```
+
+- [ ] **Step 4 — commit**
+
+```bash
+git add src/gate0/feasibility/macos_stage_b_evidence_projection.py tests/gate0/unit/test_evidence_dag_projection.py
+git diff --cached --name-only
+git commit -m "feat(evidence-dag): type privacy surfaces and bind signing-policy drift"
+```
+
+Stop/refusal: never text-decode CodeDirectory/code-region/DER/arbitrary superblob bytes and never replace Revision-7 semantic privacy classes with a closed regex vocabulary.
 
 ---
 
@@ -2570,216 +2430,135 @@ git commit -m "feat(evidence-dag): add S9 verifier-owned seal with P5a/P5b/P6"
 
 ---
 
-## Task 9: Exact S8 extraction, retention and B1 — P7, P8, P9
+## Task 9: Exact `S8` retention and immutable B1 — P7/P8/P9
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. No codesign execution. Raw capture bytes are synthetic in unit tests.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE for parser/hash logic. Actual N5 extraction is OWNER_GATED_RUNTIME and is wired structurally in Task 15; this task itself executes no `codesign`.
 
 **Files:**
-- Create: src/gate0/feasibility/macos_stage_b_evidence_s8.py
-- Test: tests/gate0/unit/test_evidence_dag_s8.py
+- Create: `src/gate0/feasibility/macos_stage_b_evidence_s8.py`
+- Test: `tests/gate0/unit/test_evidence_dag_s8.py`
 
-**Governing design:** §8.4, §9.3, §10.2, §11; P7/P8/P9. S8 is the exact verifier-derived N5 extraction bytes, retained byte-for-byte in S13. B1 hashes those retained bytes. Parsed equality with the embedded entitlement payload is a separate control. Any optional payload helper is non-load-bearing and byte-preserving only.
+**Interfaces:**
+- `S8_PACKAGE_PATH`
+- private `_extract_s8_bytes(capture) -> bytes`
+- `capture_s8_bytes(capture) -> tuple[bytes|None, PredicateResult]` — pure parsing only, not a production subject-selection API
+- `content_sha256(data) -> str` — generic helper incapable of returning a predicate result
+- `evaluate_p7(s8_bytes) -> PredicateResult` — **no expected digest parameter**
+- `evaluate_p8(store, *, package_commit, expected_extraction_bytes, embedded_payload) -> PredicateResult`
+- `evaluate_p9(s11_record, *, measured_digest) -> PredicateResult`
+- `baseline_application_record(s8_bytes) -> dict`
 
-**Owned interfaces:**
-- S8_PACKAGE_PATH
-- _extract_s8_bytes(capture: bytes) -> bytes — private parser; may raise ValueError.
-- capture_s8_bytes(capture: bytes) -> tuple[bytes | None, PredicateResult] — governed fail-closed N5 seam.
-- parse_entitlement_payload(payload: bytes) -> Mapping[str, Any]; parse_entitlement_keys(payload: bytes) -> frozenset[str]
-- evaluate_p7(s8_bytes, expected_sha256=...) -> PredicateResult
-- evaluate_p8(store, package_commit, expected_extraction_bytes, embedded_payload) -> PredicateResult
-- evaluate_p9(s11_record, measured_digest) -> PredicateResult
-- payload_to_s8_reference(payload) -> bytes — optional identity helper only; no predicate imports/calls it.
+- [ ] **Step 1 — RED (7 tests)**
 
-- [ ] **Step 1 — RED**
-
-Write tests/gate0/unit/test_evidence_dag_s8.py:
-
-~~~python
-from __future__ import annotations
-import hashlib
-import subprocess
-from pathlib import Path
-import pytest
-
-from gate0.feasibility.macos_stage_b_evidence_constants import B1_S8_EXTRACTION_SHA256
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-from gate0.feasibility.macos_stage_b_evidence_s8 import (
-    S8_PACKAGE_PATH, capture_s8_bytes, evaluate_p7, evaluate_p8, evaluate_p9,
-    parse_entitlement_payload, parse_entitlement_keys, payload_to_s8_reference,
-)
-
-PAYLOAD = (b'<?xml version="1.0" encoding="UTF-8"?>\n'
-           b'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
-           b'"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
-           b'<plist version="1.0"><dict>'
-           b'<key>com.apple.security.app-sandbox</key><true/>'
-           b'</dict></plist>\n')
-
-@pytest.fixture
-def repo(tmp_path: Path) -> GitObjectStore:
-    p = tmp_path / "repo"; p.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(p)], check=True)
-    return GitObjectStore(p)
-
+```python
 def test_capture_is_exact_slice_plus_one_newline():
-    capture = b"Executable=/tmp/app\nwarning\n" + PAYLOAD + b"trailing\n"
+    capture = b"prefix\n" + PAYLOAD + b"suffix\n"
     s8, result = capture_s8_bytes(capture)
     assert result == ("SATISFIED", None, None)
     assert s8 == PAYLOAD
-    assert b"warning" not in s8 and b"trailing" not in s8
 
 def test_extraction_failure_maps_to_governed_fail_closed_code():
-    s8, result = capture_s8_bytes(b"no plist here")
+    s8, result = capture_s8_bytes(b"no plist")
     assert s8 is None
-    assert result[0] == "FAILED"
     assert result[2] == "S8_NOT_RETAINED_EXACTLY"
 
-def test_b1_hashes_exact_retained_bytes():
-    s8, result = capture_s8_bytes(PAYLOAD)
-    assert result[0] == "SATISFIED" and s8 is not None
-    own = hashlib.sha256(s8).hexdigest()
-    assert evaluate_p7(s8, expected_sha256=own) == ("SATISFIED", None, None)
-    assert evaluate_p7(s8, expected_sha256="0" * 64)[2] == (
-        "BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE")
+def test_p7_is_bound_to_the_normative_b1_and_cannot_be_retargeted():
+    import inspect
+    assert set(inspect.signature(evaluate_p7).parameters) == {"s8_bytes"}
+    measured = content_sha256(PAYLOAD)
+    assert measured != B1_S8_EXTRACTION_SHA256
+    assert evaluate_p7(PAYLOAD)[2] == "BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE"
     assert B1_S8_EXTRACTION_SHA256 == (
         "c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4")
 
-def test_p8_requires_byte_exact_retention_and_separate_parsed_equality(repo: GitObjectStore):
-    s8, result = capture_s8_bytes(PAYLOAD)
-    assert result[0] == "SATISFIED" and s8 is not None
-    blob = repo.write_blob(s8)
-    package = repo.create_commit(repo.create_tree({S8_PACKAGE_PATH: blob}), (), "package")
-    assert parse_entitlement_keys(PAYLOAD) == frozenset({"com.apple.security.app-sandbox"})
-    assert evaluate_p8(repo, package_commit=package, expected_extraction_bytes=s8,
+def test_p8_requires_byte_exact_retention_and_separate_parsed_equality(repo):
+    exact, result = capture_s8_bytes(PAYLOAD)
+    assert result[0] == "SATISFIED"
+    package = _package_with_s8(repo, exact)
+    assert evaluate_p8(repo, package_commit=package,
+                       expected_extraction_bytes=exact,
                        embedded_payload=PAYLOAD) == ("SATISFIED", None, None)
     other = PAYLOAD.replace(b"<true/>", b"<false/>")
-    assert evaluate_p8(repo, package_commit=package, expected_extraction_bytes=s8,
+    assert evaluate_p8(repo, package_commit=package,
+                       expected_extraction_bytes=exact,
                        embedded_payload=other)[2] == "S8_NOT_RETAINED_EXACTLY"
 
-def test_p8_fails_when_retained_bytes_differ_from_n5_capture(repo: GitObjectStore):
-    expected, result = capture_s8_bytes(PAYLOAD)
-    assert result[0] == "SATISFIED" and expected is not None
-    blob = repo.write_blob(b"parsed-only-record")
-    package = repo.create_commit(repo.create_tree({S8_PACKAGE_PATH: blob}), (), "package")
-    assert evaluate_p8(repo, package_commit=package, expected_extraction_bytes=expected,
+def test_p8_fails_when_retained_bytes_differ_from_n5_capture(repo):
+    exact, _ = capture_s8_bytes(PAYLOAD)
+    package = _package_with_s8(repo, b"different")
+    assert evaluate_p8(repo, package_commit=package,
+                       expected_extraction_bytes=exact,
                        embedded_payload=PAYLOAD)[2] == "S8_NOT_RETAINED_EXACTLY"
 
-def test_p9_records_the_applied_b1_result():
-    s8, result = capture_s8_bytes(PAYLOAD)
-    assert result[0] == "SATISFIED" and s8 is not None
-    measured = hashlib.sha256(s8).hexdigest()
-    record = {"baseline_entitlement_identity": {
-        "constant": B1_S8_EXTRACTION_SHA256, "measured_sha256": measured, "applied": True}}
-    assert evaluate_p9(record, measured_digest=measured) == ("SATISFIED", None, None)
-    assert evaluate_p9({}, measured_digest=measured)[2] == "BASELINE_ANCHOR_NOT_APPLIED"
+def test_p9_and_s11_application_record_are_the_same_schema():
+    record = baseline_application_record(PAYLOAD)
+    s11 = {"baseline_entitlement_identity": record}
+    assert record == {
+        "constant": B1_S8_EXTRACTION_SHA256,
+        "measured_sha256": content_sha256(PAYLOAD),
+        "applied": evaluate_p7(PAYLOAD)[0] == "SATISFIED",
+        "result": evaluate_p7(PAYLOAD)[0]}
+    assert evaluate_p9(s11, measured_digest=content_sha256(PAYLOAD))[0] == (
+        "SATISFIED" if record["applied"] else "FAILED")
 
-def test_non_load_bearing_helper_is_byte_preserving_and_not_consulted(monkeypatch):
-    s8, result = capture_s8_bytes(PAYLOAD)
-    assert result[0] == "SATISFIED" and s8 is not None
+def test_non_load_bearing_payload_helper_is_identity_only():
     assert payload_to_s8_reference(PAYLOAD) == PAYLOAD
-    import gate0.feasibility.macos_stage_b_evidence_s8 as module
-    monkeypatch.setattr(module, "payload_to_s8_reference",
-                        lambda _payload: (_ for _ in ()).throw(AssertionError("consulted")))
-    assert evaluate_p7(s8, expected_sha256=hashlib.sha256(s8).hexdigest())[0] == "SATISFIED"
-~~~
+    assert content_sha256(payload_to_s8_reference(PAYLOAD)) == content_sha256(PAYLOAD)
+```
 
-Expected RED command:
-~~~bash
-PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_s8.py -q
-~~~
-Expected RED reason: module does not exist.
+The synthetic payload is intentionally **not** made to pass B1. Portable tests prove immutability of the B1 target by observing the expected failure. A real `SATISFIED` P7 result can only arise from exact N5 bytes whose digest equals the certified constant.
 
 - [ ] **Step 2 — minimal implementation**
 
-~~~python
-from __future__ import annotations
-import hashlib, plistlib
-from collections.abc import Mapping
-from typing import Any
-from gate0.feasibility.macos_stage_b_evidence_constants import (
-    B1_S8_EXTRACTION_SHA256, PredicateResult, failed, satisfied,
-)
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-
+```python
 CONSTANT = B1_S8_EXTRACTION_SHA256
 S8_PACKAGE_PATH = "s8/codesign-entitlements.txt"
-_OPEN, _CLOSE = b"<?xml", b"</plist>"
 
-def _extract_s8_bytes(capture: bytes) -> bytes:
-    start, end = capture.find(_OPEN), capture.find(_CLOSE)
-    if start == -1 or end == -1 or end < start:
-        raise ValueError("S8_SLICE_ABSENT")
-    return capture[start:end + len(_CLOSE)].strip() + b"\n"
+def content_sha256(data):
+    return hashlib.sha256(data).hexdigest()
 
-def capture_s8_bytes(capture: bytes) -> tuple[bytes | None, PredicateResult]:
-    try:
-        return _extract_s8_bytes(capture), satisfied()
-    except ValueError as exc:
-        return None, failed("S8_NOT_RETAINED_EXACTLY", str(exc))
-
-def parse_entitlement_payload(payload: bytes) -> Mapping[str, Any]:
-    parsed = plistlib.loads(payload)
-    if not isinstance(parsed, Mapping):
-        raise ValueError("ENTITLEMENT_PAYLOAD_NOT_A_DICTIONARY")
-    return dict(parsed)
-
-def parse_entitlement_keys(payload: bytes) -> frozenset[str]:
-    return frozenset(str(key) for key in parse_entitlement_payload(payload))
-
-def evaluate_p7(s8_bytes: bytes, *, expected_sha256: str = CONSTANT) -> PredicateResult:
-    measured = hashlib.sha256(s8_bytes).hexdigest()
-    return satisfied() if measured == expected_sha256 else failed(
-        "BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE", measured)
-
-def evaluate_p8(store: GitObjectStore, *, package_commit: str,
-                expected_extraction_bytes: bytes, embedded_payload: bytes) -> PredicateResult:
-    if store.blob_at(package_commit, S8_PACKAGE_PATH) is None:
-        return failed("S8_NOT_RETAINED_EXACTLY", "S8 missing from package")
-    retained = store.read_bytes(package_commit, S8_PACKAGE_PATH)
-    if retained != expected_extraction_bytes:
-        return failed("S8_NOT_RETAINED_EXACTLY", "retained bytes differ from N5 extraction")
-    try:
-        if parse_entitlement_payload(retained) != parse_entitlement_payload(embedded_payload):
-            return failed("S8_NOT_RETAINED_EXACTLY", "parsed payload differs")
-    except (ValueError, plistlib.InvalidFileException) as exc:
-        return failed("S8_NOT_RETAINED_EXACTLY", f"parse failed:{exc}")
+def evaluate_p7(s8_bytes):
+    measured = content_sha256(s8_bytes)
+    if measured != CONSTANT:
+        return failed("BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE", measured)
     return satisfied()
 
-def evaluate_p9(s11_record: Mapping[str, Any], *, measured_digest: str) -> PredicateResult:
-    applied = s11_record.get("baseline_entitlement_identity") or {}
-    if not applied.get("applied"):
-        return failed("BASELINE_ANCHOR_NOT_APPLIED", "no applied B1 result")
-    if applied.get("constant") != CONSTANT or applied.get("measured_sha256") != measured_digest:
-        return failed("BASELINE_ANCHOR_NOT_APPLIED", "recorded B1 differs")
+def baseline_application_record(s8_bytes):
+    result = evaluate_p7(s8_bytes)
+    return {"constant": CONSTANT,
+            "measured_sha256": content_sha256(s8_bytes),
+            "applied": result[0] == "SATISFIED",
+            "result": result[0]}
+
+def evaluate_p9(s11_record, *, measured_digest):
+    applied = s11_record.get("baseline_entitlement_identity")
+    if not isinstance(applied, Mapping):
+        return failed("BASELINE_ANCHOR_NOT_APPLIED", "B1 application record missing")
+    expected = {"constant": CONSTANT, "measured_sha256": measured_digest,
+                "applied": True, "result": "SATISFIED"}
+    if dict(applied) != expected:
+        return failed("BASELINE_ANCHOR_NOT_APPLIED", "B1 record not the applied normative result")
     return satisfied()
+```
 
-def payload_to_s8_reference(payload: bytes) -> bytes:
-    return bytes(payload)
-~~~
-
-N5 must call capture_s8_bytes, never the private parser. Extraction failure is therefore a governed FAILED result, not an uncaught exception. No predicate or gate imports payload_to_s8_reference.
+The previous candidate's exact XML-slice parser, parsed-entitlement equality, P8 exact-byte comparison, and identity-only optional helper remain unchanged. No predicate accepts a caller-provided expected B1 digest.
 
 - [ ] **Step 3 — GREEN**
 
-~~~bash
+```bash
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_s8.py -q
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
-~~~
-Expected: exit 0. Record actual pytest counts; do not hand-maintain a cumulative total.
+```
 
-- [ ] **Step 4 — commit boundary**
+- [ ] **Step 4 — commit**
 
-Changed-file set equals commit-file set exactly:
-- src/gate0/feasibility/macos_stage_b_evidence_s8.py
-- tests/gate0/unit/test_evidence_dag_s8.py
-
-~~~bash
+```bash
 git add src/gate0/feasibility/macos_stage_b_evidence_s8.py tests/gate0/unit/test_evidence_dag_s8.py
 git diff --cached --name-only
-git commit -m "feat(evidence-dag): retain exact S8 bytes and fail closed on capture errors"
-~~~
+git commit -m "feat(evidence-dag): bind B1 immutably and record its application"
+```
 
-Stop/refusal: any proposal to derive authoritative S8 from embedded payload bytes instead of N5 extraction is a design change and must stop for architecture review.
+Stop/refusal: production P7 must never accept an expected digest, disable flag, generation-local replacement, or environment override.
 
 ---
 
