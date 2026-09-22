@@ -745,8 +745,10 @@ def _commit(store: GitObjectStore, files: dict[str, bytes], message: str,
 def test_create_and_resolve_a_commit_tree_and_blob(store: GitObjectStore):
     sha = _commit(store, {"a.txt": b"alpha"}, "first")
     assert store.object_type(sha) == "commit"
-    assert store.tree_of(sha) == store.create_tree({"a.txt": store.hash_blob(b"alpha")})
-    assert store.list_tree(sha) == {"a.txt": store.hash_blob(b"alpha")}
+    alpha_oid = store.blob_at(sha, "a.txt")
+    assert alpha_oid is not None
+    assert store.tree_of(sha) == store.create_tree({"a.txt": alpha_oid})
+    assert store.list_tree(sha) == {"a.txt": alpha_oid}
     assert store.read_bytes(sha, "a.txt") == b"alpha"
     assert store.parent_of(sha) is None
 
@@ -1405,7 +1407,7 @@ def authority_repo(tmp_path: Path) -> GitObjectStore:
 
 
 def _commit(store: GitObjectStore, message: str, parents: tuple[str, ...] = ()) -> str:
-    entries = {p: store.write_blob((store.repo_root / p).read_bytes())
+    entries = {p.relative_to(store.repo_root).as_posix(): store.write_blob(p.read_bytes())
                for p in store.repo_root.rglob("*") if p.is_file() and ".git" not in p.parts}
     return store.create_commit(store.create_tree(entries), parents, message)
 
@@ -1430,9 +1432,10 @@ def test_generation_identity_is_derived_and_collision_fails_closed(authority_rep
     # A second generation whose S10 records the first identity must get ordinal 2.
     manifest = authority_repo.write_blob(
         b'{"generation_identity":"' + authority.generation_identity.encode() + b'"}')
-    tree = authority_repo.create_tree({"S10/result-manifest.json": manifest})
+    tree = authority_repo.create_tree({**authority_repo.list_tree(head),
+                                       "S10/result-manifest.json": manifest})
     second = authority_repo.create_commit(tree, (head,), "second")
-    later = derive_authority(authority_repo, second, ancestry_commit=second)
+    later = derive_authority(authority_repo, head, ancestry_commit=second)
     assert later.generation_ordinal == 2
     assert evaluate_p2(authority_repo, later, second)[0] == "SATISFIED"
     # Reusing the first generation authority against altered ancestry must fail closed.
@@ -2821,7 +2824,7 @@ git commit -m "feat(evidence-dag): add S9 verifier-owned seal with P5a/P5b/P6"
 - S8_PACKAGE_PATH
 - _extract_s8_bytes(capture: bytes) -> bytes — private parser; may raise ValueError.
 - capture_s8_bytes(capture: bytes) -> tuple[bytes | None, PredicateResult] — governed fail-closed N5 seam.
-- parse_entitlement_keys(payload: bytes) -> frozenset[str]
+- parse_entitlement_payload(payload: bytes) -> Mapping[str, Any]; parse_entitlement_keys(payload: bytes) -> frozenset[str]
 - evaluate_p7(s8_bytes, expected_sha256=...) -> PredicateResult
 - evaluate_p8(store, package_commit, expected_extraction_bytes, embedded_payload) -> PredicateResult
 - evaluate_p9(s11_record, measured_digest) -> PredicateResult
@@ -2842,7 +2845,7 @@ from gate0.feasibility.macos_stage_b_evidence_constants import B1_S8_EXTRACTION_
 from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
 from gate0.feasibility.macos_stage_b_evidence_s8 import (
     S8_PACKAGE_PATH, capture_s8_bytes, evaluate_p7, evaluate_p8, evaluate_p9,
-    parse_entitlement_keys, payload_to_s8_reference,
+    parse_entitlement_payload, parse_entitlement_keys, payload_to_s8_reference,
 )
 
 PAYLOAD = (b'<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -2954,11 +2957,14 @@ def capture_s8_bytes(capture: bytes) -> tuple[bytes | None, PredicateResult]:
     except ValueError as exc:
         return None, failed("S8_NOT_RETAINED_EXACTLY", str(exc))
 
-def parse_entitlement_keys(payload: bytes) -> frozenset[str]:
+def parse_entitlement_payload(payload: bytes) -> Mapping[str, Any]:
     parsed = plistlib.loads(payload)
     if not isinstance(parsed, Mapping):
         raise ValueError("ENTITLEMENT_PAYLOAD_NOT_A_DICTIONARY")
-    return frozenset(str(key) for key in parsed)
+    return dict(parsed)
+
+def parse_entitlement_keys(payload: bytes) -> frozenset[str]:
+    return frozenset(str(key) for key in parse_entitlement_payload(payload))
 
 def evaluate_p7(s8_bytes: bytes, *, expected_sha256: str = CONSTANT) -> PredicateResult:
     measured = hashlib.sha256(s8_bytes).hexdigest()
@@ -2973,7 +2979,7 @@ def evaluate_p8(store: GitObjectStore, *, package_commit: str,
     if retained != expected_extraction_bytes:
         return failed("S8_NOT_RETAINED_EXACTLY", "retained bytes differ from N5 extraction")
     try:
-        if parse_entitlement_keys(retained) != parse_entitlement_keys(embedded_payload):
+        if parse_entitlement_payload(retained) != parse_entitlement_payload(embedded_payload):
             return failed("S8_NOT_RETAINED_EXACTLY", "parsed payload differs")
     except (ValueError, plistlib.InvalidFileException) as exc:
         return failed("S8_NOT_RETAINED_EXACTLY", f"parse failed:{exc}")
