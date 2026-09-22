@@ -3672,7 +3672,7 @@ def test_package_parents_are_anchor_then_seal_and_adds_result_paths(graph):
         result_artifacts={"S11": b"verification\n", "S12": b"attestation\n", "S10": b"manifest\n"},
         s8_bytes=b"<plist/>\n")
     assert repo.parent_of(record.commit_sha) == seal
-    assert set(record.added_paths) == set(PACKAGE_RESULT_PATHS.values())
+    assert set(record.added_paths) == ({S8_PATH} | set(PACKAGE_RESULT_PATHS.values()))
     assert evaluate_p21(repo, package_commit=record.commit_sha, anchor_commit=anchor,
                         seal_commit=seal) == ("SATISFIED", None, None)
 
@@ -3716,6 +3716,35 @@ def test_p25_rejects_raw_discovery_digest_in_package_or_ledger(graph):
     status, _detail, code = evaluate_p25(repo, package_commit=tainted.commit_sha)
     assert (status, code) == ("FAILED", "RAW_DISCOVERY_RETAINED")
 ```
+
+Additional required RED/GREEN cases in test_evidence_dag_package.py:
+
+~~~python
+def test_p21_allows_only_lawful_additions(graph):
+    repo, anchor, seal = graph
+    record = create_evidence_package(
+        repo, seal_commit=seal, anchor_commit=anchor,
+        result_artifacts={"S11": b"v\n", "S12": b"a\n", "S10": b"m\n"},
+        s8_bytes=b"<plist/>\n")
+    assert repo.diff_name_status(anchor, seal, diff_filter="MDRT") == {}
+    assert repo.diff_name_status(seal, record.commit_sha, diff_filter="MDRT") == {}
+    assert set(record.added_paths) == ({S8_PATH} | set(PACKAGE_RESULT_PATHS.values()))
+
+def test_p21_fails_on_deletion_and_rename(graph):
+    repo, anchor, seal = graph
+    base = dict(repo.list_tree(seal))
+    deleted_tree = dict(base); deleted_tree.pop("inputs/S1.render-input.json")
+    deleted = repo.create_commit(repo.create_tree(deleted_tree), (anchor,), "deleted")
+    assert evaluate_p21(repo, package_commit=deleted, anchor_commit=anchor,
+                        seal_commit=deleted)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
+    renamed_tree = dict(base); oid = renamed_tree.pop("seal/identity.json")
+    renamed_tree["seal/renamed.json"] = oid
+    renamed = repo.create_commit(repo.create_tree(renamed_tree), (anchor,), "renamed")
+    assert evaluate_p21(repo, package_commit=renamed, anchor_commit=anchor,
+                        seal_commit=renamed)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
+~~~
+
+The existing modification tests remain required. Add one type-change fixture only if the recursive tree helper exposes a tree-vs-blob type at the same path; otherwise cover Git type-change with a direct git plumbing fixture in Task 2 and assert P21 observes status T under --diff-filter=MDRT. No legal addition may be rejected merely because it has status A.
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -3762,11 +3791,13 @@ def create_evidence_package(store: GitObjectStore, *, seal_commit: str, anchor_c
                             result_artifacts: Mapping[str, bytes], s8_bytes: bytes,
                             ledger_path: str | None = None,
                             message: str = "gate0(evidence-dag): evidence package S13") -> PackageRecord:
+    if set(result_artifacts) != set(PACKAGE_RESULT_PATHS):
+        raise ValueError(f"PACKAGE_RESULT_SET_MISMATCH:{sorted(result_artifacts)}")
     seal_paths = store.list_tree(seal_commit)
     payloads = dict(seal_paths)
-    payloads.update({PACKAGE_RESULT_PATHS[name]: store.hash_blob(data)
+    payloads.update({PACKAGE_RESULT_PATHS[name]: store.write_blob(data)
                      for name, data in result_artifacts.items()})
-    payloads[S8_PATH] = store.hash_blob(s8_bytes)
+    payloads[S8_PATH] = store.write_blob(s8_bytes)
     added = {path: blob for path, blob in payloads.items() if path not in seal_paths}
     tree_sha = store.create_tree(payloads)
     commit_sha = store.create_commit(tree_sha, (store.rev_parse(seal_commit),), message)
@@ -3778,7 +3809,7 @@ def evaluate_p21(store: GitObjectStore, *, package_commit: str, anchor_commit: s
                  seal_commit: str) -> PredicateResult:
     for left, right in ((anchor_commit, seal_commit), (seal_commit, package_commit),
                         (anchor_commit, package_commit)):
-        if store.diff_name_status(left, right):
+        if store.diff_name_status(left, right, diff_filter="MDRT"):
             return failed("EVIDENCE_PACKAGE_NOT_ADDITIVE", f"{left[:8]}..{right[:8]} is not additive")
     for path, blob_id in store.list_tree(anchor_commit).items():
         if store.blob_at(package_commit, path) != blob_id:
