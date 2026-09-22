@@ -2179,8 +2179,9 @@ Stop/refusal: never text-decode CodeDirectory/code-region/DER/arbitrary superblo
 **Governing design:** §8.1/§8.2/§8.6, P5a/P5b/P6. The verifier-owned N4a destination issuance and immediate build handoff are wired by Task 15; this task owns the destination primitive and B/S9 verification.
 
 **Interfaces:**
-- `VerifierDestination(path, generation_identity, token)`
-- `issue_destination(build_root, generation_identity, *, token_factory) -> VerifierDestination`; private constructor token is written with O_EXCL into `.exclusive`
+- `VerifierDestination(path, generation_identity, token, _capability)`
+- `issue_destination(build_root, generation_identity, *, token_factory) -> VerifierDestination`;
+- `verify_issued_destination(destination) -> bool` — requires the module-private issuance capability **and** exact marker-token bytes; marker presence alone is never sufficient; private constructor token is written with O_EXCL into `.exclusive`
 - `SealRecord(commit_sha, tree_sha, member_blob_ids, parent_sha)`
 - `create_seal_commit(store, *, anchor_commit, projection, authority_tuple, bundle_identifier) -> tuple[SealRecord, dict[str,bytes]]`
 - `seal_member_bytes(store, seal_commit) -> dict[str,bytes]`
@@ -2198,6 +2199,11 @@ def test_verifier_destination_is_exclusive_and_token_bound(tmp_path):
         tmp_path, "e" * 64, token_factory=lambda: "a" * 64)
     assert issued.path == tmp_path / ("sealed-" + "e" * 64)
     assert (issued.path / ".exclusive").read_text() == "a" * 64
+    assert verify_issued_destination(issued) is True
+    lookalike = tmp_path / "lookalike"; lookalike.mkdir()
+    (lookalike / ".exclusive").write_text("a" * 64)
+    forged = VerifierDestination(lookalike, "e" * 64, "a" * 64, object())
+    assert verify_issued_destination(forged) is False
     with pytest.raises(DestinationExistsError):
         issue_destination(tmp_path, "e" * 64, token_factory=lambda: "b" * 64)
 
@@ -2278,6 +2284,9 @@ class VerifierDestination:
     path: Path
     generation_identity: str
     token: str
+    _capability: object
+
+_ISSUED_DESTINATION_CAPABILITY = object()
 
 def issue_destination(build_root, generation_identity, *, token_factory):
     root = Path(build_root).resolve()
@@ -2292,7 +2301,17 @@ def issue_destination(build_root, generation_identity, *, token_factory):
     fd = os.open(destination / ".exclusive", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as stream:
         stream.write(token)
-    return VerifierDestination(destination, generation_identity, token)
+    return VerifierDestination(
+        destination, generation_identity, token, _ISSUED_DESTINATION_CAPABILITY)
+
+def verify_issued_destination(destination):
+    try:
+        marker = (destination.path / ".exclusive").read_text(encoding="utf-8")
+    except (AttributeError, OSError):
+        return False
+    return (isinstance(destination, VerifierDestination)
+            and destination._capability is _ISSUED_DESTINATION_CAPABILITY
+            and marker == destination.token)
 
 def create_seal_commit(store, *, anchor_commit, projection, authority_tuple,
                        bundle_identifier, message="gate0: seal S9"):
