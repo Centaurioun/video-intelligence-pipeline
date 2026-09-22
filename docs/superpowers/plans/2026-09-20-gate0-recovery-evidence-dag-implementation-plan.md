@@ -278,12 +278,12 @@ design mechanisms are mapped; §"Plan Self-Review A" reports the residual gap co
 | `P3b` write-root boundary | 5 | `test_evidence_dag_snapshot.py::test_p3b_fails_when_declared_root_disagrees_with_effective_root` |
 | `P4` sign-time byte binding | 5 | `test_evidence_dag_snapshot.py::test_p4_fails_when_scratch_bytes_differ_from_s2` |
 | `P5a` seal freeze | 8 | `test_evidence_dag_seal.py::test_p5a_fails_when_projection_member_diverges_from_commit_object` |
-| `P5b` post-seal identity home | 8, 12 | `test_evidence_dag_seal.py`, `test_evidence_dag_results.py::test_p5b_requires_commit_tree_and_member_blob_ids` |
+| `P5b` post-seal identity home | 8 | `test_evidence_dag_seal.py::test_p5b_requires_commit_tree_and_member_blob_ids` |
 | `P6` verifier-derived measurement subject | 8, 15 | `test_evidence_dag_seal.py::test_measurement_subject_is_the_seal_commit_and_no_path_argument` |
-| `P7` `B1` byte-exact on retained `S8` | 9 | `test_evidence_dag_s8.py::test_b1_uses_the_retained_bytes_with_an_injected_expected_value` |
-| `P8` exact `S8` retention + parsed equality | 9 | `test_evidence_dag_s8.py::test_parsed_equality_is_separate_from_byte_identity` |
-| `P9` baseline application record | 12 | `test_evidence_dag_results.py::test_p9_records_the_applied_b1_result` |
-| `P10` entitlement key closure | 3, 10 | `test_evidence_dag_macho.py::test_entitlement_key_closure_against_the_declared_allowlist` |
+| `P7` `B1` byte-exact on retained `S8` | 9 | `test_evidence_dag_s8.py::test_b1_hashes_exact_retained_bytes` |
+| `P8` exact `S8` retention + parsed equality | 9 | `test_evidence_dag_s8.py::test_p8_requires_byte_exact_retention_and_separate_parsed_equality` |
+| `P9` baseline application record | 9 | `test_evidence_dag_s8.py::test_p9_records_the_applied_b1_result` |
+| `P10` entitlement key closure | 3 | `test_evidence_dag_macho.py::test_entitlement_key_closure_against_the_declared_allowlist` |
 | `P11` signing-identity derived-value drift | 5, 7 | `test_evidence_dag_projection.py::test_p11_fails_on_prebuild_declared_bundle_identifier_drift` |
 | `P12` seal projection integrity (incl. −4/−6 all-zero) | 7 | `test_evidence_dag_projection.py` |
 | `P13` privacy projection scan | 7 | `test_evidence_dag_projection.py::test_p13_flags_forbidden_personal_classes_in_declared_members` |
@@ -296,18 +296,18 @@ design mechanisms are mapped; §"Plan Self-Review A" reports the residual gap co
 | `P20` retention closure (Mode A/B, closed set, no third mode) | 11 | `test_evidence_dag_retention.py` |
 | `P21` additive package | 13 | `test_evidence_dag_package.py` |
 | `P22` Tier-1 aggregate | 14 | `test_evidence_dag_tier1_gate.py::test_p22_is_the_conjunction_of_capability_rows` |
-| `P23` gate-coverage closure (non-recursive) | 14 | `test_evidence_dag_tier1_gate.py::test_p23_domain_excludes_itself_and_closes_over_every_other_predicate` |
+| `P23` gate-coverage closure (non-recursive) | 14 | `test_evidence_dag_tier1_gate.py::test_p23_covers_every_machine_predicate_except_itself_including_p22` |
 | `P24` envelope-reference acceptance | 5 | `test_evidence_dag_snapshot.py::test_p24_rejects_unknown_execution_mode_and_missing_target_safety_ref` |
 | `P25` raw-discovery prohibition | 13 | `test_evidence_dag_package.py::test_p25_rejects_raw_discovery_digest_in_package_or_ledger` |
-| `TABLE-VERIFICATION-CHECKS` `V-18` (implementation-side: no selector fields, closed manifest) | 11 | `test_evidence_dag_retention.py::test_v18_rejects_declared_selector_fields` |
+| `TABLE-VERIFICATION-CHECKS` `V-18` Class A + B | 11 | `test_evidence_dag_retention.py::test_v18_rejects_security_branch_selector_fields_and_graph_tokens`, `::test_v18_rejects_declared_selector_fields` |
 | `TABLE-CODES` 29 codes, bijection with `P1…P25` | 1 | `test_evidence_dag_constants.py::test_predicate_and_code_registries_are_bijective` |
-| `TABLE-TIER1-GATE` rows 1–18 | 14 | `test_evidence_dag_tier1_gate.py::test_every_capability_row_has_a_named_check_and_expected_result` |
-| `TABLE-TIER1-GATE` row 19 (P22), row 20 (P23), row 21 (re-verification) | 14 | `test_evidence_dag_tier1_gate.py::test_row_kinds_partition_18_capability_1_aggregate_1_closure_1_reverification` |
+| `TABLE-TIER1-GATE` rows 1–18 | 14 | `test_evidence_dag_tier1_gate.py::test_spec_table_constants_registry_are_a_mechanical_bijection` |
+| `TABLE-TIER1-GATE` row 19 (P22), row 20 (P23), row 21 (re-verification) | 14 | `test_evidence_dag_tier1_gate.py::test_tier1_rows_have_exact_18_1_1_1_shape` |
 | `S7`→`S9`→`S13` topology and parent rules | 6, 8, 13 | `test_evidence_dag_package.py::test_package_parents_are_anchor_then_seal_and_adds_result_paths` |
 | `B1` constant + `§8.4`/`§8.5`/`§10.2` semantics | 1, 3, 9 | `test_evidence_dag_constants.py::test_b1_constant_is_the_normative_value`, `test_evidence_dag_macho.py::test_code_directory_identity_is_the_sha256_of_the_directory_blob` |
-| exact `S8` capture definition | 9 | `test_evidence_dag_s8.py::test_capture_is_the_stripped_plist_slice_plus_one_newline` |
+| exact `S8` capture definition | 9 | `test_evidence_dag_s8.py::test_capture_is_exact_slice_plus_one_newline` |
 | `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)` | 9 | `test_evidence_dag_s8.py::test_parsed_equality_is_separate_from_byte_identity` |
-| `NON_LOAD_BEARING` payload→`S8` transform | 9 | `test_evidence_dag_s8.py::test_transform_is_inert_and_never_consulted_by_b1` |
+| `NON_LOAD_BEARING` payload→`S8` transform | 9 | `test_evidence_dag_s8.py::test_non_load_bearing_helper_is_byte_preserving_and_not_consulted` |
 | seven special slots incl. −4/−6 all-zero, supported-schema scoping | 1, 3, 7 | `test_evidence_dag_constants.py::test_special_slot_disposition_is_exhaustive`, `test_evidence_dag_macho.py::test_special_slot_digests_match_named_preimages`, `test_evidence_dag_projection.py::test_p12_fails_closed_when_unbound_slot_minus_four_is_non_zero` |
 | §12.4/§12.5/§12.6 privacy rule; no CN/email/personal name/DR expression/standalone team id | 1, 7, 13 | `test_evidence_dag_projection.py::test_p13_flags_forbidden_personal_classes_in_declared_members`, `test_evidence_dag_package.py::test_p25_rejects_raw_discovery_digest_in_package_or_ledger` |
 | §9.7 entitlement allowlist constants | 1, 3 | `test_evidence_dag_constants.py::test_entitlement_allowlists_match_the_governing_contract`, `test_evidence_dag_macho.py::test_entitlement_key_closure_against_the_declared_allowlist` |
@@ -320,8 +320,8 @@ design mechanisms are mapped; §"Plan Self-Review A" reports the residual gap co
 | capability: `O_EXCL` destination + seal + identity home | 8 | `test_evidence_dag_seal.py` |
 | capability: verifier measurement from `S9` | 8 | `test_evidence_dag_seal.py::test_measurement_subject_is_the_seal_commit_and_no_path_argument` |
 | capability: exact `S8` retention and `B1` | 9 | `test_evidence_dag_s8.py` |
-| capability: baseline application record | 12 | `test_evidence_dag_results.py::test_p9_records_the_applied_b1_result` |
-| capability: entitlement key closure | 3, 10 | `test_evidence_dag_macho.py`, `test_evidence_dag_references.py` |
+| capability: baseline application record | 9 | `test_evidence_dag_s8.py::test_p9_records_the_applied_b1_result` |
+| capability: entitlement key closure | 3 | `test_evidence_dag_macho.py::test_entitlement_key_closure_against_the_declared_allowlist` |
 | capability: canonical projection + elision digests + privacy scan | 7 | `test_evidence_dag_projection.py` |
 | capability: reproducibility equality + non-vacuity | 12 | `test_evidence_dag_results.py` |
 | capability: result order + manifest record | 12 | `test_evidence_dag_results.py::test_p16_enforces_result_order_and_self_exclusion` |
@@ -688,7 +688,7 @@ Expected: PASS (11 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1039 passed, 2 deselected` (1028 baseline + 11 new)
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -960,7 +960,7 @@ Expected: PASS (5 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1044 passed, 2 deselected`
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -1025,7 +1025,7 @@ def test_synthetic_fixture_structure_is_directly_proven_before_higher_level_use(
     assert image.fields.team_identifier == "TEAMID1234"
     assert image.fields.n_special_slots == 7
     assert all(len(bytes.fromhex(v)) == 32 for v in image.special_slot_digests.values())
-    assert len(image.code_directory_bytes) == image.fields.hash_offset + 32 * image.fields.n_code_slots
+    assert len(image.code_directory_bytes) == image.fields.hash_offset + image.fields.hash_size * image.fields.n_code_slots
     assert len(data) == 48 + CODE_LIMIT + len(image.superblob_bytes)
 
 
@@ -1331,7 +1331,7 @@ Expected: PASS (6 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1050 passed, 2 deselected` (1028 baseline + 11 + 5 + 6 new)
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -1574,7 +1574,7 @@ Expected: PASS (4 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1054 passed, 2 deselected`
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -1863,7 +1863,7 @@ Expected: PASS (9 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1063 passed, 2 deselected`
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -2023,7 +2023,8 @@ def create_anchor(store: GitObjectStore, *, s0_commit: str, inputs: Mapping[str,
     if set(inputs) != set(ANCHOR_SET):
         raise ValueError(f"ANCHOR_INPUT_SET_MISMATCH:{sorted(inputs)}")
     blob_ids = {name: store.write_blob(inputs[name]) for name in ANCHOR_SET}
-    entries = {ANCHOR_MEMBER_PATHS[name]: blob_ids[name] for name in ANCHOR_SET}
+    entries = dict(store.list_tree(s0_commit))
+    entries.update({ANCHOR_MEMBER_PATHS[name]: blob_ids[name] for name in ANCHOR_SET})
     tree_sha = store.create_tree(entries)
     commit_sha = store.create_commit(tree_sha, (store.rev_parse(s0_commit),), message)
     return AnchorRecord(commit_sha=commit_sha, tree_sha=store.tree_of(commit_sha),
@@ -2095,7 +2096,7 @@ Expected: PASS (5 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1068 passed, 2 deselected`
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -2486,7 +2487,7 @@ Expected: PASS (9 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1077 passed, 2 deselected`
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -2582,7 +2583,9 @@ def test_seal_commit_parents_the_anchor_and_records_member_blob_ids(anchored):
                                 bundle_identifier=image.fields.identifier)
     assert repo.parent_of(record.commit_sha) == anchor
     assert set(record.member_blob_ids) == set(seal_member_bytes(repo, record.commit_sha))
-    assert all(path.startswith(SEAL_DIR + "/") for path in repo.list_tree(record.commit_sha))
+    assert all(path.startswith(SEAL_DIR + "/") for path in record.member_blob_ids)
+    for path, oid in repo.list_tree(anchor).items():
+        assert repo.blob_at(record.commit_sha, path) == oid
     assert evaluate_p5a(repo, record.commit_sha,
                         seal_member_bytes(repo, record.commit_sha)) == ("SATISFIED", None, None)
 
@@ -2715,7 +2718,11 @@ def create_seal_commit(store: GitObjectStore, *, anchor_commit: str, projection:
         payloads[f"{SEAL_DIR}/{member.member_name}"] = member.blob_bytes
     payloads[f"{SEAL_DIR}/identity.json"] = manifest_bytes(manifest)
     blob_ids = {path: store.write_blob(data) for path, data in payloads.items()}
-    tree_sha = store.create_tree(blob_ids)
+    tree_entries = dict(store.list_tree(anchor_commit))
+    if set(tree_entries) & set(blob_ids):
+        raise ValueError("SEAL_PATH_COLLISION_WITH_ANCHOR")
+    tree_entries.update(blob_ids)
+    tree_sha = store.create_tree(tree_entries)
     commit_sha = store.create_commit(tree_sha, (store.rev_parse(anchor_commit),), message)
     return SealRecord(commit_sha=commit_sha, tree_sha=store.tree_of(commit_sha),
                       member_blob_ids=blob_ids, parent_sha=store.rev_parse(anchor_commit))
@@ -2763,7 +2770,7 @@ Expected: PASS (6 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1083 passed, 2 deselected`
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -3176,7 +3183,7 @@ Expected: PASS (5 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1096 passed, 2 deselected`
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -3202,9 +3209,9 @@ git commit -m "feat(evidence-dag): add reference classes, resolution arms and P1
   (`MEASUREMENT_ONLY_DIGEST_KEYS`, `MODE_A`, `MODE_B`, `RETENTION_MODES`, `UNBOUND_SPECIAL_SLOTS`,
   `FORBIDDEN_FIELD_TOKENS`, `failed`, `not_observed`, `satisfied`).
 - Produces: `RecordedValue` dataclass (`key`, `digest`, `kind`); `assign_retention_mode(store,
-  recorded, *, package_commit, anchor_commit, elision_bindings: Mapping[str, str]) -> str | None`;
-  `evaluate_p20(store, recorded_values, *, package_commit, anchor_commit, elision_bindings,
-  unbound_state) -> PredicateResult`; `evaluate_v18(declared_fields) -> PredicateResult`.
+  recorded, *, package_commit, evaluation_commit, elision_bindings: Mapping[str, str]) -> str | None`;
+  `evaluate_p20(store, recorded_values, *, package_commit, evaluation_commit, elision_bindings,
+  unbound_state) -> PredicateResult`; `evaluate_v18(declared_fields, *, graph_tokens=()) -> PredicateResult`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -3248,14 +3255,14 @@ def test_retained_object_resolves_under_mode_a(package):
     recorded = RecordedValue(key="s8_sha256", digest=hashlib.sha256(b"retained-object-bytes").hexdigest(),
                              kind="digest")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
-                                 anchor_commit=anchor, elision_bindings={}) == MODE_A
+                                 evaluation_commit=anchor, elision_bindings={}) == MODE_A
 
 
 def test_measurement_only_member_resolves_under_mode_b(package):
     repo, anchor, package_commit, _retained = package
     recorded = RecordedValue(key="requirements_blob_sha256", digest="a" * 64, kind="digest")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
-                                 anchor_commit=anchor,
+                                 evaluation_commit=anchor,
                                  elision_bindings={"requirements_blob_sha256": "a" * 64}) == MODE_B
 
 
@@ -3265,7 +3272,7 @@ def test_mode_b_is_refused_when_a_retained_preimage_exists(package):
                              digest=hashlib.sha256(b"retained-object-bytes").hexdigest(),
                              kind="digest")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
-                                 anchor_commit=anchor,
+                                 evaluation_commit=anchor,
                                  elision_bindings={"requirements_blob_sha256": recorded.digest}) is None
 
 
@@ -3273,9 +3280,9 @@ def test_missing_retained_object_is_not_launderable_as_mode_b(package):
     repo, anchor, package_commit, _retained = package
     recorded = RecordedValue(key="some_other_sha256", digest="b" * 64, kind="digest")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
-                                 anchor_commit=anchor, elision_bindings={}) is None
+                                 evaluation_commit=anchor, elision_bindings={}) is None
     status, _detail, code = evaluate_p20(repo, [recorded], package_commit=package_commit,
-                                         anchor_commit=anchor, elision_bindings={},
+                                         evaluation_commit=anchor, elision_bindings={},
                                          unbound_state={-4: "ALL_ZERO", -6: "ALL_ZERO"})
     assert (status, code) == ("FAILED", "EVIDENCE_NOT_RETAINED")
 
@@ -3283,7 +3290,7 @@ def test_missing_retained_object_is_not_launderable_as_mode_b(package):
 def test_unbound_slot_state_is_outside_p20_and_is_not_a_third_mode(package):
     repo, anchor, package_commit, _retained = package
     status, _detail, code = evaluate_p20(repo, [], package_commit=package_commit,
-                                         anchor_commit=anchor, elision_bindings={},
+                                         evaluation_commit=anchor, elision_bindings={},
                                          unbound_state={-4: "ALL_ZERO", -6: "ALL_ZERO"})
     assert (status, code) == ("SATISFIED", None)
     assert {-4, -6}.isdisjoint({-1, -2, -3, -5, -7})
@@ -3292,7 +3299,7 @@ def test_unbound_slot_state_is_outside_p20_and_is_not_a_third_mode(package):
 def test_p20_rejects_a_non_zero_unbound_slot(package):
     repo, anchor, package_commit, _retained = package
     status, _detail, code = evaluate_p20(repo, [], package_commit=package_commit,
-                                        anchor_commit=anchor, elision_bindings={},
+                                        evaluation_commit=anchor, elision_bindings={},
                                         unbound_state={-4: "NON_ZERO", -6: "ALL_ZERO"})
     assert (status, code) == ("FAILED", "EVIDENCE_NOT_RETAINED")
 
@@ -3360,12 +3367,12 @@ def _preimage_exists(store: GitObjectStore, digest: str, *, package_commit: str,
 
 
 def assign_retention_mode(store: GitObjectStore, recorded: RecordedValue, *,
-                          package_commit: str, anchor_commit: str,
+                          package_commit: str, evaluation_commit: str,
                           elision_bindings: Mapping[str, str]) -> str | None:
     if recorded.kind == "commit":
         return MODE_A if store.exists(recorded.digest) else None
     if _preimage_exists(store, recorded.digest, package_commit=package_commit,
-                        evaluation_commit=anchor_commit):
+                        evaluation_commit=evaluation_commit):
         return MODE_A
     if recorded.key not in MEASUREMENT_ONLY_DIGEST_KEYS:
         return None
@@ -3375,7 +3382,7 @@ def assign_retention_mode(store: GitObjectStore, recorded: RecordedValue, *,
 
 
 def evaluate_p20(store: GitObjectStore, recorded_values: Sequence[RecordedValue], *,
-                 package_commit: str, anchor_commit: str,
+                 package_commit: str, evaluation_commit: str,
                  elision_bindings: Mapping[str, str],
                  unbound_state: Mapping[int, str]) -> PredicateResult:
     for slot in UNBOUND_SPECIAL_SLOTS:
@@ -3383,7 +3390,7 @@ def evaluate_p20(store: GitObjectStore, recorded_values: Sequence[RecordedValue]
             return failed("EVIDENCE_NOT_RETAINED", f"unbound slot {slot} is not all-zero")
     for recorded in recorded_values:
         if assign_retention_mode(store, recorded, package_commit=package_commit,
-                                 anchor_commit=anchor_commit,
+                                 evaluation_commit=evaluation_commit,
                                  elision_bindings=elision_bindings) is None:
             return failed("EVIDENCE_NOT_RETAINED", recorded.key)
     return satisfied()
@@ -3417,7 +3424,7 @@ Expected: PASS (7 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1103 passed, 2 deselected`
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -3642,7 +3649,7 @@ Expected: PASS (5 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1108 passed, 2 deselected`
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -3889,7 +3896,7 @@ Expected: PASS (4 passed)
 - [ ] **Step 5: Run the regression subset**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: `1112 passed, 2 deselected`
+Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
 
 - [ ] **Step 6: Commit**
 
@@ -4654,11 +4661,11 @@ def test_retention_classifier_cannot_launder_retained_preimage_into_mode_b(seale
     retained=RecordedValue(key="requirements_blob_sha256",
                            digest=hashlib.sha256(b"info-plist").hexdigest(),kind="digest")
     assert assign_retention_mode(store,retained,package_commit=seal.commit_sha,
-                                 anchor_commit=anchor.commit_sha,
+                                 evaluation_commit=anchor.commit_sha,
                                  elision_bindings={"requirements_blob_sha256":retained.digest})==MODE_A
     missing=RecordedValue(key="some_other_sha256",digest="b"*64,kind="digest")
     assert assign_retention_mode(store,missing,package_commit=seal.commit_sha,
-                                 anchor_commit=anchor.commit_sha,elision_bindings={}) is None
+                                 evaluation_commit=anchor.commit_sha,elision_bindings={}) is None
     assert evaluate_p20(store,[missing],package_commit=seal.commit_sha,anchor_commit=anchor.commit_sha,
                         elision_bindings={},unbound_state={-4:"ALL_ZERO",-6:"ALL_ZERO"})[2] == (
         "EVIDENCE_NOT_RETAINED")
@@ -4729,9 +4736,7 @@ Future implementers must follow the project protocols and the Superpowers workfl
 - Controller/integration discipline per `AGENTS.md`,
   `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`, `docs/architecture/SUBAGENT_LANE_PROTOCOL.md` and
   `docs/project/STATE_MAINTENANCE_PROTOCOL.md`.
-- After the owner approves this plan, the recommended execution method is **DeepSeek Harness +
-  `superpowers:subagent-driven-development`**, because the tasks are independent, reviewable, and
-  security/evidence-critical. Do **not** start it until this plan is owner-approved.
+- After independent review and owner plan approval, wait for the separate explicit G0-O01B-IMPLEMENTATION-AUTH node. Only then may an implementation worktree start. The recommended execution method after that authorization is DeepSeek Harness + `superpowers:subagent-driven-development`.
 
 **What this plan does NOT authorize:** implementation, a live Stage-B v3 probe, any provider-shaped
 network attempt, any Generation-B execution, a Gate promotion, or a build/sign operation outside the
