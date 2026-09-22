@@ -2153,6 +2153,7 @@ git commit -m "feat(evidence-dag): add S7 prebuild anchor with P18a/P18b/P18c"
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -2276,8 +2277,13 @@ def test_p13_does_not_scan_the_opaque_code_directory(signed_image_builder):
     data, image = _image(signed_image_builder)
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
-    assert b"TEAMID1234" in projection.code_directory      # structural residual, by design
-    assert evaluate_p13(projection, b'{"projection":"opaque-test"}\n') == ("SATISFIED", None, None)
+    members = tuple(
+        replace(member, blob_bytes=member.blob_bytes + b"personal_name=OPAQUE_BINARY")
+        if member.member_name == "CodeDirectory.bin" else member
+        for member in projection.members)
+    opaque = replace(projection, members=members,
+                     code_directory=projection.code_directory + b"personal_name=OPAQUE_BINARY")
+    assert evaluate_p13(opaque, b'{"projection":"opaque-test"}\n') == ("SATISFIED", None, None)
 
 
 def test_p11_fails_on_prebuild_declared_bundle_identifier_drift(signed_image_builder):
@@ -3835,21 +3841,31 @@ def test_p21_allows_only_lawful_additions(graph):
     assert repo.diff_name_status(seal, record.commit_sha, diff_filter="MDRT") == {}
     assert set(record.added_paths) == ({S8_PATH} | set(PACKAGE_RESULT_PATHS.values()))
 
-def test_p21_fails_on_deletion_and_rename(graph):
+def test_p21_fails_on_deletion_rename_and_type_change(graph):
     repo, anchor, seal = graph
-    base = dict(repo.list_tree(seal))
-    deleted_tree = dict(base); deleted_tree.pop("inputs/S1.render-input.json")
-    deleted = repo.create_commit(repo.create_tree(deleted_tree), (anchor,), "deleted")
+
+    deleted_tree = dict(repo.list_tree(seal)); deleted_tree.pop("inputs/S1.render-input.json")
+    deleted = repo.create_commit(repo.create_tree(deleted_tree), (anchor,), "deleted-anchor-path")
     assert evaluate_p21(repo, package_commit=deleted, anchor_commit=anchor,
                         seal_commit=deleted)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
-    renamed_tree = dict(base); oid = renamed_tree.pop("seal/identity.json")
+
+    renamed_tree = dict(repo.list_tree(seal)); oid = renamed_tree.pop("seal/identity.json")
     renamed_tree["seal/renamed.json"] = oid
-    renamed = repo.create_commit(repo.create_tree(renamed_tree), (anchor,), "renamed")
-    assert evaluate_p21(repo, package_commit=renamed, anchor_commit=anchor,
-                        seal_commit=renamed)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
+    renamed_package = repo.create_commit(repo.create_tree(renamed_tree), (seal,), "renamed-seal-path")
+    assert evaluate_p21(repo, package_commit=renamed_package, anchor_commit=anchor,
+                        seal_commit=seal)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
+
+    child = repo.write_blob(b"child\n")
+    typed = repo.create_commit(
+        repo.create_tree({"inputs/S1.render-input.json/child.txt": child,
+                          "seal/identity.json": repo.write_blob(b"sealed-member\n")}),
+        (anchor,), "type-change")
+    assert repo.diff_name_status(anchor, typed, diff_filter="MDRT")
+    assert evaluate_p21(repo, package_commit=typed, anchor_commit=anchor,
+                        seal_commit=typed)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
 ~~~
 
-The existing modification tests remain required. Add one type-change fixture only if the recursive tree helper exposes a tree-vs-blob type at the same path; otherwise cover Git type-change with a direct git plumbing fixture in Task 2 and assert P21 observes status T under --diff-filter=MDRT. No legal addition may be rejected merely because it has status A.
+The existing modification tests remain required. No legal addition may be rejected merely because it has status A.
 
 - [ ] **Step 2: Run test to verify it fails**
 
