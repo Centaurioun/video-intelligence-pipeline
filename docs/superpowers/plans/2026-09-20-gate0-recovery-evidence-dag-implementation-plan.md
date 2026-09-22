@@ -958,7 +958,7 @@ git commit -m "feat(evidence-dag): add non-destructive git object plumbing"
 
 **Interfaces:**
 - Consumes: `macos_stage_b_evidence_constants` (`SUPPORTED_SEAL_SPECIAL_SLOTS`, `UNBOUND_SPECIAL_SLOTS`).
-- Produces: `MachOParseError`; `CodeDirectoryFields` dataclass (`version`, `hash_offset`, `identifier_offset`, `n_special_slots`, `n_code_slots`, `code_limit`, `hash_size`, `hash_type`, `page_size_log2`, `team_offset`, `identifier`, `team_identifier`); `SuperblobEntry` dataclass (`blob_type`, `offset`); `SignedExecutableImage` dataclass (`signature_dataoff`, `signature_datasize`, `superblob_bytes`, `index`, `code_directory_bytes`, `fields`, `members`, `special_slot_digests`, `code_slot_digests`); `sha256_hex(data: bytes) -> str`; `parse_signed_executable_bytes(data: bytes) -> SignedExecutableImage`; `code_region_bytes(data: bytes, image: SignedExecutableImage) -> bytes`; `entitlement_key_closure(keys: Iterable[str]) -> tuple[frozenset[str], frozenset[str]]`.
+- Produces: `MachOParseError`; `CodeDirectoryFields` dataclass (`version`, `hash_offset`, `identifier_offset`, `n_special_slots`, `n_code_slots`, `code_limit`, `hash_size`, `hash_type`, `page_size_log2`, `team_offset`, `identifier`, `team_identifier`); `SuperblobEntry` dataclass (`blob_type`, `offset`); `SignedExecutableImage` dataclass (`signature_dataoff`, `signature_datasize`, `superblob_bytes`, `index`, `code_directory_bytes`, `fields`, `members`, `special_slot_digests`, `code_slot_digests`); `sha256_hex(data: bytes) -> str`; `parse_signed_executable_bytes(data: bytes) -> SignedExecutableImage`; `code_region_bytes(data: bytes, image: SignedExecutableImage) -> bytes`; `entitlement_key_closure(keys: Iterable[str]) -> tuple[frozenset[str], frozenset[str]]`; `evaluate_p10(keys) -> PredicateResult`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1050,6 +1050,10 @@ def test_entitlement_key_closure_against_the_declared_allowlist():
         "com.apple.security.network.client"])
     assert permitted == frozenset({"com.apple.security.app-sandbox"})
     assert prohibited == frozenset({"com.apple.security.network.client"})
+    from gate0.feasibility.macos_stage_b_evidence_macho import evaluate_p10
+    assert evaluate_p10(["com.apple.security.app-sandbox"])[0] == "SATISFIED"
+    assert evaluate_p10(["com.apple.security.network.client"])[2] == "ENTITLEMENT_ALLOWLIST_VIOLATION"
+    assert evaluate_p10(["unknown.entitlement"])[2] == "ENTITLEMENT_ALLOWLIST_VIOLATION"
 ```
 
 Append to `tests/gate0/conftest.py` (after the v3 fixtures, ~line 864):
@@ -1138,6 +1142,7 @@ from dataclasses import dataclass
 
 from gate0.feasibility.macos_stage_b_evidence_constants import (
     ENTITLEMENT_PERMITTED_KEYS, ENTITLEMENT_PROHIBITED_KEYS, SUPPORTED_SEAL_SPECIAL_SLOTS,
+    PredicateResult, failed, satisfied,
 )
 
 _LC_CODE_SIGNATURE = 0x1D
@@ -1284,7 +1289,14 @@ def code_region_bytes(data: bytes, image: SignedExecutableImage) -> bytes:
 
 def entitlement_key_closure(keys: Iterable[str]) -> tuple[frozenset[str], frozenset[str]]:
     key_set = frozenset(keys)
-    return key_set - ENTITLEMENT_PROHIBITED_KEYS, key_set & ENTITLEMENT_PROHIBITED_KEYS
+    return key_set & ENTITLEMENT_PERMITTED_KEYS, key_set - ENTITLEMENT_PERMITTED_KEYS
+
+
+def evaluate_p10(keys: Iterable[str]) -> PredicateResult:
+    permitted, outside_allowlist = entitlement_key_closure(keys)
+    if outside_allowlist or any(key in ENTITLEMENT_PROHIBITED_KEYS for key in keys):
+        return failed("ENTITLEMENT_ALLOWLIST_VIOLATION", ",".join(sorted(outside_allowlist)))
+    return satisfied()
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
