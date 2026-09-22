@@ -4341,6 +4341,12 @@ def test_stage_and_substage_order_is_exact(run):
     run.enter("N4")
     with pytest.raises(StageOrderError): run.enter_substage("N4b")
     run.enter_substage("N4a"); run.enter_substage("N4b")
+    for stage in ("N5", "N6", "N7"): run.enter(stage)
+    with pytest.raises(StageOrderError, match="GENERATION_B_TIER1_GATE_UNMET"):
+        run.enter("N8")
+    all_pass = {row: ("SATISFIED", None, None) for row in range(1, 19)}
+    run.enter("N8", capability_results=all_pass)
+    assert run.completed[-1] == "N8"
 
 def test_declared_method_set_is_implemented_once_on_evidence_dag_run():
     expected = {"enter", "enter_substage", "authority", "snapshot", "anchor", "seal", "measure",
@@ -4425,11 +4431,13 @@ class EvidenceDagRun:
         self.substages: tuple[str, ...] = ()
         self.artifacts: dict[str, Any] = {}
 
-    def enter(self, stage: str) -> None:
+    def enter(self, stage: str, *, capability_results=None) -> None:
         if stage not in STAGE_ORDER or stage != STAGE_ORDER[len(self.completed)]:
             raise StageOrderError(f"STAGE_OUT_OF_ORDER:{stage}")
         if stage == "N8":
-            raise StageOrderError("GENERATION_B_MUST_NOT_EXECUTE")
+            state = evaluate_tier1_gate(capability_results).tier1_gate_state()
+            if state != "SATISFIED":
+                raise StageOrderError("GENERATION_B_TIER1_GATE_UNMET")
         self.completed = (*self.completed, stage)
 
     def enter_substage(self, substage: str) -> None:
@@ -4528,8 +4536,8 @@ class EvidenceDagRun:
         from gate0.feasibility.macos_stage_b_evidence_seal import seal_member_bytes
         return seal_member_bytes(self.store, seal_commit)
 
-    def tier1_state(self) -> str:
-        return evaluate_tier1_gate().tier1_gate_state()
+    def tier1_state(self, capability_results=None) -> str:
+        return evaluate_tier1_gate(capability_results).tier1_gate_state()
 
     def execute_generation_b(self) -> None:
         raise StageOrderError("GENERATION_B_MUST_NOT_EXECUTE")
