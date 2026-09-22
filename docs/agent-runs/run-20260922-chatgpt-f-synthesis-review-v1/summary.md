@@ -62,3 +62,44 @@ DURABLE_REVIEW_PATH=docs/agent-runs/run-20260922-chatgpt-f-synthesis-review-v1/
 4. **Experimental validity/falsifiability:** FAIL as an executable graph because Gate-1 arm completeness and Gate-2 admission closure can be bypassed structurally.
 5. **Provenance/safety:** PASS for historical failures, `NOT_OBSERVED`, Mac/Linux distinctions, and rejected alternatives; runtime ordering still requires R3-B02 correction.
 6. **Handoff/convergence readiness:** NEEDS_WORK; bounded synthesis corrections are required before owner approval.
+
+---
+
+# Controlling Targeted Re-Review Disposition
+
+The original cold-review verdict above remains historical evidence for F@73a65c5f3390ea39d8e0ce069f81f04d6a5d3978 and is not rewritten.
+
+The controlling disposition for corrected F@0778c99c39a0ed65d039c659378a0b454b90e623 is:
+
+```text
+F_TARGETED_REREVIEW_STATUS=READY
+REVIEWER=R3
+
+ORIGINAL_F_HEAD=73a65c5f3390ea39d8e0ce069f81f04d6a5d3978
+CORRECTED_F_HEAD=0778c99c39a0ed65d039c659378a0b454b90e623
+ORIGINAL_R3_REVIEW_HEAD=215556ae550272707243ea2f6954240a3d7858d8
+
+R3_B01=CLOSED
+R3_B02=CLOSED
+R3_B03=CLOSED
+R3_B04=CLOSED
+R3_N01=PARTIALLY_INCORPORATED
+
+NODE_REGISTER_VALIDATION=PASS_WITH_FINDINGS
+CRITICAL_PATH_VALIDATION=PASS
+EXECUTOR_PARTITION_VALIDATION=PASS_WITH_FINDINGS
+
+F_FINAL_VERDICT=PASS_WITH_FINDINGS
+
+BLOCKING_FINDINGS=NONE
+NONBLOCKING_FINDINGS=R3-N01
+
+F_OWNER_REVIEW_READY=YES
+
+CANONICAL_MAIN_CHANGED=NO
+```
+
+The sole residual finding is non-blocking: `G2-P02-DISPOSITION-REPLAY` still says "frozen Mac-measured artifacts" although corrected G2-M01 now permits a different exact accepted environment through explicit rerouting. This wording does not alter dependencies, authorization, or executor eligibility. The smallest normalization is to replace it with "frozen measured artifacts from the exact accepted environment" in the node register and DAG rendering.
+
+All original R3 blocking findings are closed.
+
