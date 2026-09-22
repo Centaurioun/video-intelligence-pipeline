@@ -4293,6 +4293,7 @@ Stop/refusal: any missing predicate, any P23 gap, or any attempt to make a missi
 - snapshot(...)
 - anchor(snapshot)
 - seal(projection, bundle_identifier)
+- prepare_sealed_destination(build_root) — verifier-only construction; no final destination argument
 - measure(capture, embedded_payload)
 - results(...)
 - package(result_artifacts)
@@ -4343,8 +4344,8 @@ def test_stage_and_substage_order_is_exact(run):
 
 def test_declared_method_set_is_implemented_once_on_evidence_dag_run():
     expected = {"enter", "enter_substage", "authority", "snapshot", "anchor", "seal", "measure",
-                "results", "package", "verify_package", "inspect_seal", "tier1_state",
-                "execute_generation_b"}
+                "results", "package", "verify_package", "inspect_seal", "prepare_sealed_destination",
+                "tier1_state", "execute_generation_b"}
     actual = {name for name, value in vars(EvidenceDagRun).items()
               if callable(value) and not name.startswith("_")}
     assert actual == expected
@@ -4353,6 +4354,18 @@ def test_measure_has_no_bundle_or_path_parameter():
     params = set(inspect.signature(EvidenceDagRun.measure).parameters)
     assert params == {"self", "capture", "embedded_payload"}
     assert not {"app", "bundle", "bundle_path", "path"} & params
+
+def test_verifier_constructs_generation_scoped_destination_under_scratch(run, tmp_path):
+    from types import SimpleNamespace
+    run.artifacts["authority"] = SimpleNamespace(generation_identity="e" * 64)
+    scratch = tmp_path / "scratch"
+    destination = run.prepare_sealed_destination(scratch)
+    assert destination == scratch / ("sealed-" + "e" * 64)
+    assert (destination / ".exclusive").is_file()
+    with pytest.raises(Exception):
+        run.prepare_sealed_destination(scratch)
+    with pytest.raises(StageOrderError, match="BUILD_ROOT_MUST_BE_SCRATCH"):
+        run.prepare_sealed_destination(run.store.repo_root / "tracked")
 
 def test_generation_b_execution_is_hard_refusal(run):
     with pytest.raises(StageOrderError, match="GENERATION_B_MUST_NOT_EXECUTE"):
@@ -4393,6 +4406,7 @@ Expected: modules absent.
 
 ~~~python
 from __future__ import annotations
+from pathlib import Path
 from typing import Any
 from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
 from gate0.feasibility.macos_stage_b_evidence_gate import evaluate_tier1_gate
@@ -4462,6 +4476,19 @@ class EvidenceDagRun:
                                    bundle_identifier=bundle_identifier)
         self.artifacts["seal"] = value
         return value
+
+    def prepare_sealed_destination(self, build_root: Path) -> Path:
+        from gate0.feasibility.macos_stage_b_evidence_seal import SealedDestination
+        authority = self.artifacts.get("authority")
+        if authority is None:
+            raise StageOrderError("AUTHORITY_REQUIRED_BEFORE_DESTINATION")
+        root = Path(build_root).resolve()
+        repo_root = self.store.repo_root.resolve()
+        if root == repo_root or repo_root in root.parents:
+            raise StageOrderError("BUILD_ROOT_MUST_BE_SCRATCH")
+        root.mkdir(parents=True, exist_ok=True)
+        destination = root / f"sealed-{authority.generation_identity}"
+        return SealedDestination(destination).create_exclusive()
 
     def measure(self, capture: bytes, embedded_payload: bytes):
         from gate0.feasibility.macos_stage_b_evidence_s8 import capture_s8_bytes, evaluate_p7
@@ -4627,7 +4654,7 @@ Stop/refusal: adding a live-probe command, caller-authored bundle path, Generati
 
 This removes the prior edit/leave-unchanged contradiction. No other existing test changes.
 
-**Interfaces:** STAGE_B_SEALED_DESTINATION, STAGE_B_FROZEN_DISCOVERY, STAGE_B_FROZEN_ENTITLEMENTS, STAGE_B_SIGN_IDENTITY, STAGE_B_SWIFT_BIN, STAGE_B_CODESIGN_BIN. BUILD_ROOT remains defined under set -u. All command paths are verifier-constructed. Unit fixtures inject absolute shim paths. A missing or relative command path is a hard refusal. The script contains no literal /usr/bin/codesign invocation.
+**Interfaces:** STAGE_B_SEALED_DESTINATION, STAGE_B_FROZEN_DISCOVERY, STAGE_B_FROZEN_ENTITLEMENTS, STAGE_B_SIGN_IDENTITY, STAGE_B_SWIFT_BIN, STAGE_B_CODESIGN_BIN. `STAGE_B_SEALED_DESTINATION` MUST already be the exact directory returned by Task 15 `prepare_sealed_destination()`, carrying Task 8’s `.exclusive` marker and no other entry. The script never chooses or creates the destination. BUILD_ROOT remains defined under set -u. All command paths are verifier-constructed. Unit fixtures inject absolute shim paths. A missing/relative command seam or non-verifier destination is a hard refusal. The script contains no literal /usr/bin/codesign invocation.
 
 - [ ] **Step 1 — RED**
 
@@ -4636,6 +4663,8 @@ Write tests/gate0/unit/test_stage_b_build_sealed_destination.py:
 ~~~python
 from pathlib import Path
 import os, stat, subprocess
+
+from gate0.feasibility.macos_stage_b_evidence_seal import SealedDestination
 
 ROOT = Path(__file__).parents[3]
 SCRIPT = ROOT / "scripts/stage-b-build-app.sh"
@@ -4646,6 +4675,7 @@ def _exe(path: Path, body: str) -> str:
     return str(path)
 
 def _env(tmp_path: Path):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     trace = tmp_path / "trace.txt"
     product_dir = tmp_path / "swift-bin"; product_dir.mkdir()
     _exe(product_dir / "stage-b-sandbox-runner", "#!/bin/bash\nexit 0\n")
@@ -4654,11 +4684,12 @@ def _env(tmp_path: Path):
                     f"#!/bin/bash\necho \"$0 $*\" >> {trace}\nexit 0\n")
     discovery = tmp_path / "discovery.json"; discovery.write_text('{"roots":{}}\n')
     entitlements = tmp_path / "entitlements.plist"; entitlements.write_text("<plist/>\n")
+    destination = SealedDestination(tmp_path / "sealed").create_exclusive()
     return trace, {
         "PATH": os.environ["PATH"],
         "STAGE_B_BUILD_ROOT": str(tmp_path / "build-root"),
         "STAGE_B_SIGN_IDENTITY": "synthetic-identity",
-        "STAGE_B_SEALED_DESTINATION": str(tmp_path / "sealed"),
+        "STAGE_B_SEALED_DESTINATION": str(destination),
         "STAGE_B_FROZEN_DISCOVERY": str(discovery),
         "STAGE_B_FROZEN_ENTITLEMENTS": str(entitlements),
         "STAGE_B_SWIFT_BIN": swift,
@@ -4673,9 +4704,13 @@ def test_missing_or_relative_command_seam_is_refused(tmp_path):
     env["STAGE_B_CODESIGN_BIN"] = "codesign"
     assert subprocess.run(["bash", str(SCRIPT)], env=env).returncode == 26
 
-def test_existing_destination_is_refused(tmp_path):
-    _trace, env = _env(tmp_path)
-    Path(env["STAGE_B_SEALED_DESTINATION"]).mkdir()
+def test_unowned_or_nonempty_destination_is_refused(tmp_path):
+    raw = tmp_path / "raw"; raw.mkdir()
+    _trace, env = _env(tmp_path / "owned")
+    env["STAGE_B_SEALED_DESTINATION"] = str(raw)
+    assert subprocess.run(["bash", str(SCRIPT)], env=env).returncode == 23
+    _trace, env = _env(tmp_path / "dirty")
+    Path(env["STAGE_B_SEALED_DESTINATION"], "unexpected").write_text("x")
     assert subprocess.run(["bash", str(SCRIPT)], env=env).returncode == 23
 
 def test_only_injected_signer_is_reached_and_build_root_survives(tmp_path):
@@ -4701,7 +4736,7 @@ RED:
 ~~~bash
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_build_sealed_destination.py tests/gate0/unit/test_stage_b_build_script.py -q
 ~~~
-Expected: current script lacks the injected seams and still contains absolute /usr/bin/codesign.
+Expected: current script lacks the injected seams, does not require the verifier-owned `.exclusive` destination marker, and still contains absolute /usr/bin/codesign.
 
 - [ ] **Step 2 — minimal full-file replacement**
 
@@ -4721,7 +4756,12 @@ CODESIGN_BIN="${STAGE_B_CODESIGN_BIN:-}"
 
 [[ -n "$IDENTITY" ]] || { echo "BLOCKED_STAGE_B_STABLE_SIGNING_IDENTITY" >&2; exit 20; }
 [[ -n "$DESTINATION" ]] || { echo "STAGE_B_SEALED_DESTINATION_REQUIRED" >&2; exit 22; }
-[[ ! -e "$DESTINATION" ]] || { echo "STAGE_B_SEALED_DESTINATION_EXISTS:$DESTINATION" >&2; exit 23; }
+[[ -d "$DESTINATION" && -f "$DESTINATION/.exclusive" ]] || {
+  echo "STAGE_B_VERIFIER_DESTINATION_REQUIRED:$DESTINATION" >&2; exit 23;
+}
+if find "$DESTINATION" -mindepth 1 -maxdepth 1 ! -name .exclusive -print -quit | grep -q .; then
+  echo "STAGE_B_VERIFIER_DESTINATION_NOT_EMPTY:$DESTINATION" >&2; exit 23
+fi
 [[ -f "$DISCOVERY" ]] || { echo "STAGE_B_FROZEN_DISCOVERY_REQUIRED" >&2; exit 24; }
 [[ -f "$ENTITLEMENTS" ]] || { echo "STAGE_B_FROZEN_ENTITLEMENTS_REQUIRED" >&2; exit 25; }
 [[ "$SWIFT_BIN" = /* && -x "$SWIFT_BIN" && "$CODESIGN_BIN" = /* && -x "$CODESIGN_BIN" ]] || {
@@ -4729,8 +4769,6 @@ CODESIGN_BIN="${STAGE_B_CODESIGN_BIN:-}"
 }
 
 mkdir -p "$BUILD_ROOT"
-mkdir "$DESTINATION"
-: > "$DESTINATION/.exclusive"
 APP="$DESTINATION/StageBSandboxRunner.app"
 BIN_PATH="$("$SWIFT_BIN" build -c release --package-path "$ROOT/macos/stage_b" --show-bin-path)"
 PRODUCT="$BIN_PATH/stage-b-sandbox-runner"
@@ -4770,7 +4808,7 @@ git diff --cached --name-only
 git commit -m "feat(evidence-dag): make N4a verifier-injected and unit-test safe"
 ~~~
 
-Stop/refusal: if BUILD_ROOT becomes unbound, a unit fixture can reach a real system signer, or the change requires signing-policy/entitlement widening, stop with GATE0_EVIDENCE_DAG_IMPLEMENTATION_BLOCKED_SPEC_RECONSIDERATION_REQUIRED.
+Stop/refusal: if BUILD_ROOT becomes unbound, a unit fixture can reach a real system signer, the script can create/select its own destination, the Task-8/Task-15 exclusive marker contract is absent, or the change requires signing-policy/entitlement widening, stop with GATE0_EVIDENCE_DAG_IMPLEMENTATION_BLOCKED_SPEC_RECONSIDERATION_REQUIRED.
 
 ---
 
