@@ -2142,291 +2142,212 @@ Stop/refusal: never text-decode CodeDirectory/code-region/DER/arbitrary superblo
 
 ---
 
-## Task 8: Verifier-owned seal `S9` (P5a, P5b, P6)
+## Task 8: Verifier-owned seal `S9` — exact P5a/P5b/P6
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE for Git/projection verification. Actual build/sign is not executed by this task.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_seal.py`
 - Test: `tests/gate0/unit/test_evidence_dag_seal.py`
 
-**Interfaces:**
-- Consumes: `macos_stage_b_evidence_git.GitObjectStore`; `macos_stage_b_evidence_projection`
-  (`SealProjection`, `build_identity_manifest`, `manifest_bytes`);
-  `macos_stage_b_evidence_constants` (`failed`, `satisfied`).
-- Produces: `SEAL_DIR`; `DestinationExistsError`; `SealedDestination(path: Path)` with
-  `create_exclusive() -> Path`; `SealRecord` dataclass (`commit_sha`, `tree_sha`,
-  `member_blob_ids: dict[str, str]`, `parent_sha`); `create_seal_commit(store, *, anchor_commit,
-  projection, authority_tuple, bundle_identifier, message=...) -> SealRecord`;
-  `seal_member_bytes(store, seal_commit) -> dict[str, bytes]`;
-  `evaluate_p5a(store, seal_commit, sealed_bytes: Mapping[str, bytes]) -> PredicateResult`;
-  `evaluate_p5b(record: SealRecord, seal_tree_paths: Mapping[str, str]) -> PredicateResult`;
-  `evaluate_p6(subject_commit: str | None, seal_commit: str) -> PredicateResult`.
+**Governing design:** §8.1/§8.2/§8.6, P5a/P5b/P6. The verifier-owned N4a destination issuance and immediate build handoff are wired by Task 15; this task owns the destination primitive and B/S9 verification.
 
-- [ ] **Step 1: Write the failing test**
+**Interfaces:**
+- `VerifierDestination(path, generation_identity, token)`
+- `issue_destination(build_root, generation_identity, *, token_factory) -> VerifierDestination`; private constructor token is written with O_EXCL into `.exclusive`
+- `SealRecord(commit_sha, tree_sha, member_blob_ids, parent_sha)`
+- `create_seal_commit(store, *, anchor_commit, projection, authority_tuple, bundle_identifier) -> tuple[SealRecord, dict[str,bytes]]`
+- `seal_member_bytes(store, seal_commit) -> dict[str,bytes]`
+- `evaluate_p5a(store, record, *, anchor_commit, sealed_bytes) -> PredicateResult`
+- `evaluate_p5b(store, record, s10_record) -> PredicateResult`
+- `evaluate_p6(subject_commit, seal_commit) -> PredicateResult`
+
+The governed seal path set is a module constant derived from `PROJECTION_MEMBER_NAMES`: exactly the seven byte members plus `identity.json`, all under `seal/`. A caller-supplied subset never defines completeness.
+
+- [ ] **Step 1 — RED (6 tests)**
 
 ```python
-"""S9 verifier-owned seal: exclusive destination, commit B, no self-identity, P5a/P5b/P6."""
-from __future__ import annotations
-
-import subprocess
-from pathlib import Path
-
-import pytest
-
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-from gate0.feasibility.macos_stage_b_evidence_macho import parse_signed_executable_bytes
-from gate0.feasibility.macos_stage_b_evidence_projection import build_projection
-from gate0.feasibility.macos_stage_b_evidence_seal import (
-    SEAL_DIR, DestinationExistsError, SealedDestination, create_seal_commit, evaluate_p5a,
-    evaluate_p5b, evaluate_p6, seal_member_bytes,
-)
-
-AUTHORITY = {"base_controller_commit": "a" * 40, "applicable_spec_blob": "b" * 40,
-             "applicable_plan_blob": "c" * 40, "design_record_blob": "d" * 40,
-             "decision_record_id": "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
-             "generation_ordinal": 1, "generation_identity": "e" * 64}
-def _blob(magic: str, payload: bytes) -> bytes:
-    return bytes.fromhex(magic) + (8 + len(payload)).to_bytes(4, "big") + payload
-
-REQUIREMENTS_BLOB = _blob("fade0c01", b"requirements-bytes")
-ENTITLEMENTS_BLOB = _blob("fade7171", b"<plist>ent</plist>")
-DER_ENTITLEMENTS_BLOB = _blob("fade7172", b"der-bytes")
-
-
-@pytest.fixture
-def repo(tmp_path: Path) -> GitObjectStore:
-    path = tmp_path / "repo"
-    path.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True)
-    return GitObjectStore(path)
-
-
-@pytest.fixture
-def anchored(repo: GitObjectStore, signed_image_builder):
-    slots = {-1: b"info-plist", -2: REQUIREMENTS_BLOB, -3: b"code-resources",
-             -5: ENTITLEMENTS_BLOB, -7: DER_ENTITLEMENTS_BLOB, -4: b"", -6: b""}
-    data = signed_image_builder(special_slots=slots)
-    image = parse_signed_executable_bytes(data)
-    projection = build_projection(image, code_region=data[:image.fields.code_limit],
-                                  bundle_members={"Info.plist": b"info-plist",
-                                                  "CodeResources": b"code-resources"})
-    anchor_blob = repo.write_blob(b"anchor\n")
-    anchor = repo.create_commit(repo.create_tree({"README.md": anchor_blob}), (), "s0")
-    return repo, anchor, projection, image
-
-
-def test_seal_destination_is_exclusive_and_refuses_existing_path(tmp_path: Path):
-    destination = SealedDestination(tmp_path / "sealed")
-    created = destination.create_exclusive()
-    assert created.is_dir()
+def test_verifier_destination_is_exclusive_and_token_bound(tmp_path):
+    issued = issue_destination(
+        tmp_path, "e" * 64, token_factory=lambda: "a" * 64)
+    assert issued.path == tmp_path / ("sealed-" + "e" * 64)
+    assert (issued.path / ".exclusive").read_text() == "a" * 64
     with pytest.raises(DestinationExistsError):
-        SealedDestination(tmp_path / "sealed").create_exclusive()
+        issue_destination(tmp_path, "e" * 64, token_factory=lambda: "b" * 64)
 
-
-def test_seal_commit_parents_the_anchor_and_records_member_blob_ids(anchored):
+def test_p5a_proves_parent_exact_projection_paths_and_reread(anchored):
     repo, anchor, projection, image = anchored
-    record = create_seal_commit(repo, anchor_commit=anchor, projection=projection,
-                                authority_tuple=AUTHORITY,
-                                bundle_identifier=image.fields.identifier)
+    record, sealed = create_seal_commit(
+        repo, anchor_commit=anchor, projection=projection,
+        authority_tuple=AUTHORITY, bundle_identifier=image.fields.identifier)
+    assert evaluate_p5a(repo, record, anchor_commit=anchor,
+                        sealed_bytes=sealed) == ("SATISFIED", None, None)
     assert repo.parent_of(record.commit_sha) == anchor
-    assert set(record.member_blob_ids) == set(seal_member_bytes(repo, record.commit_sha))
-    assert all(path.startswith(SEAL_DIR + "/") for path in record.member_blob_ids)
-    for path, oid in repo.list_tree(anchor).items():
-        assert repo.blob_at(record.commit_sha, path) == oid
-    assert evaluate_p5a(repo, record.commit_sha,
-                        seal_member_bytes(repo, record.commit_sha)) == ("SATISFIED", None, None)
+    assert set(record.member_blob_ids) == GOVERNED_SEAL_PATHS
 
-
-def test_seal_tree_carries_no_self_identity_field(anchored):
+def test_p5a_rejects_wrong_parent_extra_path_and_incomplete_subset(anchored):
     repo, anchor, projection, image = anchored
-    record = create_seal_commit(repo, anchor_commit=anchor, projection=projection,
-                                authority_tuple=AUTHORITY,
-                                bundle_identifier=image.fields.identifier)
-    for name, payload in seal_member_bytes(repo, record.commit_sha).items():
-        assert record.commit_sha.encode() not in payload, name
-        assert record.tree_sha.encode() not in payload, name
-        assert record.member_blob_ids[name].encode() not in payload, name
-    assert evaluate_p5b(repo, record) == ("SATISFIED", None, None)
+    record, sealed = create_seal_commit(
+        repo, anchor_commit=anchor, projection=projection,
+        authority_tuple=AUTHORITY, bundle_identifier=image.fields.identifier)
+    assert evaluate_p5a(repo, record, anchor_commit="0" * 40,
+                        sealed_bytes=sealed)[2] == "BUILD_OUTPUT_SEAL_NOT_FROZEN"
+    extra_blob = repo.write_blob(b"extra")
+    extra_tree = repo.create_tree({**repo.list_tree(record.commit_sha),
+                                   "seal/extra.bin": extra_blob})
+    extra_commit = repo.create_commit(extra_tree, (anchor,), "extra")
+    extra_record = replace(record, commit_sha=extra_commit,
+                           tree_sha=repo.tree_of(extra_commit))
+    assert evaluate_p5a(repo, extra_record, anchor_commit=anchor,
+                        sealed_bytes=sealed)[2] == "BUILD_OUTPUT_SEAL_NOT_FROZEN"
+    incomplete = dict(sealed); incomplete.pop(next(iter(incomplete)))
+    assert evaluate_p5a(repo, record, anchor_commit=anchor,
+                        sealed_bytes=incomplete)[2] == "BUILD_OUTPUT_SEAL_NOT_FROZEN"
 
-
-def test_p5a_fails_when_projection_member_diverges_from_commit_object(anchored):
+def test_p5a_rejects_member_byte_divergence(anchored):
     repo, anchor, projection, image = anchored
-    record = create_seal_commit(repo, anchor_commit=anchor, projection=projection,
-                                authority_tuple=AUTHORITY,
-                                bundle_identifier=image.fields.identifier)
-    swapped = dict(seal_member_bytes(repo, record.commit_sha))
-    key = next(k for k in swapped if k.endswith("CodeDirectory.bin"))
-    swapped[key] = swapped[key] + b"x"
-    status, _detail, code = evaluate_p5a(repo, record.commit_sha, swapped)
-    assert (status, code) == ("FAILED", "BUILD_OUTPUT_SEAL_NOT_FROZEN")
+    record, sealed = create_seal_commit(
+        repo, anchor_commit=anchor, projection=projection,
+        authority_tuple=AUTHORITY, bundle_identifier=image.fields.identifier)
+    changed = dict(sealed)
+    key = next(k for k in changed if k.endswith("CodeDirectory.bin"))
+    changed[key] += b"x"
+    assert evaluate_p5a(repo, record, anchor_commit=anchor,
+                        sealed_bytes=changed)[2] == "BUILD_OUTPUT_SEAL_NOT_FROZEN"
 
-
-def test_p5b_requires_commit_tree_and_member_blob_ids(anchored):
+def test_p5b_requires_finalized_s10_to_record_actual_b_identity(anchored):
     repo, anchor, projection, image = anchored
-    record = create_seal_commit(repo, anchor_commit=anchor, projection=projection,
-                                authority_tuple=AUTHORITY,
-                                bundle_identifier=image.fields.identifier)
-    from dataclasses import replace
-    assert evaluate_p5b(repo, replace(record, member_blob_ids={}))[2] == (
-        "SEAL_IDENTITY_HOME_INCOMPLETE")
-    # A member of B's own tree must not attempt to carry B's identity.
-    smuggled = repo.write_blob(b'{"own_commit":"' + record.commit_sha.encode() + b'"}')
-    tree = repo.create_tree({**repo.list_tree(record.commit_sha), SEAL_DIR + "/self.json": smuggled})
-    tampered = repo.create_commit(tree, (anchor,), "tampered")
-    status, _detail, code = evaluate_p5b(repo, replace(record, commit_sha=tampered,
-                                                       tree_sha=repo.tree_of(tampered)))
-    assert (status, code) == ("FAILED", "SEAL_IDENTITY_HOME_INCOMPLETE")
+    record, sealed = create_seal_commit(
+        repo, anchor_commit=anchor, projection=projection,
+        authority_tuple=AUTHORITY, bundle_identifier=image.fields.identifier)
+    s10 = {"seal_commit": record.commit_sha, "seal_tree": record.tree_sha,
+           "member_blob_ids": dict(record.member_blob_ids)}
+    assert evaluate_p5b(repo, record, s10) == ("SATISFIED", None, None)
+    for broken in (
+        {**s10, "seal_commit": "0" * 40},
+        {**s10, "seal_tree": "0" * 40},
+        {**s10, "member_blob_ids": {}},
+    ):
+        assert evaluate_p5b(repo, record, broken)[2] == "SEAL_IDENTITY_HOME_INCOMPLETE"
 
-
-def test_measurement_subject_is_the_seal_commit_and_no_path_argument(anchored):
+def test_p6_accepts_only_the_actual_seal_commit(anchored):
     repo, anchor, projection, image = anchored
-    record = create_seal_commit(repo, anchor_commit=anchor, projection=projection,
-                                authority_tuple=AUTHORITY,
-                                bundle_identifier=image.fields.identifier)
+    record, _sealed = create_seal_commit(
+        repo, anchor_commit=anchor, projection=projection,
+        authority_tuple=AUTHORITY, bundle_identifier=image.fields.identifier)
     assert evaluate_p6(record.commit_sha, record.commit_sha) == ("SATISFIED", None, None)
-    assert evaluate_p6("/tmp/producer-supplied.app", record.commit_sha)[2] == (
+    assert evaluate_p6("/tmp/caller.app", record.commit_sha)[2] == (
         "SIGNED_BYTES_NOT_VERIFIER_DERIVED")
-    assert evaluate_p6(None, record.commit_sha)[2] == "SIGNED_BYTES_NOT_VERIFIER_DERIVED"
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_seal.py -q`
-Expected: FAIL — `ModuleNotFoundError`
-
-- [ ] **Step 3: Write minimal implementation**
+- [ ] **Step 2 — minimal implementation**
 
 ```python
-"""S9 -- commit B, the verifier-owned signed-build-output evidence seal (§8.1/§8.2/§8.6).
-
-The build/sign step writes into a destination this module's caller constructs with an exclusive
-create; the seal re-reads every governed field from the produced bundle, commits the
-privacy-reduced projection with ``parent(B) = S7``, and re-reads every member from the commit
-object.  ``B``'s own commit SHA, tree SHA and member blob ids are recorded forward only, never
-inside ``B``.
-"""
-from __future__ import annotations
-
-import os
-from collections.abc import Mapping
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
-
-from gate0.feasibility.macos_stage_b_evidence_constants import PredicateResult, failed, satisfied
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-from gate0.feasibility.macos_stage_b_evidence_projection import (
-    SealProjection, build_identity_manifest, manifest_bytes,
-)
-
 SEAL_DIR = "seal"
-_EXCLUSIVE_MARKER = ".exclusive"
-
-
-class DestinationExistsError(RuntimeError):
-    """Raised when the verifier-constructed destination already exists."""
-
-
-class SealedDestination:
-    """A generation-scoped, exclusive-create destination the verifier constructs."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = Path(path)
-
-    def create_exclusive(self) -> Path:
-        try:
-            self.path.mkdir(parents=True, exist_ok=False)
-        except FileExistsError as exc:
-            raise DestinationExistsError(str(self.path)) from exc
-        marker = self.path / _EXCLUSIVE_MARKER
-        descriptor = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        os.close(descriptor)
-        return self.path
-
+GOVERNED_SEAL_PATHS = frozenset(
+    f"{SEAL_DIR}/{name}" for name in PROJECTION_MEMBER_NAMES)
 
 @dataclass(frozen=True)
-class SealRecord:
-    commit_sha: str
-    tree_sha: str
-    member_blob_ids: dict[str, str]
-    parent_sha: str
+class VerifierDestination:
+    path: Path
+    generation_identity: str
+    token: str
 
+def issue_destination(build_root, generation_identity, *, token_factory):
+    root = Path(build_root).resolve()
+    destination = root / f"sealed-{generation_identity}"
+    try:
+        destination.mkdir(parents=True, exist_ok=False)
+    except FileExistsError as exc:
+        raise DestinationExistsError(str(destination)) from exc
+    token = token_factory()
+    if not isinstance(token, str) or len(token) < 32:
+        raise ValueError("VERIFIER_DESTINATION_TOKEN_INVALID")
+    fd = os.open(destination / ".exclusive", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        stream.write(token)
+    return VerifierDestination(destination, generation_identity, token)
 
-def create_seal_commit(store: GitObjectStore, *, anchor_commit: str, projection: SealProjection,
-                       authority_tuple: Mapping[str, Any], bundle_identifier: str,
-                       message: str = "gate0(evidence-dag): signed build output seal S9") -> SealRecord:
-    manifest = build_identity_manifest(projection, authority_tuple=authority_tuple,
-                                       bundle_identifier=bundle_identifier,
-                                       parent_commit=store.rev_parse(anchor_commit))
-    payloads: dict[str, bytes] = {}
-    for member in projection.members:
-        if member.blob_bytes is None:
-            continue
-        payloads[f"{SEAL_DIR}/{member.member_name}"] = member.blob_bytes
-    payloads[f"{SEAL_DIR}/identity.json"] = manifest_bytes(manifest)
-    blob_ids = {path: store.write_blob(data) for path, data in payloads.items()}
-    tree_entries = dict(store.list_tree(anchor_commit))
-    if set(tree_entries) & set(blob_ids):
-        raise ValueError("SEAL_PATH_COLLISION_WITH_ANCHOR")
-    tree_entries.update(blob_ids)
-    tree_sha = store.create_tree(tree_entries)
-    commit_sha = store.create_commit(tree_sha, (store.rev_parse(anchor_commit),), message)
-    return SealRecord(commit_sha=commit_sha, tree_sha=store.tree_of(commit_sha),
-                      member_blob_ids=blob_ids, parent_sha=store.rev_parse(anchor_commit))
+def create_seal_commit(store, *, anchor_commit, projection, authority_tuple,
+                       bundle_identifier, message="gate0: seal S9"):
+    manifest = build_identity_manifest(
+        projection, authority_tuple=authority_tuple,
+        bundle_identifier=bundle_identifier,
+        parent_commit=store.rev_parse(anchor_commit))
+    payloads = {f"seal/{m.member_name}": m.blob_bytes
+                for m in projection.members if m.blob_bytes is not None}
+    payloads["seal/identity.json"] = manifest_bytes(manifest)
+    if set(payloads) != GOVERNED_SEAL_PATHS:
+        raise ValueError("SEAL_PROJECTION_PATH_SET_MISMATCH")
+    blob_ids = {p: store.write_blob(data) for p, data in payloads.items()}
+    tree_entries = {**store.list_tree(anchor_commit), **blob_ids}
+    tree = store.create_tree(tree_entries)
+    commit = store.create_commit(tree, (store.rev_parse(anchor_commit),), message)
+    record = SealRecord(commit, store.tree_of(commit), blob_ids,
+                        store.rev_parse(anchor_commit))
+    return record, payloads
 
-
-def seal_member_bytes(store: GitObjectStore, seal_commit: str) -> dict[str, bytes]:
-    return {path: store.read_bytes(seal_commit, path)
-            for path in store.list_tree(seal_commit) if path.startswith(SEAL_DIR + "/")}
-
-
-def evaluate_p5a(store: GitObjectStore, seal_commit: str,
-                 sealed_bytes: Mapping[str, bytes]) -> PredicateResult:
-    for path, expected in sealed_bytes.items():
-        actual = store.read_bytes(seal_commit, path)
-        if actual != expected:
-            return failed("BUILD_OUTPUT_SEAL_NOT_FROZEN", path)
+def evaluate_p5a(store, record, *, anchor_commit, sealed_bytes):
+    anchor = store.rev_parse(anchor_commit)
+    if record.parent_sha != anchor or store.parent_of(record.commit_sha) != anchor:
+        return failed("BUILD_OUTPUT_SEAL_NOT_FROZEN", "parent(B) != S7")
+    if set(record.member_blob_ids) != GOVERNED_SEAL_PATHS:
+        return failed("BUILD_OUTPUT_SEAL_NOT_FROZEN", "record projection path set incomplete")
+    if set(sealed_bytes) != GOVERNED_SEAL_PATHS:
+        return failed("BUILD_OUTPUT_SEAL_NOT_FROZEN", "sealed-byte path set incomplete")
+    a_tree = store.list_tree(anchor)
+    b_tree = store.list_tree(record.commit_sha)
+    if set(b_tree) != set(a_tree) | set(GOVERNED_SEAL_PATHS):
+        return failed("BUILD_OUTPUT_SEAL_NOT_FROZEN", "B tree has extra/missing paths")
+    for path, oid in a_tree.items():
+        if b_tree.get(path) != oid:
+            return failed("BUILD_OUTPUT_SEAL_NOT_FROZEN", f"anchor path changed:{path}")
+    for path in GOVERNED_SEAL_PATHS:
+        if b_tree.get(path) != record.member_blob_ids[path]:
+            return failed("BUILD_OUTPUT_SEAL_NOT_FROZEN", f"member oid mismatch:{path}")
+        if store.read_bytes(record.commit_sha, path) != sealed_bytes[path]:
+            return failed("BUILD_OUTPUT_SEAL_NOT_FROZEN", f"member bytes mismatch:{path}")
     return satisfied()
 
-
-def evaluate_p5b(store: GitObjectStore, record: SealRecord) -> PredicateResult:
-    if not record.commit_sha or not record.tree_sha or not record.member_blob_ids:
-        return failed("SEAL_IDENTITY_HOME_INCOMPLETE", "commit, tree or member blob ids missing")
+def evaluate_p5b(store, record, s10_record):
+    if s10_record.get("seal_commit") != record.commit_sha:
+        return failed("SEAL_IDENTITY_HOME_INCOMPLETE", "S10 seal commit mismatch")
+    if s10_record.get("seal_tree") != record.tree_sha:
+        return failed("SEAL_IDENTITY_HOME_INCOMPLETE", "S10 seal tree mismatch")
+    if s10_record.get("member_blob_ids") != dict(record.member_blob_ids):
+        return failed("SEAL_IDENTITY_HOME_INCOMPLETE", "S10 member blob ids incomplete")
+    commit_token = str(record.commit_sha).encode()
+    tree_token = str(record.tree_sha).encode()
     for path in store.list_tree(record.commit_sha):
         payload = store.read_bytes(record.commit_sha, path)
-        if record.commit_sha.encode() in payload or record.tree_sha.encode() in payload:
-            return failed("SEAL_IDENTITY_HOME_INCOMPLETE", f"self-reference attempted in {path}")
-        member_oid = record.member_blob_ids.get(path)
-        if member_oid is not None and member_oid.encode() in payload:
-            return failed("SEAL_IDENTITY_HOME_INCOMPLETE", f"self blob id attempted in {path}")
+        if commit_token in payload or tree_token in payload:
+            return failed("SEAL_IDENTITY_HOME_INCOMPLETE", f"B self-identity in {path}")
     return satisfied()
 
-
-def evaluate_p6(subject_commit: str | None, seal_commit: str) -> PredicateResult:
+def evaluate_p6(subject_commit, seal_commit):
     if subject_commit != seal_commit:
-        return failed("SIGNED_BYTES_NOT_VERIFIER_DERIVED",
-                      "the measurement subject is not the seal commit")
+        return failed("SIGNED_BYTES_NOT_VERIFIER_DERIVED", "subject is not B")
     return satisfied()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+The unreachable predecessor self-reference test is removed; the new P5b negatives directly falsify the S10 forward identity home. Exact no-self-reference remains checked on the actual B tree.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_seal.py -q`
-Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
-
-- [ ] **Step 5: Run the regression subset**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 3 — GREEN**
 
 ```bash
-git add src/gate0/feasibility/macos_stage_b_evidence_seal.py \
-        tests/gate0/unit/test_evidence_dag_seal.py
-git commit -m "feat(evidence-dag): add S9 verifier-owned seal with P5a/P5b/P6"
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_seal.py -q
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 ```
+
+- [ ] **Step 4 — commit**
+
+```bash
+git add src/gate0/feasibility/macos_stage_b_evidence_seal.py tests/gate0/unit/test_evidence_dag_seal.py
+git diff --cached --name-only
+git commit -m "feat(evidence-dag): enforce exact S9 topology and S10 identity home"
+```
+
+Stop/refusal: P5a may never accept a caller-selected subset as the projection completeness domain; P5b may never infer forward identity from an in-memory record without S10.
 
 ---
 
