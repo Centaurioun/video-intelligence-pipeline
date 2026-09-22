@@ -3980,131 +3980,188 @@ Stop/refusal: adding a destination/path/capture/status selector, making an out-o
 
 ---
 
-## Task 16: N4a sealed-destination build/sign handoff — future Mac-local implementation, unit-test-safe
+## Task 16: N4a concrete build/sign adapter and post-N4b N5 extraction seam
 
-**Environment classification:** MAC_LOCAL_IMPLEMENTATION. Implement only after separate owner node G0-O01B-IMPLEMENTATION-AUTH. Unit tests are portable and MUST NOT execute a real swift, xcrun, codesign, or signed app. Actual build/sign execution is OWNER_GATED_RUNTIME and is not authorized by plan approval or by this plan-authoring goal.
+**Environment classification:** MAC_LOCAL_IMPLEMENTATION for implementation only after `G0-O01B-IMPLEMENTATION-AUTH`. Unit/static tests are portable and shim-only. **Actual target-Mac build/sign execution remains a separate later OWNER_GATED_RUNTIME action and is not authorized by implementation authorization or by this plan.**
 
 **Files:**
-- Modify: scripts/stage-b-build-app.sh — replace the whole current file in one closed-form edit.
-- Modify: .gitignore — append .stage-b-build/.
-- Modify: tests/gate0/unit/test_stage_b_build_script.py — update the three stale literal-command assertions to the injected-command contract.
-- Create: tests/gate0/unit/test_stage_b_build_sealed_destination.py
+- Modify: `src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py` — add the concrete Mac-local runtime adapter; do not change `EvidenceDagRun` method signatures.
+- Modify: `scripts/stage-b-build-app.sh` — replace the whole current file.
+- Modify: `.gitignore` — append `.stage-b-build/`.
+- Modify: `tests/gate0/unit/test_stage_b_build_script.py` — update stale literal-command assertions.
+- Create: `tests/gate0/unit/test_stage_b_build_sealed_destination.py`
 
-This removes the prior edit/leave-unchanged contradiction. No other existing test changes.
+**Governing design:** §8.1, §8.4, P6, and the Task-8/Task-15 destination chain. The shell script is a bounded implementation primitive, **not** an authority boundary. Production authority is the immediate verifier-owned Python handoff: `EvidenceDagRun.n4a_handoff()` issues the `VerifierDestination`, passes that exact capability-bearing object to `MacLocalRuntimeAdapter.build_and_sign()`, and accepts no caller destination. The script additionally checks the marker token as tamper/error detection, but marker possession alone never proves verifier ownership.
 
-**Interfaces:** STAGE_B_SEALED_DESTINATION, STAGE_B_FROZEN_DISCOVERY, STAGE_B_FROZEN_ENTITLEMENTS, STAGE_B_SIGN_IDENTITY, STAGE_B_SWIFT_BIN, STAGE_B_CODESIGN_BIN. `STAGE_B_SEALED_DESTINATION` MUST already be the exact directory returned by Task 15 `prepare_sealed_destination()`, carrying Task 8’s `.exclusive` marker and no other entry. The script never chooses or creates the destination. BUILD_ROOT remains defined under set -u. All command paths are verifier-constructed. Unit fixtures inject absolute shim paths. A missing/relative command seam or non-verifier destination is a hard refusal. The script contains no literal /usr/bin/codesign invocation.
+The signing identity may be supplied transiently to the runtime adapter after the later runtime authorization, but it is never written into S4/S9/S10/S11/S12/S13/ledger. S4 stores only the privacy-minimal signing-policy class.
 
-- [ ] **Step 1 — RED**
+**Concrete interfaces added in this task:**
+- `BuildHandoffRecord(app_path, destination_token, destination_generation_identity)`
+- `MacLocalRuntimeAdapter(build_script, swift_bin, codesign_bin, signing_identity)`
+- `MacLocalRuntimeAdapter.build_and_sign(*, destination, frozen_snapshot) -> BuildHandoffRecord`
+- `MacLocalRuntimeAdapter.extract_entitlements(subject) -> bytes`
 
-Write tests/gate0/unit/test_stage_b_build_sealed_destination.py:
+`extract_entitlements` is invoked only by Task 15 `measure()` after state N4b and only for the private `VerifierBoundSubject` keyed by B. No pre-seal entitlement extraction is retained or consumed.
 
-~~~python
-from pathlib import Path
-import os, stat, subprocess
+- [ ] **Step 1 — RED (3 tests)**
 
-from gate0.feasibility.macos_stage_b_evidence_seal import SealedDestination
+```python
+def test_concrete_adapter_rejects_caller_lookalike_marker(tmp_path, shim_tools):
+    lookalike = tmp_path / "lookalike"; lookalike.mkdir()
+    (lookalike / ".exclusive").write_text("a" * 64)
+    forged = VerifierDestination(lookalike, "e" * 64, "a" * 64, object())
+    adapter = MacLocalRuntimeAdapter(**shim_tools)
+    with pytest.raises(BuildHandoffError, match="VERIFIER_DESTINATION_REQUIRED"):
+        adapter.build_and_sign(destination=forged, frozen_snapshot=_snapshot())
 
-ROOT = Path(__file__).parents[3]
-SCRIPT = ROOT / "scripts/stage-b-build-app.sh"
-
-def _exe(path: Path, body: str) -> str:
-    path.write_text(body, encoding="utf-8")
-    path.chmod(path.stat().st_mode | stat.S_IEXEC)
-    return str(path)
-
-def _env(tmp_path: Path):
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    trace = tmp_path / "trace.txt"
-    product_dir = tmp_path / "swift-bin"; product_dir.mkdir()
-    _exe(product_dir / "stage-b-sandbox-runner", "#!/bin/bash\nexit 0\n")
-    swift = _exe(tmp_path / "swift-shim", f"#!/bin/bash\necho {product_dir}\n")
-    codesign = _exe(tmp_path / "codesign-shim",
-                    f"#!/bin/bash\necho \"$0 $*\" >> {trace}\nexit 0\n")
-    discovery = tmp_path / "discovery.json"; discovery.write_text('{"roots":{}}\n')
-    entitlements = tmp_path / "entitlements.plist"; entitlements.write_text("<plist/>\n")
-    destination = SealedDestination(tmp_path / "sealed").create_exclusive()
-    return trace, {
-        "PATH": os.environ["PATH"],
-        "STAGE_B_BUILD_ROOT": str(tmp_path / "build-root"),
-        "STAGE_B_SIGN_IDENTITY": "synthetic-identity",
-        "STAGE_B_SEALED_DESTINATION": str(destination),
-        "STAGE_B_FROZEN_DISCOVERY": str(discovery),
-        "STAGE_B_FROZEN_ENTITLEMENTS": str(entitlements),
-        "STAGE_B_SWIFT_BIN": swift,
-        "STAGE_B_CODESIGN_BIN": codesign,
-    }
-
-def test_missing_or_relative_command_seam_is_refused(tmp_path):
-    _trace, env = _env(tmp_path)
-    env.pop("STAGE_B_CODESIGN_BIN")
-    assert subprocess.run(["bash", str(SCRIPT)], env=env).returncode == 26
-    _trace, env = _env(tmp_path)
-    env["STAGE_B_CODESIGN_BIN"] = "codesign"
-    assert subprocess.run(["bash", str(SCRIPT)], env=env).returncode == 26
-
-def test_unowned_or_nonempty_destination_is_refused(tmp_path):
-    raw = tmp_path / "raw"; raw.mkdir()
-    _trace, env = _env(tmp_path / "owned")
-    env["STAGE_B_SEALED_DESTINATION"] = str(raw)
-    assert subprocess.run(["bash", str(SCRIPT)], env=env).returncode == 23
-    _trace, env = _env(tmp_path / "dirty")
-    Path(env["STAGE_B_SEALED_DESTINATION"], "unexpected").write_text("x")
-    assert subprocess.run(["bash", str(SCRIPT)], env=env).returncode == 23
-
-def test_only_injected_signer_is_reached_and_build_root_survives(tmp_path):
-    trace, env = _env(tmp_path)
-    completed = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True)
-    assert completed.returncode == 0, completed.stderr
-    assert trace.exists() and "codesign-shim" in trace.read_text()
-    source = SCRIPT.read_text(encoding="utf-8")
+def test_build_handoff_uses_only_injected_shims_and_exact_issued_destination(
+        tmp_path, shim_tools):
+    issued = issue_destination(
+        tmp_path / "scratch", "e" * 64, token_factory=lambda: "a" * 64)
+    adapter = MacLocalRuntimeAdapter(**shim_tools)
+    record = adapter.build_and_sign(destination=issued, frozen_snapshot=_snapshot())
+    assert record.app_path == issued.path / "StageBSandboxRunner.app"
+    assert record.destination_token == issued.token
+    assert record.destination_generation_identity == issued.generation_identity
+    trace = shim_tools["trace"].read_text()
+    assert "swift-shim" in trace and "codesign-shim" in trace
+    source = SCRIPT.read_text()
     assert "/usr/bin/codesign" not in source
     assert 'BUILD_ROOT="${STAGE_B_BUILD_ROOT:-$ROOT/.stage-b-build}"' in source
     assert "stage-b-discover-host.py" not in source
-    assert Path(env["STAGE_B_BUILD_ROOT"]).exists()
-    assert Path(env["STAGE_B_SEALED_DESTINATION"]).exists()
-~~~
+    assert " -d " not in source and "-dvvv" not in source
 
-Update tests/gate0/unit/test_stage_b_build_script.py to assert these exact stable strings:
-- '"$SWIFT_BIN" build -c release --package-path "$ROOT/macos/stage_b" --show-bin-path'
-- 'PRODUCT="$BIN_PATH/stage-b-sandbox-runner"'
-- 'cp "$PRODUCT" "$APP/Contents/MacOS/StageBSandboxRunner"'
-- and assert /usr/bin/codesign is absent.
+def test_post_n4b_extractor_is_separate_and_uses_only_injected_codesign(
+        tmp_path, shim_tools):
+    issued = issue_destination(
+        tmp_path / "scratch", "e" * 64, token_factory=lambda: "b" * 64)
+    adapter = MacLocalRuntimeAdapter(**shim_tools)
+    handoff = adapter.build_and_sign(destination=issued, frozen_snapshot=_snapshot())
+    subject = VerifierBoundSubject(
+        commit_sha="5" * 40, app_path=handoff.app_path,
+        destination_token=issued.token)
+    capture = adapter.extract_entitlements(subject)
+    assert b"<?xml" in capture and b"</plist>" in capture
+    trace = shim_tools["trace"].read_text()
+    assert " -d --entitlements :- " in trace
+    assert trace.count("codesign-shim") >= 3
+```
 
-RED:
-~~~bash
-PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_build_sealed_destination.py tests/gate0/unit/test_stage_b_build_script.py -q
-~~~
-Expected: current script lacks the injected seams, does not require the verifier-owned `.exclusive` destination marker, and still contains absolute /usr/bin/codesign.
+`shim_tools` provides absolute executable paths for Swift and codesign. The codesign shim logs every call and emits a synthetic plist only for the post-seal `-d --entitlements :-` call. It never resolves an ambient system signer.
 
-- [ ] **Step 2 — minimal full-file replacement**
+Update `test_stage_b_build_script.py` to assert:
+- `"$SWIFT_BIN" build -c release --package-path "$ROOT/macos/stage_b" --show-bin-path`;
+- `PRODUCT="$BIN_PATH/stage-b-sandbox-runner"`;
+- `cp "$PRODUCT" "$APP/Contents/MacOS/StageBSandboxRunner"`;
+- the script contains no `/usr/bin/codesign`, no `stage-b-discover-host.py`, and no post-sign entitlement extraction command.
 
-Replace scripts/stage-b-build-app.sh completely:
+- [ ] **Step 2 — concrete adapter**
 
-~~~bash
+Append to Task-15's orchestrator module:
+
+```python
+@dataclass(frozen=True)
+class BuildHandoffRecord:
+    app_path: Path
+    destination_token: str
+    destination_generation_identity: str
+
+class BuildHandoffError(RuntimeError):
+    pass
+
+class MacLocalRuntimeAdapter:
+    def __init__(self, *, build_script, swift_bin, codesign_bin,
+                 signing_identity, trace=None):
+        self.build_script = Path(build_script).resolve()
+        self.swift_bin = Path(swift_bin).resolve()
+        self.codesign_bin = Path(codesign_bin).resolve()
+        self.signing_identity = signing_identity
+        self.trace = trace
+        self._last_destination = None
+        for path in (self.build_script, self.swift_bin, self.codesign_bin):
+            if not path.is_absolute() or not os.access(path, os.X_OK):
+                raise BuildHandoffError("VERIFIER_COMMAND_SEAM_REQUIRED")
+
+    def build_and_sign(self, *, destination, frozen_snapshot):
+        if not verify_issued_destination(destination):
+            raise BuildHandoffError("VERIFIER_DESTINATION_REQUIRED")
+        work = destination.path.parent / (
+            ".work-" + destination.generation_identity)
+        work.mkdir(parents=True, exist_ok=True)
+        discovery = work / "S1.json"
+        entitlements = work / "S2.plist"
+        discovery.write_bytes(frozen_snapshot["S1"])
+        entitlements.write_bytes(frozen_snapshot["S2"])
+        env = {
+            "PATH": os.environ.get("PATH", ""),
+            "STAGE_B_BUILD_ROOT": str(work),
+            "STAGE_B_SEALED_DESTINATION": str(destination.path),
+            "STAGE_B_DESTINATION_TOKEN": destination.token,
+            "STAGE_B_FROZEN_DISCOVERY": str(discovery),
+            "STAGE_B_FROZEN_ENTITLEMENTS": str(entitlements),
+            "STAGE_B_SIGN_IDENTITY": self.signing_identity,
+            "STAGE_B_SWIFT_BIN": str(self.swift_bin),
+            "STAGE_B_CODESIGN_BIN": str(self.codesign_bin),
+        }
+        completed = subprocess.run(
+            ["/bin/bash", str(self.build_script)], env=env,
+            check=False, capture_output=True, text=True)
+        if completed.returncode != 0:
+            raise BuildHandoffError(
+                f"N4A_BUILD_HANDOFF_FAILED:{completed.returncode}")
+        expected = destination.path / "StageBSandboxRunner.app"
+        returned = Path(completed.stdout.strip()).resolve()
+        if returned != expected.resolve():
+            raise BuildHandoffError("VERIFIER_DESTINATION_BINDING_MISMATCH")
+        self._last_destination = destination
+        return BuildHandoffRecord(
+            expected, destination.token, destination.generation_identity)
+
+    def extract_entitlements(self, subject):
+        issued = self._last_destination
+        if (issued is None or not verify_issued_destination(issued)
+                or subject.destination_token != issued.token
+                or Path(subject.app_path).resolve()
+                   != (issued.path / "StageBSandboxRunner.app").resolve()):
+            raise BuildHandoffError("SIGNED_BYTES_NOT_VERIFIER_DERIVED")
+        completed = subprocess.run(
+            [str(self.codesign_bin), "-d", "--entitlements", ":-",
+             str(subject.app_path)],
+            check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if completed.returncode != 0:
+            raise BuildHandoffError("S8_EXTRACTION_FAILED")
+        return completed.stdout
+```
+
+This class is inert until called by the structurally ordered Task-15 run. Merely importing it never executes a signer.
+
+- [ ] **Step 3 — full shell replacement**
+
+```bash
 #!/bin/bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_ROOT="${STAGE_B_BUILD_ROOT:-$ROOT/.stage-b-build}"
 IDENTITY="${STAGE_B_SIGN_IDENTITY:-}"
 DESTINATION="${STAGE_B_SEALED_DESTINATION:-}"
+TOKEN="${STAGE_B_DESTINATION_TOKEN:-}"
 DISCOVERY="${STAGE_B_FROZEN_DISCOVERY:-}"
 ENTITLEMENTS="${STAGE_B_FROZEN_ENTITLEMENTS:-}"
 SWIFT_BIN="${STAGE_B_SWIFT_BIN:-}"
 CODESIGN_BIN="${STAGE_B_CODESIGN_BIN:-}"
 
 [[ -n "$IDENTITY" ]] || { echo "BLOCKED_STAGE_B_STABLE_SIGNING_IDENTITY" >&2; exit 20; }
-[[ -n "$DESTINATION" ]] || { echo "STAGE_B_SEALED_DESTINATION_REQUIRED" >&2; exit 22; }
-[[ -d "$DESTINATION" && -f "$DESTINATION/.exclusive" ]] || {
-  echo "STAGE_B_VERIFIER_DESTINATION_REQUIRED:$DESTINATION" >&2; exit 23;
-}
+[[ -d "$DESTINATION" && -f "$DESTINATION/.exclusive" && -n "$TOKEN" ]] || {
+  echo "STAGE_B_VERIFIER_DESTINATION_REQUIRED:$DESTINATION" >&2; exit 23; }
+[[ "$(cat "$DESTINATION/.exclusive")" == "$TOKEN" ]] || {
+  echo "STAGE_B_DESTINATION_TOKEN_MISMATCH" >&2; exit 23; }
 if find "$DESTINATION" -mindepth 1 -maxdepth 1 ! -name .exclusive -print -quit | grep -q .; then
   echo "STAGE_B_VERIFIER_DESTINATION_NOT_EMPTY:$DESTINATION" >&2; exit 23
 fi
 [[ -f "$DISCOVERY" ]] || { echo "STAGE_B_FROZEN_DISCOVERY_REQUIRED" >&2; exit 24; }
 [[ -f "$ENTITLEMENTS" ]] || { echo "STAGE_B_FROZEN_ENTITLEMENTS_REQUIRED" >&2; exit 25; }
 [[ "$SWIFT_BIN" = /* && -x "$SWIFT_BIN" && "$CODESIGN_BIN" = /* && -x "$CODESIGN_BIN" ]] || {
-  echo "STAGE_B_VERIFIER_COMMAND_SEAM_REQUIRED" >&2; exit 26;
-}
+  echo "STAGE_B_VERIFIER_COMMAND_SEAM_REQUIRED" >&2; exit 26; }
 
 mkdir -p "$BUILD_ROOT"
 APP="$DESTINATION/StageBSandboxRunner.app"
@@ -4114,39 +4171,33 @@ PRODUCT="$BIN_PATH/stage-b-sandbox-runner"
 mkdir -p "$APP/Contents/MacOS"
 cp "$ROOT/macos/stage_b/Info.plist" "$APP/Contents/Info.plist"
 cp "$PRODUCT" "$APP/Contents/MacOS/StageBSandboxRunner"
-"$CODESIGN_BIN" --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS" --identifier org.centaurioun.video-intelligence-pipeline.gate0.stageb "$APP"
+"$CODESIGN_BIN" --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS"   --identifier org.centaurioun.video-intelligence-pipeline.gate0.stageb "$APP"
 "$CODESIGN_BIN" --verify --strict --verbose=4 "$APP"
-"$CODESIGN_BIN" -dvvv --entitlements :- "$APP" > "$BUILD_ROOT/codesign-entitlements.txt" 2>&1
 echo "$APP"
-~~~
+```
 
-Append .stage-b-build/ to .gitignore. Do not retain designated-requirement.txt; the human-readable designated-requirement expression is excluded by the privacy rules.
+There is **no** entitlement dump in N4a. S8 is produced only by the separate post-N4b `extract_entitlements(subject)` seam.
 
-- [ ] **Step 3 — GREEN and system-binary non-reachability proof**
+- [ ] **Step 4 — GREEN/static verification**
 
-~~~bash
-PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_build_sealed_destination.py tests/gate0/unit/test_stage_b_build_script.py -q
+```bash
+PYTHONPATH=src "$GATE0_PY" -m pytest   tests/gate0/unit/test_stage_b_build_sealed_destination.py   tests/gate0/unit/test_stage_b_build_script.py -q
 ! grep -n '/usr/bin/codesign' scripts/stage-b-build-app.sh
+! grep -nE 'codesign.*-d|codesign-entitlements' scripts/stage-b-build-app.sh
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
-~~~
+```
 
-Expected: tests exit 0; grep exits 1. This is unit/static evidence only. It does not establish any target-Mac signing or App-Sandbox runtime fact.
+These tests execute shims only. They establish no target-Mac signing fact.
 
-- [ ] **Step 4 — commit boundary**
+- [ ] **Step 5 — commit**
 
-Changed-file set and commit-file set are exactly:
-- scripts/stage-b-build-app.sh
-- .gitignore
-- tests/gate0/unit/test_stage_b_build_script.py
-- tests/gate0/unit/test_stage_b_build_sealed_destination.py
-
-~~~bash
-git add scripts/stage-b-build-app.sh .gitignore tests/gate0/unit/test_stage_b_build_script.py tests/gate0/unit/test_stage_b_build_sealed_destination.py
+```bash
+git add src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py         scripts/stage-b-build-app.sh .gitignore         tests/gate0/unit/test_stage_b_build_script.py         tests/gate0/unit/test_stage_b_build_sealed_destination.py
 git diff --cached --name-only
-git commit -m "feat(evidence-dag): make N4a verifier-injected and unit-test safe"
-~~~
+git commit -m "feat(evidence-dag): add capability-bound N4a adapter and postseal extractor"
+```
 
-Stop/refusal: if BUILD_ROOT becomes unbound, a unit fixture can reach a real system signer, the script can create/select its own destination, the Task-8/Task-15 exclusive marker contract is absent, or the change requires signing-policy/entitlement widening, stop with GATE0_EVIDENCE_DAG_IMPLEMENTATION_BLOCKED_SPEC_RECONSIDERATION_REQUIRED.
+Stop/refusal: implementation authorization permits only this code/static/shim work. It does **not** authorize running the adapter against real Swift/codesign or a target Mac; that is a separate later owner-gated runtime action.
 
 ---
 
