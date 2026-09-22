@@ -12,11 +12,13 @@
 
 ## 1. Verdict
 
-**PASS.**
+**BLOCKED.**
 
-I attempted to falsify Revision 16's claimed closure of `RR14-3-F01` and `RR14-3-F02` against the frozen specification bytes only. I found no remaining material, nonblocking, or architecture-decision finding in the assigned surface.
+Revision 16 substantively closes the two predecessor defects themselves: the FAT32/FAT64 outer grammar closes `RR14-3-F01`, and the 43-row project-owned accepted-command structural table closes `RR14-3-F02`. However, the stronger parser-independent closure claim required by this lane is still false because the selected thin `MH_MAGIC_64` header is not itself reduced to a project-owned byte grammar.
 
-The Revision-16 policy is single-valued for the reviewed Mach-O/FAT/load-command domain: identical immutable bytes and identical authorized seeds cannot legitimately produce different container validity, selected ARM64 slice, accepted-command set, dependency edges, or final inventory merely because two conforming implementations use different parser libraries or machine integer widths.
+The specification says a “complete 64-bit Mach header” must fit, requires `cputype`/raw `cpusubtype`, says the selected slice “owns `ncmds` and `sizeofcmds`,” and then applies an exact command-region walk. It never normatively states the `mach_header_64` byte size, field order/widths/offsets, the byte offsets of `cputype`, `cpusubtype`, `ncmds`, and `sizeofcmds`, or the exact byte at which the load-command region begins. Its factual-provenance paragraph expressly makes Apple headers corroborative rather than runtime authority. Therefore project-spec-only decoding of the selected thin header is under-specified.
+
+Finding `RR16-3-F01` is a `MATERIAL_BLOCKER`. Identical immutable bytes can be accepted/rejected, or can produce different command-region interpretations, if independent implementations have to import an external parser/header definition to supply the omitted header grammar.
 
 The copied factual layouts were also cross-checked against the immutable Apple XNU `loader.h` blob `4d1b930c3dcee476538d4cb022e3cffb2d3a50e2`, XNU `fat.h` blob `e2bcf433d518ee192244d31ce063611ec2f9d3fa`, XNU `machine.h` blob `0169116b28174d5190b37efabbb2c90032099302`, and Apple cctools `fat.h` blob `03fca1644ce36180e71b6faa2575b9405544b5d3`. Those sources were corroborative only; the project-owned Revision-16 grammar remains normative.
 
@@ -50,6 +52,8 @@ Revision 16 classifies the first four immutable source bytes using a closed proj
 | fewer than the required bytes / truncated supported header or FAT table | reject/fail P25 because the required four-byte classification/header/table cannot be completed |
 
 No library-default magic recognition widens this table.
+
+**However, container encoding classification is not sufficient to close supported-thin structural validity.** After `MH_MAGIC_64` is classified as supported, Revision 16 does not copy the exact project-owned `mach_header_64` layout needed to determine header completeness and the start of the declared command region. Consequently the exact accept/reject result for a supported thin image cannot be derived from the project specification alone without importing external format knowledge.
 
 ## 4. Target B — FAT32/FAT64 outer grammar
 
@@ -149,6 +153,8 @@ The Tier-1 matrix also contains one known-value numeric fixture for each of the 
 
 ## 9. Target G — global selected-slice command region
 
+**Result: NOT CLOSED because the command-region envelope lacks a project-owned thin-header anchor.**
+
 Revision 16 requires, globally:
 
 - every command has an 8-byte `u32 cmd / u32 cmdsize` prefix;
@@ -169,6 +175,10 @@ Consequences:
 - early parser termination fails the exact `ncmds`/`sizeofcmds` rule;
 - trailing unparsed command bytes fail;
 - a parser cannot add or waive structural conditions.
+
+Those rules are internally deterministic **once the command-region start, `ncmds`, and `sizeofcmds` have been decoded**. The specification does not itself define the selected `mach_header_64` layout that supplies those values. In particular, no normative row states the standard 32-byte header extent or the exact byte offsets for the relevant fields. Therefore the global command-region law is not independently implementable from project-owned grammar alone.
+
+An adversarial thin byte image can begin with supported `MH_MAGIC_64`, contain ARM64-looking values and command-shaped bytes, while differing in bytes whose role depends on the omitted header layout. One implementation that imports the standard Apple `mach_header_64` structure can locate `ncmds`/`sizeofcmds` and a command region; another implementation cannot derive that same region from Revision 16 alone except by importing equivalent external parser semantics. That violates this lane's “project spec only / no library-default semantics” requirement.
 
 ## 10. Target H — all 43 accepted structural rows
 
@@ -267,45 +277,45 @@ No same-byte or context regression was found.
 
 ## 15. Target M — M1R native recognition
 
-M1R uses the same `MACHO_CONTAINER_SLICE_POLICY_V1` for candidate regular-file native recognition.
+M1R correctly points to the same `MACHO_CONTAINER_SLICE_POLICY_V1` for candidate regular-file native recognition:
 
 - filename suffix never creates native membership;
 - a known V1 Mach-O magic with a listed unsupported disposition fails eligibility rather than being silently admitted;
 - pure Python/data/cache files are not native merely because they reside inside an authorized root;
 - the immutable bytes used for recognition are the same bytes later used for digest and inspection.
 
-There is no alternate M1R parser policy that can accept a project-unsupported Mach-O container while the dependency-closure parser rejects it.
+That **policy unification is preserved**, but native-object recognition is not fully closed because the shared supported-thin policy itself lacks the exact project-owned `mach_header_64` grammar. Reusing one under-specified grammar prevents subsystem divergence only if every implementation silently imports the same external header/parser definition, which this review is expressly not allowed to assume.
 
 ## 16. Target N — single-valued implementability
 
-For the assigned reviewed surface, **YES**.
+For the assigned reviewed surface, **NO**.
 
-Given identical immutable bytes and identical authorized seeds, two conforming implementations must agree on:
+Revision 16 makes the FAT outer grammar, ARM64 subtype rule, numeric command table, accepted-command structural rows, lc_str laws, variable-layout formulas, same-byte rule, and context-sensitive fixed point single-valued. It does **not** make the selected thin header decoder itself single-valued from project-owned text.
 
-- container encoding disposition;
-- FAT outer validity;
-- selected ARM64 slice;
-- ARM64 subtype eligibility;
-- numeric command disposition;
-- accepted structural command validity;
-- dependency-edge extraction;
-- context-sensitive closure;
-- final globally projected inventory.
-
-A library may internally expose additional Mach-O knowledge, but Revision 16 explicitly prevents that knowledge from widening or tightening project validity where the project grammar has spoken.
+Given identical immutable bytes and identical authorized seeds, two independent implementations cannot derive the same header extent, field offsets, and command-region start from Revision 16 alone. If they import external Mach-O knowledge they will probably converge on Apple's standard structure, but that is precisely the external parser/header dependency this review was instructed not to treat as normative project semantics. Because the command-region anchor is upstream of numeric-command classification and edge extraction, the omission can propagate to dependency edges and final inventory.
 
 ## 17. Finding register
 
-No finding raised.
+### RR16-3-F01
 
-`MATERIAL_FINDINGS = NONE`  
+- **finding_id:** `RR16-3-F01`
+- **class:** `MATERIAL_BLOCKER`
+- **challenged claim:** the selected `MH_MAGIC_64` thin-container and global load-command region are completely project-owned, parser-independent, and single-valued.
+- **exact evidence:** Revision-16 §12.2.2 enumerates magic values and requires a “complete 64-bit Mach header”; it names `cputype`, raw `cpusubtype`, `ncmds`, and `sizeofcmds`, but nowhere in the frozen specification defines the exact `mach_header_64` structure size, field order/widths/offsets, or the command-region start byte. A full-spec search found no `mach_header_64` definition and no 32-byte-header law. The factual-provenance paragraph says the Apple source blobs are factual references only and that runtime validity depends on the project-owned copied grammar.
+- **adversarial construction:** supply a supported-`MH_MAGIC_64` immutable byte image containing ARM64-looking values plus command-shaped bytes. The project text does not itself tell an implementation at which byte offsets to decode `cputype`, `cpusubtype`, `ncmds`, or `sizeofcmds`, nor where to begin the command walk. An implementation importing Apple's standard 32-byte `mach_header_64` can make one determination; another implementation has no project-owned rule that obliges the same decode except by importing equivalent external format semantics.
+- **consequence:** supported-thin validity and the global command-region anchor remain externally supplied; consequently command acceptance, dependency-edge extraction, M1R native recognition, and final inventory are not formally single-valued from project authority alone.
+- **repair-authority assessment:** specification-closure defect inside the already selected Option-A/A2R/M1R architecture. It requires no new architecture choice, C² amendment, runtime evidence, or execution authority. A successor specification would need to own the exact selected `mach_header_64` byte grammar and explicitly anchor the command region; this review does not perform that remediation.
+
+`MATERIAL_FINDINGS = RR16-3-F01`  
 `NONBLOCKING_FINDINGS = NONE`  
 `ARCHITECTURE_DECISION_FINDINGS = NONE`
 
-The predecessor findings are closed in the frozen Revision-16 subject:
+The predecessor defects themselves are substantively closed:
 
-- `RR14-3-F01 = CLOSED`;
-- `RR14-3-F02 = CLOSED`.
+- `RR14-3-F01 = CLOSED` for FAT outer grammar;
+- `RR14-3-F02 = CLOSED` for the accepted-command structural rows.
+
+The lane remains blocked by the newly exposed upstream thin-header grammar defect.
 
 ## 18. Review boundary
 
