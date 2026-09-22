@@ -122,7 +122,10 @@ exact test.
 1. **A producer path (or TOCTOU swap) selects the measurement subject.** No `O_EXCL` exists anywhere in the
    current tree, `--app` is still a required caller argument
    (`scripts/stage-b-signed-controller.py:544`), and the verifier has no bundle argument at all. Owning
-   task: **Task 8** (seal). Tests:\n   `test_evidence_dag_seal.py::test_seal_destination_is_exclusive_and_refuses_existing_path`,\n   `test_evidence_dag_seal.py::test_measurement_subject_is_the_seal_commit_and_no_path_argument`,\n   `test_evidence_dag_orchestrator.py::test_measure_has_no_bundle_or_path_parameter`.
+   task: **Task 8** (seal). Tests:
+   `test_evidence_dag_seal.py::test_seal_destination_is_exclusive_and_refuses_existing_path`,
+   `test_evidence_dag_seal.py::test_measurement_subject_is_the_seal_commit_and_no_path_argument`,
+   `test_evidence_dag_orchestrator.py::test_measure_has_no_bundle_or_path_parameter`.
 2. **`S9` self-reference / hash fixed point.** The current tree contains no `git cat-file`, no tree/blob
    resolution and no self-identity guard. Owning task: **Task 8**. Test:
    `test_evidence_dag_seal.py::test_seal_tree_carries_no_self_identity_field`.
@@ -564,7 +567,8 @@ ENTITLEMENT_PROHIBITED_KEYS = frozenset({
 # --- §12.4 P13/P25 closed personal-value class set (plan decision D4) ------------------------
 FORBIDDEN_PERSONAL_CLASSES: dict[str, str] = {
     "EMAIL_ADDRESS": r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
-    "CERTIFICATE_COMMON_NAME": r"Apple\s+Development:\s*[^<\n\"]+",
+    "CERTIFICATE_COMMON_NAME": r"Apple\s+Development:\s*[^<
+\"]+",
     "DESIGNATED_REQUIREMENT_EXPRESSION": r"\bdesignated\s*=>\s*",
     "STANDALONE_TEAM_IDENTIFIER_FIELD": r"team_?identifier",
     "PERSONAL_NAME_FIELD_KEY": r"personal_?name",
@@ -941,9 +945,11 @@ class GitObjectStore:
                 value = node[name]
                 if isinstance(value, dict):
                     oid = build(value)
-                    rows.append(f"040000 tree {oid}\t{name}\n".encode("utf-8"))
+                    rows.append(f"040000 tree {oid}\t{name}
+".encode("utf-8"))
                 else:
-                    rows.append(f"100644 blob {value}\t{name}\n".encode("utf-8"))
+                    rows.append(f"100644 blob {value}\t{name}
+".encode("utf-8"))
             return GitTreeOID(self._run("mktree", input_bytes=b"".join(rows)).decode().strip())
         return build(root)
 
@@ -952,7 +958,9 @@ class GitObjectStore:
         args = ["commit-tree", tree_sha]
         for parent in parents:
             args += ["-p", parent]
-        return self._run(*args, input_bytes=(message.rstrip("\n") + "\n").encode("utf-8")).decode().strip()
+        return self._run(*args, input_bytes=(message.rstrip("
+") + "
+").encode("utf-8")).decode().strip()
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
@@ -1401,8 +1409,10 @@ def authority_repo(tmp_path: Path) -> GitObjectStore:
     for key, path in AUTHORITY_PATHS.items():
         target = repo / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(f"{key}\n", encoding="utf-8")
-    (repo / "README.md").write_text("root\n", encoding="utf-8")
+        target.write_text(f"{key}
+", encoding="utf-8")
+    (repo / "README.md").write_text("root
+", encoding="utf-8")
     return GitObjectStore(repo)
 
 
@@ -1659,7 +1669,10 @@ def _discovery(root="/tmp/gate0"):
 def test_s1_is_canonical_and_closed_over_the_renderer_effective_fields():
     raw = build_s1(_discovery())
     text = raw.decode("utf-8")
-    assert text.endswith("\n") and not text.endswith("\n\n")
+    assert text.endswith("
+") and not text.endswith("
+
+")
     payload = json.loads(text)
     assert set(payload) == set(S1_FIELDS)
     assert text == canonical_snapshot_bytes(payload).decode("utf-8")
@@ -1937,13 +1950,17 @@ def repo(tmp_path: Path) -> GitObjectStore:
 
 
 def _s0(store: GitObjectStore) -> str:
-    blob = store.write_blob(b"historical head\n")
+    blob = store.write_blob(b"historical head
+")
     return store.create_commit(store.create_tree({"README.md": blob}), (), "s0")
 
 
 def _inputs() -> dict[str, bytes]:
-    return {"S1": b'{"roots.output":"/tmp/out"}\n', "S2": b"<plist/>", "S3": b"{}\n",
-            "S4": b'{"bundle_identifier":"org.example.app"}\n'}
+    return {"S1": b'{"roots.output":"/tmp/out"}
+', "S2": b"<plist/>", "S3": b"{}
+",
+            "S4": b'{"bundle_identifier":"org.example.app"}
+'}
 
 
 def test_create_anchor_records_identity_and_exact_added_set(repo: GitObjectStore):
@@ -1982,7 +1999,8 @@ def test_p18b_fails_when_an_anchored_path_changed_after_the_anchor(repo: GitObje
     frozen = {path: repo.read_bytes(record.commit_sha, path) for path in repo.list_tree(record.commit_sha)}
     assert evaluate_p18b(repo, record.commit_sha, frozen) == ("SATISFIED", None, None)
     mutated = dict(frozen)
-    mutated["inputs/S1.render-input.json"] = b'{"roots.output":"/tmp/other"}\n'
+    mutated["inputs/S1.render-input.json"] = b'{"roots.output":"/tmp/other"}
+'
     status, _detail, code = evaluate_p18b(repo, record.commit_sha, mutated)
     assert (status, code) == ("FAILED", "FROZEN_EVIDENCE_MUTATED_BY_BUILD")
 
@@ -2244,7 +2262,8 @@ def test_identity_manifest_is_closed_and_excludes_self_identity(signed_image_bui
     assert set(manifest["bound_special_slot_digests"]) == {"-1", "-3", "-5", "-7"}
     assert set(manifest["elided_blob_digests"]) == {"requirements_blob_sha256",
                                                     "cms_signature_blob_sha256"}
-    assert manifest_bytes(manifest).endswith(b"\n")
+    assert manifest_bytes(manifest).endswith(b"
+")
     assert json.loads(manifest_bytes(manifest))["parent_commit"] == "f" * 40
 
 
@@ -2264,11 +2283,13 @@ def test_p13_flags_forbidden_personal_classes_in_declared_members(signed_image_b
     data, image = _image(signed_image_builder)
     clean = build_projection(image, code_region=data[:image.fields.code_limit],
                              bundle_members=_bundle())
-    assert evaluate_p13(clean, b'{"projection":"clean"}\n') == ("SATISFIED", None, None)
+    assert evaluate_p13(clean, b'{"projection":"clean"}
+') == ("SATISFIED", None, None)
     tainted = build_projection(image, code_region=data[:image.fields.code_limit],
                                bundle_members={**_bundle(),
                                                "Info.plist": b"Apple Development: a.person@example.com"})
-    status, _detail, code = evaluate_p13(tainted, b'{"projection":"tainted"}\n')
+    status, _detail, code = evaluate_p13(tainted, b'{"projection":"tainted"}
+')
     assert (status, code) == ("FAILED", "SEAL_PROJECTION_PRIVACY_VIOLATION")
 
 
@@ -2277,7 +2298,8 @@ def test_p13_does_not_scan_the_opaque_code_directory(signed_image_builder):
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
     assert b"TEAMID1234" in projection.code_directory      # structural residual, by design
-    assert evaluate_p13(projection, b'{"projection":"opaque-test"}\n') == ("SATISFIED", None, None)
+    assert evaluate_p13(projection, b'{"projection":"opaque-test"}
+') == ("SATISFIED", None, None)
 
 
 def test_p11_fails_on_prebuild_declared_bundle_identifier_drift(signed_image_builder):
@@ -2299,8 +2321,10 @@ def test_p13_scans_identity_json_and_ignores_opaque_code_directory(signed_image_
     projection = build_projection(image, code_region=b"personal_name=OPAQUE",
                                   bundle_members={"Info.plist": b"<plist/>",
                                                   "CodeResources": b"<plist/>"})
-    assert evaluate_p13(projection, b'{"projection":"clean"}\n')[0] == "SATISFIED"
-    assert evaluate_p13(projection, b'{"personal_name":"Ada"}\n')[2] == (
+    assert evaluate_p13(projection, b'{"projection":"clean"}
+')[0] == "SATISFIED"
+    assert evaluate_p13(projection, b'{"personal_name":"Ada"}
+')[2] == (
         "SEAL_PROJECTION_PRIVACY_VIOLATION")
 
 def test_unbound_entries_are_explicit_and_have_no_preimage(signed_image_builder):
@@ -2591,7 +2615,8 @@ def anchored(repo: GitObjectStore, signed_image_builder):
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members={"Info.plist": b"info-plist",
                                                   "CodeResources": b"code-resources"})
-    anchor_blob = repo.write_blob(b"anchor\n")
+    anchor_blob = repo.write_blob(b"anchor
+")
     anchor = repo.create_commit(repo.create_tree({"README.md": anchor_blob}), (), "s0")
     return repo, anchor, projection, image
 
@@ -2848,12 +2873,15 @@ from gate0.feasibility.macos_stage_b_evidence_s8 import (
     parse_entitlement_payload, parse_entitlement_keys, payload_to_s8_reference,
 )
 
-PAYLOAD = (b'<?xml version="1.0" encoding="UTF-8"?>\n'
+PAYLOAD = (b'<?xml version="1.0" encoding="UTF-8"?>
+'
            b'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
-           b'"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+           b'"http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+'
            b'<plist version="1.0"><dict>'
            b'<key>com.apple.security.app-sandbox</key><true/>'
-           b'</dict></plist>\n')
+           b'</dict></plist>
+')
 
 @pytest.fixture
 def repo(tmp_path: Path) -> GitObjectStore:
@@ -2862,7 +2890,10 @@ def repo(tmp_path: Path) -> GitObjectStore:
     return GitObjectStore(p)
 
 def test_capture_is_exact_slice_plus_one_newline():
-    capture = b"Executable=/tmp/app\nwarning\n" + PAYLOAD + b"trailing\n"
+    capture = b"Executable=/tmp/app
+warning
+" + PAYLOAD + b"trailing
+"
     s8, result = capture_s8_bytes(capture)
     assert result == ("SATISFIED", None, None)
     assert s8 == PAYLOAD
@@ -2949,7 +2980,8 @@ def _extract_s8_bytes(capture: bytes) -> bytes:
     start, end = capture.find(_OPEN), capture.find(_CLOSE)
     if start == -1 or end == -1 or end < start:
         raise ValueError("S8_SLICE_ABSENT")
-    return capture[start:end + len(_CLOSE)].strip() + b"\n"
+    return capture[start:end + len(_CLOSE)].strip() + b"
+"
 
 def capture_s8_bytes(capture: bytes) -> tuple[bytes | None, PredicateResult]:
     try:
@@ -3067,9 +3099,11 @@ def repo(tmp_path: Path) -> GitObjectStore:
 
 
 def _commits(repo: GitObjectStore):
-    blob = repo.write_blob(b"anchored\n")
+    blob = repo.write_blob(b"anchored
+")
     anchor = repo.create_commit(repo.create_tree({"S1.bin": blob}), (), "anchor")
-    package_blob = repo.write_blob(b"packaged\n")
+    package_blob = repo.write_blob(b"packaged
+")
     package = repo.create_commit(repo.create_tree({"S1.bin": blob, "S8.bin": package_blob}),
                                  (anchor,), "package")
     return anchor, package, blob, package_blob
@@ -3099,7 +3133,8 @@ def test_commit_and_tree_arm_resolves_from_the_object_database(repo: GitObjectSt
 
 def test_authority_arm_requires_the_full_tuple(repo: GitObjectStore):
     anchor, package, _blob, _pb = _commits(repo)
-    authority_blob = repo.write_blob(b"design-ruling\n")
+    authority_blob = repo.write_blob(b"design-ruling
+")
     reference = Reference(REFERENCE_AUTHORITY, value="docs/ruling.md", repository_path="docs/ruling.md",
                           blob_id=authority_blob, commit_id=anchor, strict_ancestry=True,
                           decision_record_id="GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20")
@@ -3240,7 +3275,7 @@ git commit -m "feat(evidence-dag): add reference classes, resolution arms and P1
   (`SealProjection`, `build_identity_manifest`); `macos_stage_b_evidence_constants`
   (`MEASUREMENT_ONLY_DIGEST_KEYS`, `MODE_A`, `MODE_B`, `RETENTION_MODES`, `UNBOUND_SPECIAL_SLOTS`,
   `FORBIDDEN_FIELD_TOKENS`, `failed`, `not_observed`, `satisfied`).
-- Produces: `RecordedValue` dataclass (`key`, `digest`, `kind`); `assign_retention_mode(store,
+- Produces: `RecordedValue` dataclass (`key`, `value`, `kind`), where kind is one of `content_sha256`, `commit_oid`, `tree_oid`, `blob_oid`; `assign_retention_mode(store,
   recorded, *, package_commit, evaluation_commit, elision_bindings: Mapping[str, str]) -> str | None`;
   `evaluate_p20(store, recorded_values, *, package_commit, evaluation_commit, elision_bindings,
   unbound_state) -> PredicateResult`; `evaluate_v18(declared_fields, *, graph_tokens=()) -> PredicateResult`.
@@ -3275,7 +3310,8 @@ def repo(tmp_path: Path) -> GitObjectStore:
 @pytest.fixture
 def package(repo: GitObjectStore):
     retained = repo.write_blob(b"retained-object-bytes")
-    anchor_blob = repo.write_blob(b"anchor\n")
+    anchor_blob = repo.write_blob(b"anchor
+")
     anchor = repo.create_commit(repo.create_tree({"S1.bin": anchor_blob}), (), "anchor")
     package_commit = repo.create_commit(
         repo.create_tree({"S1.bin": anchor_blob, "S8.bin": retained}), (anchor,), "package")
@@ -3284,15 +3320,15 @@ def package(repo: GitObjectStore):
 
 def test_retained_object_resolves_under_mode_a(package):
     repo, anchor, package_commit, retained = package
-    recorded = RecordedValue(key="s8_sha256", digest=hashlib.sha256(b"retained-object-bytes").hexdigest(),
-                             kind="digest")
+    recorded = RecordedValue(key="s8_sha256", value=hashlib.sha256(b"retained-object-bytes").hexdigest(),
+                             kind="content_sha256")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
                                  evaluation_commit=anchor, elision_bindings={}) == MODE_A
 
 
 def test_measurement_only_member_resolves_under_mode_b(package):
     repo, anchor, package_commit, _retained = package
-    recorded = RecordedValue(key="requirements_blob_sha256", digest="a" * 64, kind="digest")
+    recorded = RecordedValue(key="requirements_blob_sha256", value="a" * 64, kind="digest")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
                                  evaluation_commit=anchor,
                                  elision_bindings={"requirements_blob_sha256": "a" * 64}) == MODE_B
@@ -3305,18 +3341,34 @@ def test_mode_b_is_refused_when_a_retained_preimage_exists(package):
                              kind="digest")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
                                  evaluation_commit=anchor,
-                                 elision_bindings={"requirements_blob_sha256": recorded.digest}) is None
+                                 elision_bindings={"requirements_blob_sha256": recorded.value}) is None
 
 
 def test_missing_retained_object_is_not_launderable_as_mode_b(package):
     repo, anchor, package_commit, _retained = package
-    recorded = RecordedValue(key="some_other_sha256", digest="b" * 64, kind="digest")
+    recorded = RecordedValue(key="some_other_sha256", value="b" * 64, kind="digest")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
                                  evaluation_commit=anchor, elision_bindings={}) is None
     status, _detail, code = evaluate_p20(repo, [recorded], package_commit=package_commit,
                                          evaluation_commit=anchor, elision_bindings={},
                                          unbound_state={-4: "ALL_ZERO", -6: "ALL_ZERO"})
     assert (status, code) == ("FAILED", "EVIDENCE_NOT_RETAINED")
+
+
+def test_git_object_id_kinds_resolve_in_their_own_domains(package):
+    repo, anchor, package_commit, retained_blob = package
+    tree_oid = repo.tree_of(package_commit)
+    values = [
+        RecordedValue(key="package_commit", value=package_commit, kind="commit_oid"),
+        RecordedValue(key="package_tree", value=tree_oid, kind="tree_oid"),
+        RecordedValue(key="s8_blob", value=retained_blob, kind="blob_oid"),
+    ]
+    for recorded in values:
+        assert assign_retention_mode(repo, recorded, package_commit=package_commit,
+                                     evaluation_commit=anchor, elision_bindings={}) == MODE_A
+    wrong = RecordedValue(key="wrong_kind", value=tree_oid, kind="commit_oid")
+    assert assign_retention_mode(repo, wrong, package_commit=package_commit,
+                                 evaluation_commit=anchor, elision_bindings={}) is None
 
 
 def test_unbound_slot_state_is_outside_p20_and_is_not_a_third_mode(package):
@@ -3384,8 +3436,8 @@ from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
 @dataclass(frozen=True)
 class RecordedValue:
     key: str
-    digest: str
-    kind: str = "digest"
+    value: str
+    kind: str = "content_sha256"
 
 
 def _preimage_exists(store: GitObjectStore, digest: str, *, package_commit: str,
@@ -3401,14 +3453,22 @@ def _preimage_exists(store: GitObjectStore, digest: str, *, package_commit: str,
 def assign_retention_mode(store: GitObjectStore, recorded: RecordedValue, *,
                           package_commit: str, evaluation_commit: str,
                           elision_bindings: Mapping[str, str]) -> str | None:
-    if recorded.kind == "commit":
-        return MODE_A if store.exists(recorded.digest) else None
-    if _preimage_exists(store, recorded.digest, package_commit=package_commit,
+    if recorded.kind == "commit_oid":
+        return MODE_A if store.exists(recorded.value) and store.object_type(recorded.value) == "commit" else None
+    if recorded.kind == "tree_oid":
+        return MODE_A if store.exists(recorded.value) and store.object_type(recorded.value) == "tree" else None
+    if recorded.kind == "blob_oid":
+        retained_blob_ids = set(store.list_tree(package_commit).values())
+        retained_blob_ids |= set(store.list_tree(evaluation_commit).values())
+        return MODE_A if recorded.value in retained_blob_ids else None
+    if recorded.kind != "content_sha256":
+        return None
+    if _preimage_exists(store, recorded.value, package_commit=package_commit,
                         evaluation_commit=evaluation_commit):
         return MODE_A
     if recorded.key not in MEASUREMENT_ONLY_DIGEST_KEYS:
         return None
-    if elision_bindings.get(recorded.key) != recorded.digest:
+    if elision_bindings.get(recorded.key) != recorded.value:
         return None
     return MODE_B
 
@@ -3737,10 +3797,12 @@ def repo(tmp_path: Path) -> GitObjectStore:
 
 @pytest.fixture
 def graph(repo: GitObjectStore):
-    anchor_blob = repo.write_blob(b"anchor-input\n")
+    anchor_blob = repo.write_blob(b"anchor-input
+")
     anchor = repo.create_commit(repo.create_tree({"inputs/S1.render-input.json": anchor_blob}),
                                 (), "anchor")
-    seal_blob = repo.write_blob(b"sealed-member\n")
+    seal_blob = repo.write_blob(b"sealed-member
+")
     seal = repo.create_commit(repo.create_tree({"inputs/S1.render-input.json": anchor_blob,
                                                 "seal/identity.json": seal_blob}), (anchor,), "seal")
     return repo, anchor, seal
@@ -3750,8 +3812,12 @@ def test_package_parents_are_anchor_then_seal_and_adds_result_paths(graph):
     repo, anchor, seal = graph
     record = create_evidence_package(
         repo, seal_commit=seal, anchor_commit=anchor,
-        result_artifacts={"S11": b"verification\n", "S12": b"attestation\n", "S10": b"manifest\n"},
-        s8_bytes=b"<plist/>\n")
+        result_artifacts={"S11": b"verification
+", "S12": b"attestation
+", "S10": b"manifest
+"},
+        s8_bytes=b"<plist/>
+")
     assert repo.parent_of(record.commit_sha) == seal
     assert set(record.added_paths) == ({S8_PATH} | set(PACKAGE_RESULT_PATHS.values()))
     assert evaluate_p21(repo, package_commit=record.commit_sha, anchor_commit=anchor,
@@ -3760,10 +3826,12 @@ def test_package_parents_are_anchor_then_seal_and_adds_result_paths(graph):
 
 def test_p21_fails_on_modification_between_anchor_and_seal(graph):
     repo, anchor, seal = graph
-    changed = repo.write_blob(b"mutated-anchor-input\n")
+    changed = repo.write_blob(b"mutated-anchor-input
+")
     mutated_seal = repo.create_commit(
         repo.create_tree({"inputs/S1.render-input.json": changed,
-                          "seal/identity.json": repo.write_blob(b"sealed-member\n")}),
+                          "seal/identity.json": repo.write_blob(b"sealed-member
+")}),
         (anchor,), "mutated-seal")
     status, _detail, code = evaluate_p21(repo, package_commit=mutated_seal, anchor_commit=anchor,
                                         seal_commit=mutated_seal)
@@ -3773,11 +3841,16 @@ def test_p21_fails_on_modification_between_anchor_and_seal(graph):
 def test_p21_fails_when_seal_path_changes_between_seal_and_package(graph):
     repo, anchor, seal = graph
     record = create_evidence_package(repo, seal_commit=seal, anchor_commit=anchor,
-                                     result_artifacts={"S11": b"v\n", "S12": b"a\n", "S10": b"m\n"},
-                                     s8_bytes=b"<plist/>\n")
+                                     result_artifacts={"S11": b"v
+", "S12": b"a
+", "S10": b"m
+"},
+                                     s8_bytes=b"<plist/>
+")
     # Rewrite the sealed member inside the package: a hybrid artifact.
     tree = {**repo.list_tree(record.commit_sha),
-            "seal/identity.json": repo.write_blob(b"rewritten\n")}
+            "seal/identity.json": repo.write_blob(b"rewritten
+")}
     hybrid = repo.create_commit(repo.create_tree(tree), (record.commit_sha,), "hybrid")
     status, _detail, code = evaluate_p21(repo, package_commit=hybrid, anchor_commit=anchor,
                                         seal_commit=seal)
@@ -3787,13 +3860,21 @@ def test_p21_fails_when_seal_path_changes_between_seal_and_package(graph):
 def test_p25_rejects_raw_discovery_digest_in_package_or_ledger(graph):
     repo, anchor, seal = graph
     clean = create_evidence_package(repo, seal_commit=seal, anchor_commit=anchor,
-                                    result_artifacts={"S11": b"v\n", "S12": b"a\n", "S10": b"m\n"},
-                                    s8_bytes=b"<plist/>\n")
+                                    result_artifacts={"S11": b"v
+", "S12": b"a
+", "S10": b"m
+"},
+                                    s8_bytes=b"<plist/>
+")
     assert evaluate_p25(repo, package_commit=clean.commit_sha) == ("SATISFIED", None, None)
     tainted = create_evidence_package(repo, seal_commit=seal, anchor_commit=anchor,
-                                      result_artifacts={"S11": b'{"raw_discovery_sha256":"x"}\n',
-                                                        "S12": b"a\n", "S10": b"m\n"},
-                                      s8_bytes=b"<plist/>\n")
+                                      result_artifacts={"S11": b'{"raw_discovery_sha256":"x"}
+',
+                                                        "S12": b"a
+", "S10": b"m
+"},
+                                      s8_bytes=b"<plist/>
+")
     status, _detail, code = evaluate_p25(repo, package_commit=tainted.commit_sha)
     assert (status, code) == ("FAILED", "RAW_DISCOVERY_RETAINED")
 ```
@@ -3805,8 +3886,12 @@ def test_p21_allows_only_lawful_additions(graph):
     repo, anchor, seal = graph
     record = create_evidence_package(
         repo, seal_commit=seal, anchor_commit=anchor,
-        result_artifacts={"S11": b"v\n", "S12": b"a\n", "S10": b"m\n"},
-        s8_bytes=b"<plist/>\n")
+        result_artifacts={"S11": b"v
+", "S12": b"a
+", "S10": b"m
+"},
+        s8_bytes=b"<plist/>
+")
     assert repo.diff_name_status(anchor, seal, diff_filter="MDRT") == {}
     assert repo.diff_name_status(seal, record.commit_sha, diff_filter="MDRT") == {}
     assert set(record.added_paths) == ({S8_PATH} | set(PACKAGE_RESULT_PATHS.values()))
@@ -4065,7 +4150,8 @@ from gate0.feasibility.macos_stage_b_evidence_macho import SignedExecutableImage
 REGISTRY: dict[str, Callable[..., PredicateResult]] = {}
 
 def extract_spec_predicate_ids(spec_text: str) -> tuple[str, ...]:
-    match = re.search(r"### 5\.2.*?(?=\n## 6\.)", spec_text, re.S)
+    match = re.search(r"### 5\.2.*?(?=
+## 6\.)", spec_text, re.S)
     if match is None:
         raise ValueError("SPEC_PREDICATE_TABLE_NOT_FOUND")
     return tuple(re.findall(r"^\|\s*\*\*(P\d+(?:[abc])?)\*\*\s*\|", match.group(0), re.M))
@@ -4246,7 +4332,8 @@ def run(tmp_path: Path):
     p = tmp_path / "repo"; p.mkdir()
     subprocess.run(["git", "init", "-q", "-b", "main", str(p)], check=True)
     store = GitObjectStore(p)
-    s0 = store.create_commit(store.create_tree({"README.md": store.write_blob(b"head\n")}), (), "s0")
+    s0 = store.create_commit(store.create_tree({"README.md": store.write_blob(b"head
+")}), (), "s0")
     return EvidenceDagRun(store, base_commit=s0, s0_commit=s0)
 
 def test_stage_and_substage_order_is_exact(run):
@@ -4565,12 +4652,21 @@ def _exe(path: Path, body: str) -> str:
 def _env(tmp_path: Path):
     trace = tmp_path / "trace.txt"
     product_dir = tmp_path / "swift-bin"; product_dir.mkdir()
-    _exe(product_dir / "stage-b-sandbox-runner", "#!/bin/bash\nexit 0\n")
-    swift = _exe(tmp_path / "swift-shim", f"#!/bin/bash\necho {product_dir}\n")
+    _exe(product_dir / "stage-b-sandbox-runner", "#!/bin/bash
+exit 0
+")
+    swift = _exe(tmp_path / "swift-shim", f"#!/bin/bash
+echo {product_dir}
+")
     codesign = _exe(tmp_path / "codesign-shim",
-                    f"#!/bin/bash\necho \"$0 $*\" >> {trace}\nexit 0\n")
-    discovery = tmp_path / "discovery.json"; discovery.write_text('{"roots":{}}\n')
-    entitlements = tmp_path / "entitlements.plist"; entitlements.write_text("<plist/>\n")
+                    f"#!/bin/bash
+echo \"$0 $*\" >> {trace}
+exit 0
+")
+    discovery = tmp_path / "discovery.json"; discovery.write_text('{"roots":{}}
+')
+    entitlements = tmp_path / "entitlements.plist"; entitlements.write_text("<plist/>
+")
     return trace, {
         "PATH": os.environ["PATH"],
         "STAGE_B_BUILD_ROOT": str(tmp_path / "build-root"),
@@ -4725,7 +4821,8 @@ AUTHORITY = {"base_controller_commit":"a"*40, "applicable_spec_blob":"b"*40,
              "decision_record_id":"GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
              "generation_ordinal":1, "generation_identity":"e"*64}
 PLIST = (b'<?xml version="1.0"?><plist version="1.0"><dict>'
-         b'<key>com.apple.security.app-sandbox</key><true/></dict></plist>\n')
+         b'<key>com.apple.security.app-sandbox</key><true/></dict></plist>
+')
 def _blob(magic: str, payload: bytes) -> bytes:
     return bytes.fromhex(magic) + (8 + len(payload)).to_bytes(4, "big") + payload
 REQUIREMENTS_BLOB = _blob("fade0c01", b"requirements-bytes")
@@ -4742,9 +4839,13 @@ def sealed(tmp_path: Path, signed_image_builder):
     image=parse_signed_executable_bytes(data)
     projection=build_projection(image,code_region=data[:image.fields.code_limit],
                                 bundle_members={"Info.plist":b"info-plist","CodeResources":b"code-resources"})
-    s0=store.create_commit(store.create_tree({"README.md":store.write_blob(b"head\n")}),(),"s0")
-    anchor=create_anchor(store,s0_commit=s0,inputs={"S1":b"{}\n","S2":b"<plist/>",
-                                                    "S3":b"{}\n","S4":b"{}\n"})
+    s0=store.create_commit(store.create_tree({"README.md":store.write_blob(b"head
+")}),(),"s0")
+    anchor=create_anchor(store,s0_commit=s0,inputs={"S1":b"{}
+","S2":b"<plist/>",
+                                                    "S3":b"{}
+","S4":b"{}
+"})
     seal=create_seal_commit(store,anchor_commit=anchor.commit_sha,projection=projection,
                             authority_tuple=AUTHORITY,bundle_identifier=image.fields.identifier)
     return store,anchor,seal,projection,image,data
@@ -4766,11 +4867,15 @@ def test_swapped_projection_member_fails_p5a(sealed):
 def test_post_seal_hybrid_mutation_fails_p21(sealed):
     store,anchor,seal,_projection,_image,_data=sealed
     package=create_evidence_package(store,seal_commit=seal.commit_sha,anchor_commit=anchor.commit_sha,
-        result_artifacts={"S11":b"v\n","S12":b"a\n","S10":b"m\n"},s8_bytes=PLIST)
+        result_artifacts={"S11":b"v
+","S12":b"a
+","S10":b"m
+"},s8_bytes=PLIST)
     assert evaluate_p21(store,package_commit=package.commit_sha,anchor_commit=anchor.commit_sha,
                         seal_commit=seal.commit_sha)[0]=="SATISFIED"
     tree=dict(store.list_tree(package.commit_sha))
-    tree["inputs/S1.render-input.json"]=store.write_blob(b"mutated\n")
+    tree["inputs/S1.render-input.json"]=store.write_blob(b"mutated
+")
     hybrid=store.create_commit(store.create_tree(tree),(package.commit_sha,),"hybrid")
     assert evaluate_p21(store,package_commit=hybrid,anchor_commit=anchor.commit_sha,
                         seal_commit=seal.commit_sha)[2]=="EVIDENCE_PACKAGE_NOT_ADDITIVE"
@@ -4790,18 +4895,21 @@ def test_s8_byte_mismatch_fails_before_parsed_equality_can_launder(sealed):
     s8,result=capture_s8_bytes(PLIST); assert result[0]=="SATISFIED" and s8 is not None
     assert evaluate_p7(s8,expected_sha256=hashlib.sha256(s8).hexdigest())[0]=="SATISFIED"
     package=create_evidence_package(store,seal_commit=seal.commit_sha,anchor_commit=anchor.commit_sha,
-        result_artifacts={"S11":b"v\n","S12":b"a\n","S10":b"m\n"},s8_bytes=b"not-the-capture")
+        result_artifacts={"S11":b"v
+","S12":b"a
+","S10":b"m
+"},s8_bytes=b"not-the-capture")
     assert evaluate_p8(store,package_commit=package.commit_sha,expected_extraction_bytes=s8,
                        embedded_payload=PLIST)[2]=="S8_NOT_RETAINED_EXACTLY"
 
 def test_retention_classifier_cannot_launder_retained_preimage_into_mode_b(sealed):
     store,anchor,seal,_projection,_image,_data=sealed
     retained=RecordedValue(key="requirements_blob_sha256",
-                           digest=hashlib.sha256(b"info-plist").hexdigest(),kind="digest")
+                           value=hashlib.sha256(b"info-plist").hexdigest(),kind="content_sha256")
     assert assign_retention_mode(store,retained,package_commit=seal.commit_sha,
                                  evaluation_commit=anchor.commit_sha,
-                                 elision_bindings={"requirements_blob_sha256":retained.digest})==MODE_A
-    missing=RecordedValue(key="some_other_sha256",digest="b"*64,kind="digest")
+                                 elision_bindings={"requirements_blob_sha256":retained.value})==MODE_A
+    missing=RecordedValue(key="some_other_sha256",value="b"*64,kind="content_sha256")
     assert assign_retention_mode(store,missing,package_commit=seal.commit_sha,
                                  evaluation_commit=anchor.commit_sha,elision_bindings={}) is None
     assert evaluate_p20(store,[missing],package_commit=seal.commit_sha,evaluation_commit=anchor.commit_sha,
@@ -4811,7 +4919,8 @@ def test_retention_classifier_cannot_launder_retained_preimage_into_mode_b(seale
 def test_anchor_substitution_is_detected_by_content_sha(sealed):
     store,anchor,_seal,_projection,_image,_data=sealed
     frozen={p:store.read_bytes(anchor.commit_sha,p) for p in store.list_tree(anchor.commit_sha)}
-    substituted={**frozen,"inputs/S3.run-config.json":b'{"argv":["--swapped"]}\n'}
+    substituted={**frozen,"inputs/S3.run-config.json":b'{"argv":["--swapped"]}
+'}
     assert evaluate_p18b(store,anchor.commit_sha,substituted)[2]=="FROZEN_EVIDENCE_MUTATED_BY_BUILD"
 ~~~
 
