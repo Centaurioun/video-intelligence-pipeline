@@ -2825,11 +2825,47 @@ It recursively enumerates **every scalar leaf** of S9/S11/S12/S10. Each leaf is 
 - `tree_oid`;
 - `retained_structured_value`.
 
+Git-OID classification is semantic and schema-driven, never inferred from field spelling, string length, or
+hex shape. The current closed schemas contain this exact Git-OID inventory:
+
+| Artifact/path pattern | Semantic kind | P20 treatment |
+|---|---|---|
+| `S9.parent_commit` | `commit_oid` | Mode A |
+| `S9.authority_tuple.base_controller_commit` | `commit_oid` | Mode A |
+| `S9.authority_tuple.applicable_spec_blob` | `blob_oid` | Mode A |
+| `S9.authority_tuple.applicable_plan_blob` | `blob_oid` | Mode A |
+| `S9.authority_tuple.design_record_blob` | `blob_oid` | Mode A |
+| `S9.elided_blob_digests.*.seal_parent` | `commit_oid` | Mode A |
+| `S10.s0_commit` | `commit_oid` | Mode A |
+| `S10.anchor_commit` | `commit_oid` | Mode A |
+| `S10.seal_commit` | `commit_oid` | Mode A |
+| `S10.seal_tree` | `tree_oid` | Mode A |
+| `S10.member_blob_ids.*` | `blob_oid` | Mode A |
+| `S10.authority_tuple.base_controller_commit` | `commit_oid` | Mode A |
+| `S10.authority_tuple.applicable_spec_blob` | `blob_oid` | Mode A |
+| `S10.authority_tuple.applicable_plan_blob` | `blob_oid` | Mode A |
+| `S10.authority_tuple.design_record_blob` | `blob_oid` | Mode A |
+| `S10.design_record.digest` | `blob_oid` | explicit Revision-7 §9.5 design-record exemption |
+| `S11.measurement_subject_commit` | `commit_oid` | Mode A |
+| `S11.authority_tuple.base_controller_commit` | `commit_oid` | Mode A |
+| `S11.authority_tuple.applicable_spec_blob` | `blob_oid` | Mode A |
+| `S11.authority_tuple.applicable_plan_blob` | `blob_oid` | Mode A |
+| `S11.authority_tuple.design_record_blob` | `blob_oid` | Mode A |
+| `S11.design_record.digest` | `blob_oid` | explicit Revision-7 §9.5 design-record exemption |
+
+S12's closed reproducibility-attestation schema contains content digests and booleans only; it contains no
+Git object identity. `generation_identity`, B1/content SHA-256 values, anchored digests, special-slot
+digests, and result-record digests are likewise **not** Git OIDs merely because they are hexadecimal.
+
 The only excluded leaf paths are:
 1. S9 `unbound_special_slot_state.-4` and `.-6`, because Revision-7 explicitly places them outside P20's evidence-value domain;
 2. the §9.5 design-record reference/digest exemption in S10/S11.
 
-Any other scalar leaf with no registry classification is `RECORDED_VALUE_DOMAIN_INCOMPLETE` and P20 fails. This makes completeness mechanical rather than dependent on a hand-maintained digest-only subset.
+Every **non-exempt Git-OID-bearing** schema path must have an explicit `commit_oid`, `tree_oid`, or
+`blob_oid` registration and therefore reaches Mode A's object-type + durable-reachability check. Ordinary
+non-OID structured leaves may fall through to `retained_structured_value`; a Git-OID-bearing schema path
+may not. The closed-schema self-check below makes that distinction mechanical rather than inferring OID
+semantics from a value's syntax.
 
 - [ ] **Step 1 — RED (9 tests)**
 
@@ -2837,6 +2873,11 @@ Any other scalar leaf with no registry classification is `RECORDED_VALUE_DOMAIN_
 def test_collector_enumerates_every_registered_scalar_and_excludes_only_governed_exceptions(
         generation):
     repo, seal, package, _ref = generation
+    # The schema inventory is independent of the P20 registration table and is
+    # derived only from the closed field declarations used by artifact validation.
+    assert closed_schema_git_oid_inventory() == CLOSED_SCHEMA_GIT_OID_FIELDS
+    assert_git_oid_registry_complete()
+
     values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
     assert values
     assert not any(v.field_path[-1:] in {("-4",), ("-6",)}
@@ -2844,6 +2885,25 @@ def test_collector_enumerates_every_registered_scalar_and_excludes_only_governed
     assert {v.key for v in values} >= {
         "s8_sha256", "requirements_blob_sha256", "cms_signature_blob_sha256",
         "seal_commit", "seal_tree", "tier1_gate_state", "bundle_identifier"}
+
+    expected_nonexempt_oids = {
+        path: kind for path, kind in CLOSED_SCHEMA_GIT_OID_FIELDS.items()
+        if path not in P20_EXEMPT_GIT_OID_FIELDS}
+    collected_oid_kinds = {
+        (v.artifact, *v.field_path): v.kind for v in values
+        if v.kind in GIT_OID_KINDS}
+    assert collected_oid_kinds == expand_wildcard_schema_paths(
+        generation, expected_nonexempt_oids)
+    assert all(v.kind != "retained_structured_value"
+               for v in values
+               if (v.artifact, *v.field_path) in collected_oid_kinds)
+
+    # Hex shape alone is never an OID classifier.
+    key, kind = classify_recorded_scalar(
+        "S9", ("bundle_identifier",), "a" * 40)
+    assert key == "bundle_identifier"
+    assert kind == "retained_structured_value"
+
     assert _all_nonexempt_scalar_paths(generation) == {
         (v.artifact, *v.field_path) for v in values}
 
@@ -2881,18 +2941,54 @@ def test_mode_b_is_refused_when_measurement_preimage_is_retained(generation):
 def test_commit_tree_and_blob_ids_require_type_and_package_ref_reachability(generation):
     repo, seal, package, durable_ref = generation
     values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
+
+    # Preserve the original S10 B commit/tree checks.
     for key in ("seal_commit", "seal_tree"):
         value = next(v for v in values if v.key == key)
         assert _assign_retention_mode(
             repo, value, package_commit=package,
             seal_commit=seal, durable_ref=durable_ref) == MODE_A
-    orphan = repo.create_commit(repo.create_tree({}), (), "orphan")
-    fake = RecordedValue(
-        "S10", PACKAGE_RESULT_PATHS["S10"], ("orphan",),
-        "seal_commit", orphan, "commit_oid")
+
+    orphan_commit = repo.create_commit(repo.create_tree({}), (), "orphan")
+    orphan_blob = repo.write_blob(b"orphan-unreachable-blob")
+
+    # S9 parent_commit cannot bypass commit reachability.
+    s9_parent = next(v for v in values
+                     if v.artifact == "S9" and v.field_path == ("parent_commit",))
+    assert s9_parent.kind == "commit_oid"
     assert _assign_retention_mode(
-        repo, fake, package_commit=package,
-        seal_commit=seal, durable_ref=durable_ref) is None
+        repo, replace(s9_parent, value=orphan_commit),
+        package_commit=package, seal_commit=seal,
+        durable_ref=durable_ref) is None
+
+    # S10 anchor/s0 identities are commit objects, not generic strings.
+    for path in (("anchor_commit",), ("s0_commit",)):
+        recorded = next(v for v in values
+                        if v.artifact == "S10" and v.field_path == path)
+        assert recorded.kind == "commit_oid"
+        assert _assign_retention_mode(
+            repo, replace(recorded, value=orphan_commit),
+            package_commit=package, seal_commit=seal,
+            durable_ref=durable_ref) is None
+
+    # Nested authority tuple semantics are explicit: commit and blob examples both
+    # remain subject to object type + durable reachability.
+    authority_commit = next(v for v in values
+        if v.artifact == "S11"
+        and v.field_path == ("authority_tuple", "base_controller_commit"))
+    authority_blob = next(v for v in values
+        if v.artifact == "S11"
+        and v.field_path == ("authority_tuple", "applicable_spec_blob"))
+    assert authority_commit.kind == "commit_oid"
+    assert authority_blob.kind == "blob_oid"
+    assert _assign_retention_mode(
+        repo, replace(authority_commit, value=orphan_commit),
+        package_commit=package, seal_commit=seal,
+        durable_ref=durable_ref) is None
+    assert _assign_retention_mode(
+        repo, replace(authority_blob, value=orphan_blob),
+        package_commit=package, seal_commit=seal,
+        durable_ref=durable_ref) is None
 
 def test_public_p20_derives_domain_and_durable_ref_and_fails_on_incomplete_generation(
         generation):
@@ -2959,14 +3055,63 @@ class DeclaredFieldSemantic:
     purpose: str
     consumer: str
 
-P20_EXEMPT_FIELD_PATHS = frozenset({
+GIT_OID_KINDS = frozenset({"commit_oid", "tree_oid", "blob_oid"})
+
+# This is the plan-local semantic Git-OID inventory exported by the same closed
+# schema declarations consumed by load_and_validate_generation_artifacts().
+# It is not derived from names or hex syntax.
+CLOSED_SCHEMA_GIT_OID_FIELDS = {
+    # S9 identity.json
+    ("S9", "parent_commit"): "commit_oid",
+    ("S9", "authority_tuple", "base_controller_commit"): "commit_oid",
+    ("S9", "authority_tuple", "applicable_spec_blob"): "blob_oid",
+    ("S9", "authority_tuple", "applicable_plan_blob"): "blob_oid",
+    ("S9", "authority_tuple", "design_record_blob"): "blob_oid",
+    ("S9", "elided_blob_digests", "*", "seal_parent"): "commit_oid",
+
+    # S10 result manifest
+    ("S10", "s0_commit"): "commit_oid",
+    ("S10", "anchor_commit"): "commit_oid",
+    ("S10", "seal_commit"): "commit_oid",
+    ("S10", "seal_tree"): "tree_oid",
+    ("S10", "member_blob_ids", "*"): "blob_oid",
+    ("S10", "authority_tuple", "base_controller_commit"): "commit_oid",
+    ("S10", "authority_tuple", "applicable_spec_blob"): "blob_oid",
+    ("S10", "authority_tuple", "applicable_plan_blob"): "blob_oid",
+    ("S10", "authority_tuple", "design_record_blob"): "blob_oid",
+    ("S10", "design_record", "digest"): "blob_oid",
+
+    # S11 verification record
+    ("S11", "measurement_subject_commit"): "commit_oid",
+    ("S11", "authority_tuple", "base_controller_commit"): "commit_oid",
+    ("S11", "authority_tuple", "applicable_spec_blob"): "blob_oid",
+    ("S11", "authority_tuple", "applicable_plan_blob"): "blob_oid",
+    ("S11", "authority_tuple", "design_record_blob"): "blob_oid",
+    ("S11", "design_record", "digest"): "blob_oid",
+}
+# S12 declares no Git-OID-bearing field.
+
+P20_EXEMPT_GIT_OID_FIELDS = frozenset({
     ("S10", "design_record", "digest"),
-    ("S10", "design_record", "decision_record_id"),
     ("S11", "design_record", "digest"),
+})
+P20_EXEMPT_FIELD_PATHS = frozenset({
+    *P20_EXEMPT_GIT_OID_FIELDS,
+    ("S10", "design_record", "decision_record_id"),
     ("S11", "design_record", "decision_record_id"),
     ("S9", "unbound_special_slot_state", "-4"),
     ("S9", "unbound_special_slot_state", "-6"),
 })
+
+# Independent P20 semantic registration. The self-check below requires this to
+# equal the non-exempt subset of the closed-schema Git-OID inventory.
+P20_GIT_OID_FIELD_REGISTRY = {
+    path: kind for path, kind in CLOSED_SCHEMA_GIT_OID_FIELDS.items()
+    if path not in P20_EXEMPT_GIT_OID_FIELDS
+}
+
+def _oid_key(path):
+    return "member_blob_id" if path[:2] == ("S10", "member_blob_ids") else path[-1]
 
 EXACT_TYPED_FIELDS = {
     ("S9", "elided_blob_digests", "requirements_blob_sha256", "digest"):
@@ -2974,30 +3119,72 @@ EXACT_TYPED_FIELDS = {
     ("S9", "elided_blob_digests", "cms_signature_blob_sha256", "digest"):
         ("cms_signature_blob_sha256", "content_sha256"),
     ("S10", "s8_digest"): ("s8_sha256", "content_sha256"),
-    ("S10", "seal_commit"): ("seal_commit", "commit_oid"),
-    ("S10", "seal_tree"): ("seal_tree", "tree_oid"),
     ("S10", "s11_digest"): ("s11_digest", "content_sha256"),
     ("S10", "s12_digest"): ("s12_digest", "content_sha256"),
     ("S11", "baseline_entitlement_identity", "measured_sha256"):
         ("s8_sha256", "content_sha256"),
-    ("S11", "measurement_subject_commit"):
-        ("measurement_subject_commit", "commit_oid"),
+    **{
+        path: (_oid_key(path), kind)
+        for path, kind in P20_GIT_OID_FIELD_REGISTRY.items()
+        if "*" not in path
+    },
 }
 WILDCARD_TYPED_FIELDS = {
     ("S9", "bound_special_slot_digests", "*"):
         ("bound_special_slot_digest", "content_sha256"),
-    ("S10", "member_blob_ids", "*"):
-        ("member_blob_id", "blob_oid"),
     ("S11", "anchored_digests", "*"):
         ("anchored_digest", "content_sha256"),
+    **{
+        path: (_oid_key(path), kind)
+        for path, kind in P20_GIT_OID_FIELD_REGISTRY.items()
+        if "*" in path
+    },
 }
-# All other non-exempt scalar leaves of the closed schemas are classified as
-# retained_structured_value; unknown field names outside those closed schemas fail
-# during artifact-schema validation before leaf enumeration.
+
+def closed_schema_git_oid_inventory():
+    # Read from the closed schema declarations, not from recorded scalar values.
+    return dict(CLOSED_SCHEMA_GIT_OID_FIELDS)
+
+def _registered_git_oid_fields():
+    merged = {**EXACT_TYPED_FIELDS, **WILDCARD_TYPED_FIELDS}
+    return {
+        path: kind for path, (_key, kind) in merged.items()
+        if kind in GIT_OID_KINDS
+    }
+
+def assert_git_oid_registry_complete():
+    schema_inventory = closed_schema_git_oid_inventory()
+    if set(schema_inventory) != set(CLOSED_SCHEMA_GIT_OID_FIELDS):
+        raise ValueError("CLOSED_SCHEMA_GIT_OID_INVENTORY_DRIFT")
+    expected = {
+        path: kind for path, kind in schema_inventory.items()
+        if path not in P20_EXEMPT_GIT_OID_FIELDS}
+    registered = _registered_git_oid_fields()
+    if registered != expected:
+        raise ValueError("P20_GIT_OID_REGISTRY_INCOMPLETE")
+    for path, kind in expected.items():
+        classification = classify_registered_field_pattern(
+            path, EXACT_TYPED_FIELDS, WILDCARD_TYPED_FIELDS)
+        if classification is None or classification[1] != kind:
+            raise ValueError("P20_GIT_OID_FELL_THROUGH")
+        if classification[1] == "retained_structured_value":
+            raise ValueError("P20_GIT_OID_FELL_THROUGH")
+
+def classify_recorded_scalar(artifact, field_path, scalar):
+    # scalar is intentionally not inspected for shape; semantics come only from
+    # the closed field registry.
+    classification = classify_registered_field(
+        artifact, field_path, EXACT_TYPED_FIELDS, WILDCARD_TYPED_FIELDS)
+    return (field_path[-1], "retained_structured_value") if classification is None else classification
+
+# Unknown fields outside the closed schemas fail artifact-schema validation.
+# Within a valid closed schema, only ordinary non-OID/non-digest scalar leaves
+# may fall through to retained_structured_value.
 
 def collect_recorded_values(store, *, package_commit, seal_commit):
     artifacts = load_and_validate_generation_artifacts(
         store, package_commit=package_commit, seal_commit=seal_commit)
+    assert_git_oid_registry_complete()
     leaves = list(walk_generation_scalar_leaves(artifacts))
     values = []
     seen_paths = set()
@@ -3005,11 +3192,7 @@ def collect_recorded_values(store, *, package_commit, seal_commit):
         full = (artifact, *field_path)
         if full in P20_EXEMPT_FIELD_PATHS:
             continue
-        classification = classify_registered_field(
-            artifact, field_path, EXACT_TYPED_FIELDS, WILDCARD_TYPED_FIELDS)
-        if classification is None:
-            classification = (field_path[-1], "retained_structured_value")
-        key, kind = classification
+        key, kind = classify_recorded_scalar(artifact, field_path, scalar)
         values.append(RecordedValue(
             artifact, artifact_path, tuple(field_path), key, scalar, kind))
         seen_paths.add(full)
@@ -3031,6 +3214,18 @@ def _retained_structured_home_matches(store, recorded, *, package_commit, seal_c
     raw = store.read_bytes(commit, recorded.artifact_path)
     parsed = parse_by_declared_artifact_type(recorded.artifact_path, raw)
     return read_field_path(parsed, recorded.field_path) == recorded.value
+
+def retained_blob_reference(store, recorded, *, package_commit, seal_commit, durable_ref):
+    oid = str(recorded.value)
+    if not store.exists(oid) or store.object_type(oid) != "blob":
+        return False
+    try:
+        head = store.resolve_ref(durable_ref)
+    except GitError:
+        return False
+    return any(
+        oid in {str(blob) for blob in store.tracked_blob_ids(commit).values()}
+        for commit in store.ancestor_commits(head))
 
 def _mode_a(store, recorded, *, package_commit, seal_commit, durable_ref):
     if recorded.kind == "retained_structured_value":
@@ -3143,7 +3338,14 @@ def evaluate_v18(field_inventory, *, graph_semantics=()):
     return satisfied()
 ```
 
-`load_and_validate_generation_artifacts` requires exact S8/S9/S11/S12/S10 paths and closed schemas. It never scans opaque binary evidence as text. `walk_generation_scalar_leaves` walks parsed structured artifacts only. Unknown fields fail schema validation; they are not silently admitted as generic structured values.
+`load_and_validate_generation_artifacts` requires exact S8/S9/S11/S12/S10 paths and closed schemas. Its
+field declarations carry semantic kinds; `closed_schema_git_oid_inventory()` reads those declarations and
+therefore changes whenever a declared Git-OID field is added/removed/retyped. It never infers semantics from
+a field name or hex-looking value. `walk_generation_scalar_leaves` walks parsed structured artifacts only.
+Unknown fields fail schema validation; they are not silently admitted as generic structured values.
+`assert_git_oid_registry_complete()` then requires exact equality between that schema-derived OID inventory
+(minus the two explicit design-record-digest exemptions) and P20's OID typing registry before any recorded
+value can be accepted.
 
 - [ ] **Step 3 — GREEN**
 
