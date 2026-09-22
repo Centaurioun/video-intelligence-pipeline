@@ -67,16 +67,20 @@ The retained primitive remains exactly the existing five-field
 `N4A_BOUNDARY_PRIMITIVE_V1` object: one format discriminator plus the four measured digest/octet values.
 No sixth primitive field, runtime nonce/witness, retained continuity token, or DAG node is introduced.
 
-**Production law.** There is one verifier-owned **measure-and-handoff** boundary for each governed
-immutable handoff object. That boundary:
+**Production law.** There is exactly one verifier-owned **N4a measure-and-handoff boundary**. Within one
+N4a invocation it owns both governed immutable handoff objects — exact S1 for the renderer and exact S2 for
+the signer. For each object the same boundary:
 
-1. receives and holds the exact immutable handoff object;
+1. receives and holds that exact immutable handoff object;
 2. invokes the production measurement operation on that exact object;
-3. receives the measurement operation's digest/octet return values;
-4. constructs the opaque, verifier-private, single-use
-   `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` capability **directly from those returned values**, without an
-   alternate helper/source that can replace them; and
-5. passes the same immutable object onward to the renderer or signer.
+3. receives that operation's digest/octet return pair and binds that exact returned pair into the current
+   invocation's private continuity state without any replaceable scalar-source helper; and
+4. passes the same immutable object onward to the renderer or signer.
+
+After both governed handoffs, that same boundary constructs the one opaque, verifier-private, single-use
+`N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` capability **solely from the two measurement-operation return
+pairs already bound in that invocation**. No recomputation or alternate scalar channel may participate in
+capability construction.
 
 Production N4b accepts only that opaque capability, consumes it exactly once, and serializes the values it
 contains. Production N4b has no public or production scalar-input API, no S7 recomputation path, and no
@@ -207,10 +211,11 @@ For the current successor:
 - `commit_id` is exactly the verifier-frozen `base_controller_commit` at the evaluation point;
 - `blob_id` is exactly
   `git rev-parse <commit_id>:<repository_path>`;
-- `strict_ancestry` is verifier-derived `true` **only if** the controller ref resolved at N1 equals
-  `commit_id`, `commit_id` remains the frozen evaluation commit for the generation, and the authority
-  path/blob pair is resolved from that exact commit rather than from a reviewer/sibling/current-working
-  tree or later ref; otherwise it is false and P19 fails;
+- `strict_ancestry` is verifier-derived `true` **only if** the governing Gate-0 controller ref
+  `controller/gate0/portfolio-v1` is resolved once at N1, that resolved commit equals `commit_id`,
+  `git merge-base --is-ancestor <commit_id> <resolved-controller-commit>` exits 0, the equality is retained
+  after that ancestry check, and the authority path/blob pair is read from that exact frozen commit rather
+  than a reviewer/sibling/current-working tree or later ref; otherwise it is false and P19 fails;
 - `decision_record_id` is parsed from the exact authority-record bytes at
   `commit_id:repository_path` and must equal the fixed id in §1.
 

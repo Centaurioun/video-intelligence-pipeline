@@ -284,7 +284,7 @@ rather than a sentence in a document. It is evaluated **before entry** to any Ge
 
 | Sub-stage | Artifact | Constraint |
 |---|---|---|
-| `N4a` | (the verifier-owned transient sealed signed application) | **BUILD / SIGN + ORIGIN-PRESERVING MEASURE-AND-HANDOFF.** For each governed handoff, one verifier-owned boundary receives and holds the exact immutable object, calls the production measurement operation on that exact object, receives its SHA-256/octet return values, constructs `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` **directly from those returned values**, and passes the same immutable object onward. No helper may discard/replace those returned scalars before capability construction. The values may not come from producer input, build output/metadata, runtime-adapter metadata, caller path, S7 recomputation, prior evidence, ledger/predicate rows or injected equal scalars. The capability is ephemeral, opaque, verifier-private and single-use; it is not retained and is not a DAG node. If exact-object continuity or direct measurement-result origin cannot be guaranteed, N4a fails closed under the existing `RENDER_INPUT_NOT_FROZEN` / `SIGNING_ENTITLEMENTS_NOT_FROZEN` semantics and no S9 seal may be emitted. The transient complete application remains verifier-controlled through N5 and is never a tracked evidence home. |
+| `N4a` | (the verifier-owned transient sealed signed application) | **BUILD / SIGN + ORIGIN-PRESERVING MEASURE-AND-HANDOFF.** Exactly one verifier-owned N4a measure-and-handoff boundary owns both governed handoffs in the same N4a invocation. For exact S1 and then exact S2 it receives/holds the immutable object, calls the production measurement operation on that object, binds that operation's returned SHA-256/octet pair directly into the current invocation's private continuity state, and passes that same immutable object onward. After both handoffs the same boundary constructs `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` **solely from those two already-bound measurement-operation return pairs**. No helper may discard, recompute or replace those returned scalars before capability construction. The values may not come from producer input, build output/metadata, runtime-adapter metadata, caller path, S7 recomputation, prior evidence, ledger/predicate rows or injected equal scalars. The capability is ephemeral, opaque, verifier-private and single-use; it is not retained and is not a DAG node. If exact-object continuity or direct measurement-result origin cannot be guaranteed, N4a fails closed under the existing `RENDER_INPUT_NOT_FROZEN` / `SIGNING_ENTITLEMENTS_NOT_FROZEN` semantics and no S9 seal may be emitted. The transient complete application remains verifier-controlled through N5 and is never a tracked evidence home. |
 | `N4b` | `S9` `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` | **SEAL.** Production N4b accepts only the unconsumed opaque capability emitted by the immediately preceding production measure-and-handoff boundary and serializes its four values exactly once. It has no public or production scalar-input API, no S7/current-byte recomputation path and no producer/build/runtime-adapter value source. A test-only measurement-oracle seam exists solely for Tier-1 capability falsification (§8.1, row 5 of `TABLE-TIER1-GATE`): the oracle returns per-invocation-unique non-content sentinel values so direct measurement-result flow is distinguishable from recomputation. That oracle is not a Generation-B configuration, runtime policy, retained evidence field/node/nonce/witness, or event evidence. N4b completes B before launch/retry/evidence extraction; N5 later observations are not retrospective proof of N4a. |
 | `N6a` | `S11` `VERIFICATION_RECORD` | may record `S1`…`S4`, `S7`, `S8`, `S9` and the design-record values required by `P17`; **must not** record `S10` or `S12` |
 | `N6b` | `S12` `REPRODUCIBILITY_ATTESTATION` | may record `S1`, `S2`, `S8`, `S11`; **must not** record `S10` |
@@ -314,7 +314,7 @@ authority's own topological order. Re-numbering the ranks would be a **cosmetic*
 falsify every rank value already verified by the architecture authority and by the revision-2 certifiers,
 for no closure benefit. The rank values are therefore **retained as verified**; removing `S5` and `S6`
 simply removes two members from rank `0` and rank `1` and leaves the ten distinct rank values `0`…`9`
-intact and contiguous. `V-3` checks the declared group count against the table, and `V-4`/`V-5` check
+intact and contiguous. `V-3` checks the declared group count against this complete rank-group statement, and `V-4`/`V-5` check
 rank discipline per edge.
 
 ### 4.4 Dependency edge table (`TABLE-EDGES`) — the sole graph of record
@@ -412,7 +412,7 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P5a** | **Seal freeze.** Commit `B` exists with `parent(B) = S7` and tree equal to `S7`'s tree plus exactly the projection paths, and every projection member re-read from the commit object equals the sealed bytes | `N4b` | `MACHINE_REQUIRES_TIER1` | `BUILD_OUTPUT_SEAL_NOT_FROZEN` |
 | **P5b** | **Post-seal identity home.** `S10` records `B`'s commit SHA, `B`'s tree SHA and the member blob ids. **No member of `B`'s own tree carries `B`'s own SHA or tree SHA** (§8.6) | `N6c` | `MACHINE_REQUIRES_TIER1` | `SEAL_IDENTITY_HOME_INCOMPLETE` |
 | **P6** | **Verifier-derived event-time extraction binding.** N5's operational `codesign -d --entitlements :-` subject is exactly the verifier-owned, generation-scoped, transient sealed signed application produced by this generation's N4a. No caller-supplied argument, producer-authored path, commit-B path reconstruction or alternate bundle may select it. Commit `B` remains the durable privacy-reduced seal/projection and identity anchor for repository-only checks; it is not the operational `codesign` subject | `N5` | `MACHINE_REQUIRES_TIER1` | `SIGNED_BYTES_NOT_VERIFIER_DERIVED` |
-| **P7** | **Verifier-derived entitlement-policy closure.** Under `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`, the verifier independently derives the expected semantic policy from exact frozen `S1`, the closed canonical-role map of §12.2 and the frozen renderer/schema semantics of §10.3. The expected value is not read from `S2`, `S8`, the signed bundle, producer/build/runtime-adapter metadata or a caller-provided expected plist. The parsed exact `S8` captured from the lawful N5 subject must equal that expected policy with **exact key and value closure**: no extra/missing key, extra/missing path, broader ancestor, arbitrary in-root descendant, alternate alias, outside-root value or wildcard-equivalent widening is admissible | `N5`; later audit over retained `S1` + exact `S8` | `MACHINE_REQUIRES_TIER1` | `ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE` |
+| **P7** | **Verifier-derived entitlement-policy closure.** Under `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`, the verifier first validates exact frozen `S1` against every required fixed/indexed canonical role of §12.2, then independently derives the expected semantic policy from the canonical roles, S1 dependency-list shape and the frozen renderer/schema semantics of §10.3. The expected value is not read from `S2`, `S8`, the signed bundle, producer/build/runtime-adapter metadata or a caller-provided expected plist. The parsed exact `S8` captured from the lawful N5 subject must equal that expected policy with **exact key and value closure**: no extra/missing key, extra/missing path, broader ancestor, arbitrary in-root descendant, alternate alias, outside-root value or wildcard-equivalent widening is admissible | `N5`; later audit over retained `S1` + exact `S8` | `MACHINE_REQUIRES_TIER1` | `ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE` |
 | **P8** | **Exact `S8` retention.** The exact `S8_VERIFIER_EXTRACTION_BYTES` captured at `N5` from the lawful transient event-time subject are retained byte-exact in `S13`'s tree, and `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`. The payload-to-`S8` **transformation** is optional/extra/non-load-bearing and is not a gate (§8.4) | `N5`, `N7` | `MACHINE_REQUIRES_TIER1` | `S8_NOT_RETAINED_EXACTLY` |
 | **P9** | **Policy-closure result completeness.** `S11` records application/result of `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` for this generation, including predicate id/result and the governing successor design-record identity. The record is a **RESULT surface**, never primitive event evidence and never an expected-policy input | `N6a` | `MACHINE_REQUIRES_TIER1` | `POLICY_CLOSURE_RESULT_NOT_RECORDED` |
 | **P10** | **Entitlement key closure.** Every key in the verifier-derived extraction is in `PERMITTED_ENTITLEMENT_KEYS`, and no `PROHIBITED_ENTITLEMENT_KEYS` key is present | `N5` | `MACHINE_REQUIRES_TIER1` | `ENTITLEMENT_ALLOWLIST_VIOLATION` |
@@ -505,10 +505,12 @@ Its derivation is deterministic:
 3. `commit_id = base_controller_commit` — not a record-introducing commit, reviewer head, working-tree
    commit or later ref.
 4. `blob_id = git rev-parse <commit_id>:<repository_path>`.
-5. `strict_ancestry = true` only when the controller ref resolved and frozen at N1 equals `commit_id`,
-   `commit_id` remains the generation's frozen evaluation commit, and the authority path/blob is read from
-   exactly `commit_id` rather than a sibling/reviewer branch, mutable worktree or later ref. Any failure
-   yields `strict_ancestry = false` and P19 fails closed.
+5. `strict_ancestry = true` only when the governing Gate-0 controller ref
+   `controller/gate0/portfolio-v1` is resolved once at N1, that resolved commit equals `commit_id`,
+   `git merge-base --is-ancestor <commit_id> <resolved-controller-commit>` exits 0, the equality remains
+   true after that ancestry test, and the authority path/blob is read from exactly that frozen commit
+   rather than a sibling/reviewer branch, mutable worktree or later ref. Any failure yields
+   `strict_ancestry = false` and P19 fails closed.
 6. `decision_record_id` is parsed from the exact bytes at `commit_id:repository_path` and must equal
    `GATE0-REV9-TARGETED-REVIEW-SUCCESSOR-DESIGN-RULING-2026-09-22`.
 
@@ -545,12 +547,14 @@ materialized each renderer-visible S1 role at the exact closed path of §12.2. T
 verifier-constructed, generation-scoped, exclusive-create/no-overwrite scratch and never a tracked evidence
 path or caller-selected `--app` subject.
 
-**Production boundary.** Renderer and signer each pass through the same normative pattern: one
-verifier-owned measure-and-handoff operation receives and holds the exact immutable object, measures that
-object, receives the measurement operation's SHA-256/octet returns, constructs the opaque
-`N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` capability **directly from those returned values**, and then hands
-the same immutable object onward. There is no intermediate scalar-source interface capable of replacing
-the returned measurements.
+**Production boundary.** Exactly one verifier-owned N4a measure-and-handoff boundary owns both governed
+handoffs in one N4a invocation. For exact S1 and exact S2 it receives and holds the immutable object,
+invokes the production measurement operation on that object, binds the returned SHA-256/octet pair
+**directly** into the invocation's private continuity state, and passes the same immutable object onward to
+the renderer or signer. After both handoffs, that same boundary constructs the one opaque
+`N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` capability solely from those two already-bound returned pairs.
+There is no intermediate scalar-source interface, recomputation helper or metadata channel capable of
+replacing either measurement-operation return pair.
 
 The four retained primitive values remain:
 
@@ -1017,7 +1021,13 @@ Revision 10 treats historical B1 as the current security baseline.
 ### 10.3 `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`
 
 For each generation, the verifier constructs the expected **semantic** policy independently from exact
-frozen S1 and the closed role contract. Under the unchanged renderer semantics, the expected value is:
+frozen S1 and the closed role contract. **Before constructing expected entitlement values, the verifier
+first validates S1 against that contract:** all eight required fixed read roots and required `roots.output`
+must equal their generation's canonical role paths; both dependency-list fields must be present; and each
+list member must equal the canonical indexed role for its consumed-order position. A missing fixed role,
+wrong indexed role or arbitrary S1 path fails P7/P25 rather than being copied into the expected policy.
+Only after that validation does the verifier construct expected entitlement values from the canonical
+role paths themselves. Under the unchanged renderer semantics, the expected value is:
 
 - `com.apple.security.app-sandbox = true`;
 - `com.apple.security.temporary-exception.files.absolute-path.read-only` equals exactly
@@ -1026,10 +1036,11 @@ frozen S1 and the closed role contract. Under the unchanged renderer semantics, 
   `[canonical roots.output role path + "/"]`;
 - no other key exists.
 
-The populated fixed read roles are the eight named §12.2 read roles. Dependency entries are mapped by
-their zero-based consumed-order role index before the renderer's existing `sorted(set(...))` semantics are
-applied. The expected value is therefore deterministic from S1/design authority and independent of the
-observed signed artifact.
+The fixed read set is the eight required §12.2 read roles. Dependency-list **cardinalities and order** are
+read from frozen S1 only after every member has passed the exact indexed-role check; the entitlement values
+are then generated from those canonical roles before the renderer's existing `sorted(set(...))` semantics
+are applied. Thus frozen S1 supplies the governed list shape, while the closed role contract supplies the
+admissible path values. The expected policy is independent of the observed signed artifact.
 
 The expected policy **must not** be sourced or seeded from S2, S8, the signed bundle, producer metadata,
 build metadata, runtime-adapter result metadata, a caller-provided expected plist, or a runtime baseline
@@ -1104,9 +1115,10 @@ happened to emit.
 
 ### 12.2 `S1` — closed render-input fields and canonical role map
 
-S1 contains only the renderer-effective values the unchanged renderer consumes: eight fixed read roots,
-the two dependency-root lists in consumed order, and the effective write root. It carries no raw discovery
-bytes, digest or fingerprint.
+S1 contains only the renderer-effective values the unchanged renderer consumes: eight **required** fixed
+read roots, two **required list fields** (`tool_dependency_roots` and `python_dependency_roots`, each of
+which may be empty) in consumed order, and the **required** effective write root. It carries no raw
+discovery bytes, digest or fingerprint.
 
 The verifier derives
 
@@ -1129,9 +1141,10 @@ exactly one lawful canonical value:
 | `tool_dependency_roots[i]` | `dependency-roots/tool/<i>` |
 | `python_dependency_roots[i]` | `dependency-roots/python/<i>` |
 
-For each dependency list, `i` is the zero-based index in the exact order the renderer consumes that list,
-encoded as canonical unsigned base-10 with no leading zero except `0` itself. An absent optional entry has
-no role path and contributes no entitlement value; a present entry has exactly the indexed role above.
+For each required dependency-list field, `i` is the zero-based index in the exact order the renderer
+consumes that list, encoded as canonical unsigned base-10 with no leading zero except `0` itself. The list
+itself is always present and may have length zero; every present member has exactly the indexed role above.
+All eight fixed read-root fields and `roots.output` are present exactly once and may not be omitted.
 
 Every stored S1 path is the absolute concatenation of `GENERATION_ROOT` and its one relative role path.
 The renderer actually consumes those absolute paths. Arbitrary descendants are **not** admissible merely
@@ -1382,7 +1395,7 @@ exists; missing, malformed, mismatching or cross-generation evidence fails close
 | 4 | Phase-aware sign-time byte binding (`P4`) | **PRE-ENTRY CAPABILITY:** prove the verifier controls the signer-input measurement boundary, measures the exact immutable object consumed by the signer, and rejects substitution. **GENERATION / LATER REPOSITORY:** resolve governed `B`, compare `signer_entitlements_sha256` + `signer_entitlements_octets` in the N4a primitive against exact `S2` in parent `S7`, and require the row-2 / `P3a` renderer-input binding | pre-entry: exact-object measurement capability succeeds and substitution fails closed, without claiming an `N4a` event; generation/later: signer commitment matches exact `S2` and required `P3a` binding passes, else `SIGNING_ENTITLEMENTS_NOT_FROZEN` / `RENDER_INPUT_NOT_FROZEN`; final signed output alone is insufficient | NO |
 | 5 | Origin-sensitive N4a→N4b continuity plus build-output seal (`P5a`, `P5b`; named obligation `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY`) | **PRODUCTION SHAPE:** prove N4a uses one measure-and-handoff boundary that constructs the opaque capability directly from the measurement-operation returns and N4b has no scalar/recompute/metadata API. **TEST-ONLY ORACLE:** substitute the internal measurement operation with a per-invocation-unique non-content sentinel digest/octet oracle while preserving the exact handoff object; require N4b serialization to equal the sentinels exactly; show recomputation from actual S1/S2 bytes yields different values and fails. Separately attempt prior-invocation sentinel/handle replay, forged capability, alternate scalar API and producer/build/runtime-adapter sourcing. Then create B and verify its projection and S10 identities | direct returned sentinel values reach N4b exactly; content recomputation differs/fails; replay/forgery/alternate API/alternate source all fail before B; oracle is unavailable to Generation-B configuration and creates no retained field/node/event evidence; projection re-read is byte-exact, else `BUILD_OUTPUT_SEAL_NOT_FROZEN` | NO |
 | 6 | Verifier-owned N5 event-time subject, no caller/producer-selected subject (`P6`) | prove the operational `codesign` subject is the transient sealed signed application returned by this generation's N4a lifecycle; attempt a deliberately substituted/caller-selected bundle and require no CLI or producer field that can retarget the subject; separately verify B remains only the durable projection/identity anchor | substituted or retargeted event-time subject ⇒ `SIGNED_BYTES_NOT_VERIFIER_DERIVED`; no claim that `codesign` can run against B | NO |
-| 7 | Exact S8 retention and verifier-derived entitlement-policy closure (`P7`, `P8`) | fixture generation with lawful exact S1/S8, then independently derive expected policy from exact S1 + §12.2 roles + frozen renderer/schema semantics with no S2/S8/bundle expected-value source. Adversarial fixtures: correct keys plus broader ancestor; arbitrary different in-root descendant; extra/missing path; alternate alias; outside-root/personal path; extra/missing key. Separately require exact S8 retention and parsed S8==embedded payload | lawful fixture closes exact keys/values and P8; every adversarial key/value change ⇒ `ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE`; lossy/mismatched S8 ⇒ `S8_NOT_RETAINED_EXACTLY` | NO |
+| 7 | Exact S8 retention and verifier-derived entitlement-policy closure (`P7`, `P8`) | fixture generation with lawful exact S1/S8, then independently derive expected policy from exact S1 + §12.2 roles + frozen renderer/schema semantics with no S2/S8/bundle expected-value source. Adversarial fixtures: missing/wrong fixed S1 role; wrong dependency index role; correct keys plus broader ancestor; arbitrary different in-root descendant; extra/missing path; alternate alias; outside-root/personal path; extra/missing key. Separately require exact S8 retention and parsed S8==embedded payload | lawful fixture closes exact keys/values and P8; every adversarial key/value change ⇒ `ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE`; lossy/mismatched S8 ⇒ `S8_NOT_RETAINED_EXACTLY` | NO |
 | 8 | Policy-closure application/result record (`P9`) | inspect S11 after a lawful fixture and then omit the P7 application/result row | current `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` result present; omission ⇒ `POLICY_CLOSURE_RESULT_NOT_RECORDED`; S11 result is never accepted as expected-policy or primitive event evidence | NO |
 | 9 | Entitlement key closure (`P10`) | fixtures with one permitted-set-violating key and each of the four prohibited network keys | `ENTITLEMENT_ALLOWLIST_VIOLATION` in every case | NO |
 | 10 | Signing-identity derived-value check (`P11`) | fixture with a substituted pre-build declared value, and one with a post-build value wrongly placed in `S4` | `SIGNING_IDENTITY_DRIFT` | NO |
