@@ -3970,7 +3970,8 @@ def test_p22_is_conjunction_of_18_capability_rows():
 
 def test_missing_runtime_capability_stays_not_observed_and_no_tier0_escape():
     result = evaluate_tier1_gate()
-    assert result.tier1_gate_state() in ("NOT_OBSERVED", "FAILED", "SATISFIED")
+    assert result.tier1_gate_state() == "NOT_OBSERVED"
+    assert all(value[0] == "NOT_OBSERVED" for value in result.rows.values())
     assert tier0_escape_present() is False
 
 def test_registry_functions_have_exactly_one_owner_module():
@@ -3983,7 +3984,30 @@ def test_registry_functions_have_exactly_one_owner_module():
     assert len(owner) == 29
 ~~~
 
-Keep the predecessor plan's row-21 synthetic re-verification test, but run it only after the corrected Task-3 signed_image_builder direct-structure tests have passed. It must reconstruct CodeDirectory identity, code slots, retained special slots -1/-3/-5/-7 and all-zero -4/-6 from sealed bytes only; it must not call codesign.
+Add this row-21 RED/GREEN test after the six registry/gate tests:
+
+~~~python
+def test_row_21_reverifies_from_seal_bytes_without_codesign(signed_image_builder):
+    slots = {-1:b"info-plist",-2:b"requirements-bytes",-3:b"code-resources",
+             -5:b"\xfa\xde\x71\x71\x00\x00\x00\x10<plist>ent</plist>",
+             -7:b"der-bytes",-4:b"",-6:b""}
+    data = signed_image_builder(special_slots=slots)
+    from gate0.feasibility.macos_stage_b_evidence_macho import parse_signed_executable_bytes
+    image = parse_signed_executable_bytes(data)
+    members = {
+        "seal/CodeDirectory.bin": image.code_directory_bytes,
+        "seal/code-region.bin": data[:image.fields.code_limit],
+        "seal/Info.plist": b"info-plist",
+        "seal/CodeResources": b"code-resources",
+        "seal/Entitlements.blob": image.members[0x5],
+        "seal/DER-Entitlements.blob": image.members[0x7],
+    }
+    assert reverification_row_21(members, image) == ("SATISFIED", None, None)
+    tampered = dict(members); tampered["seal/Info.plist"] = b"tampered"
+    assert reverification_row_21(tampered, image)[2] == "SEAL_PROJECTION_ELISION_INVALID"
+~~~
+
+Task 3's low-level fixture structure tests must pass before this higher-level test is relied upon.
 
 RED:
 ~~~bash
@@ -4068,24 +4092,46 @@ class Tier1Result:
         if "NOT_OBSERVED" in (self.aggregate[0], self.coverage[0]): return "NOT_OBSERVED"
         return "FAILED"
 
-def evaluate_tier1_gate() -> Tier1Result:
+def evaluate_tier1_gate(capability_results: Mapping[int, PredicateResult] | None = None) -> Tier1Result:
+    """Registry completeness never upgrades capability evidence. Omitted rows remain NOT_OBSERVED."""
     populate_registry()
-    rows = {}
+    provided = dict(capability_results or {})
+    rows: dict[int, PredicateResult] = {}
     for row in TIER1_ROWS:
-        if row["kind"] != "capability": continue
-        missing = [p for p in row["predicates"] if p not in REGISTRY]
-        rows[row["row"]] = (not_observed("GENERATION_B_TIER1_GATE_UNMET",
-                                         f"capability absent:{','.join(missing)}")
-                            if missing else satisfied())
-    envelope = Tier1Result(rows=rows)
-    return Tier1Result(rows=rows, aggregate=evaluate_p22(envelope),
-                       coverage=evaluate_p23(EVIDENCE_DAG_PREDICATE_IDS, TIER1_ROWS))
+        if row["kind"] != "capability":
+            continue
+        rows[row["row"]] = provided.get(
+            row["row"], not_observed("GENERATION_B_TIER1_GATE_UNMET", "capability not observed"))
+    coverage = evaluate_p23(EVIDENCE_DAG_PREDICATE_IDS, TIER1_ROWS)
+    if any(value[0] == "NOT_OBSERVED" for value in rows.values()):
+        aggregate = not_observed("GENERATION_B_TIER1_GATE_UNMET", "one or more capability rows not observed")
+    else:
+        aggregate = evaluate_p22(Tier1Result(rows=rows))
+    return Tier1Result(rows=rows, aggregate=aggregate, coverage=coverage)
+
+def reverification_row_21(members: Mapping[str, bytes],
+                          image: SignedExecutableImage) -> PredicateResult:
+    if sha256_hex(members["seal/CodeDirectory.bin"]) != sha256_hex(image.code_directory_bytes):
+        return failed("SEAL_PROJECTION_ELISION_INVALID", "CodeDirectory identity mismatch")
+    for slot, name in ((-1, "seal/Info.plist"), (-3, "seal/CodeResources"),
+                       (-5, "seal/Entitlements.blob"), (-7, "seal/DER-Entitlements.blob")):
+        if sha256_hex(members[name]) != image.special_slot_digests[slot]:
+            return failed("SEAL_PROJECTION_ELISION_INVALID", f"slot {slot} mismatch")
+    for slot in (-4, -6):
+        if image.special_slot_digests[slot] != "0" * image.fields.hash_size * 2:
+            return failed("SEAL_PROJECTION_ELISION_INVALID", f"unbound slot {slot}")
+    region = members["seal/code-region.bin"]
+    page = 2 ** image.fields.page_size_log2
+    for index, expected in enumerate(image.code_slot_digests):
+        if sha256_hex(region[index * page:(index + 1) * page]) != expected:
+            return failed("SEAL_PROJECTION_ELISION_INVALID", f"code slot {index}")
+    return satisfied()
 
 def tier0_escape_present() -> bool:
     return False
 ~~~
 
-Add the predecessor's reverification_row_21 implementation unchanged except that it consumes the corrected SignedExecutableImage fixture. Row 21 is not a predicate and is not placed in REGISTRY.
+Row 21 is not a predicate and is never inserted in REGISTRY.
 
 - [ ] **Step 3 — GREEN and zero-gap proof**
 
