@@ -173,14 +173,14 @@ Revision-13/Revision-14/Revision-15/Revision-16 design line plus this Revision-1
 
 Three resolution phases remain normative:
 
-1. **candidate-lineage:** objects actually present in the Revision-16 candidate tree, including this specification and the new Revision-16 ruling;
-2. **separately pinned immutable repository objects:** all three owner decisions and RR13
+1. **candidate-lineage:** objects actually present in the Revision-17 candidate tree, including this specification and the new Revision-17 ruling;
+2. **separately pinned immutable repository objects:** all three owner decisions and RR16
    review/adjudication evidence resolve only at their explicit immutable commit/path/blob tuples;
 3. **future integrated controller:** only after independent review, later owner approval and integration
    may P19(d) bind the then-governing `base_controller_commit`; candidate/reviewer/moderator/sibling SHAs
    never substitute.
 
-| Decision family | Revision-16 preserved application |
+| Decision family | Revision-17 preserved application |
 |---|---|
 | historical DR-1/DR-2/DR-9 | historical B1 preserved; future universal-B1 role remains formally superseded |
 | DR-3 / `OD-6` | Tier-1 must verify before Generation B |
@@ -465,7 +465,7 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P14** | **Reproducibility byte equality.** A re-render from `S1` is byte-identical to `S2` | `N6b` | `MACHINE_REQUIRES_TIER1` | `RENDER_NOT_BYTE_REPRODUCIBLE` |
 | **P15** | **Reproducibility non-vacuity.** An effective-field perturbation diverges; a non-effective perturbation does not | `N6b` | `MACHINE_REQUIRES_TIER1` | `REPRODUCIBILITY_PROOF_VACUOUS` |
 | **P16** | **Result finalization order.** `S11 ≺ S12 ≺ S10`; `S10` excludes itself and `S13`'s commit SHA | `N6a`–`N6c` | `MACHINE_REQUIRES_TIER1` | `RESULT_MANIFEST_NOT_FINAL` |
-| **P17** | **Design-record record.** S10/S11 record the current Revision-16 successor id and SHA-256 of exact authority bytes resolved at the future N1 controller evaluation through P19(d), plus provenance acknowledgement. The candidate-time chain distinguishes candidate-lineage records from separately pinned immutable owner/reviewer authority objects. Candidate/reviewer/moderator refs never substitute for future controller evaluation. P17 is record honesty, not runtime authority | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
+| **P17** | **Design-record record.** S10/S11 record the current Revision-17 successor id and SHA-256 of exact authority bytes resolved at the future N1 controller evaluation through P19(d), plus provenance acknowledgement. The candidate-time chain distinguishes candidate-lineage records from separately pinned immutable owner/reviewer authority objects. Candidate/reviewer/moderator refs never substitute for future controller evaluation. P17 is record honesty, not runtime authority | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
 | **P18a** | **Anchor byte equality.** For every path in the closed anchor set, `sha256(worktree) == sha256(git cat-file -p S7:p)`; the anchor commit exists with the required parent and exact added set | `N3` | `MACHINE_REQUIRES_TIER1` | `PREBUILD_ANCHOR_NOT_FROZEN` |
 | **P18b** | **Frozen-evidence immutability.** Every anchored path still equals its bytes in `S7` after the build | `N5` | `MACHINE_REQUIRES_TIER1` | `FROZEN_EVIDENCE_MUTATED_BY_BUILD` |
 | **P18c** | **Anchor digest recording.** `S11` records each anchored input's digest | `N6a` | `MACHINE_REQUIRES_TIER1` | `ANCHOR_DIGEST_NOT_RECORDED` |
@@ -1055,7 +1055,7 @@ an acceptable home for retained evidence: the destination holds the transient bu
 home of the governed projection is commit `B`'s tree, inherited by `S13`.
 
 **The authority design record and N4a boundary commitments use ordinary Mode A; no new mode or reference
-class exists.** The immutable current Revision-16 successor design-record bytes are a retained repository authority
+class exists.** The immutable current Revision-17 successor design-record bytes are a retained repository authority
 object resolved by existing arm (d). The P17 digest recorded in S10/S11 is therefore ordinary Mode-A
 `RETAINED_OBJECT` evidence: arm (d) resolves the exact authority-record bytes and the verifier recomputes
 and compares their SHA-256. There is no exemption and no mode-less authority-record value.
@@ -1235,7 +1235,7 @@ This is record honesty, never a baseline selector and never runtime authority.
 ### 10.5 Statements prohibited by this design
 
 Until Tier-1 exists and verifies, Generation B must be described as not protected by the not-yet-landed
-Revision-15 enforcement. Producer truth never substitutes for verifier truth. It is false to claim that:
+Revision-17 enforcement. Producer truth never substitutes for verifier truth. It is false to claim that:
 
 - the complete signed application is retained;
 - historical B1 is the future universal pass condition;
@@ -1530,7 +1530,7 @@ replacement or byte mutation of a native member visible to the protocol fails. P
 integrity remains outside this entitlement-authority contract. A future full software-supply-chain
 requirement requires a separate architecture decision.
 
-**FFmpeg/FFprobe coherent tool authority.****FFmpeg/FFprobe coherent tool authority.** Define `HOMEBREW_FFMPEG_KEG_ROOT_V1`. After canonical
+**FFmpeg/FFprobe coherent tool authority.** Define `HOMEBREW_FFMPEG_KEG_ROOT_V1`. After canonical
 realpath resolution FFmpeg MUST structurally be
 `/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffmpeg`, and FFprobe MUST be
 `/opt/homebrew/Cellar/ffmpeg/<same-keg-id>/bin/ffprobe`. The shared canonical
@@ -2702,6 +2702,22 @@ These are author-side Revision-17 candidate dispositions, not independent certif
 | `RR16-3-F01` | `CLOSED_IN_CANDIDATE` | `TABLE-MACHO-HEADER64-V1` owns all eight little-endian 32-byte header fields, exact raw-field behavior, mathematical `32 + sizeofcmds` bounds, standalone/FAT-local origins, and the exact offset-32 command walker used by M1R and dependency parsing. |
 
 `NEEDS_NEW_OWNER_DECISION` rows: none. No row changes Option A, A2R, M1R or C².
+
+### 16.7 Revision-17 author-side Six-Cycle falsification scope
+
+The author-side final verification applies six distinct checks before freeze: **FACTUAL** re-resolves every
+immutable authority/review tuple and the public XNU factual source; **CONSISTENCY** cross-checks M1R,
+stable census, native manifest, Domain P, S4, header/FAT/command grammar, Tier-1 and ruling projection;
+**CONTRACT** verifies no new DAG node, retained census artifact, full Python supply-chain attestation,
+runtime selector or profile-freeze authority; **EXPERIMENTAL VALIDITY** separates synthetic census/Mach-O
+fixtures from any future real profile-freeze or Generation-B event; **PROVENANCE / SAFETY** attacks
+symlink cycles, canonicalization failure, project-writer population mutation, insertion/removal/retarget/
+native-byte races, external-parser assumptions, malformed 32-byte headers, wrong command-region anchors
+and baseline fabrication; **HANDOFF / CONVERGENCE** requires each of `RR16-2-F01`, `RR16-2-F02` and
+`RR16-3-F01` to carry exactly one final candidate status.
+
+This section defines author-side verification duties only. It does not self-certify Revision 17, authorize
+runtime execution, or substitute for the requested fresh independent review.
 
 ## 17. Scope, size discipline, and disposition
 
