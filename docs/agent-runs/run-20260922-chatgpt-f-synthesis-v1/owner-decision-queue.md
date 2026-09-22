@@ -5,36 +5,43 @@ The queue is deliberately small at each frontier. Ordinary static verification, 
 ## Decision O-PF — reviewed synthesis graph
 
 - Node: PF-O01-GRAPH-APPROVAL
-- Actionability: FUTURE, immediately after PF-N01-F-COLD-REVIEW.
+- Actionability: FUTURE, immediately after PF-N01B-R3-TARGETED-REREVIEW returns a satisfactory disposition on the corrected F head.
 - Why human authority is required: the owner must approve/revise the portfolio allocation before later execution/integration.
-- Unlocks: NW-G0-PLAN, NW-X-PORTABILITY, and the routing framework for all later owner/Codex nodes.
-- Current ask: NONE until fresh F cold review is complete.
+- Unlocks: NW-G0-PLAN, NW-X-PORTABILITY, and the routing framework for later owner/local nodes.
+- Current ask: NONE until the targeted R3 re-review is complete.
 
 ## Gate 0
 
 ### G0-O01-PLAN-APPROVAL
 - Actionability: FUTURE, not now.
-- Human reason: implementation authority must bind to one exact cleanly reviewed revised plan.
-- Unlocks: G0-P01 and downstream Mac preflight.
+- Human reason: approve/revise one exact cleanly reviewed Gate-0 implementation plan.
+- Unlocks: only G0-O01B-IMPLEMENTATION-AUTH; plan approval does not itself authorize implementation.
 - Do not ask until: PB-1..PB-12 are closed in a full authoritative plan and G0-N02 returns clean review.
+
+### G0-O01B-IMPLEMENTATION-AUTH
+- Actionability: FUTURE immediately after exact plan approval if the owner wishes to proceed.
+- Human reason: governing Gate-0 authority requires implementation to be a separate explicitly authorized act.
+- Unlocks: G0-P01 bounded implementation and implementation-turn build/sign-local validation within the exact approved scope.
+- Excludes: runtime ALLOW, live Stage-B probe, model/download/dependency/signing exceptions, protected media, Gate promotion, production/export.
+- Owner-burden rule: G0-O01 and G0-O01B may be decided in one owner interaction, but they must be durably recorded as two distinct decisions.
 
 ### G0-O02-RUNTIME-POLICY
 - Actionability: FUTURE/PRE-EXECUTION.
-- Human reason: design approval is not the required runtime ALLOW.
-- Unlocks: Generation-B/live execution within the exact policy.
-- Do not ask until: owner-approved implementation exists.
+- Human reason: design/plan/implementation approval is not the required Generation-B runtime ALLOW.
+- Unlocks: the runtime-policy limb required before governed Stage-B execution.
+- Do not ask until: explicitly authorized implementation exists at an exact candidate.
 
 ### G0-O03-LIVE-PROBE-AUTH
 - Actionability: FUTURE.
 - Human reason: live signed Stage-B execution is a separate hard boundary.
-- Unlocks: G0-M02.
-- Do not ask until: Mac preflight and runtime policy are valid.
+- Unlocks: G0-M02 only after G0-M01 safe preflight and G0-O02 runtime policy are valid.
+- Do not ask until: exact candidate, preflight identity, runtime policy, and live envelope are stable.
 
 ### G0-O05-ENV-EXCEPTION
 - Actionability: CONDITIONAL ONLY.
 - Human reason: model/download/dependency/entitlement/signing widening cannot be inferred.
 - Unlocks: only the specifically proven missing prerequisite.
-- Do not ask unless: Mac preflight demonstrates the exact necessity.
+- Do not ask unless: safe Mac preflight demonstrates the exact necessity.
 
 ### G0-O04-PROMOTION
 - Actionability: FUTURE/CONDITIONAL.
@@ -50,11 +57,12 @@ The queue is deliberately small at each frontier. Ordinary static verification, 
 
 ### G1-O02-EXEC-AUTH
 - Actionability: FUTURE after G1-N02.
-- Human reason: exact real arms/corpus/metric/policy execution needs explicit scope approval.
-- Unlocks: local/provider arm execution.
+- Human reason: exact real arms/corpus/metric/policy execution needs explicit scope approval, including provider/model/egress/retention authority when applicable.
+- Unlocks: authorized local-arm execution and G1-N02A provider capability/routing inspection.
+- Does not preassign provider execution to ChatGPT or Codex.
 
 ### G1-O03-NEXT-DECISION
-- Actionability: FUTURE after measured evidence.
+- Actionability: FUTURE after measured evidence and G1-N02B arm closure.
 - Human reason: broader-study/promotion-like next step is a human portfolio judgment.
 - Unlocks: only the chosen next study/state; no global winner is assumed.
 
@@ -63,12 +71,13 @@ The queue is deliberately small at each frontier. Ordinary static verification, 
 ### G2-O01-REAL-STUDY-SCOPE
 - Actionability: FUTURE; no current workload request.
 - Human reason: exact bounded real workload/source authority is required.
-- Unlocks: concrete preregistration and admission assessment.
+- Unlocks: concrete preregistration and admission assessment; it does not authorize code changes by itself.
 
 ### G2-O02-ARCH-IF-WIDEN
 - Actionability: CONDITIONAL ONLY.
-- Human reason: only a proposed solution that actually widens architecture/interfaces requires new design approval.
-- Unlocks: widened hardening design/plan if needed.
+- Human reason: only a proposed solution that actually widens architecture/interfaces requires this design approval.
+- Unlocks: architecture/design work only.
+- Does NOT unlock measurement by itself: implementation planning, explicit implementation authorization, implementation, verification/review, and a fresh admission reassessment must still close before G2-N03B can become measurement-eligible.
 - Do not ask if: bounded existing-interface fixes suffice.
 
 ### G2-O03-MECHANISM-EVAL
@@ -100,4 +109,7 @@ The queue is deliberately small at each frontier. Ordinary static verification, 
 
 ## Current owner burden
 
-No Gate-specific owner decision is actionable before the synthesis is independently cold-reviewed. The next owner interaction should be one portfolio-level decision on the reviewed graph, not a batch of premature Gate approvals.
+No Gate-specific owner decision is actionable before the corrected F package completes PF-N01B targeted R3 re-review. The next owner interaction should then be one portfolio-level decision on the reviewed graph, not a batch of premature Gate approvals.
+
+Later, Gate-0 plan approval and Gate-0 implementation authorization may be handled in one owner interaction for efficiency, but they must remain two separately recorded authority decisions. Runtime policy, live-probe authorization, environment exceptions, and Gate promotion remain distinct and may not be collapsed into that interaction by implication.
+

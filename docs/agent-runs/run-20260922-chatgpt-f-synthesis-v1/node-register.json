@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "run_id": "run-20260922-chatgpt-f-synthesis-v1",
   "planning_ref": "c79452810718f114e3b21beed01756c602e41f27",
   "synthesis_input_ref": "9d2de15951c10522263f831ed75fb0bb51d95d84",
@@ -133,18 +133,37 @@
     {
       "id": "PF-N01-F-COLD-REVIEW",
       "owner": "Portfolio",
-      "task": "Fresh Sol/High cold review of this synthesis package at one frozen F head.",
-      "status": "READY",
+      "task": "Consume the completed independent R3 Sol/High cold review of original F head 73a65c5f3390ea39d8e0ce069f81f04d6a5d3978.",
+      "status": "COMPLETE",
       "dependency_precondition_ids": [
         "F-C06-COLD-REVIEWS"
       ],
       "primary_executor_class": "CHATGPT_NATIVE",
       "authority_requirement": "Fresh reviewer must not author this F package; review-only branch.",
-      "expected_evidence_result": "PASS, PASS_WITH_FINDINGS, or bounded correction request over exact F head.",
-      "stop_condition": "Synthesis dependency closure, evidence discipline, owner gates, and executor partition are independently checked.",
+      "expected_evidence_result": "R3 NEEDS_WORK verdict with blockers R3-B01..R3-B04 and non-blocking R3-N01 at review head 215556ae550272707243ea2f6954240a3d7858d8.",
+      "stop_condition": "Original F head and frozen R3 review head are both exact and durable.",
       "reconsideration_trigger": "Any material contradiction or executor misclassification is found.",
       "provenance_source_refs": [
-        "c79452810718f114e3b21beed01756c602e41f27:docs/superpowers/plans/2026-09-22-chatgpt-first-remaining-work-master-plan.md"
+        "chatgpt/portfolio-synthesis-v1@73a65c5f3390ea39d8e0ce069f81f04d6a5d3978",
+        "review/chatgpt-f-synthesis-v1@215556ae550272707243ea2f6954240a3d7858d8"
+      ]
+    },
+    {
+      "id": "PF-N01B-R3-TARGETED-REREVIEW",
+      "owner": "Portfolio",
+      "task": "Have the same independent R3 reviewer perform a targeted re-review of this bounded synthesis-correction generation only.",
+      "status": "READY",
+      "dependency_precondition_ids": [
+        "PF-N01-F-COLD-REVIEW"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Review only; verify R3-B01..R3-B04 closure and R3-N01 incorporation against the corrected exact F head. Do not reopen A-E.",
+      "expected_evidence_result": "Targeted R3 verdict over the corrected F head, with explicit closure/non-closure for B01-B04 and N01.",
+      "stop_condition": "One exact corrected F head is reviewed and the R3 disposition is durable.",
+      "reconsideration_trigger": "Targeted re-review finds a blocker or the corrected F head changes.",
+      "provenance_source_refs": [
+        "review/chatgpt-f-synthesis-v1@215556ae550272707243ea2f6954240a3d7858d8",
+        "planning/chatgpt-first-remaining-work-v1@b0effe7b0535d22e6236a1998dd4f2d7ed53cb41"
       ]
     },
     {
@@ -153,10 +172,10 @@
       "task": "Owner approves or revises the cold-reviewed remaining-work graph before residual execution/integration.",
       "status": "BLOCKED",
       "dependency_precondition_ids": [
-        "PF-N01-F-COLD-REVIEW"
+        "PF-N01B-R3-TARGETED-REREVIEW"
       ],
       "primary_executor_class": "OWNER_REQUIRED",
-      "authority_requirement": "Explicit owner decision over the reviewed graph; no implicit authorization.",
+      "authority_requirement": "Explicit owner decision over the R3-targeted-reviewed corrected graph; no implicit authorization.",
       "expected_evidence_result": "Approved/revised executor allocation and owner boundaries.",
       "stop_condition": "Exact reviewed F head and owner disposition are durable.",
       "reconsideration_trigger": "Cold review returns a blocker or F is corrected to a new head.",
@@ -210,11 +229,29 @@
       ],
       "primary_executor_class": "OWNER_REQUIRED",
       "authority_requirement": "Explicit owner approval of the exact frozen revised plan.",
-      "expected_evidence_result": "Owner-approved implementation scope bound to one plan identity.",
-      "stop_condition": "Implementation authority is explicit and exact.",
+      "expected_evidence_result": "Owner-approved exact plan identity; no implementation authorization is implied by this decision.",
+      "stop_condition": "Plan approval/revision is explicit and exact; implementation remains blocked until G0-O01B-IMPLEMENTATION-AUTH.",
       "reconsideration_trigger": "Plan review is not clean or plan identity changes.",
       "provenance_source_refs": [
         "controller/gate0/portfolio-v1@246bc4abadbc74a7ff0690cd45b7b606c5354bbc"
+      ]
+    },
+    {
+      "id": "G0-O01B-IMPLEMENTATION-AUTH",
+      "owner": "Gate 0",
+      "task": "Explicitly authorize execution of the exact owner-approved bounded Gate-0 implementation plan.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G0-O01-PLAN-APPROVAL"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Separate explicit implementation authorization bound to the exact approved plan. It does not authorize runtime policy, a live Stage-B probe, model/download exceptions, protected media, Gate promotion, or production/export.",
+      "expected_evidence_result": "Durable implementation authorization naming the exact approved plan identity and bounded implementation scope.",
+      "stop_condition": "Implementation authority is explicit and exact; no runtime/live authority is inferred.",
+      "reconsideration_trigger": "Plan identity/scope changes or implementation requires an authority/architecture widening.",
+      "provenance_source_refs": [
+        "controller/gate0/portfolio-v1@246bc4abadbc74a7ff0690cd45b7b606c5354bbc",
+        "review/chatgpt-f-synthesis-v1@215556ae550272707243ea2f6954240a3d7858d8"
       ]
     },
     {
@@ -223,10 +260,10 @@
       "task": "Implement and verify the environment-neutral/static portion of the owner-approved Gate-0 plan with TDD on an exact snapshot.",
       "status": "BLOCKED",
       "dependency_precondition_ids": [
-        "G0-O01-PLAN-APPROVAL"
+        "G0-O01B-IMPLEMENTATION-AUTH"
       ],
       "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
-      "authority_requirement": "Only the approved plan scope; no live probe, provider call, model download, entitlement widening, or protected media.",
+      "authority_requirement": "Exact approved plan plus explicit G0-O01B implementation authorization; no live probe, runtime ALLOW, provider call, model download, entitlement widening, protected media, Gate promotion, or production/export.",
       "expected_evidence_result": "Approved code/tests/schemas/verifier logic with exact-SHA portable test evidence and preserved NOT_OBSERVED Mac facts.",
       "stop_condition": "All plan-scoped portable/static behavior is green at an exact candidate SHA.",
       "reconsideration_trigger": "A required change exceeds the approved plan or exact snapshot cannot be executed; inability to materialize remains NOT_OBSERVED rather than Codex reassignment.",
@@ -237,15 +274,16 @@
     {
       "id": "G0-M01-MAC-PREFLIGHT",
       "owner": "Gate 0",
-      "task": "Collect target-Mac signed-build identity, codesign-derived evidence, actual App Sandbox denial behavior, and exact local runtime/tool prerequisites without running the live signed probe.",
+      "task": "Collect safe target-Mac pre-runtime facts: read-only local environment/runtime/tool/filesystem prerequisites and, only inside explicit implementation/build-sign authorization, signed-build/codesign identity. Do not perform governed Stage-B/App-Sandbox denial attempts.",
       "status": "BLOCKED",
       "dependency_precondition_ids": [
-        "G0-P01-PORTABLE-IMPLEMENTATION"
+        "G0-P01-PORTABLE-IMPLEMENTATION",
+        "G0-O01B-IMPLEMENTATION-AUTH"
       ],
       "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
-      "authority_requirement": "Exact approved Gate-0 plan/local validation scope; privacy-reduced evidence contract; any Generation-B substep must also wait for G0-O02.",
-      "expected_evidence_result": "Digest-bound Mac-local preflight evidence for signing, sandbox, tool/runtime paths, and failure prerequisites.",
-      "stop_condition": "Target-specific prerequisites are either proven or fail closed with preserved evidence.",
+      "authority_requirement": "Exact implementation authorization and approved local-validation/build-sign scope; privacy-reduced evidence contract. No Generation-B/Stage-B runtime denial observation is authorized by this node.",
+      "expected_evidence_result": "Digest-bound Mac-local preflight evidence for tool/runtime/filesystem prerequisites and authorized signed-build/codesign identity only; Stage-B/App-Sandbox denial remains NOT_OBSERVED.",
+      "stop_condition": "Static/local prerequisites are proven or fail closed without executing governed Stage-B/App-Sandbox denial observations.",
       "reconsideration_trigger": "Root cause requires model download, dependency install, entitlement/signing widening, or architecture change.",
       "provenance_source_refs": [
         "chatgpt/gate0-prep-v1@2833c24364db1b4a57db7d80fa7db47037e36e0f",
@@ -258,7 +296,7 @@
       "task": "Issue the exact Generation-B runtime policy decision required before Generation-B/live execution.",
       "status": "BLOCKED",
       "dependency_precondition_ids": [
-        "G0-O01-PLAN-APPROVAL",
+        "G0-O01B-IMPLEMENTATION-AUTH",
         "G0-P01-PORTABLE-IMPLEMENTATION"
       ],
       "primary_executor_class": "OWNER_REQUIRED",
@@ -308,14 +346,16 @@
     {
       "id": "G0-M02-LIVE-PROBE",
       "owner": "Gate 0",
-      "task": "Execute the authorized signed Mac Stage-B probe and capture validity-bearing evidence.",
+      "task": "Execute the authorized signed Mac Stage-B probe, including attributable governed App-Sandbox filesystem/socket/network denial observations and Stage-B attempt behavior, and capture validity-bearing evidence.",
       "status": "BLOCKED",
       "dependency_precondition_ids": [
+        "G0-M01-MAC-PREFLIGHT",
+        "G0-O02-RUNTIME-POLICY",
         "G0-O03-LIVE-PROBE-AUTH"
       ],
       "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
-      "authority_requirement": "Exact live authorization, runtime policy, approved implementation candidate, and unchanged preflight identities.",
-      "expected_evidence_result": "Signed attempt evidence, verifier result, failures if any, and terminal result/receipt candidate without automatic promotion.",
+      "authority_requirement": "Exact live authorization, effective runtime policy, explicit implementation authorization, approved implementation candidate, and unchanged preflight identities.",
+      "expected_evidence_result": "Governed App-Sandbox/Stage-B runtime observations, signed attempt evidence, verifier result, failures if any, and terminal result/receipt candidate without automatic promotion.",
       "stop_condition": "One valid terminal evidence package or a preserved bounded remediation/architecture stop is reached.",
       "reconsideration_trigger": "Three root-cause-confirmed failed remediation generations in one load-bearing area or required authority widening.",
       "provenance_source_refs": [
@@ -425,6 +465,25 @@
       ]
     },
     {
+      "id": "G1-N02A-PROVIDER-ROUTING",
+      "owner": "Gate 1",
+      "task": "After exact preregistration and execution authorization exist, inspect the actually available authorized provider-capable environment and route any required provider arm to an already-approved executor class; perform no provider call.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G1-O02-EXEC-AUTH"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Routing/capability inspection only. No provider execution is authorized here; no fifth executor class and no Codex default are permitted.",
+      "expected_evidence_result": "One routing result: LOCAL_ONLY_NO_PROVIDER_REQUIRED; PROVIDER_EXECUTOR_SELECTED with an existing executor class plus exact authorized environment reference; or PROVIDER_REQUIRED_BUT_NO_AUTHORIZED_EXECUTOR_PARKED.",
+      "stop_condition": "The frozen preregistration's provider requirement and current authorized execution capability are explicit. If a required provider executor is unavailable, provider execution remains PARKED.",
+      "reconsideration_trigger": "Provider/model/endpoint/credential/egress/retention authority or available execution capability changes.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329",
+        "review/chatgpt-b-d-v1@26217e83eed14902e97b804518c608963783f610",
+        "review/chatgpt-f-synthesis-v1@215556ae550272707243ea2f6954240a3d7858d8"
+      ]
+    },
+    {
       "id": "G1-M01-LOCAL-ARM",
       "owner": "Gate 1",
       "task": "Bind exact local packet/runtime identities, materialize authorized corpus/query inputs, and execute authorized local arm(s) with resource evidence.",
@@ -442,21 +501,54 @@
       ]
     },
     {
-      "id": "G1-P01-PROVIDER-ARM",
+      "id": "G1-N02B-ARM-CLOSURE",
       "owner": "Gate 1",
-      "task": "Execute any separately authorized provider arm in an authorized provider-capable environment; do not treat it as intrinsically Mac-local.",
-      "status": "PARKED",
+      "task": "Fail closed unless every arm named by the frozen Gate-1 preregistration has exactly one protocol-valid terminal state before deterministic comparison verification.",
+      "status": "BLOCKED",
       "dependency_precondition_ids": [
-        "G1-O02-EXEC-AUTH"
+        "G1-M01-LOCAL-ARM",
+        "G1-N02A-PROVIDER-ROUTING"
       ],
-      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
-      "authority_requirement": "Only if the frozen comparison includes a provider arm and explicit endpoint/model/egress/retention authority plus an available authorized connector/executor exists.",
-      "expected_evidence_result": "Provider-arm outputs and exact requested/resolved backend identity with failures retained.",
-      "stop_condition": "Frozen provider arm completes or fails under its preregistered rules.",
-      "reconsideration_trigger": "No authorized provider-capable executor/credential/policy is available; then remain PARKED rather than moving to Codex by default.",
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Verification/closure only; no provider execution, winner selection, metric change, or scope widening.",
+      "expected_evidence_result": "Machine-checkable all-required-arms terminal closure, including sealed output identities or preregistered permitted terminal failure/omission/coverage outcomes.",
+      "stop_condition": "Every preregistered arm has exactly one valid terminal state; a missing required arm blocks closure.",
+      "reconsideration_trigger": "Frozen preregistration, routing result, arm identity, or terminal-outcome policy changes.",
       "provenance_source_refs": [
-        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
-      ]
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329",
+        "review/chatgpt-f-synthesis-v1@215556ae550272707243ea2f6954240a3d7858d8"
+      ],
+      "conditional_closure": {
+        "type": "ALL_PREREGISTERED_ARMS_TERMINAL",
+        "source_node_id": "G1-N02-PREREGISTRATION",
+        "completion_rule": "EVERY_ARM_NAMED_BY_FROZEN_PREREGISTRATION_HAS_EXACTLY_ONE_VALID_TERMINAL_STATE",
+        "valid_terminal_states": [
+          {
+            "state": "OUTPUT_ARTIFACTS_SEALED",
+            "required_evidence": [
+              "arm_id",
+              "sealed_output_identity",
+              "failure_coverage_record"
+            ]
+          },
+          {
+            "state": "PREREGISTERED_TERMINAL_FAILURE_OMISSION_OR_COVERAGE",
+            "required_evidence": [
+              "arm_id",
+              "terminal_outcome",
+              "failure_coverage_record",
+              "protocol_permits_outcome"
+            ]
+          }
+        ],
+        "provider_rule": {
+          "routing_node_id": "G1-N02A-PROVIDER-ROUTING",
+          "if_provider_arm_named": "REQUIRE_PROVIDER_ARM_VALID_TERMINAL_STATE",
+          "if_local_only": "NO_PROVIDER_EXECUTION_REQUIRED",
+          "if_required_but_no_authorized_executor": "CLOSURE_REMAINS_BLOCKED"
+        },
+        "missing_arm_effect": "CLOSURE_REMAINS_BLOCKED"
+      }
     },
     {
       "id": "G1-P02-DETERMINISTIC-VERIFY",
@@ -464,13 +556,13 @@
       "task": "Verify schemas/contracts/label firewall and deterministically replay ranking, evaluation, report, and verifier logic over frozen measured artifacts.",
       "status": "BLOCKED",
       "dependency_precondition_ids": [
-        "G1-M01-LOCAL-ARM"
+        "G1-N02B-ARM-CLOSURE"
       ],
       "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
       "authority_requirement": "Exact frozen artifacts must be materializable; measured facts remain attributed to their originating runtime.",
       "expected_evidence_result": "Portable deterministic verification and comparison outputs with full denominators/failures.",
       "stop_condition": "Evaluation/report package is reproducible at exact artifact identities.",
-      "reconsideration_trigger": "A required arm artifact is missing or provider arm was preregistered but not executed.",
+      "reconsideration_trigger": "Arm closure ceases to hold, required frozen artifacts are unavailable, or the preregistration changes.",
       "provenance_source_refs": [
         "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
       ]
@@ -481,12 +573,13 @@
       "task": "Assemble and repository-statically cross-check the durable comparison evidence package.",
       "status": "BLOCKED",
       "dependency_precondition_ids": [
-        "G1-P02-DETERMINISTIC-VERIFY"
+        "G1-P02-DETERMINISTIC-VERIFY",
+        "G1-N02B-ARM-CLOSURE"
       ],
       "primary_executor_class": "CHATGPT_NATIVE",
       "authority_requirement": "Packaging/reconciliation only; no winner or promotion is inferred.",
       "expected_evidence_result": "Comparison-specific result supporting broader study, no meaningful advantage, valid negative evidence, or insufficient evidence.",
-      "stop_condition": "Exact run/arm/dependency/provenance/failure/coverage links are closed.",
+      "stop_condition": "Exact run/arm/dependency/provenance/failure/coverage links are closed and the same G1-N02B arm closure remains valid.",
       "reconsideration_trigger": "Static cross-check exposes identity or validity mismatch.",
       "provenance_source_refs": [
         "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
@@ -580,6 +673,69 @@
       ]
     },
     {
+      "id": "G2-N03B-ADMISSION-CLOSURE",
+      "owner": "Gate 2",
+      "task": "Fail-closed real-admission closure over the exact assessed Gate-2 preregistration before any real measurement can become eligible.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G2-N03-ADMISSION-ASSESS"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Closure/verification only; no real measurement, infrastructure adoption, or Gate promotion. Required fixes must carry exact implementation authority and verification evidence.",
+      "expected_evidence_result": "Exactly one current admission mode with exact assessed protocol/candidate identity; only completion-eligible modes may make G2-M01 eligible.",
+      "stop_condition": "NO_FIX_REQUIRED or BOUNDED_FIX_REQUIRED_AND_VERIFIED is proven. ARCHITECTURE_WIDENING_REQUIRED remains blocking until its full follow-up chain closes and admission is reassessed.",
+      "reconsideration_trigger": "Protocol/candidate/runtime identity changes or architecture widening completes and requires reassessment.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16",
+        "review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79",
+        "review/chatgpt-f-synthesis-v1@215556ae550272707243ea2f6954240a3d7858d8"
+      ],
+      "conditional_closure": {
+        "type": "GATE2_REAL_ADMISSION",
+        "source_node_id": "G2-N03-ADMISSION-ASSESS",
+        "modes": {
+          "NO_FIX_REQUIRED": {
+            "completion_allowed": true,
+            "required_node_ids": [
+              "G2-N03-ADMISSION-ASSESS"
+            ],
+            "required_evidence": [
+              "exact_assessed_protocol_identity",
+              "exact_assessed_candidate_identity",
+              "assessment_no_fix_required"
+            ]
+          },
+          "BOUNDED_FIX_REQUIRED_AND_VERIFIED": {
+            "completion_allowed": true,
+            "required_node_ids": [
+              "G2-P01-ADMISSION-FIX"
+            ],
+            "required_evidence": [
+              "exact_fix_authorization_ref",
+              "exact_fix_candidate_identity",
+              "tdd_verification_evidence",
+              "independent_review_evidence"
+            ]
+          },
+          "ARCHITECTURE_WIDENING_REQUIRED": {
+            "completion_allowed": false,
+            "required_node_ids": [
+              "G2-O02-ARCH-IF-WIDEN"
+            ],
+            "blocking_followup_requirements": [
+              "APPROVED_ARCHITECTURE_DESIGN",
+              "IMPLEMENTATION_PLAN",
+              "EXPLICIT_IMPLEMENTATION_AUTHORIZATION",
+              "IMPLEMENTATION",
+              "VERIFICATION_AND_REVIEW",
+              "REASSESS_G2_N03_AGAINST_NEW_EXACT_CANDIDATE"
+            ],
+            "effect": "CLOSURE_REMAINS_BLOCKED_AND_G2_M01_INELIGIBLE"
+          }
+        }
+      }
+    },
+    {
       "id": "G2-O02-ARCH-IF-WIDEN",
       "owner": "Gate 2",
       "task": "Approve any new architecture/interface required by the real-admission assessment.",
@@ -589,8 +745,8 @@
       ],
       "primary_executor_class": "OWNER_REQUIRED",
       "authority_requirement": "Only triggered if the assessed solution actually widens architecture/interfaces.",
-      "expected_evidence_result": "Approved design boundary or explicit refusal.",
-      "stop_condition": "Architecture scope is resolved before implementation planning.",
+      "expected_evidence_result": "Approved/refused architecture/design boundary only; approval alone is not implementation or measurement readiness.",
+      "stop_condition": "Architecture/design scope is resolved. If approved, implementation planning, explicit implementation authorization, implementation, verification/review, and admission reassessment still remain.",
       "reconsideration_trigger": "Assessment shows bounded existing-interface fixes are sufficient; then this node is not needed.",
       "provenance_source_refs": [
         "review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79"
@@ -605,8 +761,8 @@
         "G2-N03-ADMISSION-ASSESS"
       ],
       "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
-      "authority_requirement": "Only after the real-study scope is authorized; if G2-O02 is triggered, its design approval and plan must also precede implementation.",
-      "expected_evidence_result": "Exact real-admission verifier behavior for the frozen protocol without changing M3 historical evidence.",
+      "authority_requirement": "Only after the real-study scope is authorized and an exact bounded-fix implementation authorization exists; G2-O01 workload authority alone does not authorize code changes. If architecture/interface widening is required, stop at G2-O02 and the full design/plan/authorization/implementation/review chain.",
+      "expected_evidence_result": "Exact real-admission verifier behavior for the frozen protocol with exact authorization, RED/GREEN TDD evidence, and independent review evidence; historical M3 remains unchanged.",
       "stop_condition": "Required semantics are fail-closed and verified on an exact candidate.",
       "reconsideration_trigger": "Implementation exposes new architecture or invalidates the frozen preregistration.",
       "provenance_source_refs": [
@@ -616,20 +772,25 @@
     {
       "id": "G2-M01-REAL-MEASUREMENTS",
       "owner": "Gate 2",
-      "task": "On the exact local Mac/runtime, verify honest B0, execute the authorized real serial workload, and collect deterministic interruption/restart/recovery and resource distributions.",
+      "task": "Execute the authorized real Gate-2 study in the exact frozen runtime/workload/sandbox environment. For the currently intended owner-Mac realization, use CODEX_MAC_LOCAL_REQUIRED only if the frozen executable study actually selects that environment; then verify honest B0 and collect deterministic interruption/restart/recovery and resource distributions.",
       "status": "PARKED",
       "dependency_precondition_ids": [
         "G2-N02-REAL-PREREG",
-        "G2-N03-ADMISSION-ASSESS"
+        "G2-N03B-ADMISSION-CLOSURE"
       ],
       "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
-      "authority_requirement": "Exact workload, upstream set, accepted runtime/sandbox identity, dispatch-time ALLOW, and any required admission fix.",
+      "authority_requirement": "Exact workload, upstream set, measurement-eligible G2-N03B closure, accepted exact runtime/sandbox identity, and dispatch-time ALLOW. CODEX_MAC_LOCAL_REQUIRED is valid only if the frozen executable study selects the owner Mac/local environment.",
       "expected_evidence_result": "Measured workload/resource/recovery artifacts; no mechanism adoption action.",
       "stop_condition": "Frozen repetitions/fault schedule complete or protocol-valid stop branch is reached.",
-      "reconsideration_trigger": "Preconditions fail, class is ambiguous, observability is insufficient, or three remediation generations fail in one load-bearing area.",
+      "reconsideration_trigger": "Frozen study selects a different exact accepted environment; then reconsider routing using only existing executor classes without weakening runtime identity, workload binding, units, sandbox identity, or provenance. Also stop on failed preconditions, ambiguous class, insufficient observability, or bounded remediation exhaustion.",
       "provenance_source_refs": [
         "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16"
-      ]
+      ],
+      "executor_qualification": {
+        "active_when": "FROZEN_EXECUTABLE_STUDY_SELECTS_OWNER_MAC_LOCAL_ENVIRONMENT",
+        "if_false": "RECONSIDER_ROUTING_USING_EXISTING_EXECUTOR_CLASSES",
+        "invariant": "EXACT_RUNTIME_WORKLOAD_SANDBOX_IDENTITY_REMAINS_LOAD_BEARING"
+      }
     },
     {
       "id": "G2-P02-DISPOSITION-REPLAY",
@@ -993,5 +1154,13 @@
         "chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1"
       ]
     }
-  ]
+  ],
+  "original_f_head": "73a65c5f3390ea39d8e0ce069f81f04d6a5d3978",
+  "r3_review_head": "215556ae550272707243ea2f6954240a3d7858d8",
+  "r3_correction_routing_ref": "b0effe7b0535d22e6236a1998dd4f2d7ed53cb41",
+  "conditional_closure_semantics": {
+    "version": 1,
+    "rule": "A node carrying conditional_closure may become COMPLETE only when one declared completion-eligible mode is evidenced. A downstream dependency on that node is unsatisfied while the closure is BLOCKED/PARKED/CANDIDATE_ONLY or while a declared non-eligible mode is active.",
+    "fail_closed": "Missing required arm/admission evidence never defaults to success."
+  }
 }

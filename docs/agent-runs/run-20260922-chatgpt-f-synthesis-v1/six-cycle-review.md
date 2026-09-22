@@ -1,5 +1,7 @@
 # Six-Cycle Synthesis Review
 
+> The original cycle results below are preserved as the pre-R3 self-review of F@73a65c5f3390ea39d8e0ce069f81f04d6a5d3978. R3 subsequently returned NEEDS_WORK at review head 215556ae550272707243ea2f6954240a3d7858d8. The bounded-correction cycle at the end supersedes only the terminal readiness state; it does not rewrite the historical self-review.
+
 ## Cycle 1 — factual/current accuracy
 
 Result: PASS.
@@ -77,6 +79,67 @@ A fresh worker can recover:
 
 Immediate next node is PF-N01-F-COLD-REVIEW. No conversation memory is required to start it from Git.
 
-## Terminal readiness
+## Original terminal readiness — superseded by R3
 
-SYNTHESIS_STATUS = READY_FOR_COLD_REVIEW.
+Historical pre-R3 self-claim: `SYNTHESIS_STATUS = READY_FOR_COLD_REVIEW`.
+
+R3 disposition: `NEEDS_WORK`. The current correction readiness is stated below.
+
+## R3 bounded-correction six-cycle review
+
+### Correction Cycle 1 — factual/current accuracy
+
+Result: PASS.
+
+- F branch was verified identical to original F head before editing;
+- canonical main was verified unchanged;
+- R3 review head and coordinator correction-routing record were read at exact refs;
+- R3-B01..B04 and R3-N01 were rechecked against actual F nodes and governing Gate authority.
+
+### Correction Cycle 2 — cross-evidence consistency
+
+Result: PASS.
+
+- A–E and R1/R2 frozen identities are unchanged;
+- DAG, node-register, owner queue, Codex queue, integration order and owner summary use the same corrected Gate-0/Gate-1/Gate-2 dependencies;
+- no R3 no-remediation ruling was reopened.
+
+### Correction Cycle 3 — contract integrity
+
+Result: PASS.
+
+- Gate-0 plan approval and implementation authorization are separate owner decisions;
+- safe Mac preflight is separated from governed Stage-B/App-Sandbox runtime denial;
+- runtime policy and live authorization are both required before G0-M02;
+- provider execution is not preassigned;
+- Gate-2 architecture approval alone cannot unlock measurement;
+- promotion and production/export remain separate.
+
+### Correction Cycle 4 — experimental validity/falsifiability
+
+Result: PASS.
+
+- G1-P02 depends on machine-readable G1-N02B all-arms terminal closure;
+- G1-N03 consumes that same closure;
+- G2-M01 depends on machine-readable G2-N03B admission closure rather than assessment alone;
+- G2-N03B allows completion only for NO_FIX_REQUIRED or BOUNDED_FIX_REQUIRED_AND_VERIFIED; ARCHITECTURE_WIDENING_REQUIRED remains blocking pending full follow-up and reassessment.
+
+### Correction Cycle 5 — provenance/safety
+
+Result: PASS.
+
+- original F head and frozen R3 review head are recorded;
+- no runtime/product code or Gate work was executed;
+- no provider call, protected/archive access, model download, live Stage-B probe, production/export, promotion, or canonical-main mutation occurred;
+- unobserved runtime facts remain NOT_OBSERVED;
+- Gate-2 Mac routing is qualified by exact frozen environment identity.
+
+### Correction Cycle 6 — handoff/convergence readiness
+
+Result: PASS FOR TARGETED REREVIEW.
+
+The corrected Git package contains the exact closure representation needed for the same R3 reviewer to decide R3-B01..B04 and R3-N01 without reopening A–E. PF-N01B is the live review frontier; PF-O01 remains blocked behind it.
+
+## Corrected terminal readiness
+
+`SYNTHESIS_CORRECTION_STATUS = READY_FOR_TARGETED_REREVIEW`.

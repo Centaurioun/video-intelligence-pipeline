@@ -9,39 +9,43 @@ Three root-cause-confirmed failed remediation generations in one load-bearing ar
 ## CX-G0-MAC-PREFLIGHT
 
 Prerequisites:
-- reviewed/owner-approved portfolio graph;
+- reviewed/owner-approved corrected portfolio graph;
 - NW-G0-PLAN complete;
 - G0-O01 exact plan approval;
+- G0-O01B explicit bounded implementation authorization;
 - G0-P01 portable/static implementation verified.
 
 Exact Mac reason:
-- actual signed output, codesign-derived CodeDirectory/CDHash/entitlement facts;
-- real App Sandbox filesystem/socket/network denial behavior;
-- exact owner-local model/runtime/tool/read-scope prerequisites.
+- actual signed output and codesign-derived CodeDirectory/CDHash/entitlement identity where the authorized implementation/build-sign envelope requires them;
+- exact owner-local runtime/tool/filesystem/read-scope prerequisites.
+
+Explicit exclusion:
+- no governed Stage-B/App-Sandbox filesystem/socket/network denial attempt belongs in this pre-runtime Goal.
 
 Expected evidence:
-- privacy-reduced, digest-bound Mac preflight package;
+- privacy-reduced, digest-bound Mac preflight package for safe local prerequisites and authorized signed-build identity;
 - exact failures retained;
-- no live signed probe unless separately authorized.
+- Stage-B/App-Sandbox denial behavior remains NOT_OBSERVED here.
 
 Stop:
-- prerequisites established or one exact hard technical/authority boundary is reached.
+- pre-runtime prerequisites are established or one exact technical/authority boundary is reached without crossing into governed Stage-B execution.
 
 Owner boundaries:
-- no model download/change, dependency install, entitlement/signing widening, provider/API call, or live probe without the corresponding explicit owner node.
+- no model download/change, dependency install, entitlement/signing widening, provider/API call, runtime Stage-B attempt, or live probe without the corresponding explicit owner node.
 
 ## CX-G0-LIVE-STAGEB
 
 Prerequisites:
 - CX-G0-MAC-PREFLIGHT valid;
-- G0-O02 runtime policy;
-- G0-O03 live-probe authorization;
-- exact approved candidate unchanged.
+- G0-O02 effective runtime policy;
+- G0-O03 explicit live-probe authorization;
+- exact approved/authorized implementation candidate unchanged.
 
 Exact Mac reason:
-- signed App-Sandbox execution and live attempt evidence are properties of the target Mac process/runtime.
+- actual signed App-Sandbox execution, attributable governed filesystem/socket/network denial observations, and live Stage-B attempt evidence are properties of the target Mac process/runtime.
 
 Expected evidence:
+- governed App-Sandbox denial observations;
 - validity-bearing signed Stage-B attempt/result/receipt candidate;
 - verifier and failure evidence;
 - no automatic promotion.
@@ -82,11 +86,17 @@ Expected evidence:
 - local-arm measured outputs, digests, failures, coverage, timing/resources.
 
 Stop:
-- preregistered local arms complete/fail. Provider/API execution is excluded from this Codex Goal unless a later exact owner authorization and executor selection explicitly make it part of the local Goal.
+- preregistered local arms complete/fail.
 
-Post-Codex:
-- deterministic evaluation/report/verifier work returns to ChatGPT portable G1-P02;
-- evidence packaging returns to ChatGPT native G1-N03.
+Provider rule:
+- provider execution is not part of this Codex Goal by default;
+- G1-N02A performs no-call capability/routing after authorization;
+- only if that future routing factually selects an existing authorized executor class may a separate provider-execution Goal be instantiated;
+- lack of ChatGPT provider capability never defaults the provider arm to Codex.
+
+Post-local:
+- G1-N02B must close every preregistered arm, including any required provider arm, before ChatGPT portable G1-P02 can run;
+- evidence packaging returns to ChatGPT native G1-N03 and consumes the same closure.
 
 ## CX-G2-REAL-RELIABILITY
 
@@ -94,10 +104,15 @@ Prerequisites:
 - accepted Gate-0 honest executable baseline;
 - G2-O01 exact real workload;
 - G2-N02 frozen preregistration;
-- G2-N03 admission assessment and any required authorized hardening;
-- accepted exact local runtime/sandbox identity.
+- G2-N03B admission closure COMPLETE in a measurement-eligible mode;
+- accepted exact runtime/workload/sandbox identity;
+- effective dispatch-time ALLOW.
 
-Exact Mac/local reason:
+Executor qualification:
+- this Codex/Mac Goal is valid only if the frozen executable study actually selects the owner's Mac/local environment;
+- if another exact accepted environment is selected, do not dispatch this Goal; reconsider routing using only the existing executor classes while preserving exact identity, workload binding, units, sandbox identity, and provenance.
+
+Exact local reason when Mac-selected:
 - real wall time/RSS/CPU/filesystem behavior, honest B0 executability, deterministic interruption/restart/recovery observations, and load-bearing reruns are environment/workload bound.
 
 Expected evidence:
@@ -106,7 +121,7 @@ Expected evidence:
 Stop:
 - frozen study reaches a valid stop branch. No queue/cache/persistence/scheduler/etc adoption action is included.
 
-Post-Codex:
+Post-execution:
 - deterministic disposition replay returns to ChatGPT portable G2-P02;
 - package/provenance returns to ChatGPT native G2-N04.
 

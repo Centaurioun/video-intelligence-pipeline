@@ -6,7 +6,8 @@ The project remains ChatGPT-first. The next executable program step is not Codex
 
 Immediate program sequence:
 
-PF-N01-F-COLD-REVIEW
+PF-N01-F-COLD-REVIEW = COMPLETE at R3 review head 215556ae550272707243ea2f6954240a3d7858d8
+→ PF-N01B-R3-TARGETED-REREVIEW
 → PF-O01-GRAPH-APPROVAL
 → then two dependency-safe ChatGPT Goals may proceed:
 
@@ -17,26 +18,32 @@ NW-X-PORTABILITY is useful but not on the Gate-0/Gate-1 critical path. If an exa
 
 ## Critical path
 
-PF-N01-F-COLD-REVIEW
+PF-N01-F-COLD-REVIEW (completed R3 review of original F)
+→ PF-N01B-R3-TARGETED-REREVIEW
 → PF-O01-GRAPH-APPROVAL
 → G0-N01-PLAN-REVISION
 → G0-N02-PLAN-REVIEW
 → G0-O01-PLAN-APPROVAL
+→ G0-O01B-IMPLEMENTATION-AUTH
 → G0-P01-PORTABLE-IMPLEMENTATION
-→ G0-M01-MAC-PREFLIGHT
-→ G0-O02-RUNTIME-POLICY
+→ { G0-M01-MAC-PREFLIGHT || G0-O02-RUNTIME-POLICY }
 → G0-O03-LIVE-PROBE-AUTH
 → G0-M02-LIVE-PROBE
 → G0-N03-TERMINAL-RECON
 → G1-N01-UPSTREAM-PROVENANCE
 → Gate-1 real-study scope/preregistration/execution can un-park.
 
+The braces denote dependency-safe overlap, not a new executor primitive: safe Mac-local preflight and runtime-policy preparation may proceed in parallel where their own authority permits. G0-O03 requires both. G0-M02 carries the actual governed App-Sandbox/Stage-B runtime observations and depends directly on G0-M01, G0-O02, and G0-O03, so no runtime observation can cross the policy/live-authorization boundary early.
+
+Gate-0 plan approval and implementation authorization are two separately recorded owner decisions even if taken in one future owner interaction. Runtime policy, live-probe authorization, environment exceptions, and Gate promotion remain separate.
+
 Gate-0 promotion is deliberately not inserted as an automatic prerequisite to Gate-1. Gate-1 requires an accepted terminal validity-bearing Gate-0 result/receipt identity; any Gate-0 promotion is a separate owner ruling.
 
 ## Parallel/non-serial fronts
 
-- Gate 2 stays parked for real outcomes. Its preregistration candidate is useful evidence, but no real workload, deficit, or mechanism is selected. DEP-4 bookkeeping reconciliation can happen independently.
-- Gate 3 does not depend on Gate 0 for its historical residual repair. One owner reopening decision could later unlock ChatGPT TDD fixes for F-1/F-2/F-3/F-5 while F-4 remains Mac-measurement work.
+- Gate 1 provider execution is not preassigned to ChatGPT or Codex. After exact preregistration and owner execution/provider authority, G1-N02A performs capability/routing only; G1-N02B blocks comparison until every preregistered arm has one valid terminal state.
+- Gate 2 stays parked for real outcomes. Its preregistration candidate is useful evidence, but no real workload, deficit, or mechanism is selected. G2-N03B is a fail-closed admission closure; assessment alone cannot unlock measurement. DEP-4 bookkeeping reconciliation remains independent.
+- Gate 3 does not depend on Gate 0 for its historical residual repair. One owner reopening decision could later unlock ChatGPT TDD fixes for F-1/F-2/F-3/F-5 while F-4 remains local-measurement work.
 - Cross-cutting portability work can proceed independently after the reviewed graph is owner-approved.
 - Protected/archive media, provider/API execution, model download/change, production/export, and Gate promotion remain hard owner boundaries.
 
@@ -73,35 +80,39 @@ This is CHATGPT_PORTABLE_EXECUTABLE work. It should stop as NOT_OBSERVED if exac
 | F-C04-D-PREP | Gate 3 | COMPLETE | CHATGPT_NATIVE | NONE | Consume Lane-D Gate-3/FVS crosswalk and residual reassessment with the container.py dependency delta preserved. |
 | F-C05-E-PORTABLE | Cross-cutting | COMPLETE | CHATGPT_NATIVE | NONE | Consume corrected Lane-E portability evidence including bounded FFmpeg replay and privacy-minimal Mac bundle. |
 | F-C06-COLD-REVIEWS | Portfolio | COMPLETE | CHATGPT_NATIVE | F-C01-A-PREP, F-C02-B-PREP, F-C03-C-PREP, F-C04-D-PREP, F-C05-E-PORTABLE | Consume the controlling R1/R2 cold reviews including targeted B/E re-reviews. |
-| PF-N01-F-COLD-REVIEW | Portfolio | READY | CHATGPT_NATIVE | F-C06-COLD-REVIEWS | Fresh Sol/High cold review of this synthesis package at one frozen F head. |
-| PF-O01-GRAPH-APPROVAL | Portfolio | BLOCKED | OWNER_REQUIRED | PF-N01-F-COLD-REVIEW | Owner approves or revises the cold-reviewed remaining-work graph before residual execution/integration. |
+| PF-N01-F-COLD-REVIEW | Portfolio | COMPLETE | CHATGPT_NATIVE | F-C06-COLD-REVIEWS | Consume the completed independent R3 Sol/High cold review of original F head 73a65c5f3390ea39d8e0ce069f81f04d6a5d3978. |
+| PF-N01B-R3-TARGETED-REREVIEW | Portfolio | READY | CHATGPT_NATIVE | PF-N01-F-COLD-REVIEW | Have the same independent R3 reviewer perform a targeted re-review of this bounded synthesis-correction generation only. |
+| PF-O01-GRAPH-APPROVAL | Portfolio | BLOCKED | OWNER_REQUIRED | PF-N01B-R3-TARGETED-REREVIEW | Owner approves or revises the cold-reviewed remaining-work graph before residual execution/integration. |
 | G0-N01-PLAN-REVISION | Gate 0 | BLOCKED | CHATGPT_NATIVE | PF-O01-GRAPH-APPROVAL, F-C01-A-PREP | Author the next complete authoritative Gate-0 evidence-DAG implementation-plan revision that closes PB-1..PB-12 without widening certified rev7. |
 | G0-N02-PLAN-REVIEW | Gate 0 | BLOCKED | CHATGPT_NATIVE | G0-N01-PLAN-REVISION | Perform a fresh clean review of the single frozen revised Gate-0 plan. |
 | G0-O01-PLAN-APPROVAL | Gate 0 | BLOCKED | OWNER_REQUIRED | G0-N02-PLAN-REVIEW | Approve or revise the exact cleanly reviewed Gate-0 implementation plan. |
-| G0-P01-PORTABLE-IMPLEMENTATION | Gate 0 | BLOCKED | CHATGPT_PORTABLE_EXECUTABLE | G0-O01-PLAN-APPROVAL | Implement and verify the environment-neutral/static portion of the owner-approved Gate-0 plan with TDD on an exact snapshot. |
-| G0-M01-MAC-PREFLIGHT | Gate 0 | BLOCKED | CODEX_MAC_LOCAL_REQUIRED | G0-P01-PORTABLE-IMPLEMENTATION | Collect target-Mac signed-build identity, codesign-derived evidence, actual App Sandbox denial behavior, and exact local runtime/tool prerequisites without running the live signed probe. |
-| G0-O02-RUNTIME-POLICY | Gate 0 | BLOCKED | OWNER_REQUIRED | G0-O01-PLAN-APPROVAL, G0-P01-PORTABLE-IMPLEMENTATION | Issue the exact Generation-B runtime policy decision required before Generation-B/live execution. |
+| G0-O01B-IMPLEMENTATION-AUTH | Gate 0 | BLOCKED | OWNER_REQUIRED | G0-O01-PLAN-APPROVAL | Explicitly authorize execution of the exact owner-approved bounded Gate-0 implementation plan. |
+| G0-P01-PORTABLE-IMPLEMENTATION | Gate 0 | BLOCKED | CHATGPT_PORTABLE_EXECUTABLE | G0-O01B-IMPLEMENTATION-AUTH | Implement and verify the environment-neutral/static portion of the owner-approved Gate-0 plan with TDD on an exact snapshot. |
+| G0-M01-MAC-PREFLIGHT | Gate 0 | BLOCKED | CODEX_MAC_LOCAL_REQUIRED | G0-P01-PORTABLE-IMPLEMENTATION, G0-O01B-IMPLEMENTATION-AUTH | Collect safe target-Mac pre-runtime facts: read-only local environment/runtime/tool/filesystem prerequisites and, only inside explicit implementation/build-sign authorization, signed-build/codesign identity. Do not perform governed Stage-B/App-Sandbox denial attempts. |
+| G0-O02-RUNTIME-POLICY | Gate 0 | BLOCKED | OWNER_REQUIRED | G0-O01B-IMPLEMENTATION-AUTH, G0-P01-PORTABLE-IMPLEMENTATION | Issue the exact Generation-B runtime policy decision required before Generation-B/live execution. |
 | G0-O03-LIVE-PROBE-AUTH | Gate 0 | BLOCKED | OWNER_REQUIRED | G0-M01-MAC-PREFLIGHT, G0-O02-RUNTIME-POLICY | Explicitly authorize the live signed Stage-B/Generation-B probe. |
 | G0-O05-ENV-EXCEPTION | Gate 0 | PARKED | OWNER_REQUIRED | G0-M01-MAC-PREFLIGHT | Authorize any model download/change, dependency installation, entitlement/signing widening, or comparable environment expansion only if proven necessary. |
-| G0-M02-LIVE-PROBE | Gate 0 | BLOCKED | CODEX_MAC_LOCAL_REQUIRED | G0-O03-LIVE-PROBE-AUTH | Execute the authorized signed Mac Stage-B probe and capture validity-bearing evidence. |
+| G0-M02-LIVE-PROBE | Gate 0 | BLOCKED | CODEX_MAC_LOCAL_REQUIRED | G0-M01-MAC-PREFLIGHT, G0-O02-RUNTIME-POLICY, G0-O03-LIVE-PROBE-AUTH | Execute the authorized signed Mac Stage-B probe, including attributable governed App-Sandbox filesystem/socket/network denial observations and Stage-B attempt behavior, and capture validity-bearing evidence. |
 | G0-N03-TERMINAL-RECON | Gate 0 | BLOCKED | CHATGPT_NATIVE | G0-M02-LIVE-PROBE | Repository-statically reconcile and independently verify the exact terminal Gate-0 result/receipt identity and validity. |
 | G0-O04-PROMOTION | Gate 0 | PARKED | OWNER_REQUIRED | G0-N03-TERMINAL-RECON | Decide any Gate-0 promotion after admissible Gate evidence exists. |
 | G1-N01-UPSTREAM-PROVENANCE | Gate 1 | BLOCKED | CHATGPT_NATIVE | G0-N03-TERMINAL-RECON | Verify repository-statically that the supplied Gate-0 SHA is the accepted terminal validity-bearing result/receipt. |
 | G1-O01-REAL-SCOPE | Gate 1 | BLOCKED | OWNER_REQUIRED | G1-N01-UPSTREAM-PROVENANCE | Select and authorize the first real comparison scope: question/estimand/changed axis, corpus authority/access, reviewers, and any model/provider intent. |
 | G1-N02-PREREGISTRATION | Gate 1 | BLOCKED | CHATGPT_NATIVE | G1-O01-REAL-SCOPE | Build the exact real Gate-1 preregistration and evidence package from the owner-selected scope. |
 | G1-O02-EXEC-AUTH | Gate 1 | BLOCKED | OWNER_REQUIRED | G1-N02-PREREGISTRATION | Approve the exact frozen real Gate-1 preregistration and execution envelope. |
+| G1-N02A-PROVIDER-ROUTING | Gate 1 | BLOCKED | CHATGPT_NATIVE | G1-O02-EXEC-AUTH | After exact preregistration and execution authorization exist, inspect the actually available authorized provider-capable environment and route any required provider arm to an already-approved executor class; perform no provider call. |
 | G1-M01-LOCAL-ARM | Gate 1 | BLOCKED | CODEX_MAC_LOCAL_REQUIRED | G1-O02-EXEC-AUTH | Bind exact local packet/runtime identities, materialize authorized corpus/query inputs, and execute authorized local arm(s) with resource evidence. |
-| G1-P01-PROVIDER-ARM | Gate 1 | PARKED | CHATGPT_PORTABLE_EXECUTABLE | G1-O02-EXEC-AUTH | Execute any separately authorized provider arm in an authorized provider-capable environment; do not treat it as intrinsically Mac-local. |
-| G1-P02-DETERMINISTIC-VERIFY | Gate 1 | BLOCKED | CHATGPT_PORTABLE_EXECUTABLE | G1-M01-LOCAL-ARM | Verify schemas/contracts/label firewall and deterministically replay ranking, evaluation, report, and verifier logic over frozen measured artifacts. |
-| G1-N03-EVIDENCE-PACKAGE | Gate 1 | BLOCKED | CHATGPT_NATIVE | G1-P02-DETERMINISTIC-VERIFY | Assemble and repository-statically cross-check the durable comparison evidence package. |
+| G1-N02B-ARM-CLOSURE | Gate 1 | BLOCKED | CHATGPT_NATIVE | G1-M01-LOCAL-ARM, G1-N02A-PROVIDER-ROUTING | Fail closed unless every arm named by the frozen Gate-1 preregistration has exactly one protocol-valid terminal state before deterministic comparison verification. |
+| G1-P02-DETERMINISTIC-VERIFY | Gate 1 | BLOCKED | CHATGPT_PORTABLE_EXECUTABLE | G1-N02B-ARM-CLOSURE | Verify schemas/contracts/label firewall and deterministically replay ranking, evaluation, report, and verifier logic over frozen measured artifacts. |
+| G1-N03-EVIDENCE-PACKAGE | Gate 1 | BLOCKED | CHATGPT_NATIVE | G1-P02-DETERMINISTIC-VERIFY, G1-N02B-ARM-CLOSURE | Assemble and repository-statically cross-check the durable comparison evidence package. |
 | G1-O03-NEXT-DECISION | Gate 1 | PARKED | OWNER_REQUIRED | G1-N03-EVIDENCE-PACKAGE | Decide any broader-study or promotion-like next step from the measured comparison evidence. |
 | G2-N01-DEP4-RECON | Gate 2 | PARKED | CHATGPT_NATIVE | PF-O01-GRAPH-APPROVAL | Reconcile the DEP-4 parked state token on the owning Gate-2/state-maintenance surface without changing the substantive dependency. |
 | G2-O01-REAL-STUDY-SCOPE | Gate 2 | PARKED | OWNER_REQUIRED | G0-N03-TERMINAL-RECON | Authorize one exact bounded real Gate-2 workload and operation envelope. |
 | G2-N02-REAL-PREREG | Gate 2 | PARKED | CHATGPT_NATIVE | G2-O01-REAL-STUDY-SCOPE | Concretize and freeze the Gate-2 real-study preregistration with experiment-local bounds and exact consumed upstream identities. |
 | G2-N03-ADMISSION-ASSESS | Gate 2 | PARKED | CHATGPT_NATIVE | G2-N02-REAL-PREREG | Assess the exact future real-admission path against C-N2 and decide whether each needed semantic hardening is a bounded existing-interface fix or requires architecture/interface widening. |
+| G2-N03B-ADMISSION-CLOSURE | Gate 2 | BLOCKED | CHATGPT_NATIVE | G2-N03-ADMISSION-ASSESS | Fail-closed real-admission closure over the exact assessed Gate-2 preregistration before any real measurement can become eligible. |
 | G2-O02-ARCH-IF-WIDEN | Gate 2 | CANDIDATE_ONLY | OWNER_REQUIRED | G2-N03-ADMISSION-ASSESS | Approve any new architecture/interface required by the real-admission assessment. |
 | G2-P01-ADMISSION-FIX | Gate 2 | CANDIDATE_ONLY | CHATGPT_PORTABLE_EXECUTABLE | G2-N03-ADMISSION-ASSESS | Implement any authorized bounded semantic real-admission fixes with TDD before the real study. |
-| G2-M01-REAL-MEASUREMENTS | Gate 2 | PARKED | CODEX_MAC_LOCAL_REQUIRED | G2-N02-REAL-PREREG, G2-N03-ADMISSION-ASSESS | On the exact local Mac/runtime, verify honest B0, execute the authorized real serial workload, and collect deterministic interruption/restart/recovery and resource distributions. |
+| G2-M01-REAL-MEASUREMENTS | Gate 2 | PARKED | CODEX_MAC_LOCAL_REQUIRED | G2-N02-REAL-PREREG, G2-N03B-ADMISSION-CLOSURE | Execute the authorized real Gate-2 study in the exact frozen runtime/workload/sandbox environment. For the currently intended owner-Mac realization, use CODEX_MAC_LOCAL_REQUIRED only if the frozen executable study actually selects that environment; then verify honest B0 and collect deterministic interruption/restart/recovery and resource distributions. |
 | G2-P02-DISPOSITION-REPLAY | Gate 2 | BLOCKED | CHATGPT_PORTABLE_EXECUTABLE | G2-M01-REAL-MEASUREMENTS | Deterministically replay classification/verifier logic over the frozen Mac-measured artifacts and emit the machine disposition. |
 | G2-N04-EVIDENCE-PACKAGE | Gate 2 | BLOCKED | CHATGPT_NATIVE | G2-P02-DISPOSITION-REPLAY | Assemble the durable real-study evidence package and repository-static provenance check. |
 | G2-O03-MECHANISM-EVAL | Gate 2 | PARKED | OWNER_REQUIRED | G2-N04-EVIDENCE-PACKAGE | Authorize later evaluation of one smallest named mechanism only if valid BR-8 is reached. |
@@ -124,4 +135,7 @@ This is CHATGPT_PORTABLE_EXECUTABLE work. It should stop as NOT_OBSERVED if exac
 | X-P02-GENERATED-MEDIA-PORTABLE | Cross-cutting | BLOCKED | CHATGPT_PORTABLE_EXECUTABLE | X-N02-FFMPEG-TEST-SEAM | Run generated-media tests with explicit identified Linux FFmpeg/ffprobe binaries after the test-only seam. |
 | X-M01-MAC-TOOLCHAIN | Cross-cutting | PARKED | CODEX_MAC_LOCAL_REQUIRED | X-N02-FFMPEG-TEST-SEAM | Collect exact Homebrew/macOS FFmpeg/ffprobe identity and run only load-bearing Mac-sensitive generated-media/workspace checks using the privacy-minimal bundle. |
 
+Machine-readable conditional closure is defined in node-register.json schema v1.1. G1-N02B and G2-N03B may become COMPLETE only under their declared fail-closed closure rules; downstream nodes cannot treat prose-only caveats as satisfied dependencies.
+
 The machine-readable source of these fields is node-register.json.
+

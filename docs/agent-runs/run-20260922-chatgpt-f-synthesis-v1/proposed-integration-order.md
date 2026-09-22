@@ -38,11 +38,17 @@ Execute NW-G0-PLAN on the correct Gate-0 authority lineage. The new full plan mu
 
 Execute NW-X-PORTABILITY on its own reviewed implementation branch with TDD. Integrate only the smallest reviewed verifier/test portability changes, not the entire Lane-E branch.
 
-### 5 — owner-gated implementation and Mac-local evidence
+### 5 — owner-gated implementation and exact-environment evidence
 
-Only after the corresponding owner nodes close should approved Gate implementation or Codex-local measurement enter an integration candidate.
+Only after the corresponding owner/closure nodes close should approved Gate implementation or local measurement enter an integration candidate.
 
-Measured Mac artifacts remain attributed to their exact environment. Portable deterministic replay/packaging can be integrated separately and must not be made Mac-local simply because the measured inputs originated there.
+For Gate 0, owner plan approval and explicit implementation authorization are distinct recorded decisions even if taken in one interaction. Safe Mac preflight may follow implementation authorization; governed App-Sandbox/Stage-B runtime observations require both G0-O02 runtime policy and G0-O03 live authorization.
+
+For Gate 1, provider execution is not preassigned to ChatGPT or Codex. Integrate provider-arm evidence only after G1-N02A selects an actually authorized provider-capable environment and G1-N02B proves every preregistered arm has a valid terminal state.
+
+For Gate 2, real measurements require G2-N03B fail-closed admission closure. Codex/Mac routing applies only if the frozen executable study selects the owner's Mac/local environment; another exact accepted environment requires routing reconsideration using the existing executor classes.
+
+Measured local artifacts remain attributed to their exact environment. Portable deterministic replay/packaging can be integrated separately and must not be made Mac-local merely because measured inputs originated there.
 
 ### 6 — final reconciliation
 
