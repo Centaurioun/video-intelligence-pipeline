@@ -106,3 +106,21 @@ R1 does not authorize or execute that downstream plan revision in this review.
 - Lane C requires no correction generation before synthesis if C-N1/C-N2 remain explicit.
 - Lane E requires a bounded correction generation closing RR-E1 and RR-E2.
 - Freeze the corrected Lane-E head and perform a fresh cold review of those corrections before accepting Lane E into portfolio synthesis.
+
+
+---
+
+## Targeted closure status — Lane E corrected head `1e46352b...`
+
+R1 targeted re-review at
+`docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/lane-e-targeted-rereview.md`
+finds:
+
+- `RR-E1 / E-B1 = CLOSED`.
+  The correction's `ffmpeg-portable-provenance.md` satisfies the bounded-provenance acceptance test through a fresh, explicitly labeled `BOUNDED_REPLAY`. R1 independently reproduced the same common-source SHA-256, raw source-probe SHA-256, both output-probe SHA-256 values and the 1-vs-10 timing result.
+- `RR-E2 / E-B2 = CLOSED`.
+  The corrected Mac bundle is allowlist-based and privacy-minimal, excludes unique device identifiers and generic raw signing identity, scopes filesystem/Python evidence, and records retained-artifact sensitivity/sanitization.
+
+No further Lane-E blocker remediation is requested by R1.
+
+The original RR-E1/RR-E2 text above remains preserved as the historical acceptance contract that the corrected head was tested against.
