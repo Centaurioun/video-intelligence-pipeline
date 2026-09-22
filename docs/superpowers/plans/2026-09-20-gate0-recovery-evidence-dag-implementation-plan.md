@@ -1009,9 +1009,6 @@ def _blob(magic: int, payload: bytes) -> bytes:
 REQUIREMENTS_BLOB = _blob(0xFADE0C01, b"requirements-bytes")
 ENTITLEMENTS_BLOB = _blob(0xFADE7171, b"<plist>ent</plist>")
 DER_ENTITLEMENTS_BLOB = _blob(0xFADE7172, b"der-bytes")
-CMS_BLOB = _blob(0xFADE0B01, b"cms-bytes")
-
-
 def _slots() -> dict[int, bytes]:
     return {-1: b"info-plist", -2: REQUIREMENTS_BLOB, -3: b"code-resources",
             -5: ENTITLEMENTS_BLOB, -7: DER_ENTITLEMENTS_BLOB, -4: b"", -6: b""}
@@ -1020,7 +1017,7 @@ def _slots() -> dict[int, bytes]:
 def test_parser_reads_code_directory_fields(signed_image_builder):
     image = parse_signed_executable_bytes(signed_image_builder(special_slots=_slots()))
     fields = image.fields
-    assert (fields.n_special_slots, fields.n_code_slots, fields.code_limit) == (7, 16, CODE_LIMIT)
+    assert (fields.n_special_slots, fields.n_code_slots, fields.code_limit) == (7, 2, CODE_LIMIT)
     assert (fields.hash_size, fields.hash_type, fields.page_size_log2) == (32, 2, 14)
     assert fields.identifier == "org.centaurioun.video-intelligence-pipeline.gate0.stageb"
     assert fields.team_identifier == "TEAMID1234"
@@ -1053,7 +1050,7 @@ def test_unbound_slots_are_all_zero_and_code_slots_recompute(signed_image_builde
     assert image.special_slot_digests[-6] == "0" * 64
     region = code_region_bytes(data, image)
     assert image.code_slot_digests == tuple(
-        sha256_hex(region[i * PAGE:(i + 1) * PAGE]) for i in range(16))
+        sha256_hex(region[i * PAGE:(i + 1) * PAGE]) for i in range(2))
 
 
 def test_nonzero_unbound_slot_is_reported_not_hidden(signed_image_builder):
@@ -1098,7 +1095,7 @@ def signed_image_builder():
     The image is synthetic: no bytes come from a real build, no ``codesign`` is executed, and
     nothing is written outside the test process.
     """
-    def _build(*, special_slots, code_slots=16, include_cms=True, unbound_nonzero=False):
+    def _build(*, special_slots, code_slots=2, include_cms=True, unbound_nonzero=False):
         page, code_limit = 16384, 16384 * 2
         identifier = b"org.centaurioun.video-intelligence-pipeline.gate0.stageb\0"
         team = b"TEAMID1234\0"
@@ -1125,7 +1122,8 @@ def signed_image_builder():
 
         others = {0x2: special_slots[-2], 0x5: special_slots[-5], 0x7: special_slots[-7]}
         if include_cms:
-            others[0x10000] = CMS_BLOB
+            cms_payload = b"cms-bytes"
+            others[0x10000] = struct.pack(">II", 0xFADE0B01, 8 + len(cms_payload)) + cms_payload
         superblob_size = 12 + 8 * (1 + len(others)) + size + sum(len(v) for v in others.values())
 
         # The CodeDirectory codeLimit equals LC_CODE_SIGNATURE.dataoff. Header/load-command bytes
@@ -4536,7 +4534,7 @@ Stop/refusal: adding a live-probe command, caller-authored bundle path, Generati
 - Modify: scripts/stage-b-build-app.sh — replace the whole current file in one closed-form edit.
 - Modify: .gitignore — append .stage-b-build/.
 - Modify: tests/gate0/unit/test_stage_b_build_script.py — update the three stale literal-command assertions to the injected-command contract.
-- Create: tests/gate0/unit/test_stage_b_build_sealed_destination.py.
+- Create: tests/gate0/unit/test_stage_b_build_sealed_destination.py
 
 This removes the prior edit/leave-unchanged contradiction. No other existing test changes.
 
