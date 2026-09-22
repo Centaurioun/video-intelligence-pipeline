@@ -65,3 +65,27 @@ The bundle is therefore not yet sufficiently sanitized/minimal for execution as 
 4. **Falsifiability:** blockers are tied to reproducibility/privacy requirements and concrete repository/tool behavior, not prose preference.
 5. **Provenance:** every finding is anchored to exact refs/paths; R1's Linux replay is explicitly reviewer evidence, not relabeled lane execution.
 6. **Handoff readiness:** A can enter F; C can enter F with C-N1/C-N2 preserved; E cannot enter F until E-B1/E-B2 are boundedly remediated and re-reviewed.
+
+
+---
+
+## Targeted Lane-E correction re-review — 2026-09-22
+
+This section preserves the original cold-review evidence above and records the later bounded correction closure.
+
+Corrected Lane-E head:
+`1e46352bc12cafd5745f48268e711d44b12171d1`.
+
+Durable targeted memo:
+`docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/lane-e-targeted-rereview.md`.
+
+Targeted R1 results:
+
+- `E-B1 = CLOSED` — the historical command trace remains unavailable, but a clearly labeled fresh `BOUNDED_REPLAY` now durably records exact tool identities, argv, return codes, raw probe hashes, bounded extracted fields and one common generated source. R1 independently reproduced the common-source and all three raw-probe SHA-256 values plus the 1-tick versus 10-tick result. Supported conclusion remains only `FFMPEG_VERSION_SENSITIVE`.
+- `E-B2 = CLOSED` — the Mac bundle now uses allowlisted hardware facts, explicitly excludes unique device identifiers, limits filesystem evidence to exact-location filesystem type when needed, scopes Python to the project interpreter/load-bearing packages, and keeps signing/App-Sandbox evidence separately authorized and privacy-reduced.
+- `E_FINAL_VERDICT = PASS_WITH_FINDINGS`.
+- `E_SYNTHESIS_READY = YES`.
+
+The original non-blocking Lane-E findings remain preserved. No new blocker or new non-blocking finding was introduced by the correction.
+
+The original table's Lane-E `NEEDS_WORK` entry is the **historical verdict at head `6ed62be2...`**. For portfolio synthesis, the controlling Lane-E disposition is now the targeted re-review of corrected head `1e46352b...`: **PASS_WITH_FINDINGS / synthesis-ready**.
