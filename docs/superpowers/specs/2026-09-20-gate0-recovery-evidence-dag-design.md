@@ -1,37 +1,46 @@
-# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 13 — A2R SEED-AUTHORITY REMEDIATION SUCCESSOR**
+# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 14 — M1R RUNTIME-CLOSURE REMEDIATION SUCCESSOR**
 
-**Run:** `run-20260922-gate0-rev13-remediation-v1`  
-**Author:** ChatGPT Gate-0 Revision-13 A2R remediation author (GPT-5.6 Sol / High), sole writer on
-`chatgpt/gate0-rev13-a2r-remediation-v1` under explicit owner architecture/specification authority only.  
-**Revision identity:** **REVISION 13 — A2R SEED-AUTHORITY REMEDIATION SUCCESSOR**. Revision 12 at
-`c393595f07f07a3f56e2723cda1bce5c4c1a5b5d`, spec blob
-`2bb3813fbabbd2022d7cc174b276e608115af0e9`, is the immediate frozen review predecessor and remains
-historical review evidence. Revision 7 remains the certified semantic predecessor; failed Revisions 8–10,
-Revision 11, and Revision 12 review evidence remain preserved and are not rewritten.  
-**Revision-13 author base:** exactly `c393595f07f07a3f56e2723cda1bce5c4c1a5b5d`; the Revision-12
-freeze commit, RR12 reviewer heads, moderator head and canonical main are not substituted as branch base.  
+**Run:** `run-20260922-gate0-rev14-remediation-v1`  
+**Author:** ChatGPT Gate-0 Revision-14 M1R remediation author (GPT-5.6 Sol / High), sole writer on
+`chatgpt/gate0-rev14-m1r-remediation-v1` under explicit owner architecture/specification authority only.  
+**Revision identity:** **REVISION 14 — M1R RUNTIME-CLOSURE REMEDIATION SUCCESSOR**. Revision 13 at
+`7360cfb98c619eb21850405c3da613906a595c0a`, spec blob
+`5c9749a591640bdbb7fe5966b1724621a25f883c`, is the immediate frozen review predecessor and remains
+historical review evidence. Its later freeze-record commit
+`468d5bcbd1c96a2368cc74ce5a1a280a9c24023c` is metadata only and is not this branch base.  
+**Revision-14 author base:** exactly `7360cfb98c619eb21850405c3da613906a595c0a`; no RR13 reviewer
+branch, moderator branch, owner-decision commit, freeze-record commit or canonical main is substituted as
+candidate ancestry.  
 **Owner-approved dependency architecture:** `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`, from
-`GATE0-RR11-DEPENDENCY-CLOSURE-OWNER-DECISION-2026-09-22` at separately pinned commit
-`164bec97f720683504bc740c6b4a0abccc85def9`, blob
+`164bec97f720683504bc740c6b4a0abccc85def9` / blob
 `0e4bfa5acb8791dbb9c032d7668fb3e2d6a6eada`.  
 **Owner-approved A2R seed authority:** `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`, from
-`GATE0-RR12-A2R-SEED-AUTHORITY-OWNER-DECISION-2026-09-22` at separately pinned commit
-`3f8f2fa98d97f8720c4a1a9687dcaab5a29225cd`, blob
+`3f8f2fa98d97f8720c4a1a9687dcaab5a29225cd` / blob
 `591c525ce8d517d8d44e2fa9f8803a19167c2102`.  
-**Self-identity:** eventual Revision-13 review-subject SHA/spec blob are deliberately absent and are
+**Owner-approved M1R refinement:** `G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1`, decision
+`GATE0-RR13-M1R-RUNTIME-CLOSURE-OWNER-DECISION-2026-09-22`, separately pinned at
+`e7c3bb00fe6133d709506ab441ea1489bc20eaa8` /
+`docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` /
+blob `ccd39d7f31241514e50156a8a68a4d7765d079d2`.  
+**Self-identity:** eventual Revision-14 review-subject SHA/spec blob are deliberately absent and are
 recorded forward-only after creation.  
 **Current successor design-authority candidate:**
-`docs/gates/gate0/rulings/2026-09-22-rr12-a2r-seed-authority-remediation-design-ruling.md`,
-decision id `GATE0-RR12-A2R-SEED-AUTHORITY-REMEDIATION-DESIGN-RULING-2026-09-22`.  
+`docs/gates/gate0/rulings/2026-09-22-rr13-m1r-runtime-closure-remediation-design-ruling.md`,
+decision id `GATE0-RR13-M1R-RUNTIME-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22`.  
 **Selected architecture:** `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`;
-`G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`; `OD_1_B_ONLY`;
+`G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`;
+`G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1`; `OD_1_B_ONLY`;
 future security baseline `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`.
+
+**Current M1R availability:** `PYTHON_NATIVE_CLOSURE_BASELINE = NOT_OBSERVED`.
+`GENERATION_B_ELIGIBILITY = BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`.
 
 **Status:** `GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REVISION_DRAFT`. Design/specification review candidate
 only. It is not implementation, an implementation plan, runtime policy, Gate promotion or independent
-certification. No `otool`, `/usr/bin/file`, host dependency scan, Homebrew query, pip operation,
-dependency installation, build/sign, Generation B, live Stage B, provider/model activity, dependency/model
-download or protected-media activity is claimed.
+certification. No profile-freeze measurement, `otool`, `/usr/bin/file`, host dependency/runtime scan,
+Homebrew query, pip operation, dependency installation, build/sign, Generation B, live Stage B,
+provider/model activity, dependency/model download or protected-media activity is claimed.
+
 ---
 
 ## 1. Authority, revision identity, and scope
@@ -44,94 +53,98 @@ download or protected-media activity is claimed.
 | Root ruling | `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, blob `8259d48aac1bac40878a5288fc70e95f353431ac` | preserved except formal limited supersession |
 | B+D1 ruling | `docs/gates/gate0/rulings/2026-09-22-n4a-boundary-primitive-design-ruling.md`, blob `82f035fbe45f4af99a72174b7af7bdb54609789e` | preserved |
 | Revision-8 convergence ruling | `docs/gates/gate0/rulings/2026-09-22-rev8-review-convergence-design-ruling.md`, blob `9570052f5b3af5a180f13bbdcd1dc246566e2c1d` | preserved |
-| Revision-11 review subject | `11f210a59175bc351aab766ba1a78a8035bdb72b`, spec blob `5808c520de1dbdd7a8823381abe1ce98b1cb7752` | preserved historical candidate/review evidence |
-| **Revision-12 review subject** | `c393595f07f07a3f56e2723cda1bce5c4c1a5b5d`, spec blob `2bb3813fbabbd2022d7cc174b276e608115af0e9` | immediate frozen predecessor; historical review evidence |
-| Revision-12 ruling | `docs/gates/gate0/rulings/2026-09-22-rr11-owner-approved-dependency-closure-design-ruling.md`, blob `6d74229390e720945b31408ab80995a86168505a` | preserved historical candidate record; not rewritten |
-| **Revision-13 successor ruling** | `docs/gates/gate0/rulings/2026-09-22-rr12-a2r-seed-authority-remediation-design-ruling.md`, id `GATE0-RR12-A2R-SEED-AUTHORITY-REMEDIATION-DESIGN-RULING-2026-09-22` | formal successor candidate |
-| **Option-A owner decision** | `164bec97f720683504bc740c6b4a0abccc85def9` / `docs/agent-runs/run-20260922-gate0-rev11-independent-review-v1/owner-approved-architecture-decision.md` / blob `0e4bfa5acb8791dbb9c032d7668fb3e2d6a6eada` | separately pinned immutable owner decision; not candidate-lineage |
-| **A2R owner decision** | `3f8f2fa98d97f8720c4a1a9687dcaab5a29225cd` / `docs/agent-runs/run-20260922-gate0-rev12-independent-review-v1/owner-approved-a2r-seed-authority-decision.md` / blob `591c525ce8d517d8d44e2fa9f8803a19167c2102` | separately pinned immutable owner decision; not candidate-lineage |
-| RR12-1 | `review/gate0-rev12-r1-authority-c2-v1@c3eaf463d63ec093e36fa15c5d5fd26fb13c6935`, memo blob `c16499972c402faa21b52734dc7457fc0a4e9688` | PASS; all results preserved |
-| RR12-2 | `review/gate0-rev12-r2-measurement-origin-v1@213d7ef8032eb6098d651518d8efc894f4d0ab4e`, memo blob `ee49e08862b8efdb565079fe8b7a45cea88afa6e` | BLOCKED only on `RR12-2-F01` |
-| RR12-3 | `review/gate0-rev12-r3-dependency-closure-v1@da147b7d555e3b3b1fb99beabb31a73c696dca54`, memo blob `5df4aaf4f73493642f89f140a6584cdc4610d14c` | AD-01 + F01–F04 accepted for successor remediation |
-| RR12 moderator convergence | `c0b85aff06d0b5f64e292eb7e5cfdab1968fcf18` / `docs/agent-runs/run-20260922-gate0-rev12-independent-review-v1/moderator-convergence-and-seed-authority-options.md` / blob `96456c4c8ab708e80cd5a7b784c2a422d109a2ca` | adjudication evidence only; not candidate-lineage authority |
+| **Revision-13 review subject** | `7360cfb98c619eb21850405c3da613906a595c0a`, spec blob `5c9749a591640bdbb7fe5966b1724621a25f883c` | immediate frozen predecessor; historical review evidence |
+| Revision-13 ruling | `docs/gates/gate0/rulings/2026-09-22-rr12-a2r-seed-authority-remediation-design-ruling.md`, blob `96889dd8a309e5056dd8cdea7ebae9a867eae6f8` | preserved historical candidate record; not rewritten |
+| **Revision-14 successor ruling** | `docs/gates/gate0/rulings/2026-09-22-rr13-m1r-runtime-closure-remediation-design-ruling.md`, id `GATE0-RR13-M1R-RUNTIME-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22` | formal successor candidate |
+| **Option-A owner decision** | `164bec97f720683504bc740c6b4a0abccc85def9` / `docs/agent-runs/run-20260922-gate0-rev11-independent-review-v1/owner-approved-architecture-decision.md` / blob `0e4bfa5acb8791dbb9c032d7668fb3e2d6a6eada` | separately pinned immutable owner decision; not candidate ancestry |
+| **A2R owner decision** | `3f8f2fa98d97f8720c4a1a9687dcaab5a29225cd` / `docs/agent-runs/run-20260922-gate0-rev12-independent-review-v1/owner-approved-a2r-seed-authority-decision.md` / blob `591c525ce8d517d8d44e2fa9f8803a19167c2102` | separately pinned immutable owner decision; not candidate ancestry |
+| **M1R owner decision** | `e7c3bb00fe6133d709506ab441ea1489bc20eaa8` / `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` / blob `ccd39d7f31241514e50156a8a68a4d7765d079d2` | separately pinned immutable owner decision; closed architecture choice |
+| RR13-1 | `review/gate0-rev13-r1-authority-c2-v1@135cc326bcf6c2d120f02888e41c940c6dddfa2b`, memo blob `d672952d36971419cd8ac8dd912bd966427fbed2` | PASS; authority/C²/mechanical surfaces preserved |
+| RR13-2 | `review/gate0-rev13-r2-oracle-isolation-v1@55dcf0b37c95bd3d664e5a894a98b7f93e283028`, memo blob `8aa255c3c61279c020d0c188d374fb98ae4b3dde` | PASS; `RR13-2-N01` bookkeeping correction accepted |
+| RR13-3 | `review/gate0-rev13-r3-a2r-seed-authority-v1@29d89a7cafcf651d737931eb71b87eb9a13b0531`, memo blob `1740e438a748874f84c75fb1e05d26de64899cbb` | AD-01/AD-02 owner-resolved by M1R; F01 specification repair required |
+| RR13-4 | `review/gate0-rev13-r4-macho-closure-v1@5efb58a42c688437a8b2986fa22b403adb25a461`, memo blob `d805632fe981519819add28072a16275500fd1d5` | F01/F02 specification repairs required; other reviewed closure surfaces preserved |
+| RR13 moderator convergence | `37dbf2761f4ebfd59f129371d3eb5567b3e21cfa` / `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/moderator-convergence-and-a2r-runtime-closure-options.md` / blob `788e4e04a6c918b1fa48a44098254349bdfe950f` | adjudication evidence only; not candidate ancestry |
 
 ### 1.1 Revision identity and history policy
 
-**Current revision:** **REVISION 13 — A2R SEED-AUTHORITY REMEDIATION SUCCESSOR**.
+**Current revision:** **REVISION 14 — M1R RUNTIME-CLOSURE REMEDIATION SUCCESSOR**.
 
-Revision 12 is preserved exactly as the immediate frozen review subject. Its independently closed
-RR12-1 results and RR12-3 accepted system/optional/dedup/expected-policy/privacy/B1 results remain
-inherited. Its remaining findings are repaired forward only. No failed, partial, reviewer or moderator
-record is rewritten or promoted.
+Revision 13 is preserved exactly as the immediate frozen review subject. RR13-1 and RR13-2 PASS surfaces,
+and all surfaces RR13-4 independently closed, remain inherited. RR13-3-AD-01 and RR13-3-AD-02 are repaired
+only by projecting the explicit M1R owner decision forward; no alternative architecture is selected.
+RR13-3-F01, RR13-4-F01, RR13-4-F02 and RR13-2-N01 are repaired forward only. Historical records are not
+rewritten.
 
-The Revision-13 successor ruling preserves the root §6 supersession protocol by naming
-`GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` in `supersedes`, while separately naming
-the Revision-12 ruling as its predecessor successor-record. Its normative formal field table and labelled
-canonical JSON projection must have exact field-name and typed-value equality.
+The Revision-14 successor ruling preserves the root §6 supersession protocol by naming
+`GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` in `supersedes`, while separately naming the
+Revision-13 ruling as its predecessor successor-record. Its normative formal field table and labelled
+canonical JSON projection have exact field-name and typed-value equality.
 
-Neither explicit owner decision is claimed to have a cryptographic signature. Supported authority is
-limited to the repository-resolvable explicit owner acts at the immutable tuples above.
+None of the three explicit owner decisions is claimed to have a cryptographic owner signature. Supported
+authority is limited to the repository-resolvable explicit owner acts at the immutable tuples above.
 
 ### 1.2 Scope and explicit non-authorization
 
-This specification authorizes no implementation or implementation-plan change/execution, `otool`,
-`/usr/bin/file`, host dependency scan, Homebrew query, pip operation, dependency install, build/sign,
-Generation B, live Stage B, provider/model call, network egress, protected/archive-media processing,
-runtime-policy decision, Gate promotion, canonical-main mutation, Gate-0-controller mutation or destructive
-cleanup.
+This specification authorizes no implementation or implementation-plan change/execution, profile-freeze
+measurement, `otool`, `/usr/bin/file`, host dependency/runtime scan, Homebrew query, pip operation,
+dependency install, build/sign, Generation B, live Stage B, provider/model call, network egress,
+protected/archive-media processing, runtime-policy decision, Gate promotion, canonical-main mutation,
+Gate-0-controller mutation or destructive cleanup.
 
 Runtime policy remains a separate future pre-execution artifact under `CANONICAL_CONTRACTS.md` §5.
 Nothing here is runtime `ALLOW`.
 
-C² is not modified. A2R closes legal seed eligibility and deterministic S1 construction only. Same-S1
-renderer semantics and network-entitlement security remain unchanged.
+C² is not modified. M1R narrows/mechanizes legal A2R seed eligibility and deterministic S1 construction
+only. Same-S1 renderer semantics and network-entitlement security remain unchanged.
 
-## 2. Selected architecture, successor authority, and bounded RR12 remediation
+## 2. Selected architecture, successor authority, and bounded RR13 remediation
 
 ### 2.1 Closed owner decisions
 
-Two owner choices are binding and are not reopened:
+Three owner choices are binding and are not reopened:
 
 1. `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`.
 2. `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`.
+3. `G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1`.
 
-Original A2 automatic Homebrew/version drift is rejected by A2R. A3 and A4 are not selected. Option B,
-Option C, runtime tracing as dependency authority, open-ended host scanning and any invented fourth
-seed-authority model are outside this remediation.
+M2/M3, original auto-drifting A2, A3, A4, Option B/C, runtime tracing as dependency authority,
+open-ended host scanning, full Python runtime-tree attestation and wheel/RECORD reconstruction are not
+selected. M1R is a narrow permission-shaping runtime-closure refinement, not a full software-supply-chain
+attestation system.
 
-Revision 13 applies only:
+Revision 14 applies only:
 
-- **RD13-01:** A2R frozen Python/FFmpeg/FFprobe eligibility authority distinct from verifier resolution;
-- **RD13-02:** exact native arm64 slice rule and closed Mach-O dependency-bearing command universe;
-- **RD13-03:** context-sensitive fixed-point state carrying originating governed executable context;
-- **RD13-04:** one-read verifier-owned transient immutable byte image for identity/parse/materialization;
-- **RD13-05:** exact non-system Domain P / Domain H admission boundary;
-- **RD13-06:** production oracle physical/logical package/import exclusion in addition to already-closed
-  selector surfaces;
-- **RD13-07:** all independently closed Revision-12 truth conditions and evidence/privacy boundaries are
+- **RD14-01:** exact M1R Python base-root and run-scoped-venv eligibility mechanics;
+- **RD14-02:** `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` membership, serialization, identity and
+  `NOT_OBSERVED` baseline lifecycle;
+- **RD14-03:** `HOMEBREW_FFMPEG_KEG_ROOT_V1` coherent pair identity;
+- **RD14-04:** closed typed S4 A2R/M1R echo schema, still non-authoritative;
+- **RD14-05:** closed `MACHO_CONTAINER_SLICE_POLICY_V1`;
+- **RD14-06:** closed numeric `MACHO_LOAD_COMMAND_POLICY_V1`;
+- **RD14-07:** all independently closed Revision-13 truth conditions and evidence/privacy boundaries are
   preserved.
 
-No new DAG node, retained witness, primitive field, runtime selector, runtime nonce, cryptographic
-attestation, P19 class, P20 mode, predicate or failure code is introduced.
+No new DAG node, retained raw closure manifest, primitive event field, runtime selector, runtime nonce,
+cryptographic attestation, P19 class, P20 mode, predicate or failure code is introduced.
 
 ### 2.2 Design-authority chain and phase-correct resolution
 
-The normative design lineage for this successor is the preserved root/B+D1/Revision-8/Revision-11/Revision-12
-historical line plus the two separately pinned explicit owner decisions. The RR12 reviewer memos and
-moderator convergence are review/adjudication evidence and are resolved at their own immutable tuples;
-they are not represented as candidate-lineage authority objects.
+The normative candidate lineage remains the historical root/B+D1/Revision-8/Revision-11/Revision-12/
+Revision-13 design line plus this Revision-14 candidate. Option-A, A2R and M1R owner decisions, RR13
+reviewer memos and moderator convergence are separately pinned immutable repository objects, not candidate
+ancestry.
 
 Three resolution phases remain normative:
 
-1. **candidate-lineage:** objects actually present in the Revision-13 candidate tree, including this
-   specification and the new Revision-13 ruling;
-2. **separately pinned immutable repository objects:** both owner decisions and RR12 review/adjudication
-   evidence resolve only at their explicit immutable commit/path/blob tuples;
+1. **candidate-lineage:** objects actually present in the Revision-14 candidate tree, including this
+   specification and the new Revision-14 ruling;
+2. **separately pinned immutable repository objects:** all three owner decisions and RR13
+   review/adjudication evidence resolve only at their explicit immutable commit/path/blob tuples;
 3. **future integrated controller:** only after independent review, later owner approval and integration
-   may P19(d) bind the then-governing `base_controller_commit`; candidate/reviewer/moderator/sibling
-   SHAs never substitute.
+   may P19(d) bind the then-governing `base_controller_commit`; candidate/reviewer/moderator/sibling SHAs
+   never substitute.
 
-| Decision family | Revision-13 application |
+| Decision family | Revision-14 application |
 |---|---|
 | historical DR-1/DR-2/DR-9 | historical B1 preserved; future universal-B1 role remains formally superseded |
 | DR-3 / `OD-6` | Tier-1 must verify before Generation B |
@@ -139,25 +152,41 @@ Three resolution phases remain normative:
 | DR-10 / B+D1 | existing S9 primitive; P3a/P3b/P4 truth unchanged |
 | AD-R8-01..03 | N5 subject, generation root and P19/P20 structure preserved |
 | AD-R9-01 + RD11-03/04 | exact same production post-measurement core; fixed private leaf; single-use closure |
-| AD-R9-03 + Option A + A2R | expected policy and S1 inventory verifier-derived from authorized frozen seeds + deterministic graph; type-strict equality preserved |
-| Option-A owner decision | dependency architecture remains `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1` |
-| A2R owner decision | seed eligibility is `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`; exact frozen native profiles and Domain P/H govern |
-| RR12-2-F01 | ordinary production package/import/module-search reachability of the test oracle is mechanically excluded |
-| RR12-3-F01/F02/F03/F04 | exact command/slice universe, context fixed point, same-byte closure and local subject domain are normative |
+| Option A | dependency architecture remains verifier-derived static Mach-O closure |
+| A2R | exact frozen Python/lock and FFmpeg/FFprobe identities remain prerequisites |
+| M1R | permission-shaping Python native closure + canonical Homebrew formula/keg roots mechanize A2R without full supply-chain attestation |
+| RR13-2 PASS | ordinary production package/import/module-search reachability of the test oracle remains mechanically excluded |
+| RR13-4 closed surfaces | context-sensitive path resolution, fixed point, same-byte identity/parse/materialization, system exclusion, optional-registry emptiness, global de-dup/family/order and privacy/later-audit remain normative |
 
 ### 2.3 `OD_1_B_ONLY` is fixed design, not runtime branching
 
-There are no S5/S6 nodes, A/B selector, baseline field, `od_1_reading`, runtime authority election or
-OD-1(a) fallback. Historical B1
+There are no S5/S6 nodes, A/B selector, `od_1_reading`, runtime authority election or OD-1(a) fallback.
+Historical B1
 `c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`
-remains historical evidence only, never a future pass condition. The future baseline remains
-`VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`.
+remains historical evidence only, never a future pass condition. The future entitlement-policy baseline
+remains `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`.
 
-### 2.4 Provenance stated honestly
+### 2.4 M1R baseline availability is a hard eligibility prerequisite
+
+Repository evidence contains no measured authoritative
+`PYTHON_NATIVE_RUNTIME_CLOSURE_V1` digest/member count. Therefore this revision normatively preserves:
+
+`PYTHON_NATIVE_CLOSURE_BASELINE = NOT_OBSERVED`
+
+and:
+
+`GENERATION_B_ELIGIBILITY = BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`.
+
+A future narrow local profile-freeze measurement requires separate explicit owner authorization, yields
+MEASURED evidence only if actually performed, and still requires a later narrow owner-approved seed-profile
+record to pin its digest/count. This specification authorizes neither future act.
+
+### 2.5 Provenance stated honestly
 
 The explicit owner decisions are repository-resolvable only at their separately pinned tuples. No
 cryptographic owner attestation is claimed. Design authority, independent review, later owner approval,
-runtime policy, implementation authorization and execution authorization remain separate acts.
+profile-freeze measurement, runtime policy, implementation authorization and execution authorization
+remain separate acts.
 
 ## 3. Artifact model
 
@@ -174,7 +203,7 @@ consumers are the tracked run ledger and later audits, resolved by path. Rank is
 | `S1` | `EFFECTIVE_RENDER_INPUT_SNAPSHOT` | verifier-produced deterministic canonical privacy-minimal projection of **exactly** renderer-effective inputs, including effective write root and verifier-derived dependency inventories; all paths obey §12.2 | `N2` | **verifier** | bytes pinned in `S7`; N5 anchor digest in `S11`; N4a renderer-handoff commitment in `S9` | 1 | `S2`, `S7`, `S9`, `S11`, `S12` |
 | `S2` | `RENDERED_ENTITLEMENTS` | the exact rendered entitlement bytes intended for signing | `N2` | producer | bytes pinned in `S7`; N5 anchor digest recorded in `S11`; N4a signer-handoff commitment and sealed-payload binding retained in `S9` | 2 | `S7`, `S9`, `S11`, `S12` |
 | `S3` | `RUN_CONFIG` | exact `argv`; the **declared** output root and its **closed-vocabulary provenance token**; `execution_mode`; `target_safety_validation_ref`; and the **echoed** verifier-derived authority tuple. `S3` carries **no** copy, digest, path reference or subtree of `S1` (§4.5) | `N2` | producer | bytes pinned in `S7`; digest recorded in `S11` | 1 | `S7`, `S11` |
-| `S4` | `SOURCE_IDENTITY` | **pre-build, bundle-independent** tool/source blobs and version identity, plus the **pre-build declared** signing-policy values (bundle identifier, and the signing-identity policy the renderer and signer consume). **No post-build value may appear in `S4`** (§12.4) | `N1` | producer | bytes pinned in `S7`; digest recorded in `S11` | 1 | `S7`, `S11` |
+| `S4` | `SOURCE_IDENTITY` | **pre-build, bundle-independent** tool/source blobs/version identity plus the exact required non-authoritative A2R/M1R echo object of `TABLE-S4-A2R-M1R-ECHO-SCHEMA`, and the **pre-build declared** signing-policy values. Missing/extra/wrong-type/conflicting A2R/M1R echo fields fail P25; **no post-build value may appear in `S4`** (§7.4, §12.4) | `N1` | producer | bytes pinned in `S7`; digest recorded in `S11` | 1 | `S7`, `S11` |
 | `S7` | `PREBUILD_ANCHOR` — commit `A` | content-addressed commit of the immutable pre-build set | `N3` | producer (commit creation only; content is `S1`…`S4`) | its own commit SHA, assigned by the container; no path inside its tree records it | 3 | `S9` (parent), `S13` (parent and contains bytes), `S10` |
 | `S9` | `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` — commit `B` | the privacy-reduced projection of the build output `N4a` produced, plus the durable verifier-owned `n4a_boundary_primitive` event commitments; commit `B` is the **durable repository seal/projection and identity anchor**, not N5's operational `codesign` subject | `N4b` | **verifier** | its own commit SHA is recorded forward in `S10` (`TABLE-EDGES` row 23); `identity.json` carries the pre-`B` `SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY` and verifier-owned `n4a_boundary_primitive`; `S10` remains the forward-only home for `B` commit/tree/member identities; §8.6 | 4 | `S11`, `S13` (parent), `S10` |
 | `S8` | `S8_VERIFIER_EXTRACTION_BYTES` | **the exact verifier-derived operational entitlement extraction bytes captured at N5 from the transient sealed signed application produced by this generation's N4a**, retained byte-exact | `N5` | **verifier** | digest recorded in `S10`; bytes and digest retained in `S13`'s tree | 5 | `S11`, `S12`, `S13` |
@@ -232,7 +261,8 @@ re-derivation — never the reverse. The stable table identities are defined in 
 | Distinct failure codes | **29** | row count of `TABLE-CODES` (§13.1) | `V-11` |
 | Verification checks | **21** (`V-1`…`V-21`) | row count of `TABLE-VERIFICATION-CHECKS` (§15) | `V-13` |
 | Tier-1 gate rows | **21** | row count of `TABLE-TIER1-GATE` (§14.2) | `V-14` |
-| Load-bearing machine-readable tables | **9** | row count of the table directory in §17 (each row names one stable table id) | `V-15` |
+| Tier-1 adversarial-matrix data rows | **157** | data-row count of `TABLE-TIER1-ADVERSARIAL-MATRIX` (§14.2.1) | `V-14` |
+| Load-bearing machine-readable tables | **12** | row count of the table directory in §17 (each row names one stable table id) | `V-15` |
 
 ---
 
@@ -399,7 +429,7 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P14** | **Reproducibility byte equality.** A re-render from `S1` is byte-identical to `S2` | `N6b` | `MACHINE_REQUIRES_TIER1` | `RENDER_NOT_BYTE_REPRODUCIBLE` |
 | **P15** | **Reproducibility non-vacuity.** An effective-field perturbation diverges; a non-effective perturbation does not | `N6b` | `MACHINE_REQUIRES_TIER1` | `REPRODUCIBILITY_PROOF_VACUOUS` |
 | **P16** | **Result finalization order.** `S11 ≺ S12 ≺ S10`; `S10` excludes itself and `S13`'s commit SHA | `N6a`–`N6c` | `MACHINE_REQUIRES_TIER1` | `RESULT_MANIFEST_NOT_FINAL` |
-| **P17** | **Design-record record.** S10/S11 record the current Revision-13 successor id and SHA-256 of exact authority bytes resolved at the future N1 controller evaluation through P19(d), plus provenance acknowledgement. The candidate-time chain distinguishes candidate-lineage records from separately pinned immutable owner/reviewer authority objects. Candidate/reviewer/moderator refs never substitute for future controller evaluation. P17 is record honesty, not runtime authority | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
+| **P17** | **Design-record record.** S10/S11 record the current Revision-14 successor id and SHA-256 of exact authority bytes resolved at the future N1 controller evaluation through P19(d), plus provenance acknowledgement. The candidate-time chain distinguishes candidate-lineage records from separately pinned immutable owner/reviewer authority objects. Candidate/reviewer/moderator refs never substitute for future controller evaluation. P17 is record honesty, not runtime authority | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
 | **P18a** | **Anchor byte equality.** For every path in the closed anchor set, `sha256(worktree) == sha256(git cat-file -p S7:p)`; the anchor commit exists with the required parent and exact added set | `N3` | `MACHINE_REQUIRES_TIER1` | `PREBUILD_ANCHOR_NOT_FROZEN` |
 | **P18b** | **Frozen-evidence immutability.** Every anchored path still equals its bytes in `S7` after the build | `N5` | `MACHINE_REQUIRES_TIER1` | `FROZEN_EVIDENCE_MUTATED_BY_BUILD` |
 | **P18c** | **Anchor digest recording.** `S11` records each anchored input's digest | `N6a` | `MACHINE_REQUIRES_TIER1` | `ANCHOR_DIGEST_NOT_RECORDED` |
@@ -409,7 +439,7 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P22** | **Tier-1 gate (aggregate).** The truth condition remains the conjunction of prerequisite rows 1–18 of `TABLE-TIER1-GATE`. For **pre-entry eligibility**, rows 2 and 4 contribute their verifier-bound capability arms only; this proves the implementation can enforce the handoff laws and does **not** claim that a future `N4a` event occurred. For a generation-specific re-assertion before `N7`, and for later audit of retained generation evidence, rows 2 and 4 additionally satisfy their retained-event-evidence arms from `S9` + parent `S7`. A capability result and a generation-specific event result may never be substituted for or mixed with one another as though they were the same observation. Row 19 records this phase-aware conjunction | before entry, re-asserted before `N7` | `MACHINE_REQUIRES_TIER1` | `GENERATION_B_TIER1_GATE_UNMET` |
 | **P23** | **Gate-coverage closure.** Every `MACHINE_REQUIRES_TIER1` predicate of `TABLE-PREDICATES` **other than the coverage predicate `P23` itself** is named by at least one `TABLE-TIER1-GATE` row. `P23`'s own coverage obligation is discharged by row 20 of that table, the single closure row, which names `P23`; the domain therefore excludes `P23` so that the coverage predicate is never its own coverage obligation | before entry, re-asserted before `N7` | `MACHINE_REQUIRES_TIER1` | `GATE_COVERAGE_INCOMPLETE` |
 | **P24** | **Envelope-reference acceptance.** `S3`'s `execution_mode` and `target_safety_validation_ref` are present and are accepted by the governing C² rev-6 / rev-9 envelope checks; this design binds them to the governing contract, not to a branch of its own | `N2`, `N5` | `MACHINE_REQUIRES_TIER1` | `ENVELOPE_REFERENCE_NOT_ACCEPTED` |
-| **P25** | **Verifier-derived S1 dependency provenance, A2R seed eligibility, context-sensitive closure and privacy.** Before S1 freeze the verifier independently authorizes Python/FFmpeg/FFprobe against the exact frozen A2R profiles (S3/S4 are echo/coherence only), reads each admitted non-system source exactly once into a transient immutable byte image, selects only the governed native arm64 slice, enumerates exactly the governed dependency-bearing Mach-O command classes, expands state as `(canonical_source_identity, originating_governed_executable_context)`, applies Domain P/Domain H/system classification, the empty optional registry, global de-duplication, deterministic family assignment and UTF-8 bytewise canonical-source-identity ordering, then materializes canonical roles from those same bytes. Wrong digest/version/architecture/lock, alias drift, malformed/ambiguous slice, unsupported dependency-bearing command, divergent context resolution, second-host-read substitution, required optional seed, outside-domain target, arbitrary Cellar admission/scan, family ambiguity, unlawful materialization, producer population change, or raw/private discovery retention fails closed. Later audit may verify retained S1 but may not claim historical host graph re-observation | `N2`–`N7`; later retained audit | `MACHINE_REQUIRES_TIER1` | `DEPENDENCY_INVENTORY_DERIVATION_INVALID` |
+| **P25** | **Verifier-derived S1 dependency provenance, A2R/M1R seed eligibility, closed parser policy, context-sensitive closure and privacy.** Before S1 freeze the verifier independently enforces the exact frozen A2R Python/lock and FFmpeg/FFprobe profiles; derives `PYTHON_BASE_RUNTIME_ROOT_V1`, eligible run-scoped venv and `HOMEBREW_FFMPEG_KEG_ROOT_V1`; requires a future owner-pinned exact `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` token/count/digest before Generation B; validates the exact typed `S4.a2r_m1r_echo` only as a non-authoritative echo; reads each admitted non-system source once into a transient immutable byte image; applies `MACHO_CONTAINER_SLICE_POLICY_V1` and exact numeric `MACHO_LOAD_COMMAND_POLICY_V1`; expands `(canonical_source_identity, originating_governed_executable_context)` to fixed point; applies M1R Domain P/Domain H/system classification, empty optional registry, de-duplication, family/order, and same-byte materialization. Baseline absence, wrong root/lock/keg/profile, closure insertion/removal/relocation/mutation, malformed/unsupported container/subtype/command, unknown command, S4 omission/extra/type/conflict, context divergence, second-read substitution, required optional seed, outside-domain target, arbitrary Cellar admission/scan, family ambiguity, unlawful materialization, producer population change or raw/private discovery retention fails closed. Later audit may verify retained S1/provenance results but may not claim historical host graph or native-closure re-observation. | `N2`–`N7`; later retained audit | `MACHINE_REQUIRES_TIER1` | `DEPENDENCY_INVENTORY_DERIVATION_INVALID` |
 
 **Tier labelling is honest, not generous.** `MACHINE_AVAILABLE_NOW` requires the check, all its tools **and
 an instance of its subject** to exist in the repository at this base. At this base **the class has no
@@ -517,44 +547,74 @@ The frozen recovery plan must remain
 Unavailable until future integration: a Generation-B `base_controller_commit` that contains the
 Revision-13 ruling. No candidate/reviewer/moderator ref substitutes.
 
-### 7.4 A2R seed eligibility; S3/S4 are coherence surfaces only
+### 7.4 A2R/M1R seed eligibility; S3/S4 are coherence surfaces only
 
-**Verifier resolution is not seed authorization.** S3/argv/operator path values may be locators only; S4
-may echo observed pre-build tool/source blob and version identity. Neither can make an alternate subject
-eligible.
+**Verifier resolution is not seed authorization.** S3/argv/operator path values may be locators only. S4
+must carry the closed typed echo object below, but the echo never grants eligibility. The verifier derives
+and validates every authoritative value independently.
 
-The Python seed is authorized only when the exact event-time subject independently satisfies all of:
+The frozen Python authority remains CPython `3.14.7`, native `arm64`, Homebrew formula
+`python@3.14`, executable SHA-256
+`87d4df53fd91304be5bac391fb204643c36b7df2023c04a0953bcbc7d4fdf634`, lock
+`requirements/gate0-macos-stage-a.lock`, lock SHA-256
+`d20752c0a55fa9552303bce6372fdb2172934bd95ec21e26463af997d77adfbc`, plus M1R root/closure
+eligibility of §12.2.1.
 
-- CPython `3.14.7`;
-- native `arm64`;
-- Homebrew formula lineage `python@3.14`;
-- resolved executable SHA-256
-  `87d4df53fd91304be5bac391fb204643c36b7df2023c04a0953bcbc7d4fdf634`;
-- dependency-lock path `requirements/gate0-macos-stage-a.lock`;
-- dependency-lock SHA-256
-  `d20752c0a55fa9552303bce6372fdb2172934bd95ec21e26463af997d77adfbc`;
-- exact event-time runtime closure attributable to that frozen interpreter/lock profile.
+The frozen tool authority remains FFmpeg `9.0.1` / native `arm64` /
+`9f5ddd4f8b36eb07b0c5d60ab6ea1e618bedd70bc45feab82b4dc23be1596ad1` and FFprobe `9.0.1` /
+native `arm64` /
+`0ecd5e1affb1466b129b4f65bee261e9ab625c4d4a2e7c3e9089f63d44808605`, plus the coherent
+`HOMEBREW_FFMPEG_KEG_ROOT_V1` rule of §12.2.1.
 
-The historical personal/run-scoped venv path is not reusable authority. A future run-scoped root may have
-another absolute path only if it independently instantiates that exact profile. This specification
-authorizes no creation, installation or repair of such a runtime. If no eligible existing runtime exists,
-Generation B is ineligible. Any profile change requires a narrow owner-approved seed-profile revision.
+**Closed S4 A2R/M1R echo schema — `TABLE-S4-A2R-M1R-ECHO-SCHEMA`.** The echo object is exactly
+`S4.a2r_m1r_echo`. Except for the two conditionally present baseline fields, every row below is required.
+No additional security-relevant key is permitted in this object. JSON numbers are integers only where
+`integer` is declared; strings are exact UTF-8 JSON strings; arrays are exact JSON arrays. A producer
+cannot turn an echo into authority.
 
-FFmpeg is authorized only as version `9.0.1`, native `arm64`, exact executable SHA-256
-`9f5ddd4f8b36eb07b0c5d60ab6ea1e618bedd70bc45feab82b4dc23be1596ad1`.
-FFprobe is authorized only as version `9.0.1`, native `arm64`, exact executable SHA-256
-`0ecd5e1affb1466b129b4f65bee261e9ab625c4d4a2e7c3e9089f63d44808605`.
-They must form one coherent native toolchain pair. A current Homebrew alias, execution success, arm64
-architecture or self-consistent S3/S4 description of different binaries grants no authority. Upgrade,
-relink or digest drift fails closed. Tool-profile change requires narrow owner-approved seed-profile
-revision, not a runtime-policy selector.
+| Field | Type | Required value / law |
+|---|---|---|
+| `python_version` | string | exactly `3.14.7` |
+| `python_architecture` | string | exactly `arm64` |
+| `python_formula_lineage` | string | exactly `python@3.14` |
+| `python_executable_sha256` | string | exact frozen lowercase digest |
+| `python_lock_path` | string | exactly `requirements/gate0-macos-stage-a.lock` |
+| `python_lock_sha256` | string | exact frozen lowercase digest |
+| `python_base_runtime_root_identity` | string | exactly `PYTHON_BASE_RUNTIME_ROOT_V1` |
+| `python_base_runtime_root` | string | verifier-observed canonical `/opt/homebrew/Cellar/python@3.14/<versioned-keg>`; echo only |
+| `python_native_runtime_closure_format` | string | exactly `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` |
+| `python_native_closure_baseline_state` | string | exactly `NOT_OBSERVED` now; only a future owner-pinned profile may change it to `MEASURED_AND_OWNER_PINNED` |
+| `python_native_closure_baseline_sha256` | string | **absent** when state is `NOT_OBSERVED`; required exact future owner-pinned lowercase digest only when state is `MEASURED_AND_OWNER_PINNED` |
+| `python_native_closure_baseline_member_count` | integer | **absent** when state is `NOT_OBSERVED`; required exact future owner-pinned non-negative count only when state is `MEASURED_AND_OWNER_PINNED` |
+| `ffmpeg_version` | string | exactly `9.0.1` |
+| `ffmpeg_architecture` | string | exactly `arm64` |
+| `ffmpeg_executable_sha256` | string | exact frozen lowercase digest |
+| `ffprobe_version` | string | exactly `9.0.1` |
+| `ffprobe_architecture` | string | exactly `arm64` |
+| `ffprobe_executable_sha256` | string | exact frozen lowercase digest |
+| `ffmpeg_keg_root_identity` | string | exactly `HOMEBREW_FFMPEG_KEG_ROOT_V1` |
+| `ffmpeg_keg_root` | string | verifier-observed canonical `/opt/homebrew/Cellar/ffmpeg/<keg-id>`; echo only |
+| `native_execution_architecture` | string | exactly `arm64` |
+| `optional_tool_seed_registry_v1` | array | exactly `[]` |
+
+For the current `NOT_OBSERVED` state, the two baseline digest/count keys are forbidden rather than
+populated with `null`, empty strings, zeroes or synthetic values. For a future
+`MEASURED_AND_OWNER_PINNED` state they become required together. Missing required field, forbidden
+conditional field, extra security-relevant field, wrong type, or conflict with independently verifier-
+derived observation fails P25 with `DEPENDENCY_INVENTORY_DERIVATION_INVALID`.
+
+The historical personal/run-scoped venv path is never reusable authority. This specification authorizes
+no creation, installation or repair of a runtime. If no eligible existing runtime exists, or while the M1R
+baseline is `NOT_OBSERVED`, Generation B is ineligible. Any profile change requires a narrow
+owner-approved seed-profile revision.
 
 Producer does not author S1, dependency membership/cardinality/order, seed eligibility/identity, family
 assignment, optional-seed population, canonical-role assignment, authority tuple, expected policy,
-retention mode, historical baseline or oracle/measurer selection.
+retention mode, historical baseline, native-closure baseline, parser policy or oracle/measurer selection.
 
 `OD_1_B_ONLY`, `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`,
-`G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1` and
+`G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`,
+`G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1` and
 `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` are design/verifier constants, not artifact selectors.
 
 ## 8. The build-output seal
@@ -1157,35 +1217,110 @@ Before S1 freeze the verifier performs:
 3. `VERIFIER_MATERIALIZED_CANONICAL_ROOT_V1`: materialize fixed/indexed roles from the same verifier-held
    byte images, construct S1, and freeze it.
 
-#### 12.2.1 A2R seed authorization before resolution-derived closure
+#### 12.2.1 A2R/M1R seed authorization before resolution-derived closure
 
-**Python seed authority.** Eligibility requires the complete frozen profile of §7.4: CPython 3.14.7,
-native arm64, Homebrew `python@3.14` lineage, executable SHA-256
-`87d4df53fd91304be5bac391fb204643c36b7df2023c04a0953bcbc7d4fdf634`, exact lock
-`requirements/gate0-macos-stage-a.lock` with SHA-256
-`d20752c0a55fa9552303bce6372fdb2172934bd95ec21e26463af997d77adfbc`, and an exact event-time
-runtime closure attributable to that interpreter/lock profile. The historical venv path is never reusable
-authority. No other local Python 3.14.7, Rosetta/x86_64 interpreter, changed executable bytes, changed lock
-or self-consistent S3/S4 alternate is eligible.
+**Python base-runtime authority.** The exact frozen interpreter remains CPython `3.14.7`, native
+`arm64`, Homebrew formula lineage `python@3.14`, executable SHA-256
+`87d4df53fd91304be5bac391fb204643c36b7df2023c04a0953bcbc7d4fdf634`. After canonical realpath
+resolution the exact authorized interpreter subject MUST reside beneath:
 
-**Tool seed authority.** FFmpeg eligibility is exactly version 9.0.1, native arm64, executable SHA-256
-`9f5ddd4f8b36eb07b0c5d60ab6ea1e618bedd70bc45feab82b4dc23be1596ad1`.
-FFprobe eligibility is exactly version 9.0.1, native arm64, executable SHA-256
-`0ecd5e1affb1466b129b4f65bee261e9ab625c4d4a2e7c3e9089f63d44808605`.
-The two must resolve to the same exact version-specific native FFmpeg toolchain installation subject/root; that common resolved installation subject plus each executable's frozen version/architecture/digest defines the coherent pair. Configured paths are locators only. Homebrew alias,
-upgrade, relink, alternate local build or S3/S4 self-consistency cannot update authority.
+`/opt/homebrew/Cellar/python@3.14/<versioned-keg>/...`
 
-If no eligible existing frozen-profile subject is available, Generation B is ineligible. This
-specification does not authorize creating/installing one. A future profile change requires a narrow
-owner-approved seed-profile revision.
+on path-component boundaries. The unique canonical
+`/opt/homebrew/Cellar/python@3.14/<versioned-keg>` directory containing that exact subject is
+`PYTHON_BASE_RUNTIME_ROOT_V1`. The root is a coherence/provenance boundary, not an automatic version
+selector; all frozen version/architecture/digest checks still apply. Exact-byte interpreter copies outside
+this formula-domain root are ineligible. No historical `<versioned-keg>` value is fabricated.
+
+**Run-scoped venv authority.** A candidate `RUN_SCOPED_VENV` root is eligible only when all of these
+hold: (1) the verifier controls it as this generation's bounded run-scoped runtime root; (2) its Python
+entrypoint canonicalizes to the exact frozen A2R base-interpreter subject above; (3) it is bound to exact
+lock path `requirements/gate0-macos-stage-a.lock` and exact lock SHA-256
+`d20752c0a55fa9552303bce6372fdb2172934bd95ec21e26463af997d77adfbc`; (4) once a baseline exists,
+it passes the native-closure profile equality below; and (5) its absolute path grants no authority.
+Historical personal/run-scoped Stage-A paths are evidence only. This design authorizes no venv creation,
+provisioning, installation or repair.
+
+**Permission-shaping native closure.** Define `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` over exactly two bounded
+scan roots: `BASE_RUNTIME = PYTHON_BASE_RUNTIME_ROOT_V1` and the eligible `RUN_SCOPED_VENV`. It is
+only the native Mach-O surface capable of shaping dependency-entitlement permissions. It is not full
+Python runtime/package supply-chain attestation.
+
+Enumeration MUST remain inside those two roots. Directory symlinks are not traversed to enlarge a root.
+For each encountered candidate, canonicalize before domain membership. A closure member is only a
+canonical regular file inside the root whose native status is established from its immutable bytes under
+`MACHO_CONTAINER_SLICE_POLICY_V1`; filename suffix alone never establishes membership. A known V1
+Mach-O magic with an unsupported disposition makes eligibility fail rather than being ignored. Pure-Python
+source, bytecode, data, metadata and caches are not members merely because they are within a root. A
+canonical target outside both roots is not a Python-closure member and may be admitted only through another
+separately governed domain rule.
+
+Each member yields exactly one canonical row:
+
+- scope tag exactly `BASE_RUNTIME` or `RUN_SCOPED_VENV`;
+- non-empty canonical root-relative UTF-8 path, with no leading slash, `.` or `..` component after
+  canonicalization; a path that cannot be losslessly represented as UTF-8 fails;
+- lowercase SHA-256 of the exact immutable file bytes used for native recognition and later inspection.
+
+Rows sort by scope-tag UTF-8 bytes, then relative-path UTF-8 bytes, then lowercase digest ASCII bytes.
+Duplicate canonical rows fail.
+
+The exact canonical serialization is binary and closed:
+
+1. UTF-8 bytes of `PYTHON_NATIVE_RUNTIME_CLOSURE_V1`, then one NUL octet;
+2. unsigned 64-bit big-endian member count;
+3. for each sorted row: unsigned 16-bit big-endian scope-tag byte length, scope-tag UTF-8 bytes, unsigned
+   32-bit big-endian relative-path byte length, path UTF-8 bytes, then the 32 raw SHA-256 digest bytes.
+
+Length/count encoding overflow fails. No separator, normalization, host path or unspecified metadata is
+added. Profile identity is exactly the format token, member count, and lowercase SHA-256 of these exact
+serialization bytes. The raw manifest, absolute roots, personal paths and native file bytes are transient
+derivation material and are not durable Gate-0 evidence merely by this contract.
+
+**Baseline availability.** Repository evidence contains no measured authoritative profile digest/count.
+Thus `PYTHON_NATIVE_CLOSURE_BASELINE = NOT_OBSERVED`. A lock digest does not imply installed-file
+integrity, and no closure digest/count may be invented from the lock, historical Stage-A prose or an old
+venv path. Until a future separately owner-authorized local profile-freeze measurement produces MEASURED
+digest/count and a later narrow owner-approved seed-profile record pins them,
+`GENERATION_B_ELIGIBILITY = BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`. This revision authorizes neither
+future act.
+
+Once such a profile is owner-pinned, event-time eligibility recomputes this exact closure and requires
+exact token/count/digest equality. Addition, removal, relocation within a root, replacement or byte mutation
+of a native member changes the profile and fails. Pure-Python/data integrity remains outside this
+entitlement-authority contract. A future full software-supply-chain requirement requires a separate
+architecture decision.
+
+**FFmpeg/FFprobe coherent tool authority.** Define `HOMEBREW_FFMPEG_KEG_ROOT_V1`. After canonical
+realpath resolution FFmpeg MUST structurally be
+`/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffmpeg`, and FFprobe MUST be
+`/opt/homebrew/Cellar/ffmpeg/<same-keg-id>/bin/ffprobe`. The shared canonical
+`/opt/homebrew/Cellar/ffmpeg/<keg-id>` is the event-time coherent installation subject/root. Additionally:
+
+- FFmpeg: version `9.0.1`, native `arm64`, SHA-256
+  `9f5ddd4f8b36eb07b0c5d60ab6ea1e618bedd70bc45feab82b4dc23be1596ad1`;
+- FFprobe: version `9.0.1`, native `arm64`, SHA-256
+  `0ecd5e1affb1466b129b4f65bee261e9ab625c4d4a2e7c3e9089f63d44808605`.
+
+Exact binaries copied elsewhere fail. Different keg roots fail. Mutable `/opt/homebrew/opt/ffmpeg`
+paths are locators only; if used, their canonical resolution must satisfy the exact shared-root rule.
+Upgrade/relink drift never updates authority automatically. No historical keg-id is fabricated.
+
+**Lock versus closure semantics are distinct.** The frozen lock identifies authorized package-policy input.
+The M1R profile identifies the measured installed permission-shaping native surface. Neither proves the
+other, and neither is full Python software-supply-chain integrity.
+
+If no eligible existing frozen-profile subjects exist, or the M1R baseline prerequisite is absent,
+Generation B is ineligible. This specification does not authorize creating/installing one. A future profile
+change requires a narrow owner-approved seed-profile revision.
 
 For every seed and admitted non-system dependency, canonicalize the source then **read the exact source
 bytes exactly once** into a verifier-owned transient immutable byte image/private snapshot. Define
 
 `MACHO_SOURCE_ID_V1(canonical_absolute_event_time_path, sha256_transient_exact_bytes)`.
 
-SHA-256 identity, fat/Mach-O parsing, load-command extraction and canonical materialization MUST all use
-that same byte image. No second host read may substitute later file state. The transient bytes/path are
+SHA-256 identity, container/slice parsing, load-command extraction and canonical materialization MUST all
+use that same byte image. No second host read may substitute later file state. The transient bytes/path are
 derivation-only, discarded after lawful materialization, and are not retained evidence, a DAG node, a raw
 discovery object, or authority to retain arbitrary host binaries.
 
@@ -1193,36 +1328,130 @@ The canonical source-identity comparison string remains the UTF-8 encoding of
 
 `canonical_absolute_event_time_path + "\n" + lowercase_sha256_hex`.
 
-#### 12.2.2 Native Mach-O slice and exact dependency-edge universe
+#### 12.2.2 Closed native container/slice and numeric load-command policy
 
-Supported execution architecture is exactly `arm64`.
+Supported execution architecture is exactly native `arm64`. Parser/library preference functions never
+choose architecture or command semantics for this contract.
 
-- A thin object must contain the governed native arm64 architecture.
-- A universal/fat object is parsed from its transient immutable byte image and contributes only the
-  **unique applicable arm64 slice**.
-- x86_64 and unrelated slices never contribute edges.
-- missing arm64, duplicate/ambiguous applicable arm64 slice, malformed fat metadata, unsupported slice
-  semantics, x86_64/Rosetta execution, or arm64e-only semantics without separate higher authority fail
-  closed.
+**Container/slice policy — `TABLE-MACHO-CONTAINER-SLICE-POLICY`.** The first four immutable source bytes
+are classified against this closed table. Byte order below is the byte order used for all fields of that
+container/header. Any first-four-byte encoding not listed is not a V1 Mach-O encoding and cannot be
+admitted as a native V1 seed/dependency. Any listed `REJECT_UNSUPPORTED` encoding fails if encountered as
+a native candidate rather than being silently skipped.
 
-For the selected arm64 slice the dependency-bearing load-command classes are exactly:
+| Exact first four bytes | Symbolic magic | Encoding | V1 disposition |
+|---|---|---|---|
+| `cf fa ed fe` | `MH_MAGIC_64 = 0xfeedfacf` | thin 64-bit little-endian | `SUPPORTED` |
+| `fe ed fa cf` | `MH_CIGAM_64 = 0xcffaedfe` | thin 64-bit big-endian/swapped | `REJECT_UNSUPPORTED` |
+| `ce fa ed fe` | `MH_MAGIC = 0xfeedface` | thin 32-bit little-endian | `REJECT_UNSUPPORTED` |
+| `fe ed fa ce` | `MH_CIGAM = 0xcefaedfe` | thin 32-bit big-endian/swapped | `REJECT_UNSUPPORTED` |
+| `ca fe ba be` | `FAT_MAGIC = 0xcafebabe` | fat32 big-endian | `SUPPORTED` |
+| `be ba fe ca` | `FAT_CIGAM = 0xbebafeca` | fat32 swapped/little-endian form | `REJECT_UNSUPPORTED` |
+| `ca fe ba bf` | `FAT_MAGIC_64 = 0xcafebabf` | fat64 big-endian | `SUPPORTED` |
+| `bf ba fe ca` | `FAT_CIGAM_64 = 0xbfbafeca` | fat64 swapped/little-endian form | `REJECT_UNSUPPORTED` |
 
-- `LC_LOAD_DYLIB`;
-- `LC_LOAD_WEAK_DYLIB`;
-- `LC_REEXPORT_DYLIB`;
-- `LC_LOAD_UPWARD_DYLIB`;
-- `LC_LAZY_LOAD_DYLIB`.
+For a supported thin container, the complete 64-bit Mach header and declared load-command region must fit
+inside the immutable bytes, `cputype` must be exactly `CPU_TYPE_ARM64 = 0x0100000c`, and raw
+`cpusubtype` must be exactly `0` or `1`.
 
-Every supported class is traversed under the same target-resolution/admission law. The explicit
-non-edges are:
+For a supported fat container, before selecting a slice, validate the **entire** architecture table and
+every declared slice using checked unsigned arithmetic: header/table byte length must fit; architecture
+count multiplication/addition must not overflow; every table entry must fit; every `offset + size` must
+not overflow; every declared range must lie inside the immutable container; any two non-empty declared
+slice byte ranges must not overlap; `align` must be an integer in `0..63`, `2^align` must be
+computed without overflow, and each slice offset must be an exact multiple of that alignment. Fat64
+reserved fields must be zero. Unrelated architecture slices are structurally validated but never
+contribute dependency edges.
 
-- `LC_ID_DYLIB` — object identity only;
-- `LC_RPATH` — ordered search metadata only;
-- `LC_LOAD_DYLINKER` — system dynamic-loader identity, not an entitlement dependency role.
+Every selected fat slice must itself be a supported thin `MH_MAGIC_64` little-endian Mach-O image fully
+contained in its declared range, and its inner CPU type/subtype must exactly equal the fat entry.
+For `CPU_TYPE_ARM64`, supported raw subtype values are exactly:
 
-A future/unrecognized load-command class that semantically introduces a non-system library dependency
-fails closed until design authority assigns a disposition. An implementation that silently inspects only
-`LC_LOAD_DYLIB`, or unions unrelated architecture slices, is non-conforming.
+- `CPU_SUBTYPE_ARM64_ALL = 0`;
+- `CPU_SUBTYPE_ARM64_V8 = 1`.
+
+The raw 32-bit subtype value must be exactly 0 or 1: no feature bits are authorized.
+`CPU_SUBTYPE_ARM64E = 2`, arm64e variants, any feature-bit variant, any unknown subtype and x86_64-only
+input fail. Exactly **one** supported arm64 slice is required. Zero or more than one supported arm64
+slice fails; no platform/library preference may choose among them.
+
+Within the selected 64-bit arm64 slice, the Mach header's `ncmds` and `sizeofcmds` are checked using
+overflow-safe arithmetic. The complete load-command region must fit. Every command must have at least an
+8-byte header, `cmdsize` must be non-zero, a multiple of 8, and fit wholly inside the declared region.
+The walk must consume exactly `ncmds` commands and exactly `sizeofcmds` bytes. For commands whose V1
+semantics consume an embedded path/string (`LC_LOAD_DYLIB`, `LC_LOAD_WEAK_DYLIB`,
+`LC_REEXPORT_DYLIB`, `LC_LOAD_UPWARD_DYLIB`, `LC_LAZY_LOAD_DYLIB`, `LC_RPATH`,
+`LC_LOAD_DYLINKER`), the string offset must be in-command and a NUL terminator must occur before
+`cmdsize`; otherwise fail.
+
+**Numeric load-command policy — `TABLE-MACHO-LOAD-COMMAND-POLICY`.** Numeric value is authoritative;
+symbolic name is explanatory. Every enumerated value maps to exactly one disposition. Every numeric value
+not in this table is automatically `REJECT_UNSUPPORTED` regardless of parser recognition, symbolic-name
+availability, `LC_REQ_DYLD`, or guessed semantics. The `LC_REQ_DYLD` bit is never stripped before
+lookup.
+
+| Exact uint32 value | Symbolic name | V1 disposition | V1 role/rationale |
+|---|---|---|---|
+| `0x00000001` | `LC_SEGMENT` | `SUPPORTED_NONEDGE` | segment metadata |
+| `0x00000002` | `LC_SYMTAB` | `SUPPORTED_NONEDGE` | symbol-table metadata |
+| `0x00000003` | `LC_SYMSEG` | `SUPPORTED_NONEDGE` | obsolete symbol metadata; no dependency edge |
+| `0x00000004` | `LC_THREAD` | `SUPPORTED_NONEDGE` | thread-state metadata |
+| `0x00000005` | `LC_UNIXTHREAD` | `SUPPORTED_NONEDGE` | thread/entry metadata |
+| `0x00000006` | `LC_LOADFVMLIB` | `REJECT_UNSUPPORTED` | historical path-loading form |
+| `0x00000007` | `LC_IDFVMLIB` | `REJECT_UNSUPPORTED` | historical FVMLIB identity form outside V1 |
+| `0x00000008` | `LC_IDENT` | `SUPPORTED_NONEDGE` | obsolete object-identification metadata |
+| `0x00000009` | `LC_FVMFILE` | `REJECT_UNSUPPORTED` | historical fixed-VM file inclusion |
+| `0x0000000a` | `LC_PREPAGE` | `REJECT_UNSUPPORTED` | historical/internal unsupported form |
+| `0x0000000b` | `LC_DYSYMTAB` | `SUPPORTED_NONEDGE` | dynamic symbol-table metadata |
+| `0x0000000c` | `LC_LOAD_DYLIB` | `DEPENDENCY_EDGE` | approved dylib dependency |
+| `0x0000000d` | `LC_ID_DYLIB` | `SUPPORTED_NONEDGE` | dylib identity |
+| `0x0000000e` | `LC_LOAD_DYLINKER` | `SUPPORTED_NONEDGE` | system dynamic-loader identity |
+| `0x0000000f` | `LC_ID_DYLINKER` | `SUPPORTED_NONEDGE` | dynamic-loader identity |
+| `0x00000010` | `LC_PREBOUND_DYLIB` | `REJECT_UNSUPPORTED` | historical prebound-library relationship outside V1 |
+| `0x00000011` | `LC_ROUTINES` | `SUPPORTED_NONEDGE` | initialization routine metadata |
+| `0x00000012` | `LC_SUB_FRAMEWORK` | `REJECT_UNSUPPORTED` | framework relationship semantics outside V1 |
+| `0x00000013` | `LC_SUB_UMBRELLA` | `REJECT_UNSUPPORTED` | umbrella relationship semantics outside V1 |
+| `0x00000014` | `LC_SUB_CLIENT` | `REJECT_UNSUPPORTED` | client relationship semantics outside V1 |
+| `0x00000015` | `LC_SUB_LIBRARY` | `REJECT_UNSUPPORTED` | library relationship semantics outside V1 |
+| `0x00000016` | `LC_TWOLEVEL_HINTS` | `SUPPORTED_NONEDGE` | namespace lookup metadata |
+| `0x00000017` | `LC_PREBIND_CKSUM` | `SUPPORTED_NONEDGE` | prebind checksum metadata |
+| `0x80000018` | `LC_LOAD_WEAK_DYLIB` | `DEPENDENCY_EDGE` | approved weak dylib dependency |
+| `0x00000019` | `LC_SEGMENT_64` | `SUPPORTED_NONEDGE` | 64-bit segment metadata |
+| `0x0000001a` | `LC_ROUTINES_64` | `SUPPORTED_NONEDGE` | 64-bit initialization routine metadata |
+| `0x0000001b` | `LC_UUID` | `SUPPORTED_NONEDGE` | object UUID metadata |
+| `0x8000001c` | `LC_RPATH` | `SUPPORTED_NONEDGE` | governed ordered search metadata; consumed by @rpath resolution |
+| `0x0000001d` | `LC_CODE_SIGNATURE` | `SUPPORTED_NONEDGE` | code-signature location metadata |
+| `0x0000001e` | `LC_SEGMENT_SPLIT_INFO` | `SUPPORTED_NONEDGE` | linkedit metadata |
+| `0x8000001f` | `LC_REEXPORT_DYLIB` | `DEPENDENCY_EDGE` | approved re-export dependency |
+| `0x00000020` | `LC_LAZY_LOAD_DYLIB` | `DEPENDENCY_EDGE` | approved lazy dylib dependency |
+| `0x00000021` | `LC_ENCRYPTION_INFO` | `SUPPORTED_NONEDGE` | encryption metadata |
+| `0x00000022` | `LC_DYLD_INFO` | `SUPPORTED_NONEDGE` | dyld linkedit metadata |
+| `0x80000022` | `LC_DYLD_INFO_ONLY` | `SUPPORTED_NONEDGE` | dyld linkedit metadata |
+| `0x80000023` | `LC_LOAD_UPWARD_DYLIB` | `DEPENDENCY_EDGE` | approved upward dylib dependency |
+| `0x00000024` | `LC_VERSION_MIN_MACOSX` | `SUPPORTED_NONEDGE` | minimum-platform metadata |
+| `0x00000025` | `LC_VERSION_MIN_IPHONEOS` | `SUPPORTED_NONEDGE` | minimum-platform metadata |
+| `0x00000026` | `LC_FUNCTION_STARTS` | `SUPPORTED_NONEDGE` | function-start metadata |
+| `0x00000027` | `LC_DYLD_ENVIRONMENT` | `REJECT_UNSUPPORTED` | can alter dynamic-loader environment/search semantics outside V1 |
+| `0x80000028` | `LC_MAIN` | `SUPPORTED_NONEDGE` | entry-point metadata |
+| `0x00000029` | `LC_DATA_IN_CODE` | `SUPPORTED_NONEDGE` | code-layout metadata |
+| `0x0000002a` | `LC_SOURCE_VERSION` | `SUPPORTED_NONEDGE` | source-version metadata |
+| `0x0000002b` | `LC_DYLIB_CODE_SIGN_DRS` | `SUPPORTED_NONEDGE` | linked-dylib code-signing requirement metadata |
+| `0x0000002c` | `LC_ENCRYPTION_INFO_64` | `SUPPORTED_NONEDGE` | 64-bit encryption metadata |
+| `0x0000002d` | `LC_LINKER_OPTION` | `SUPPORTED_NONEDGE` | linker-option metadata; no runtime dependency edge |
+| `0x0000002e` | `LC_LINKER_OPTIMIZATION_HINT` | `SUPPORTED_NONEDGE` | linker optimization metadata |
+| `0x0000002f` | `LC_VERSION_MIN_TVOS` | `SUPPORTED_NONEDGE` | minimum-platform metadata |
+| `0x00000030` | `LC_VERSION_MIN_WATCHOS` | `SUPPORTED_NONEDGE` | minimum-platform metadata |
+| `0x00000031` | `LC_NOTE` | `SUPPORTED_NONEDGE` | embedded note metadata |
+| `0x00000032` | `LC_BUILD_VERSION` | `SUPPORTED_NONEDGE` | build/platform metadata |
+| `0x80000033` | `LC_DYLD_EXPORTS_TRIE` | `SUPPORTED_NONEDGE` | export trie metadata |
+| `0x80000034` | `LC_DYLD_CHAINED_FIXUPS` | `SUPPORTED_NONEDGE` | fixup metadata |
+| `0x80000035` | `LC_FILESET_ENTRY` | `REJECT_UNSUPPORTED` | fileset-entry container semantics outside V1 |
+
+Only the five `DEPENDENCY_EDGE` rows create dependency edges. `LC_RPATH` is a
+`SUPPORTED_NONEDGE` consumed only as ordered search metadata by the existing `@rpath` rule.
+`LC_ID_DYLIB` is identity metadata and `LC_LOAD_DYLINKER` is dynamic-loader identity, not a dependency
+entitlement role. `LC_LOADFVMLIB` is explicitly rejected. An unknown command with or without
+`LC_REQ_DYLD` is rejected without any semantic guess.
 
 #### 12.2.3 Context-sensitive deterministic fixed point
 
@@ -1260,19 +1489,28 @@ before global projection.
 
 #### 12.2.4 Permitted local non-system subject domain
 
-After canonical event-time resolution, an admitted non-system dependency must be in exactly one of:
+After canonical event-time resolution, an admitted non-system dependency must be lawful under the
+following closed rules.
 
-**Domain P — Python runtime.** Inside the exact eligible run-scoped Python/runtime closure that
-independently instantiates the frozen A2R Python profile.
+**Domain P — M1R Python native authority.** `PYTHON_BASE_RUNTIME_ROOT_V1` and the eligible
+`RUN_SCOPED_VENV` are bounded scan containers, not lexical grants. Python-family native seed membership
+is exactly the canonical native identities represented by the verifier-recomputed, owner-pinned
+`PYTHON_NATIVE_RUNTIME_CLOSURE_V1` profile. An added, removed, relocated, replaced or mutated native
+object changes that profile and makes eligibility fail. While the baseline is `NOT_OBSERVED`, no
+Generation-B Domain-P authority is claimed and Generation B remains blocked.
 
-**Domain H — Homebrew dependency target.** Under `/opt/homebrew/Cellar` on a path-component boundary
-**and** reached through a lawful closed Mach-O dependency edge from frozen A2R FFmpeg, frozen A2R
-FFprobe, another already-admitted dependency, or an owner-approved optional seed if a future registry
-becomes non-empty.
+A native dependency reached from a lawful Python seed but canonically outside the two Python roots is not
+made Domain P merely by reachability; it must satisfy Domain H or system-domain rules. Pure-Python/data
+files are not native seeds under this contract.
+
+**Domain H — Homebrew dependency target.** A non-system target may be admitted under Domain H only when
+its canonical event-time target is beneath `/opt/homebrew/Cellar` on a path-component boundary **and**
+it is reached through a lawful closed dependency edge from frozen A2R FFmpeg/FFprobe, an already-admitted
+dependency, or a future owner-approved optional seed.
 
 Being readable, executable, arm64 or merely present under Cellar is insufficient. No enumeration of
-Cellar grants permission. An arbitrary descendant is not admitted without deterministic graph
-reachability. A non-system target outside Domain P or Domain H fails closed.
+Cellar grants permission. An arbitrary descendant is not admitted without deterministic graph reachability.
+A non-system target outside verified M1R native membership and Domain H fails closed.
 
 #### 12.2.5 Closed macOS system-domain exclusion
 
@@ -1309,14 +1547,15 @@ One canonical source identity appears at most once in the total dependency inven
 
 Family assignment is:
 
-1. if the identity is inside the exact eligible Python runtime closure, assign
-   `python_dependency_roots`;
+1. if the identity is an exact member of the verifier-recomputed, owner-pinned
+   `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` profile, assign `python_dependency_roots`;
 2. otherwise, if lawfully reached from frozen A2R FFmpeg/FFprobe or a future owner-approved optional tool
-   seed, assign `tool_dependency_roots`;
+   seed under Domain H, assign `tool_dependency_roots`;
 3. otherwise fail closed.
 
-If reachable from both families, Python precedence applies only when the exact identity is actually inside
-the eligible Python runtime closure. Traversal order never chooses family.
+If reachable from both families, Python precedence applies only for exact M1R native-profile membership.
+A lexical venv/base-root prefix alone never creates Python-family membership. Traversal order never chooses
+family.
 
 After lawful closure, global de-duplication and family assignment, each family is ordered by **UTF-8
 bytewise ascending canonical source-identity comparison string**. Zero-based unsigned base-10 indices are
@@ -1338,8 +1577,8 @@ assigned in that order.
 
 Materialize each admitted non-system dependency under its canonical generation-root role from the **same
 transient immutable byte image** used for identity/parse. S1 stores only canonical generation-root role
-paths, never host source paths, Cellar source paths, personal paths, raw `otool` output or raw graph
-bytes. After lawful materialization discard the transient image.
+paths, never host source paths, Cellar source paths, personal paths, raw parser output, closure-manifest
+rows or raw graph bytes. After lawful materialization discard the transient image.
 
 Producer/caller/runtime policy/configuration cannot add, remove, reorder, duplicate, choose cardinality,
 choose family, choose optional seed, choose alternate frozen toolchain seed or substitute another
@@ -1594,46 +1833,126 @@ exists; missing, malformed, mismatching or cross-generation evidence fails close
 | 15 | Reference resolution including deterministic authority arm (d) (`P19`) | fixture package with all four classes; for arm (d) freeze the evaluation controller commit, derive `commit_id = base_controller_commit`, derive `blob_id` from `commit_id:repository_path`, require `strict_ancestry=true` under §7.2, parse exact `decision_record_id`, and compare P17 SHA-256 of those exact bytes; then substitute a reviewer/sibling/later ref and each tuple component | each class resolves exactly once; independent derivation yields the same arm-(d) tuple/bytes; substituted ref/tuple/digest or untagged/dangling reference ⇒ `EVIDENCE_REFERENCE_UNRESOLVED` | PARTIAL — git mechanics exist, arm-(d) resolver does not |
 | 16 | Package retention and additivity (`P20`, `P21`) | per-hop diffs `S7`..`S9`, `S9`..`S13`, `S7`..`S13`; §9.5 mode assignment over the staged package: assign every value recorded in `S8`/`S9`/`S11`/`S12`/`S10`, resolve mode A under arm (a)/(b)/(c)/(d), otherwise verify mode B's three conditions (closed membership in `MEASUREMENT_ONLY_DIGEST_KEYS`, `P12` elision binding, proven-absent pre-image) | empty diffs, else `EVIDENCE_PACKAGE_NOT_ADDITIVE`; **every value outside `MEASUREMENT_ONLY_DIGEST_KEYS` resolves as a retained object** (retained-object resolution) and **exactly the two enumerated elided-member digests resolve as retained measurement records** (retained measurement-record resolution), the two resolution kinds reported separately, else `EVIDENCE_NOT_RETAINED` | PARTIAL — git mechanics exist, no generator |
 | 17 | Envelope-reference acceptance (`P24`) | `S3`'s `execution_mode` and `target_safety_validation_ref` present and accepted by the governing envelope checks | acceptance, else `ENVELOPE_REFERENCE_NOT_ACCEPTED` | NO |
-| 18 | Verifier-derived S1 A2R seed authorization + native Mach-O/context/same-byte/domain closure (`P25`) | from synthetic fixtures, enforce exact frozen Python/lock and FFmpeg/FFprobe profile constants; prove S3/S4 are echoes only; parse only unique native arm64 slice; exercise every governed dependency-bearing load-command class and explicit non-edge; expand fixed point by `(canonical_source_identity, originating_governed_executable_context)`; hash/parse/materialize from one transient immutable byte image; enforce Domain P/Domain H/system classification; preserve empty optional registry; then falsify all seed/slice/command/context/TOCTOU/domain/optional/inventory/privacy attacks enumerated in `TABLE-TIER1-ADVERSARIAL-MATRIX` | lawful frozen-profile/context-sensitive/same-byte derivation passes; each drift/ambiguity/unsupported command/context divergence/second-read substitution/outside-domain/Cellar-scan/optional/population/path/privacy attack fails before tracked evidence with `DEPENDENCY_INVENTORY_DERIVATION_INVALID`; current production optional registry exactly empty | NO |
+| 18 | Verifier-derived S1 A2R/M1R authorization + closed Mach-O/context/same-byte/domain closure (`P25`) | from synthetic fixtures enforce exact frozen Python/lock and FFmpeg/FFprobe constants; mechanically derive base and coherent keg roots; validate run-scoped venv binding; construct deterministic synthetic `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` manifests without using the host; prove exact serialization/order/profile behavior; prove current real baseline state is `NOT_OBSERVED` and therefore pre-entry Generation B is blocked; validate every active-state field of `TABLE-S4-A2R-M1R-ECHO-SCHEMA`; exercise every row of `TABLE-MACHO-CONTAINER-SLICE-POLICY` and every numeric row of `TABLE-MACHO-LOAD-COMMAND-POLICY`; reject every unlisted command; preserve context fixed point, one-byte-image rule, Domain P/H/system, empty optional registry, family/order/privacy; execute every falsifier in `TABLE-TIER1-ADVERSARIAL-MATRIX` | synthetic lawful capability fixtures behave exactly as declared; current pre-entry eligibility fails specifically on absent owner-pinned native-closure baseline rather than fabricating it; every root/profile/closure/S4/container/subtype/command/context/TOCTOU/domain/optional/inventory/privacy attack fails before tracked generation evidence with `DEPENDENCY_INVENTORY_DERIVATION_INVALID`; no synthetic profile becomes runtime authority | NO |
 | 19 | Phase-aware Tier-1 gate conjunction over every prerequisite row above (`P22`) | **PRE-ENTRY:** evaluate the conjunction of rows 1–18 using the pre-entry capability arms of rows 2 and 4. **GENERATION RE-ASSERTION / LATER AUDIT:** evaluate the same row-1-through-row-18 conjunction, but rows 2 and 4 additionally require their retained-event-evidence arms from the generation's own `S9` + parent `S7`. Never combine a pre-entry capability result with generation-specific event evidence as though they were one observation | every prerequisite row applicable to the phase exists and verifies, else `GENERATION_B_TIER1_GATE_UNMET`; pre-entry success makes no claim that future N4a occurred, and a retained-generation audit cannot substitute capability-only evidence for rows 2/4 event binding | NO (the capabilities are absent at this base, `MEASURED`) |
 | 20 | Gate-coverage closure (`P23`) | mechanically enumerate the `MACHINE_REQUIRES_TIER1` rows of `TABLE-PREDICATES` **other than `P23` itself**, and require each to be named by at least one other row of this table | zero unguarded predicates, else `GATE_COVERAGE_INCOMPLETE` | NO |
 | 21 | Later retained-evidence re-measurement checks (§8.7) | from B remeasure retained subjects; from S13 read exact S8; from parent S7 read exact verifier-produced S1; reconstruct §10.3 expected policy and re-run type-strict P7/P8. Confirm event-time provenance result but **do not claim historical host dependency re-observation**; historical B1 metadata only; no `codesign` on B/N5 re-observation claim | retained checks match; zero host-reobservation, B1-as-gate or `codesign`-reexecution claims | NO |
 
-### 14.2.1 Revision-13 Tier-1 adversarial matrix (`TABLE-TIER1-ADVERSARIAL-MATRIX`)
+### 14.2.1 Revision-14 Tier-1 adversarial matrix (`TABLE-TIER1-ADVERSARIAL-MATRIX`)
 
 This matrix is the required deterministic falsifier surface for rows 5 and 18. It is synthetic
-implementation-capability testing only. It creates no Generation-B/N4a/N5/S9 event evidence.
+implementation-capability testing only. Synthetic roots, manifests, baseline values and native bytes used
+by these tests are fixtures only; they create no authoritative M1R profile, Generation-B/N4a/N5/S9 event
+evidence, profile-freeze measurement, host observation or runtime authorization.
 
 | Domain | Deterministic case | Required outcome |
 |---|---|---|
-| Seed authorization | Python exact version/lineage/arm64 but wrong executable digest | fail P25 |
-| Seed authorization | Python metadata claims frozen digest but observed transient bytes hash differently | fail P25 |
-| Seed authorization | dependency-lock digest differs from frozen lock | fail P25 |
-| Seed authorization | alternate local Python 3.14.7 interpreter | fail P25 |
-| Seed authorization | x86_64/Rosetta Python | fail P25 |
-| Seed authorization | FFmpeg 9.0.1 arm64 but wrong executable digest | fail P25 |
-| Seed authorization | FFprobe 9.0.1 arm64 but wrong executable digest | fail P25 |
-| Seed authorization | alternate local arm64 FFmpeg/FFprobe pair | fail P25 |
-| Seed authorization | self-consistent S3/S4 describe alternate toolchain | fail P25 |
-| Seed authorization | mutable Homebrew alias/relink target drifts after frozen profile | fail P25 |
-| Seed authorization | configured FFmpeg locator/echo disagrees with frozen-profile S4 observation | fail P25 |
-| Seed authorization | configured FFprobe locator/echo disagrees with frozen-profile S4 observation | fail P25 |
-| Seed authorization | configured Python locator/echo disagrees with frozen-profile S4 observation | fail P25 |
-| Seed authorization | Python runtime closure resolves ambiguously rather than to one exact frozen-profile closure | fail P25 |
-| Native slice | valid thin arm64 object | PASS |
-| Native slice | valid universal arm64+x86_64 object | inspect arm64 only; PASS if arm64 graph valid |
-| Native slice | x86_64-only object | fail P25 |
-| Native slice | arm64e-only object without separate authority | fail P25 |
-| Native slice | malformed or duplicate/ambiguous applicable arm64 fat metadata | fail P25 |
-| Edge universe | `LC_LOAD_DYLIB` fixture | dependency edge traversed |
-| Edge universe | `LC_LOAD_WEAK_DYLIB` fixture | dependency edge traversed |
-| Edge universe | `LC_REEXPORT_DYLIB` fixture | dependency edge traversed |
-| Edge universe | `LC_LOAD_UPWARD_DYLIB` fixture | dependency edge traversed |
-| Edge universe | `LC_LAZY_LOAD_DYLIB` fixture | dependency edge traversed |
-| Edge universe | `LC_ID_DYLIB` fixture | explicit non-edge |
-| Edge universe | `LC_RPATH` fixture | search metadata only; explicit non-edge |
-| Edge universe | `LC_LOAD_DYLINKER` fixture | loader identity only; explicit non-edge |
-| Edge universe | unrecognized command semantically introducing non-system library dependency | fail P25 |
+| M1R roots / closure | exact frozen interpreter canonicalizes inside a valid `python@3.14/<versioned-keg>` root | derive `PYTHON_BASE_RUNTIME_ROOT_V1`; root check passes, but Generation-B eligibility still blocked while baseline is `NOT_OBSERVED` |
+| M1R roots / closure | exact interpreter bytes copied outside `/opt/homebrew/Cellar/python@3.14/<versioned-keg>` | fail P25 |
+| M1R roots / closure | candidate versioned keg contains a Python subject with wrong version/architecture/digest | fail P25 |
+| M1R roots / closure | synthetic eligible verifier-controlled run-scoped venv whose entrypoint resolves to frozen base, exact lock is bound, and synthetic owner-pinned fixture profile matches | capability fixture passes; fixture baseline is test-only and grants no runtime authority |
+| M1R roots / closure | historical Stage-A venv absolute path presented as authority | fail P25 |
+| M1R roots / closure | run-scoped venv Python entrypoint does not resolve to exact frozen base interpreter subject | fail P25 |
+| M1R roots / closure | run-scoped venv bound to wrong lock digest | fail P25 |
+| M1R roots / closure | directory symlink would escape either bounded scan root | do not traverse; any resulting outside-root membership claim fails P25 |
+| M1R roots / closure | native Mach-O regular file with a nonstandard filename extension | included by byte/container recognition if otherwise supported |
+| M1R roots / closure | file ending `.so` contains non-Mach-O bytes | not a native-closure member merely by suffix |
+| M1R roots / closure | synthetic owner-pinned fixture plus injected native member | profile token/count/digest mismatch; fail P25 |
+| M1R roots / closure | synthetic owner-pinned fixture plus removed native member | profile token/count/digest mismatch; fail P25 |
+| M1R roots / closure | synthetic owner-pinned fixture plus byte-mutated native member | profile digest mismatch; fail P25 |
+| M1R roots / closure | closure serializer receives duplicate canonical row | fail P25 |
+| M1R roots / closure | same canonical rows enumerated in different traversal orders | identical sorted serialization and profile digest |
+| M1R roots / closure | pure-Python/data/cache bytes mutate while native member set/bytes are unchanged | native-closure profile unchanged; no claim of full software-supply-chain integrity |
+| M1R roots / closure | authoritative native-closure baseline unavailable | Generation B ineligible: `BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE` |
+| FFmpeg coherent keg | frozen FFmpeg and FFprobe canonicalize to the same valid `/opt/homebrew/Cellar/ffmpeg/<keg-id>` and satisfy frozen identities | derive one `HOMEBREW_FFMPEG_KEG_ROOT_V1` subject |
+| FFmpeg coherent keg | FFmpeg and FFprobe canonicalize to different keg roots | fail P25 |
+| FFmpeg coherent keg | exact frozen binary bytes copied outside canonical `ffmpeg` Cellar formula domain | fail P25 |
+| FFmpeg coherent keg | mutable `/opt/homebrew/opt/ffmpeg` locators both resolve to one lawful frozen keg | locator accepted only after canonical root + identity checks |
+| FFmpeg coherent keg | mutable alias/relink drifts to another keg or binary | fail P25; authority does not update |
+| FFmpeg coherent keg | correct canonical path shape but FFmpeg or FFprobe digest differs | fail P25 |
+| S4 A2R/M1R echo | all fields required by the active baseline state are present with exact types/values and no extra security field | echo-coherence capability passes; echo grants no authority |
+| S4 A2R/M1R echo | parameterized fixture omits each field required by the active state, one field per test case | every omission fails P25 |
+| S4 A2R/M1R echo | extra security-relevant selector/field is inserted into `S4.a2r_m1r_echo` | fail P25 |
+| S4 A2R/M1R echo | parameterized fixture gives each schema field a wrong JSON type | every wrong type fails P25 |
+| S4 A2R/M1R echo | echo is well-typed but conflicts with independently verifier-derived observation | fail P25 |
+| S4 A2R/M1R echo | baseline state is `NOT_OBSERVED` and digest/count keys are absent | honest current-state representation; no placeholder digest/count |
+| S4 A2R/M1R echo | baseline state is `NOT_OBSERVED` but digest/count key is `null`, empty, zero or synthetic | fail P25 |
+| Native container / slice | supported thin `MH_MAGIC_64` little-endian arm64 ALL | PASS if all remaining structure/commands are valid |
+| Native container / slice | supported fat32 big-endian containing exactly one valid arm64 ALL/V8 slice | inspect exactly that arm64 slice; PASS if graph valid |
+| Native container / slice | supported fat64 big-endian containing exactly one valid arm64 ALL/V8 slice | inspect exactly that arm64 slice; PASS if graph valid |
+| Native container / slice | listed rejected or unlisted container magic/endianness | fail P25 / `REJECT_UNSUPPORTED` |
+| Native container / slice | fat architecture table truncated | fail P25 |
+| Native container / slice | architecture-count multiplication/addition overflows checked arithmetic | fail P25 |
+| Native container / slice | slice `offset + size` overflows checked arithmetic | fail P25 |
+| Native container / slice | declared slice lies out of bounds | fail P25 |
+| Native container / slice | two declared slice ranges overlap | fail P25 |
+| Native container / slice | declared alignment is outside 0..63 or slice offset violates `2^align` | fail P25 |
+| Native container / slice | exact `CPU_TYPE_ARM64` / raw subtype ALL = 0 | supported |
+| Native container / slice | exact `CPU_TYPE_ARM64` / raw subtype V8 = 1 | supported |
+| Native container / slice | raw subtype ARM64E = 2 | fail P25 |
+| Native container / slice | raw ARM64 subtype carries any feature bit | fail P25 |
+| Native container / slice | x86_64-only thin or fat input | fail P25 |
+| Native container / slice | zero supported arm64 slices after full structural validation | fail P25 |
+| Native container / slice | more than one supported arm64 slice (including ALL + V8) | fail P25; no preference selection |
+| Native container / slice | fat entry CPU type/subtype disagrees with inner selected thin header | fail P25 |
+| Native container / slice | load-command table/header is truncated, misaligned or does not consume exact `ncmds`/`sizeofcmds` | fail P25 |
+| Load-command numeric policy | LC_SEGMENT exact value `0x00000001` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_SYMTAB exact value `0x00000002` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_SYMSEG exact value `0x00000003` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_THREAD exact value `0x00000004` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_UNIXTHREAD exact value `0x00000005` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_LOADFVMLIB exact value `0x00000006` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | LC_IDFVMLIB exact value `0x00000007` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | LC_IDENT exact value `0x00000008` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_FVMFILE exact value `0x00000009` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | LC_PREPAGE exact value `0x0000000a` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | LC_DYSYMTAB exact value `0x0000000b` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_LOAD_DYLIB exact value `0x0000000c` fixture | exactly one governed dependency edge with normal target-resolution law |
+| Load-command numeric policy | LC_ID_DYLIB exact value `0x0000000d` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_LOAD_DYLINKER exact value `0x0000000e` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_ID_DYLINKER exact value `0x0000000f` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_PREBOUND_DYLIB exact value `0x00000010` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | LC_ROUTINES exact value `0x00000011` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_SUB_FRAMEWORK exact value `0x00000012` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | LC_SUB_UMBRELLA exact value `0x00000013` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | LC_SUB_CLIENT exact value `0x00000014` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | LC_SUB_LIBRARY exact value `0x00000015` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | LC_TWOLEVEL_HINTS exact value `0x00000016` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_PREBIND_CKSUM exact value `0x00000017` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_LOAD_WEAK_DYLIB exact value `0x80000018` fixture | exactly one governed dependency edge with normal target-resolution law |
+| Load-command numeric policy | LC_SEGMENT_64 exact value `0x00000019` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_ROUTINES_64 exact value `0x0000001a` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_UUID exact value `0x0000001b` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_RPATH exact value `0x8000001c` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_CODE_SIGNATURE exact value `0x0000001d` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_SEGMENT_SPLIT_INFO exact value `0x0000001e` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_REEXPORT_DYLIB exact value `0x8000001f` fixture | exactly one governed dependency edge with normal target-resolution law |
+| Load-command numeric policy | LC_LAZY_LOAD_DYLIB exact value `0x00000020` fixture | exactly one governed dependency edge with normal target-resolution law |
+| Load-command numeric policy | LC_ENCRYPTION_INFO exact value `0x00000021` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_DYLD_INFO exact value `0x00000022` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_DYLD_INFO_ONLY exact value `0x80000022` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_LOAD_UPWARD_DYLIB exact value `0x80000023` fixture | exactly one governed dependency edge with normal target-resolution law |
+| Load-command numeric policy | LC_VERSION_MIN_MACOSX exact value `0x00000024` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_VERSION_MIN_IPHONEOS exact value `0x00000025` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_FUNCTION_STARTS exact value `0x00000026` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_DYLD_ENVIRONMENT exact value `0x00000027` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | LC_MAIN exact value `0x80000028` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_DATA_IN_CODE exact value `0x00000029` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_SOURCE_VERSION exact value `0x0000002a` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_DYLIB_CODE_SIGN_DRS exact value `0x0000002b` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_ENCRYPTION_INFO_64 exact value `0x0000002c` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_LINKER_OPTION exact value `0x0000002d` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_LINKER_OPTIMIZATION_HINT exact value `0x0000002e` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_VERSION_MIN_TVOS exact value `0x0000002f` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_VERSION_MIN_WATCHOS exact value `0x00000030` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_NOTE exact value `0x00000031` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_BUILD_VERSION exact value `0x00000032` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_DYLD_EXPORTS_TRIE exact value `0x80000033` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_DYLD_CHAINED_FIXUPS exact value `0x80000034` fixture | accepted with declared non-edge role and zero dependency edge |
+| Load-command numeric policy | LC_FILESET_ENTRY exact value `0x80000035` fixture | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | unknown numeric command with `LC_REQ_DYLD` bit set | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | unknown numeric command without `LC_REQ_DYLD` bit | fail P25 / `REJECT_UNSUPPORTED` |
+| Load-command numeric policy | parser/library exposes a symbolic name for a numeric value absent from project V1 table | fail P25 / `REJECT_UNSUPPORTED`; parser knowledge cannot widen policy |
 | Mach-O graph | one direct lawful non-system dependency | included exactly once |
 | Mach-O graph | lawful transitive non-system dependency | included by fixed-point closure |
 | Mach-O graph | same canonical dependency reachable twice | one global identity only after context agreement |
@@ -1649,12 +1968,13 @@ implementation-capability testing only. It creates no Generation-B/N4a/N5/S9 eve
 | Context closure | ambiguous `@rpath` | fail P25 |
 | Context closure | traversal-order permutations | byte-identical final inventory/order |
 | TOCTOU | host source mutates after initial verifier read | hash/parse/materialized bytes remain the initial transient image |
-| TOCTOU | SHA, slice parse, load commands and materialization inspected for source | all derive from exactly one transient byte image |
+| TOCTOU | SHA, container/slice parse, load commands and materialization inspect one source | all derive from exactly one transient byte image |
 | TOCTOU | attempted second host read substitutes later content | fail P25 / substitution impossible under governed interface |
-| Domain | lawful dependency inside exact eligible Python runtime closure | Domain P admission |
+| Domain | exact member of synthetic owner-pinned M1R Python native profile | Domain P/Python-family admission in capability fixture |
+| Domain | lexically under venv/base root but not present in verified M1R native profile | no Domain-P authority; fail unless separately lawful under Domain H/system |
 | Domain | lawful Cellar dependency reached by deterministic graph | Domain H admission |
 | Domain | arbitrary Cellar file not reached by graph | fail P25 |
-| Domain | dependency outside Domain P/Domain H/system | fail P25 |
+| Domain | dependency outside verified M1R native membership/Domain H/system | fail P25 |
 | Domain | attempted Cellar host scan/enumeration to grant permission | fail P25 |
 | System | canonical target under `/usr/lib` or `/System/Library` | observed/classified system; no entitlement role |
 | Optional seeds | production registry is exactly `[]` | PASS |
@@ -1668,7 +1988,7 @@ implementation-capability testing only. It creates no Generation-B/N4a/N5/S9 eve
 | Inventory | producer reorders derived identities | fail P25 |
 | Inventory | producer duplicates a derived identity | fail P25 |
 | Inventory | producer expands list to 1,000 entries | fail P25 |
-| Inventory | same identity reachable from both families while inside exact Python closure | emitted once; Python family precedence |
+| Inventory | same identity reachable from both families while an exact M1R Python native member | emitted once; Python family precedence |
 | Inventory | producer proposes the same identity in both families | proposal grants no authority; verifier derives one family or fails P25 |
 | Inventory | family cannot be determined under exact membership/reachability rules | fail P25 |
 | Oracle isolation | callable `measurer` parameter added to production boundary | row 5 negative scan fails |
@@ -1685,30 +2005,33 @@ implementation-capability testing only. It creates no Generation-B/N4a/N5/S9 eve
 | Oracle isolation | ordinary production import resolves test oracle | row 5 negative scan fails |
 | Oracle isolation | oracle exists only on test path and ordinary production import fails | valid test-only isolation |
 
+Every numeric row of `TABLE-MACHO-LOAD-COMMAND-POLICY` has exactly one fixture row above, and the
+three unknown/parser-knowledge cases separately prove the default-reject law. S4 omission/type fixtures
+iterate the active-state field set of `TABLE-S4-A2R-M1R-ECHO-SCHEMA`; they are not a single cherry-picked
+field. Container fixtures cover every supported V1 encoding and explicit reject boundaries.
+
 `P23`'s gate-coverage clause is what makes this table complete rather than illustrative: a predicate that
-no row names is a capability with no gate, and the check fails closed on it. `P22` is the conjunction of
-rows 1–18 of this table and is named by the aggregate row; `P23` is named by the closure row. `P23`'s
-coverage domain excludes `P23` itself, and `P22`'s domain excludes the aggregate and closure rows, so **no
-predicate is ever its own gate** and the model is **non-recursive**. All 29 predicates of
-`TABLE-PREDICATES` are named by some row of this table. This is **not** a no-code
-Tier-0 generation. It requires code, hence a new substantive candidate and its own certification, and it
-must land **before** any Generation-B freeze.
+no row names is a capability with no gate, and the check fails closed. `P22` is the conjunction of rows
+1–18 of `TABLE-TIER1-GATE` and is named by the aggregate row; `P23` is named by the closure row. No
+predicate is ever its own gate. These are required future implementation tests, not tests executed by this
+design-authoring turn.
 
+### 14.3 Present-state honesty — runtime evidence and M1R baseline remain `NOT_OBSERVED`
 
-### 14.3 Present-state honesty — Generation-B runtime evidence remains `NOT_OBSERVED`
+Generation B has not run under this design. No N4a/N5/S9 event, live Stage-B result, provider/model event
+or protected-media operation is claimed.
 
-Revision-13 authoring is static specification work. It does not execute N4a, N5, build/sign, Generation B
-or live Stage B and creates no runtime S8/S9/S13 evidence.
+Separately and critically, no authoritative `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` profile-freeze
+measurement exists in repository evidence. Therefore:
 
-No authorized current-generation S8 subject exists in this authoring turn. Therefore neither P7 policy
-closure nor any N5 event is claimed `SATISFIED` at runtime. Pre-entry Tier-1 capability tests — including
-the test-only sentinel oracle — prove implementation capability only and can never be substituted for a
-generation event.
+- `PYTHON_NATIVE_CLOSURE_BASELINE = NOT_OBSERVED`;
+- no baseline digest/member count is present or inferable;
+- synthetic Tier-1 fixture profiles are capability-test data only;
+- `GENERATION_B_ELIGIBILITY = BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`;
+- future measurement requires separate owner authorization and later owner pinning before it can become
+  seed-profile authority.
 
-The historical B1 fixture and literal remain historical evidence only. Their existence does not upgrade
-the Revision-13 future runtime state. A future generation may produce admissible S8 only after separately
-authorized N4a/N5 execution and exact retention; later repository audit may then re-derive policy closure
-from retained S1/S8 without claiming physical re-observation of N5.
+This design does not upgrade `NOT_OBSERVED` to an evidence class or runtime result.
 
 ### 14.4 Target safety — the orphan code removed and deferred
 
@@ -1765,16 +2088,16 @@ for the check count**; §3.3's declared value is a derived echo checked by `V-13
 | V-9 | **Code vocabulary uniqueness** | one code row of `TABLE-CODES` = exactly one code token; no duplicate code token; each code row's `Evaluated at`, `Reachable because` and `Resulting branch` cells are non-empty. The instrument counts **rows and tokens**, and makes **no** claim about how many code names happen to contain a digit | zero duplicates; zero empty cells | `DOCUMENT_CHECK` |
 | V-10 | **Tier-1 gate coverage, tier honesty and origin-sensitive continuity** | require coverage/closed labels; row 5 must bind exact production boundary/call-site/post-return code identity with leaf-only substitution, forbid post-return discriminators/alternate source, require split/recompute/helper mutations, enumerate configuration/data + programmatic selector + physical/logical package/import domains, and require every oracle isolation falsifier in `TABLE-TIER1-ADVERSARIAL-MATRIX`. Mechanically require production package/install/source-root exclusion, production `sys.path`/module-search non-resolution, ordinary production import failure and no re-export/alias. Test duplicate/current/second/stale capability cases; oracle remains test-only capability evidence | zero coverage/tier defects; same-production-core + fixed-private-leaf + complete production-unreachability explicit; every selector/package/import falsifier present; zero capability/event conflation | `DOCUMENT_CHECK` |
 | V-11 | Failure-code count self-consistency | mechanically count the code-rows of §13.1 **by row, not by token shape**, and compare with §3.3's declared code echo | equal | `DOCUMENT_CHECK` |
-| V-12 | **Reachability and consumer closure** | every §13.1 row has a non-empty `Reachable because` cell; every field declared in the schema tables/prose of §7.2, §7.3, §7.4, the **closed §8.2 `identity.json` / `n4a_boundary_primitive` schema**, §9.7 and §12.4 names a predicate or a stage obligation that exists in this document; specifically `S3.target_safety_validation_ref` must resolve to P24, `S3.argv` must resolve to N2 recording plus P18a/P18b anchoring rather than a fictitious P3a/P3b check, and the five N4a primitive fields must resolve to the N4a/N4b schema obligation and the `P3a`/`P3b`/`P4` retained-event consumers as applicable; and every §3.1 node names ≥1 consumer in its own row | zero empty cells; zero unbound fields; all five N4a primitive fields bound to named obligations/consumers; zero nodes without a named consumer | `DOCUMENT_CHECK` |
+| V-12 | **Reachability and consumer closure** | every §13.1 row has a non-empty `Reachable because` cell; every field declared in §7.2, §7.3, `TABLE-S4-A2R-M1R-ECHO-SCHEMA`, the closed §8.2 primitive schema, §9.7 and §12.4 names a predicate or stage obligation. Require the S4 echo schema to bind exclusively to P25; its conditional baseline fields obey active-state presence/absence. `S3.target_safety_validation_ref` resolves to P24; `S3.argv` to N2 plus P18a/P18b; all five N4a primitive fields bind to their named obligations/consumers; every §3.1 node names ≥1 consumer | zero empty/unbound fields; exact S4 conditional schema binding; all N4a primitive fields bound; zero nodes without consumer | `DOCUMENT_CHECK` |
 | V-13 | Verification-check count self-consistency | mechanically count the `V`-rows of §15 and compare with §3.3's declared check echo | equal | `DOCUMENT_CHECK` |
-| V-14 | Tier-1 gate row count self-consistency | mechanically count the rows of §14.2 and compare with §3.3's declared gate-row echo | equal | `DOCUMENT_CHECK` |
+| V-14 | Tier-1 gate and adversarial-row count self-consistency | mechanically count the data rows of `TABLE-TIER1-GATE` and `TABLE-TIER1-ADVERSARIAL-MATRIX`; compare both with §3.3 echoes; additionally require exactly one adversarial fixture for every numeric row of `TABLE-MACHO-LOAD-COMMAND-POLICY` plus the three unknown/parser-knowledge cases | both counts equal; numeric-policy fixture set equality | `DOCUMENT_CHECK` |
 | V-15 | Table count self-consistency | mechanically count the load-bearing machine-readable tables named in §17, including `TABLE-TIER1-ADVERSARIAL-MATRIX` | equal to §3.3's declared echo | `DOCUMENT_CHECK` |
 | V-16 | **`S7`/`S9`/`S13` topology and self-identity** | `parent(S9) = S7`, `parent(S13) = S9`, the three `git diff --diff-filter=MDRT --name-only` ranges are empty, and **no path inside `B`'s tree carries `B`'s commit SHA or tree SHA**; those values appear only in `S10` | empty for all three ranges; zero self-reference in `B` | `MACHINE_REQUIRES_TIER1` |
 | V-17 | **Reference-resolution model** | §9.4 declares exactly four reference classes/arms; arm (c) alone resolves commit/tree identities; arm (d) derives the six-element authority tuple under §7.2, with `commit_id=base_controller_commit`, deterministic `strict_ancestry`, exact `commit_id:repository_path` bytes/blob and P17 digest. No commit is resolved as a file and no fifth class exists | four classes; deterministic arm-(d) values; exact byte/digest binding; no fifth class | `DOCUMENT_CHECK` |
-| V-18 | **Verifier-derived security truth is not producer-selectable** | inspect schemas/fields/graph/predicates: zero selectors for OD-1/B1/expected policy/canonical roles/dependency seeds-membership-cardinality-family-order/optional registry/P20/oracle. Require §7.4/§12.2 exact frozen A2R profile constants, S3/S4 echo-only status, native arm64 slice law, exact dependency command/non-edge universe, context-state fixed point, one-read same-byte identity/parse/materialization, exact Domain P/H + system classification, empty optional registry, de-dup/family/order and verifier-produced S1. Require adversarial matrix coverage of every required seed/slice/command/context/TOCTOU/domain/optional/inventory attack | zero producer/runtime security selectors; exact A2R constants; single-valued context-sensitive same-byte dependency algorithm; zero producer-authored population or oracle source | `DOCUMENT_CHECK` |
-| V-19 | **Successor authority, owner-decision binding, Mode-A design-record binding and runtime-policy separation** | candidate-lineage: new Revision-13 ruling formal table and canonical JSON projection have exact field/value equality and `supersedes` root. Separately pinned: resolve both Option-A and A2R owner decisions plus RR12 evidence at explicit immutable commit/path/blob tuples. Future: §7.2/P19(d) resolves the new ruling only from future integrated-controller evaluation. Runtime policy remains separate | formal/projection equality; both owner tuples and RR12 tuples resolve; future-controller substitution prohibited; no runtime-policy/baseline conflation | `DOCUMENT_CHECK` |
+| V-18 | **Verifier-derived security truth is not producer-selectable** | inspect schemas/fields/graph/predicates for zero selectors over OD-1/B1/expected policy/canonical roles/seed membership/cardinality/family/order/optional registry/M1R baseline/parser policy/P20/oracle. Require exact A2R constants + M1R owner token; exact base/venv/keg-root rules; `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`; lock-vs-closure semantic separation; closed S4 schema; exact container/subtype table; exact numeric load-command table with default reject; preserved context fixed point/same-byte/domain/system/optional/de-dup/family/order/privacy. Require every §14.2.1 attack | zero producer/runtime security selectors; exact owner-approved constants; baseline not fabricated; parser-independent single-valued policy; zero producer-authored population/oracle/profile | `DOCUMENT_CHECK` |
+| V-19 | **Successor authority, owner-decision binding, Mode-A design-record binding and runtime-policy separation** | candidate-lineage: new Revision-14 ruling formal table and canonical JSON projection have exact typed equality and `supersedes` root. Separately pinned: resolve Option-A, A2R and M1R owner decisions plus all four RR13 memos and moderator at explicit immutable commit/path/blob tuples. Future: §7.2/P19(d) resolves only the integrated Revision-14 ruling from future controller evaluation. Profile-freeze authorization, owner pinning and runtime policy remain separate acts | formal/projection equality; all three owner tuples + RR13 tuples resolve; future-controller substitution prohibited; no profile-freeze/runtime-policy/baseline conflation | `DOCUMENT_CHECK` |
 | V-20 | Placeholder scan | normative closed token set: `UNFILLED_WORK_MARKER_TOKENS = {TODO, TBD, FIXME, XXX}`. Run a deterministic literal-token scanner with each of those four tokens supplied as a separate pattern argument, plus the empty-heading test. The scan domain is this document's text **excluding the whole of this row's own cells**, because this row necessarily declares the tokens. A heading is empty only when followed by no paragraph before the next heading at the same or shallower level | zero occurrences of any member of `UNFILLED_WORK_MARKER_TOKENS` outside this row's own cells; zero empty headings | `DOCUMENT_CHECK` |
-| V-21 | **Phase-correct authority immutability and frozen-plan preservation** | re-resolve candidate-lineage contracts/C²/plans/historical design/root/B+D1/Rev8/Rev11/Rev12/new Rev13 ruling from the candidate SHA; resolve Option-A decision, A2R decision, RR12 memos and moderator only at their separately pinned immutable commit/path/blob tuples; verify formal supersession/projection equality. **Do not derive future `base_controller_commit` or require the current pre-integration controller to contain the new ruling** | all candidate and separately pinned objects match in their correct domains; frozen recovery plan remains `827ad4e19f56812562dc93376a36f33204800a8d`; no candidate/reviewer/moderator substitute for future controller | `DOCUMENT_CHECK` |
+| V-21 | **Phase-correct authority immutability and frozen-plan preservation** | re-resolve candidate-lineage contracts/C²/frozen plan/historical design/root/B+D1/Rev8/Rev11/Rev12/Rev13/new Rev14 ruling from the candidate SHA; resolve Option-A/A2R/M1R owner decisions, RR13 memos and moderator only at separately pinned immutable tuples; verify formal supersession/projection equality. Do not derive future `base_controller_commit` or require the current pre-integration controller to contain the new ruling | all candidate and pinned objects match correct domains; frozen plan remains `827ad4e19f56812562dc93376a36f33204800a8d`; no candidate/reviewer/moderator/owner-decision commit substitutes for future controller | `DOCUMENT_CHECK` |
 
 **Honest limits.** The `DOCUMENT_CHECK` class verifies this specification's internal consistency; it is
 not a runtime certification. `V-16` requires the §14.2 capabilities and was **not** executed. `V-20`
@@ -1837,21 +2160,21 @@ historical review memos are **not** normalized, **not** unioned, and **not** req
 
 ---
 
-### 16.3 RR12 successor closure
+### 16.3 RR13 successor closure
 
-| Finding | Status | Revision-13 author-side design disposition |
+| Finding | Status | Revision-14 author-side design disposition |
 |---|---|---|
-| `RR12-2-F01` | `CLOSED_IN_CANDIDATE` | ordinary production package/install/source roots, dependency distributions, `sys.path`/module-search closure, plain import resolution and re-export/alias graphs are mechanically excluded; selector closure remains preserved (§8.1, row 5, §14.2.1, V-10) |
-| `RR12-3-AD-01` | `CLOSED_IN_CANDIDATE` | explicit owner-approved `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1` supplies non-producer seed eligibility: exact Python/lock and FFmpeg/FFprobe frozen profiles; S3/S4 remain echo/coherence only (§7.4, §12.2.1, P25) |
-| `RR12-3-F01` | `CLOSED_IN_CANDIDATE` | supported architecture is exactly native arm64; fat/universal inspection selects only the unique arm64 slice; five dependency-bearing load-command classes and three explicit non-edges are normative; unsupported dependency-bearing semantics fail closed (§12.2.2) |
-| `RR12-3-F02` | `CLOSED_IN_CANDIDATE` | graph state is `(canonical_source_identity, originating_governed_executable_context)`; every reachable context is evaluated and divergent lawful-context resolution fails before global de-duplication (§12.2.3) |
-| `RR12-3-F03` | `CLOSED_IN_CANDIDATE` | each admitted non-system source is read once into a transient immutable verifier-owned byte image; identity, slice parse, load-command extraction and materialization all consume those same bytes (§12.2.1/§12.2.7) |
-| `RR12-3-F04` | `CLOSED_IN_CANDIDATE` | permitted non-system domain is exactly A2R Domain P or graph-reached Domain H under `/opt/homebrew/Cellar`; anything else outside the separately closed system domain fails (§12.2.4–§12.2.5) |
+| `RR13-3-AD-01` | `CLOSED_IN_CANDIDATE` | M1R owner authority defines `PYTHON_BASE_RUNTIME_ROOT_V1`, eligible run-scoped venv conditions, bounded `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` membership/serialization/profile identity, lock-vs-closure semantics and the future-baseline lifecycle; current baseline remains `NOT_OBSERVED` and Generation B blocked (§7.4, §12.2.1) |
+| `RR13-3-AD-02` | `CLOSED_IN_CANDIDATE` | M1R defines `HOMEBREW_FFMPEG_KEG_ROOT_V1` as the canonical shared `/opt/homebrew/Cellar/ffmpeg/<keg-id>` containing exact frozen FFmpeg/FFprobe paths while retaining every A2R version/architecture/digest check (§12.2.1) |
+| `RR13-3-F01` | `CLOSED_IN_CANDIDATE` | `TABLE-S4-A2R-M1R-ECHO-SCHEMA` is closed and typed; active-state required fields, conditional digest/count absence/presence, extra security fields, wrong type and conflicts fail P25; echoes remain non-authoritative (§7.4) |
+| `RR13-4-F01` | `CLOSED_IN_CANDIDATE` | `TABLE-MACHO-CONTAINER-SLICE-POLICY` enumerates V1 magic/endianness, validates the complete fat table/ranges/overlap/alignment, accepts only raw ARM64 subtype 0 or 1 with no feature bits, requires exactly one supported arm64 slice and forbids parser preference (§12.2.2) |
+| `RR13-4-F02` | `CLOSED_IN_CANDIDATE` | `TABLE-MACHO-LOAD-COMMAND-POLICY` owns exact uint32 dispositions; every absent numeric value is `REJECT_UNSUPPORTED` regardless of parser/header knowledge or `LC_REQ_DYLD`; every table row has a Tier-1 fixture (§12.2.2, §14.2.1) |
+| `RR13-2-N01` | `CLOSED_IN_CANDIDATE` | historical Revision-13 author memo remains unchanged; Revision 14 carries a freshly derived adversarial-row echo bound to V-14 and does not inherit 73 (§3.3, §14.2.1, V-14) |
 
-Independently closed Revision-12 results are not reopened: RR12-1 PASS; system-domain exclusion; empty
-optional registry justification; dlopen authority policy; global de-duplication/family assignment;
-expected-policy independence; privacy/later-audit model; and historical B1 non-live. These dispositions are
-author-side only and require independent Revision-13 review.
+RR13-1 PASS and RR13-2 PASS are not reopened. RR13-4's independently closed context-sensitive
+`@executable_path`, `@loader_path`, `@rpath`, fixed-point, one-image TOCTOU/materialization,
+system-domain, empty optional registry, global de-dup/family/order and privacy/later-audit surfaces remain
+normative. These are author-side dispositions only and require independent Revision-14 review.
 
 ## 17. Scope, size discipline, and disposition
 
@@ -1881,7 +2204,10 @@ themselves authority, they may drift as the document is reorganised, and no clos
 | `TABLE-PREDICATES` | predicate table | §5.2 |
 | `TABLE-CODES` | failure vocabulary | §13.1 |
 | `TABLE-TIER1-GATE` | the `N8` required Tier-1 implementation phase | §14.2 |
-| `TABLE-TIER1-ADVERSARIAL-MATRIX` | deterministic Revision-13 seed/slice/edge/context/TOCTOU/domain/optional/inventory/oracle falsifiers | §14.2.1 |
+| `TABLE-S4-A2R-M1R-ECHO-SCHEMA` | exact typed non-authoritative S4 A2R/M1R echo schema | §7.4 |
+| `TABLE-MACHO-CONTAINER-SLICE-POLICY` | closed Mach-O container encoding / ARM64 slice policy | §12.2.2 |
+| `TABLE-MACHO-LOAD-COMMAND-POLICY` | closed project-owned numeric load-command dispositions | §12.2.2 |
+| `TABLE-TIER1-ADVERSARIAL-MATRIX` | deterministic Revision-14 M1R/parser/context/TOCTOU/domain/optional/inventory/oracle falsifiers | §14.2.1 |
 | `TABLE-VERIFICATION-CHECKS` | verification checks | §15 |
 
 Compressing the load-bearing tables into prose is the exact defect `P-MB-3` identified, where a
@@ -1897,7 +2223,7 @@ names no revision-7 edit, and §1.1's history policy governs.
 A future revision **must not add a node, a stage, a rank, a predicate, a code, a check or a gate row
 without naming what it replaces, or why the addition is necessary.**
 
-The Revision-13 remediation successor **author-side** terminal disposition is recorded outside this self-identifying artifact in this run's author-verification / candidate-freeze evidence. Its permitted author outcomes are `READY_FOR_INDEPENDENT_REV13_REVIEW` or `REV13_REMEDIATION_AUTHOR_VERIFICATION_FAIL`. A frozen review candidate is still
+The Revision-14 remediation successor **author-side** terminal disposition is recorded outside this self-identifying artifact in this run's author-verification / candidate-freeze evidence. Its permitted author outcomes are `READY_FOR_INDEPENDENT_REV14_REVIEW` or `REV14_REMEDIATION_AUTHOR_VERIFICATION_FAIL`. A frozen review candidate is still
 **not independently certified**, does not become owner-approved for implementation by being frozen, and
 does not authorize plan writing or runtime execution.
 
