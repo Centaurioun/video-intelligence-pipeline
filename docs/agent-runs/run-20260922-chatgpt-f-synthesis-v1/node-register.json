@@ -1,0 +1,997 @@
+{
+  "schema_version": "1.0",
+  "run_id": "run-20260922-chatgpt-f-synthesis-v1",
+  "planning_ref": "c79452810718f114e3b21beed01756c602e41f27",
+  "synthesis_input_ref": "9d2de15951c10522263f831ed75fb0bb51d95d84",
+  "base_main": "12e3b199591511f46c9e885008ad69237f462fb7",
+  "unresolved_contradictions": [
+    "CTR-02"
+  ],
+  "chatgpt_next_wave": [
+    {
+      "goal_id": "NW-G0-PLAN",
+      "nodes": [
+        "G0-N01-PLAN-REVISION",
+        "G0-N02-PLAN-REVIEW"
+      ],
+      "priority": "CRITICAL_PATH"
+    },
+    {
+      "goal_id": "NW-X-PORTABILITY",
+      "nodes": [
+        "X-N01-WORKSPACE-VERIFIER",
+        "X-N02-FFMPEG-TEST-SEAM",
+        "X-P01-SAFE-PORTABLE-SUITES",
+        "X-P02-GENERATED-MEDIA-PORTABLE"
+      ],
+      "priority": "PARALLEL_NON_CRITICAL"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "F-C01-A-PREP",
+      "owner": "Gate 0",
+      "task": "Consume the independently reviewed Lane-A Gate-0 preparation package and its PB-1..PB-12 remediation packet.",
+      "status": "COMPLETE",
+      "dependency_precondition_ids": [],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Accepted Lane A at its frozen head; no implementation or live execution authority.",
+      "expected_evidence_result": "Reviewed current-state reconstruction, Gate-0 lineage audit, capability split, owner boundaries, and plan-remediation packet.",
+      "stop_condition": "Accepted Lane-A head and R1 PASS are both durable.",
+      "reconsideration_trigger": "New Gate-0 controller evidence supersedes the frozen findings.",
+      "provenance_source_refs": [
+        "chatgpt/gate0-prep-v1@2833c24364db1b4a57db7d80fa7db47037e36e0f",
+        "review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79"
+      ]
+    },
+    {
+      "id": "F-C02-B-PREP",
+      "owner": "Gate 1",
+      "task": "Consume the corrected and re-reviewed Gate-1 preparation package with the native/portable/local capability split.",
+      "status": "COMPLETE",
+      "dependency_precondition_ids": [],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Accepted corrected Lane B; no real benchmark, model, provider, or media execution authority.",
+      "expected_evidence_result": "Neutral benchmark readiness, metric contract, corrected evidence taxonomy, and exact Gate-0 un-park dependency.",
+      "stop_condition": "R2-B-01 is CLOSED and R2-B-02 is ACCEPTED.",
+      "reconsideration_trigger": "New Gate-1 controller evidence or an accepted Gate-0 terminal receipt changes the parked frontier.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329",
+        "review/chatgpt-b-d-v1@26217e83eed14902e97b804518c608963783f610"
+      ]
+    },
+    {
+      "id": "F-C03-C-PREP",
+      "owner": "Gate 2",
+      "task": "Consume Lane-C Gate-2 preparation while preserving C-N1 and C-N2.",
+      "status": "COMPLETE",
+      "dependency_precondition_ids": [],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Accepted Lane C; no new Gate-2 implementation or real workload authority.",
+      "expected_evidence_result": "Measurement/recovery audit, non-executable real-workload preregistration candidate, and mechanism-neutral capability split.",
+      "stop_condition": "C-N1 and C-N2 remain explicit and no infrastructure is selected.",
+      "reconsideration_trigger": "A real workload is authorized or Gate-2 controller authority changes.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16",
+        "review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79"
+      ]
+    },
+    {
+      "id": "F-C04-D-PREP",
+      "owner": "Gate 3",
+      "task": "Consume Lane-D Gate-3/FVS crosswalk and residual reassessment with the container.py dependency delta preserved.",
+      "status": "COMPLETE",
+      "dependency_precondition_ids": [],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Accepted Lane D; no residual repair epoch, protected media, promotion, or production authority.",
+      "expected_evidence_result": "Assertion-level FVS crosswalk and F-1..F-5 non-closure ruling.",
+      "stop_condition": "R2-D-01..03 are explicitly preserved.",
+      "reconsideration_trigger": "Owner reopens residual repair or Gate-3 controller authority changes.",
+      "provenance_source_refs": [
+        "chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8",
+        "review/chatgpt-b-d-v1@26217e83eed14902e97b804518c608963783f610"
+      ]
+    },
+    {
+      "id": "F-C05-E-PORTABLE",
+      "owner": "Cross-cutting",
+      "task": "Consume corrected Lane-E portability evidence including bounded FFmpeg replay and privacy-minimal Mac bundle.",
+      "status": "COMPLETE",
+      "dependency_precondition_ids": [],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Accepted corrected Lane E; Linux evidence remains Linux-only.",
+      "expected_evidence_result": "Portable test map, FFmpeg-version-sensitive bounded replay, false-GREEN/false-RED audit, and Mac residual bundle.",
+      "stop_condition": "E-B1 and E-B2 are CLOSED and no macOS inference is made.",
+      "reconsideration_trigger": "Exact FFmpeg 9.0.1 or macOS/Homebrew evidence becomes available.",
+      "provenance_source_refs": [
+        "chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1",
+        "review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79"
+      ]
+    },
+    {
+      "id": "F-C06-COLD-REVIEWS",
+      "owner": "Portfolio",
+      "task": "Consume the controlling R1/R2 cold reviews including targeted B/E re-reviews.",
+      "status": "COMPLETE",
+      "dependency_precondition_ids": [
+        "F-C01-A-PREP",
+        "F-C02-B-PREP",
+        "F-C03-C-PREP",
+        "F-C04-D-PREP",
+        "F-C05-E-PORTABLE"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Use controlling review heads, not historical intermediate verdicts.",
+      "expected_evidence_result": "A PASS; B PASS; C PASS_WITH_FINDINGS; D PASS_WITH_FINDINGS; E PASS_WITH_FINDINGS.",
+      "stop_condition": "All five lanes are synthesis-ready with non-blocking findings preserved.",
+      "reconsideration_trigger": "New repository evidence independently falsifies a closed review finding.",
+      "provenance_source_refs": [
+        "review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79",
+        "review/chatgpt-b-d-v1@26217e83eed14902e97b804518c608963783f610"
+      ]
+    },
+    {
+      "id": "PF-N01-F-COLD-REVIEW",
+      "owner": "Portfolio",
+      "task": "Fresh Sol/High cold review of this synthesis package at one frozen F head.",
+      "status": "READY",
+      "dependency_precondition_ids": [
+        "F-C06-COLD-REVIEWS"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Fresh reviewer must not author this F package; review-only branch.",
+      "expected_evidence_result": "PASS, PASS_WITH_FINDINGS, or bounded correction request over exact F head.",
+      "stop_condition": "Synthesis dependency closure, evidence discipline, owner gates, and executor partition are independently checked.",
+      "reconsideration_trigger": "Any material contradiction or executor misclassification is found.",
+      "provenance_source_refs": [
+        "c79452810718f114e3b21beed01756c602e41f27:docs/superpowers/plans/2026-09-22-chatgpt-first-remaining-work-master-plan.md"
+      ]
+    },
+    {
+      "id": "PF-O01-GRAPH-APPROVAL",
+      "owner": "Portfolio",
+      "task": "Owner approves or revises the cold-reviewed remaining-work graph before residual execution/integration.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "PF-N01-F-COLD-REVIEW"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Explicit owner decision over the reviewed graph; no implicit authorization.",
+      "expected_evidence_result": "Approved/revised executor allocation and owner boundaries.",
+      "stop_condition": "Exact reviewed F head and owner disposition are durable.",
+      "reconsideration_trigger": "Cold review returns a blocker or F is corrected to a new head.",
+      "provenance_source_refs": [
+        "c79452810718f114e3b21beed01756c602e41f27:docs/superpowers/plans/2026-09-22-chatgpt-first-remaining-work-master-plan.md"
+      ]
+    },
+    {
+      "id": "G0-N01-PLAN-REVISION",
+      "owner": "Gate 0",
+      "task": "Author the next complete authoritative Gate-0 evidence-DAG implementation-plan revision that closes PB-1..PB-12 without widening certified rev7.",
+      "status": "READY",
+      "dependency_precondition_ids": [
+        "PF-O01-GRAPH-APPROVAL",
+        "F-C01-A-PREP"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Use the certified rev7 spec/ruling and existing owner-approved plan-writing authority on the correct Gate-0 authority lineage; preserve one authoritative plan surface.",
+      "expected_evidence_result": "One complete revised frozen plan with deterministic plan-lint evidence and all PB-1..PB-12 traceably closed or explicitly still blocking.",
+      "stop_condition": "Plan is frozen once and ready for independent review; no runtime/product implementation is performed.",
+      "reconsideration_trigger": "A repair would widen rev7 architecture, shared contracts, OD-1 scope, or runtime authority.",
+      "provenance_source_refs": [
+        "controller/gate0/portfolio-v1@246bc4abadbc74a7ff0690cd45b7b606c5354bbc",
+        "chatgpt/gate0-prep-v1@2833c24364db1b4a57db7d80fa7db47037e36e0f:docs/agent-runs/run-20260922-chatgpt-a-gate0-v1/plan-remediation-packet.md"
+      ]
+    },
+    {
+      "id": "G0-N02-PLAN-REVIEW",
+      "owner": "Gate 0",
+      "task": "Perform a fresh clean review of the single frozen revised Gate-0 plan.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G0-N01-PLAN-REVISION"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Review exact frozen plan against certified rev7 spec; reviewer independent of plan author.",
+      "expected_evidence_result": "Clean PASS or explicit blocker set; no averaging of reviewer prose.",
+      "stop_condition": "PLAN_READY_FOR_OWNER_REVIEW is mechanically defensible.",
+      "reconsideration_trigger": "Review finds architecture widening or unresolved PB family.",
+      "provenance_source_refs": [
+        "review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79"
+      ]
+    },
+    {
+      "id": "G0-O01-PLAN-APPROVAL",
+      "owner": "Gate 0",
+      "task": "Approve or revise the exact cleanly reviewed Gate-0 implementation plan.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G0-N02-PLAN-REVIEW"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Explicit owner approval of the exact frozen revised plan.",
+      "expected_evidence_result": "Owner-approved implementation scope bound to one plan identity.",
+      "stop_condition": "Implementation authority is explicit and exact.",
+      "reconsideration_trigger": "Plan review is not clean or plan identity changes.",
+      "provenance_source_refs": [
+        "controller/gate0/portfolio-v1@246bc4abadbc74a7ff0690cd45b7b606c5354bbc"
+      ]
+    },
+    {
+      "id": "G0-P01-PORTABLE-IMPLEMENTATION",
+      "owner": "Gate 0",
+      "task": "Implement and verify the environment-neutral/static portion of the owner-approved Gate-0 plan with TDD on an exact snapshot.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G0-O01-PLAN-APPROVAL"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "Only the approved plan scope; no live probe, provider call, model download, entitlement widening, or protected media.",
+      "expected_evidence_result": "Approved code/tests/schemas/verifier logic with exact-SHA portable test evidence and preserved NOT_OBSERVED Mac facts.",
+      "stop_condition": "All plan-scoped portable/static behavior is green at an exact candidate SHA.",
+      "reconsideration_trigger": "A required change exceeds the approved plan or exact snapshot cannot be executed; inability to materialize remains NOT_OBSERVED rather than Codex reassignment.",
+      "provenance_source_refs": [
+        "chatgpt/gate0-prep-v1@2833c24364db1b4a57db7d80fa7db47037e36e0f"
+      ]
+    },
+    {
+      "id": "G0-M01-MAC-PREFLIGHT",
+      "owner": "Gate 0",
+      "task": "Collect target-Mac signed-build identity, codesign-derived evidence, actual App Sandbox denial behavior, and exact local runtime/tool prerequisites without running the live signed probe.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G0-P01-PORTABLE-IMPLEMENTATION"
+      ],
+      "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
+      "authority_requirement": "Exact approved Gate-0 plan/local validation scope; privacy-reduced evidence contract; any Generation-B substep must also wait for G0-O02.",
+      "expected_evidence_result": "Digest-bound Mac-local preflight evidence for signing, sandbox, tool/runtime paths, and failure prerequisites.",
+      "stop_condition": "Target-specific prerequisites are either proven or fail closed with preserved evidence.",
+      "reconsideration_trigger": "Root cause requires model download, dependency install, entitlement/signing widening, or architecture change.",
+      "provenance_source_refs": [
+        "chatgpt/gate0-prep-v1@2833c24364db1b4a57db7d80fa7db47037e36e0f",
+        "chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1"
+      ]
+    },
+    {
+      "id": "G0-O02-RUNTIME-POLICY",
+      "owner": "Gate 0",
+      "task": "Issue the exact Generation-B runtime policy decision required before Generation-B/live execution.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G0-O01-PLAN-APPROVAL",
+        "G0-P01-PORTABLE-IMPLEMENTATION"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Explicit runtime ALLOW/policy artifact; design approval alone is insufficient.",
+      "expected_evidence_result": "Exact runtime policy identity and permitted operation envelope.",
+      "stop_condition": "Policy is current, exact, and machine-bindable.",
+      "reconsideration_trigger": "Mac preflight shows the requested envelope must widen.",
+      "provenance_source_refs": [
+        "controller/gate0/portfolio-v1@246bc4abadbc74a7ff0690cd45b7b606c5354bbc"
+      ]
+    },
+    {
+      "id": "G0-O03-LIVE-PROBE-AUTH",
+      "owner": "Gate 0",
+      "task": "Explicitly authorize the live signed Stage-B/Generation-B probe.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G0-M01-MAC-PREFLIGHT",
+        "G0-O02-RUNTIME-POLICY"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Separate current authorization for the exact live signed probe and input/tool envelope.",
+      "expected_evidence_result": "Narrow live-execution authorization bound to exact candidate and runtime policy.",
+      "stop_condition": "Authorization is explicit and prerequisites remain unchanged.",
+      "reconsideration_trigger": "Candidate, signing identity, runtime policy, or required source/tool scope changes.",
+      "provenance_source_refs": [
+        "chatgpt/gate0-prep-v1@2833c24364db1b4a57db7d80fa7db47037e36e0f"
+      ]
+    },
+    {
+      "id": "G0-O05-ENV-EXCEPTION",
+      "owner": "Gate 0",
+      "task": "Authorize any model download/change, dependency installation, entitlement/signing widening, or comparable environment expansion only if proven necessary.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G0-M01-MAC-PREFLIGHT"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Exact root-cause evidence and narrow requested exception.",
+      "expected_evidence_result": "Explicit bounded exception or denial; no implied widening.",
+      "stop_condition": "Only the proven prerequisite is decided.",
+      "reconsideration_trigger": "Preflight succeeds without the exception.",
+      "provenance_source_refs": [
+        "chatgpt/gate0-prep-v1@2833c24364db1b4a57db7d80fa7db47037e36e0f"
+      ]
+    },
+    {
+      "id": "G0-M02-LIVE-PROBE",
+      "owner": "Gate 0",
+      "task": "Execute the authorized signed Mac Stage-B probe and capture validity-bearing evidence.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G0-O03-LIVE-PROBE-AUTH"
+      ],
+      "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
+      "authority_requirement": "Exact live authorization, runtime policy, approved implementation candidate, and unchanged preflight identities.",
+      "expected_evidence_result": "Signed attempt evidence, verifier result, failures if any, and terminal result/receipt candidate without automatic promotion.",
+      "stop_condition": "One valid terminal evidence package or a preserved bounded remediation/architecture stop is reached.",
+      "reconsideration_trigger": "Three root-cause-confirmed failed remediation generations in one load-bearing area or required authority widening.",
+      "provenance_source_refs": [
+        "chatgpt/gate0-prep-v1@2833c24364db1b4a57db7d80fa7db47037e36e0f"
+      ]
+    },
+    {
+      "id": "G0-N03-TERMINAL-RECON",
+      "owner": "Gate 0",
+      "task": "Repository-statically reconcile and independently verify the exact terminal Gate-0 result/receipt identity and validity.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G0-M02-LIVE-PROBE"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Consumes measured Mac evidence without upgrading it; reconciliation only.",
+      "expected_evidence_result": "Accepted terminal validity-bearing Gate-0 result/receipt SHA suitable for downstream dependency binding, or explicit non-acceptance.",
+      "stop_condition": "Exact receipt/result and acceptance provenance are durable.",
+      "reconsideration_trigger": "Verifier or independent review rejects the evidence package.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
+      ]
+    },
+    {
+      "id": "G0-O04-PROMOTION",
+      "owner": "Gate 0",
+      "task": "Decide any Gate-0 promotion after admissible Gate evidence exists.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G0-N03-TERMINAL-RECON"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Separate explicit promotion ruling.",
+      "expected_evidence_result": "Promotion/no-promotion ruling with exact evidence refs.",
+      "stop_condition": "Human ruling is durable.",
+      "reconsideration_trigger": "Evidence package changes.",
+      "provenance_source_refs": [
+        "chatgpt/gate0-prep-v1@2833c24364db1b4a57db7d80fa7db47037e36e0f"
+      ]
+    },
+    {
+      "id": "G1-N01-UPSTREAM-PROVENANCE",
+      "owner": "Gate 1",
+      "task": "Verify repository-statically that the supplied Gate-0 SHA is the accepted terminal validity-bearing result/receipt.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G0-N03-TERMINAL-RECON"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "No real Gate-1 execution; provenance verification only.",
+      "expected_evidence_result": "Exact accepted Gate-0 dependency identity and provenance.",
+      "stop_condition": "Dependency is proven or Gate 1 remains parked.",
+      "reconsideration_trigger": "Gate-0 acceptance changes or receipt is superseded.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
+      ]
+    },
+    {
+      "id": "G1-O01-REAL-SCOPE",
+      "owner": "Gate 1",
+      "task": "Select and authorize the first real comparison scope: question/estimand/changed axis, corpus authority/access, reviewers, and any model/provider intent.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G1-N01-UPSTREAM-PROVENANCE"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Human research/governance choice after eligible Gate-0 evidence; protected/source/provider/model permissions remain explicit.",
+      "expected_evidence_result": "One bounded comparison scope with assigned authority and reviewers.",
+      "stop_condition": "Scope is narrow enough for a concrete preregistration.",
+      "reconsideration_trigger": "Required corpus/provider/model access is unavailable or scope changes.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
+      ]
+    },
+    {
+      "id": "G1-N02-PREREGISTRATION",
+      "owner": "Gate 1",
+      "task": "Build the exact real Gate-1 preregistration and evidence package from the owner-selected scope.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G1-O01-REAL-SCOPE"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "No execution; preserve one changed axis, neutral metric choice, failure accounting, policy, and exact dependencies.",
+      "expected_evidence_result": "Frozen preregistration with exact arms, controls, split/query/judgment identities, metric/decision rules, coverage/retry/resource rules, and policies.",
+      "stop_condition": "All real fields are concrete and no synthetic Hit@1 default is inherited.",
+      "reconsideration_trigger": "The intended comparison is not scientifically comparable or requires architecture widening.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
+      ]
+    },
+    {
+      "id": "G1-O02-EXEC-AUTH",
+      "owner": "Gate 1",
+      "task": "Approve the exact frozen real Gate-1 preregistration and execution envelope.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G1-N02-PREREGISTRATION"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Explicit exact-scope execution approval, including provider/model/protected data when applicable.",
+      "expected_evidence_result": "Execution authority bound to frozen preregistration and dependencies.",
+      "stop_condition": "Authorized operations and exclusions are unambiguous.",
+      "reconsideration_trigger": "Any arm, metric, corpus, provider, model, or budget changes.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
+      ]
+    },
+    {
+      "id": "G1-M01-LOCAL-ARM",
+      "owner": "Gate 1",
+      "task": "Bind exact local packet/runtime identities, materialize authorized corpus/query inputs, and execute authorized local arm(s) with resource evidence.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G1-O02-EXEC-AUTH"
+      ],
+      "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
+      "authority_requirement": "Exact owner-local runtime/source authorization; no model substitution or acquisition beyond approval.",
+      "expected_evidence_result": "Local arm outputs, digests, failures/coverage, and environment/resource measurements.",
+      "stop_condition": "Frozen local arms complete or fail under preregistered rules.",
+      "reconsideration_trigger": "Exact local runtime/model/source prerequisites cannot be satisfied inside authority.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
+      ]
+    },
+    {
+      "id": "G1-P01-PROVIDER-ARM",
+      "owner": "Gate 1",
+      "task": "Execute any separately authorized provider arm in an authorized provider-capable environment; do not treat it as intrinsically Mac-local.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G1-O02-EXEC-AUTH"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "Only if the frozen comparison includes a provider arm and explicit endpoint/model/egress/retention authority plus an available authorized connector/executor exists.",
+      "expected_evidence_result": "Provider-arm outputs and exact requested/resolved backend identity with failures retained.",
+      "stop_condition": "Frozen provider arm completes or fails under its preregistered rules.",
+      "reconsideration_trigger": "No authorized provider-capable executor/credential/policy is available; then remain PARKED rather than moving to Codex by default.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
+      ]
+    },
+    {
+      "id": "G1-P02-DETERMINISTIC-VERIFY",
+      "owner": "Gate 1",
+      "task": "Verify schemas/contracts/label firewall and deterministically replay ranking, evaluation, report, and verifier logic over frozen measured artifacts.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G1-M01-LOCAL-ARM"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "Exact frozen artifacts must be materializable; measured facts remain attributed to their originating runtime.",
+      "expected_evidence_result": "Portable deterministic verification and comparison outputs with full denominators/failures.",
+      "stop_condition": "Evaluation/report package is reproducible at exact artifact identities.",
+      "reconsideration_trigger": "A required arm artifact is missing or provider arm was preregistered but not executed.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
+      ]
+    },
+    {
+      "id": "G1-N03-EVIDENCE-PACKAGE",
+      "owner": "Gate 1",
+      "task": "Assemble and repository-statically cross-check the durable comparison evidence package.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G1-P02-DETERMINISTIC-VERIFY"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Packaging/reconciliation only; no winner or promotion is inferred.",
+      "expected_evidence_result": "Comparison-specific result supporting broader study, no meaningful advantage, valid negative evidence, or insufficient evidence.",
+      "stop_condition": "Exact run/arm/dependency/provenance/failure/coverage links are closed.",
+      "reconsideration_trigger": "Static cross-check exposes identity or validity mismatch.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
+      ]
+    },
+    {
+      "id": "G1-O03-NEXT-DECISION",
+      "owner": "Gate 1",
+      "task": "Decide any broader-study or promotion-like next step from the measured comparison evidence.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G1-N03-EVIDENCE-PACKAGE"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Human decision after measured evidence; no automatic global winner.",
+      "expected_evidence_result": "Scoped next-step/no-next-step ruling.",
+      "stop_condition": "Decision is explicit and evidence-bound.",
+      "reconsideration_trigger": "Comparison validity changes.",
+      "provenance_source_refs": [
+        "chatgpt/gate1-prep-v1@4e1ab18cde0398f1c390b203005e0a67905d7329"
+      ]
+    },
+    {
+      "id": "G2-N01-DEP4-RECON",
+      "owner": "Gate 2",
+      "task": "Reconcile the DEP-4 parked state token on the owning Gate-2/state-maintenance surface without changing the substantive dependency.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "PF-O01-GRAPH-APPROVAL"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Owning Gate-2/state-maintenance authority; preserve missing Gate-0 projection-rebuild capability and no Gate-2 unblock.",
+      "expected_evidence_result": "One documented current token with historical alternate preserved.",
+      "stop_condition": "Bookkeeping token is reconciled without changing dependency semantics.",
+      "reconsideration_trigger": "Owner-approved Gate-2 design itself changes.",
+      "provenance_source_refs": [
+        "controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d",
+        "review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79"
+      ]
+    },
+    {
+      "id": "G2-O01-REAL-STUDY-SCOPE",
+      "owner": "Gate 2",
+      "task": "Authorize one exact bounded real Gate-2 workload and operation envelope.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G0-N03-TERMINAL-RECON"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Exact real workload/source authority; protected/archive access separately explicit if used; no infrastructure adoption.",
+      "expected_evidence_result": "Bounded workload authority sufficient to freeze I1 and downstream protocol inputs.",
+      "stop_condition": "Population/target/revision/operation envelope is exact.",
+      "reconsideration_trigger": "Gate-0 baseline is not acceptable or selected workload requires unauthorized media/provider/model scope.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16"
+      ]
+    },
+    {
+      "id": "G2-N02-REAL-PREREG",
+      "owner": "Gate 2",
+      "task": "Concretize and freeze the Gate-2 real-study preregistration with experiment-local bounds and exact consumed upstream identities.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G2-O01-REAL-STUDY-SCOPE"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "No measurement; Gate-1 result is required only if the chosen workload actually consumes it.",
+      "expected_evidence_result": "Concrete I1-I10-style protocol, bounds, faults, metrics, stop rules, and freeze digest with clean-negative BR-1 retained.",
+      "stop_condition": "No NOT_OBSERVED placeholder remains in executable preregistration fields.",
+      "reconsideration_trigger": "Required fault/metric is not observable or an upstream identity cannot be accepted.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16"
+      ]
+    },
+    {
+      "id": "G2-N03-ADMISSION-ASSESS",
+      "owner": "Gate 2",
+      "task": "Assess the exact future real-admission path against C-N2 and decide whether each needed semantic hardening is a bounded existing-interface fix or requires architecture/interface widening.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G2-N02-REAL-PREREG"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Assessment/design only; current M3 synthetic certification is not reopened by default.",
+      "expected_evidence_result": "Exact repair/no-repair map for P1/P2/P4/P6/P7/P8 tied to the real protocol.",
+      "stop_condition": "If existing interfaces suffice, emit bounded repair scope; if widening is needed, stop at G2-O02.",
+      "reconsideration_trigger": "The real protocol changes or current synthetic candidate is superseded.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16",
+        "review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79"
+      ]
+    },
+    {
+      "id": "G2-O02-ARCH-IF-WIDEN",
+      "owner": "Gate 2",
+      "task": "Approve any new architecture/interface required by the real-admission assessment.",
+      "status": "CANDIDATE_ONLY",
+      "dependency_precondition_ids": [
+        "G2-N03-ADMISSION-ASSESS"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Only triggered if the assessed solution actually widens architecture/interfaces.",
+      "expected_evidence_result": "Approved design boundary or explicit refusal.",
+      "stop_condition": "Architecture scope is resolved before implementation planning.",
+      "reconsideration_trigger": "Assessment shows bounded existing-interface fixes are sufficient; then this node is not needed.",
+      "provenance_source_refs": [
+        "review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79"
+      ]
+    },
+    {
+      "id": "G2-P01-ADMISSION-FIX",
+      "owner": "Gate 2",
+      "task": "Implement any authorized bounded semantic real-admission fixes with TDD before the real study.",
+      "status": "CANDIDATE_ONLY",
+      "dependency_precondition_ids": [
+        "G2-N03-ADMISSION-ASSESS"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "Only after the real-study scope is authorized; if G2-O02 is triggered, its design approval and plan must also precede implementation.",
+      "expected_evidence_result": "Exact real-admission verifier behavior for the frozen protocol without changing M3 historical evidence.",
+      "stop_condition": "Required semantics are fail-closed and verified on an exact candidate.",
+      "reconsideration_trigger": "Implementation exposes new architecture or invalidates the frozen preregistration.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16"
+      ]
+    },
+    {
+      "id": "G2-M01-REAL-MEASUREMENTS",
+      "owner": "Gate 2",
+      "task": "On the exact local Mac/runtime, verify honest B0, execute the authorized real serial workload, and collect deterministic interruption/restart/recovery and resource distributions.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G2-N02-REAL-PREREG",
+        "G2-N03-ADMISSION-ASSESS"
+      ],
+      "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
+      "authority_requirement": "Exact workload, upstream set, accepted runtime/sandbox identity, dispatch-time ALLOW, and any required admission fix.",
+      "expected_evidence_result": "Measured workload/resource/recovery artifacts; no mechanism adoption action.",
+      "stop_condition": "Frozen repetitions/fault schedule complete or protocol-valid stop branch is reached.",
+      "reconsideration_trigger": "Preconditions fail, class is ambiguous, observability is insufficient, or three remediation generations fail in one load-bearing area.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16"
+      ]
+    },
+    {
+      "id": "G2-P02-DISPOSITION-REPLAY",
+      "owner": "Gate 2",
+      "task": "Deterministically replay classification/verifier logic over the frozen Mac-measured artifacts and emit the machine disposition.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G2-M01-REAL-MEASUREMENTS"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "Exact measured artifacts must be safely materializable; no re-measurement claim.",
+      "expected_evidence_result": "BR-1..BR-9 disposition with MECHANISM_JUSTIFIED=NONE unless valid BR-8 criteria are actually met.",
+      "stop_condition": "Disposition is reproducible from frozen inputs.",
+      "reconsideration_trigger": "A classification requires a load-bearing local rerun not represented in the artifact set.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16"
+      ]
+    },
+    {
+      "id": "G2-N04-EVIDENCE-PACKAGE",
+      "owner": "Gate 2",
+      "task": "Assemble the durable real-study evidence package and repository-static provenance check.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G2-P02-DISPOSITION-REPLAY"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Packaging only; no mechanism adoption or Gate promotion.",
+      "expected_evidence_result": "Defensible clean negative, invalid/inconclusive outcome, or one uniquely eligible later mechanism evaluation candidate.",
+      "stop_condition": "All measurements, faults, bounds, identities, and disposition are linked.",
+      "reconsideration_trigger": "Provenance or validity cross-check fails.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16"
+      ]
+    },
+    {
+      "id": "G2-O03-MECHANISM-EVAL",
+      "owner": "Gate 2",
+      "task": "Authorize later evaluation of one smallest named mechanism only if valid BR-8 is reached.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G2-N04-EVIDENCE-PACKAGE"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Valid uniquely classified BR-8 plus a separate simple-versus-candidate study plan.",
+      "expected_evidence_result": "Evaluation authority only; adoption remains false until measured comparison.",
+      "stop_condition": "One mechanism evaluation scope is explicit or NONE remains.",
+      "reconsideration_trigger": "Outcome is BR-1..BR-7/BR-9 or classification ceases to be unique.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16"
+      ]
+    },
+    {
+      "id": "G2-O04-PROMOTION",
+      "owner": "Gate 2",
+      "task": "Decide any Gate-2 promotion after eligible evidence exists.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G2-N04-EVIDENCE-PACKAGE"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Separate explicit promotion ruling.",
+      "expected_evidence_result": "Promotion/no-promotion ruling.",
+      "stop_condition": "Human ruling is durable.",
+      "reconsideration_trigger": "Evidence package changes.",
+      "provenance_source_refs": [
+        "chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16"
+      ]
+    },
+    {
+      "id": "G3-O01-REOPEN-RESIDUAL",
+      "owner": "Gate 3",
+      "task": "Decide once whether to reopen a bounded residual-repair epoch for F-1..F-5.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "PF-O01-GRAPH-APPROVAL"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "One reopening/scope authorization; not five architecture approvals.",
+      "expected_evidence_result": "Exact residuals authorized for repair/measurement and exclusions.",
+      "stop_condition": "Repair epoch scope is explicit.",
+      "reconsideration_trigger": "Owner elects to leave historical residuals parked.",
+      "provenance_source_refs": [
+        "controller/gate3/portfolio-v1@af60ab8d42c481dbbd2ecb141f3d130ab16accc1",
+        "review/chatgpt-b-d-v1@26217e83eed14902e97b804518c608963783f610"
+      ]
+    },
+    {
+      "id": "G3-P01-REPAIR-F1F2F3F5",
+      "owner": "Gate 3",
+      "task": "Use TDD to repair F-1, F-3, F-5 and any F-2 solution that stays within existing FR-15 semantics.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G3-O01-REOPEN-RESIDUAL"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "Owner reopened repair; existing frozen semantics only. Any F-2 interface/schema/subsystem widening stops for design approval.",
+      "expected_evidence_result": "Smallest verified fixes with residual-specific RED/GREEN evidence at an exact candidate SHA.",
+      "stop_condition": "Authorized implementation residuals are green and independently reviewable.",
+      "reconsideration_trigger": "A proposed repair widens architecture or three remediation generations fail in a load-bearing area.",
+      "provenance_source_refs": [
+        "chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8",
+        "review/chatgpt-b-d-v1@26217e83eed14902e97b804518c608963783f610"
+      ]
+    },
+    {
+      "id": "G3-P02-PORTABLE-CERT",
+      "owner": "Gate 3",
+      "task": "Run safe Gate-3/FVS synthetic/parser/refinement/receipt/QC/adversarial suites on the repaired exact candidate.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G3-P01-REPAIR-F1F2F3F5"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "No protected media or production; exact snapshot required.",
+      "expected_evidence_result": "Portable regression/certification evidence for the repaired semantics.",
+      "stop_condition": "Portable suites are green or an exact blocker is preserved.",
+      "reconsideration_trigger": "Failure is environment-specific rather than portable.",
+      "provenance_source_refs": [
+        "chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8",
+        "chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1"
+      ]
+    },
+    {
+      "id": "G3-M01-F4-TIMING",
+      "owner": "Gate 3",
+      "task": "Measure the authoritative Gate-3 workload span on the exact Mac/local runtime to close or preserve F-4.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G3-P01-REPAIR-F1F2F3F5"
+      ],
+      "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
+      "authority_requirement": "Owner reopened repair and exact repaired candidate is frozen; no protected/archive campaign implied.",
+      "expected_evidence_result": "Credible wall-clock/lease/resource evidence over the governed span.",
+      "stop_condition": "F-4 is closed by measured evidence or remains explicit.",
+      "reconsideration_trigger": "Measurement definition itself is invalid or would require architecture widening.",
+      "provenance_source_refs": [
+        "chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8",
+        "review/chatgpt-b-d-v1@26217e83eed14902e97b804518c608963783f610"
+      ]
+    },
+    {
+      "id": "G3-N01-REPAIR-RECON",
+      "owner": "Gate 3",
+      "task": "Independently reconcile the repaired residual package; preserve the current-main container.py provenance delta.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G3-P02-PORTABLE-CERT",
+        "G3-M01-F4-TIMING"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Review/reconciliation only; no promotion.",
+      "expected_evidence_result": "Exact F-1..F-5 closure matrix with R2-D-01 provenance preserved.",
+      "stop_condition": "Every authorized residual is closed or explicitly still open.",
+      "reconsideration_trigger": "Dependency-aware review finds an unexamined semantic delta.",
+      "provenance_source_refs": [
+        "review/chatgpt-b-d-v1@26217e83eed14902e97b804518c608963783f610"
+      ]
+    },
+    {
+      "id": "G3-O02-PROMOTION",
+      "owner": "Gate 3",
+      "task": "Decide formal Gate-3 maturity/Gate promotion from an exact accepted evidence package.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G3-N01-REPAIR-RECON"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Explicit owner/controller ruling; FVS success never self-promotes.",
+      "expected_evidence_result": "Promotion/no-promotion ruling.",
+      "stop_condition": "Human ruling is durable.",
+      "reconsideration_trigger": "Evidence package changes.",
+      "provenance_source_refs": [
+        "controller/gate3/portfolio-v1@af60ab8d42c481dbbd2ecb141f3d130ab16accc1"
+      ]
+    },
+    {
+      "id": "G3-O03-REAL-SCOPE",
+      "owner": "Gate 3",
+      "task": "Authorize any protected/archive real Gate-3 campaign and define exact source, allowed stages, retention, tooling, and non-production/production boundary.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Separate explicit protected/archive source authorization; no inference from FVS.",
+      "expected_evidence_result": "Exact real-source operation envelope.",
+      "stop_condition": "Source and allowed operations are exact.",
+      "reconsideration_trigger": "Production/export is desired, which requires its own later approval/design.",
+      "provenance_source_refs": [
+        "chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8"
+      ]
+    },
+    {
+      "id": "G3-M02-REAL-NONPROD",
+      "owner": "Gate 3",
+      "task": "Execute an authorized protected/archive non-production source-native refine/render/technical-QC chain on the controlled local environment.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G3-O03-REAL-SCOPE"
+      ],
+      "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
+      "authority_requirement": "Exact source/operation authority and any governing implementation plan; production/export remains false unless separately approved.",
+      "expected_evidence_result": "Source-native measured evidence, immutable source identity, local output and technical QC records.",
+      "stop_condition": "Authorized real chain completes or fails with preserved evidence.",
+      "reconsideration_trigger": "Required operation exceeds non-production scope or source authority.",
+      "provenance_source_refs": [
+        "chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8"
+      ]
+    },
+    {
+      "id": "G3-O04-EDITORIAL-QC",
+      "owner": "Gate 3",
+      "task": "Define/perform the human editorial-QC decision and any visual/audio observation policy for an authorized real output.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G3-M02-REAL-NONPROD"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Human review; preserve EDITORIAL_INFERENCE, VISUALLY_OBSERVED, and AUDIO_OBSERVED as distinct evidence.",
+      "expected_evidence_result": "Explicit human editorial-QC record and separately scoped visual/audio observations where actually made.",
+      "stop_condition": "No technical-QC result is substituted for editorial/visual/audio evidence.",
+      "reconsideration_trigger": "No real output exists or required media cannot be reviewed.",
+      "provenance_source_refs": [
+        "chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8"
+      ]
+    },
+    {
+      "id": "G3-N02-REAL-EVIDENCE-PACKAGE",
+      "owner": "Gate 3",
+      "task": "Assemble and statically verify the authorized real Gate-3 evidence package.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "G3-M02-REAL-NONPROD",
+        "G3-O04-EDITORIAL-QC"
+      ],
+      "primary_executor_class": "CHATGPT_NATIVE",
+      "authority_requirement": "Packaging/reconciliation only.",
+      "expected_evidence_result": "Attributable real-output evidence without archive-wide, production, or promotion overclaim.",
+      "stop_condition": "All evidence classes and exact source/output identities are linked.",
+      "reconsideration_trigger": "Evidence gaps remain.",
+      "provenance_source_refs": [
+        "chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8"
+      ]
+    },
+    {
+      "id": "G3-O05-PRODUCTION",
+      "owner": "Gate 3",
+      "task": "Authorize production renderer/export only after governing design/plan and prerequisite evidence exist.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G3-N02-REAL-EVIDENCE-PACKAGE"
+      ],
+      "primary_executor_class": "OWNER_REQUIRED",
+      "authority_requirement": "Separate production/export approval.",
+      "expected_evidence_result": "Exact production scope or continued prohibition.",
+      "stop_condition": "Production decision is explicit.",
+      "reconsideration_trigger": "No production need is demonstrated or governing design is absent.",
+      "provenance_source_refs": [
+        "chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8"
+      ]
+    },
+    {
+      "id": "G3-M03-PRODUCTION",
+      "owner": "Gate 3",
+      "task": "Execute production render/export and final technical validation only if later explicitly authorized and governed.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "G3-O05-PRODUCTION"
+      ],
+      "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
+      "authority_requirement": "Approved production design/plan plus exact owner authorization; currently absent.",
+      "expected_evidence_result": "Production artifact and QC evidence, if this future path is ever activated.",
+      "stop_condition": "Approved production objective completes or fails within authority.",
+      "reconsideration_trigger": "No approved production design/plan exists; remain parked.",
+      "provenance_source_refs": [
+        "chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8"
+      ]
+    },
+    {
+      "id": "X-N01-WORKSPACE-VERIFIER",
+      "owner": "Cross-cutting",
+      "task": "Reconcile the stale generic workspace verifier source-boundary guard with current authorized src/gate3 and src/vip_fvs surfaces using RED-GREEN TDD; do not simply delete the guard.",
+      "status": "READY",
+      "dependency_precondition_ids": [
+        "PF-O01-GRAPH-APPROVAL"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "Existing current-main authority only; no production/runtime architecture widening.",
+      "expected_evidence_result": "A current-source-boundary verifier that remains fail-closed without false-red on authorized current source trees.",
+      "stop_condition": "Exact-snapshot verifier tests prove both allowed current paths and rejection of unauthorized paths.",
+      "reconsideration_trigger": "The source-boundary policy itself requires architecture/authority change.",
+      "provenance_source_refs": [
+        "main@12e3b199591511f46c9e885008ad69237f462fb7:scripts/verify-workspace.sh",
+        "chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1"
+      ]
+    },
+    {
+      "id": "X-N02-FFMPEG-TEST-SEAM",
+      "owner": "Cross-cutting",
+      "task": "Implement the bounded test-only explicit FFmpeg/ffprobe executable-path injection so generated-media tests can run against explicit identified binaries without a production abstraction.",
+      "status": "READY",
+      "dependency_precondition_ids": [
+        "PF-O01-GRAPH-APPROVAL"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "Test-only portability change with TDD; retain absolute tool identity/hash; no generalized production tool subsystem.",
+      "expected_evidence_result": "Generated-media tests parameterized by explicit executables and still fail closed on wrong/missing tool identity.",
+      "stop_condition": "RED-GREEN evidence shows portability without weakening timing expectations.",
+      "reconsideration_trigger": "Change would require a new production interface or semantic weakening.",
+      "provenance_source_refs": [
+        "chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1"
+      ]
+    },
+    {
+      "id": "X-P01-SAFE-PORTABLE-SUITES",
+      "owner": "Cross-cutting",
+      "task": "Run high-value pure Python/schema/parser/verifier Gate-0, Gate-3 and VIP-FVS suites at exact target commits when materializable.",
+      "status": "READY",
+      "dependency_precondition_ids": [
+        "PF-O01-GRAPH-APPROVAL"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "Exact snapshot and dependency identity; generated/private media, Mac signing and protected media excluded.",
+      "expected_evidence_result": "Fresh Linux-portable execution evidence or honest NOT_OBSERVED if exact snapshot cannot be materialized.",
+      "stop_condition": "Selected safe suites complete on exact refs.",
+      "reconsideration_trigger": "Failure proves a platform/tool-specific dependency.",
+      "provenance_source_refs": [
+        "chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1"
+      ]
+    },
+    {
+      "id": "X-P02-GENERATED-MEDIA-PORTABLE",
+      "owner": "Cross-cutting",
+      "task": "Run generated-media tests with explicit identified Linux FFmpeg/ffprobe binaries after the test-only seam.",
+      "status": "BLOCKED",
+      "dependency_precondition_ids": [
+        "X-N02-FFMPEG-TEST-SEAM"
+      ],
+      "primary_executor_class": "CHATGPT_PORTABLE_EXECUTABLE",
+      "authority_requirement": "Generated media only; exact executable identities/hashes recorded.",
+      "expected_evidence_result": "Version-qualified portable generated-media behavior; no macOS inference.",
+      "stop_condition": "Tests run reproducibly or remain version-sensitive with exact evidence.",
+      "reconsideration_trigger": "Exact repository semantics require Homebrew/macOS behavior rather than generic explicit-tool behavior.",
+      "provenance_source_refs": [
+        "chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1"
+      ]
+    },
+    {
+      "id": "X-M01-MAC-TOOLCHAIN",
+      "owner": "Cross-cutting",
+      "task": "Collect exact Homebrew/macOS FFmpeg/ffprobe identity and run only load-bearing Mac-sensitive generated-media/workspace checks using the privacy-minimal bundle.",
+      "status": "PARKED",
+      "dependency_precondition_ids": [
+        "X-N02-FFMPEG-TEST-SEAM"
+      ],
+      "primary_executor_class": "CODEX_MAC_LOCAL_REQUIRED",
+      "authority_requirement": "Later owner-approved Codex Goal; generated media only unless a Gate-specific authorization separately permits more.",
+      "expected_evidence_result": "Exact Homebrew/macOS tool/test evidence, preserving known workspace-verifier history and sanitization.",
+      "stop_condition": "Only genuinely Mac-bound claims are collected.",
+      "reconsideration_trigger": "Portable evidence makes the Mac-specific claim non-load-bearing.",
+      "provenance_source_refs": [
+        "chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1"
+      ]
+    }
+  ]
+}

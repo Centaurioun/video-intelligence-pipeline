@@ -1,0 +1,24 @@
+# Parked / Rejected / Superseded Map
+
+| Item | Branch/head/path | Classification | Reason |
+| --- | --- | --- | --- |
+| Obsolete Lane-B reviewed head | chatgpt/gate1-prep-v1@c3224e0c900ffba91a16cc3a59353b25a47c1ec1 | SUPERSEDED | Corrected accepted head 4e1ab18cde0398f1c390b203005e0a67905d7329 closes R2-B-01 and accepts R2-B-02 split. |
+| Historical Lane-B NEEDS_WORK verdict | review/chatgpt-b-d-v1@26217e83eed14902e97b804518c608963783f610: lane-b-cold-review.md | SUPERSEDED | Controlling targeted re-review records B_FINAL_VERDICT=PASS. Historical memo remains provenance. |
+| Obsolete Lane-E reviewed head | chatgpt/cross-cutting-portable-v1@6ed62be28fd72931836dd42fd94281e988cb32a5 | SUPERSEDED | Corrected accepted head 1e46352bc12cafd5745f48268e711d44b12171d1 closes E-B1/E-B2. |
+| Historical Lane-E NEEDS_WORK verdict | review/chatgpt-a-c-e-v1@4b60fa6188c94b080e19c8c977aec1517beebe79: lane-e-cold-review.md | SUPERSEDED | Controlling targeted re-review records PASS_WITH_FINDINGS. Historical memo remains provenance. |
+| Gate-0 old A1-A17 recovery architecture as current repair target | controller/gate0/portfolio-v1@246bc4abadbc74a7ff0690cd45b7b606c5354bbc: historical recovery artifacts | SUPERSEDED | Architecture reset says replace with history; do not run a fourth patch generation. |
+| Gate-0 Lane-A plan-remediation packet as the authoritative full plan | chatgpt/gate0-prep-v1@2833c24364db1b4a57db7d80fa7db47037e36e0f: plan-remediation-packet.md | REJECT | Preparation packet only; authoritative next full plan must live on the correct Gate-0 authority lineage. |
+| Main-handoff Gate-0 old controller/frontier text | main@12e3b199591511f46c9e885008ad69237f462fb7: docs/project/01_CURRENT_STATE_AND_HANDOFF.md and 02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md | SUPERSEDED | Stale relative to Gate-0 controller 246bc4abadbc74a7ff0690cd45b7b606c5354bbc; preserve history until independent state reconciliation updates main. |
+| Silent DEP-4 token normalization | controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d vs approved design | PARK | CTR-02 remains unresolved bookkeeping; substantive dependency stays parked. |
+| Immediate Gate-2 semantic-hardening implementation | chatgpt/gate2-prep-v1@aeb35c442568da70372c12ccff66d3b30e07cd16: C-N2 | PARK | Current implementation authority is exhausted; real protocol/workload must first become concrete and authorized. |
+| Queue/cache/scheduler/persistence/vector/Drive/proxy infrastructure adoption | Gate-2 current state | REJECT | RELIABILITY_DEFICIT=NOT_OBSERVED and MECHANISM_JUSTIFIED=NONE. No mechanism is selected. |
+| Treat FVS as Gate-0 terminal receipt or Gate-1 winner evidence | main@12e3b199591511f46c9e885008ad69237f462fb7: FVS evidence | REJECT | FVS does not answer Gate-0 diagnostic baseline question and cannot unpark Gate 1. |
+| Treat FVS as Gate-2 reliability/scale evidence | main@12e3b199591511f46c9e885008ad69237f462fb7: FVS evidence | REJECT | One bounded functional source is not a real reliability/scale workload or recovery study. |
+| Treat FVS analogous mechanisms as repair of Gate-3 F-1..F-5 | main@12e3b199591511f46c9e885008ad69237f462fb7 + Lane D/R2 | REJECT | Original residual-bearing path remains unrepaired; R2 dependency-aware check confirms non-closure. |
+| Gate-3 dedicated historical Lane-D manifest backfill | chatgpt/gate3-prep-v1@42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8 | PARK | Missing artifact is non-blocking and reconstructable; do not fabricate historical evidence unless D is explicitly reopened. |
+| Gate-3 residual repair epoch | controller/gate3/portfolio-v1@af60ab8d42c481dbbd2ecb141f3d130ab16accc1 | PARK | Requires one owner reopening/scope decision; then F-1/F-3/F-5 and bounded F-2 are ordinary implementation fixes, F-4 is measurement closure. |
+| Exact FFmpeg 9.0.1 behavior inferred from uploaded n9.0.2 | chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1 | REJECT | Correct conclusion is only FFMPEG_VERSION_SENSITIVE. |
+| macOS/Homebrew behavior inferred from Linux replay | chatgpt/cross-cutting-portable-v1@1e46352bc12cafd5745f48268e711d44b12171d1 | REJECT | Linux != macOS; exact Homebrew behavior remains NOT_OBSERVED. |
+| Generated-media tests classified intrinsically Mac-only | main@12e3b199591511f46c9e885008ad69237f462fb7: tests/vip_fvs/integration | SUPERSEDED | They are Mac-sensitive as authored because of hardcoded Homebrew paths; underlying generated-media behavior is portable with explicit tool identity. |
+| Generalized cross-platform production tool abstraction | Lane E candidate-improvements.md | REJECT | Wider interface without measured need; bounded test-only seam is sufficient candidate. |
+| Protected/archive execution, production/export, Gate promotion | all Gates | PARK | Explicit owner authority remains absent; FVS does not widen it. |
