@@ -272,7 +272,7 @@ design mechanisms are mapped; §"Plan Self-Review A" reports the residual gap co
 |---|---|---|
 | `TABLE-NODES` S0…S13 identity/owner/consumer model | 1, 6, 8, 12, 13 | `test_evidence_dag_constants.py`, `..._anchor.py`, `..._seal.py`, `..._results.py`, `..._package.py` |
 | `TABLE-STAGES` N0…N8 + sub-stage order `N4a≺N4b`, `N6a≺N6b≺N6c` | 15 | `test_evidence_dag_orchestrator.py` |
-| `TABLE-EDGES` / `TABLE-NONEDGES` rank discipline | 1, 15 | `test_evidence_dag_constants.py::test_edge_and_nonedge_tables_match_the_certified_design`, `test_evidence_dag_orchestrator.py::test_stage_machine_refuses_out_of_order_transitions` |
+| `TABLE-EDGES` / `TABLE-NONEDGES` rank discipline | 1, 15 | `test_evidence_dag_constants.py::test_edge_and_nonedge_tables_match_the_certified_design`, `test_evidence_dag_orchestrator.py::test_stage_and_substage_order_is_exact` |
 | `P1` authority echo coherence | 4 | `test_evidence_dag_authority.py` |
 | `P2` generation identity | 4 | `test_evidence_dag_authority.py::test_generation_identity_is_derived_and_collision_fails_closed` |
 | `P3a` render-input boundary | 5 | `test_evidence_dag_snapshot.py::test_p3a_fails_when_render_input_is_not_the_frozen_s1` |
@@ -296,7 +296,7 @@ design mechanisms are mapped; §"Plan Self-Review A" reports the residual gap co
 | `P19` reference closure | 10 | `test_evidence_dag_references.py` |
 | `P20` retention closure (Mode A/B, closed set, no third mode) | 11 | `test_evidence_dag_retention.py` |
 | `P21` additive package | 13 | `test_evidence_dag_package.py` |
-| `P22` Tier-1 aggregate | 14 | `test_evidence_dag_tier1_gate.py::test_p22_is_the_conjunction_of_capability_rows` |
+| `P22` Tier-1 aggregate | 14 | `test_evidence_dag_tier1_gate.py::test_p22_is_conjunction_of_18_capability_rows` |
 | `P23` gate-coverage closure (non-recursive) | 14 | `test_evidence_dag_tier1_gate.py::test_p23_covers_every_machine_predicate_except_itself_including_p22` |
 | `P24` envelope-reference acceptance | 5 | `test_evidence_dag_snapshot.py::test_p24_rejects_unknown_execution_mode_and_missing_target_safety_ref` |
 | `P25` raw-discovery prohibition | 13 | `test_evidence_dag_package.py::test_p25_rejects_raw_discovery_digest_in_package_or_ledger` |
@@ -307,7 +307,7 @@ design mechanisms are mapped; §"Plan Self-Review A" reports the residual gap co
 | `S7`→`S9`→`S13` topology and parent rules | 6, 8, 13 | `test_evidence_dag_package.py::test_package_parents_are_anchor_then_seal_and_adds_result_paths` |
 | `B1` constant + `§8.4`/`§8.5`/`§10.2` semantics | 1, 3, 9 | `test_evidence_dag_constants.py::test_b1_constant_is_the_normative_value`, `test_evidence_dag_macho.py::test_code_directory_identity_is_the_sha256_of_the_directory_blob` |
 | exact `S8` capture definition | 9 | `test_evidence_dag_s8.py::test_capture_is_exact_slice_plus_one_newline` |
-| `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)` | 9 | `test_evidence_dag_s8.py::test_parsed_equality_is_separate_from_byte_identity` |
+| `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)` | 9 | `test_evidence_dag_s8.py::test_p8_requires_byte_exact_retention_and_separate_parsed_equality` |
 | `NON_LOAD_BEARING` payload→`S8` transform | 9 | `test_evidence_dag_s8.py::test_non_load_bearing_helper_is_byte_preserving_and_not_consulted` |
 | seven special slots incl. −4/−6 all-zero, supported-schema scoping | 1, 3, 7 | `test_evidence_dag_constants.py::test_special_slot_disposition_is_exhaustive`, `test_evidence_dag_macho.py::test_special_slot_digests_match_named_preimages`, `test_evidence_dag_projection.py::test_p12_fails_closed_when_unbound_slot_minus_four_is_non_zero` |
 | §12.4/§12.5/§12.6 privacy rule; no CN/email/personal name/DR expression/standalone team id | 1, 7, 13 | `test_evidence_dag_projection.py::test_p13_flags_forbidden_personal_classes_in_declared_members`, `test_evidence_dag_package.py::test_p25_rejects_raw_discovery_digest_in_package_or_ledger` |
@@ -331,9 +331,9 @@ design mechanisms are mapped; §"Plan Self-Review A" reports the residual gap co
 | capability: package retention + additivity | 11, 13 | `test_evidence_dag_package.py`, `test_evidence_dag_retention.py` |
 | capability: envelope-reference acceptance | 5 | `test_evidence_dag_snapshot.py::test_p24_rejects_unknown_execution_mode_and_missing_target_safety_ref` |
 | capability: raw-discovery prohibition | 13 | `test_evidence_dag_package.py::test_p25_rejects_raw_discovery_digest_in_package_or_ledger` |
-| capability: Tier-1 conjunction | 14 | `test_evidence_dag_tier1_gate.py::test_p22_is_the_conjunction_of_capability_rows` |
-| capability: gate-coverage closure | 14 | `test_evidence_dag_tier1_gate.py::test_p23_domain_excludes_itself_and_closes_over_every_other_predicate` |
-| capability: `S9` later re-measurement | 14 | `test_evidence_dag_tier1_gate.py::test_row_21_reverifies_from_the_seal_tree_without_codesign` |
+| capability: Tier-1 conjunction | 14 | `test_evidence_dag_tier1_gate.py::test_p22_is_conjunction_of_18_capability_rows` |
+| capability: gate-coverage closure | 14 | `test_evidence_dag_tier1_gate.py::test_p23_covers_every_machine_predicate_except_itself_including_p22` |
+| capability: `S9` later re-measurement | 14 | `test_evidence_dag_tier1_gate.py::test_row_21_reverifies_from_seal_bytes_without_codesign` |
 
 ---
 
@@ -5098,7 +5098,7 @@ Before this plan is frozen for independent review, the authoring run must execut
 | 12 | 4 |
 | 13 | 6 |
 | 14 | 7 |
-| 15 | 6 |
+| 15 | 7 |
 | 16 | 3 |
 | 17 | 7 |
 | **Total** | **116** |
@@ -5118,7 +5118,7 @@ for task in range(1, 18):
         "## Authority Separation for Future Execution", start)
     counts[task] = len(re.findall(r"^def test_[A-Za-z0-9_]+\(", plan[start:end], re.M))
 assert counts == {1:11,2:8,3:8,4:4,5:9,6:5,7:11,8:6,9:7,10:5,11:9,12:4,
-                  13:6,14:7,15:6,16:3,17:7}
+                  13:6,14:7,15:7,16:3,17:7}
 assert sum(counts.values()) == 116
 ~~~
 
