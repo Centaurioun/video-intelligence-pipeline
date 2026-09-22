@@ -168,7 +168,7 @@
       "id": "G0-N01-PLAN-REVISION",
       "owner": "Gate 0",
       "task": "Author the next complete authoritative Gate-0 evidence-DAG implementation-plan revision that closes PB-1..PB-12 without widening certified rev7.",
-      "status": "READY",
+      "status": "BLOCKED",
       "dependency_precondition_ids": [
         "PF-O01-GRAPH-APPROVAL",
         "F-C01-A-PREP"
@@ -911,7 +911,7 @@
       "id": "X-N01-WORKSPACE-VERIFIER",
       "owner": "Cross-cutting",
       "task": "Reconcile the stale generic workspace verifier source-boundary guard with current authorized src/gate3 and src/vip_fvs surfaces using RED-GREEN TDD; do not simply delete the guard.",
-      "status": "READY",
+      "status": "BLOCKED",
       "dependency_precondition_ids": [
         "PF-O01-GRAPH-APPROVAL"
       ],
@@ -929,7 +929,7 @@
       "id": "X-N02-FFMPEG-TEST-SEAM",
       "owner": "Cross-cutting",
       "task": "Implement the bounded test-only explicit FFmpeg/ffprobe executable-path injection so generated-media tests can run against explicit identified binaries without a production abstraction.",
-      "status": "READY",
+      "status": "BLOCKED",
       "dependency_precondition_ids": [
         "PF-O01-GRAPH-APPROVAL"
       ],
@@ -946,7 +946,7 @@
       "id": "X-P01-SAFE-PORTABLE-SUITES",
       "owner": "Cross-cutting",
       "task": "Run high-value pure Python/schema/parser/verifier Gate-0, Gate-3 and VIP-FVS suites at exact target commits when materializable.",
-      "status": "READY",
+      "status": "BLOCKED",
       "dependency_precondition_ids": [
         "PF-O01-GRAPH-APPROVAL"
       ],
