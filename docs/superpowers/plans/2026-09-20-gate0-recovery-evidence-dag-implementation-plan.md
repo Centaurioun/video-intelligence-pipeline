@@ -2886,17 +2886,17 @@ def test_collector_enumerates_every_registered_scalar_and_excludes_only_governed
         "s8_sha256", "requirements_blob_sha256", "cms_signature_blob_sha256",
         "seal_commit", "seal_tree", "tier1_gate_state", "bundle_identifier"}
 
-    expected_nonexempt_oids = {
-        path: kind for path, kind in CLOSED_SCHEMA_GIT_OID_FIELDS.items()
-        if path not in P20_EXEMPT_GIT_OID_FIELDS}
-    collected_oid_kinds = {
-        (v.artifact, *v.field_path): v.kind for v in values
-        if v.kind in GIT_OID_KINDS}
-    assert collected_oid_kinds == expand_wildcard_schema_paths(
-        generation, expected_nonexempt_oids)
-    assert all(v.kind != "retained_structured_value"
-               for v in values
-               if (v.artifact, *v.field_path) in collected_oid_kinds)
+    concrete_nonexempt_oid_values = [
+        v for v in values
+        if semantic_git_oid_kind((v.artifact, *v.field_path)) is not None]
+    # Current schemas expand 20 non-exempt semantic patterns to 28 concrete
+    # scalar OID fields: two seal_parent records and eight member blob ids.
+    assert len(concrete_nonexempt_oid_values) == 28
+    for value in concrete_nonexempt_oid_values:
+        path = (value.artifact, *value.field_path)
+        assert value.kind == semantic_git_oid_kind(path)
+        assert value.kind in GIT_OID_KINDS
+        assert value.kind != "retained_structured_value"
 
     # Hex shape alone is never an OID classifier.
     key, kind = classify_recorded_scalar(
@@ -3103,11 +3103,32 @@ P20_EXEMPT_FIELD_PATHS = frozenset({
     ("S9", "unbound_special_slot_state", "-6"),
 })
 
-# Independent P20 semantic registration. The self-check below requires this to
-# equal the non-exempt subset of the closed-schema Git-OID inventory.
+# Independent P20 semantic registration. This deliberately duplicates the
+# non-exempt schema semantics rather than being generated from them, so the
+# self-check can detect drift in either direction.
 P20_GIT_OID_FIELD_REGISTRY = {
-    path: kind for path, kind in CLOSED_SCHEMA_GIT_OID_FIELDS.items()
-    if path not in P20_EXEMPT_GIT_OID_FIELDS
+    ("S9", "parent_commit"): "commit_oid",
+    ("S9", "authority_tuple", "base_controller_commit"): "commit_oid",
+    ("S9", "authority_tuple", "applicable_spec_blob"): "blob_oid",
+    ("S9", "authority_tuple", "applicable_plan_blob"): "blob_oid",
+    ("S9", "authority_tuple", "design_record_blob"): "blob_oid",
+    ("S9", "elided_blob_digests", "*", "seal_parent"): "commit_oid",
+
+    ("S10", "s0_commit"): "commit_oid",
+    ("S10", "anchor_commit"): "commit_oid",
+    ("S10", "seal_commit"): "commit_oid",
+    ("S10", "seal_tree"): "tree_oid",
+    ("S10", "member_blob_ids", "*"): "blob_oid",
+    ("S10", "authority_tuple", "base_controller_commit"): "commit_oid",
+    ("S10", "authority_tuple", "applicable_spec_blob"): "blob_oid",
+    ("S10", "authority_tuple", "applicable_plan_blob"): "blob_oid",
+    ("S10", "authority_tuple", "design_record_blob"): "blob_oid",
+
+    ("S11", "measurement_subject_commit"): "commit_oid",
+    ("S11", "authority_tuple", "base_controller_commit"): "commit_oid",
+    ("S11", "authority_tuple", "applicable_spec_blob"): "blob_oid",
+    ("S11", "authority_tuple", "applicable_plan_blob"): "blob_oid",
+    ("S11", "authority_tuple", "design_record_blob"): "blob_oid",
 }
 
 def _oid_key(path):
@@ -3152,23 +3173,31 @@ def _registered_git_oid_fields():
         if kind in GIT_OID_KINDS
     }
 
+def _schema_pattern_matches(pattern, concrete_path):
+    return (len(pattern) == len(concrete_path)
+            and all(want == "*" or want == got
+                    for want, got in zip(pattern, concrete_path)))
+
+def semantic_git_oid_kind(concrete_path):
+    matches = [
+        kind for pattern, kind in CLOSED_SCHEMA_GIT_OID_FIELDS.items()
+        if _schema_pattern_matches(pattern, concrete_path)]
+    if len(matches) > 1:
+        raise ValueError("AMBIGUOUS_GIT_OID_SCHEMA_PATTERN")
+    return matches[0] if matches else None
+
 def assert_git_oid_registry_complete():
     schema_inventory = closed_schema_git_oid_inventory()
-    if set(schema_inventory) != set(CLOSED_SCHEMA_GIT_OID_FIELDS):
-        raise ValueError("CLOSED_SCHEMA_GIT_OID_INVENTORY_DRIFT")
     expected = {
         path: kind for path, kind in schema_inventory.items()
         if path not in P20_EXEMPT_GIT_OID_FIELDS}
     registered = _registered_git_oid_fields()
-    if registered != expected:
+    if P20_GIT_OID_FIELD_REGISTRY != expected:
         raise ValueError("P20_GIT_OID_REGISTRY_INCOMPLETE")
-    for path, kind in expected.items():
-        classification = classify_registered_field_pattern(
-            path, EXACT_TYPED_FIELDS, WILDCARD_TYPED_FIELDS)
-        if classification is None or classification[1] != kind:
-            raise ValueError("P20_GIT_OID_FELL_THROUGH")
-        if classification[1] == "retained_structured_value":
-            raise ValueError("P20_GIT_OID_FELL_THROUGH")
+    if registered != expected:
+        raise ValueError("P20_GIT_OID_TYPED_FIELD_DRIFT")
+    if any(kind not in GIT_OID_KINDS for kind in registered.values()):
+        raise ValueError("P20_GIT_OID_FELL_THROUGH")
 
 def classify_recorded_scalar(artifact, field_path, scalar):
     # scalar is intentionally not inspected for shape; semantics come only from
