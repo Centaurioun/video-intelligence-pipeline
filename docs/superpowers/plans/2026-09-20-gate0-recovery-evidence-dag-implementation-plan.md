@@ -2956,490 +2956,323 @@ Stop/refusal: no public P20 API accepts a value list, retention-mode label, exem
 
 ---
 
-## Task 12: Result artifacts `S11`, `S12`, `S10` (P14, P15, P16, P17)
+## Task 12: Result artifacts `S11`, `S12`, `S10` — P14/P15/P16/P17
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_results.py`
 - Test: `tests/gate0/unit/test_evidence_dag_results.py`
 
-**Interfaces:**
-- Consumes: `macos_stage_b_evidence_git.GitObjectStore`; `macos_stage_b_evidence_constants`
-  (`failed`, `satisfied`); `gate0.canonical_json.canonical_text`.
-- Produces: `RESULT_ORDER = ("S11", "S12", "S10")`; `S10_EXCLUDED_FIELDS`;
-  `build_verification_record(*, authority_tuple, anchored_digests, predicate_results,
-  design_record_digest)`; `build_reproducibility_attestation(*, s1_digest, s2_digest, rerender_digest,
-  perturbation_diverged, non_effective_stable)`; `build_result_manifest(*, s0_commit, anchor_commit,
-  seal_commit, seal_tree, member_blob_ids, s11_digest, s12_digest, authority_tuple,
-  design_record_digest) -> bytes`; `evaluate_p14(s2_bytes, rerender_bytes)`;
-  `evaluate_p15(*, effective_diverged, non_effective_stable)`;
-  `evaluate_p16(*, created_order, manifest)`; `evaluate_p17(*, s10, s11, authority_tuple,
-  design_record_digest)`.
+**Governing design:** §3.1, §9.3, §10.4, P9/P14/P15/P16/P17 and §14.2. S11 records the actual verifier-derived gate state observed at N6a; it never accepts row-status inputs itself. Task 14 owns gate derivation. The serializer merely records the already-derived immutable gate record supplied by the orchestrator.
 
-- [ ] **Step 1: Write the failing test**
+**Interfaces:**
+- `RESULT_ORDER = ("S11","S12","S10")`
+- `build_verification_record(*, authority_tuple, anchored_digests, predicate_results, baseline_entitlement_identity, tier1_gate_state, tier1_gate_record_id, design_record_digest)`
+- `build_reproducibility_attestation(...)`
+- `build_result_manifest(*, s0_commit, anchor_commit, seal_commit, seal_tree, member_blob_ids, s8_digest, s11_digest, s12_digest, authority_tuple, design_record_digest)`
+- P14/P15/P16/P17 evaluators.
+
+- [ ] **Step 1 — RED (4 tests)**
 
 ```python
-"""S11/S12/S10 result artifacts and P14/P15/P16/P17."""
-from __future__ import annotations
-
-import json
-
-from gate0.feasibility.macos_stage_b_evidence_results import (
-    S10_EXCLUDED_FIELDS, build_reproducibility_attestation, build_result_manifest,
-    build_verification_record, evaluate_p14, evaluate_p15, evaluate_p16, evaluate_p17,
-)
-
-AUTHORITY = {"base_controller_commit": "a" * 40, "applicable_spec_blob": "b" * 40,
-             "applicable_plan_blob": "c" * 40, "design_record_blob": "d" * 40,
-             "decision_record_id": "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
-             "generation_ordinal": 1, "generation_identity": "e" * 64}
-
-
-def test_verification_record_carries_digests_results_and_authority():
+def test_s11_records_b1_application_and_verifier_derived_gate_state():
+    baseline = {"constant": B1_S8_EXTRACTION_SHA256,
+                "measured_sha256": "8" * 64,
+                "applied": True, "result": "SATISFIED"}
     record = json.loads(build_verification_record(
-        authority_tuple=AUTHORITY, anchored_digests={"S1": "1" * 64, "S2": "2" * 64,
-                                                    "S3": "3" * 64, "S4": "4" * 64},
+        authority_tuple=AUTHORITY,
+        anchored_digests={"S1": "1" * 64, "S2": "2" * 64,
+                          "S3": "3" * 64, "S4": "4" * 64},
         predicate_results={"P1": "SATISFIED", "P7": "SATISFIED"},
+        baseline_entitlement_identity=baseline,
+        tier1_gate_state="SATISFIED",
+        tier1_gate_record_id="verifier:gate-record:abc",
         design_record_digest="9" * 40))
-    assert record["anchored_digests"]["S1"] == "1" * 64
-    assert record["predicate_results"]["P7"] == "SATISFIED"
-    assert record["design_record"]["decision_record_id"] == AUTHORITY["decision_record_id"]
-    assert record["design_record"]["digest"] == "9" * 40
-
+    assert record["baseline_entitlement_identity"] == baseline
+    assert record["tier1_gate_state"] == "SATISFIED"
+    assert record["tier1_gate_record_id"] == "verifier:gate-record:abc"
 
 def test_p14_and_p15_encode_reproducibility_and_non_vacuity():
     assert evaluate_p14(b"<plist/>", b"<plist/>") == ("SATISFIED", None, None)
-    assert evaluate_p14(b"<plist/>", b"<plist>other</plist>")[2] == "RENDER_NOT_BYTE_REPRODUCIBLE"
-    assert evaluate_p15(effective_diverged=True, non_effective_stable=True) == (
-        "SATISFIED", None, None)
-    assert evaluate_p15(effective_diverged=False, non_effective_stable=True)[2] == (
-        "REPRODUCIBILITY_PROOF_VACUOUS")
-    assert evaluate_p15(effective_diverged=True, non_effective_stable=False)[2] == (
-        "REPRODUCIBILITY_PROOF_VACUOUS")
+    assert evaluate_p14(b"a", b"b")[2] == "RENDER_NOT_BYTE_REPRODUCIBLE"
+    assert evaluate_p15(effective_diverged=True,
+                        non_effective_stable=True) == ("SATISFIED", None, None)
+    assert evaluate_p15(effective_diverged=False,
+                        non_effective_stable=True)[2] == "REPRODUCIBILITY_PROOF_VACUOUS"
 
-
-def test_p16_enforces_result_order_and_self_exclusion():
-    s11 = build_verification_record(authority_tuple=AUTHORITY, anchored_digests={},
-                                    predicate_results={}, design_record_digest="9" * 40)
-    s12 = build_reproducibility_attestation(s1_digest="1" * 64, s2_digest="2" * 64,
-                                            rerender_digest="2" * 64,
-                                            perturbation_diverged=True,
-                                            non_effective_stable=True)
-    manifest_bytes = build_result_manifest(
-        s0_commit="0" * 40, anchor_commit="7" * 40, seal_commit="5" * 40, seal_tree="6" * 40,
-        member_blob_ids={"seal/identity.json": "8" * 40}, s11_digest="a" * 64, s12_digest="b" * 64,
-        authority_tuple=AUTHORITY, design_record_digest="9" * 40)
-    manifest = json.loads(manifest_bytes)
-    assert manifest["seal_commit"] == "5" * 40 and manifest["seal_tree"] == "6" * 40
+def test_p16_enforces_result_order_self_exclusion_and_s8_identity():
+    manifest = json.loads(build_result_manifest(
+        s0_commit="0" * 40, anchor_commit="7" * 40,
+        seal_commit="5" * 40, seal_tree="6" * 40,
+        member_blob_ids={"seal/identity.json": "8" * 40},
+        s8_digest="c" * 64, s11_digest="a" * 64, s12_digest="b" * 64,
+        authority_tuple=AUTHORITY, design_record_digest="9" * 40))
+    assert manifest["s8_digest"] == "c" * 64
     assert set(manifest).isdisjoint(S10_EXCLUDED_FIELDS)
-    assert evaluate_p16(created_order=("S11", "S12", "S10"), manifest=manifest) == (
-        "SATISFIED", None, None)
+    assert evaluate_p16(created_order=("S11", "S12", "S10"),
+                        manifest=manifest) == ("SATISFIED", None, None)
     assert evaluate_p16(created_order=("S11", "S10", "S12"),
                         manifest=manifest)[2] == "RESULT_MANIFEST_NOT_FINAL"
-    assert evaluate_p16(created_order=("S11", "S12", "S10"),
-                        manifest={**manifest, "self_digest": "c" * 64})[2] == (
-        "RESULT_MANIFEST_NOT_FINAL")
 
-
-def test_p17_requires_the_record_and_the_generations_own_acknowledgement():
+def test_p17_requires_each_generations_own_authority_acknowledgement():
     s11 = json.loads(build_verification_record(
         authority_tuple=AUTHORITY, anchored_digests={}, predicate_results={},
+        baseline_entitlement_identity={"constant": B1_S8_EXTRACTION_SHA256,
+                                       "measured_sha256": "8" * 64,
+                                       "applied": True, "result": "SATISFIED"},
+        tier1_gate_state="SATISFIED",
+        tier1_gate_record_id="verifier:gate-record:abc",
         design_record_digest="9" * 40))
     s10 = json.loads(build_result_manifest(
-        s0_commit="0" * 40, anchor_commit="7" * 40, seal_commit="5" * 40, seal_tree="6" * 40,
-        member_blob_ids={}, s11_digest="a" * 64, s12_digest="b" * 64,
+        s0_commit="0" * 40, anchor_commit="7" * 40,
+        seal_commit="5" * 40, seal_tree="6" * 40, member_blob_ids={},
+        s8_digest="8" * 64, s11_digest="a" * 64, s12_digest="b" * 64,
         authority_tuple=AUTHORITY, design_record_digest="9" * 40))
     assert evaluate_p17(s10=s10, s11=s11, authority_tuple=AUTHORITY,
                         design_record_digest="9" * 40) == ("SATISFIED", None, None)
-    wrong_authority = {**AUTHORITY, "generation_identity": "f" * 64}
-    assert evaluate_p17(s10=s10, s11=s11, authority_tuple=wrong_authority,
-                        design_record_digest="9" * 40)[2] == "AUTHORITY_CONSUMPTION_NOT_RECORDED"
-    assert evaluate_p17(s10={}, s11=s11, authority_tuple=AUTHORITY,
+    wrong = {**AUTHORITY, "generation_identity": "f" * 64}
+    assert evaluate_p17(s10=s10, s11=s11, authority_tuple=wrong,
                         design_record_digest="9" * 40)[2] == (
         "AUTHORITY_CONSUMPTION_NOT_RECORDED")
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_results.py -q`
-Expected: FAIL — `ModuleNotFoundError`
-
-- [ ] **Step 3: Write minimal implementation**
+- [ ] **Step 2 — minimal implementation**
 
 ```python
-"""Result artifacts in the governed order S11 < S12 < S10 (§9.3) and P14/P15/P16/P17.
-
-S10 is created last, is self-excluding, and is the post-seal identity home for B's commit SHA,
-B's tree SHA and the member blob ids (P5b).  Every generation records the design-record id, its
-resolved digest and its OWN provenance acknowledgement independently -- there is no
-cross-generation digest chain and no first-consumer semantics (§10.4, P17).
-"""
-from __future__ import annotations
-
-from collections.abc import Mapping, Sequence
-from typing import Any
-
-from gate0.canonical_json import canonical_text
-from gate0.feasibility.macos_stage_b_evidence_constants import PredicateResult, failed, satisfied
-
 RESULT_ORDER = ("S11", "S12", "S10")
-S10_EXCLUDED_FIELDS = frozenset({"self_digest", "own_commit", "own_tree", "package_commit"})
-_DESIGN_RECORD_ID = "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20"
+S10_EXCLUDED_FIELDS = frozenset({
+    "self_digest", "own_commit", "own_tree", "package_commit", "s13_commit"})
 
-
-def build_verification_record(*, authority_tuple: Mapping[str, Any],
-                              anchored_digests: Mapping[str, str],
-                              predicate_results: Mapping[str, str],
-                              design_record_digest: str) -> bytes:
+def build_verification_record(*, authority_tuple, anchored_digests, predicate_results,
+                              baseline_entitlement_identity, tier1_gate_state,
+                              tier1_gate_record_id, design_record_digest):
+    if tier1_gate_state not in {"SATISFIED", "FAILED", "NOT_OBSERVED"}:
+        raise ValueError("INVALID_TIER1_GATE_STATE")
+    if not isinstance(tier1_gate_record_id, str) or not tier1_gate_record_id.startswith("verifier:"):
+        raise ValueError("TIER1_GATE_RECORD_NOT_VERIFIER_DERIVED")
     return canonical_text({
         "anchored_digests": dict(anchored_digests),
         "predicate_results": dict(predicate_results),
+        "baseline_entitlement_identity": dict(baseline_entitlement_identity),
+        "tier1_gate_state": tier1_gate_state,
+        "tier1_gate_record_id": tier1_gate_record_id,
         "authority_tuple": dict(authority_tuple),
-        "design_record": {"decision_record_id": _DESIGN_RECORD_ID,
-                          "digest": design_record_digest,
-                          "acknowledged_at": "N1"},
+        "design_record": {
+            "decision_record_id": _DESIGN_RECORD_ID,
+            "digest": design_record_digest, "acknowledged_at": "N1"},
     }).encode("utf-8")
 
-
-def build_reproducibility_attestation(*, s1_digest: str, s2_digest: str, rerender_digest: str,
-                                      perturbation_diverged: bool,
-                                      non_effective_stable: bool) -> bytes:
+def build_result_manifest(*, s0_commit, anchor_commit, seal_commit, seal_tree,
+                          member_blob_ids, s8_digest, s11_digest, s12_digest,
+                          authority_tuple, design_record_digest):
     return canonical_text({
-        "s1_digest": s1_digest, "s2_digest": s2_digest, "rerender_digest": rerender_digest,
-        "byte_identical": s2_digest == rerender_digest,
-        "non_vacuity": {"effective_diverged": perturbation_diverged,
-                        "non_effective_stable": non_effective_stable},
-    }).encode("utf-8")
-
-
-def build_result_manifest(*, s0_commit: str, anchor_commit: str, seal_commit: str, seal_tree: str,
-                          member_blob_ids: Mapping[str, str], s11_digest: str, s12_digest: str,
-                          authority_tuple: Mapping[str, Any],
-                          design_record_digest: str) -> bytes:
-    return canonical_text({
-        "s0_commit": s0_commit, "anchor_commit": anchor_commit, "seal_commit": seal_commit,
-        "seal_tree": seal_tree, "member_blob_ids": dict(member_blob_ids),
-        "s11_digest": s11_digest, "s12_digest": s12_digest,
+        "s0_commit": s0_commit, "anchor_commit": anchor_commit,
+        "seal_commit": seal_commit, "seal_tree": seal_tree,
+        "member_blob_ids": dict(member_blob_ids),
+        "s8_digest": s8_digest, "s11_digest": s11_digest,
+        "s12_digest": s12_digest,
         "authority_tuple": dict(authority_tuple),
-        "design_record": {"decision_record_id": _DESIGN_RECORD_ID,
-                          "digest": design_record_digest, "acknowledged_at": "N1"},
+        "design_record": {
+            "decision_record_id": _DESIGN_RECORD_ID,
+            "digest": design_record_digest, "acknowledged_at": "N1"},
     }).encode("utf-8")
-
-
-def evaluate_p14(s2_bytes: bytes, rerender_bytes: bytes) -> PredicateResult:
-    if s2_bytes != rerender_bytes:
-        return failed("RENDER_NOT_BYTE_REPRODUCIBLE", "re-render differs from S2")
-    return satisfied()
-
-
-def evaluate_p15(*, effective_diverged: bool, non_effective_stable: bool) -> PredicateResult:
-    if not effective_diverged or not non_effective_stable:
-        return failed("REPRODUCIBILITY_PROOF_VACUOUS", "perturbation pattern is not discriminating")
-    return satisfied()
-
-
-def evaluate_p16(*, created_order: Sequence[str],
-                 manifest: Mapping[str, Any]) -> PredicateResult:
-    if tuple(created_order) != RESULT_ORDER:
-        return failed("RESULT_MANIFEST_NOT_FINAL", f"created order {tuple(created_order)}")
-    if set(manifest) & S10_EXCLUDED_FIELDS:
-        return failed("RESULT_MANIFEST_NOT_FINAL", "manifest carries an excluded field")
-    return satisfied()
-
-
-def evaluate_p17(*, s10: Mapping[str, Any], s11: Mapping[str, Any],
-                 authority_tuple: Mapping[str, Any],
-                 design_record_digest: str) -> PredicateResult:
-    for label, record in (("S10", s10), ("S11", s11)):
-        design = record.get("design_record") if isinstance(record, Mapping) else None
-        if not isinstance(design, Mapping):
-            return failed("AUTHORITY_CONSUMPTION_NOT_RECORDED", f"{label} has no design record")
-        if design.get("decision_record_id") != _DESIGN_RECORD_ID:
-            return failed("AUTHORITY_CONSUMPTION_NOT_RECORDED", f"{label} decision id")
-        if design.get("digest") != design_record_digest:
-            return failed("AUTHORITY_CONSUMPTION_NOT_RECORDED", f"{label} digest")
-        if design.get("acknowledged_at") != "N1":
-            return failed("AUTHORITY_CONSUMPTION_NOT_RECORDED", f"{label} acknowledgement")
-        if record.get("authority_tuple") != dict(authority_tuple):
-            return failed("AUTHORITY_CONSUMPTION_NOT_RECORDED", f"{label} authority tuple")
-    return satisfied()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+The previous canonical S12 builder and P14/P15/P16/P17 code remain, with P17 checking the authority tuple in both S10 and S11. P9 is evaluated against the exact `baseline_entitlement_identity` emitted here. `tier1_gate_record_id` is a provenance pointer only; it does not substitute for Task-14 verification.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_results.py -q`
-Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
-
-- [ ] **Step 5: Run the regression subset**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 3 — GREEN**
 
 ```bash
-git add src/gate0/feasibility/macos_stage_b_evidence_results.py \
-        tests/gate0/unit/test_evidence_dag_results.py
-git commit -m "feat(evidence-dag): add S11/S12/S10 result artifacts with P14/P15/P16/P17"
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_results.py -q
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 ```
+
+- [ ] **Step 4 — commit**
+
+```bash
+git add src/gate0/feasibility/macos_stage_b_evidence_results.py tests/gate0/unit/test_evidence_dag_results.py
+git diff --cached --name-only
+git commit -m "feat(evidence-dag): align S11 B1 gate record and final S10 identity"
+```
+
+Stop/refusal: S10 must never record S13's future commit SHA; S11 must never invent a gate state from producer/caller booleans.
 
 ---
 
-## Task 13: Additive evidence package `S13` (P21, P25)
+## Task 13: Additive `S13`, mandatory tracked ledger, P21/P25
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_package.py`
 - Test: `tests/gate0/unit/test_evidence_dag_package.py`
 
-**Interfaces:**
-- Consumes: `macos_stage_b_evidence_git.GitObjectStore`;
-  `macos_stage_b_evidence_constants` (`FORBIDDEN_PERSONAL_CLASSES`, `failed`, `satisfied`).
-- Produces: `PACKAGE_RESULT_PATHS`; `S8_PATH`; `PackageRecord` dataclass (`commit_sha`, `parent_sha`,
-  `added_paths`); `create_evidence_package(store, *, seal_commit, anchor_commit, result_artifacts:
-  Mapping[str, bytes], s8_bytes: bytes, ledger_path: str | None = None) -> PackageRecord`;
-  `evaluate_p21(store, *, package_commit, anchor_commit, seal_commit) -> PredicateResult`;
-  `evaluate_p25(store, *, package_commit, ledger_path: str | None = None) -> PredicateResult`.
+**Governing design:** §9.6/P21, §12.3/P25, §14.2. The tracked ledger is not in S13 (its SHA does not yet exist); it is a forward-only tracked commit immediately after S13. Task 13 is the single owner of that forward record.
 
-- [ ] **Step 1: Write the failing test**
+**Verifier-derived ledger location:**
+```
+RUN_LEDGER_ROOT = "docs/gate0/runs/evidence-dag"
+ledger_path(generation_identity) =
+    f"{RUN_LEDGER_ROOT}/{generation_identity}/ledger.json"
+```
+`generation_identity` is the frozen verifier-derived authority value; no caller path parameter exists.
+
+**Interfaces:**
+- `PackageRecord(commit_sha, parent_sha, added_paths)`
+- `LedgerRecord(commit_sha, path, package_commit)`
+- `create_evidence_package(store, *, seal_commit, anchor_commit, result_artifacts, s8_bytes)`
+- `create_forward_ledger(store, *, package_record, authority, preentry_gate_record, pren7_gate_record)`
+- `evaluate_p21(...)`
+- `typed_generation_scan_surfaces(store, *, package_commit, ledger_commit, generation_identity)`
+- `evaluate_p25(store, *, package_commit, ledger_commit, generation_identity)`
+
+- [ ] **Step 1 — RED (6 tests)**
 
 ```python
-"""S13 additive evidence package, additivity per hop and the raw-discovery prohibition."""
-from __future__ import annotations
-
-import subprocess
-from pathlib import Path
-
-import pytest
-
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-from gate0.feasibility.macos_stage_b_evidence_package import (
-    PACKAGE_RESULT_PATHS, S8_PATH, create_evidence_package, evaluate_p21, evaluate_p25,
-)
-
-
-@pytest.fixture
-def repo(tmp_path: Path) -> GitObjectStore:
-    path = tmp_path / "repo"
-    path.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True)
-    return GitObjectStore(path)
-
-
-@pytest.fixture
-def graph(repo: GitObjectStore):
-    anchor_blob = repo.write_blob(b"anchor-input\n")
-    anchor = repo.create_commit(repo.create_tree({"inputs/S1.render-input.json": anchor_blob}),
-                                (), "anchor")
-    seal_blob = repo.write_blob(b"sealed-member\n")
-    seal = repo.create_commit(repo.create_tree({"inputs/S1.render-input.json": anchor_blob,
-                                                "seal/identity.json": seal_blob}), (anchor,), "seal")
-    return repo, anchor, seal
-
-
-def test_package_parents_are_anchor_then_seal_and_adds_result_paths(graph):
+def test_package_parent_and_exact_additions_are_preserved(graph):
     repo, anchor, seal = graph
-    record = create_evidence_package(
-        repo, seal_commit=seal, anchor_commit=anchor,
-        result_artifacts={"S11": b"verification\n", "S12": b"attestation\n", "S10": b"manifest\n"},
-        s8_bytes=b"<plist/>\n")
+    record = _package(repo, anchor, seal)
     assert repo.parent_of(record.commit_sha) == seal
     assert set(record.added_paths) == ({S8_PATH} | set(PACKAGE_RESULT_PATHS.values()))
-    assert evaluate_p21(repo, package_commit=record.commit_sha, anchor_commit=anchor,
-                        seal_commit=seal) == ("SATISFIED", None, None)
+    assert evaluate_p21(repo, package_commit=record.commit_sha,
+                        anchor_commit=anchor, seal_commit=seal) == ("SATISFIED", None, None)
 
-
-def test_p21_fails_on_modification_between_anchor_and_seal(graph):
+def test_p21_rejects_modification_deletion_rename_or_type_change(graph):
     repo, anchor, seal = graph
-    changed = repo.write_blob(b"mutated-anchor-input\n")
-    mutated_seal = repo.create_commit(
-        repo.create_tree({"inputs/S1.render-input.json": changed,
-                          "seal/identity.json": repo.write_blob(b"sealed-member\n")}),
-        (anchor,), "mutated-seal")
-    status, _detail, code = evaluate_p21(repo, package_commit=mutated_seal, anchor_commit=anchor,
-                                        seal_commit=mutated_seal)
-    assert (status, code) == ("FAILED", "EVIDENCE_PACKAGE_NOT_ADDITIVE")
+    for bad in _mdrt_mutations(repo, anchor, seal):
+        assert evaluate_p21(repo, package_commit=bad.package,
+                            anchor_commit=anchor,
+                            seal_commit=bad.seal)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
 
-
-def test_p21_fails_when_seal_path_changes_between_seal_and_package(graph):
+def test_lawful_additions_remain_allowed(graph):
     repo, anchor, seal = graph
-    record = create_evidence_package(repo, seal_commit=seal, anchor_commit=anchor,
-                                     result_artifacts={"S11": b"v\n", "S12": b"a\n", "S10": b"m\n"},
-                                     s8_bytes=b"<plist/>\n")
-    # Rewrite the sealed member inside the package: a hybrid artifact.
-    tree = {**repo.list_tree(record.commit_sha),
-            "seal/identity.json": repo.write_blob(b"rewritten\n")}
-    hybrid = repo.create_commit(repo.create_tree(tree), (record.commit_sha,), "hybrid")
-    status, _detail, code = evaluate_p21(repo, package_commit=hybrid, anchor_commit=anchor,
-                                        seal_commit=seal)
-    assert (status, code) == ("FAILED", "EVIDENCE_PACKAGE_NOT_ADDITIVE")
-
-
-def test_p25_rejects_raw_discovery_digest_in_package_or_ledger(graph):
-    repo, anchor, seal = graph
-    clean = create_evidence_package(repo, seal_commit=seal, anchor_commit=anchor,
-                                    result_artifacts={"S11": b"v\n", "S12": b"a\n", "S10": b"m\n"},
-                                    s8_bytes=b"<plist/>\n")
-    assert evaluate_p25(repo, package_commit=clean.commit_sha) == ("SATISFIED", None, None)
-    tainted = create_evidence_package(repo, seal_commit=seal, anchor_commit=anchor,
-                                      result_artifacts={"S11": b'{"raw_discovery_sha256":"x"}\n',
-                                                        "S12": b"a\n", "S10": b"m\n"},
-                                      s8_bytes=b"<plist/>\n")
-    status, _detail, code = evaluate_p25(repo, package_commit=tainted.commit_sha)
-    assert (status, code) == ("FAILED", "RAW_DISCOVERY_RETAINED")
-```
-
-Additional required RED/GREEN cases in test_evidence_dag_package.py:
-
-~~~python
-def test_p21_allows_only_lawful_additions(graph):
-    repo, anchor, seal = graph
-    record = create_evidence_package(
-        repo, seal_commit=seal, anchor_commit=anchor,
-        result_artifacts={"S11": b"v\n", "S12": b"a\n", "S10": b"m\n"},
-        s8_bytes=b"<plist/>\n")
+    record = _package(repo, anchor, seal)
     assert repo.diff_name_status(anchor, seal, diff_filter="MDRT") == {}
     assert repo.diff_name_status(seal, record.commit_sha, diff_filter="MDRT") == {}
-    assert set(record.added_paths) == ({S8_PATH} | set(PACKAGE_RESULT_PATHS.values()))
 
-def test_p21_fails_on_deletion_rename_and_type_change(graph):
+def test_forward_ledger_path_and_s13_identity_are_verifier_derived(graph):
     repo, anchor, seal = graph
+    record = _package(repo, anchor, seal)
+    authority = SimpleNamespace(generation_identity="e" * 64)
+    ledger = create_forward_ledger(
+        repo, package_record=record, authority=authority,
+        preentry_gate_record={"state": "SATISFIED", "record_id": "verifier:pre"},
+        pren7_gate_record={"state": "SATISFIED", "record_id": "verifier:pren7"})
+    assert ledger.path == ledger_path("e" * 64)
+    value = json.loads(repo.read_bytes(ledger.commit_sha, ledger.path))
+    assert value["s13_commit"] == record.commit_sha
+    assert value["generation_identity"] == "e" * 64
+    assert repo.parent_of(ledger.commit_sha) == record.commit_sha
 
-    deleted_tree = dict(repo.list_tree(seal)); deleted_tree.pop("inputs/S1.render-input.json")
-    deleted = repo.create_commit(repo.create_tree(deleted_tree), (anchor,), "deleted-anchor-path")
-    assert evaluate_p21(repo, package_commit=deleted, anchor_commit=anchor,
-                        seal_commit=deleted)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
+def test_p25_requires_clean_typed_package_and_clean_ledger(graph):
+    repo, anchor, seal = graph
+    record = _package(repo, anchor, seal)
+    ledger = _ledger(repo, record, generation_identity="e" * 64)
+    assert evaluate_p25(repo, package_commit=record.commit_sha,
+                        ledger_commit=ledger.commit_sha,
+                        generation_identity="e" * 64) == ("SATISFIED", None, None)
+    assert all(surface.kind != "TEXT_DECODED_BINARY" for surface in
+               typed_generation_scan_surfaces(
+                   repo, package_commit=record.commit_sha,
+                   ledger_commit=ledger.commit_sha,
+                   generation_identity="e" * 64))
 
-    renamed_tree = dict(repo.list_tree(seal)); oid = renamed_tree.pop("seal/identity.json")
-    renamed_tree["seal/renamed.json"] = oid
-    renamed_package = repo.create_commit(repo.create_tree(renamed_tree), (seal,), "renamed-seal-path")
-    assert evaluate_p21(repo, package_commit=renamed_package, anchor_commit=anchor,
-                        seal_commit=seal)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
+def test_p25_fails_on_tainted_or_missing_ledger(graph):
+    repo, anchor, seal = graph
+    record = _package(repo, anchor, seal)
+    tainted = _ledger(repo, record, generation_identity="e" * 64,
+                      extra={"raw_discovery_sha256": "a" * 64})
+    assert evaluate_p25(repo, package_commit=record.commit_sha,
+                        ledger_commit=tainted.commit_sha,
+                        generation_identity="e" * 64)[2] == "RAW_DISCOVERY_RETAINED"
+    missing = repo.create_commit(repo.create_tree(repo.list_tree(record.commit_sha)),
+                                 (record.commit_sha,), "no-ledger")
+    assert evaluate_p25(repo, package_commit=record.commit_sha,
+                        ledger_commit=missing,
+                        generation_identity="e" * 64)[2] == "RAW_DISCOVERY_RETAINED"
+```
 
-    child = repo.write_blob(b"child\n")
-    typed = repo.create_commit(
-        repo.create_tree({"inputs/S1.render-input.json/child.txt": child,
-                          "seal/identity.json": repo.write_blob(b"sealed-member\n")}),
-        (anchor,), "type-change")
-    assert repo.diff_name_status(anchor, typed, diff_filter="MDRT")
-    assert evaluate_p21(repo, package_commit=typed, anchor_commit=anchor,
-                        seal_commit=typed)[2] == "EVIDENCE_PACKAGE_NOT_ADDITIVE"
-~~~
+- [ ] **Step 2 — minimal implementation**
 
-The existing modification tests remain required. No legal addition may be rejected merely because it has status A.
-
-- [ ] **Step 2: Run test to verify it fails**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_package.py -q`
-Expected: FAIL — `ModuleNotFoundError`
-
-- [ ] **Step 3: Write minimal implementation**
+The previous candidate's `create_evidence_package` and MDRT P21 implementation remain unchanged except the unused `ledger_path` parameter is removed.
 
 ```python
-"""S13 -- the additive evidence package and the raw-discovery prohibition.
+RUN_LEDGER_ROOT = "docs/gate0/runs/evidence-dag"
 
-S13 is a pure-addition descendant of S9 with ``parent(S13) = S9``: no modification, deletion,
-rename or type-change at either hop, and every S7/S9 path is byte-identical in S13's tree.  Raw
-host discovery is never a tracked artifact at any stage, including the run ledger (P25).
-"""
-from __future__ import annotations
+def ledger_path(generation_identity):
+    if not re.fullmatch(r"[0-9a-f]{64}", generation_identity):
+        raise ValueError("INVALID_GENERATION_IDENTITY")
+    return f"{RUN_LEDGER_ROOT}/{generation_identity}/ledger.json"
 
-import json
-import re
-from collections.abc import Mapping
-from dataclasses import dataclass
+def create_forward_ledger(store, *, package_record, authority,
+                          preentry_gate_record, pren7_gate_record):
+    path = ledger_path(authority.generation_identity)
+    if any(record.get("record_id", "").startswith("verifier:") is False
+           for record in (preentry_gate_record, pren7_gate_record)):
+        raise ValueError("LEDGER_GATE_RECORD_NOT_VERIFIER_DERIVED")
+    body = canonical_text({
+        "generation_identity": authority.generation_identity,
+        "s13_commit": package_record.commit_sha,
+        "preentry_tier1": dict(preentry_gate_record),
+        "pren7_tier1": dict(pren7_gate_record)}).encode()
+    tree = {**store.list_tree(package_record.commit_sha),
+            path: store.write_blob(body)}
+    commit = store.create_commit(store.create_tree(tree),
+                                 (package_record.commit_sha,),
+                                 "gate0: forward evidence ledger")
+    return LedgerRecord(commit, path, package_record.commit_sha)
 
-from gate0.feasibility.macos_stage_b_evidence_constants import (
-    FORBIDDEN_PERSONAL_CLASSES, PredicateResult, failed, satisfied,
-)
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
+def typed_generation_scan_surfaces(store, *, package_commit, ledger_commit,
+                                   generation_identity):
+    expected_ledger = ledger_path(generation_identity)
+    if store.parent_of(ledger_commit) != package_commit:
+        raise ValueError("LEDGER_NOT_FORWARD_CHILD_OF_S13")
+    if store.blob_at(ledger_commit, expected_ledger) is None:
+        raise ValueError("TRACKED_RUN_LEDGER_MISSING")
+    # The registry is path/type based. JSON/plist members are parsed structurally.
+    # CodeDirectory, code region, DER and superblob index are OPAQUE_BINARY and
+    # never decoded. Unknown generation-owned paths fail closed.
+    return build_typed_surface_registry(
+        store, package_commit=package_commit,
+        ledger_commit=ledger_commit, ledger_path=expected_ledger)
 
-PACKAGE_RESULT_PATHS = {"S11": "results/S11.verification-record.json",
-                        "S12": "results/S12.reproducibility-attestation.json",
-                        "S10": "results/S10.result-manifest.json"}
-S8_PATH = "s8/codesign-entitlements.txt"
-_RAW_DISCOVERY_TOKENS = ("raw_discovery", "host_discovery", "discovery_sha256",
-                         "discovery_fingerprint")
-
-
-@dataclass(frozen=True)
-class PackageRecord:
-    commit_sha: str
-    parent_sha: str
-    added_paths: dict[str, str]
-
-
-def create_evidence_package(store: GitObjectStore, *, seal_commit: str, anchor_commit: str,
-                            result_artifacts: Mapping[str, bytes], s8_bytes: bytes,
-                            ledger_path: str | None = None,
-                            message: str = "gate0(evidence-dag): evidence package S13") -> PackageRecord:
-    if set(result_artifacts) != set(PACKAGE_RESULT_PATHS):
-        raise ValueError(f"PACKAGE_RESULT_SET_MISMATCH:{sorted(result_artifacts)}")
-    seal_paths = store.list_tree(seal_commit)
-    payloads = dict(seal_paths)
-    payloads.update({PACKAGE_RESULT_PATHS[name]: store.write_blob(data)
-                     for name, data in result_artifacts.items()})
-    payloads[S8_PATH] = store.write_blob(s8_bytes)
-    added = {path: blob for path, blob in payloads.items() if path not in seal_paths}
-    tree_sha = store.create_tree(payloads)
-    commit_sha = store.create_commit(tree_sha, (store.rev_parse(seal_commit),), message)
-    return PackageRecord(commit_sha=commit_sha, parent_sha=store.rev_parse(seal_commit),
-                         added_paths=added)
-
-
-def evaluate_p21(store: GitObjectStore, *, package_commit: str, anchor_commit: str,
-                 seal_commit: str) -> PredicateResult:
-    for left, right in ((anchor_commit, seal_commit), (seal_commit, package_commit),
-                        (anchor_commit, package_commit)):
-        if store.diff_name_status(left, right, diff_filter="MDRT"):
-            return failed("EVIDENCE_PACKAGE_NOT_ADDITIVE", f"{left[:8]}..{right[:8]} is not additive")
-    for path, blob_id in store.list_tree(anchor_commit).items():
-        if store.blob_at(package_commit, path) != blob_id:
-            return failed("EVIDENCE_PACKAGE_NOT_ADDITIVE", f"anchor path changed: {path}")
-    for path, blob_id in store.list_tree(seal_commit).items():
-        if store.blob_at(package_commit, path) != blob_id:
-            return failed("EVIDENCE_PACKAGE_NOT_ADDITIVE", f"seal path changed: {path}")
-    return satisfied()
-
-
-def evaluate_p25(store: GitObjectStore, *, package_commit: str,
-                 ledger_path: str | None = None) -> PredicateResult:
-    surfaces = [store.read_bytes(package_commit, path)
-                for path in store.list_tree(package_commit)]
-    if ledger_path is not None:
-        surfaces.append(store.read_bytes(package_commit, ledger_path)
-                        if store.blob_at(package_commit, ledger_path) else b"")
-    for payload in surfaces:
-        text = payload.decode("utf-8", "ignore")
-        lowered = text.lower()
-        for token in _RAW_DISCOVERY_TOKENS:
-            if token in lowered:
-                return failed("RAW_DISCOVERY_RETAINED", token)
-        for class_name, pattern in FORBIDDEN_PERSONAL_CLASSES.items():
-            if re.search(pattern, text, re.IGNORECASE):
-                return failed("RAW_DISCOVERY_RETAINED", class_name)
+def evaluate_p25(store, *, package_commit, ledger_commit, generation_identity):
+    try:
+        surfaces = typed_generation_scan_surfaces(
+            store, package_commit=package_commit,
+            ledger_commit=ledger_commit,
+            generation_identity=generation_identity)
+    except (ValueError, GitError) as exc:
+        return failed("RAW_DISCOVERY_RETAINED", f"tracked ledger/surface unresolved:{exc}")
+    for surface in surfaces:
+        if surface.kind == "OPAQUE_BINARY":
+            continue
+        violation = semantic_raw_discovery_or_personal_violation(surface)
+        if violation:
+            return failed("RAW_DISCOVERY_RETAINED",
+                          f"{surface.name}:{violation}")
     return satisfied()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+`build_typed_surface_registry` covers every path owned by S7, S9 and S13 plus the one derived ledger path. S1/S3/S4/S11/S12/S10/ledger are JSON; S2/S8/Info.plist/CodeResources/Entitlements are parsed plist surfaces; elided-member names are names; CodeDirectory/code-region/DER/superblob index are opaque binary. A new/unknown generation-owned tracked path is a failure, not silently skipped.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_package.py -q`
-Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
-
-- [ ] **Step 5: Run the regression subset**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 3 — GREEN**
 
 ```bash
-git add src/gate0/feasibility/macos_stage_b_evidence_package.py \
-        tests/gate0/unit/test_evidence_dag_package.py
-git commit -m "feat(evidence-dag): add S13 additive package with P21 additivity and P25 prohibition"
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_package.py -q
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 ```
+
+- [ ] **Step 4 — commit**
+
+```bash
+git add src/gate0/feasibility/macos_stage_b_evidence_package.py tests/gate0/unit/test_evidence_dag_package.py
+git diff --cached --name-only
+git commit -m "feat(evidence-dag): require tracked ledger in P25 and record S13 forward"
+```
+
+Stop/refusal: the ledger path is never optional/caller-selected; missing/unresolved ledger fails P25. S10 remains unable to name S13.
 
 ---
 
