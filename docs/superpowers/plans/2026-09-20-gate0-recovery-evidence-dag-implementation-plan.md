@@ -3165,7 +3165,8 @@ ledger_path(generation_identity) =
 - `PackageRecord(commit_sha, parent_sha, added_paths)`
 - `LedgerRecord(commit_sha, path, generation_identity)`
 - `create_initial_ledger(store, *, authority, evaluation_commit) -> LedgerRecord`
-- `append_s13_ledger_record(store, *, previous, package_record, authority, pren7_gate_record) -> LedgerRecord`
+- `append_s13_ledger_record(store, *, previous, package_record, authority) -> LedgerRecord`
+- `append_preentry_gate_record(store, *, previous, preentry_gate_record) -> LedgerRecord`
 - `finalize_tier1_ledger_record(store, *, previous, final_gate_record) -> LedgerRecord`
 - `create_evidence_package(...)`
 - `evaluate_p21(...)`
@@ -3206,10 +3207,10 @@ def test_s13_identity_is_recorded_forward_only_in_ledger(graph, authority):
                                     evaluation_commit=authority.base_controller_commit)
     package = _package(repo, anchor, seal)
     forward = append_s13_ledger_record(
-        repo, previous=initial, package_record=package, authority=authority,
-        pren7_gate_record={"state":"SATISFIED","record_id":"verifier:pren7"})
+        repo, previous=initial, package_record=package, authority=authority)
     value = json.loads(repo.read_bytes(forward.commit_sha, forward.path))
     assert value["s13_commit"] == package.commit_sha
+    assert "pren7_tier1" not in value
     assert "s13_commit" not in json.loads(
         repo.read_bytes(package.commit_sha, PACKAGE_RESULT_PATHS["S10"]))
     assert repo.parent_of(forward.commit_sha) == initial.commit_sha
@@ -3269,16 +3270,21 @@ def create_initial_ledger(store, *, authority, evaluation_commit):
     return _commit_ledger(store, evaluation_commit, path, body,
                           "gate0: initialize evidence-dag ledger")
 
-def append_s13_ledger_record(store, *, previous, package_record, authority,
-                             pren7_gate_record):
+def append_s13_ledger_record(store, *, previous, package_record, authority):
     if previous.path != ledger_path(authority.generation_identity):
         raise ValueError("LEDGER_IDENTITY_MISMATCH")
     body = json.loads(store.read_bytes(previous.commit_sha, previous.path))
     body["s13_commit"] = package_record.commit_sha
-    body["pren7_tier1"] = dict(pren7_gate_record)
-    body["events"] = [*body["events"], {"event":"S13_RECORDED","stage":"N7"}]
+    body["events"] = [*body["events"], {"event":"S13_RECORDED","stage":"N7_PENDING"}]
     return _commit_ledger(store, previous.commit_sha, previous.path, body,
                           "gate0: record S13 forward identity")
+
+def append_preentry_gate_record(store, *, previous, preentry_gate_record):
+    body = json.loads(store.read_bytes(previous.commit_sha, previous.path))
+    body["pren7_tier1"] = dict(preentry_gate_record)
+    body["events"] = [*body["events"], {"event":"PRE_N7_TIER1_REASSERTED","stage":"N7_PENDING"}]
+    return _commit_ledger(store, previous.commit_sha, previous.path, body,
+                          "gate0: record pre-N7 verifier gate")
 
 def finalize_tier1_ledger_record(store, *, previous, final_gate_record):
     body = json.loads(store.read_bytes(previous.commit_sha, previous.path))
@@ -3647,7 +3653,7 @@ This is the bounded implementation of the spec's “B alone selects the subject�
 
 The operation does not accept prebuilt S11/S12/S10 bytes.
 
-`package()` requires state N6c. Before writing S13 it re-runs the real Tier-1 rows 1–20 from verifier evidence and requires `pre_n7_state() == SATISFIED`. It then:
+`package()` requires state N6c. It first writes a candidate S13 and its forward-only ledger identity while the run remains `N7_PENDING`; it then re-runs the real Tier-1 rows 1–20 from verifier evidence and requires `pre_n7_state() == SATISFIED` **before advancing state to N7**. It then:
 - creates S13;
 - evaluates P19, P20 and P21 over the candidate;
 - writes the forward-only S13 identity into the verifier-derived tracked ledger path via Task 13;
@@ -3884,43 +3890,61 @@ class EvidenceDagRun:
 
     def package(self):
         self._require("N6c")
-        pre = evaluate_tier1_gate(
-            self.store, evaluation_commit=self.evaluation_commit,
-            ledger_commit=self.artifacts["ledger"].commit_sha)
-        if pre.pre_n7_state() != "SATISFIED":
-            raise StageOrderError("GENERATION_B_TIER1_GATE_UNMET")
         candidate = create_evidence_package(
             self.store, seal_commit=self.artifacts["seal"].commit_sha,
             anchor_commit=self.artifacts["anchor"].commit_sha,
             result_artifacts=self.artifacts["results"],
             s8_bytes=self.artifacts["measurement"]["s8"])
-        checks = evaluate_candidate_package_closure(self, candidate)
-        if any(result[0] != "SATISFIED" for result in checks.values()):
-            self.artifacts["failed_package"] = candidate
-            return PackageOutcome(candidate, **checks, final_gate_state="FAILED")
+
+        # S13 identity is recorded forward first so P25 can inspect the required
+        # tracked ledger while the run is still N7_PENDING.
         ledger = append_s13_ledger_record(
             self.store, previous=self.artifacts["ledger"],
-            package_record=candidate, authority=self.artifacts["authority"],
-            pren7_gate_record=verifier_gate_record(pre.pre_n7_state(), pre.rows))
+            package_record=candidate, authority=self.artifacts["authority"])
+
+        preentry = evaluate_tier1_gate(
+            self.store, evaluation_commit=self.evaluation_commit,
+            package_commit=candidate.commit_sha, ledger_commit=ledger.commit_sha)
+        preentry_record = verifier_gate_record(
+            preentry.pre_n7_state(), {n: preentry.rows[n] for n in range(1, 21)})
+        ledger = append_preentry_gate_record(
+            self.store, previous=ledger, preentry_gate_record=preentry_record)
+
+        checks = evaluate_candidate_package_closure(
+            self, candidate, ledger_commit=ledger.commit_sha)
+        if (preentry.pre_n7_state() != "SATISFIED"
+                or any(result[0] != "SATISFIED" for result in checks.values())):
+            self.artifacts["failed_package"] = candidate
+            self.artifacts["ledger"] = ledger
+            return PackageOutcome(
+                candidate, **checks, final_gate_state=preentry.pre_n7_state())
+
+        # Required row 21 is verifier-derived from retained B/S13 only.
         final = evaluate_tier1_gate(
             self.store, evaluation_commit=self.evaluation_commit,
             package_commit=candidate.commit_sha, ledger_commit=ledger.commit_sha)
         ledger = finalize_tier1_ledger_record(
-            self.store, previous=ledger, final_gate_record=verifier_gate_record(
+            self.store, previous=ledger,
+            final_gate_record=verifier_gate_record(
                 final.final_state(), final.rows))
+
+        # Final ledger bytes themselves are inside P25's domain.
         p25 = evaluate_p25(
             self.store, package_commit=candidate.commit_sha,
             ledger_commit=ledger.commit_sha,
             generation_identity=self.artifacts["authority"].generation_identity)
         if p25[0] != "SATISFIED" or final.final_state() != "SATISFIED":
             self.artifacts["failed_package"] = candidate
-            return PackageOutcome(candidate, **checks, p25=p25,
-                                  final_gate_state=final.final_state())
+            self.artifacts["ledger"] = ledger
+            return PackageOutcome(
+                candidate, **checks, p25=p25,
+                final_gate_state=final.final_state())
+
         self.artifacts["package"] = candidate
         self.artifacts["ledger"] = ledger
         self.state = "N7"
-        return PackageOutcome(candidate, **checks, p25=p25,
-                              final_gate_state="SATISFIED")
+        return PackageOutcome(
+            candidate, **checks, p25=p25, final_gate_state="SATISFIED")
 
     def tier1_state(self, *, package_commit=None, ledger_commit=None):
         return evaluate_tier1_gate(
