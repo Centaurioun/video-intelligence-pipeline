@@ -2925,7 +2925,7 @@ def test_v18_rejects_promoting_measurement_only_constant_into_artifact_field():
     assert evaluate_v18(inventory)[2] == "EVIDENCE_NOT_RETAINED"
 ```
 
-The retained-preimage fixture uses an actual preimage and asserts its SHA-256 equals the recorded measurement before invoking the retention classifier; it never treats raw digest bytes as a preimage.
+The `generation` fixture creates `evidence_package_ref(authority.generation_identity)` pointing exactly to its S13 before invoking P20. The retained-preimage fixture uses an actual preimage and asserts its SHA-256 equals the recorded measurement before invoking the retention classifier; it never treats raw digest bytes as a preimage.
 
 - [ ] **Step 2 — minimal implementation**
 
@@ -3323,7 +3323,7 @@ ledger_path(generation_identity) =
 - `typed_generation_scan_surfaces(...)`
 - `evaluate_p25(store, *, package_commit=None, ledger_commit, generation_identity) -> PredicateResult`
 
-The ledger is a repository-tracked artifact. No API accepts a ledger path or ledger ref. `evidence_ledger_ref(generation_identity)` is derived by Task 2; the initial ledger creates that ref and every later ledger commit compare-and-swaps it from the exact previous ledger commit. Every update is therefore both ancestry-preserving and durably referenced.
+Test fixtures that evaluate P25 also create the Task-2 generation package ref pointing exactly to their synthetic S13; otherwise P25 must fail closed. The ledger is a repository-tracked artifact. No API accepts a ledger path or ledger ref. `evidence_ledger_ref(generation_identity)` is derived by Task 2; the initial ledger creates that ref and every later ledger commit compare-and-swaps it from the exact previous ledger commit. Every update is therefore both ancestry-preserving and durably referenced.
 
 - [ ] **Step 1 — RED (6 tests)**
 
@@ -3372,6 +3372,9 @@ def test_p25_requires_clean_ledger_and_never_decodes_opaque_binary(graph, author
     ledger = create_initial_ledger(repo, authority=authority,
                                    evaluation_commit=authority.base_controller_commit)
     package = _package(repo, anchor, seal)
+    repo.create_ref(
+        evidence_package_ref(authority.generation_identity),
+        package.commit_sha)
     surfaces = typed_generation_scan_surfaces(
         repo, package_commit=package.commit_sha,
         ledger_commit=ledger.commit_sha,
@@ -3385,6 +3388,9 @@ def test_p25_requires_clean_ledger_and_never_decodes_opaque_binary(graph, author
 def test_p25_fails_on_missing_unresolved_or_tainted_ledger(graph, authority):
     repo, anchor, seal = graph
     package = _package(repo, anchor, seal)
+    repo.create_ref(
+        evidence_package_ref(authority.generation_identity),
+        package.commit_sha)
     missing = repo.create_commit(repo.create_tree(repo.list_tree(package.commit_sha)),
                                  (package.commit_sha,), "missing-ledger")
     assert evaluate_p25(
