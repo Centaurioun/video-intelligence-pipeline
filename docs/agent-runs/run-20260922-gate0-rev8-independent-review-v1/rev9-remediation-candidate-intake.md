@@ -79,21 +79,18 @@ The author also reports a dependency-edge count change from 29 to 28 after remov
 
 ## 4. Targeted re-review portfolio
 
-Use four independent read-only reviewer lanes on the exact same proposed review subject.
+Use three independent read-only reviewer lanes on the exact same proposed review subject.
 
-### RR9-1 — Authority / successor-ruling / scope
-Focus: the new ruling, owner-delegated provenance, bounded supersession, predecessor preservation, separation from plan/runtime/implementation.
+### RR9-1 — Authority / successor-ruling / mechanical closure
+Focus: the new ruling, owner-delegated provenance, bounded supersession, predecessor preservation, separation from plan/runtime/implementation; plus CR-02/CR-03/CR-04 mechanical closure, stale section references, S3 schema/consumer closure, V-20 deterministic token set, and fresh static counts/cross-references.
 
 ### RR9-2 — N4a→N4b continuity and N5/S8 evidence semantics
-Focus: CR-01 + CR-05, same-invocation continuity, two-surface N5 model, P3a/P3b/P4 preservation, P6/P7/P8, Tier-1 rows 2/4/5/6/7/21, and the removal of the S8←S9 dependency.
+Focus: CR-01 + CR-05, same-invocation continuity, two-surface N5 model, P3a/P3b/P4 preservation, P6/P7/P8, Tier-1 rows 2/4/5/6/7/21, and the removal of the prior S8←S9 dependency. Independently derive graph consequences rather than inheriting the author's 28-edge count.
 
 ### RR9-3 — Privacy / canonical path / retention
-Focus: CR-06 + CR-07, canonical-root privacy and exact-S1 semantics, P19/P20 four-class/two-mode closure, authority-record Mode A, no disguised exemption, complete-app retention prohibition.
+Focus: CR-06 + CR-07, canonical-root privacy and exact-S1 semantics, P19/P20 four-class/two-mode closure, authority-record Mode A, no disguised exemption, complete-app retention prohibition, and adversarial path/retention bypasses.
 
-### RR9-4 — Mechanical closure / counts / references / regression
-Focus: CR-02/03/04, fresh counts, graph closure, schema/consumer closure, stale section refs, V-20 reproducibility, table/check counts, and changed-region regression against unaffected predecessor invariants.
-
-All four lanes:
+All three lanes:
 - start from `44efd6276193590f21ad17620ed8e33111ee579a`;
 - review spec blob `b241a73a80a51ab2bc477dae0730e62beaf8c65f`;
 - write only their own memo;
@@ -101,4 +98,4 @@ All four lanes:
 - may not edit the candidate;
 - may not self-remediate findings.
 
-The moderator will reconcile all four returns before any owner approval or plan revision.
+The moderator will reconcile all three returns before any owner approval or plan revision.
