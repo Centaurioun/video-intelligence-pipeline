@@ -191,7 +191,7 @@ Three resolution phases remain normative:
    may P19(d) bind the then-governing `base_controller_commit`; candidate/reviewer/moderator/sibling SHAs
    never substitute.
 
-| Decision family | Revision-17 preserved application |
+| Decision family | Revision-18 preserved application |
 |---|---|
 | historical DR-1/DR-2/DR-9 | historical B1 preserved; future universal-B1 role remains formally superseded |
 | DR-3 / `OD-6` | Tier-1 must verify before Generation B |
@@ -308,7 +308,7 @@ re-derivation — never the reverse. The stable table identities are defined in 
 | Distinct failure codes | **29** | row count of `TABLE-CODES` (§13.1) | `V-11` |
 | Verification checks | **21** (`V-1`…`V-21`) | row count of `TABLE-VERIFICATION-CHECKS` (§15) | `V-13` |
 | Tier-1 gate rows | **21** | row count of `TABLE-TIER1-GATE` (§14.2) | `V-14` |
-| Tier-1 adversarial-matrix data rows | **289** | data-row count of `TABLE-TIER1-ADVERSARIAL-MATRIX` (§14.2.1) | `V-14` |
+| Tier-1 adversarial-matrix data rows | **316** | data-row count of `TABLE-TIER1-ADVERSARIAL-MATRIX` (§14.2.1) | `V-14` |
 | Load-bearing machine-readable tables | **14** | row count of the table directory in §17 (each row names one stable table id) | `V-15` |
 
 ---
@@ -476,7 +476,7 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P14** | **Reproducibility byte equality.** A re-render from `S1` is byte-identical to `S2` | `N6b` | `MACHINE_REQUIRES_TIER1` | `RENDER_NOT_BYTE_REPRODUCIBLE` |
 | **P15** | **Reproducibility non-vacuity.** An effective-field perturbation diverges; a non-effective perturbation does not | `N6b` | `MACHINE_REQUIRES_TIER1` | `REPRODUCIBILITY_PROOF_VACUOUS` |
 | **P16** | **Result finalization order.** `S11 ≺ S12 ≺ S10`; `S10` excludes itself and `S13`'s commit SHA | `N6a`–`N6c` | `MACHINE_REQUIRES_TIER1` | `RESULT_MANIFEST_NOT_FINAL` |
-| **P17** | **Design-record record.** S10/S11 record the current Revision-17 successor id and SHA-256 of exact authority bytes resolved at the future N1 controller evaluation through P19(d), plus provenance acknowledgement. The candidate-time chain distinguishes candidate-lineage records from separately pinned immutable owner/reviewer authority objects. Candidate/reviewer/moderator refs never substitute for future controller evaluation. P17 is record honesty, not runtime authority | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
+| **P17** | **Design-record record.** S10/S11 record the current Revision-18 successor id and SHA-256 of exact authority bytes resolved at the future N1 controller evaluation through P19(d), plus provenance acknowledgement. The candidate-time chain distinguishes candidate-lineage records from separately pinned immutable owner/reviewer authority objects. Candidate/reviewer/moderator refs never substitute for future controller evaluation. P17 is record honesty, not runtime authority | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
 | **P18a** | **Anchor byte equality.** For every path in the closed anchor set, `sha256(worktree) == sha256(git cat-file -p S7:p)`; the anchor commit exists with the required parent and exact added set | `N3` | `MACHINE_REQUIRES_TIER1` | `PREBUILD_ANCHOR_NOT_FROZEN` |
 | **P18b** | **Frozen-evidence immutability.** Every anchored path still equals its bytes in `S7` after the build | `N5` | `MACHINE_REQUIRES_TIER1` | `FROZEN_EVIDENCE_MUTATED_BY_BUILD` |
 | **P18c** | **Anchor digest recording.** `S11` records each anchored input's digest | `N6a` | `MACHINE_REQUIRES_TIER1` | `ANCHOR_DIGEST_NOT_RECORDED` |
@@ -528,11 +528,11 @@ declared schema in this document is consumed by a named predicate or by a named 
 ### 7.1 Three distinct authority-resolution phases
 
 **Phase A — candidate-lineage static objects.** Static review resolves objects actually present at the
-Revision-17 candidate SHA from that exact candidate tree, including this specification and the new
-Revision-17 ruling.
+Revision-18 candidate SHA from that exact candidate tree, including this specification and the new
+Revision-18 ruling.
 
 **Phase B — separately pinned immutable repository authority/review objects.** Option-A, A2R and M1R owner
-decisions, all three RR16 reviewer memos and moderator convergence resolve only from their explicit
+decisions, all three RR17 reviewer memos and moderator convergence resolve only from their explicit
 immutable commit/path/blob tuples. They are never candidate-lineage objects merely because this candidate
 references them.
 
@@ -550,21 +550,21 @@ At the future post-integration evaluation point, before N1:
 | `base_controller_commit` | exact governing Gate-0 controller commit frozen at evaluation | echo only |
 | `applicable_spec_blob` | exact spec blob at that commit | echo only |
 | `applicable_plan_blob` | exact blob of `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` at the controller commit | echo only |
-| `design_record_blob` | exact blob of `docs/gates/gate0/rulings/2026-09-23-rr16-independent-review-remediation-design-ruling.md` at that commit | echo only |
+| `design_record_blob` | exact blob of `docs/gates/gate0/rulings/2026-09-23-rr17-final-specification-closure-design-ruling.md` at that commit | echo only |
 | `generation_ordinal` | one plus distinct committed generation identities reachable from evaluation point | echo only |
 
 P19 arm (d) remains exactly
 `(authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)`:
 
-1. `repository_path` is the Revision-17 ruling path above;
+1. `repository_path` is the Revision-18 ruling path above;
 2. `authority_ref` names that path;
 3. `commit_id = base_controller_commit`, never candidate/reviewer/moderator/owner-decision/sibling/later ref;
 4. `blob_id` resolves from exact `commit_id:repository_path`;
 5. `strict_ancestry` requires one N1 controller resolution, equality to `commit_id`, successful
    ancestry test and re-confirmed equality;
 6. parsed id equals
-   `GATE0-RR16-INDEPENDENT-REVIEW-REMEDIATION-DESIGN-RULING-2026-09-23`;
-7. candidate-time/static review separately resolves the three owner decisions and RR16
+   `GATE0-RR17-FINAL-SPECIFICATION-CLOSURE-DESIGN-RULING-2026-09-23`;
+7. candidate-time/static review separately resolves the three owner decisions and RR17
    review/adjudication evidence at their pinned tuples; P19(d) never pretends those objects were newly
    integrated.
 
@@ -572,11 +572,11 @@ The current pre-integration controller is not claimed to contain this ruling.
 
 ### 7.3 Candidate/review-time static check
 
-Candidate-lineage verification resolves the exact Revision-17 specification and new ruling. The ruling's
+Candidate-lineage verification resolves the exact Revision-18 specification and new ruling. The ruling's
 normative formal table and labelled canonical JSON projection must have exactly the same complete key set
 and typed values. Its `supersedes` value remains
 `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`, satisfying the root §6 protocol, while its
-immediate-predecessor fields name the preserved Revision-16 ruling and exact frozen Revision-16 review
+immediate-predecessor fields name the preserved Revision-17 ruling and exact frozen Revision-17 review
 subject.
 
 Separately pinned verification resolves:
@@ -593,27 +593,27 @@ Separately pinned verification resolves:
   `e7c3bb00fe6133d709506ab441ea1489bc20eaa8` /
   `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` /
   `ccd39d7f31241514e50156a8a68a4d7765d079d2`;
-- RR16-1 exactly at
-  `ee13c979deb9f7a2a5d7e1ec8e4eda252886b980` /
-  `docs/agent-runs/run-20260923-gate0-rev16-independent-review-v1/lanes/RR16-1-authority-c2-evidence.md` /
-  `60dc69c84a9964bf84ee91f065c3695f0bd99c0f`;
-- RR16-2 exactly at
-  `5d91dabf820402e14f4a8a1a5c83a77816af0f45` /
-  `docs/agent-runs/run-20260923-gate0-rev16-independent-review-v1/lanes/RR16-2-m1r-runtime.md` /
-  `a446bf497d75887ed36c36e1adf28e8c1901a377`;
-- RR16-3 exactly at
-  `eebb158d463bf4e529e622177080c2da5d290c26` /
-  `docs/agent-runs/run-20260923-gate0-rev16-independent-review-v1/lanes/RR16-3-macho-structure.md` /
-  `7bb51e7e18cef878413ecf5a020e10c90e9a5038`;
-- binding RR16 moderator convergence exactly at
-  `f5655988c093db258006b98090da95fa55c85fd0` /
-  `docs/agent-runs/run-20260923-gate0-rev16-independent-review-v1/moderator-convergence-and-rev17-direction.md` /
-  `32f09a56678c6009d789d0d9590f33e5ee70268a`.
+- RR17-1 exactly at
+  `c4abb77e957de9fcedfb3f075d17a303fd63def9` /
+  `docs/agent-runs/run-20260923-gate0-rev17-independent-review-v1/lanes/RR17-1-authority-c2-evidence.md` /
+  `8febd9b8c8aabc5e86f70e6803cd6a7ab677de70`;
+- RR17-2 exactly at
+  `970aed4566f291d3f4a5b4560af0d56f3b91b9b1` /
+  `docs/agent-runs/run-20260923-gate0-rev17-independent-review-v1/lanes/RR17-2-stable-census.md` /
+  `495050d1ac7f223322ebb0b82758f540f1dedd53`;
+- RR17-3 exactly at
+  `0e953d185a5550aa5e7a2787b6d24a1a9dee3fa0` /
+  `docs/agent-runs/run-20260923-gate0-rev17-independent-review-v1/lanes/RR17-3-macho-header.md` /
+  `b47f7a42fbc3fa5c2785aa01d3463539c8a16f78`;
+- binding RR17 moderator convergence exactly at
+  `159d36666bdd42b3bc02d299bf295b3840e67055` /
+  `docs/agent-runs/run-20260923-gate0-rev17-independent-review-v1/moderator-convergence-and-rev18-direction.md` /
+  `deac5f778d8e0b7afa26aec8e3093056378cf046`.
 
 The frozen recovery implementation plan remains
 `827ad4e19f56812562dc93376a36f33204800a8d`.
 Unavailable until future integration: a Generation-B `base_controller_commit` that contains the
-Revision-17 ruling. No candidate/reviewer/moderator/owner-decision ref substitutes.
+Revision-18 ruling. No candidate/reviewer/moderator/owner-decision ref substitutes.
 
 ### 7.4 A2R/M1R seed eligibility; S3/S4 are coherence surfaces only
 
@@ -1066,7 +1066,7 @@ an acceptable home for retained evidence: the destination holds the transient bu
 home of the governed projection is commit `B`'s tree, inherited by `S13`.
 
 **The authority design record and N4a boundary commitments use ordinary Mode A; no new mode or reference
-class exists.** The immutable current Revision-17 successor design-record bytes are a retained repository authority
+class exists.** The immutable current Revision-18 successor design-record bytes are a retained repository authority
 object resolved by existing arm (d). The P17 digest recorded in S10/S11 is therefore ordinary Mode-A
 `RETAINED_OBJECT` evidence: arm (d) resolves the exact authority-record bytes and the verifier recomputes
 and compares their SHA-256. There is no exemption and no mode-less authority-record value.
@@ -1246,7 +1246,7 @@ This is record honesty, never a baseline selector and never runtime authority.
 ### 10.5 Statements prohibited by this design
 
 Until Tier-1 exists and verifies, Generation B must be described as not protected by the not-yet-landed
-Revision-17 enforcement. Producer truth never substitutes for verifier truth. It is false to claim that:
+Revision-18 enforcement. Producer truth never substitutes for verifier truth. It is false to claim that:
 
 - the complete signed application is retained;
 - historical B1 is the future universal pass condition;
@@ -2697,9 +2697,9 @@ for the check count**; §3.3's declared value is a derived echo checked by `V-13
 | V-16 | **`S7`/`S9`/`S13` topology and self-identity** | `parent(S9) = S7`, `parent(S13) = S9`, the three `git diff --diff-filter=MDRT --name-only` ranges are empty, and **no path inside `B`'s tree carries `B`'s commit SHA or tree SHA**; those values appear only in `S10` | empty for all three ranges; zero self-reference in `B` | `MACHINE_REQUIRES_TIER1` |
 | V-17 | **Reference-resolution model** | §9.4 declares exactly four reference classes/arms; arm (c) alone resolves commit/tree identities; arm (d) derives the six-element authority tuple under §7.2, with `commit_id=base_controller_commit`, deterministic `strict_ancestry`, exact `commit_id:repository_path` bytes/blob and P17 digest. No commit is resolved as a file and no fifth class exists | four classes; deterministic arm-(d) values; exact byte/digest binding; no fifth class | `DOCUMENT_CHECK` |
 | V-18 | **Verifier-derived security truth is not producer-selectable** | inspect schemas/fields/graph/predicates for zero selectors over OD-1/B1/expected policy/canonical roles/seed membership/cardinality/family/order/optional registry/M1R baseline/parser policy/P20/oracle. Require exact A2R constants + M1R owner token; exact base/venv/keg-root rules; `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`; `PATH_CANONICALIZATION_MAX_SYMLINK_HOPS_V1=32` with exact cycle/hop-limit precedence; project-writer quiescence; exact two-census namespace/classification/native-digest stability; Census-A byte provenance; exact `M1R_NATIVE_CANDIDATE_CLASSIFIER_V1` ↔ `MACHO_NATIVE_CONTAINER_PARSE_V1` layering; lock-vs-closure semantic separation; closed exact-key S4 schema; exact container/subtype table; exact `TABLE-MACHO-HEADER64-V1` and offset-32 command anchor; exact numeric load-command table with default reject at parser entry; one-to-one accepted-command structural table; preserved context fixed point/domain/system/optional/de-dup/family/order/privacy. Require every §14.2.1 attack | zero producer/runtime security selectors; exact owner-approved constants; baseline not fabricated; canonicalization total by project bound; ordinary-file/native-parser classification single-valued; zero producer-authored population/oracle/profile; Census-A bytes remain governing after stability check | `DOCUMENT_CHECK` |
-| V-19 | **Successor authority, owner-decision binding, Mode-A design-record binding and runtime-policy separation** | candidate-lineage: new Revision-17 ruling formal table and canonical JSON projection have exact typed equality and `supersedes` root. Separately pinned: resolve Option-A, A2R and M1R owner decisions plus RR16-1/RR16-2/RR16-3 and moderator at explicit immutable commit/path/blob tuples. Future: §7.2/P19(d) resolves only the integrated Revision-17 ruling from future controller evaluation. Profile-freeze authorization, owner pinning and runtime policy remain separate acts | formal/projection equality; all three owner tuples + RR16 tuples resolve; future-controller substitution prohibited; no profile-freeze/runtime-policy/baseline conflation | `DOCUMENT_CHECK` |
+| V-19 | **Successor authority, owner-decision binding, Mode-A design-record binding and runtime-policy separation** | candidate-lineage: new Revision-18 ruling formal table and canonical JSON projection have exact typed equality and `supersedes` root. Separately pinned: resolve Option-A, A2R and M1R owner decisions plus RR17-1/RR17-2/RR17-3 and moderator at explicit immutable commit/path/blob tuples. Future: §7.2/P19(d) resolves only the integrated Revision-18 ruling from future controller evaluation. Profile-freeze authorization, owner pinning and runtime policy remain separate acts | formal/projection equality; all three owner tuples + RR17 tuples resolve; future-controller substitution prohibited; no profile-freeze/runtime-policy/baseline conflation | `DOCUMENT_CHECK` |
 | V-20 | Placeholder scan | normative closed token set: `UNFILLED_WORK_MARKER_TOKENS = {TODO, TBD, FIXME, XXX}`. Run a deterministic literal-token scanner with each of those four tokens supplied as a separate pattern argument, plus the empty-heading test. The scan domain is this document's text **excluding the whole of this row's own cells**, because this row necessarily declares the tokens. A heading is empty only when followed by no paragraph before the next heading at the same or shallower level | zero occurrences of any member of `UNFILLED_WORK_MARKER_TOKENS` outside this row's own cells; zero empty headings | `DOCUMENT_CHECK` |
-| V-21 | **Phase-correct authority immutability and frozen-plan preservation** | re-resolve candidate-lineage contracts/C²/frozen plan/historical design/root/B+D1/Rev8/Rev11/Rev12/Rev13/Rev14/Rev15/Rev16/new Rev17 ruling from the candidate SHA; resolve Option-A/A2R/M1R owner decisions and RR16 reviewer/moderator evidence only at separately pinned immutable tuples; verify formal supersession/projection equality. Do not derive future `base_controller_commit` or require the current pre-integration controller to contain the new ruling | all candidate and pinned objects match correct domains; frozen plan remains `827ad4e19f56812562dc93376a36f33204800a8d`; no candidate/reviewer/moderator/owner-decision commit substitutes for future controller | `DOCUMENT_CHECK` |
+| V-21 | **Phase-correct authority immutability and frozen-plan preservation** | re-resolve candidate-lineage contracts/C²/frozen plan/historical design/root/B+D1/Rev8/Rev11/Rev12/Rev13/Rev14/Rev15/Rev16/Rev17/new Rev18 ruling from the candidate SHA; resolve Option-A/A2R/M1R owner decisions and RR17 reviewer/moderator evidence only at separately pinned immutable tuples; verify formal supersession/projection equality. Do not derive future `base_controller_commit` or require the current pre-integration controller to contain the new ruling | all candidate and pinned objects match correct domains; frozen plan remains `827ad4e19f56812562dc93376a36f33204800a8d`; no candidate/reviewer/moderator/owner-decision commit substitutes for future controller | `DOCUMENT_CHECK` |
 
 **Honest limits.** The `DOCUMENT_CHECK` class verifies this specification's internal consistency; it is
 not a runtime certification. `V-16` requires the §14.2 capabilities and was **not** executed. `V-20`
@@ -2819,21 +2819,95 @@ These are author-side Revision-17 candidate dispositions, not independent certif
 
 `NEEDS_NEW_OWNER_DECISION` rows: none. No row changes Option A, A2R, M1R or C².
 
-### 16.7 Revision-17 author-side Six-Cycle falsification scope
+### 16.7 RR17 independent-review convergence and Revision-18 closure
 
-The author-side final verification applies six distinct checks before freeze: **FACTUAL** re-resolves every
-immutable authority/review tuple and the public XNU factual source; **CONSISTENCY** cross-checks M1R,
-stable census, native manifest, Domain P, S4, header/FAT/command grammar, Tier-1 and ruling projection;
-**CONTRACT** verifies no new DAG node, retained census artifact, full Python supply-chain attestation,
-runtime selector or profile-freeze authority; **EXPERIMENTAL VALIDITY** separates synthetic census/Mach-O
-fixtures from any future real profile-freeze or Generation-B event; **PROVENANCE / SAFETY** attacks
-symlink cycles, canonicalization failure, project-writer population mutation, insertion/removal/retarget/
-native-byte races, external-parser assumptions, malformed 32-byte headers, wrong command-region anchors
-and baseline fabrication; **HANDOFF / CONVERGENCE** requires each of `RR16-2-F01`, `RR16-2-F02` and
-`RR16-3-F01` to carry exactly one final candidate status.
+RR17-1 independently passed the Revision-17 formal-authority/C²/mechanical/evidence-lifecycle surfaces.
+RR17-3 independently passed the complete Header64/native-parser structural surface. RR17-2 identified
+exactly the two moderator-accepted material specification-closure findings below. These are author-side
+Revision-18 candidate dispositions, not independent certification.
 
-This section defines author-side verification duties only. It does not self-certify Revision 17, authorize
-runtime execution, or substitute for the requested fresh independent review.
+| Finding | Status | Revision-18 candidate closure |
+|---|---|---|
+| `RR17-2-F01` | `CLOSED_IN_CANDIDATE` | `PATH_CANONICALIZATION_MAX_SYMLINK_HOPS_V1 = 32` is project-owned; every invocation starts at zero, checks the ceiling before target expansion, increments before repeated-pathname evaluation, returns `SYMLINK_CYCLE` for a repeat before the ceiling, and returns exact `CANONICALIZATION_FAILURE_HOP_LIMIT` instead of performing expansion 33. Host `MAXSYMLINKS`/realpath/ELOOP/library limits are non-authoritative. |
+| `RR17-2-F02` | `CLOSED_IN_CANDIDATE` | `M1R_NATIVE_CANDIDATE_CLASSIFIER_V1(bytes)` is the sole Census-A/B arbitrary-file classifier: <4 or unlisted first four bytes ⇒ `NON_NATIVE`; listed reject or malformed listed-supported candidate ⇒ `UNSUPPORTED_MACHO_CANDIDATE`; valid listed-supported candidate ⇒ `NATIVE_MEMBER`. `MACHO_NATIVE_CONTAINER_PARSE_V1(bytes)` remains the fail-closed native parser where unlisted/rejected encodings ⇒ `REJECT_UNSUPPORTED`. |
+
+No row changes Option A, A2R, M1R or C². RR17-2's already-closed directory/file-symlink scope,
+project-writer quiescence, namespace-row grammar, Census-A/B equality, native-byte stability, post-census
+Census-A immutable-image binding, privacy/non-retention, producer non-selection and baseline honesty are
+preserved. RR17-3's eight-row Header64 grammar, FAT grammar, numeric/structural command grammar and
+same-byte semantics are unchanged.
+
+### 16.8 Revision-18 author-side Six-Cycle final refinement
+
+The checks below are author-side specification verification only. They do not certify implementation,
+authorize runtime work, or substitute for fresh independent Revision-18 review.
+
+**1. FACTUAL.** Re-resolve the exact Revision-17 subject/spec/ruling, all three RR17 reviewer tuples,
+moderator convergence, Option-A/A2R/M1R owner tuples, C² blob and frozen implementation-plan blob. The
+Revision-17 freeze record remains later metadata and is not candidate ancestry.
+
+**2. CONSISTENCY.** Cross-check the 32-hop resolver contract, stable-census transition law, ordinary-file
+wrapper/native-parser separation, Domain P, closed container/Header64/FAT/load-command grammar, Tier-1
+matrix, P19/P20 and the Revision-18 ruling projection.
+
+**3. CONTRACT.** Require zero new DAG nodes, retained census artifacts, P19 classes, P20 modes, predicates,
+global failure-code families, runtime selectors or profile-freeze authority; preserve the narrow M1R
+permission-shaping scope and the unchanged frozen implementation plan.
+
+**4. EXPERIMENTAL VALIDITY.** Synthetic path/byte/census fixtures are future Tier-1 capability tests only.
+They are not `MEASURED` profile-freeze evidence, a future owner-pinned baseline, a Generation-B event or
+runtime authority.
+
+**5. PROVENANCE / SAFETY.** Falsify endless fresh symlink observations, attempted expansion 33, a repeat
+before the ceiling, host-limit substitution, ordinary Python/JSON/ZIP bytes, unknown/future native magic,
+malformed supported magic, classifier/parser disagreement, Census classification/digest transitions and
+baseline fabrication.
+
+**6. HANDOFF / CONVERGENCE.** Exactly the two RR17 findings have one candidate disposition:
+
+| Finding | Final author status |
+|---|---|
+| `RR17-2-F01` | `CLOSED_IN_CANDIDATE` |
+| `RR17-2-F02` | `CLOSED_IN_CANDIDATE` |
+
+**Fresh Revision-18 mechanical derivation.** These are derived echoes of the normative tables/sets, not
+replacement authority:
+
+| Quantity | Fresh derived value |
+|---|---:|
+| Nodes | **12** |
+| Conditional nodes | **0** |
+| Stages | **9** |
+| Sub-stages | **5** |
+| Rank groups | **10** |
+| Dependency edges | **28** |
+| Equal-rank non-edges | **3** |
+| Predicates | **29** |
+| Failure codes | **29** |
+| Verification checks | **21** |
+| Tier-1 gate rows | **21** |
+| Tier-1 adversarial data rows | **316** |
+| Load-bearing tables | **14** |
+| P19 reference classes | **4** |
+| P20 retention modes | **2** |
+| Mode-B keys | **2** |
+| Numeric load-command policy rows | **54** |
+| Accepted load-command values | **43** |
+| Load-command structure rows | **43** |
+| Header64 rows | **8** |
+
+Fresh set derivation gives
+`accepted numeric set == structural-validator numeric set`, with zero duplicates and empty differences in
+both directions. The Revision-18 additions therefore change only the legitimate adversarial-matrix row
+echo (Revision 17 had 289); they do not change the 54/43/43 command closure or eight-row Header64 grammar.
+
+`PYTHON_NATIVE_CLOSURE_BASELINE = NOT_OBSERVED`.
+
+`GENERATION_B_ELIGIBILITY = BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`.
+
+`OPTIONAL_TOOL_SEED_REGISTRY_V1 = []`.
+
+`C2_AMENDMENT_REQUIRED = NO`.
 
 ## 17. Scope, size discipline, and disposition
 
@@ -2884,7 +2958,7 @@ names no revision-7 edit, and §1.1's history policy governs.
 A future revision **must not add a node, a stage, a rank, a predicate, a code, a check or a gate row
 without naming what it replaces, or why the addition is necessary.**
 
-The Revision-17 RR16 review-remediation successor **author-side** terminal disposition is recorded outside this self-identifying artifact in this run's author-verification / candidate-freeze evidence. Its permitted author outcomes are `READY_FOR_INDEPENDENT_REV17_REVIEW` or `REV17_REMEDIATION_NOT_CLOSED`. A frozen review candidate is still
+The Revision-18 RR17 final specification-closure successor **author-side** terminal disposition is recorded outside this self-identifying artifact in this run's author-verification / candidate-freeze evidence. Its permitted author outcomes are `READY_FOR_INDEPENDENT_REV18_REVIEW`, `REV18_REMEDIATION_NOT_CLOSED`, or `NEEDS_NEW_OWNER_DECISION`. A frozen review candidate is still
 **not independently certified**, does not become owner-approved for implementation by being frozen, and
 does not authorize plan writing or runtime execution.
 
