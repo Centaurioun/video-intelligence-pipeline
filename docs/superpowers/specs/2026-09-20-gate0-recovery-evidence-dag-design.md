@@ -209,7 +209,7 @@ consumers are the tracked run ledger and later audits, resolved by path. Rank is
 **Canonical anchor-digest homes and N4a event commitments are distinct.** `S1`…`S4` are pinned by
 the `S7` commit; the verifier's **N5 anchor-digest records** for those artifacts are recorded in `S11`,
 and `S10` is not a second anchor-digest home for them. The `S12 ⟸ S2` `RECORDS_DIGEST` relation names
-the canonical `S11` digest for reproducibility accounting. Revision 9 preserves two
+the canonical `S11` digest for reproducibility accounting. Revision 10 preserves two
 **contemporaneous N4a event commitments** in `S9.identity.json.n4a_boundary_primitive`:
 `renderer_input_sha256` over the exact `S1` renderer handoff and `signer_entitlements_sha256` over the
 exact `S2` signer handoff, each with its octet count. Those values are not duplicate N5 anchor-digest
@@ -885,7 +885,7 @@ an acceptable home for retained evidence: the destination holds the transient bu
 home of the governed projection is commit `B`'s tree, inherited by `S13`.
 
 **The authority design record and N4a boundary commitments use ordinary Mode A; no new mode or reference
-class exists.** The immutable current convergence design-record bytes are a retained repository authority
+class exists.** The immutable current Revision-10 successor design-record bytes are a retained repository authority
 object resolved by existing arm (d). The P17 digest recorded in S10/S11 is therefore ordinary Mode-A
 `RETAINED_OBJECT` evidence: arm (d) resolves the exact authority-record bytes and the verifier recomputes
 and compares their SHA-256. There is no exemption and no mode-less authority-record value.
