@@ -6,7 +6,7 @@ MATRIX_SUBJECT_PLAN_BLOB=0918e431d6084bb37fd955f7bc1c2219c5ebde77
 
 R1_REVIEW_HEAD=1eb09188b740a509599b97562429703977e47d93
 
-R1+R2 ENTERED — R3 NOT YET ENTERED
+R1+R2+R3 ENTERED — MATRIX COMPLETE FOR CURRENT DRAFT
 
 This file records the plan author's provisional finding-by-finding mapping against the exact draft subject above. Status values in this slice are limited to `DRAFT_ADDRESSED`, `PARTIAL`, and `NOT_ADDRESSED`; they are not independent-review verdicts.
 
@@ -67,3 +67,42 @@ R2_DRAFT_ADDRESSED=R2-B01,R2-B02,R2-B03,R2-B04,R2-B05,R2-B06,R2-B07,R2-B08,R2-B0
 R2_PARTIAL=NONE
 
 R2_NOT_ADDRESSED=NONE
+
+
+## R3 slice
+
+R3_REVIEW_HEAD=540f135f6b79dfe03dd866a57d0b02531334f526
+
+| Finding ID | Reviewer head | Correction family | Relevant correction commit(s) | Exact current-plan section / task / symbol | One-sentence mechanism | Planned falsifier / static check | Provisional author status |
+|---|---|---|---|---|---|---|---|
+| R3-AUTH-01 | `540f135f6b79dfe03dd866a57d0b02531334f526` | C10 | `e5aab926590d41f808e6d9f5aab51f4c1cef32fe` | Task 16 environment/stop-refusal text; **Authority Separation for Future Execution** A–G; terminal **What this plan does NOT authorize** paragraph | The former Task-16 exception is removed: plan approval does not authorize implementation, implementation authorization is limited to code/static/shim work, and actual target-Mac build/sign is a distinct later owner-gated runtime authorization with no Task-16 execution exception. | Current draft has only the broader Deterministic Plan-Lint authorization check (`IMPLEMENTATION_AUTHORIZED=NO`, `LIVE_STAGE_B_AUTHORIZED=NO`); the planned authority/safety static scan must additionally assert the exact plan/implementation/build-sign separation and reject any “outside Task 16” or equivalent exception wording. | PARTIAL |
+| R3-BUILD-01 | `540f135f6b79dfe03dd866a57d0b02531334f526` | C3 | `e93183fcc3b5a55d7c82a38cbce0c4eda43fbc68`, `f2d3cd4d3b32052d577eb18cff4d194ba4dff71d` | Task 8 `VerifierDestination`, `issue_destination`, `verify_issued_destination`; Task 15 `EvidenceDagRun.n4a_handoff()`; Task 16 `MacLocalRuntimeAdapter.build_and_sign(destination=...)` | Destination authority is a module-private capability-bearing `VerifierDestination` issued by the verifier and passed as the exact object in the same N4a handoff; a directory plus forgeable `.exclusive` marker alone cannot satisfy production ownership. | `test_verifier_destination_is_exclusive_and_token_bound`, Task-16 `test_concrete_adapter_rejects_caller_lookalike_marker`, Task-15 `test_n4a_issues_destination_and_immediately_binds_exact_object`, and Task-17 `test_forged_marker_directory_cannot_become_verifier_destination`. | DRAFT_ADDRESSED |
+| R3-EVID-01 | `540f135f6b79dfe03dd866a57d0b02531334f526` | C9 | `3658687ebb227de2d1357c5ae1c4d5761a4c69f9`, `f2d3cd4d3b32052d577eb18cff4d194ba4dff71d` | Task 14 `load_tier1_context`, `ROW_CHECKERS`, `evaluate_capability_rows`, `evaluate_tier1_gate(store, *, evaluation_commit, package_commit=None, ledger_commit=None)`; Task 15 `results()` / `package()` | Production Tier-1 has no caller status/result input and derives rows from named verifier checks over governed evidence; the synthetic-row aggregator is private/test-only and is explicitly barred from driving `EvidenceDagRun`, tracked gate records, or stage transitions. | `test_production_gate_has_no_status_injection_surface`, `test_rows_1_18_are_named_machine_checks_not_caller_results`, Task-15 package/gate tests, and the Task-17 rule that no helper may use the private aggregator to create tracked evidence. | DRAFT_ADDRESSED |
+| R3-B1-01 | `540f135f6b79dfe03dd866a57d0b02531334f526` | C4 | `d72b02e603d4f3ed3d8bd67ecde16455f0839aa3` | Task 9 `CONSTANT = B1_S8_EXTRACTION_SHA256`, `evaluate_p7(s8_bytes)`, `content_sha256`; Task 17 B1 adversarial test | P7 embeds the normative B1 constant internally and exposes only `s8_bytes`; generic hashing is separate and cannot retarget or manufacture the P7 predicate result. | `test_p7_is_bound_to_the_normative_b1_and_cannot_be_retargeted` asserts the exact one-parameter signature and expected failure for arbitrary bytes; Task-17 `test_b1_cannot_be_retargeted_by_signature_or_value` repeats the interface/value falsifier. | DRAFT_ADDRESSED |
+| R3-PRIV-01 | `540f135f6b79dfe03dd866a57d0b02531334f526` | C5 | `d72b02e603d4f3ed3d8bd67ecde16455f0839aa3`, `ceedac5d30ebb96e0f510d7915df934535a5ca70` | Task 7 `ScanSurface(... kind)`, `projection_scan_surfaces`, `evaluate_p13`; Task 13 `build_closed_typed_surface_registry`, `typed_generation_scan_surfaces`, `evaluate_p25` | P13/P25 use explicit typed scan registries: JSON/plist/text/name surfaces are parsed by type, while CodeDirectory/code-region/DER/superblob members are `OPAQUE_BINARY` and skipped by textual privacy scanning rather than UTF-8/ignore decoded. | `test_p13_never_text_decodes_opaque_binary_members`, `test_p25_requires_clean_ledger_and_never_decodes_opaque_binary`, plus the Task-13 static invariant that no `decode("utf-8", "ignore")` exists in P25. | DRAFT_ADDRESSED |
+| R3-PRIV-02 | `540f135f6b79dfe03dd866a57d0b02531334f526` | C8 | `aa47bbbb70dc95c4eafd02b6ff8d78c3d3bc3f9c`, `3b4ba9fd697fa607c40731a07e19646b0df49a04`, `ceedac5d30ebb96e0f510d7915df934535a5ca70` | Task 13 generation-derived `ledger_path`, `evidence_ledger_ref`, `create_initial_ledger`, `typed_generation_scan_surfaces`, `evaluate_p25(... ledger_commit, generation_identity)`; Task 15 ledger initialization/package updates | The tracked run ledger is mandatory from N1, has one generation-derived path/ref with ancestry-preserving updates, and P25 fails closed unless the current durable ledger ref resolves exactly to the supplied ledger commit and required ledger blob/identity are present. | `test_initial_ledger_path_is_generation_derived_and_tracked`, `test_p25_fails_on_missing_unresolved_or_tainted_ledger`, and Task-17 `test_missing_generation_ledger_fails_p25`. | DRAFT_ADDRESSED |
+| R3-V18-01 | `540f135f6b79dfe03dd866a57d0b02531334f526` | C5 | `f146ba22490369440300dd69b13dde35134ca56d` | Task 11 `DeclaredFieldSemantic(artifact, name, field_type, source, purpose, consumer)`, `evaluate_v18(field_inventory, *, graph_semantics=())` | V-18 evaluates machine-readable field source/purpose/consumer semantics in addition to name tokens, so a differently named field whose declared purpose selects or overrides P20 retention is rejected. | `test_v18_class_b_rejects_differently_named_semantic_retention_selector` uses `storage_hint` with retention-selection purpose and must fail; `test_v18_rejects_promoting_measurement_only_constant_into_artifact_field` covers another semantic selector route. | DRAFT_ADDRESSED |
+
+## R3 slice summary
+
+R3_ROWS_WRITTEN=7
+
+R3_DRAFT_ADDRESSED=R3-BUILD-01,R3-EVID-01,R3-B1-01,R3-PRIV-01,R3-PRIV-02,R3-V18-01
+
+R3_PARTIAL=R3-AUTH-01
+
+R3_NOT_ADDRESSED=NONE
+
+## Final matrix summary
+
+TOTAL_FINDINGS=32
+
+R1_ROWS=12
+R2_ROWS=13
+R3_ROWS=7
+
+DRAFT_ADDRESSED=31
+PARTIAL=1
+NOT_ADDRESSED=0
+
+CROSS_SLICE_CONTRADICTION=NONE
