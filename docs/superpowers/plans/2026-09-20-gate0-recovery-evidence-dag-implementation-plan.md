@@ -3543,384 +3543,392 @@ Stop/refusal: no production stage, S11 builder, tracked ledger, or CLI may consu
 
 ---
 
-## Task 15: N1…N8 orchestration facade and verifier-only CLI
+## Task 15: Structural N1→N7 orchestration and read-only verifier CLI
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task never builds, signs, launches a signed app, runs Generation B, or performs provider/network activity.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. Portable tests use injected fake runtime adapters only. This task authorizes no actual build/sign or live Stage-B action.
 
 **Files:**
-- Create: src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py
-- Create: scripts/stage-b-evidence-dag.py
-- Test: tests/gate0/unit/test_evidence_dag_orchestrator.py
-- Test: tests/gate0/unit/test_stage_b_evidence_dag_cli.py
+- Create: `src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py`
+- Create: `scripts/stage-b-evidence-dag.py`
+- Test: `tests/gate0/unit/test_evidence_dag_orchestrator.py`
+- Test: `tests/gate0/unit/test_stage_b_evidence_dag_cli.py`
 
-**Governing design:** TABLE-STAGES/TABLE-EDGES/TABLE-NONEDGES, N4a≺N4b, N6a≺N6b≺N6c, P6 verifier-derived subject, N8 Tier-1 gate. The CLI is verifier-only. Build/sign remains Task 16 and later owner-gated; live Stage B has no CLI command here.
+**Governing order:** `N1 < N2 < N3 < N4a < N4b < N5 < N6a < N6b < N6c < N7`. There is no public manual `enter()`/status-forcing API. Each load-bearing operation checks and advances its own state.
 
-**Declared and implemented EvidenceDagRun methods — exactly one owner, Task 15:**
-- enter(stage)
-- enter_substage(substage)
-- authority(ancestry_commit)
-- snapshot(...)
-- anchor(snapshot)
-- seal(projection, bundle_identifier)
-- prepare_sealed_destination(build_root) — verifier-only construction; no final destination argument
-- measure(capture, embedded_payload)
-- results(...)
-- package(result_artifacts)
-- verify_package(package_commit, anchor_commit, seal_commit)
-- inspect_seal(seal_commit)
-- tier1_state(capability_results=None)
-- execute_generation_b() — hard refusal only.
+**EvidenceDagRun public methods:**
+- `authority()`
+- `snapshot(...)`
+- `anchor()`
+- `n4a_handoff(build_root, runtime_adapter)`
+- `seal()`
+- `measure()`
+- `results(...)`
+- `package()`
+- `verify_package(...)`
+- `inspect_seal(...)`
+- `tier1_state(...)`
+- `execute_generation_b()` — hard refusal only.
 
-No other EvidenceDagRun method is declared. Registry population belongs only to Task 14.
+No method accepts a caller-selected destination, projection, capture bytes, predicate status, row status, or expected B1 digest.
 
-**CLI commands and real method ownership:**
-- tier1-gate → EvidenceDagRun.tier1_state
-- verify-package → EvidenceDagRun.verify_package
-- inspect-seal → EvidenceDagRun.inspect_seal, added below as a read-only method calling seal_member_bytes
-There is no prebuild/seal/measure/results/package CLI command in this revision. Those operations are typed Python orchestration methods, preventing a caller-authored bundle path surface. No command is a permanent sentinel.
+### Verifier-owned N4a→N4b→N5 chain
 
-- [ ] **Step 1 — RED**
+1. `n4a_handoff` calls Task-8 `issue_destination(build_root, generation_identity,...)`.
+2. In the **same method invocation**, the exact returned `VerifierDestination` object is passed to the injected runtime adapter together with frozen S1/S2/S3/S4. No raw destination argument is accepted.
+3. The adapter may return only a `BuildHandoffRecord` whose app path is exactly `issued.path / "StageBSandboxRunner.app"` and whose destination token equals the issued token. Any other path/token is rejected before N4a completes.
+4. `seal()` takes **no projection argument**. It re-reads that exact bundle, parses the signed executable, re-reads Info.plist/CodeResources, constructs the projection, performs P11/P12/P13, creates B/S9, and performs P5a. It then records a private in-memory `B -> VerifierBoundSubject` binding. The private subject is an implementation handle, never an evidence identity.
+5. `measure()` takes **no capture/path argument**. It accepts only state N4b, re-reads B from the object database, resolves the private subject by B's commit SHA, re-verifies the transient bundle's governed projection against B, then invokes the runtime adapter's read-only entitlement extractor. The returned raw capture is parsed internally by `capture_s8_bytes`. P6 is evaluated on B's commit identity; P7/P10/P18b/P24 are then evaluated. No pre-N4b capture can populate S8.
+6. If a future implementation keeps any N4a diagnostic entitlement dump for operational debugging, it must be named `NON_EVIDENCE_PRESEAL_DIAGNOSTIC`, stored only in scratch, excluded from every predicate/gate/ledger/package input, and deleted before N5. Task 16 below removes the current pre-seal dump entirely.
 
-Write tests/gate0/unit/test_evidence_dag_orchestrator.py:
+This is the bounded implementation of the spec's “B alone selects the subject” rule: the external API receives B, not a producer path; the transient path is a verifier-private handle created and bound before any N5 extraction and is revalidated against B before use.
 
-~~~python
-from __future__ import annotations
-import inspect, subprocess
-from pathlib import Path
-import pytest
+### Result and package order
 
-from gate0.feasibility.macos_stage_b_evidence_constants import STAGE_IDS, SUBSTAGE_IDS
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-from gate0.feasibility.macos_stage_b_evidence_orchestrator import (
-    STAGE_ORDER, SUBSTAGE_ORDER, EvidenceDagRun, StageOrderError,
-)
+`results(...)` is one public operation but internally creates exactly:
+- N6a: S11 using the verifier-derived **pre-N7** Tier-1 state, B1 application record, predicate results and authority record;
+- N6b: S12 and P14/P15;
+- N6c: S10 and P5b/P16/P17.
 
-@pytest.fixture
-def run(tmp_path: Path):
-    p = tmp_path / "repo"; p.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(p)], check=True)
-    store = GitObjectStore(p)
-    s0 = store.create_commit(store.create_tree({"README.md": store.write_blob(b"head\n")}), (), "s0")
-    return EvidenceDagRun(store, base_commit=s0, s0_commit=s0)
+The operation does not accept prebuilt S11/S12/S10 bytes.
 
-def test_stage_and_substage_order_is_exact(run):
-    assert STAGE_ORDER == STAGE_IDS
-    assert SUBSTAGE_ORDER == {"N4": ("N4a", "N4b"), "N6": ("N6a", "N6b", "N6c")}
-    with pytest.raises(StageOrderError): run.enter("N4")
-    for stage in ("N0", "N1", "N2", "N3"): run.enter(stage)
-    run.enter("N4")
-    with pytest.raises(StageOrderError): run.enter_substage("N4b")
-    run.enter_substage("N4a"); run.enter_substage("N4b")
-    for stage in ("N5", "N6"): run.enter(stage)
-    with pytest.raises(StageOrderError, match="GENERATION_B_TIER1_GATE_UNMET"):
-        run.enter("N7")
-    all_pass = {row: ("SATISFIED", None, None) for row in range(1, 19)}
-    run.enter("N7", capability_results=all_pass)
-    with pytest.raises(StageOrderError, match="GENERATION_B_TIER1_GATE_UNMET"):
-        run.enter("N8")
-    run.enter("N8", capability_results=all_pass)
-    assert run.completed[-1] == "N8"
+`package()` requires state N6c. Before writing S13 it re-runs the real Tier-1 rows 1–20 from verifier evidence and requires `pre_n7_state() == SATISFIED`. It then:
+- creates S13;
+- evaluates P19, P20 and P21 over the candidate;
+- writes the forward-only S13 identity into the verifier-derived tracked ledger path via Task 13;
+- evaluates P25 on the **final ledger bytes**;
+- evaluates row 21 from B/S13 only;
+- computes the final 21-row Tier-1 state and records that final verifier gate record in the forward ledger;
+- re-runs P25 after the final ledger bytes are fixed.
 
-def test_declared_method_set_is_implemented_once_on_evidence_dag_run():
-    expected = {"enter", "enter_substage", "authority", "snapshot", "anchor", "seal", "measure",
-                "results", "package", "verify_package", "inspect_seal", "prepare_sealed_destination",
-                "tier1_state", "execute_generation_b"}
-    actual = {name for name, value in vars(EvidenceDagRun).items()
-              if callable(value) and not name.startswith("_")}
-    assert actual == expected
+If any required result is not SATISFIED, the package is retained only as failed evidence and the run does not advance to N7/N8 eligibility.
 
-def test_measure_has_no_bundle_or_path_parameter():
-    params = set(inspect.signature(EvidenceDagRun.measure).parameters)
-    assert params == {"self", "capture", "embedded_payload"}
-    assert not {"app", "bundle", "bundle_path", "path"} & params
+- [ ] **Step 1 — RED (5 orchestrator tests)**
 
-def test_verifier_constructs_generation_scoped_destination_under_scratch(run, tmp_path):
-    from types import SimpleNamespace
-    from gate0.feasibility.macos_stage_b_evidence_seal import DestinationExistsError
-    run.artifacts["authority"] = SimpleNamespace(generation_identity="e" * 64)
-    scratch = tmp_path / "scratch"
-    destination = run.prepare_sealed_destination(scratch)
-    assert destination == scratch / ("sealed-" + "e" * 64)
-    assert (destination / ".exclusive").is_file()
-    with pytest.raises(DestinationExistsError):
-        run.prepare_sealed_destination(scratch)
-    with pytest.raises(StageOrderError, match="BUILD_ROOT_MUST_BE_SCRATCH"):
-        run.prepare_sealed_destination(run.store.repo_root / "tracked")
+```python
+def test_operations_structurally_reject_out_of_order_calls(run):
+    for method in (run.snapshot, run.anchor, run.n4a_handoff,
+                   run.seal, run.measure, run.results, run.package):
+        with pytest.raises(StageOrderError):
+            _call_with_minimal_args(method)
+    run.authority()
+    with pytest.raises(StageOrderError):
+        run.seal()
+    assert run.state == "N1"
 
-def test_generation_b_execution_is_hard_refusal(run):
-    with pytest.raises(StageOrderError, match="GENERATION_B_MUST_NOT_EXECUTE"):
-        run.execute_generation_b()
-~~~
+def test_authority_uses_frozen_evaluation_commit_and_has_no_ancestry_argument(run):
+    assert set(inspect.signature(EvidenceDagRun.authority).parameters) == {"self"}
+    authority = run.authority()
+    assert authority.base_controller_commit == run.evaluation_commit
+    assert run.state == "N1"
 
-Write tests/gate0/unit/test_stage_b_evidence_dag_cli.py:
+def test_n4a_issues_destination_and_immediately_binds_exact_object(run_to_n3, tmp_path):
+    run, adapter = run_to_n3
+    handoff = run.n4a_handoff(tmp_path / "scratch", adapter)
+    assert handoff.destination_generation_identity == run.artifacts["authority"].generation_identity
+    assert adapter.received_destination is run._issued_destination
+    forged = adapter.with_returned_destination_token("f" * 64)
+    run2 = _fresh_run_to_n3(tmp_path / "other")
+    with pytest.raises(StageOrderError, match="VERIFIER_DESTINATION_BINDING_MISMATCH"):
+        run2.n4a_handoff(tmp_path / "scratch2", forged)
 
-~~~python
-import importlib.util
-from pathlib import Path
+def test_seal_and_measure_have_no_caller_projection_capture_or_path_surface(run_to_n4a):
+    run, adapter = run_to_n4a
+    assert set(inspect.signature(EvidenceDagRun.seal).parameters) == {"self"}
+    assert set(inspect.signature(EvidenceDagRun.measure).parameters) == {"self"}
+    seal = run.seal()
+    assert run.state == "N4b"
+    measurement = run.measure()
+    assert run.state == "N5"
+    assert measurement["subject_commit"] == seal.commit_sha
+    assert adapter.extract_subject.commit_sha == seal.commit_sha
 
-ROOT = Path(__file__).parents[3]
-spec = importlib.util.spec_from_file_location("stage_b_evidence_dag",
-                                               ROOT / "scripts/stage-b-evidence-dag.py")
-cli = importlib.util.module_from_spec(spec); spec.loader.exec_module(cli)
+def test_results_and_package_enforce_n6_order_gate_and_package_predicates(run_to_n5):
+    run = run_to_n5
+    result_artifacts = run.results(
+        rerender=_rerender, effective_perturbation=_effective,
+        non_effective_perturbation=_non_effective)
+    assert tuple(result_artifacts) == ("S11", "S12", "S10")
+    assert run.state == "N6c"
+    package = run.package()
+    if package.final_gate_state == "SATISFIED":
+        assert package.p19[0] == package.p20[0] == package.p21[0] == package.p25[0] == "SATISFIED"
+        assert run.state == "N7"
+    else:
+        assert run.state == "N6c"
+```
 
-def test_cli_has_only_real_verifier_methods():
-    parser = cli.build_parser()
-    sub = next(a for a in parser._actions if getattr(a, "choices", None))
-    assert set(sub.choices) == {"tier1-gate", "verify-package", "inspect-seal"}
-    assert "NOT_WIRED" not in (ROOT / "scripts/stage-b-evidence-dag.py").read_text()
-
-def test_cli_has_no_live_or_bundle_path_surface():
-    text = (ROOT / "scripts/stage-b-evidence-dag.py").read_text()
-    for forbidden in ("--app", "--bundle", "--bundle-path", "live-probe", "execute-generation-b"):
-        assert forbidden not in text
-~~~
-
-RED commands:
-~~~bash
-PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_orchestrator.py -q
-PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_evidence_dag_cli.py -q
-~~~
-Expected: modules absent.
+Portable fixtures use a `FakeRuntimeAdapter` whose build/sign and extractor methods touch only temporary synthetic files and command shims. There is no ambient signer fallback.
 
 - [ ] **Step 2 — minimal orchestrator**
 
-~~~python
-from __future__ import annotations
-from pathlib import Path
-from typing import Any
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-from gate0.feasibility.macos_stage_b_evidence_gate import evaluate_tier1_gate
+```python
+STATE_ORDER = ("INIT","N1","N2","N3","N4a","N4b","N5","N6a","N6b","N6c","N7")
 
-STAGE_ORDER = ("N0","N1","N2","N3","N4","N5","N6","N7","N8")
-SUBSTAGE_ORDER = {"N4": ("N4a","N4b"), "N6": ("N6a","N6b","N6c")}
-
-class StageOrderError(RuntimeError): pass
+class StageOrderError(RuntimeError):
+    pass
 
 class EvidenceDagRun:
-    def __init__(self, store: GitObjectStore, *, base_commit: str, s0_commit: str) -> None:
+    def __init__(self, store, *, evaluation_commit, s0_commit):
         self.store = store
-        self.base_commit = store.rev_parse(base_commit)
+        self.evaluation_commit = store.rev_parse(evaluation_commit)
         self.s0_commit = store.rev_parse(s0_commit)
-        self.completed: tuple[str, ...] = ()
-        self.substages: tuple[str, ...] = ()
-        self.artifacts: dict[str, Any] = {}
+        self.state = "INIT"
+        self.artifacts = {}
+        self._issued_destination = None
+        self._runtime_adapter = None
+        self._subject_by_b = {}
 
-    def enter(self, stage: str, *, capability_results=None) -> None:
-        if stage not in STAGE_ORDER or stage != STAGE_ORDER[len(self.completed)]:
-            raise StageOrderError(f"STAGE_OUT_OF_ORDER:{stage}")
-        if stage in ("N7", "N8"):
-            state = evaluate_tier1_gate(capability_results).tier1_gate_state()
-            if state != "SATISFIED":
-                raise StageOrderError("GENERATION_B_TIER1_GATE_UNMET")
-        self.completed = (*self.completed, stage)
+    def _require(self, state):
+        if self.state != state:
+            raise StageOrderError(f"STAGE_ORDER_REQUIRED:{state}:actual={self.state}")
 
-    def enter_substage(self, substage: str) -> None:
-        parent = next((p for p, xs in SUBSTAGE_ORDER.items() if substage in xs), None)
-        if parent is None or parent not in self.completed:
-            raise StageOrderError(f"SUBSTAGE_PARENT_NOT_ENTERED:{substage}")
-        done = [x for x in self.substages if x in SUBSTAGE_ORDER[parent]]
-        expected = SUBSTAGE_ORDER[parent][len(done)]
-        if substage != expected: raise StageOrderError(f"SUBSTAGE_OUT_OF_ORDER:{substage}")
-        self.substages = (*self.substages, substage)
-
-    def authority(self, ancestry_commit: str):
+    def authority(self):
+        self._require("INIT")
         from gate0.feasibility.macos_stage_b_evidence_authority import derive_authority
-        value = derive_authority(self.store, self.base_commit, ancestry_commit=ancestry_commit)
-        self.artifacts["authority"] = value
-        return value
+        authority = derive_authority(self.store, self.evaluation_commit)
+        self.artifacts["authority"] = authority
+        # Task 13 owns the ledger schema/location; initialization is invoked here at N1.
+        from gate0.feasibility.macos_stage_b_evidence_package import create_initial_ledger
+        self.artifacts["ledger"] = create_initial_ledger(
+            self.store, authority=authority, evaluation_commit=self.evaluation_commit)
+        self.state = "N1"
+        return authority
 
-    def snapshot(self, *, discovery, renderer, argv, declared_output_root, provenance_token,
-                 execution_mode, target_safety_validation_ref, bundle_identifier, signing_policy,
-                 ancestry_commit: str):
-        from gate0.feasibility import macos_stage_b_evidence_snapshot as snap
-        authority = self.authority(ancestry_commit)
-        s1 = snap.build_s1(discovery); s2 = snap.render_s2(s1, renderer)
-        s3 = snap.build_s3(argv=argv, declared_output_root=declared_output_root,
-                           provenance_token=provenance_token, execution_mode=execution_mode,
-                           target_safety_validation_ref=target_safety_validation_ref,
-                           authority_echo=authority.as_dict())
-        s4 = snap.build_s4(bundle_identifier=bundle_identifier, signing_policy=signing_policy)
-        value = {"S1": s1, "S2": s2, "S3": s3, "S4": s4}
+    def snapshot(self, **inputs):
+        self._require("N1")
+        # Build S1/S2/S3/S4, run P1/P2/P3a/P3b/P24 and store exact bytes.
+        value = build_and_verify_snapshot(self.store, self.artifacts["authority"], inputs)
         self.artifacts["snapshot"] = value
+        self.state = "N2"
         return value
 
-    def anchor(self, snapshot):
-        from gate0.feasibility.macos_stage_b_evidence_anchor import create_anchor
-        value = create_anchor(self.store, s0_commit=self.s0_commit, inputs=snapshot)
+    def anchor(self):
+        self._require("N2")
+        value = create_anchor(
+            self.store, s0_commit=self.s0_commit, inputs=self.artifacts["snapshot"])
+        require_satisfied(evaluate_p18a(self.store, value.commit_sha, self.s0_commit))
         self.artifacts["anchor"] = value
+        self.state = "N3"
         return value
 
-    def seal(self, projection, bundle_identifier: str):
-        from gate0.feasibility.macos_stage_b_evidence_seal import create_seal_commit
-        anchor = self.artifacts["anchor"]; authority = self.artifacts["authority"]
-        value = create_seal_commit(self.store, anchor_commit=anchor.commit_sha,
-                                   projection=projection, authority_tuple=authority.as_dict(),
-                                   bundle_identifier=bundle_identifier)
-        self.artifacts["seal"] = value
-        return value
+    def n4a_handoff(self, build_root, runtime_adapter):
+        self._require("N3")
+        authority = self.artifacts["authority"]
+        issued = issue_destination(
+            build_root, authority.generation_identity,
+            token_factory=verifier_token)
+        # No caller-supplied destination is accepted or forwarded.
+        handoff = runtime_adapter.build_and_sign(
+            destination=issued,
+            frozen_snapshot=self.artifacts["snapshot"])
+        expected_app = issued.path / "StageBSandboxRunner.app"
+        if (Path(handoff.app_path) != expected_app
+                or handoff.destination_token != issued.token
+                or handoff.destination_generation_identity != authority.generation_identity):
+            raise StageOrderError("VERIFIER_DESTINATION_BINDING_MISMATCH")
+        self._issued_destination = issued
+        self._runtime_adapter = runtime_adapter
+        self.artifacts["n4a"] = handoff
+        self.state = "N4a"
+        return handoff
 
-    def prepare_sealed_destination(self, build_root: Path) -> Path:
-        from gate0.feasibility.macos_stage_b_evidence_seal import SealedDestination
-        authority = self.artifacts.get("authority")
-        if authority is None:
-            raise StageOrderError("AUTHORITY_REQUIRED_BEFORE_DESTINATION")
-        root = Path(build_root).resolve()
-        repo_root = self.store.repo_root.resolve()
-        if root == repo_root or repo_root in root.parents:
-            raise StageOrderError("BUILD_ROOT_MUST_BE_SCRATCH")
-        root.mkdir(parents=True, exist_ok=True)
-        destination = root / f"sealed-{authority.generation_identity}"
-        return SealedDestination(destination).create_exclusive()
+    def seal(self):
+        self._require("N4a")
+        handoff = self.artifacts["n4a"]
+        bundle = reread_governed_bundle(Path(handoff.app_path))
+        projection = build_projection(
+            bundle.image, code_region=bundle.code_region,
+            bundle_members=bundle.bundle_members)
+        identity_preview = build_identity_manifest(
+            projection, authority_tuple=self.artifacts["authority"].as_dict(),
+            bundle_identifier=bundle.image.fields.identifier,
+            parent_commit=self.artifacts["anchor"].commit_sha)
+        for result in (
+            evaluate_p11(self.artifacts["snapshot"]["S4"], manifest_bytes(identity_preview)),
+            evaluate_p12(projection, bundle.image),
+            evaluate_p13(projection, manifest_bytes(identity_preview))):
+            require_satisfied(result)
+        record, sealed_bytes = create_seal_commit(
+            self.store, anchor_commit=self.artifacts["anchor"].commit_sha,
+            projection=projection, authority_tuple=self.artifacts["authority"].as_dict(),
+            bundle_identifier=bundle.image.fields.identifier)
+        require_satisfied(evaluate_p5a(
+            self.store, record, anchor_commit=self.artifacts["anchor"].commit_sha,
+            sealed_bytes=sealed_bytes))
+        subject = VerifierBoundSubject(
+            commit_sha=record.commit_sha,
+            app_path=Path(handoff.app_path),
+            destination_token=self._issued_destination.token)
+        self._subject_by_b[record.commit_sha] = subject
+        self.artifacts["seal"] = record
+        self.state = "N4b"
+        return record
 
-    def measure(self, capture: bytes, embedded_payload: bytes):
-        from gate0.feasibility.macos_stage_b_evidence_s8 import capture_s8_bytes, evaluate_p7
-        s8, capture_result = capture_s8_bytes(capture)
-        if capture_result[0] != "SATISFIED" or s8 is None:
-            return {"s8": None, "capture": capture_result, "p7": capture_result}
-        value = {"s8": s8, "capture": capture_result, "p7": evaluate_p7(s8),
-                 "embedded_payload": embedded_payload}
-        self.artifacts["measurement"] = value
-        return value
+    def measure(self):
+        self._require("N4b")
+        seal = self.artifacts["seal"]
+        # B is the only API-level subject selector.
+        subject = self._subject_by_b.get(seal.commit_sha)
+        if subject is None:
+            raise StageOrderError("SIGNED_BYTES_NOT_VERIFIER_DERIVED")
+        require_satisfied(evaluate_p6(seal.commit_sha, seal.commit_sha))
+        reverify_transient_projection_against_b(self.store, seal.commit_sha, subject.app_path)
+        raw_capture = self._runtime_adapter.extract_entitlements(subject)
+        s8, capture_result = capture_s8_bytes(raw_capture)
+        require_satisfied(capture_result)
+        require_satisfied(evaluate_p7(s8))
+        embedded_payload = entitlement_payload_from_b(self.store, seal.commit_sha)
+        require_parsed_entitlement_equality(s8, embedded_payload)
+        require_satisfied(evaluate_p10(parse_entitlement_keys(s8)))
+        require_satisfied(evaluate_p18b(
+            self.store, self.artifacts["anchor"].commit_sha,
+            current_anchored_bytes(self.store, self.artifacts["anchor"].commit_sha)))
+        self.artifacts["measurement"] = {
+            "s8": s8, "subject_commit": seal.commit_sha,
+            "embedded_payload": embedded_payload,
+            "baseline": baseline_application_record(s8)}
+        self.state = "N5"
+        return self.artifacts["measurement"]
 
-    def results(self, *, verification_record: bytes, reproducibility_attestation: bytes,
-                result_manifest: bytes):
-        value = {"S11": verification_record, "S12": reproducibility_attestation,
-                 "S10": result_manifest}
-        self.artifacts["results"] = value
-        return value
+    def results(self, *, rerender, effective_perturbation, non_effective_perturbation):
+        self._require("N5")
+        # N6a
+        pre = evaluate_tier1_gate(
+            self.store, evaluation_commit=self.evaluation_commit,
+            ledger_commit=self.artifacts["ledger"].commit_sha)
+        gate_record = verifier_gate_record(pre.pre_n7_state(), pre.rows)
+        s11 = build_verification_record(
+            authority_tuple=self.artifacts["authority"].as_dict(),
+            anchored_digests=anchor_digests(self.store, self.artifacts["anchor"].commit_sha),
+            predicate_results=derive_predicate_result_record(self),
+            baseline_entitlement_identity=self.artifacts["measurement"]["baseline"],
+            tier1_gate_state=pre.pre_n7_state(),
+            tier1_gate_record_id=gate_record["record_id"],
+            design_record_digest=resolve_design_record_digest(
+                self.store, self.evaluation_commit))
+        self.state = "N6a"
+        # N6b
+        s12 = build_and_verify_s12(self, rerender, effective_perturbation,
+                                   non_effective_perturbation)
+        self.state = "N6b"
+        # N6c
+        s10 = build_final_s10(self, s11, s12)
+        require_satisfied(evaluate_p5b(
+            self.store, self.artifacts["seal"], json.loads(s10)))
+        require_satisfied(evaluate_p16(
+            created_order=("S11","S12","S10"), manifest=json.loads(s10)))
+        require_satisfied(evaluate_p17(
+            s10=json.loads(s10), s11=json.loads(s11),
+            authority_tuple=self.artifacts["authority"].as_dict(),
+            design_record_digest=resolve_design_record_digest(
+                self.store, self.evaluation_commit)))
+        self.state = "N6c"
+        self.artifacts["results"] = {"S11": s11, "S12": s12, "S10": s10}
+        return self.artifacts["results"]
 
-    def package(self, result_artifacts):
-        from gate0.feasibility.macos_stage_b_evidence_package import create_evidence_package
-        anchor = self.artifacts["anchor"]; seal = self.artifacts["seal"]
-        measurement = self.artifacts["measurement"]
-        value = create_evidence_package(self.store, seal_commit=seal.commit_sha,
-                                        anchor_commit=anchor.commit_sha,
-                                        result_artifacts=result_artifacts,
-                                        s8_bytes=measurement["s8"])
-        self.artifacts["package"] = value
-        return value
+    def package(self):
+        self._require("N6c")
+        pre = evaluate_tier1_gate(
+            self.store, evaluation_commit=self.evaluation_commit,
+            ledger_commit=self.artifacts["ledger"].commit_sha)
+        if pre.pre_n7_state() != "SATISFIED":
+            raise StageOrderError("GENERATION_B_TIER1_GATE_UNMET")
+        candidate = create_evidence_package(
+            self.store, seal_commit=self.artifacts["seal"].commit_sha,
+            anchor_commit=self.artifacts["anchor"].commit_sha,
+            result_artifacts=self.artifacts["results"],
+            s8_bytes=self.artifacts["measurement"]["s8"])
+        checks = evaluate_candidate_package_closure(self, candidate)
+        if any(result[0] != "SATISFIED" for result in checks.values()):
+            self.artifacts["failed_package"] = candidate
+            return PackageOutcome(candidate, **checks, final_gate_state="FAILED")
+        ledger = append_s13_ledger_record(
+            self.store, previous=self.artifacts["ledger"],
+            package_record=candidate, authority=self.artifacts["authority"],
+            pren7_gate_record=verifier_gate_record(pre.pre_n7_state(), pre.rows))
+        final = evaluate_tier1_gate(
+            self.store, evaluation_commit=self.evaluation_commit,
+            package_commit=candidate.commit_sha, ledger_commit=ledger.commit_sha)
+        ledger = finalize_tier1_ledger_record(
+            self.store, previous=ledger, final_gate_record=verifier_gate_record(
+                final.final_state(), final.rows))
+        p25 = evaluate_p25(
+            self.store, package_commit=candidate.commit_sha,
+            ledger_commit=ledger.commit_sha,
+            generation_identity=self.artifacts["authority"].generation_identity)
+        if p25[0] != "SATISFIED" or final.final_state() != "SATISFIED":
+            self.artifacts["failed_package"] = candidate
+            return PackageOutcome(candidate, **checks, p25=p25,
+                                  final_gate_state=final.final_state())
+        self.artifacts["package"] = candidate
+        self.artifacts["ledger"] = ledger
+        self.state = "N7"
+        return PackageOutcome(candidate, **checks, p25=p25,
+                              final_gate_state="SATISFIED")
 
-    def verify_package(self, *, package_commit: str, anchor_commit: str, seal_commit: str):
-        from gate0.feasibility.macos_stage_b_evidence_package import evaluate_p21, evaluate_p25
-        return {"P21": evaluate_p21(self.store, package_commit=package_commit,
-                                    anchor_commit=anchor_commit, seal_commit=seal_commit),
-                "P25": evaluate_p25(self.store, package_commit=package_commit)}
+    def tier1_state(self, *, package_commit=None, ledger_commit=None):
+        return evaluate_tier1_gate(
+            self.store, evaluation_commit=self.evaluation_commit,
+            package_commit=package_commit, ledger_commit=ledger_commit)
 
-    def inspect_seal(self, *, seal_commit: str):
-        from gate0.feasibility.macos_stage_b_evidence_seal import seal_member_bytes
+    def verify_package(self, *, package_commit, ledger_commit):
+        return read_only_package_verification(
+            self.store, evaluation_commit=self.evaluation_commit,
+            package_commit=package_commit, ledger_commit=ledger_commit)
+
+    def inspect_seal(self, *, seal_commit):
         return seal_member_bytes(self.store, seal_commit)
 
-    def tier1_state(self, capability_results=None) -> str:
-        return evaluate_tier1_gate(capability_results).tier1_gate_state()
-
-    def execute_generation_b(self) -> None:
+    def execute_generation_b(self):
         raise StageOrderError("GENERATION_B_MUST_NOT_EXECUTE")
-~~~
+```
 
-The results method accepts bytes built by Task 12's three exact builder functions; Task 12 remains sole owner of their content schema. Task 15 only sequences them.
+`evaluate_candidate_package_closure` derives P19 references from the closed result schemas, calls public P20 with no value-list override, and evaluates P21. No direct `package()` call can skip the pre-N7 gate.
 
-- [ ] **Step 3 — real CLI method wiring**
+- [ ] **Step 3 — read-only CLI (2 tests, bringing Task 15 total to 7)**
 
-Implement scripts/stage-b-evidence-dag.py as a thin loader:
-- all three commands require absolute --package-repo, --base-commit and --s0-commit;
-- verify-package additionally requires --package-commit, --anchor-commit, --seal-commit and calls run.verify_package;
-- inspect-seal requires --seal-commit and calls run.inspect_seal;
-- tier1-gate calls run.tier1_state and returns 0 only for SATISFIED, otherwise 20;
-- any GitError/ValueError is rendered BLOCKED:<reason> and returns 20;
-- no command accepts any filesystem path to a signed app/bundle and no command performs N4a.
+```python
+def test_cli_has_only_three_read_only_commands_and_no_bundle_or_live_surface():
+    parser = cli.build_parser()
+    sub = next(a for a in parser._actions if getattr(a, "choices", None))
+    assert set(sub.choices) == {"tier1-gate", "verify-package", "inspect-seal"}
+    text = SCRIPT.read_text()
+    for forbidden in ("--app", "--bundle-path", "live-probe", "build-sign",
+                      "execute-generation-b", "capability-results"):
+        assert forbidden not in text
 
-Use this complete CLI implementation; there is no NOT_WIRED sentinel:
+def test_tier1_cli_requires_retained_evidence_and_cannot_default_to_satisfied(tmp_path):
+    completed = cli_run([
+        "tier1-gate", "--package-repo", str(tmp_path),
+        "--evaluation-commit", "HEAD"])
+    assert completed.returncode == 20
+    assert "SATISFIED" not in completed.stdout
+```
 
-~~~python
-#!/usr/bin/env python3
-from __future__ import annotations
-import argparse, json, sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(ROOT / "src"))
-
-from gate0.feasibility.macos_stage_b_evidence_git import GitError, GitObjectStore
-from gate0.feasibility.macos_stage_b_evidence_orchestrator import EvidenceDagRun
-
-def _absolute(value: str) -> Path:
-    path = Path(value)
-    if not path.is_absolute():
-        raise ValueError("PACKAGE_REPO_MUST_BE_ABSOLUTE")
-    return path
-
-def _common(sub):
-    sub.add_argument("--package-repo", required=True)
-    sub.add_argument("--base-commit", required=True)
-    sub.add_argument("--s0-commit", required=True)
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser()
-    subs = parser.add_subparsers(dest="command", required=True)
-    tier1 = subs.add_parser("tier1-gate"); _common(tier1)
-    verify = subs.add_parser("verify-package"); _common(verify)
-    verify.add_argument("--package-commit", required=True)
-    verify.add_argument("--anchor-commit", required=True)
-    verify.add_argument("--seal-commit", required=True)
-    inspect = subs.add_parser("inspect-seal"); _common(inspect)
-    inspect.add_argument("--seal-commit", required=True)
-    return parser
-
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    try:
-        store = GitObjectStore(_absolute(args.package_repo))
-        run = EvidenceDagRun(store, base_commit=args.base_commit, s0_commit=args.s0_commit)
-        if args.command == "tier1-gate":
-            state = run.tier1_state()
-            print(state)
-            return 0 if state == "SATISFIED" else 20
-        if args.command == "verify-package":
-            value = run.verify_package(package_commit=args.package_commit,
-                                       anchor_commit=args.anchor_commit,
-                                       seal_commit=args.seal_commit)
-        elif args.command == "inspect-seal":
-            value = {k: v.hex() for k, v in run.inspect_seal(
-                seal_commit=args.seal_commit).items()}
-        else:
-            raise ValueError("UNKNOWN_COMMAND")
-        print(json.dumps(value, sort_keys=True, default=str))
-        return 0
-    except (GitError, ValueError) as exc:
-        print(f"BLOCKED:{exc}", file=sys.stderr)
-        return 20
-
-if __name__ == "__main__":
-    raise SystemExit(main())
-~~~
-
-The three parser commands map one-for-one to real EvidenceDagRun methods. No command accepts a signed-app path or performs N4a.
+CLI contract:
+- all commands require absolute `--package-repo` and `--evaluation-commit`;
+- `tier1-gate` requires explicit `--package-commit` and `--ledger-commit` for final-gate evaluation; without both it returns 20/NOT_OBSERVED, never SATISFIED;
+- `verify-package` requires package+ledger commits and runs P19/P20/P21/P25 plus final Tier-1;
+- `inspect-seal` requires a seal commit and is read-only;
+- there is no N4a/build/sign/live command.
 
 - [ ] **Step 4 — GREEN**
 
-~~~bash
+```bash
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_orchestrator.py -q
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_evidence_dag_cli.py -q
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
-~~~
-Expected: exit 0; record actual counts rather than a hand-maintained cumulative total.
+```
 
-- [ ] **Step 5 — commit boundary**
+- [ ] **Step 5 — commit**
 
-Changed-file set equals commit-file set:
-- src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py
-- scripts/stage-b-evidence-dag.py
-- tests/gate0/unit/test_evidence_dag_orchestrator.py
-- tests/gate0/unit/test_stage_b_evidence_dag_cli.py
-
-~~~bash
+```bash
 git add src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py scripts/stage-b-evidence-dag.py tests/gate0/unit/test_evidence_dag_orchestrator.py tests/gate0/unit/test_stage_b_evidence_dag_cli.py
 git diff --cached --name-only
-git commit -m "feat(evidence-dag): wire typed stage facade and verifier-only CLI"
-~~~
+git commit -m "feat(evidence-dag): enforce structural stage order and verifier-only transitions"
+```
 
-Stop/refusal: adding a live-probe command, caller-authored bundle path, Generation-B execution path, or N4a execution to this CLI requires separate architecture/authority review.
+Stop/refusal: adding a destination/path/capture/status selector, making an out-of-order method authoritative, or exposing build/sign through the CLI requires a new authority/design review.
 
 ---
 
