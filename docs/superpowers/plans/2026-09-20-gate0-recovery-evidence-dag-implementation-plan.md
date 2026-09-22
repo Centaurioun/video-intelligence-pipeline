@@ -1,5 +1,13 @@
 # Gate-0 Recovery Evidence-DAG Implementation Plan
 
+**Plan revision:** corrected candidate after frozen-plan review PB-1..PB-12
+**Governing design:** certified Revision 7 at 9c9d1f7e63b7015cf628aadfd493210a430c02f7; blob c2011ad8874a24d8d3459e20cf6d89d53472ccc1
+**Authority base for this candidate:** controller/gate0/portfolio-v1@246bc4abadbc74a7ff0690cd45b7b606c5354bbc
+**Broken predecessor preserved in Git:** 7e849a4f76060b05961c2b6041a267db6fb0f6bf; plan blob 827ad4e19f56812562dc93376a36f33204800a8d
+**Current authorization state while this plan is reviewed:** PLAN_APPROVAL=PENDING; IMPLEMENTATION_AUTHORIZED=NO; GENERATION_B_RUNTIME_POLICY=PENDING; LIVE_STAGE_B_AUTHORIZED=NO; LIVE_STAGE_B_EXECUTED=NO; GATE_PROMOTION_AUTHORIZED=NO.
+
+This file remains the single authoritative implementation-plan surface. Plan approval is only gate A. A later, separately explicit owner node G0-O01B-IMPLEMENTATION-AUTH is required before any implementation task below may execute. Generation-B runtime policy, live Stage-B probe authorization, model/download/dependency/entitlement exceptions, and Gate promotion are separate later authorities.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Implement, behind tests, the certified Revision-7 Gate-0 Recovery Evidence-DAG — verifier-derived authority binding, the immutable pre-build anchor `S7`, the verifier-owned signed-build-output evidence seal `S9`, the exact retained `S8` extraction with `B1`, the retention/reference closure predicates, the result and package artifacts `S11`/`S12`/`S10`/`S13`, and the `N8` Tier-1 gate — without ever running Generation B, a live probe, a provider call, or a build/sign step inside a test.
@@ -84,10 +92,15 @@ Copy of the project-wide constraints that bind every task in this plan.
   The 2 deselected nodes are the `requires_signed_app` ones; they are deselected, never skipped.
 - Targeted command shape: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/<file>.py -q`.
 - Test-authoring rules: no network, no provider endpoint, no model download, no protected media, no real
-  archive data, no subprocess that builds or signs. All fixtures live in `tests/gate0/conftest.py` (the
-  repository's single conftest; there are no `__init__.py` files, so a second conftest would displace the
-  shared fixtures). All new fixtures must build their inputs under `tmp_path` and must not read untracked
-  scratch under `.stage-b-build/`.
+  archive data, and no unit-test subprocess may reach a real build/sign binary. Shared cross-task fixtures
+  live in tests/gate0/conftest.py; task-local tmp_path fixtures may live in their owning test module. No
+  second conftest is created. Every synthetic fixture builds under tmp_path and does not read untracked
+  scratch under .stage-b-build/.
+- Environment class is explicit per task: CHATGPT_PORTABLE_EXECUTABLE for pure Python, Git-object,
+  schema/parser, deterministic verifier and static checks; MAC_LOCAL_IMPLEMENTATION for Task 16's future
+  build/sign integration implementation; OWNER_GATED_RUNTIME for any later signed Stage-B execution.
+  MAC_LOCAL_IMPLEMENTATION does not authorize execution on the target Mac. OWNER_GATED_RUNTIME is not a
+  task in this plan.
 - Preserved fixture: the untracked `.stage-b-build/StageBSandboxRunner.app` may be read **read-only** by
   tests that already do so, and by the optional read-only cross-check in Task 3. If it is absent, those
   checks are `pytest.skip("PRESERVED_FIXTURE_ABSENT")` — never a failure and never a synthetic substitute.
@@ -191,8 +204,8 @@ handoff (Task 16), which is confined to `N4a` and is included in this plan.
 
 | File | Relevant region | Change |
 |---|---|---|
-| `tests/gate0/conftest.py` | append near the v3 fixtures (after `make_v3_receipt`, ~line 864) | Add Evidence-DAG fixtures: `evidence_repo`, `fake_signed_image_bytes`, `script_module`, `evidence_authority_values`. Additive only; no existing fixture changes. |
-| `scripts/stage-b-build-app.sh` | `:4`–`:19` | Accept a required sealed destination from the environment and consume frozen `S1`-derived discovery/entitlements instead of re-running discovery inline. Build/sign step — authorization-gated (Task 16). |
+| `tests/gate0/conftest.py` | append after the existing v3 fixture block | Add only the shared signed_image_builder synthetic fixture and its struct import. Task-local repo fixtures remain in their owning test modules. |
+| `scripts/stage-b-build-app.sh` | replace the whole current file as one closed-form edit | Accept a verifier-constructed sealed destination and frozen discovery/entitlements; preserve BUILD_ROOT; inject build/sign command paths from the verifier-owned seam so tests cannot reach real system signing. Future Mac build/sign execution remains separately authorized. |
 | `.gitignore` | after `:47` | Add `.stage-b-build/` so the scratch build root can never be a tracked evidence path. |
 
 **Leave unchanged (explicitly)**
@@ -225,7 +238,7 @@ placeholder and so reviewers can see exactly where the plan had to choose.
 | D5 | `V-20`'s unfilled-work marker tokens | The plan fixes `PLACEHOLDER_TOKENS = ("TBD", "TODO", "FIXME", "XXX", "LOREM")` for the Evidence-DAG test-side scanner only; `V-20` itself remains a spec-document check and is not re-implemented. |
 | D6 | `identity.json` field names/types | `IDENTITY_MANIFEST_FIELDS` (Task 1): the §8.2 enumeration, closed, with JSON types. Unknown keys are rejected. |
 | D7 | `S1`'s canonical serialization | UTF-8, no BOM, keys sorted, no insignificant whitespace, one trailing newline — via `canonical_text` + UTF-8, i.e. the spec's §12.2 rule expressed with the project's existing canonical helper. |
-| D8 | `P20` Mode B condition 3's "no tracked repository path hashes to the digest" | The verifier's universe is `git ls-files -s` blob ids at the evaluation commit plus every path in `S13`'s tree — a finite, enumerable set. |
+| D8 | P20 Mode B condition 3 no-tracked-preimage rule | The verifier enumerates the finite union of every path in S13's tree and every tracked path at the evaluation commit, reads each blob's bytes, computes content SHA-256, and compares ContentSHA256 to the recorded content digest. GitBlobOID, GitTreeOID and GitCommitOID are distinct domains and are never compared to ContentSHA256. |
 | D9 | The seal-schema contract's scope | The parser requires `nSpecialSlots == 7` **for the supported seal schema** and fails closed with `SEAL_PROJECTION_ELISION_INVALID` for any other count, asserting nothing about other schemas (§8.3's explicit scoping). |
 
 ---
@@ -363,7 +376,7 @@ def test_identity_manifest_field_set_is_closed_and_typed():
 
 def test_predicate_and_code_registries_are_bijective():
     codes = [C.PREDICATE_FAILURE_CODES[p] for p in C.EVIDENCE_DAG_PREDICATE_IDS]
-    assert len(C.EVIDENCE_DAG_PREDICATE_IDS) == 31          # P1..P25 with P3a/P3b/P5a/P5b/P18a..c
+    assert len(C.EVIDENCE_DAG_PREDICATE_IDS) == 29          # certified TABLE-PREDICATES rows
     assert len(set(codes)) == len(codes) == 29             # TABLE-CODES has 29 rows
     assert "P23" in C.EVIDENCE_DAG_PREDICATE_IDS
 
@@ -4735,7 +4748,7 @@ Recorded, not repaired, and **not** part of this plan's tasks:
 
 **A. Spec coverage.** Every implementation-bearing section of the certified revision-7 spec is mapped
 in *Implementation Traceability* above: `TABLE-NODES`, `TABLE-STAGES` (incl. sub-stage order),
-`TABLE-EDGES`/`TABLE-NONEDGES`, `TABLE-PREDICATES` (all 29 rows across 31 ids), `TABLE-CODES` (all 29),
+`TABLE-EDGES`/`TABLE-NONEDGES`, `TABLE-PREDICATES` (all 29 rows / 29 ids), `TABLE-CODES` (all 29),
 `TABLE-TIER1-GATE` (all 21 rows), `TABLE-VERIFICATION-CHECKS` (`V-18` on the implementation side), `B1`,
 the exact `S8` model, `P12`, `P17`, `P20`, `P22`, `P23`, `S7`/`S9`/`S13`, privacy (§12.4/§12.5/§12.6),
 the seven special slots incl. −4/−6, reference resolution, package additivity, and the entitlement
