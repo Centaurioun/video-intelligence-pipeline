@@ -122,25 +122,25 @@ exact test.
 1. **A producer path (or TOCTOU swap) selects the measurement subject.** No `O_EXCL` exists anywhere in the
    current tree, `--app` is still a required caller argument
    (`scripts/stage-b-signed-controller.py:544`), and the verifier has no bundle argument at all. Owning
-   task: **Task 8** (seal). Tests:\n   `test_evidence_dag_seal.py::test_seal_destination_is_exclusive_and_refuses_existing_path`,\n   `test_evidence_dag_seal.py::test_measurement_subject_is_the_seal_commit_and_no_path_argument`,\n   `test_evidence_dag_orchestrator.py::test_measure_has_no_bundle_or_path_parameter`.
+   task: **Task 8** (seal). Tests:\n   `test_evidence_dag_seal.py::test_verifier_destination_is_exclusive_and_token_bound`,\n   `test_evidence_dag_seal.py::test_p6_accepts_only_the_actual_seal_commit`,\n   `test_evidence_dag_orchestrator.py::test_seal_and_measure_have_no_caller_projection_capture_or_path_surface`.
 2. **`S9` self-reference / hash fixed point.** The current tree contains no `git cat-file`, no tree/blob
    resolution and no self-identity guard. Owning task: **Task 8**. Test:
-   `test_evidence_dag_seal.py::test_seal_tree_carries_no_self_identity_field`.
+   `test_evidence_dag_seal.py::test_p5b_requires_finalized_s10_to_record_actual_b_identity`.
 3. **A non-zero −4/−6 unbound slot passes, or an object is laundered through `UNBOUND_SPECIAL_SLOT`.** No
    `CodeDirectory` parser exists today, so nothing can currently detect this. Owning tasks: **Task 3**
    (parser) + **Task 7** (projection/P12). Tests:
-   `test_evidence_dag_projection.py::test_p12_fails_closed_when_unbound_slot_minus_four_is_non_zero`,
-   `test_evidence_dag_projection.py::test_unbound_slot_state_cannot_reference_a_preimage`.
+   `test_evidence_dag_projection.py::test_p12_fails_closed_when_unbound_slot_is_nonzero`,
+   `test_evidence_dag_projection.py::test_unbound_slots_have_state_but_no_preimage_member`.
 4. **Retention laundering.** An ordinary missing retained object cannot be allowed to claim Mode B, and no
    produced artifact may carry a retention selector. Owning task: **Task 11**. Tests:
-   `test_evidence_dag_retention.py::test_mode_b_is_refused_when_a_retained_preimage_exists`,
-   `test_evidence_dag_retention.py::test_v18_rejects_declared_selector_fields`,
-   `test_evidence_dag_retention.py::test_missing_retained_object_is_not_launderable_as_mode_b`.
+   `test_evidence_dag_retention.py::test_mode_b_is_refused_when_measurement_preimage_is_retained`,
+   `test_evidence_dag_retention.py::test_v18_class_b_rejects_differently_named_semantic_retention_selector`,
+   `test_evidence_dag_retention.py::test_public_p20_derives_domain_and_durable_ref_and_fails_on_incomplete_generation`.
 5. **Additivity / hybrid mutation / stale-subject reuse.** `S7`→`S9`→`S13` must be byte-additive per hop,
    scratch must never be an evidence home, and a reused commit identity must fail closed. Owning tasks:
    **Task 6** (anchor) + **Task 13** (package). Tests:
-   `test_evidence_dag_package.py::test_p21_fails_on_modification_between_anchor_and_seal`,
-   `test_evidence_dag_package.py::test_p21_fails_when_seal_path_changes_between_seal_and_package`,
+   `test_evidence_dag_package.py::test_p21_rejects_modification_deletion_rename_and_type_change`,
+   `test_evidence_dag_package.py::test_p21_rejects_modification_deletion_rename_and_type_change`,
    `test_evidence_dag_anchor.py::test_anchor_refuses_when_added_set_is_not_exactly_the_four_inputs`.
 
 ---
@@ -165,21 +165,21 @@ handoff (Task 16), which is confined to `N4a` and is included in this plan.
 
 | File | Single responsibility |
 |---|---|
-| `macos_stage_b_evidence_constants.py` | Closed design constants and dispositions: `B1` constant, `MEASUREMENT_ONLY_DIGEST_KEYS`, `SPECIAL_SLOT_DISPOSITION`, projection member table, `identity.json` closed field set, reference classes/arms, retention modes, predicate-id and Tier-1 row registries, entitlement allowlists, forbidden personal classes. No behaviour. |
+| `macos_stage_b_evidence_constants.py` | Closed design constants/dispositions: `B1`, measurement-only keys, slot dispositions, projection/schema tables, reference classes/arms, predicate/Tier-1 registries, entitlement allowlists, and explicitly non-normative privacy scan aids. No privacy regex defines the Revision-7 semantic classes. |
 | `macos_stage_b_evidence_git.py` | Git object plumbing: resolve commits/trees/blobs, read bytes at a revision, create blobs/trees/commits, per-hop name-status diffs. The only module that shells out to `git`. |
 | `macos_stage_b_evidence_macho.py` | Read-only Mach-O → `LC_CODE_SIGNATURE` → superblob → `CodeDirectory` parser. Bytes in, dataclasses out. No `codesign` execution, no writes. |
 | `macos_stage_b_evidence_authority.py` | Verifier-derived authority tuple (`§7.2`), `S3` echo coherence (`P1`), generation identity derivation (`P2`). |
 | `macos_stage_b_evidence_snapshot.py` | `S1` closed render-input snapshot, `S2` render, `S3` run config with echoes, `S4` pre-build source identity; `P3a`/`P3b`/`P4`/`P24`. |
 | `macos_stage_b_evidence_anchor.py` | `S7` commit `A` creation and re-read; `P18a`/`P18b`/`P18c`. |
 | `macos_stage_b_evidence_projection.py` | Seal projection construction, retained/elided member classification, `identity.json` closed manifest, `P12` and `P13` evaluation. |
-| `macos_stage_b_evidence_seal.py` | `N4a`→`N4b` handoff, verifier-constructed exclusive destination, `S9` commit `B` creation, `P5a`/`P5b`/`P6`. |
+| `macos_stage_b_evidence_seal.py` | Verifier-issued capability-bearing destination primitive, `S9` commit `B` creation, exact P5a/P5b topology/identity checks, and P6 commit-subject binding. Task 15 owns the actual N4a→N4b sequencing. |
 | `macos_stage_b_evidence_s8.py` | Exact `S8` capture definition, byte-exact retention, `B1` (`P7`), parsed-equality and retention (`P8`), applied-record (`P9`), inert `NON_LOAD_BEARING` transform. |
 | `macos_stage_b_evidence_references.py` | The four reference classes and four resolution arms; `P19` reference closure. |
 | `macos_stage_b_evidence_retention.py` | `P20` two-mode total partition over recorded evidence values; Mode B's three conditions; no-selector rule. |
 | `macos_stage_b_evidence_results.py` | `S11` verification record, `S12` reproducibility attestation, `S10` last result manifest; `P14`/`P15`/`P16`/`P17`. |
-| `macos_stage_b_evidence_package.py` | `S13` additive evidence package; `P21`; forward-only package-commit recording into the run ledger. |
+| `macos_stage_b_evidence_package.py` | `S13` additive evidence package; P21; mandatory generation-derived tracked ledger and P25 typed scan; forward-only S13 identity recording. |
 | `macos_stage_b_evidence_gate.py` | Predicate registry, the 18 Tier-1 capability rows, `P22` aggregate, `P23` coverage closure (non-recursive), row 21 re-verification, no-Tier-0-escape check. |
-| `macos_stage_b_evidence_orchestrator.py` | The `N1…N8` stage machine wiring the modules above in the governed order, with sub-stage ordering enforced structurally. |
+| `macos_stage_b_evidence_orchestrator.py` | Structural N1→N7 stage machine, verifier-owned N4a→N5 handoff, N6a/b/c ordering, pre-N7/final Tier-1 derivation, and hard refusal of Generation-B execution. |
 
 **Create — CLI**
 
@@ -272,68 +272,68 @@ design mechanisms are mapped; §"Plan Self-Review A" reports the residual gap co
 |---|---|---|
 | `TABLE-NODES` S0…S13 identity/owner/consumer model | 1, 6, 8, 12, 13 | `test_evidence_dag_constants.py`, `..._anchor.py`, `..._seal.py`, `..._results.py`, `..._package.py` |
 | `TABLE-STAGES` N0…N8 + sub-stage order `N4a≺N4b`, `N6a≺N6b≺N6c` | 15 | `test_evidence_dag_orchestrator.py` |
-| `TABLE-EDGES` / `TABLE-NONEDGES` rank discipline | 1, 15 | `test_evidence_dag_constants.py::test_edge_and_nonedge_tables_match_the_certified_design`, `test_evidence_dag_orchestrator.py::test_stage_and_substage_order_is_exact` |
+| `TABLE-EDGES` / `TABLE-NONEDGES` rank discipline | 1, 15 | `test_evidence_dag_constants.py::test_edge_and_nonedge_tables_match_the_certified_design`, `test_evidence_dag_orchestrator.py::test_operations_structurally_reject_out_of_order_calls` |
 | `P1` authority echo coherence | 4 | `test_evidence_dag_authority.py` |
-| `P2` generation identity | 4 | `test_evidence_dag_authority.py::test_generation_identity_is_derived_and_collision_fails_closed` |
+| `P2` generation identity | 4 | `test_evidence_dag_authority.py::test_reused_identity_or_altered_evaluation_point_fails_closed` |
 | `P3a` render-input boundary | 5 | `test_evidence_dag_snapshot.py::test_p3a_fails_when_render_input_is_not_the_frozen_s1` |
-| `P3b` write-root boundary | 5 | `test_evidence_dag_snapshot.py::test_p3b_fails_when_declared_root_disagrees_with_effective_root` |
+| `P3b` write-root boundary | 5 | `test_evidence_dag_snapshot.py::test_p3b_requires_unique_effective_root_declared_root_and_provenance_token` |
 | `P4` sign-time byte binding | 5 | `test_evidence_dag_snapshot.py::test_p4_fails_when_scratch_bytes_differ_from_s2` |
-| `P5a` seal freeze | 8 | `test_evidence_dag_seal.py::test_p5a_fails_when_projection_member_diverges_from_commit_object` |
-| `P5b` post-seal identity home | 8 | `test_evidence_dag_seal.py::test_p5b_requires_commit_tree_and_member_blob_ids` |
-| `P6` verifier-derived measurement subject | 8, 15 | `test_evidence_dag_seal.py::test_measurement_subject_is_the_seal_commit_and_no_path_argument` |
-| `P7` `B1` byte-exact on retained `S8` | 9 | `test_evidence_dag_s8.py::test_b1_hashes_exact_retained_bytes` |
+| `P5a` seal freeze | 8 | `test_evidence_dag_seal.py::test_p5a_rejects_member_byte_divergence` |
+| `P5b` post-seal identity home | 8 | `test_evidence_dag_seal.py::test_p5b_requires_finalized_s10_to_record_actual_b_identity` |
+| `P6` verifier-derived measurement subject | 8, 15 | `test_evidence_dag_seal.py::test_p6_accepts_only_the_actual_seal_commit` |
+| `P7` `B1` byte-exact on retained `S8` | 9 | `test_evidence_dag_s8.py::test_p7_is_bound_to_the_normative_b1_and_cannot_be_retargeted` |
 | `P8` exact `S8` retention + parsed equality | 9 | `test_evidence_dag_s8.py::test_p8_requires_byte_exact_retention_and_separate_parsed_equality` |
-| `P9` baseline application record | 9 | `test_evidence_dag_s8.py::test_p9_records_the_applied_b1_result` |
+| `P9` baseline application record | 9 | `test_evidence_dag_s8.py::test_p9_and_s11_application_record_are_the_same_schema` |
 | `P10` entitlement key closure | 3 | `test_evidence_dag_macho.py::test_entitlement_key_closure_against_the_declared_allowlist` |
-| `P11` signing-identity derived-value drift | 5, 7 | `test_evidence_dag_projection.py::test_p11_fails_on_prebuild_declared_bundle_identifier_drift` |
+| `P11` signing-identity derived-value drift | 5, 7 | `test_evidence_dag_projection.py::test_p11_checks_bundle_identifier_and_signing_policy_class` |
 | `P12` seal projection integrity (incl. −4/−6 all-zero) | 7 | `test_evidence_dag_projection.py` |
-| `P13` privacy projection scan | 7 | `test_evidence_dag_projection.py::test_p13_flags_forbidden_personal_classes_in_declared_members` |
+| `P13` privacy projection scan | 7 | `test_evidence_dag_projection.py::test_p13_detects_semantic_personal_fields_in_structured_text` |
 | `P14` reproducibility byte equality | 12 | `test_evidence_dag_results.py::test_p14_and_p15_encode_reproducibility_and_non_vacuity` |
 | `P15` reproducibility non-vacuity | 12 | `test_evidence_dag_results.py::test_p14_and_p15_encode_reproducibility_and_non_vacuity` |
-| `P16` result finalization order | 12 | `test_evidence_dag_results.py::test_p16_enforces_result_order_and_self_exclusion` |
-| `P17` design-record record (per generation, independent) | 4, 12 | `test_evidence_dag_results.py::test_p17_requires_the_record_and_the_generations_own_acknowledgement` |
+| `P16` result finalization order | 12 | `test_evidence_dag_results.py::test_p16_enforces_result_order_self_exclusion_and_s8_identity` |
+| `P17` design-record record (per generation, independent) | 4, 12 | `test_evidence_dag_results.py::test_p17_requires_each_generations_own_authority_acknowledgement` |
 | `P18a`/`P18b`/`P18c` anchor equality/immutability/digest recording | 6 | `test_evidence_dag_anchor.py` |
 | `P19` reference closure | 10 | `test_evidence_dag_references.py` |
 | `P20` retention closure (Mode A/B, closed set, no third mode) | 11 | `test_evidence_dag_retention.py` |
 | `P21` additive package | 13 | `test_evidence_dag_package.py` |
-| `P22` Tier-1 aggregate | 14 | `test_evidence_dag_tier1_gate.py::test_p22_is_conjunction_of_18_capability_rows` |
-| `P23` gate-coverage closure (non-recursive) | 14 | `test_evidence_dag_tier1_gate.py::test_p23_covers_every_machine_predicate_except_itself_including_p22` |
-| `P24` envelope-reference acceptance | 5 | `test_evidence_dag_snapshot.py::test_p24_rejects_unknown_execution_mode_and_missing_target_safety_ref` |
-| `P25` raw-discovery prohibition | 13 | `test_evidence_dag_package.py::test_p25_rejects_raw_discovery_digest_in_package_or_ledger` |
-| `TABLE-VERIFICATION-CHECKS` `V-18` Class A + B | 11 | `test_evidence_dag_retention.py::test_v18_rejects_security_branch_selector_fields_and_graph_tokens`, `::test_v18_rejects_declared_selector_fields` |
+| `P22` Tier-1 aggregate | 14 | `test_evidence_dag_tier1_gate.py::test_p22_aggregates_actual_prerequisite_row_records` |
+| `P23` gate-coverage closure (non-recursive) | 14 | `test_evidence_dag_tier1_gate.py::test_spec_constants_and_registry_are_exact_29_predicate_bijection` |
+| `P24` envelope-reference acceptance | 5 | `test_evidence_dag_snapshot.py::test_p24_requires_governing_envelope_acceptance_not_presence` |
+| `P25` raw-discovery prohibition | 13 | `test_evidence_dag_package.py::test_p25_fails_on_missing_unresolved_or_tainted_ledger` |
+| `TABLE-VERIFICATION-CHECKS` `V-18` Class A + B | 11 | `test_evidence_dag_retention.py::test_v18_class_a_rejects_security_branch_semantics`, `::test_v18_class_b_rejects_differently_named_semantic_retention_selector` |
 | `TABLE-CODES` 29 codes, bijection with `P1…P25` | 1 | `test_evidence_dag_constants.py::test_predicate_and_code_registries_are_bijective` |
-| `TABLE-TIER1-GATE` rows 1–18 | 14 | `test_evidence_dag_tier1_gate.py::test_spec_table_constants_registry_are_a_mechanical_bijection` |
-| `TABLE-TIER1-GATE` row 19 (P22), row 20 (P23), row 21 (re-verification) | 14 | `test_evidence_dag_tier1_gate.py::test_tier1_rows_have_exact_18_1_1_1_shape` |
-| `S7`→`S9`→`S13` topology and parent rules | 6, 8, 13 | `test_evidence_dag_package.py::test_package_parents_are_anchor_then_seal_and_adds_result_paths` |
+| `TABLE-TIER1-GATE` rows 1–18 | 14 | `test_evidence_dag_tier1_gate.py::test_spec_constants_and_registry_are_exact_29_predicate_bijection` |
+| `TABLE-TIER1-GATE` row 19 (P22), row 20 (P23), row 21 (re-verification) | 14 | `test_evidence_dag_tier1_gate.py::test_tier1_shape_is_18_capability_plus_aggregate_closure_reverification` |
+| `S7`→`S9`→`S13` topology and parent rules | 6, 8, 13 | `test_evidence_dag_package.py::test_s13_is_pure_addition_and_p21_checks_all_three_hops` |
 | `B1` constant + `§8.4`/`§8.5`/`§10.2` semantics | 1, 3, 9 | `test_evidence_dag_constants.py::test_b1_constant_is_the_normative_value`, `test_evidence_dag_macho.py::test_code_directory_identity_is_the_sha256_of_the_directory_blob` |
 | exact `S8` capture definition | 9 | `test_evidence_dag_s8.py::test_capture_is_exact_slice_plus_one_newline` |
 | `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)` | 9 | `test_evidence_dag_s8.py::test_p8_requires_byte_exact_retention_and_separate_parsed_equality` |
-| `NON_LOAD_BEARING` payload→`S8` transform | 9 | `test_evidence_dag_s8.py::test_non_load_bearing_helper_is_byte_preserving_and_not_consulted` |
-| seven special slots incl. −4/−6 all-zero, supported-schema scoping | 1, 3, 7 | `test_evidence_dag_constants.py::test_special_slot_disposition_is_exhaustive`, `test_evidence_dag_macho.py::test_special_slot_digests_match_named_preimages`, `test_evidence_dag_projection.py::test_p12_fails_closed_when_unbound_slot_minus_four_is_non_zero` |
-| §12.4/§12.5/§12.6 privacy rule; no CN/email/personal name/DR expression/standalone team id | 1, 7, 13 | `test_evidence_dag_projection.py::test_p13_flags_forbidden_personal_classes_in_declared_members`, `test_evidence_dag_package.py::test_p25_rejects_raw_discovery_digest_in_package_or_ledger` |
+| `NON_LOAD_BEARING` payload→`S8` transform | 9 | `test_evidence_dag_s8.py::test_non_load_bearing_payload_helper_is_identity_only` |
+| seven special slots incl. −4/−6 all-zero, supported-schema scoping | 1, 3, 7 | `test_evidence_dag_constants.py::test_special_slot_disposition_is_exhaustive`, `test_evidence_dag_macho.py::test_special_slot_digests_match_named_preimages`, `test_evidence_dag_projection.py::test_p12_fails_closed_when_unbound_slot_is_nonzero` |
+| §12.4/§12.5/§12.6 privacy rule; no CN/email/personal name/DR expression/standalone team id | 1, 7, 13 | `test_evidence_dag_projection.py::test_p13_detects_semantic_personal_fields_in_structured_text`, `test_evidence_dag_package.py::test_p25_fails_on_missing_unresolved_or_tainted_ledger` |
 | §9.7 entitlement allowlist constants | 1, 3 | `test_evidence_dag_constants.py::test_entitlement_allowlists_match_the_governing_contract`, `test_evidence_dag_macho.py::test_entitlement_key_closure_against_the_declared_allowlist` |
-| §10.5 never-to-be-written sentences | 1 | `test_evidence_dag_constants.py::test_forbidden_personal_classes_and_claims_are_registered` |
+| §10.5 never-to-be-written sentences | 1 | `test_evidence_dag_constants.py::test_privacy_scan_aids_are_explicitly_non_normative_and_claims_are_registered` |
 | §16.2 two closure domains | Planning only (no runtime surface); recorded in the planning ledger | — |
-| `TABLE-TIER1-GATE` capability: derive authority tuple | 4 | `test_evidence_dag_authority.py::test_authority_tuple_is_derived_from_repository_authority` |
+| `TABLE-TIER1-GATE` capability: derive authority tuple | 4 | `test_evidence_dag_authority.py::test_authority_is_frozen_from_the_current_pre_n1_evaluation_point` |
 | capability: frozen input passthrough | 5 | `test_evidence_dag_snapshot.py::test_s1_is_canonical_and_closed_over_the_renderer_effective_fields` |
-| capability: generation identity separation | 4 | `test_evidence_dag_authority.py::test_generation_identity_is_derived_and_collision_fails_closed` |
+| capability: generation identity separation | 4 | `test_evidence_dag_authority.py::test_reused_identity_or_altered_evaluation_point_fails_closed` |
 | capability: sign-time byte binding | 5 | `test_evidence_dag_snapshot.py::test_p4_fails_when_scratch_bytes_differ_from_s2` |
 | capability: `O_EXCL` destination + seal + identity home | 8 | `test_evidence_dag_seal.py` |
-| capability: verifier measurement from `S9` | 8 | `test_evidence_dag_seal.py::test_measurement_subject_is_the_seal_commit_and_no_path_argument` |
+| capability: verifier measurement from `S9` | 8 | `test_evidence_dag_seal.py::test_p6_accepts_only_the_actual_seal_commit` |
 | capability: exact `S8` retention and `B1` | 9 | `test_evidence_dag_s8.py` |
-| capability: baseline application record | 9 | `test_evidence_dag_s8.py::test_p9_records_the_applied_b1_result` |
+| capability: baseline application record | 9 | `test_evidence_dag_s8.py::test_p9_and_s11_application_record_are_the_same_schema` |
 | capability: entitlement key closure | 3 | `test_evidence_dag_macho.py::test_entitlement_key_closure_against_the_declared_allowlist` |
 | capability: canonical projection + elision digests + privacy scan | 7 | `test_evidence_dag_projection.py` |
 | capability: reproducibility equality + non-vacuity | 12 | `test_evidence_dag_results.py` |
-| capability: result order + manifest record | 12 | `test_evidence_dag_results.py::test_p16_enforces_result_order_and_self_exclusion` |
+| capability: result order + manifest record | 12 | `test_evidence_dag_results.py::test_p16_enforces_result_order_self_exclusion_and_s8_identity` |
 | capability: anchor equality/immutability/recording | 6 | `test_evidence_dag_anchor.py` |
-| capability: reference resolution incl. commit objects | 10 | `test_evidence_dag_references.py::test_commit_and_tree_arm_resolves_from_the_object_database` |
+| capability: reference resolution incl. commit objects | 10 | `test_evidence_dag_references.py::test_commit_and_tree_references_require_object_and_durable_reachability` |
 | capability: package retention + additivity | 11, 13 | `test_evidence_dag_package.py`, `test_evidence_dag_retention.py` |
-| capability: envelope-reference acceptance | 5 | `test_evidence_dag_snapshot.py::test_p24_rejects_unknown_execution_mode_and_missing_target_safety_ref` |
-| capability: raw-discovery prohibition | 13 | `test_evidence_dag_package.py::test_p25_rejects_raw_discovery_digest_in_package_or_ledger` |
-| capability: Tier-1 conjunction | 14 | `test_evidence_dag_tier1_gate.py::test_p22_is_conjunction_of_18_capability_rows` |
-| capability: gate-coverage closure | 14 | `test_evidence_dag_tier1_gate.py::test_p23_covers_every_machine_predicate_except_itself_including_p22` |
-| capability: `S9` later re-measurement | 14 | `test_evidence_dag_tier1_gate.py::test_row_21_reverifies_from_seal_bytes_without_codesign` |
+| capability: envelope-reference acceptance | 5 | `test_evidence_dag_snapshot.py::test_p24_requires_governing_envelope_acceptance_not_presence` |
+| capability: raw-discovery prohibition | 13 | `test_evidence_dag_package.py::test_p25_fails_on_missing_unresolved_or_tainted_ledger` |
+| capability: Tier-1 conjunction | 14 | `test_evidence_dag_tier1_gate.py::test_p22_aggregates_actual_prerequisite_row_records` |
+| capability: gate-coverage closure | 14 | `test_evidence_dag_tier1_gate.py::test_spec_constants_and_registry_are_exact_29_predicate_bijection` |
+| capability: `S9` later re-measurement | 14 | `test_evidence_dag_tier1_gate.py::test_row21_rederives_only_from_retained_b_and_s13` |
 
 ---
 
@@ -3597,6 +3597,9 @@ def test_spec_constants_and_registry_are_exact_29_predicate_bijection():
     ids = extract_spec_predicate_ids(SPEC.read_text())
     assert len(ids) == len(set(ids)) == 29
     assert set(ids) == set(EVIDENCE_DAG_PREDICATE_IDS) == set(REGISTRY)
+    assert evaluate_p23(ids, TIER1_ROWS) == ("SATISFIED", None, None)
+    narrowed = tuple(row for row in TIER1_ROWS if "P22" not in row["predicates"])
+    assert evaluate_p23(ids, narrowed)[2] == "GATE_COVERAGE_INCOMPLETE"
 
 def test_tier1_shape_is_18_capability_plus_aggregate_closure_reverification():
     kinds = [row["kind"] for row in TIER1_ROWS]
