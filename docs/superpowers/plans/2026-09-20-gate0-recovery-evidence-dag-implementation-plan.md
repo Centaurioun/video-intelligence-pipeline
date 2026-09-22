@@ -3106,14 +3106,26 @@ def test_commit_and_tree_arm_resolves_from_the_object_database(repo: GitObjectSt
 
 
 def test_authority_arm_requires_the_full_tuple(repo: GitObjectStore):
-    anchor, package, _blob, _pb = _commits(repo)
+    anchor, _package, _blob, _pb = _commits(repo)
     authority_blob = repo.write_blob(b"design-ruling\n")
+    authority_commit = repo.create_commit(
+        repo.create_tree({**repo.list_tree(anchor), "docs/ruling.md": authority_blob}),
+        (anchor,), "authority")
+    package = repo.create_commit(repo.create_tree(repo.list_tree(authority_commit)),
+                                 (authority_commit,), "package-after-authority")
     reference = Reference(REFERENCE_AUTHORITY, value="docs/ruling.md", repository_path="docs/ruling.md",
-                          blob_id=authority_blob, commit_id=anchor, strict_ancestry=True,
+                          blob_id=authority_blob, commit_id=authority_commit, strict_ancestry=True,
                           decision_record_id="GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20")
     assert reference.is_authority() is True
-    arm, resolved = resolve_reference(repo, reference, package_commit=package, anchor_commit=anchor)
+    arm, resolved = resolve_reference(repo, reference, package_commit=package,
+                                      anchor_commit=authority_commit)
     assert arm == "d_authority_design_record"
+    wrong = Reference(REFERENCE_AUTHORITY, value="docs/ruling.md",
+                      repository_path="docs/ruling.md", blob_id="0" * 40,
+                      commit_id=authority_commit, strict_ancestry=True,
+                      decision_record_id=reference.decision_record_id)
+    assert evaluate_p19(repo, [wrong], package_commit=package,
+                        anchor_commit=authority_commit)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 
 
 def test_p19_fails_on_dangling_and_untagged_references(repo: GitObjectStore):
@@ -3194,13 +3206,29 @@ def resolve_reference(store: GitObjectStore, reference: Reference, *, package_co
     if reference.class_tag == REFERENCE_COMMIT:
         if not store.exists(reference.value):
             raise ValueError(f"RESOLUTION_ARM_C_FAILED:{reference.value}")
+        reachable_commits = set(store.ancestor_commits(package_commit))
+        object_type = store.object_type(reference.value)
+        if object_type == "commit":
+            if reference.value not in reachable_commits:
+                raise ValueError(f"RESOLUTION_ARM_C_NOT_REACHABLE:{reference.value}")
+        elif object_type == "tree":
+            reachable_trees = {store.tree_of(commit) for commit in reachable_commits}
+            if reference.value not in reachable_trees:
+                raise ValueError(f"RESOLUTION_ARM_C_TREE_NOT_REACHABLE:{reference.value}")
+        else:
+            raise ValueError(f"RESOLUTION_ARM_C_WRONG_TYPE:{object_type}")
         return "c_object_database", reference.value
     if not reference.is_authority():
         raise ValueError("AUTHORITY_REFERENCE_INCOMPLETE")
-    if not store.exists(reference.commit_id or ""):
+    commit_id = reference.commit_id or ""
+    repository_path = reference.repository_path or ""
+    blob_id = reference.blob_id or ""
+    if not store.exists(commit_id) or store.object_type(commit_id) != "commit":
         raise ValueError("RESOLUTION_ARM_D_FAILED:commit")
-    if reference.strict_ancestry and not store.exists(reference.blob_id or ""):
-        raise ValueError("RESOLUTION_ARM_D_FAILED:blob")
+    if reference.strict_ancestry and commit_id not in set(store.ancestor_commits(package_commit)):
+        raise ValueError("RESOLUTION_ARM_D_FAILED:strict_ancestry")
+    if store.blob_at(commit_id, repository_path) != blob_id:
+        raise ValueError("RESOLUTION_ARM_D_FAILED:repository_path_blob")
     return "d_authority_design_record", reference.decision_record_id
 
 
