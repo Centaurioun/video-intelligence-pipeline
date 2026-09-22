@@ -712,7 +712,7 @@ git commit -m "feat(evidence-dag): add closed constants, predicate registry and 
 
 **Interfaces:**
 - Consumes: nothing from prior tasks.
-- Produces: `GitError`; `GitObjectStore(repo_root: Path)` with `rev_parse(rev: str) -> str`, `exists(sha: str) -> bool`, `object_type(sha: str) -> str`, `parent_of(commit: str) -> str | None`, `tree_of(commit: str) -> str`, `list_tree(commit: str) -> dict[str, str]`, `blob_at(commit: str, path: str) -> GitBlobOID | None`, `read_bytes(commit: str, path: str) -> bytes`, `content_sha256(data: bytes) -> ContentSHA256`, `hash_blob(data: bytes) -> GitBlobOID`, `write_blob(data: bytes) -> GitBlobOID`, `create_tree(entries: Mapping[str, GitBlobOID]) -> GitTreeOID`, `create_commit(tree_sha: GitTreeOID, parents: Sequence[str], message: str, *, author: str = "gate0-evidence-dag") -> GitCommitOID`, `diff_name_status(left: str, right: str, *, diff_filter: str | None = None) -> dict[str, str]`, `ancestor_commits(commit: str) -> tuple[str, ...]`, `tracked_blob_ids(commit: str = "HEAD") -> dict[str, GitBlobOID]`, `resolve_ref(ref_name: str) -> str`, `create_ref(ref_name: str, commit: str) -> None`, `update_ref(ref_name: str, new_commit: str, old_commit: str) -> None`, `object_reachable_from_ref(object_id: str, object_kind: str, ref_name: str) -> bool`; plus `evidence_package_ref(generation_identity)` and `evidence_ledger_ref(generation_identity)`. Domain aliases are NewType wrappers: ContentSHA256, GitBlobOID, GitTreeOID, GitCommitOID. Domain aliases are NewType wrappers: ContentSHA256, GitBlobOID, GitTreeOID, GitCommitOID.
+- Produces: `GitError`; `GitObjectStore(repo_root: Path)` with `rev_parse(rev: str) -> str`, `exists(sha: str) -> bool`, `object_type(sha: str) -> str`, `parent_of(commit: str) -> str | None`, `tree_of(commit: str) -> str`, `list_tree(commit: str) -> dict[str, str]`, `blob_at(commit: str, path: str) -> GitBlobOID | None`, `read_bytes(commit: str, path: str) -> bytes`, `content_sha256(data: bytes) -> ContentSHA256`, `hash_blob(data: bytes) -> GitBlobOID`, `write_blob(data: bytes) -> GitBlobOID`, `create_tree(entries: Mapping[str, GitBlobOID]) -> GitTreeOID`, `create_commit(tree_sha: GitTreeOID, parents: Sequence[str], message: str, *, author: str = "gate0-evidence-dag") -> GitCommitOID`, `diff_name_status(left: str, right: str, *, diff_filter: str | None = None) -> dict[str, str]`, `ancestor_commits(commit: str) -> tuple[str, ...]`, `tracked_blob_ids(commit: str = "HEAD") -> dict[str, GitBlobOID]`, `resolve_ref(ref_name: str) -> str`, `create_ref(ref_name: str, commit: str) -> None`, `update_ref(ref_name: str, new_commit: str, old_commit: str) -> None`, `object_reachable_from_ref(object_id: str, object_kind: str, ref_name: str) -> bool`; plus `evidence_package_ref(generation_identity)` and `evidence_ledger_ref(generation_identity)`. Domain aliases are NewType wrappers: ContentSHA256, GitBlobOID, GitTreeOID, GitCommitOID.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -2584,15 +2584,15 @@ Stop/refusal: production P7 must never accept an expected digest, disable flag, 
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_references.py`
 - Test: `tests/gate0/unit/test_evidence_dag_references.py`
 
-**Governing design:** Revision-7 §9.4/P19. The four reference classes are modeled as a tagged union; no generic substitute `value` field exists.
+**Governing design:** Revision-7 §9.4/P19. The four reference classes are modeled as a tagged union; no generic substitute `value` field exists. Arm (c) uses Task-2 `evidence_package_ref(generation_identity)` as the deterministic durable ref and verifies that it points exactly to S13 before reachability is considered.
 
 **Interfaces:**
 - `PathReference(class_tag, commit_id, repository_path, blob_id)`
 - `FileBlobReference(class_tag, repository_path, blob_id)`
 - `CommitObjectReference(class_tag, object_id, object_kind)`, `object_kind in {"commit","tree"}`
 - `AuthorityDesignRecordReference(class_tag, authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)`
-- `resolve_reference(store, ref, *, package_commit, anchor_commit, durable_ref_commit)`
-- `evaluate_p19(store, references, *, package_commit, anchor_commit, durable_ref_commit)`
+- `resolve_reference(store, ref, *, package_commit, anchor_commit, durable_ref)`
+- `evaluate_p19(store, references, *, package_commit, anchor_commit, generation_identity)` — derives `durable_ref = evidence_package_ref(generation_identity)` and requires that ref to resolve exactly to S13.
 
 `AUTHORITY_DESIGN_RECORD_REF` is the normative constant naming `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`.
 
@@ -2602,34 +2602,37 @@ Stop/refusal: production P7 must never accept an expected digest, disable flag, 
 def test_path_reference_requires_path_and_expected_blob(repo):
     anchor, package, _anchor_blob, package_blob = _commits(repo)
     good = PathReference("PATH_REFERENCE", package, "S8.bin", package_blob)
+    durable = evidence_package_ref("e" * 64); repo.create_ref(durable, package)
     assert resolve_reference(repo, good, package_commit=package, anchor_commit=anchor,
-                             durable_ref_commit=package)[0] == "a_package_path"
+                             durable_ref=durable)[0] == "a_package_path"
     wrong = replace(good, blob_id="0" * 40)
     assert evaluate_p19(repo, [wrong], package_commit=package, anchor_commit=anchor,
-                        durable_ref_commit=package)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
+                        generation_identity="e" * 64)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 
 def test_file_blob_reference_hashes_the_anchor_artifact(repo):
     anchor, package, anchor_blob, _package_blob = _commits(repo)
     ref = FileBlobReference("FILE_BLOB_REFERENCE", "S1.bin", anchor_blob)
+    durable = evidence_package_ref("e" * 64); repo.create_ref(durable, package)
     assert resolve_reference(repo, ref, package_commit=package, anchor_commit=anchor,
-                             durable_ref_commit=package) == (
+                             durable_ref=durable) == (
         "b_tracked_path_at_anchor", anchor_blob)
     assert evaluate_p19(repo, [replace(ref, blob_id="0" * 40)],
                         package_commit=package, anchor_commit=anchor,
-                        durable_ref_commit=package)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
+                        generation_identity="e" * 64)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 
 def test_commit_and_tree_references_require_object_and_durable_reachability(repo):
     anchor, package, _a, _p = _commits(repo)
     refs = [
         CommitObjectReference("COMMIT_OBJECT_REFERENCE", anchor, "commit"),
         CommitObjectReference("COMMIT_OBJECT_REFERENCE", repo.tree_of(anchor), "tree")]
+    durable = evidence_package_ref("e" * 64); repo.create_ref(durable, package)
     assert evaluate_p19(repo, refs, package_commit=package, anchor_commit=anchor,
-                        durable_ref_commit=package) == ("SATISFIED", None, None)
+                        generation_identity="e" * 64) == ("SATISFIED", None, None)
     orphan = repo.create_commit(repo.create_tree({}), (), "orphan")
     assert evaluate_p19(
         repo, [CommitObjectReference("COMMIT_OBJECT_REFERENCE", orphan, "commit")],
         package_commit=package, anchor_commit=anchor,
-        durable_ref_commit=package)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
+        generation_identity="e" * 64)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 
 def test_authority_reference_is_exact_six_field_tuple(repo):
     anchor, package, _a, _p = _commits(repo)
@@ -2644,11 +2647,12 @@ def test_authority_reference_is_exact_six_field_tuple(repo):
         "AUTHORITY_DESIGN_RECORD_REFERENCE", AUTHORITY_DESIGN_RECORD_REF,
         AUTHORITY_DESIGN_RECORD_PATH, ruling_blob, authority_commit, True,
         DESIGN_DECISION_RECORD_ID)
+    durable_ref = evidence_package_ref("e" * 64); repo.create_ref(durable_ref, durable)
     assert resolve_reference(repo, ref, package_commit=package, anchor_commit=anchor,
-                             durable_ref_commit=durable)[0] == "d_authority_design_record"
+                             durable_ref=durable_ref)[0] == "d_authority_design_record"
     assert evaluate_p19(repo, [replace(ref, authority_ref="OTHER")],
                         package_commit=package, anchor_commit=anchor,
-                        durable_ref_commit=durable)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
+                        generation_identity="e" * 64)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 
 def test_every_reference_resolves_exactly_one_arm_and_untagged_fails(repo):
     anchor, package, anchor_blob, package_blob = _commits(repo)
@@ -2656,11 +2660,12 @@ def test_every_reference_resolves_exactly_one_arm_and_untagged_fails(repo):
         PathReference("PATH_REFERENCE", package, "S8.bin", package_blob),
         FileBlobReference("FILE_BLOB_REFERENCE", "S1.bin", anchor_blob),
         CommitObjectReference("COMMIT_OBJECT_REFERENCE", package, "commit")]
+    durable = evidence_package_ref("e" * 64); repo.create_ref(durable, package)
     arms = [resolve_reference(repo, r, package_commit=package, anchor_commit=anchor,
-                              durable_ref_commit=package)[0] for r in refs]
+                              durable_ref=durable)[0] for r in refs]
     assert arms == ["a_package_path", "b_tracked_path_at_anchor", "c_object_database"]
     assert evaluate_p19(repo, [object()], package_commit=package, anchor_commit=anchor,
-                        durable_ref_commit=package)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
+                        generation_identity="e" * 64)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 ```
 
 - [ ] **Step 2 — minimal implementation**
@@ -2705,16 +2710,10 @@ class AuthorityDesignRecordReference:
     strict_ancestry: bool
     decision_record_id: str
 
-def _reachable(store, object_id, object_kind, durable_ref_commit):
-    commits = set(store.ancestor_commits(store.rev_parse(durable_ref_commit)))
-    if object_kind == "commit":
-        return store.exists(object_id) and store.object_type(object_id) == "commit" and object_id in commits
-    if object_kind == "tree":
-        return (store.exists(object_id) and store.object_type(object_id) == "tree"
-                and object_id in {store.tree_of(c) for c in commits})
-    return False
+def _reachable(store, object_id, object_kind, durable_ref):
+    return store.object_reachable_from_ref(object_id, object_kind, durable_ref)
 
-def resolve_reference(store, ref, *, package_commit, anchor_commit, durable_ref_commit):
+def resolve_reference(store, ref, *, package_commit, anchor_commit, durable_ref):
     if isinstance(ref, PathReference) and ref.class_tag == REFERENCE_PATH:
         if ref.commit_id != package_commit:
             raise ValueError("ARM_A_WRONG_COMMIT")
@@ -2731,7 +2730,7 @@ def resolve_reference(store, ref, *, package_commit, anchor_commit, durable_ref_
             raise ValueError("ARM_B_BLOB_MISMATCH")
         return "b_tracked_path_at_anchor", actual
     if isinstance(ref, CommitObjectReference) and ref.class_tag == REFERENCE_COMMIT:
-        if not _reachable(store, ref.object_id, ref.object_kind, durable_ref_commit):
+        if not _reachable(store, ref.object_id, ref.object_kind, durable_ref):
             raise ValueError("ARM_C_OBJECT_NOT_DURABLY_REACHABLE")
         return "c_object_database", ref.object_id
     if isinstance(ref, AuthorityDesignRecordReference) and ref.class_tag == REFERENCE_AUTHORITY:
@@ -2740,19 +2739,27 @@ def resolve_reference(store, ref, *, package_commit, anchor_commit, durable_ref_
                 or ref.decision_record_id != DESIGN_DECISION_RECORD_ID
                 or ref.strict_ancestry is not True):
             raise ValueError("ARM_D_TUPLE_MISMATCH")
-        if ref.commit_id not in set(store.ancestor_commits(durable_ref_commit)):
+        head = store.resolve_ref(durable_ref)
+        ancestors = set(store.ancestor_commits(head))
+        if ref.commit_id == head or ref.commit_id not in ancestors:
             raise ValueError("ARM_D_ANCESTRY_MISMATCH")
         if store.blob_at(ref.commit_id, ref.repository_path) != ref.blob_id:
             raise ValueError("ARM_D_PATH_BLOB_MISMATCH")
         return "d_authority_design_record", ref.decision_record_id
     raise ValueError("REFERENCE_CLASS_OR_SHAPE_INVALID")
 
-def evaluate_p19(store, references, *, package_commit, anchor_commit, durable_ref_commit):
+def evaluate_p19(store, references, *, package_commit, anchor_commit, generation_identity):
+    durable_ref = evidence_package_ref(generation_identity)
+    try:
+        if store.resolve_ref(durable_ref) != store.rev_parse(package_commit):
+            return failed("EVIDENCE_REFERENCE_UNRESOLVED", "package durable ref mismatch")
+    except GitError as exc:
+        return failed("EVIDENCE_REFERENCE_UNRESOLVED", f"package durable ref absent:{exc}")
     for ref in references:
         try:
             resolve_reference(store, ref, package_commit=package_commit,
                               anchor_commit=anchor_commit,
-                              durable_ref_commit=durable_ref_commit)
+                              durable_ref=durable_ref)
         except (ValueError, GitError) as exc:
             return failed("EVIDENCE_REFERENCE_UNRESOLVED", str(exc))
     return satisfied()
