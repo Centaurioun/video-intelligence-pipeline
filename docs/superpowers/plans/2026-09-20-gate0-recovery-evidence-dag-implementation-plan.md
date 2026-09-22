@@ -1318,10 +1318,7 @@ git commit -m "feat(evidence-dag): add read-only Mach-O/CodeDirectory parser and
   (`AUTHORITY_PATHS`, `failed`, `satisfied`, `PredicateResult`).
 - Produces: `AuthorityTuple` dataclass (`base_controller_commit`, `applicable_spec_blob`,
   `applicable_plan_blob`, `design_record_blob`, `decision_record_id`, `generation_ordinal`,
-  `generation_identity`) with `as_dict()`; `DESIGN_DECISION_RECORD_ID`; `derive_authority(store,
-  base_commit, *, ancestry_commit=None) -> AuthorityTuple`; `generation_identity(store, authority) -> str`;
-  `evaluate_p1(store, base_commit, s3_echo) -> PredicateResult`; `evaluate_p2(store, authority,
-  ancestry_commit) -> PredicateResult`; `resolve_design_record_digest(store, base_commit) -> str`.
+  `generation_identity`) with `as_dict()`; `DESIGN_DECISION_RECORD_ID`; `derive_generation_ordinal(store, evaluation_commit) -> int`; `derive_generation_identity(authority, ordinal) -> str`; `derive_authority(store, base_commit, *, ancestry_commit) -> AuthorityTuple`; `evaluate_p1(store, base_commit, s3_echo, *, ancestry_commit) -> PredicateResult`; `evaluate_p2(store, authority, ancestry_commit) -> PredicateResult`; `resolve_design_record_digest(store, base_commit) -> str`. One ordinal routine owns both production and verification.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1335,8 +1332,8 @@ from pathlib import Path
 import pytest
 
 from gate0.feasibility.macos_stage_b_evidence_authority import (
-    DESIGN_DECISION_RECORD_ID, derive_authority, evaluate_p1, evaluate_p2,
-    generation_identity, resolve_design_record_digest,
+    DESIGN_DECISION_RECORD_ID, derive_authority, derive_generation_identity,
+    evaluate_p1, evaluate_p2, resolve_design_record_digest,
 )
 from gate0.feasibility.macos_stage_b_evidence_constants import AUTHORITY_PATHS
 from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
@@ -1363,7 +1360,7 @@ def _commit(store: GitObjectStore, message: str, parents: tuple[str, ...] = ()) 
 
 def test_authority_tuple_is_derived_from_repository_authority(authority_repo: GitObjectStore):
     head = _commit(authority_repo, "root")
-    authority = derive_authority(authority_repo, head)
+    authority = derive_authority(authority_repo, head, ancestry_commit=head)
     assert authority.base_controller_commit == head
     assert authority.applicable_spec_blob == authority_repo.blob_at(
         head, AUTHORITY_PATHS["evidence_dag_spec"])
@@ -1377,26 +1374,28 @@ def test_authority_tuple_is_derived_from_repository_authority(authority_repo: Gi
 def test_generation_identity_is_derived_and_collision_fails_closed(authority_repo: GitObjectStore):
     head = _commit(authority_repo, "root")
     authority = derive_authority(authority_repo, head)
-    assert generation_identity(authority_repo, authority) == authority.generation_identity
+    assert derive_generation_identity(authority, authority.generation_ordinal) == authority.generation_identity
     # A second generation whose S10 records the first identity must get ordinal 2.
     manifest = authority_repo.write_blob(
         b'{"generation_identity":"' + authority.generation_identity.encode() + b'"}')
     tree = authority_repo.create_tree({"S10/result-manifest.json": manifest})
     second = authority_repo.create_commit(tree, (head,), "second")
-    later = derive_authority(authority_repo, second)
-    assert later.generation_ordinal in (1, 2)
+    later = derive_authority(authority_repo, second, ancestry_commit=second)
+    assert later.generation_ordinal == 2
     assert evaluate_p2(authority_repo, later, second)[0] == "SATISFIED"
+    # Reusing the first generation authority against altered ancestry must fail closed.
+    assert evaluate_p2(authority_repo, authority, second)[2] == "GENERATION_IDENTITY_COLLISION"
 
 
 def test_p1_fails_closed_on_any_divergent_echo(authority_repo: GitObjectStore):
     head = _commit(authority_repo, "root")
     authority = derive_authority(authority_repo, head)
     good = authority.as_dict()
-    assert evaluate_p1(authority_repo, head, good) == ("SATISFIED", None, None)
+    assert evaluate_p1(authority_repo, head, good, ancestry_commit=head) == ("SATISFIED", None, None)
     for field in ("base_controller_commit", "applicable_spec_blob", "applicable_plan_blob",
                   "design_record_blob", "generation_identity"):
         divergent = {**good, field: "0" * 64}
-        status, _detail, code = evaluate_p1(authority_repo, head, divergent)
+        status, _detail, code = evaluate_p1(authority_repo, head, divergent, ancestry_commit=head)
         assert (status, code) == ("FAILED", "AUTHORITY_ECHO_MISMATCH")
 
 
@@ -1510,8 +1509,8 @@ def derive_authority(store: GitObjectStore, base_commit: str, *,
 
 
 def evaluate_p1(store: GitObjectStore, base_commit: str,
-                s3_echo: Mapping[str, Any]) -> PredicateResult:
-    derived = derive_authority(store, base_commit).as_dict()
+                s3_echo: Mapping[str, Any], *, ancestry_commit: str) -> PredicateResult:
+    derived = derive_authority(store, base_commit, ancestry_commit=ancestry_commit).as_dict()
     for field, expected in derived.items():
         if s3_echo.get(field) != expected:
             return failed("AUTHORITY_ECHO_MISMATCH", f"{field} differs from the verifier-derived value")
