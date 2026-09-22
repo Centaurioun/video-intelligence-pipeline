@@ -231,12 +231,12 @@ consumers are the tracked run ledger and later audits, resolved by path. Rank is
 | ID | Semantic name | Purpose | Created at | Owner | Identity / digest home | Rank | Named consumer(s) |
 |---|---|---|---|---|---|---|---|
 | `S0` | `HISTORICAL_HEAD` | pre-existing substantive head plus Generation A's sealed terminal record; ancestry anchor | by reference | repository history | its commit SHA | 0 | `S7` (parent), `S10` (named commit) |
-| `S1` | `EFFECTIVE_RENDER_INPUT_SNAPSHOT` | deterministic, canonical, privacy-minimal representation of **exactly** the inputs the renderer consumes, including the effective write root | `N2` | producer | bytes pinned in `S7`; digest recorded in `S11` | 1 | `S2` (renders from), `S7` (contains bytes), `S11`, `S12` |
+| `S1` | `EFFECTIVE_RENDER_INPUT_SNAPSHOT` | deterministic, canonical, privacy-minimal representation of **exactly** the inputs the renderer consumes, including the effective write root | `N2` | producer | bytes pinned in `S7`; digest recorded in `S11` | 1 | `S2` (renders from), `S7` (contains bytes), `S9` (records the N4a renderer-handoff commitment), `S11`, `S12` |
 | `S2` | `RENDERED_ENTITLEMENTS` | the exact rendered entitlement bytes intended for signing | `N2` | producer | bytes pinned in `S7`; digest recorded in `S11`; sealed-payload binding in `S9` | 2 | `S7`, `S9`, `S11`, `S12` |
 | `S3` | `RUN_CONFIG` | exact `argv`; the **declared** output root and its **closed-vocabulary provenance token**; `execution_mode`; and the **echoed** verifier-derived authority tuple. `S3` carries **no** copy, digest, path reference or subtree of `S1` (§4.5) | `N2` | producer | bytes pinned in `S7`; digest recorded in `S11` | 1 | `S7`, `S11` |
 | `S4` | `SOURCE_IDENTITY` | **pre-build, bundle-independent** tool/source blobs and version identity, plus the **pre-build declared** signing-policy values (bundle identifier, and the signing-identity policy the renderer and signer consume). **No post-build value may appear in `S4`** (§12.4) | `N1` | producer | bytes pinned in `S7`; digest recorded in `S11` | 1 | `S7`, `S11` |
 | `S7` | `PREBUILD_ANCHOR` — commit `A` | content-addressed commit of the immutable pre-build set | `N3` | producer (commit creation only; content is `S1`…`S4`) | its own commit SHA, assigned by the container; no path inside its tree records it | 3 | `S9` (parent), `S13` (parent and contains bytes), `S10` |
-| `S9` | `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` — commit `B` | the privacy-reduced projection of the build output `N4a` produced; **the one lawful measurement subject** | `N4b` | **verifier** | its own commit SHA is recorded forward in `S10` (`TABLE-EDGES` row 24); the `SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY` is recorded in the seal's own `identity.json` because it is computable before `B` exists, and is re-derivable from `B`'s retained bytes; §8.6 | 4 | `S8` (derives from), `S11`, `S13` (parent), `S10` |
+| `S9` | `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` — commit `B` | the privacy-reduced projection of the build output `N4a` produced, plus the durable verifier-owned `n4a_boundary_primitive` event commitments; **commit `B` remains the one lawful sealed measurement subject** | `N4b` | **verifier** | its own commit SHA is recorded forward in `S10` (`TABLE-EDGES` row 24); `identity.json` carries the pre-`B` `SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY` and verifier-owned `n4a_boundary_primitive`; `S10` remains the forward-only home for `B` commit/tree/member identities; §8.6 | 4 | `S8` (derives from), `S11`, `S13` (parent), `S10` |
 | `S8` | `S8_VERIFIER_EXTRACTION_BYTES` | **the exact verifier-derived operational entitlement extraction bytes**, retained byte-exact | `N5` | **verifier** | digest recorded in `S10`; bytes and digest retained in `S13`'s tree | 5 | `S11`, `S12`, `S13` |
 | `S11` | `VERIFICATION_RECORD` | predicate results; anchored-set re-check; authority echo-coherence result; B1 result; the gate record; the design-record record required by `P17` | `N6a` | producer | digest recorded in `S10` | 6 | `S10`, `S12`, `S13` |
 | `S12` | `REPRODUCIBILITY_ATTESTATION` | deterministic re-render proof; non-vacuity controls | `N6b` | producer | digest recorded in `S10` | 7 | `S10`, `S13` |
@@ -286,7 +286,7 @@ re-derivation — never the reverse. The stable table identities are defined in 
 | Stages | **9** (`N0`…`N8`) | row count of `TABLE-STAGES` (§4.1) | `V-2` |
 | Sub-stages | **5** (`N4a`, `N4b`, `N6a`, `N6b`, `N6c`) | row count of the §4.2 sub-stage table | `V-2` |
 | Rank groups | **10** (ranks `0`…`9`) | distinct ranks in §4.3 | `V-3` |
-| Dependency edges | **28** | row count of `TABLE-EDGES` (§4.4) | `V-4` |
+| Dependency edges | **29** | row count of `TABLE-EDGES` (§4.4) | `V-4` |
 | Declared non-edges | **3** | row count of `TABLE-NONEDGES` (§4.5) | `V-6` |
 | Predicates | **29** (`P1`…`P25`, with sub-identifiers `P3a`/`P3b`, `P5a`/`P5b` and `P18a`/`P18b`/`P18c`) | row count of `TABLE-PREDICATES` (§5.2) | `V-8` |
 | Distinct failure codes | **29** | row count of `TABLE-CODES` (§13.1) | `V-11` |
@@ -306,7 +306,7 @@ re-derivation — never the reverse. The stable table identities are defined in 
 | **N1** | Freeze `S4`, then verify the **verifier-derived authority tuple** of §7.3 and record the generation's echo-coherence result | `S4` | `AUTHORITY_ECHO_MISMATCH` |
 | **N2** | Capture `S1`; render `S2` from `S1` **only**; write `S3` | `S1`, `S2`, `S3` | `RENDER_INPUT_NOT_FROZEN`, `OUTPUT_ROOT_AMBIGUOUS`, `GENERATION_IDENTITY_COLLISION` |
 | **N3** | Freeze `S7` (commit `A`, parent `S0`) adding **exactly** `{S1,S2,S3,S4}`; re-read every anchored path from the commit object | `S7` | `PREBUILD_ANCHOR_NOT_FROZEN` |
-| **N4** | Build/sign into the verifier-constructed sealed destination, then seal: sub-order `N4a ≺ N4b` (§4.2) | `S9` (the destination is scratch, never a tracked path) | `SIGNING_ENTITLEMENTS_NOT_FROZEN`, `SIGNING_IDENTITY_DRIFT`, `BUILD_OUTPUT_SEAL_NOT_FROZEN`, `SEAL_PROJECTION_ELISION_INVALID` |
+| **N4** | Build/sign through the verifier-owned immutable handoff boundary: measure the exact `S1` renderer handoff and exact `S2` signer-entitlement handoff (SHA-256 plus octet count), pass those same immutable byte objects onward, then seal in sub-order `N4a ≺ N4b` (§4.2) | `S9` (the destination is scratch, never a tracked path) | `RENDER_INPUT_NOT_FROZEN`, `SIGNING_ENTITLEMENTS_NOT_FROZEN`, `SIGNING_IDENTITY_DRIFT`, `BUILD_OUTPUT_SEAL_NOT_FROZEN`, `SEAL_PROJECTION_ELISION_INVALID` |
 | **N5** | Verifier measurement, read-only over `B`'s tree: object re-read; exact `S8` re-read and digest; signing-identity re-read; entitlement-key closure | `S8` | `SIGNED_BYTES_NOT_VERIFIER_DERIVED`, `FROZEN_EVIDENCE_MUTATED_BY_BUILD`, `ENTITLEMENT_ALLOWLIST_VIOLATION`, `BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE` |
 | **N6** | Result artifacts in sub-order `N6a ≺ N6b ≺ N6c` (§4.2) | `S11`, `S12`, `S10` | `ANCHOR_DIGEST_NOT_RECORDED`, `RENDER_NOT_BYTE_REPRODUCIBLE`, `REPRODUCIBILITY_PROOF_VACUOUS`, `RESULT_MANIFEST_NOT_FINAL`, `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
 | **N7** | Commit `S13` `EVIDENCE_PACKAGE`, parent `S9` | `S13` | `EVIDENCE_PACKAGE_NOT_ADDITIVE`, `EVIDENCE_NOT_RETAINED`, `EVIDENCE_REFERENCE_UNRESOLVED` |
@@ -321,8 +321,8 @@ rather than a sentence in a document. It is evaluated **before entry** to any Ge
 
 | Sub-stage | Artifact | Constraint |
 |---|---|---|
-| `N4a` | (the sealed scratch destination) | **BUILD / SIGN**: the terminal mutating act of the build boundary; writes directly into the verifier-constructed destination |
-| `N4b` | `S9` `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` | **SEAL**: must complete before any launch, retry, entitlement extraction used as evidence, post-build verifier measurement, or repeatability walk |
+| `N4a` | (the sealed scratch destination) | **BUILD / SIGN + CONTEMPORANEOUS HANDOFF MEASUREMENT**: the verifier-owned boundary holds the exact immutable `S1` byte object passed to the renderer, computes `renderer_input_sha256` and `renderer_input_octets` over that exact object, and passes that same immutable object onward; it likewise holds the exact immutable `S2` byte object passed to the signer, computes `signer_entitlements_sha256` and `signer_entitlements_octets` over that exact object, and passes that same immutable object onward. These four values are verifier measurements and must not come from producer input, build-script output, runtime-adapter return metadata, caller-supplied path, scratch metadata, ledger row, or predicate result. If the measured immutable object cannot be guaranteed to be the object actually consumed — including any mutable-path substitution or TOCTOU window — N4a fails closed under the existing `RENDER_INPUT_NOT_FROZEN` / `SIGNING_ENTITLEMENTS_NOT_FROZEN` semantics; no new failure code is created. |
+| `N4b` | `S9` `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` | **SEAL**: serializes the four already-measured N4a values, with the fixed primitive format discriminator, into `S9/identity.json` **before commit `B` exists**; N4b does not re-measure from scratch to fabricate historical event evidence. The seal must complete before any launch, retry, entitlement extraction used as evidence, post-build verifier measurement, or repeatability walk. `N5` may perform later integrity observations but is not retrospective proof of which objects crossed the N4a handoff. |
 | `N6a` | `S11` `VERIFICATION_RECORD` | may record `S1`…`S4`, `S7`, `S8`, `S9` and the design-record values required by `P17`; **must not** record `S10` or `S12` |
 | `N6b` | `S12` `REPRODUCIBILITY_ATTESTATION` | may record `S1`, `S2`, `S8`, `S11`; **must not** record `S10` |
 | `N6c` | `S10` `RESULT_MANIFEST` | may record `S0`, `S7`, `S8`, `S9` (commit SHA, tree SHA, member blob ids), `S11`, `S12` and the design-record values required by `P17`; **must exclude itself and `S13`'s commit SHA** |
@@ -389,6 +389,7 @@ in revision 2 only for the `OD-1(b)` branch are removed; the surviving table is 
 | 26 | `S10` | `S11` | `RECORDS_DIGEST` | 8 | 6 | PASS |
 | 27 | `S10` | `S12` | `RECORDS_DIGEST` | 8 | 7 | PASS |
 | 28 | `S13` | `S7` | `CONTAINS_BYTES` | 9 | 3 | PASS |
+| 29 | `S9` | `S1` | `RECORDS_IDENTITY` | 4 | 1 | PASS |
 
 `S13` also stands in `PARENT_OF` and `CONTAINS_BYTES` relations to `S9`, and `CONTAINS_BYTES` to `S8`,
 `S11`, `S12` and `S10`; those are **package-membership and history relations declared in §9.6**, not
@@ -556,7 +557,7 @@ of this design admits a `STANDING` value, and there is no branch to elect.**
 
 ## 8. The build-output seal
 
-### 8.1 `N4a` — build/sign destination
+### 8.1 `N4a` — build/sign destination and verifier-owned handoff boundary
 
 The build/sign step writes the signed bundle **directly into a destination the verifier constructs**:
 generation-scoped, created with an exclusive-create (`O_EXCL`) no-overwrite discipline that fails if it
@@ -567,23 +568,56 @@ preconditions of the historical `RD-1` rule are retained: the build root is a sc
 is the verifier-constructed sealed destination; the build is invoked from the canonical script copy.
 Satisfying only some of them makes B1 false on an honest bundle.
 
+**The N4a handoff is verifier-owned and identity preserving.** For the renderer, the boundary holds the
+exact immutable `S1` byte object that will be consumed, computes SHA-256 and octet count over that exact
+object as `renderer_input_sha256` and `renderer_input_octets`, and passes **that same immutable object**
+onward. For the signer, it holds the exact immutable `S2` entitlement byte object that will be consumed,
+computes SHA-256 and octet count over that exact object as `signer_entitlements_sha256` and
+`signer_entitlements_octets`, and passes **that same immutable object** onward.
+
+Those four values are contemporaneous **verifier measurements**. They are not accepted from producer
+input, build-script output, runtime-adapter return metadata, a caller-supplied path, scratch metadata, a
+ledger row, or a predicate result. Measuring bytes before or after an uncontrolled mutable-path window is
+not equivalent: if the boundary cannot guarantee that the immutable object measured is the object actually
+consumed, including because a mutable-path substitution / TOCTOU window remains, N4a fails closed under the
+existing `RENDER_INPUT_NOT_FROZEN` and/or `SIGNING_ENTITLEMENTS_NOT_FROZEN` failure semantics.
+
 ### 8.2 `N4b` — the seal act, and what the seal can contain
 
-`N4b` is `N4a`'s **terminal act** and must precede launch, retry, entitlement extraction used as
-evidence, post-build verifier measurement, and the repeatability walk. It re-reads every governed field
-from the produced bundle (code slots, special slots, `codeLimit`, page size, bundle identifier,
-elided-blob digests); builds the privacy-reduced projection of §8.3; commits it as **commit `B`** with
-`parent(B) = S7`, adding exactly the projection paths and nothing else; and re-reads every projection
-member from the commit object, comparing it to the sealed bytes. Failure at any step is
-`BUILD_OUTPUT_SEAL_NOT_FROZEN`.
+`N4b` is `N4a`'s **terminal seal act** and must precede launch, retry, entitlement extraction used as
+evidence, post-build verifier measurement, and the repeatability walk. It re-reads every governed
+post-build field from the produced bundle (code slots, special slots, `codeLimit`, page size, bundle
+identifier, elided-blob digests); **serializes the already-measured N4a boundary primitive without
+re-measuring the historical handoff**; builds the privacy-reduced projection of §8.3; commits it as
+**commit `B`** with `parent(B) = S7`, adding exactly the projection paths and nothing else; and re-reads
+every projection member from the commit object, comparing it to the sealed bytes. Failure at any seal step
+is `BUILD_OUTPUT_SEAL_NOT_FROZEN`.
 
 **The seal manifest carries only pre-`B` values.** `identity.json` is a member of `B`'s own tree, so it
-**cannot** carry `B`'s tree SHA, and it **cannot** carry its own blob id. It records the CodeDirectory
-identity class, `codeLimit`, page size, **the bound special-slot digests and the unbound all-zero
-special-slot state as two distinguished kinds** (§8.3), the elided-blob digests, the bundle identifier,
-the generation's verifier-derived authority tuple, `B`'s **parent** commit SHA (`S7`), and the projection
-path list. `B`'s own commit SHA, `B`'s tree SHA and the member blob ids are recorded **forward only**, in
-`S10` (§8.6) and in the tracked run ledger.
+**cannot** carry `B`'s commit SHA, `B`'s tree SHA, or `identity.json`'s own blob id. It records the
+CodeDirectory identity class, `codeLimit`, page size, **the bound special-slot digests and the unbound
+all-zero special-slot state as two distinguished kinds** (§8.3), the elided-blob digests, the bundle
+identifier, the generation's verifier-derived authority tuple, `B`'s **parent** commit SHA (`S7`), the
+projection path list, and exactly one verifier-owned nested object named
+`n4a_boundary_primitive`. `B`'s own commit SHA, `B`'s tree SHA and the member blob ids are recorded
+**forward only**, in `S10` (§8.6) and in the tracked run ledger.
+
+**Closed `n4a_boundary_primitive` schema.** The nested object contains **exactly five fields**:
+
+| Field | Required value / meaning |
+|---|---|
+| `format` | fixed discriminator `N4A_BOUNDARY_PRIMITIVE_V1` |
+| `renderer_input_sha256` | verifier-measured SHA-256 over the exact immutable `S1` renderer-handoff bytes |
+| `renderer_input_octets` | verifier-measured octet count of that exact `S1` handoff |
+| `signer_entitlements_sha256` | verifier-measured SHA-256 over the exact immutable `S2` signer-entitlement handoff bytes |
+| `signer_entitlements_octets` | verifier-measured octet count of that exact `S2` handoff |
+
+All five fields are known before `B` exists. The two SHA-256 values are contemporaneous event
+commitments to exact preimages already retained in parent `S7`; the two octet counts are structural
+companions to those measured byte sequences. No sixth primitive field is authorized. In particular the
+nested object may contain **no** path, scratch reference, destination/capability token, raw discovery,
+raw-discovery hash or fingerprint, certificate identity, team-id convenience field, runtime-policy
+selector, predicate-result boolean, `B` commit SHA, `B` tree SHA, or `identity.json` blob id.
 
 **"The slot digests" is a two-kind field set, never an undifferentiated list of seven raw entries.** The
 recorded special-slot values divide into: **(i) BOUND SPECIAL-SLOT DIGESTS** — the four retained-object
@@ -608,9 +642,9 @@ reading of any unqualified "slot digests" phrase in this document is admissible.
 | 5 | `CodeDirectory` | 892 | `sha256(CodeDirectory)` **is** the signing-time-stable CodeDirectory identity (§8.5); it cannot be elided because it is the identity pre-image |
 | 6 | `Entitlements` blob (8-byte blob header + the 803-byte payload) | 811 | the sealed entitlement payload; bound by special slot −5 |
 | 7 | `DER-Entitlements` blob | 481 | bound by CodeDirectory special slot −7 |
-| 8 | `identity.json` — a canonical, deterministic manifest whose field set **is** the enumeration of §8.2 (that enumeration is the authority; no field cardinality is asserted anywhere). No personal value | small | declared projection manifest; it is the **only** lawful home for post-build derived values *that are computable before `B` exists* |
+| 8 | `identity.json` — a canonical, deterministic manifest whose field set **is** the enumeration of §8.2, including the closed five-field `n4a_boundary_primitive`. No personal value | `NOT_OBSERVED` | declared projection manifest; it is the **only** lawful home for post-build derived values *that are computable before `B` exists*, including the already-measured N4a primitive |
 | | **Total, byte-exact members 1–7** | **264,342** | ≈ 69 KB compressed at zlib level 6 |
-| | **Total including `identity.json` as enumerated in §8.2** | **265,101** | computed for a 759-byte manifest; `NOT_OBSERVED` — **no such manifest instance exists** in the repository or the preserved fixture, so this figure is a computed canonical form, **not** a `MEASURED` value under this specification's own definition. The zlib-level-6 figure for the members alone is likewise `NOT_OBSERVED` for the same reason |
+| | **Total including the revised `identity.json`** | **`NOT_OBSERVED`** | no authorized canonical Revision-8 manifest instance exists from which to compute a lawful current byte total; no hypothetical manifest size or total is promoted to `MEASURED`. The zlib-level-6 figure for members 1–7 alone remains `NOT_OBSERVED` as a compression observation |
 
 **Superblob structure, measured and stated exactly.** `MEASURED`: `LC_CODE_SIGNATURE` declares
 `dataoff = 259,392`, `datasize = 20,464`, and that **region** ends at EOF. Inside it, the superblob
@@ -731,27 +765,37 @@ Byte-reproducibility of a signed bundle is unsatisfiable by construction, becaus
 carries an authenticated `signingTime` attribute and there is no `SOURCE_DATE_EPOCH` equivalent for
 `codesign`.
 
-### 8.6 `S9` identity homes — one value, one home
+### 8.6 `S9` identity and event-evidence homes — no conflation
 
-**`S9` has two identity layers, never conflated.**
+`S9` carries **two identity concepts and one distinct event-evidence concept**. They have different
+homes and must never be conflated.
 
-1. **Repository object identity.** Commit `B`'s SHA is the one lawful measurement subject, resolved from
-   the object database; because a commit SHA is not a pure content digest, `B`'s **tree** SHA and every
-   member **blob id** are also recorded. **All three are recorded in `S10`** — an artifact created after
-   `B` exists — and in the tracked run ledger. **None of them may appear anywhere inside `B`'s own tree**:
-   `B`'s SHA and tree SHA are functions of that tree's contents and have no fixed point, and a blob cannot
-   contain its own id.
-2. **Code-signing structural identity.** The `SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY` of §8.5,
-   recorded in the seal's `identity.json` because it is computable from the produced bundle **before** `B`
-   is created, and re-derivable from `B`'s retained bytes.
+1. **Repository object identity — forward only.** Commit `B`'s SHA is the one lawful sealed measurement
+   subject, resolved from the object database; because a commit SHA is not a pure content digest, `B`'s
+   **tree** SHA and every member **blob id** are also recorded. **All three are recorded in `S10`** — an
+   artifact created after `B` exists — and in the tracked run ledger. They are not fields of
+   `S9/identity.json`.
+2. **CodeDirectory structural identity.** The
+   `SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY` of §8.5 is retained in `S9/identity.json` because it is
+   computable from the produced bundle **before** `B` exists and is re-derivable from `B`'s retained
+   bytes.
+3. **N4a event-binding commitments.** The verifier-measured
+   `renderer_input_sha256` / `renderer_input_octets` and
+   `signer_entitlements_sha256` / `signer_entitlements_octets`, together with fixed
+   `format = N4A_BOUNDARY_PRIMITIVE_V1`, are retained at
+   `S9.identity.json.n4a_boundary_primitive`. They are contemporaneous verifier-measured evidence about
+   the N4a handoff. They are **not `B`'s identity**, are **not CodeDirectory structural identity**, and
+   are **not predicate results**.
 
-The CMS blob digest is **not** signing-time stable — it changes on every re-sign — so it is retained as a
-retain-only seal-time measurement (`RETAINED_SEAL_TIME_MEASUREMENT_ONLY`, §8.7) and must never be used as a stable identity term.
+The CMS blob digest is **not** signing-time stable — it changes on every re-sign — so it remains a
+retain-only seal-time measurement (`RETAINED_SEAL_TIME_MEASUREMENT_ONLY`, §8.7) and must never be used as
+a stable identity term.
 
-**What the Git object itself supplies.** `B`'s identity is established by the commit object that *is* `B`.
-`B` does not need to contain its own name, and no member of `B` may attempt to. This is the `MB-5` rule:
-**no path inside commit `B` may contain `B`'s own commit SHA, `B`'s own tree SHA, or a blob id that only
-becomes known after `B` exists, where doing so requires a self-reference or fixed point.**
+**Self-reference prohibition.** `B`'s identity is established by the commit object that *is* `B`.
+`B` does not need to contain its own name, and no member of `B` may attempt to. No path inside commit
+`B` may contain `B`'s own commit SHA, `B`'s own tree SHA, or a blob id that only becomes known after
+`B` exists, where doing so requires a self-reference or fixed point. The N4a primitive does not weaken
+that rule: all five of its fields are known before `B` exists.
 
 ### 8.7 Elided members, and the two-class re-verifiability statement
 
@@ -771,8 +815,15 @@ this partition, while their all-zero **state** is itself re-derivable from the r
 
 | Class | Members | Meaning |
 |---|---|---|
-| `INDEPENDENTLY_RE_VERIFIABLE_FROM_RETAINED_BYTES` | the CodeDirectory identity `sha256(CodeDirectory)`; the 16 code slots recomputed against the retained code region; special slots −1, −3, −5, −7 recomputed against retained members, plus the all-zero unbound-slot state of −4 and −6 read back from the retained `CodeDirectory`; every retained member digest; `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`; the **retained exact `S8` bytes** and their `sha256`; the bundle identifier and the team identifier, both re-read from the retained `CodeDirectory`; and B1, re-evaluated as a digest over the **retained exact `S8` bytes** | Pure arithmetic over retained bytes. **No `codesign` re-execution and no certificate are required.** |
+| `INDEPENDENTLY_RE_VERIFIABLE_FROM_RETAINED_BYTES` | the CodeDirectory identity `sha256(CodeDirectory)`; the 16 code slots recomputed against the retained code region; special slots −1, −3, −5, −7 recomputed against retained members, plus the all-zero unbound-slot state of −4 and −6 read back from the retained `CodeDirectory`; every retained member digest; `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`; the **retained exact `S8` bytes** and their `sha256`; the bundle identifier and the team identifier, both re-read from the retained `CodeDirectory`; B1, re-evaluated as a digest over the **retained exact `S8` bytes**; and the N4a `renderer_input_sha256` / `renderer_input_octets` commitment recomputed against exact `S1` in parent `S7`, plus the N4a `signer_entitlements_sha256` / `signer_entitlements_octets` commitment recomputed against exact `S2` in parent `S7` | Pure arithmetic over retained bytes and retained contemporaneous commitments. **No `codesign` re-execution and no certificate are required.** |
 | `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` | the two recorded elided-member digests of §12.4 — the `Requirements` blob digest, which **is** CodeDirectory special slot −2, and the `CMS-Signature` blob digest — these being the entire membership of `MEASUREMENT_ONLY_DIGEST_KEYS` (§9.5); the `CMS-Signature` elided bytes themselves; and the CMS `signingTime` and the certificate chain, neither of which is recorded as a digest value and both of which are therefore outside `P20`'s domain | Recorded at seal time and re-checkable **as recorded values** only. Reconstructing the underlying bytes, or inspecting them semantically, is impossible from the retained projection. **No `P20` obligation is created for the CMS `signingTime` or the certificate chain**, because neither is a recorded digest. |
+
+**N4a evidentiary limit.** A later auditor may read the retained commitment from `S9`, read exact `S1` or
+`S2` from parent `S7`, recompute SHA-256 and octet count, and compare those results to the primitive. That
+is an independent re-evaluation of the binding against durable contemporaneous verifier evidence; it is
+**not** a physical re-observation of the historical N4a event and must never be described as one. The two
+N4a SHA-256 commitments therefore belong to the retained-preimage class above and **not** to
+`MEASUREMENT_ONLY_DIGEST_KEYS`.
 
 **The phrase "re-derivation of `S8` from the retained payload" is not used in this revision**, because it
 would describe the optional transformation of §8.4 rather than the retained exact bytes. What is
@@ -796,9 +847,17 @@ member of it hashes itself. `S7`'s SHA is recorded **forward only**: its lawful 
 
 Build and sign operate **only** from a scratch build root, into the verifier-constructed sealed
 destination. The bytes the signer consumes must equal `S2` byte-for-byte, and the render must have consumed
-the frozen `S1` only — never a freshly re-run discovery. After build/sign, `N5` re-reads **all** anchored
-inputs from the commit object and verifies that the bytes used at the governed boundary match the frozen
-bytes. **No pre-build artifact is rewritten.**
+the frozen `S1` only — never a freshly re-run discovery. **N4a contemporaneously measures the exact
+immutable `S1` and `S2` handoff subjects that it passes onward; N4b retains those commitments in
+`S9.identity.json.n4a_boundary_primitive` before `B` exists.**
+
+After build/sign, `N5` may re-read **all** anchored inputs from the commit object for mutation and
+integrity checks. That later read is **not** retrospective observation of which bytes crossed the
+historical N4a handoff. Later event-binding verification instead reads the contemporaneous commitment from
+`S9`, reads the corresponding exact preimage from parent `S7`, recomputes SHA-256 and octet count, and
+compares them. Final-output equality by itself is **not** proof of historical handoff identity.
+**No pre-build artifact is rewritten.** The truth conditions of `P3a`, `P3b`, and `P4` are unchanged
+by this evidence-source clarification.
 
 ### 9.3 Result order
 
@@ -851,6 +910,16 @@ to a retained home by arm (a), (b) or (c) of §9.4 under that object's own decla
 (c). The ephemeral scratch directory, the build-products directory and the sealed destination are **never**
 an acceptable home for retained evidence: the destination holds the transient build output, and the durable
 home of the governed projection is commit `B`'s tree, inherited by `S13`.
+
+**N4a boundary commitments use ordinary Mode A; no new mode or reference class exists.**
+`renderer_input_sha256` is Mode-A retained-object evidence because its exact `S1` preimage is retained
+in parent `S7`. `signer_entitlements_sha256` is Mode-A retained-object evidence because its exact
+`S2` preimage is retained in parent `S7`. A later verifier reads the commitment from `S9`, resolves
+the already-declared retained `S1` or `S2` bytes in `S7`, recomputes SHA-256 and octet count, and
+compares the result. Neither digest is Mode B, neither is an orphan digest, and neither creates a new
+`P19` reference class. The primitive `format` field and the two octet-count fields are ordinary
+retained `S9` structured scalar fields; no digest-preimage or reference-class semantics are invented for
+those scalar metadata fields.
 
 **Mode B — `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` (the closed exception).** The underlying elided bytes are
 **intentionally not retained** and must not be required to resolve. A recorded digest is in mode B only if
