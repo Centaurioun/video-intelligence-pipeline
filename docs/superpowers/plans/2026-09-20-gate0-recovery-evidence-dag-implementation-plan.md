@@ -2024,7 +2024,8 @@ def evaluate_p18b(store: GitObjectStore, anchor_sha: str,
         current = worktree_bytes.get(path)
         if current is None:
             continue
-        if hashlib.sha256(current).hexdigest() != record.member_blob_ids[name]:
+        anchored = store.read_bytes(anchor_sha, path)
+        if store.content_sha256(current) != store.content_sha256(anchored):
             return failed("FROZEN_EVIDENCE_MUTATED_BY_BUILD", path)
     return satisfied()
 
@@ -2081,7 +2082,7 @@ git commit -m "feat(evidence-dag): add S7 prebuild anchor with P18a/P18b/P18c"
   `ProjectionError`; `build_projection(image, *, code_region, bundle_members) -> SealProjection`;
   `build_identity_manifest(projection, *, authority_tuple, parent_commit) -> dict[str, Any]`;
   `manifest_bytes(manifest) -> bytes`; `evaluate_p12(projection, image) -> PredicateResult`;
-  `evaluate_p13(projection) -> PredicateResult`; `evaluate_p11(s4_bytes, image) -> PredicateResult`.
+  `evaluate_p13(projection, identity_json: bytes) -> PredicateResult`; `evaluate_p11(s4_bytes, image) -> PredicateResult`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -2154,8 +2155,8 @@ def test_unbound_slot_state_cannot_reference_a_preimage(signed_image_builder):
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
     for slot in (-4, -6):
-        member = next(m for m in projection.members if m.slot == slot)
-        assert member.blob_bytes is None and member.digest is None
+        assert projection.unbound_state[slot] == "ALL_ZERO"
+        assert all(member.slot != slot for member in projection.members)
         assert member.bundle_path is None
 
 
@@ -2195,11 +2196,11 @@ def test_p13_flags_forbidden_personal_classes_in_declared_members(signed_image_b
     data, image = _image(signed_image_builder)
     clean = build_projection(image, code_region=data[:image.fields.code_limit],
                              bundle_members=_bundle())
-    assert evaluate_p13(clean) == ("SATISFIED", None, None)
+    assert evaluate_p13(clean, b'{"projection":"clean"}\n') == ("SATISFIED", None, None)
     tainted = build_projection(image, code_region=data[:image.fields.code_limit],
                                bundle_members={**_bundle(),
                                                "Info.plist": b"Apple Development: a.person@example.com"})
-    status, _detail, code = evaluate_p13(tainted)
+    status, _detail, code = evaluate_p13(tainted, b'{"projection":"tainted"}\n')
     assert (status, code) == ("FAILED", "SEAL_PROJECTION_PRIVACY_VIOLATION")
 
 
@@ -2208,7 +2209,7 @@ def test_p13_does_not_scan_the_opaque_code_directory(signed_image_builder):
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
                                   bundle_members=_bundle())
     assert b"TEAMID1234" in projection.code_directory      # structural residual, by design
-    assert evaluate_p13(projection) == ("SATISFIED", None, None)
+    assert evaluate_p13(projection, b'{"projection":"opaque-test"}\n') == ("SATISFIED", None, None)
 
 
 def test_p11_fails_on_prebuild_declared_bundle_identifier_drift(signed_image_builder):
@@ -2221,6 +2222,27 @@ def test_p11_fails_on_prebuild_declared_bundle_identifier_drift(signed_image_bui
     status, _detail, code = evaluate_p11(bad, image)
     assert (status, code) == ("FAILED", "SIGNING_IDENTITY_DRIFT")
 ```
+
+Additional required RED cases:
+
+~~~python
+def test_p13_scans_identity_json_and_ignores_opaque_code_directory(signed_image_builder):
+    image = parse_signed_executable_bytes(signed_image_builder(special_slots=_slots()))
+    projection = build_projection(image, code_region=b"personal_name=OPAQUE",
+                                  bundle_members={"Info.plist": b"<plist/>",
+                                                  "CodeResources": b"<plist/>"})
+    assert evaluate_p13(projection, b'{"projection":"clean"}\n')[0] == "SATISFIED"
+    assert evaluate_p13(projection, b'{"personal_name":"Ada"}\n')[2] == (
+        "SEAL_PROJECTION_PRIVACY_VIOLATION")
+
+def test_unbound_entries_are_explicit_and_have_no_preimage(signed_image_builder):
+    image = parse_signed_executable_bytes(signed_image_builder(special_slots=_slots()))
+    projection = build_projection(image, code_region=b"x",
+                                  bundle_members={"Info.plist": b"<plist/>",
+                                                  "CodeResources": b"<plist/>"})
+    assert projection.unbound_state == {-4: "ALL_ZERO", -6: "ALL_ZERO"}
+    assert all(m.slot not in (-4, -6) for m in projection.members)
+~~~
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -2286,7 +2308,7 @@ class SealProjection:
     superblob_index: bytes
     code_directory: bytes
     elided_digests: dict[str, str] = field(default_factory=dict)
-    unbound_state: dict[int, str] = field(default_factory=dict)
+    unbound_state: dict[int, str] = field(default_factory=dict)  # exactly {-4: ALL_ZERO, -6: ALL_ZERO} for a valid supported projection
 
     def member_names(self) -> tuple[str, ...]:
         return tuple(member.member_name for member in self.members)
@@ -2389,11 +2411,12 @@ def manifest_bytes(manifest: Mapping[str, Any]) -> bytes:
     return canonical_text(manifest).encode("utf-8")
 
 
-def evaluate_p13(projection: SealProjection) -> PredicateResult:
-    """Scan declared/textual members and the recorded elided names.  The opaque CodeDirectory
-    byte blob is out of scope by construction (§12.4 item 8)."""
+def evaluate_p13(projection: SealProjection, identity_json: bytes) -> PredicateResult:
+    """Scan declared/textual projection surfaces. Opaque CodeDirectory.bin is excluded."""
+    textual_names = {"Info.plist", "CodeResources", "Entitlements.blob", "DER-Entitlements.blob"}
     textual = {member.member_name: member.blob_bytes for member in projection.members
-               if member.blob_bytes is not None}
+               if member.member_name in textual_names and member.blob_bytes is not None}
+    textual["identity.json"] = identity_json
     textual["elided_member_names"] = " ".join(sorted(projection.elided_digests)).encode("utf-8")
     for member_name, payload in textual.items():
         text = payload.decode("utf-8", "ignore")
@@ -2673,7 +2696,8 @@ def evaluate_p5b(store: GitObjectStore, record: SealRecord) -> PredicateResult:
         payload = store.read_bytes(record.commit_sha, path)
         if record.commit_sha.encode() in payload or record.tree_sha.encode() in payload:
             return failed("SEAL_IDENTITY_HOME_INCOMPLETE", f"self-reference attempted in {path}")
-        if record.member_blob_ids.get(path, "").encode() in payload:
+        member_oid = record.member_blob_ids.get(path)
+        if member_oid is not None and member_oid.encode() in payload:
             return failed("SEAL_IDENTITY_HOME_INCOMPLETE", f"self blob id attempted in {path}")
     return satisfied()
 
@@ -2999,8 +3023,8 @@ def test_commit_and_tree_arm_resolves_from_the_object_database(repo: GitObjectSt
 
 def test_authority_arm_requires_the_full_tuple(repo: GitObjectStore):
     anchor, package, _blob, _pb = _commits(repo)
-    reference = Reference(REFERENCE_AUTHORITY, value="docs/ruling.md", blob_id="a" * 40,
-                          commit_id=anchor, strict_ancestry=True,
+    reference = Reference(REFERENCE_AUTHORITY, value="docs/ruling.md", repository_path="docs/ruling.md",
+                          blob_id="a" * 40, commit_id=anchor, strict_ancestry=True,
                           decision_record_id="GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20")
     assert reference.is_authority() is True
     arm, resolved = resolve_reference(repo, reference, package_commit=package, anchor_commit=anchor)
@@ -3233,6 +3257,13 @@ def test_p20_rejects_a_non_zero_unbound_slot(package):
     assert (status, code) == ("FAILED", "EVIDENCE_NOT_RETAINED")
 
 
+def test_v18_rejects_security_branch_selector_fields_and_graph_tokens():
+    for token in ("od_1_reading", "baseline_policy", "supersession_permitted",
+                  "generation_applicability", "scope", "STANDING"):
+        assert evaluate_v18({token: str})[0] == "FAILED"
+        assert evaluate_v18({"code_limit": int}, graph_tokens=(token,))[0] == "FAILED"
+
+
 def test_v18_rejects_declared_selector_fields():
     assert evaluate_v18({"code_limit": int, "bundle_identifier": str}) == (
         "SATISFIED", None, None)
@@ -3279,15 +3310,13 @@ class RecordedValue:
 
 
 def _preimage_exists(store: GitObjectStore, digest: str, *, package_commit: str,
-                     anchor_commit: str) -> bool:
-    for commit in (package_commit, anchor_commit):
-        for path in store.list_tree(commit):
-            if store.blob_at(commit, path) == digest:
-                return True
-    for commit, blob_id in store.tracked_blob_ids(anchor_commit).items():
-        if blob_id == digest:
-            return True
-    return False
+                     evaluation_commit: str) -> bool:
+    """Enumerate the finite S13 + tracked-evaluation path set; compare content SHA-256 only."""
+    pairs = {(package_commit, path) for path in store.list_tree(package_commit)}
+    pairs |= {(evaluation_commit, path) for path in store.list_tree(evaluation_commit)}
+    wanted = str(digest)
+    return any(str(store.content_sha256(store.read_bytes(commit, path))) == wanted
+               for commit, path in sorted(pairs))
 
 
 def assign_retention_mode(store: GitObjectStore, recorded: RecordedValue, *,
@@ -3296,7 +3325,7 @@ def assign_retention_mode(store: GitObjectStore, recorded: RecordedValue, *,
     if recorded.kind == "commit":
         return MODE_A if store.exists(recorded.digest) else None
     if _preimage_exists(store, recorded.digest, package_commit=package_commit,
-                        anchor_commit=anchor_commit):
+                        evaluation_commit=anchor_commit):
         return MODE_A
     if recorded.key not in MEASUREMENT_ONLY_DIGEST_KEYS:
         return None
@@ -3320,14 +3349,23 @@ def evaluate_p20(store: GitObjectStore, recorded_values: Sequence[RecordedValue]
     return satisfied()
 
 
-def evaluate_v18(declared_fields: Mapping[str, Any]) -> PredicateResult:
-    """V-18 class B on the implementation side: zero declared fields whose semantics select,
-    propose, declare or exempt a P20 retention mode.  Name matching is a scanning aid only; the
-    governing requirement is that the field set is closed and contains no selector."""
+SECURITY_BRANCH_SELECTOR_NAMES = frozenset({"od_1_reading", "baseline_policy", "supersession_permitted",
+                                             "generation_applicability", "scope", "standing"})
+
+
+def evaluate_v18(declared_fields: Mapping[str, Any], *, graph_tokens: Sequence[str] = ()) -> PredicateResult:
+    """Implementation-side V-18: Class A security selectors plus Class B P20 selectors."""
     lowered = {str(name).lower() for name in declared_fields}
+    class_a = sorted(lowered & SECURITY_BRANCH_SELECTOR_NAMES)
+    if class_a:
+        return failed("GATE_COVERAGE_INCOMPLETE", f"security-branch selector:{class_a[0]}")
     for token in FORBIDDEN_FIELD_TOKENS:
         if token in lowered:
-            return failed("EVIDENCE_NOT_RETAINED", f"declared selector field:{token}")
+            return failed("EVIDENCE_NOT_RETAINED", f"retention selector field:{token}")
+    graph_lower = {str(token).lower() for token in graph_tokens}
+    forbidden_graph = sorted(SECURITY_BRANCH_SELECTOR_NAMES & graph_lower)
+    if forbidden_graph:
+        return failed("GATE_COVERAGE_INCOMPLETE", f"security-branch machinery:{forbidden_graph[0]}")
     return satisfied()
 ```
 
