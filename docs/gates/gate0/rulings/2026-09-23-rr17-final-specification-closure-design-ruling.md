@@ -26,7 +26,7 @@ states the intended JSON type. Missing, added or changed fields invalidate the p
 | `supersedes` | `string` | `"GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20"` |
 | `supersession_scope` | `string` | `"REVISION_18_RR17_FINAL_SPECIFICATION_CLOSURE_AND_DIRECTLY_DEPENDENT_PROVISIONS_ONLY"` |
 | `governed_spec_path` | `string` | `"docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md"` |
-| `governed_spec_blob` | `string` | `"7f886a379d264d3dcdf10ad17bf008d906b54432"` |
+| `governed_spec_blob` | `string` | `"21e651503bff6dc2b369ad45923d16a3af8adf1c"` |
 | `review_subject_predecessor` | `string` | `"dc861c25600335c5b23fc7b09ea4fec51ef34144"` |
 | `predecessor_revision_id` | `string` | `"REVISION 17 — RR16 REVIEW-REMEDIATION SUCCESSOR"` |
 | `predecessor_spec_blob` | `string` | `"6be127319148c38aa8ebcbeb07055eff932e96e4"` |
@@ -139,7 +139,7 @@ states the intended JSON type. Missing, added or changed fields invalidate the p
   "supersedes": "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
   "supersession_scope": "REVISION_18_RR17_FINAL_SPECIFICATION_CLOSURE_AND_DIRECTLY_DEPENDENT_PROVISIONS_ONLY",
   "governed_spec_path": "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md",
-  "governed_spec_blob": "7f886a379d264d3dcdf10ad17bf008d906b54432",
+  "governed_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
   "review_subject_predecessor": "dc861c25600335c5b23fc7b09ea4fec51ef34144",
   "predecessor_revision_id": "REVISION 17 — RR16 REVIEW-REMEDIATION SUCCESSOR",
   "predecessor_spec_blob": "6be127319148c38aa8ebcbeb07055eff932e96e4",

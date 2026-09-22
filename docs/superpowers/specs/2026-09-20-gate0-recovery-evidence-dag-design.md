@@ -1671,7 +1671,7 @@ of the closed project container table.
 this closed table. Unlisted encodings fail `REJECT_UNSUPPORTED`; listed `REJECT_UNSUPPORTED` encodings
 fail; only listed `SUPPORTED` encodings proceed through the complete grammar.
 
-| Exact first four bytes | Symbolic magic | Encoding | V1 disposition || Exact first four bytes | Symbolic magic | Encoding | V1 disposition |
+| Exact first four bytes | Symbolic magic | Encoding | V1 disposition |
 |---|---|---|---|
 | `cf fa ed fe` | `MH_MAGIC_64 = 0xfeedfacf` | thin 64-bit little-endian | `SUPPORTED` |
 | `fe ed fa cf` | `MH_CIGAM_64 = 0xcffaedfe` | thin 64-bit big-endian/swapped | `REJECT_UNSUPPORTED` |
