@@ -684,7 +684,7 @@ TABLE_NONEDGES: tuple[tuple[str, str], ...] = (("S1", "S3"), ("S1", "S4"), ("S3"
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_constants.py -q`
-Expected: PASS (11 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -956,7 +956,7 @@ class GitObjectStore:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_git.py -q`
-Expected: PASS (5 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -978,7 +978,7 @@ git commit -m "feat(evidence-dag): add non-destructive git object plumbing"
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_macho.py`
-- Modify: `tests/gate0/conftest.py` (add `fake_signed_image_bytes` fixture; append after `make_v3_receipt`, ~line 864)
+- Modify: `tests/gate0/conftest.py` (add the shared `signed_image_builder` fixture after the existing v3 fixture block; add `import struct` to the stdlib imports)
 - Test: `tests/gate0/unit/test_evidence_dag_macho.py`
 
 **Interfaces:**
@@ -1088,7 +1088,7 @@ def test_entitlement_key_closure_against_the_declared_allowlist():
     assert evaluate_p10(["unknown.entitlement"])[2] == "ENTITLEMENT_ALLOWLIST_VIOLATION"
 ```
 
-Append to `tests/gate0/conftest.py` (after the v3 fixtures, ~line 864):
+Append to `tests/gate0/conftest.py` after the existing v3 fixture block:
 
 ```python
 @pytest.fixture
@@ -1161,8 +1161,7 @@ def signed_image_builder():
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_macho.py -q`
-Expected: FAIL — `ModuleNotFoundError` for `macos_stage_b_evidence_macho`, and
-`fixture 'signed_image_builder' not found`
+Expected: FAIL — `ModuleNotFoundError` for `macos_stage_b_evidence_macho`. The `signed_image_builder` fixture is authored in the same RED step and therefore MUST already collect; a missing-fixture error is a plan-execution defect.
 
 - [ ] **Step 3: Write minimal implementation**
 
@@ -1343,7 +1342,7 @@ def evaluate_p10(keys: Iterable[str]) -> PredicateResult:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_macho.py -q`
-Expected: PASS (6 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -1586,7 +1585,7 @@ def evaluate_p2(store: GitObjectStore, authority: AuthorityTuple,
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_authority.py -q`
-Expected: PASS (4 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -1875,7 +1874,7 @@ def evaluate_p24(s3_bytes: bytes) -> PredicateResult:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_snapshot.py -q`
-Expected: PASS (9 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -2108,7 +2107,7 @@ def evaluate_p18c(s11_record: Mapping[str, Any],
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_anchor.py -q`
-Expected: PASS (5 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -2167,12 +2166,18 @@ AUTHORITY = {"base_controller_commit": "a" * 40, "applicable_spec_blob": "b" * 4
              "applicable_plan_blob": "c" * 40, "design_record_blob": "d" * 40,
              "decision_record_id": "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
              "generation_ordinal": 1, "generation_identity": "e" * 64}
-ENTITLEMENTS_PAYLOAD = b"<plist>ent</plist>"\nENTITLEMENTS_BLOB = bytes.fromhex("fade7171") + (8 + len(ENTITLEMENTS_PAYLOAD)).to_bytes(4, "big") + ENTITLEMENTS_PAYLOAD
+def _blob(magic: str, payload: bytes) -> bytes:
+    return bytes.fromhex(magic) + (8 + len(payload)).to_bytes(4, "big") + payload
+
+
+REQUIREMENTS_BLOB = _blob("fade0c01", b"requirements-bytes")
+ENTITLEMENTS_BLOB = _blob("fade7171", b"<plist>ent</plist>")
+DER_ENTITLEMENTS_BLOB = _blob("fade7172", b"der-bytes")
 
 
 def _slots():
-    return {-1: b"info-plist", -2: b"requirements-bytes", -3: b"code-resources",
-            -5: ENTITLEMENTS_BLOB, -7: b"der-bytes", -4: b"", -6: b""}
+    return {-1: b"info-plist", -2: REQUIREMENTS_BLOB, -3: b"code-resources",
+            -5: ENTITLEMENTS_BLOB, -7: DER_ENTITLEMENTS_BLOB, -4: b"", -6: b""}
 
 
 def _image(signed_image_builder, **kwargs):
@@ -2499,7 +2504,7 @@ def evaluate_p11(s4_bytes: bytes, image: SignedExecutableImage) -> PredicateResu
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_projection.py -q`
-Expected: PASS (9 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -2560,7 +2565,12 @@ AUTHORITY = {"base_controller_commit": "a" * 40, "applicable_spec_blob": "b" * 4
              "applicable_plan_blob": "c" * 40, "design_record_blob": "d" * 40,
              "decision_record_id": "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
              "generation_ordinal": 1, "generation_identity": "e" * 64}
-ENTITLEMENTS_BLOB = b"\xfa\xde\x71\x71\x00\x00\x00\x10<plist>ent</plist>"
+def _blob(magic: str, payload: bytes) -> bytes:
+    return bytes.fromhex(magic) + (8 + len(payload)).to_bytes(4, "big") + payload
+
+REQUIREMENTS_BLOB = _blob("fade0c01", b"requirements-bytes")
+ENTITLEMENTS_BLOB = _blob("fade7171", b"<plist>ent</plist>")
+DER_ENTITLEMENTS_BLOB = _blob("fade7172", b"der-bytes")
 
 
 @pytest.fixture
@@ -2573,8 +2583,8 @@ def repo(tmp_path: Path) -> GitObjectStore:
 
 @pytest.fixture
 def anchored(repo: GitObjectStore, signed_image_builder):
-    slots = {-1: b"info-plist", -2: b"requirements-bytes", -3: b"code-resources",
-             -5: ENTITLEMENTS_BLOB, -7: b"der-bytes", -4: b"", -6: b""}
+    slots = {-1: b"info-plist", -2: REQUIREMENTS_BLOB, -3: b"code-resources",
+             -5: ENTITLEMENTS_BLOB, -7: DER_ENTITLEMENTS_BLOB, -4: b"", -6: b""}
     data = signed_image_builder(special_slots=slots)
     image = parse_signed_executable_bytes(data)
     projection = build_projection(image, code_region=data[:image.fields.code_limit],
@@ -2782,7 +2792,7 @@ def evaluate_p6(subject_commit: str | None, seal_commit: str) -> PredicateResult
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_seal.py -q`
-Expected: PASS (6 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -3196,7 +3206,7 @@ def evaluate_p19(store: GitObjectStore, references: Iterable[Reference], *,
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_references.py -q`
-Expected: PASS (5 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -3437,7 +3447,7 @@ def evaluate_v18(declared_fields: Mapping[str, Any], *, graph_tokens: Sequence[s
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_retention.py -q`
-Expected: PASS (7 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -3662,7 +3672,7 @@ def evaluate_p17(*, s10: Mapping[str, Any], s11: Mapping[str, Any],
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_results.py -q`
-Expected: PASS (5 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -3909,7 +3919,7 @@ def evaluate_p25(store: GitObjectStore, *, package_commit: str,
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_package.py -q`
-Expected: PASS (4 passed)
+Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
 
 - [ ] **Step 5: Run the regression subset**
 
@@ -4006,9 +4016,10 @@ Add this row-21 RED/GREEN test after the six registry/gate tests:
 
 ~~~python
 def test_row_21_reverifies_from_seal_bytes_without_codesign(signed_image_builder):
-    slots = {-1:b"info-plist",-2:b"requirements-bytes",-3:b"code-resources",
-             -5:(lambda p: bytes.fromhex("fade7171") + (8 + len(p)).to_bytes(4, "big") + p)(b"<plist>ent</plist>"),
-             -7:b"der-bytes",-4:b"",-6:b""}
+    blob = lambda magic, p: bytes.fromhex(magic) + (8 + len(p)).to_bytes(4, "big") + p
+    slots = {-1:b"info-plist",-2:blob("fade0c01", b"requirements-bytes"),-3:b"code-resources",
+             -5:blob("fade7171", b"<plist>ent</plist>"),
+             -7:blob("fade7172", b"der-bytes"),-4:b"",-6:b""}
     data = signed_image_builder(special_slots=slots)
     from gate0.feasibility.macos_stage_b_evidence_macho import parse_signed_executable_bytes
     image = parse_signed_executable_bytes(data)
@@ -4711,14 +4722,18 @@ AUTHORITY = {"base_controller_commit":"a"*40, "applicable_spec_blob":"b"*40,
              "generation_ordinal":1, "generation_identity":"e"*64}
 PLIST = (b'<?xml version="1.0"?><plist version="1.0"><dict>'
          b'<key>com.apple.security.app-sandbox</key><true/></dict></plist>\n')
-ENTITLEMENTS_BLOB = b"\xfa\xde\x71\x71\x00\x00\x00\x10<plist>ent</plist>"
+def _blob(magic: str, payload: bytes) -> bytes:
+    return bytes.fromhex(magic) + (8 + len(payload)).to_bytes(4, "big") + payload
+REQUIREMENTS_BLOB = _blob("fade0c01", b"requirements-bytes")
+ENTITLEMENTS_BLOB = _blob("fade7171", b"<plist>ent</plist>")
+DER_ENTITLEMENTS_BLOB = _blob("fade7172", b"der-bytes")
 
 @pytest.fixture
 def sealed(tmp_path: Path, signed_image_builder):
     p=tmp_path/"repo"; p.mkdir(); subprocess.run(["git","init","-q","-b","main",str(p)],check=True)
     store=GitObjectStore(p)
-    slots={-1:b"info-plist",-2:b"requirements-bytes",-3:b"code-resources",
-           -5:ENTITLEMENTS_BLOB,-7:b"der-bytes",-4:b"",-6:b""}
+    slots={-1:b"info-plist",-2:REQUIREMENTS_BLOB,-3:b"code-resources",
+           -5:ENTITLEMENTS_BLOB,-7:DER_ENTITLEMENTS_BLOB,-4:b"",-6:b""}
     data=signed_image_builder(special_slots=slots)
     image=parse_signed_executable_bytes(data)
     projection=build_projection(image,code_region=data[:image.fields.code_limit],
@@ -4757,7 +4772,10 @@ def test_post_seal_hybrid_mutation_fails_p21(sealed):
                         seal_commit=seal.commit_sha)[2]=="EVIDENCE_PACKAGE_NOT_ADDITIVE"
 
 def test_nonzero_unbound_slot_fails_closed(signed_image_builder):
-    req = bytes.fromhex("fade0c01") + (9).to_bytes(4, "big") + b"r"\n    der = bytes.fromhex("fade7172") + (9).to_bytes(4, "big") + b"d"\n    bad=signed_image_builder(special_slots={-1:b"i",-2:req,-3:b"c",-5:ENTITLEMENTS_BLOB,\n                                            -7:der,-4:b"smuggled",-6:b""},unbound_nonzero=True)
+    req = _blob("fade0c01", b"r")
+    der = _blob("fade7172", b"d")
+    bad=signed_image_builder(special_slots={-1:b"i",-2:req,-3:b"c",-5:ENTITLEMENTS_BLOB,
+                                            -7:der,-4:b"smuggled",-6:b""},unbound_nonzero=True)
     image=parse_signed_executable_bytes(bad)
     projection=build_projection(image,code_region=bad[:image.fields.code_limit],
                                 bundle_members={"Info.plist":b"i","CodeResources":b"c"})
