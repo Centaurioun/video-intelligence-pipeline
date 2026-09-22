@@ -32,18 +32,30 @@ The existing `865c55c30147eb5320a80b70344f6201f98332f8` Gate-0 continuation base
 | B-O03 | Authorize exact real corpus/source access | `OWNER_REQUIRED` | required for any real/protected input |
 | B-O04 | Approve real preregistration and execution scope | `OWNER_REQUIRED` | exact arms/metrics/budgets/policy/dependencies frozen |
 | B-O05 | Authorize model download/change if needed | `OWNER_REQUIRED` | no implicit acquisition |
-| B-O06 | Authorize provider/API arm if proposed | `OWNER_REQUIRED` | exact provider/model/policy/egress scope |
-| B-C01 | Verify exact accepted Gate-0 receipt binding in local execution packet | `CODEX_MAC_LOCAL_REQUIRED` | provenance, not only SHA syntax |
+| B-O06 | Authorize any provider/API arm, endpoint/model, policy and egress scope | `OWNER_REQUIRED` | provider activity remains prohibited until this exists |
+| B-N08 | Verify repository-statically that the supplied Gate-0 SHA resolves to the accepted terminal validity-bearing result/receipt and correct provenance | `CHATGPT_NATIVE` | after accepted Gate-0 receipt exists; no local runtime needed |
+| B-C01 | Bind the already-verified accepted Gate-0 identity into the exact owner-local execution packet and verify the local packet carries that identity unchanged | `CODEX_MAC_LOCAL_REQUIRED` | only the local packet/runtime binding is local |
 | B-C02 | Verify exact Mac/local model/runtime identities for authorized local arm(s) | `CODEX_MAC_LOCAL_REQUIRED` | no model substitution |
 | B-C03 | Materialize authorized real corpus/query package locally | `CODEX_MAC_LOCAL_REQUIRED` | exact source/split/query digests |
-| B-C04 | Execute frozen local arm(s) and capture runtime/resource evidence | `CODEX_MAC_LOCAL_REQUIRED` | real inference; currently unauthorized |
-| B-C05 | Execute provider arm iff separately authorized | `CODEX_MAC_LOCAL_REQUIRED` | provider activity otherwise forbidden |
-| B-C06 | Run deterministic ranking/evaluation/verifier with label firewall | `CODEX_MAC_LOCAL_REQUIRED` | labels enter evaluation only |
-| B-C07 | Preserve failures/coverage and emit exact real benchmark package | `CODEX_MAC_LOCAL_REQUIRED` | no auto-promotion/winner |
+| B-C04 | Execute frozen local arm(s), seal local output identities, and capture runtime/resource evidence | `CODEX_MAC_LOCAL_REQUIRED` | real local inference; currently unauthorized |
+| B-P03 | Verify schemas/contracts, artifact closure, and label-firewall constraints over an exact benchmark artifact snapshot | `CHATGPT_PORTABLE_EXECUTABLE` | after exact artifacts/snapshot are safely materializable |
+| B-P04 | Deterministically replay ranking/evaluation/report/verifier logic over frozen benchmark artifacts | `CHATGPT_PORTABLE_EXECUTABLE` | after measured inputs exist; execution logic itself is not Mac-specific |
+| B-N09 | Assemble the durable comparison evidence package and perform repository-static provenance/failure/coverage cross-checks | `CHATGPT_NATIVE` | consumes measured inputs without reclassifying packaging as local measurement |
 | B-O07 | Decide whether supported evidence merits broader study / promotion-like next step | `OWNER_REQUIRED` | human decision after measured evidence |
 
-"Mac local required" means the residual evidence depends on the owner's exact authorized local environment. It does not make historical Codex use itself a requirement.
+"Mac local required" means the residual evidence itself depends on the owner's exact authorized local environment. It does not make historical Codex use itself a requirement.
+
+## Provider execution boundary
+
+The legacy mixed B-C05 classification is retired. Provider/API authorization remains B-O06 (`OWNER_REQUIRED`). If a provider arm is later authorized, its execution environment and executor are selected from the then-authorized provider-capable environment; it is **not intrinsically macOS-specific**, is **not preassigned to Codex**, and this ChatGPT lane is not authorized to call the provider.
+
+## Legacy mixed-node mapping
+
+- legacy B-C01 → B-N08 (repository-native accepted-receipt provenance) + B-C01 (local execution-packet binding);
+- legacy B-C06 → B-P03/B-P04 for deterministic contract/evaluation/verifier work; local-origin artifact identity capture remains with B-C04;
+- legacy B-C07 → B-N09 plus B-P04; locally measured facts remain inputs originating from B-C04 or a separately authorized provider executor;
+- legacy B-C05 → B-O06 authorization plus later execution-environment selection, with no current provider executor authorized.
 
 ## Portable residual
 
-If an exact frozen Gate-1 candidate snapshot becomes materializable in a future ChatGPT Linux sandbox, B-P02 can run there without Codex. A Linux PASS would remain Linux-portable evidence and would not replace Mac-local evidence for Mac-specific runtime claims.
+If an exact frozen Gate-1 candidate snapshot becomes materializable in a future ChatGPT Linux sandbox, B-P02 can run there without Codex. Likewise B-P03/B-P04 are portable when their exact snapshots/artifacts are available. A Linux PASS remains Linux-portable evidence and does not replace Mac-local evidence for Mac-specific runtime claims.
