@@ -1081,9 +1081,11 @@ def test_entitlement_key_closure_against_the_declared_allowlist():
         "com.apple.security.network.client"])
     assert permitted == frozenset({"com.apple.security.app-sandbox"})
     assert prohibited == frozenset({"com.apple.security.network.client"})
+    from gate0.feasibility.macos_stage_b_evidence_constants import ENTITLEMENT_PROHIBITED_KEYS
     from gate0.feasibility.macos_stage_b_evidence_macho import evaluate_p10
     assert evaluate_p10(["com.apple.security.app-sandbox"])[0] == "SATISFIED"
-    assert evaluate_p10(["com.apple.security.network.client"])[2] == "ENTITLEMENT_ALLOWLIST_VIOLATION"
+    for key in ENTITLEMENT_PROHIBITED_KEYS:
+        assert evaluate_p10([key])[2] == "ENTITLEMENT_ALLOWLIST_VIOLATION"
     assert evaluate_p10(["unknown.entitlement"])[2] == "ENTITLEMENT_ALLOWLIST_VIOLATION"
 ```
 
@@ -3997,6 +3999,7 @@ git commit -m "feat(evidence-dag): add S13 additive package with P21 additivity 
 Write tests/gate0/unit/test_evidence_dag_tier1_gate.py:
 
 ~~~python
+import hashlib
 from pathlib import Path
 from gate0.feasibility.macos_stage_b_evidence_constants import EVIDENCE_DAG_PREDICATE_IDS, TIER1_ROWS
 from gate0.feasibility.macos_stage_b_evidence_gate import (
@@ -4075,9 +4078,18 @@ def test_row_21_reverifies_from_seal_bytes_without_codesign(signed_image_builder
         "seal/Entitlements.blob": image.members[0x5],
         "seal/DER-Entitlements.blob": image.members[0x7],
     }
-    assert reverification_row_21(members, image) == ("SATISFIED", None, None)
+    s8 = b"<?xml version=\"1.0\"?><plist><dict/></plist>\n"
+    s8_sha256 = hashlib.sha256(s8).hexdigest()
+    assert reverification_row_21(
+        members, image, s8_bytes=s8, expected_s8_sha256=s8_sha256) == (
+            "SATISFIED", None, None)
     tampered = dict(members); tampered["seal/Info.plist"] = b"tampered"
-    assert reverification_row_21(tampered, image)[2] == "SEAL_PROJECTION_ELISION_INVALID"
+    assert reverification_row_21(
+        tampered, image, s8_bytes=s8, expected_s8_sha256=s8_sha256)[2] == (
+            "SEAL_PROJECTION_ELISION_INVALID")
+    assert reverification_row_21(
+        members, image, s8_bytes=s8 + b"x", expected_s8_sha256=s8_sha256)[2] == (
+            "S8_NOT_RETAINED_EXACTLY")
 ~~~
 
 Task 3's low-level fixture structure tests must pass before this higher-level test is relied upon.
@@ -4183,7 +4195,10 @@ def evaluate_tier1_gate(capability_results: Mapping[int, PredicateResult] | None
     return Tier1Result(rows=rows, aggregate=aggregate, coverage=coverage)
 
 def reverification_row_21(members: Mapping[str, bytes],
-                          image: SignedExecutableImage) -> PredicateResult:
+                          image: SignedExecutableImage, *,
+                          s8_bytes: bytes, expected_s8_sha256: str) -> PredicateResult:
+    if sha256_hex(s8_bytes) != expected_s8_sha256:
+        return failed("S8_NOT_RETAINED_EXACTLY", "retained S8 digest mismatch")
     if sha256_hex(members["seal/CodeDirectory.bin"]) != sha256_hex(image.code_directory_bytes):
         return failed("SEAL_PROJECTION_ELISION_INVALID", "CodeDirectory identity mismatch")
     for slot, name in ((-1, "seal/Info.plist"), (-3, "seal/CodeResources"),
@@ -5013,16 +5028,16 @@ Before this plan is frozen for independent review, the authoring run must execut
 | 8 | 6 |
 | 9 | 7 |
 | 10 | 5 |
-| 11 | 8 |
+| 11 | 9 |
 | 12 | 4 |
 | 13 | 6 |
 | 14 | 7 |
 | 15 | 6 |
 | 16 | 3 |
 | 17 | 7 |
-| **Total** | **115** |
+| **Total** | **116** |
 
-The observed pre-plan baseline is 1028 passing tests with 2 deselected, so the static expected collection delta is +115 new test functions and a nominal 1143 passing tests if one function maps to one collected node and no pre-existing collection cardinality changes. Runtime pytest collection/output remains authoritative; implementation must record and reconcile any parametrization/collection delta rather than editing the arithmetic by hand.
+The observed pre-plan baseline is 1028 passing tests with 2 deselected, so the static expected collection delta is +116 new test functions and a nominal 1144 passing tests if one function maps to one collected node and no pre-existing collection cardinality changes. Runtime pytest collection/output remains authoritative; implementation must record and reconcile any parametrization/collection delta rather than editing the arithmetic by hand.
 
 The authoring audit derives the table with this parser over the exact plan text:
 
@@ -5036,9 +5051,9 @@ for task in range(1, 18):
     end = plan.find(f"## Task {task + 1}:", start) if task < 17 else plan.index(
         "## Authority Separation for Future Execution", start)
     counts[task] = len(re.findall(r"^def test_[A-Za-z0-9_]+\(", plan[start:end], re.M))
-assert counts == {1:11,2:8,3:8,4:4,5:9,6:5,7:11,8:6,9:7,10:5,11:8,12:4,
+assert counts == {1:11,2:8,3:8,4:4,5:9,6:5,7:11,8:6,9:7,10:5,11:9,12:4,
                   13:6,14:7,15:6,16:3,17:7}
-assert sum(counts.values()) == 115
+assert sum(counts.values()) == 116
 ~~~
 
 9. **Nested Git tree proof.** Task 2 contains one tree with inputs/deep/S1.json and seal/identity.json and its create_tree recursively emits leaf-only mktree entries.
