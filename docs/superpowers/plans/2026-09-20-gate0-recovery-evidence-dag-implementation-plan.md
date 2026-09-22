@@ -2969,6 +2969,8 @@ EXACT_TYPED_FIELDS = {
     ("S10", "s12_digest"): ("s12_digest", "content_sha256"),
     ("S11", "baseline_entitlement_identity", "measured_sha256"):
         ("s8_sha256", "content_sha256"),
+    ("S11", "measurement_subject_commit"):
+        ("measurement_subject_commit", "commit_oid"),
 }
 WILDCARD_TYPED_FIELDS = {
     ("S9", "bound_special_slot_digests", "*"):
@@ -3163,7 +3165,7 @@ Stop/refusal: no public P20 API accepts a value list, retention-mode label, exem
 
 **Interfaces:**
 - `RESULT_ORDER = ("S11","S12","S10")`
-- `build_verification_record(*, authority_tuple, anchored_digests, predicate_results, baseline_entitlement_identity, tier1_gate_state, tier1_gate_record_id, design_record_digest)`
+- `build_verification_record(*, authority_tuple, anchored_digests, predicate_results, measurement_subject_commit, baseline_entitlement_identity, tier1_gate_state, tier1_gate_record_id, design_record_digest)`
 - `build_reproducibility_attestation(...)`
 - `build_result_manifest(*, s0_commit, anchor_commit, seal_commit, seal_tree, member_blob_ids, s8_digest, s11_digest, s12_digest, authority_tuple, design_record_digest)`
 - P14/P15/P16/P17 evaluators.
@@ -3180,11 +3182,13 @@ def test_s11_records_b1_application_and_verifier_derived_gate_state():
         anchored_digests={"S1": "1" * 64, "S2": "2" * 64,
                           "S3": "3" * 64, "S4": "4" * 64},
         predicate_results={"P1": "SATISFIED", "P7": "SATISFIED"},
+        measurement_subject_commit="5" * 40,
         baseline_entitlement_identity=baseline,
         tier1_gate_state="SATISFIED",
         tier1_gate_record_id="verifier:gate-record:abc",
         design_record_digest="9" * 40))
     assert record["baseline_entitlement_identity"] == baseline
+    assert record["measurement_subject_commit"] == "5" * 40
     assert record["tier1_gate_state"] == "SATISFIED"
     assert record["tier1_gate_record_id"] == "verifier:gate-record:abc"
 
@@ -3213,6 +3217,7 @@ def test_p16_enforces_result_order_self_exclusion_and_s8_identity():
 def test_p17_requires_each_generations_own_authority_acknowledgement():
     s11 = json.loads(build_verification_record(
         authority_tuple=AUTHORITY, anchored_digests={}, predicate_results={},
+        measurement_subject_commit="5" * 40,
         baseline_entitlement_identity={"constant": B1_S8_EXTRACTION_SHA256,
                                        "measured_sha256": "8" * 64,
                                        "applied": True, "result": "SATISFIED"},
@@ -3240,6 +3245,7 @@ S10_EXCLUDED_FIELDS = frozenset({
     "self_digest", "own_commit", "own_tree", "package_commit", "s13_commit"})
 
 def build_verification_record(*, authority_tuple, anchored_digests, predicate_results,
+                              measurement_subject_commit,
                               baseline_entitlement_identity, tier1_gate_state,
                               tier1_gate_record_id, design_record_digest):
     if tier1_gate_state not in {"SATISFIED", "FAILED", "NOT_OBSERVED"}:
@@ -3249,6 +3255,7 @@ def build_verification_record(*, authority_tuple, anchored_digests, predicate_re
     return canonical_text({
         "anchored_digests": dict(anchored_digests),
         "predicate_results": dict(predicate_results),
+        "measurement_subject_commit": measurement_subject_commit,
         "baseline_entitlement_identity": dict(baseline_entitlement_identity),
         "tier1_gate_state": tier1_gate_state,
         "tier1_gate_record_id": tier1_gate_record_id,
@@ -3274,7 +3281,7 @@ def build_result_manifest(*, s0_commit, anchor_commit, seal_commit, seal_tree,
     }).encode("utf-8")
 ```
 
-The previous canonical S12 builder and P14/P15/P16/P17 code remain, with P17 checking the authority tuple in both S10 and S11. P9 is evaluated against the exact `baseline_entitlement_identity` emitted here. `tier1_gate_record_id` is a provenance pointer only; it does not substitute for Task-14 verification.
+The previous canonical S12 builder and P14/P15/P16/P17 code remain, with P17 checking the authority tuple in both S10 and S11. `measurement_subject_commit` is the verifier-derived B commit used at N5; it is consumed by P6/row 6 and is never caller-authored. P9 is evaluated against the exact `baseline_entitlement_identity` emitted here. `tier1_gate_record_id` is a provenance pointer only; it does not substitute for Task-14 verification.
 
 - [ ] **Step 3 — GREEN**
 
@@ -4066,6 +4073,7 @@ class EvidenceDagRun:
             authority_tuple=self.artifacts["authority"].as_dict(),
             anchored_digests=anchor_digests(self.store, self.artifacts["anchor"].commit_sha),
             predicate_results=derive_predicate_result_record(self),
+            measurement_subject_commit=self.artifacts["measurement"]["subject_commit"],
             baseline_entitlement_identity=self.artifacts["measurement"]["baseline"],
             tier1_gate_state=pre.pre_n7_state(),
             tier1_gate_record_id=gate_record["record_id"],
