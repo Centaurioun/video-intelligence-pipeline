@@ -347,7 +347,7 @@ design mechanisms are mapped; §"Plan Self-Review A" reports the residual gap co
 
 **Interfaces:**
 - Consumes: nothing (leaf module).
-- Produces: `SATISFIED`, `FAILED`, `NOT_OBSERVED`; `PredicateResult`; `satisfied()`, `failed(code, detail=None)`, `not_observed(code, detail=None)`; `B1_S8_EXTRACTION_SHA256`; `MEASUREMENT_ONLY_DIGEST_KEYS`; `RETENTION_MODES`; `SPECIAL_SLOT_DISPOSITION`; `SUPPORTED_SEAL_SPECIAL_SLOTS`; `PROJECTION_MEMBER_NAMES`; `IDENTITY_MANIFEST_FIELDS`; `REFERENCE_CLASSES`; `RESOLUTION_ARMS`; `EVIDENCE_DAG_PREDICATE_IDS`; `PREDICATE_FAILURE_CODES`; `TIER1_ROWS`; `ENTITLEMENT_PERMITTED_KEYS`; `ENTITLEMENT_PROHIBITED_KEYS`; `FORBIDDEN_PERSONAL_CLASSES`; `PLACEHOLDER_TOKENS`; `FORBIDDEN_CLAIMS`; `NODE_IDS`; `STAGE_IDS`; `SUBSTAGE_IDS`; `SCRATCH_BUILD_ROOT_NAME`.
+- Produces: `SATISFIED`, `FAILED`, `NOT_OBSERVED`; `PredicateResult`; `satisfied()`, `failed(code, detail=None)`, `not_observed(code, detail=None)`; `B1_S8_EXTRACTION_SHA256`; `MEASUREMENT_ONLY_DIGEST_KEYS`; `RETENTION_MODES`; `SPECIAL_SLOT_DISPOSITION`; `SUPPORTED_SEAL_SPECIAL_SLOTS`; `PROJECTION_MEMBER_NAMES`; `IDENTITY_MANIFEST_FIELDS`; `REFERENCE_CLASSES`; `RESOLUTION_ARMS`; `EVIDENCE_DAG_PREDICATE_IDS`; `PREDICATE_FAILURE_CODES`; `TIER1_ROWS`; `ENTITLEMENT_PERMITTED_KEYS`; `ENTITLEMENT_PROHIBITED_KEYS`; `PERSONAL_VALUE_SCAN_AIDS`; `PLACEHOLDER_TOKENS`; `FORBIDDEN_CLAIMS`; `NODE_IDS`; `STAGE_IDS`; `SUBSTAGE_IDS`; `SCRATCH_BUILD_ROOT_NAME`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -393,6 +393,7 @@ def test_identity_manifest_field_set_is_closed_and_typed():
         "bound_special_slot_digests": dict, "unbound_special_slot_state": dict,
         "elided_blob_digests": dict, "bundle_identifier": str,
         "authority_tuple": dict, "parent_commit": str, "projection_paths": dict}
+    # elided_blob_digests values are measurement-record objects, not bare retention-mode labels.
 
 
 def test_predicate_and_code_registries_are_bijective():
@@ -423,10 +424,10 @@ def test_entitlement_allowlists_match_the_governing_contract():
         "com.apple.security.temporary-exception.network.server"})
 
 
-def test_forbidden_personal_classes_and_claims_are_registered():
-    assert set(C.FORBIDDEN_PERSONAL_CLASSES) == {
-        "EMAIL_ADDRESS", "CERTIFICATE_COMMON_NAME", "DESIGNATED_REQUIREMENT_EXPRESSION",
-        "STANDALONE_TEAM_IDENTIFIER_FIELD", "PERSONAL_NAME_FIELD_KEY"}
+def test_privacy_scan_aids_are_explicitly_non_normative_and_claims_are_registered():
+    assert set(C.PERSONAL_VALUE_SCAN_AIDS) == {
+        "EMAIL_ADDRESS", "CERTIFICATE_COMMON_NAME", "DESIGNATED_REQUIREMENT_EXPRESSION"}
+    assert C.PRIVACY_SEMANTICS_AUTHORITY == "REVISION7_SECTION_12_4"
     assert C.PLACEHOLDER_TOKENS == ("TBD", "TODO", "FIXME", "XXX", "LOREM")
     assert "the exact signed bundle is retained" in C.FORBIDDEN_CLAIMS
     assert "the I-12 or V-12 instruments prove the no-producer-selected-retention rule" in (
@@ -561,14 +562,14 @@ ENTITLEMENT_PROHIBITED_KEYS = frozenset({
     "com.apple.security.temporary-exception.network.client",
     "com.apple.security.temporary-exception.network.server"})
 
-# --- §12.4 P13/P25 closed personal-value class set (plan decision D4) ------------------------
-FORBIDDEN_PERSONAL_CLASSES: dict[str, str] = {
+# --- §12.4 deterministic scan aids; semantic classes remain authoritative ---------------------
+PRIVACY_SEMANTICS_AUTHORITY = "REVISION7_SECTION_12_4"
+PERSONAL_VALUE_SCAN_AIDS: dict[str, str] = {
     "EMAIL_ADDRESS": r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
     "CERTIFICATE_COMMON_NAME": r"Apple\s+Development:\s*[^<\n\"]+",
     "DESIGNATED_REQUIREMENT_EXPRESSION": r"\bdesignated\s*=>\s*",
-    "STANDALONE_TEAM_IDENTIFIER_FIELD": r"team_?identifier",
-    "PERSONAL_NAME_FIELD_KEY": r"personal_?name",
 }
+# These tokens are V-18 deterministic aids only.  They do not define Class-B semantics.
 FORBIDDEN_FIELD_TOKENS = ("retention_mode", "retention_class", "retention_exemption",
                           "measurement_only_mode", "evidence_retention_class")
 PLACEHOLDER_TOKENS = ("TBD", "TODO", "FIXME", "XXX", "LOREM")
