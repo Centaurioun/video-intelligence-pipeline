@@ -4821,11 +4821,11 @@ def test_s8_byte_mismatch_fails_before_parsed_equality_can_launder(sealed):
 def test_retention_classifier_cannot_launder_retained_preimage_into_mode_b(sealed):
     store,anchor,seal,_projection,_image,_data=sealed
     retained=RecordedValue(key="requirements_blob_sha256",
-                           digest=hashlib.sha256(b"info-plist").hexdigest(),kind="content_sha256")
+                           value=hashlib.sha256(b"info-plist").hexdigest(),kind="content_sha256")
     assert assign_retention_mode(store,retained,package_commit=seal.commit_sha,
                                  evaluation_commit=anchor.commit_sha,
-                                 elision_bindings={"requirements_blob_sha256":retained.digest})==MODE_A
-    missing=RecordedValue(key="some_other_sha256",digest="b"*64,kind="content_sha256")
+                                 elision_bindings={"requirements_blob_sha256":retained.value})==MODE_A
+    missing=RecordedValue(key="some_other_sha256",value="b"*64,kind="content_sha256")
     assert assign_retention_mode(store,missing,package_commit=seal.commit_sha,
                                  evaluation_commit=anchor.commit_sha,elision_bindings={}) is None
     assert evaluate_p20(store,[missing],package_commit=seal.commit_sha,evaluation_commit=anchor.commit_sha,
