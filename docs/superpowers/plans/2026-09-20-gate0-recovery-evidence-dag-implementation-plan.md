@@ -872,21 +872,21 @@ class GitObjectStore:
         out = self._run("rev-list", "--parents", "-n", "1", commit).decode().split()
         return out[1] if len(out) > 1 else None
 
-    def tree_of(self, commit: str) -> str:
-        return self._run("rev-parse", f"{commit}^{{tree}}").decode().strip()
+    def tree_of(self, commit: str) -> GitTreeOID:
+        return GitTreeOID(self._run("rev-parse", f"{commit}^{{tree}}").decode().strip())
 
-    def list_tree(self, commit: str) -> dict[str, str]:
+    def list_tree(self, commit: str) -> dict[str, GitBlobOID]:
         raw = self._run("ls-tree", "-r", "-z", commit)
-        entries: dict[str, str] = {}
+        entries: dict[str, GitBlobOID] = {}
         for chunk in raw.split(b"\0"):
             if not chunk:
                 continue
             meta, path = chunk.split(b"\t", 1)
             _mode, _type, sha = meta.decode().split()
-            entries[path.decode()] = sha
+            entries[path.decode()] = GitBlobOID(sha)
         return entries
 
-    def blob_at(self, commit: str, path: str) -> str | None:
+    def blob_at(self, commit: str, path: str) -> GitBlobOID | None:
         return self.list_tree(commit).get(path)
 
     def read_bytes(self, commit: str, path: str) -> bytes:
@@ -911,7 +911,7 @@ class GitObjectStore:
     def ancestor_commits(self, commit: str) -> tuple[str, ...]:
         return tuple(self._run("rev-list", commit).decode().split())
 
-    def tracked_blob_ids(self, commit: str = "HEAD") -> dict[str, str]:
+    def tracked_blob_ids(self, commit: str = "HEAD") -> dict[str, GitBlobOID]:
         return self.list_tree(commit)
 
     # -- create (new objects only) -----------------------------------------------------------
@@ -947,12 +947,12 @@ class GitObjectStore:
             return GitTreeOID(self._run("mktree", input_bytes=b"".join(rows)).decode().strip())
         return build(root)
 
-    def create_commit(self, tree_sha: str, parents: Sequence[str], message: str, *,
-                      author: str = "gate0-evidence-dag") -> str:
+    def create_commit(self, tree_sha: GitTreeOID, parents: Sequence[str], message: str, *,
+                      author: str = "gate0-evidence-dag") -> GitCommitOID:
         args = ["commit-tree", tree_sha]
         for parent in parents:
             args += ["-p", parent]
-        return self._run(*args, input_bytes=(message.rstrip("\n") + "\n").encode("utf-8")).decode().strip()
+        return GitCommitOID(self._run(*args, input_bytes=(message.rstrip("\n") + "\n").encode("utf-8")).decode().strip())
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
@@ -2085,7 +2085,7 @@ def evaluate_p18b(store: GitObjectStore, anchor_sha: str,
     for name, path in ANCHOR_MEMBER_PATHS.items():
         current = worktree_bytes.get(path)
         if current is None:
-            continue
+            return failed("FROZEN_EVIDENCE_MUTATED_BY_BUILD", f"anchored path missing:{path}")
         anchored = store.read_bytes(anchor_sha, path)
         if store.content_sha256(current) != store.content_sha256(anchored):
             return failed("FROZEN_EVIDENCE_MUTATED_BY_BUILD", path)
