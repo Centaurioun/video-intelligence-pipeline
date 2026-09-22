@@ -269,8 +269,8 @@ consumers are the tracked run ledger and later audits, resolved by path. Rank is
 | `S3` | `RUN_CONFIG` | exact `argv`; the **declared** output root and its **closed-vocabulary provenance token**; `execution_mode`; `target_safety_validation_ref`; and the **echoed** verifier-derived authority tuple. `S3` carries **no** copy, digest, path reference or subtree of `S1` (§4.5) | `N2` | producer | bytes pinned in `S7`; digest recorded in `S11` | 1 | `S7`, `S11` |
 | `S4` | `SOURCE_IDENTITY` | **pre-build, bundle-independent** tool/source blobs and version identity, plus the **pre-build declared** signing-policy values (bundle identifier, and the signing-identity policy the renderer and signer consume). **No post-build value may appear in `S4`** (§12.4) | `N1` | producer | bytes pinned in `S7`; digest recorded in `S11` | 1 | `S7`, `S11` |
 | `S7` | `PREBUILD_ANCHOR` — commit `A` | content-addressed commit of the immutable pre-build set | `N3` | producer (commit creation only; content is `S1`…`S4`) | its own commit SHA, assigned by the container; no path inside its tree records it | 3 | `S9` (parent), `S13` (parent and contains bytes), `S10` |
-| `S9` | `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` — commit `B` | the privacy-reduced projection of the build output `N4a` produced, plus the durable verifier-owned `n4a_boundary_primitive` event commitments; commit `B` is the **durable repository seal/projection and identity anchor**, not N5's operational `codesign` subject | `N4b` | **verifier** | its own commit SHA is recorded forward in `S10` (`TABLE-EDGES` row 24); `identity.json` carries the pre-`B` `SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY` and verifier-owned `n4a_boundary_primitive`; `S10` remains the forward-only home for `B` commit/tree/member identities; §8.6 | 4 | `S8` (derives from), `S11`, `S13` (parent), `S10` |
-| `S8` | `S8_VERIFIER_EXTRACTION_BYTES` | **the exact verifier-derived operational entitlement extraction bytes**, retained byte-exact | `N5` | **verifier** | digest recorded in `S10`; bytes and digest retained in `S13`'s tree | 5 | `S11`, `S12`, `S13` |
+| `S9` | `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` — commit `B` | the privacy-reduced projection of the build output `N4a` produced, plus the durable verifier-owned `n4a_boundary_primitive` event commitments; commit `B` is the **durable repository seal/projection and identity anchor**, not N5's operational `codesign` subject | `N4b` | **verifier** | its own commit SHA is recorded forward in `S10` (`TABLE-EDGES` row 23); `identity.json` carries the pre-`B` `SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY` and verifier-owned `n4a_boundary_primitive`; `S10` remains the forward-only home for `B` commit/tree/member identities; §8.6 | 4 | `S11`, `S13` (parent), `S10` |
+| `S8` | `S8_VERIFIER_EXTRACTION_BYTES` | **the exact verifier-derived operational entitlement extraction bytes captured at N5 from the transient sealed signed application produced by this generation's N4a**, retained byte-exact | `N5` | **verifier** | digest recorded in `S10`; bytes and digest retained in `S13`'s tree | 5 | `S11`, `S12`, `S13` |
 | `S11` | `VERIFICATION_RECORD` | predicate results; anchored-set re-check; authority echo-coherence result; B1 result; the gate record; the design-record record required by `P17` | `N6a` | producer | digest recorded in `S10` | 6 | `S10`, `S12`, `S13` |
 | `S12` | `REPRODUCIBILITY_ATTESTATION` | deterministic re-render proof; non-vacuity controls | `N6b` | producer | digest recorded in `S10` | 7 | `S10`, `S13` |
 | `S10` | `RESULT_MANIFEST` | **the post-seal identity home** — `B`'s commit SHA, `B`'s tree SHA and the member blob ids — created **last** among result artifacts; self-excluding | `N6c` | producer | self-excluding; integrity comes from `S13`'s tree | 8 | `S13` |
@@ -320,7 +320,7 @@ re-derivation — never the reverse. The stable table identities are defined in 
 | Stages | **9** (`N0`…`N8`) | row count of `TABLE-STAGES` (§4.1) | `V-2` |
 | Sub-stages | **5** (`N4a`, `N4b`, `N6a`, `N6b`, `N6c`) | row count of the §4.2 sub-stage table | `V-2` |
 | Rank groups | **10** (ranks `0`…`9`) | distinct ranks in §4.3 | `V-3` |
-| Dependency edges | **29** | row count of `TABLE-EDGES` (§4.4) | `V-4` |
+| Dependency edges | **28** | row count of `TABLE-EDGES` (§4.4) | `V-4` |
 | Declared non-edges | **3** | row count of `TABLE-NONEDGES` (§4.5) | `V-6` |
 | Predicates | **29** (`P1`…`P25`, with sub-identifiers `P3a`/`P3b`, `P5a`/`P5b` and `P18a`/`P18b`/`P18c`) | row count of `TABLE-PREDICATES` (§5.2) | `V-8` |
 | Distinct failure codes | **29** | row count of `TABLE-CODES` (§13.1) | `V-11` |
@@ -403,27 +403,26 @@ in revision 2 only for the `OD-1(b)` branch are removed; the surviving table is 
 | 6 | `S7` | `S4` | `CONTAINS_BYTES` | 3 | 1 | PASS |
 | 7 | `S9` | `S7` | `PARENT_OF` | 4 | 3 | PASS |
 | 8 | `S9` | `S2` | `RECORDS_IDENTITY` | 4 | 2 | PASS |
-| 9 | `S8` | `S9` | `DERIVES_FROM` | 5 | 4 | PASS |
-| 10 | `S8` | `S2` | `RECORDS_IDENTITY` | 5 | 2 | PASS |
-| 11 | `S11` | `S1` | `RECORDS_DIGEST` | 6 | 1 | PASS |
-| 12 | `S11` | `S2` | `RECORDS_DIGEST` | 6 | 2 | PASS |
-| 13 | `S11` | `S3` | `RECORDS_DIGEST` | 6 | 1 | PASS |
-| 14 | `S11` | `S4` | `RECORDS_DIGEST` | 6 | 1 | PASS |
-| 15 | `S11` | `S7` | `NAMES_COMMIT` | 6 | 3 | PASS |
-| 16 | `S11` | `S8` | `RECORDS_DIGEST` | 6 | 5 | PASS |
-| 17 | `S11` | `S9` | `NAMES_COMMIT` | 6 | 4 | PASS |
-| 18 | `S12` | `S1` | `RENDERS_FROM` | 7 | 1 | PASS |
-| 19 | `S12` | `S2` | `RECORDS_DIGEST` | 7 | 2 | PASS |
-| 20 | `S12` | `S8` | `RECORDS_DIGEST` | 7 | 5 | PASS |
-| 21 | `S12` | `S11` | `RECORDS_DIGEST` | 7 | 6 | PASS |
-| 22 | `S10` | `S0` | `NAMES_COMMIT` | 8 | 0 | PASS |
-| 23 | `S10` | `S7` | `NAMES_COMMIT` | 8 | 3 | PASS |
-| 24 | `S10` | `S9` | `NAMES_COMMIT` | 8 | 4 | PASS |
-| 25 | `S10` | `S8` | `RECORDS_DIGEST` | 8 | 5 | PASS |
-| 26 | `S10` | `S11` | `RECORDS_DIGEST` | 8 | 6 | PASS |
-| 27 | `S10` | `S12` | `RECORDS_DIGEST` | 8 | 7 | PASS |
-| 28 | `S13` | `S7` | `CONTAINS_BYTES` | 9 | 3 | PASS |
-| 29 | `S9` | `S1` | `RECORDS_IDENTITY` | 4 | 1 | PASS |
+| 9 | `S8` | `S2` | `RECORDS_IDENTITY` | 5 | 2 | PASS |
+| 10 | `S11` | `S1` | `RECORDS_DIGEST` | 6 | 1 | PASS |
+| 11 | `S11` | `S2` | `RECORDS_DIGEST` | 6 | 2 | PASS |
+| 12 | `S11` | `S3` | `RECORDS_DIGEST` | 6 | 1 | PASS |
+| 13 | `S11` | `S4` | `RECORDS_DIGEST` | 6 | 1 | PASS |
+| 14 | `S11` | `S7` | `NAMES_COMMIT` | 6 | 3 | PASS |
+| 15 | `S11` | `S8` | `RECORDS_DIGEST` | 6 | 5 | PASS |
+| 16 | `S11` | `S9` | `NAMES_COMMIT` | 6 | 4 | PASS |
+| 17 | `S12` | `S1` | `RENDERS_FROM` | 7 | 1 | PASS |
+| 18 | `S12` | `S2` | `RECORDS_DIGEST` | 7 | 2 | PASS |
+| 19 | `S12` | `S8` | `RECORDS_DIGEST` | 7 | 5 | PASS |
+| 20 | `S12` | `S11` | `RECORDS_DIGEST` | 7 | 6 | PASS |
+| 21 | `S10` | `S0` | `NAMES_COMMIT` | 8 | 0 | PASS |
+| 22 | `S10` | `S7` | `NAMES_COMMIT` | 8 | 3 | PASS |
+| 23 | `S10` | `S9` | `NAMES_COMMIT` | 8 | 4 | PASS |
+| 24 | `S10` | `S8` | `RECORDS_DIGEST` | 8 | 5 | PASS |
+| 25 | `S10` | `S11` | `RECORDS_DIGEST` | 8 | 6 | PASS |
+| 26 | `S10` | `S12` | `RECORDS_DIGEST` | 8 | 7 | PASS |
+| 27 | `S13` | `S7` | `CONTAINS_BYTES` | 9 | 3 | PASS |
+| 28 | `S9` | `S1` | `RECORDS_IDENTITY` | 4 | 1 | PASS |
 
 `S13` also stands in `PARENT_OF` and `CONTAINS_BYTES` relations to `S9`, and `CONTAINS_BYTES` to `S8`,
 `S11`, `S12` and `S10`; those are **package-membership and history relations declared in §9.6**, not
@@ -535,7 +534,7 @@ artifact (no path is written at two stages); **I-6** **no branch selector** (thi
 producer- or owner-selectable security branch and no supersession machinery; B1 is unconditional);
 **I-7** no future reference (no artifact's bytes depend on a later **rank** — ranks are finer than stages,
 so this also governs the `S2 ⟸ S1` order inside `N2`); **I-8** verifier-derived security truth;
-**I-9** one measurement subject (commit `B`'s tree and nothing else); **I-10** byte/semantic discipline
+**I-9** two-surface measurement discipline: N5 operational `codesign` observes only the verifier-owned transient sealed signed application produced by the current N4a, while later repository-only checks use only the retained subjects that actually exist in `B`/`S13`; neither surface is substituted for the other; **I-10** byte/semantic discipline
 (§11); **I-11** evidence minimization (§12.1); **I-12** no unbound normative field (every field of every
 declared schema in this document is consumed by a named predicate or by a named stage obligation).
 

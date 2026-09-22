@@ -16,7 +16,7 @@ Freshly re-derived from the specification tables:
 | stages | 9 |
 | sub-stages | 5 |
 | rank groups | 10 |
-| dependency edges | 29 |
+| dependency edges | 28 |
 | declared non-edges | 3 |
 | predicates | 29 |
 | failure-code rows | 29 |
@@ -38,7 +38,8 @@ cycle does not infer them from prose.
 - Exact S3 surfaces include `target_safety_validation_ref`; `argv` is bound truthfully to N2 + P18a/P18b,
   not falsely to P3a/P3b.
 - P6/N5/S8 uses the transient verifier-owned event-time signed application for operational `codesign`;
-  B is only the durable projection/identity anchor.
+  B is only the durable projection/identity anchor. The stale `S8 ⟸ S9 / DERIVES_FROM` edge is removed,
+  because stage order does not make S8 bytes derive from B.
 - N4a→N4b continuity is named and adversarially specified without a new DAG node or sixth primitive field.
 - P17/P19/P20 use arm (d) and ordinary Mode A for the exact current authority-record bytes/digest.
 - P19 class cardinality = 4; P20 mode cardinality = 2.
@@ -53,7 +54,8 @@ cycle does not infer them from prose.
 - N4a exact-object measurement remains verifier-owned.
 - `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` is verifier-private ephemeral control flow, not evidence,
   a predicate result, a retained field or a policy selector.
-- N5 event-time operational subject is unambiguous and not caller/producer selected.
+- N5 event-time operational subject is unambiguous and not caller/producer selected; I-9 encodes the
+  two-surface law rather than the failed Revision-8 one-subject/B-tree model.
 - Later audit hashes retained exact S8 from S13 and never claims to re-run `codesign` against B.
 - exactly two P20 modes and four P19 classes remain.
 - complete signed-application tracked retention remains prohibited.
