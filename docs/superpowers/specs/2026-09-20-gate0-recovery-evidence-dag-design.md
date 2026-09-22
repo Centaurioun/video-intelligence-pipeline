@@ -1,37 +1,38 @@
-# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 7**
+# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 8**
 
-**Run:** `run-20260920-gate0-recovery-evidence-dag-spec-revision7`
-**Author:** Gate-0 coordinator (DeepSeek Harness, `deepseek-flash` / reasoning `high`), sole canonical
-integrator.
-**Revision identity:** **REVISION 7** — the single-blocker spec remediation of revision 6.
-**Immediate predecessor:** **revision 6**, whose frozen subject commit was
-`70ed8b67437a562d4fbe57193b1e3929822c6db6` and whose frozen spec blob was
-`93f334a07625a6ef74082c7c14b2ea156d36e969`. Revision 6's recorded disposition was
-`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_NOT_CERTIFIED`, and its named durable historical source is its
-certification closeout,
-`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision6/certification-closeout.md`.
-Revisions 1–5, their frozen blobs, their dispositions and their certification records are **not** restated
-here: they are preserved in Git history and in the run evidence of their own turns (§1.1).
-**Spec-writing base SHA:** revision 7 was written against base
-`a7cbe6abda0e7d2960fe9c3d93bd6f7703e44734`, the controller-branch commit named at this turn's start. A
-revision-6 or earlier measurement is **not** silently attributed to this base.
-**Revision-7 self-identity is deliberately absent from this file.** This document carries **no** commit
-SHA, tree SHA, blob id or digest of its own revision: those identities do not exist until the freeze, and
-their one lawful home is the revision-7 run ledger
-(`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/ledger.md`) together with the
-revision-7 certification closeout. An artifact cannot carry the identity of the commit that contains it.
-**Canonical `main`:** `e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b` — unmodified, verified at both boundaries.
-**Architecture authority:** `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`.
-**Design authority:** `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`
-(decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`).
+**Run:** `run-20260922-gate0-evidence-dag-spec-revision8`  
+**Author:** ChatGPT Gate-0 Revision-8 specification author (GPT-5.6 Sol / High), operating only within the
+owner-approved successor-specification scope on
+`chatgpt/gate0-evidence-dag-spec-revision8-v1`.  
+**Revision identity:** **REVISION 8** — the narrow successor revision applying the owner-approved
+`G0-N4A-OPTION-B-D1` amendment within the already selected A′ architecture.  
+**Immediate predecessor:** certified **Revision 7**, frozen at commit
+`9c9d1f7e63b7015cf628aadfd493210a430c02f7` with spec blob
+`c2011ad8874a24d8d3459e20cf6d89d53472ccc1`. Its certification disposition is
+`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_CERTIFIED`; its historical evidence remains preserved by
+reference in its run ledger and certification closeout (§1.1).  
+**Spec-writing base SHA:** `246bc4abadbc74a7ff0690cd45b7b606c5354bbc`, the exact Gate-0 controller
+base authorized for this successor revision. Measurements or state from a different base are not silently
+attributed to it.  
+**Revision-8 self-identity is deliberately absent from this file.** This document carries **no eventual
+Revision-8 commit SHA, tree SHA, blob id, or digest of its own revision**. Those identities do not exist
+until a later freeze and may be recorded only forward in run/certification evidence after they exist.  
+**Canonical `main`:** not modified by this revision-authoring branch.  
+**Architecture authority:** `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`.  
+**Predecessor design authority:** `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`
+(decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`), preserved for every
+decision not expressly amended by the successor ruling.  
+**Current narrow successor design authority:**
+`docs/gates/gate0/rulings/2026-09-22-n4a-boundary-primitive-design-ruling.md`
+(decision-record id `GATE0-N4A-BOUNDARY-PRIMITIVE-DESIGN-RULING-2026-09-22`), applying approved
+architecture amendment token `G0-N4A-OPTION-B-D1`.  
 **Selected architecture:** **A′** — privacy-reduced, content-addressed, CodeDirectory-anchored build-output
-evidence projection, **absorbed by the existing node `S9`**.
+evidence projection, **absorbed by the existing node `S9`**. Revision 8 does **not** replace A′.
 
-**Status:** `GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REVISION_DRAFT`. A **design specification**: not a
-certification, not an implementation plan, not an implementation authorization, and not a runtime policy
-decision for any generation. **No `PASS` is claimed** for Gate 0, Stage B, this specification, or any
-generation, and no runtime test is claimed to have been executed. Every figure labelled `MEASURED` was
-read from repository bytes or the preserved local Stage-B fixture, read-only.
+**Status:** `GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REVISION_DRAFT`. This is an **unfrozen design
+specification draft**: not a certification, not an implementation plan, not an implementation
+authorization, and not a runtime policy decision for any generation. **No `PASS` is claimed** for Gate 0,
+Stage B, Revision 8, or any generation, and no runtime test is claimed to have been executed.
 
 ---
 
@@ -43,27 +44,29 @@ read from repository bytes or the preserved local Stage-B fixture, read-only.
 | Governing C² specification | `docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md` rev-6, FINAL-OWNER-APPROVED, blob `f0d070f6e34ca107c03c8cfd35b79b246110f4a0` | byte-unchanged |
 | Frozen v3 implementation plan | `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` rev-9, blob `f6b89017f61ffc5dce4e6b1f2fe9929b268b353f` | byte-unchanged |
 | Historical recovery design | `docs/audits/2026-09-19-gate0-stage-b-c2-v3-reproducibility-recovery-design.md`, blob `1454b4649872905ef49d12191ddfaf6e96d0481d` | byte-unchanged; not patched again |
-| **Durable design authority (normative for this revision)** | `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` | introduced by the revision-3 turn and byte-unchanged since its introduction; its blob and introducing commit are recorded forward only by the introducing turn's run ledger and closeout |
-| Architecture authority; revision-1 failure record; revision-2 blocker register; local-defect interaction matrix; 227-row prior-findings matrix; formal state surface | `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-final-review-closeout.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-revision-closeout.md`; `docs/agent-runs/run-20260920-gate0-build-output-identity-architecture-review/lanes/LANE-F-local-defect-interaction.md`; `docs/agent-runs/run-20260920-gate0-recovery-evidence-architecture-reset/lanes/LANE-F-findings-matrix.md`; `docs/gates/gate0/COORDINATOR_STATE.md` | byte-unchanged |
+| **Certified immediate predecessor** | Revision 7 at `9c9d1f7e63b7015cf628aadfd493210a430c02f7`, spec blob `c2011ad8874a24d8d3459e20cf6d89d53472ccc1`; evidence: `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/ledger.md` and `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/certification-closeout.md` | certified predecessor; historical evidence preserved by reference |
+| **Predecessor design authority for unaffected decisions** | `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` | remains governing except to the limited extent expressly superseded by the 2026-09-22 successor ruling |
+| **Current narrow successor design authority** | `docs/gates/gate0/rulings/2026-09-22-n4a-boundary-primitive-design-ruling.md`, decision-record id `GATE0-N4A-BOUNDARY-PRIMITIVE-DESIGN-RULING-2026-09-22` | current authority only for `G0-N4A-OPTION-B-D1` and its directly dependent specification semantics |
+| **Repository-recorded owner approval** | `docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/g0-n4a-option-b-d1-owner-approval.md` at `planning/chatgpt-first-remaining-work-v1@aca402721f94672d61e14cda04b4678795ba6a87` | explicit owner architecture approval is recorded; **cryptographic owner attestation is not claimed** |
+| Architecture authority; revision-1 failure record; revision-2 blocker register; local-defect interaction matrix; 227-row prior-findings matrix; formal state surface | `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-final-review-closeout.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-revision-closeout.md`; `docs/agent-runs/run-20260920-gate0-build-output-identity-architecture-review/lanes/LANE-F-local-defect-interaction.md`; `docs/agent-runs/run-20260920-gate0-recovery-evidence-architecture-reset/lanes/LANE-F-findings-matrix.md`; `docs/gates/gate0/COORDINATOR_STATE.md` | preserved historical/current repository evidence; not rewritten by this revision slice |
 
 ### 1.1 Revision identity and predecessor
 
 This section contains **only** what is needed to interpret the **current** normative artifact. It is
 deliberately small. It is **not** a change log, and it is **not** an exhaustive defect/change table.
 
-**A. Current revision.** **REVISION 7.**
+**A. Current revision.** **REVISION 8.**
 
-**B. Immediate predecessor.** **Revision 6** — frozen subject commit
-`70ed8b67437a562d4fbe57193b1e3929822c6db6`, frozen spec blob
-`93f334a07625a6ef74082c7c14b2ea156d36e969`. Revisions 1–5 are earlier predecessors and are **not**
-restated here.
+**B. Immediate predecessor.** Certified **Revision 7** — frozen subject commit
+`9c9d1f7e63b7015cf628aadfd493210a430c02f7`, frozen spec blob
+`c2011ad8874a24d8d3459e20cf6d89d53472ccc1`.
 
-**C. Predecessor disposition.** Revision 6 was **not certified**; its recorded disposition is
-`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_NOT_CERTIFIED`. The named durable historical source for revision 6
-is its certification closeout,
-`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision6/certification-closeout.md`, with
-that turn's run ledger under the same directory. Revision 7 does not reinterpret, supersede or launder
-revision 6's verdict.
+**C. Predecessor disposition and evidence.** Revision 7's recorded disposition is
+`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_CERTIFIED`. Its durable historical sources are
+`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/ledger.md` and
+`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/certification-closeout.md`.
+Revision 8 succeeds those frozen bytes under the narrow owner-approved amendment; it does **not** rewrite,
+reinterpret, or erase Revision-7 certification evidence.
 
 **D. History policy — normative.** **THE CURRENT SPECIFICATION SHALL NOT CONTAIN A MANUALLY MAINTAINED
 EXHAUSTIVE CHANGED-SECTION LIST.** Exact change history — which files and sections changed in which
@@ -77,39 +80,39 @@ whole-repository measures): they are run/audit evidence, they are not asserted h
 figure that is not a property of a table in this document belongs in the run ledger or audit rather than in
 normative text.
 
-**E. Historical defect records.** Prior remediation and certification findings — the `MB-*` register, the
-`MB-A…H` residual family, the `P-MB-*` prior-material set, and the `MC-*`/`RC-*` architecture-reset
-families — remain preserved **by reference** in their named frozen closeouts and ledgers and in Git
-history; §16.2 enumerates the two deterministic closure domains for which this specification does require
-dispositions. Those findings and their per-item dispositions are **not** restated in this section.
+**E. Historical evidence.** Revision-7 certification evidence and all prior remediation/certification
+findings — including the `MB-*` register, the `MB-A…H` residual family, the `P-MB-*` prior-material
+set, and the `MC-*`/`RC-*` architecture-reset families — remain preserved **by reference** in their
+named frozen closeouts, ledgers and Git history. Historical audit records are not rewritten by Revision 8;
+§16.2 continues to define the two deterministic closure domains already present in the predecessor.
 
 **F. Explicit non-claims.** This section does **not** claim, and no other section of this specification may
-claim, that: all sections changed; every change is listed; every authority cell of any table uses one
-particular form; all previous defects are listed here; or any other derived or exhaustive property of Git
-history. The normative specification describes the **current** design; historical audits and frozen
-closeouts describe how it was reached. Where a historical identifier such as `MB-1`, `P-MB-3` or `MC-2`
-appears in this document, it refers to a finding whose authoritative record is its named frozen closeout or
-lane memo, and it is not itself a normative rule of this specification. The `DR-*` design decisions of §2.2
-are, by contrast, **current** normative content, authoritative through the design record that section
-names; the `OD-*` tokens this specification uses are read only as §2.2 defines them.
+claim, that all changed sections are enumerated here, that every historical finding is restated, or that a
+repository commit cryptographically attests the owner's approval. The normative specification describes
+the **current** design; historical audits and frozen closeouts describe how it was reached. The historical
+`DR-1`…`DR-9` decisions remain current normative content through their predecessor design record except
+where the successor ruling expressly amends the narrow N4a boundary-primitive subject; `DR-10` below is
+the distinct successor decision and does not silently renumber or reinterpret `DR-1`…`DR-9`.
 
 ### 1.2 Scope
 
-This specification does **not** authorize implementation, a plan, a live probe, or a generation execution.
-It does **not** rewrite the C² specification, the revision-9 plan, the historical recovery design, the
-architecture reviews, or `COORDINATOR_STATE.md`. It does **not** claim cryptographic attestation of any
-owner act (§10.5). It does **not** reopen the architecture selection: Options A (tracked signed bundle), B
-(machine-local CAS), C (identity manifest only) and the D variants were compared in the architecture
-authority, and A′ is the only candidate satisfying all three principles of §2.1. Repository evidence would
-have to prove A′ internally impossible; this turn found none.
+This specification does **not** authorize implementation; implementation-plan creation, modification, or
+execution; build or signing execution; Generation-B execution; live Stage-B execution; provider or model
+calls; dependency or model downloads; protected/archive-media processing; a runtime policy decision; or
+Gate promotion. This Revision-8 draft is **not frozen and not certified**.
+
+It does **not** rewrite the C² specification, the revision-9 plan, the historical recovery design,
+historical audit records, or `COORDINATOR_STATE.md`. It does **not** claim cryptographic owner
+attestation. The repository-recorded owner approval authorizes the successor **architecture/specification
+amendment only**; it is not implementation authorization and is not runtime policy approval.
 
 **Nothing in this specification may be read as a runtime policy decision.** The future Generation-B
-runtime policy decision is a **separate pre-execution artifact** under `CANONICAL_CONTRACTS.md` §5 and is
-not created, implied or pre-empted here (§10.1).
+runtime policy decision remains a **separate pre-execution artifact** under `CANONICAL_CONTRACTS.md` §5
+and is not created, implied or pre-empted here (§10.1).
 
 ---
 
-## 2. Selected architecture, design authority, and the `OD-1(a)`-only scope
+## 2. Selected architecture, successor design authority, and the `OD-1(a)`-only scope
 
 ### 2.1 Three non-collapsible principles
 
@@ -118,31 +121,51 @@ caller-supplied argument. *(P-B)* A digest is identity only for the bytes actual
 expected identity must exist for those bytes. *(P-C)* Retention is what makes later re-measurement
 possible: the measured bytes need a durable, independently re-resolvable home.
 
-**The object.** The tracked object created at the build boundary is
-**`SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL`** — a **privacy-reduced projection** of the signed build output,
-committed as commit `B`. It is **not** the naive complete signed `.app` byte tree, and it is **not** the
-exact signed bundle. The exact signed output exists transiently at `N4a`; the seal permanently retains
-only the governed bytes and digests required for later independent verification (§8.3). Because the
-Requirements and CMS blobs are intentionally elided, the sentence *"the exact signed bundle is retained"*
-is **false** and must never be written about this design.
+**A′ remains selected.** Revision 8 does **not** replace or reopen architecture A′. The tracked object
+created at the build boundary remains **`SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL`** — a privacy-reduced,
+content-addressed projection absorbed by existing node `S9`. The exact signed output may exist
+transiently at `N4a`, but the naive complete signed `.app` byte tree and exact signed bundle remain
+**prohibited from tracked retention**. The seal permanently retains only the governed privacy-minimal
+evidence required for later independent verification.
+
+Revision 8 applies one narrow owner-approved amendment **within A′**: `G0-N4A-OPTION-B-D1`. The N4a
+event primitive remains absorbed into existing `S9`; no new node is introduced. The exact `S1`
+renderer handoff and exact `S2` signer-entitlement handoff are measured by the verifier-owned boundary,
+while `S7` remains the durable exact-preimage home. The truth conditions of `P3a`, `P3b`, and `P4`
+remain unchanged. The directly dependent Tier-1 phase/evidence-source semantics are specified only in the
+later Tier-1 section; this section does not pre-empt those mechanics. The privacy/minimal-projection law is
+unchanged.
 
 ### 2.2 Design authority and the applied decisions
 
-The decisions applied by this revision are recorded in a **durable repository decision record**:
-`docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id
-`GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`. That record is this revision's design authority.
+Revision 8 has a **two-record design-authority chain**:
+
+1. predecessor authority
+   `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`
+   (`GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`) continues to govern every unaffected
+   decision; and
+2. current narrow successor authority
+   `docs/gates/gate0/rulings/2026-09-22-n4a-boundary-primitive-design-ruling.md`
+   (`GATE0-N4A-BOUNDARY-PRIMITIVE-DESIGN-RULING-2026-09-22`) supersedes the predecessor **only to the
+   limited extent required by `G0-N4A-OPTION-B-D1`**.
+
+Architecture A′ is therefore amended narrowly, not replaced.
 
 | Decision | Application in this revision |
 |---|---|
 | **DR-1 / `OD-1 = (a)`** | The governing recovery path retains and applies **B1**. The governing baseline object is the verifier-derived `codesign` entitlement extraction from the signed build output. Generation-local reproducibility does **not** replace B1 and is strictly weaker (§11) |
 | **DR-2 / `OD-4`** | `B1` is the byte-exact equality of `sha256(S8_VERIFIER_EXTRACTION_BYTES)` with the normative constant; the extraction is retained as post-build evidence with the derivation and retention semantics of §8.4 |
 | **DR-3 / `OD-6`** | Generation B **must not** execute before the required Tier-1 machine enforcement exists and verifies. There is no procedural Tier-0 Generation-B execution path (§14.2) |
-| **DR-4 / `OD-8`** | YES for the **design scope** of the required verifier/allowlist strengthening, including the production host surface required to make verifier-derived bundle evidence real. No implementation is authorized by this turn |
+| **DR-4 / `OD-8`** | YES for the **design scope** of the required verifier/allowlist strengthening, including the production host surface required to make verifier-derived bundle evidence real. No implementation is authorized by this revision |
 | **DR-5 / `OD-9`** | YES, **only** for the governed privacy-reduced build-output evidence projection defined by A′. Tracking the naive complete signed `.app` bundle is **not** authorized |
 | **DR-6 / `OPEN-B2`** | `GENERATION_SCOPED_ONLY`. `STANDING` is not a member of any vocabulary, predicate or branch in this specification (§4.2) |
 | **DR-7 / `OD-C1`** | Track **only** the governing minimal projection. No human-readable certificate common name, email address, personal name, designated-requirement expression, or redundant standalone team-identifier field may appear in new tracked evidence (§12) |
 | **DR-8** | Generation A remains sealed historical failure and is never laundered |
 | **DR-9** | This specification supports **`OD-1(a)` only** — historical **B1 retained and mandatory** |
+| **DR-10 / `G0-N4A-OPTION-B-D1`** | Within existing A′, retain the N4a boundary primitive in existing verifier-owned `S9` with **no new node**; the verifier-owned boundary measures the exact `S1` renderer handoff and exact `S2` signer-entitlement handoff, while `S7` remains their exact-preimage home. `P3a`/`P3b`/`P4` truth conditions remain unchanged. The privacy/minimal-projection law remains unchanged, the complete signed app remains prohibited from tracked retention, and directly dependent Tier-1 phase/evidence-source mechanics are deferred to their later normative section. |
+
+**Historical numbering is preserved.** `DR-10` is the successor decision only. It does not renumber,
+reinterpret or republicate `DR-1`…`DR-9`.
 
 **`OD-1(a)`-only is a structural property of this revision, not a promise.** This revision deliberately
 carries **no** live `OD-1(b)` branch:
@@ -161,28 +184,38 @@ carries **no** live `OD-1(b)` branch:
 
 **Reconsideration trigger.** A future desire to use `OD-1(b)` requires **both** a new owner ruling
 recorded as its own durable decision record **and** a new revision of this specification that defines the
-machinery it needs: `FUTURE_OD1_B_REQUIRES_NEW_OWNER_RULING_AND_SPEC_REVISION` (design record §6.3).
+machinery it needs: `FUTURE_OD1_B_REQUIRES_NEW_OWNER_RULING_AND_SPEC_REVISION` (predecessor design record
+§6.3).
 
-**No conflict with higher authority.** `MEASURED`: neither `CANONICAL_CONTRACTS.md`, nor C² rev-6
-(blob `f0d070f6e34ca107c03c8cfd35b79b246110f4a0`), nor the revision-9 plan (blob
-`f6b89017f61ffc5dce4e6b1f2fe9929b268b353f`) requires this specification to support `OD-1(b)`. C² rev-6
-requires the same signing-identity policy, bundle-identifier policy, designated-requirement form, a
-byte-identical rendered entitlement policy from the unchanged renderer, and no network entitlement
-widening — all of which this revision preserves (§12.4). No written conflict is therefore recorded.
+**No conflict with higher authority.** Neither the shared contracts, governing C² revision, nor frozen
+revision-9 plan is amended by `G0-N4A-OPTION-B-D1`. The amendment remains inside A′'s existing
+privacy-reduced evidence architecture and does not authorize an execution or policy branch.
 
 ### 2.3 Provenance of the design decisions — stated honestly
 
-The design record's supported provenance claim is exactly
-**`DURABLY_RECORDED_DESIGN_DECISION` + `REPOSITORY_RESOLVABLE`**. `CRYPTOGRAPHIC_OWNER_ATTESTATION` is
-**not** claimed and must never be claimed: the repository cannot cryptographically attest an owner act.
-The record is resolved by its declared tracked path, not by prose in a run ledger.
+The predecessor `DR-1`…`DR-9` provenance remains the repository-resolvable design authority recorded
+in `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`.
 
-**State-surface status.** At the revision-2 base, `docs/gates/gate0/COORDINATOR_STATE.md` recorded
-`OD-1`…`OD-9` as undecided and did not reflect these design decisions. That surface is owned by a
-**separate, exclusive-ownership reconciliation lane** in the same remediation turn, which corrects it
-forward and preserves all history. This specification does not depend on that surface for its design
-authority: its design authority is the record of §2.2, and the state reconciliation is an independent
-record-honesty obligation of the same turn.
+For `DR-10 / G0-N4A-OPTION-B-D1`, the owner approval is **explicitly repository-recorded** in
+`docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/g0-n4a-option-b-d1-owner-approval.md`
+at `planning/chatgpt-first-remaining-work-v1@aca402721f94672d61e14cda04b4678795ba6a87`, and the successor
+ruling `GATE0-N4A-BOUNDARY-PRIMITIVE-DESIGN-RULING-2026-09-22` is repository-resolvable at its declared
+tracked path.
+
+The supported claim is therefore **repository-recorded explicit owner architecture approval plus
+repository-resolvable successor design authority**. **`CRYPTOGRAPHIC_OWNER_ATTESTATION` is not claimed
+and must never be claimed.** Repository history does not convert owner approval into cryptographic
+attestation.
+
+Owner architecture approval, runtime policy approval, and implementation authorization are **three
+distinct authority acts**. This revision records only the first for the narrow B+D1 amendment. It creates
+no runtime `ALLOW`, no Generation-B policy decision, no implementation authorization, and no execution
+authority.
+
+**State-surface preservation.** Historical state-surface records are not rewritten here.
+`docs/gates/gate0/COORDINATOR_STATE.md` remains outside this revision-authoring slice. Revision 8 derives
+its design authority from the two-record chain above and does not infer runtime state from a historical
+coordinator entry.
 
 ---
 
