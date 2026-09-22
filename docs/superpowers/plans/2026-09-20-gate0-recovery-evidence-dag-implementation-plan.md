@@ -3069,8 +3069,9 @@ def test_commit_and_tree_arm_resolves_from_the_object_database(repo: GitObjectSt
 
 def test_authority_arm_requires_the_full_tuple(repo: GitObjectStore):
     anchor, package, _blob, _pb = _commits(repo)
+    authority_blob = repo.write_blob(b"design-ruling\n")
     reference = Reference(REFERENCE_AUTHORITY, value="docs/ruling.md", repository_path="docs/ruling.md",
-                          blob_id="a" * 40, commit_id=anchor, strict_ancestry=True,
+                          blob_id=authority_blob, commit_id=anchor, strict_ancestry=True,
                           decision_record_id="GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20")
     assert reference.is_authority() is True
     arm, resolved = resolve_reference(repo, reference, package_commit=package, anchor_commit=anchor)
@@ -3673,7 +3674,7 @@ git commit -m "feat(evidence-dag): add S11/S12/S10 result artifacts with P14/P15
 **Interfaces:**
 - Consumes: `macos_stage_b_evidence_git.GitObjectStore`;
   `macos_stage_b_evidence_constants` (`FORBIDDEN_PERSONAL_CLASSES`, `failed`, `satisfied`).
-- Produces: `PACKAGE_RESULT_PATHS`; `PackageRecord` dataclass (`commit_sha`, `parent_sha`,
+- Produces: `PACKAGE_RESULT_PATHS`; `S8_PATH`; `PackageRecord` dataclass (`commit_sha`, `parent_sha`,
   `added_paths`); `create_evidence_package(store, *, seal_commit, anchor_commit, result_artifacts:
   Mapping[str, bytes], s8_bytes: bytes, ledger_path: str | None = None) -> PackageRecord`;
   `evaluate_p21(store, *, package_commit, anchor_commit, seal_commit) -> PredicateResult`;
@@ -3692,7 +3693,7 @@ import pytest
 
 from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
 from gate0.feasibility.macos_stage_b_evidence_package import (
-    PACKAGE_RESULT_PATHS, create_evidence_package, evaluate_p21, evaluate_p25,
+    PACKAGE_RESULT_PATHS, S8_PATH, create_evidence_package, evaluate_p21, evaluate_p25,
 )
 
 
@@ -4907,6 +4908,68 @@ Recorded, not repaired, and **not** part of this plan's tasks:
 - `macos_stage_b_worker.py:977` reads `child_pid` from an object exposing `pid`; `V3_PREDICATE_ORDER`
   omits the `stage_a` slot it evaluates; `write_run_evidence`'s `run_config_digest` name has two
   algorithms. All pre-existing and outside the Evidence-DAG surface; none is a prerequisite.
+
+---
+
+## Deterministic Plan-Lint Contract
+
+Before this plan is frozen for independent review, the authoring run must execute repository-static checks over this exact plan blob. The same invariants are re-run after implementation before any integration claim.
+
+1. **Path existence/order.** Every Modify/Leave-unchanged path must exist at the chosen Gate-0 base. Every Create/Test path must either be absent at that base or be explicitly introduced by the owning task. A created path cannot be consumed before its owning task.
+2. **Symbol order.** Every load-bearing symbol named by a task is defined in an earlier task or in the same task before first use. EvidenceDagRun has exactly the method set asserted in Task 15; Task 14 solely owns registry population.
+3. **Predicate closure.** Parse certified Revision-7 §5.2; require 29 unique predicate ids and exact equality with Task-1 EVIDENCE_DAG_PREDICATE_IDS and Task-14 REGISTRY. P23 must cover every machine predicate except P23 itself, including P22.
+4. **Signing safety.** Extract Task 16's proposed shell replacement and prove it contains no literal /usr/bin/codesign execution. Its tests supply absolute shim command paths; missing/relative paths refuse. No unit-test command invokes a signed app.
+5. **Hash-domain separation.** Reject any plan line comparing ContentSHA256 with GitBlobOID/GitTreeOID/GitCommitOID. P18b/P20 must hash bytes before comparing content digests.
+6. **GREEN reachability.** Every GREEN command depends only on files/symbols introduced no later than that task. No task uses a forward module to manufacture a pass.
+7. **Commit ownership.** Each task's declared changed-file set must equal its git-add set. Task 17's set is test-only. Task 16's existing test-file edit appears both in the global Modify table and its commit set.
+8. **Test arithmetic.** Mechanically count listed Python test functions by Task section. At this frozen candidate the derived additions are:
+
+| Task | Listed new test functions |
+|---:|---:|
+| 1 | 11 |
+| 2 | 8 |
+| 3 | 8 |
+| 4 | 4 |
+| 5 | 9 |
+| 6 | 5 |
+| 7 | 11 |
+| 8 | 6 |
+| 9 | 7 |
+| 10 | 5 |
+| 11 | 8 |
+| 12 | 4 |
+| 13 | 6 |
+| 14 | 7 |
+| 15 | 6 |
+| 16 | 3 |
+| 17 | 7 |
+| **Total** | **115** |
+
+The observed pre-plan baseline is 1028 passing tests with 2 deselected, so the static expected collection delta is +115 new test functions and a nominal 1143 passing tests if one function maps to one collected node and no pre-existing collection cardinality changes. Runtime pytest collection/output remains authoritative; implementation must record and reconcile any parametrization/collection delta rather than editing the arithmetic by hand.
+
+The authoring audit derives the table with this parser over the exact plan text:
+
+~~~python
+import re
+from pathlib import Path
+plan = Path("docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md").read_text()
+counts = {}
+for task in range(1, 18):
+    start = plan.index(f"## Task {task}:")
+    end = plan.find(f"## Task {task + 1}:", start) if task < 17 else plan.index(
+        "## Authority Separation for Future Execution", start)
+    counts[task] = len(re.findall(r"^def test_[A-Za-z0-9_]+\(", plan[start:end], re.M))
+assert counts == {1:11,2:8,3:8,4:4,5:9,6:5,7:11,8:6,9:7,10:5,11:8,12:4,
+                  13:6,14:7,15:6,16:3,17:7}
+assert sum(counts.values()) == 115
+~~~
+
+9. **Nested Git tree proof.** Task 2 contains one tree with inputs/deep/S1.json and seal/identity.json and its create_tree recursively emits leaf-only mktree entries.
+10. **PB closure.** PB-1..PB-12 each points to an executable RED/GREEN or deterministic static instrument; no blocker is closed solely by narrative.
+11. **Authorization.** At plan freeze: IMPLEMENTATION_AUTHORIZED=NO and LIVE_STAGE_B_AUTHORIZED=NO.
+12. **Runtime evidence state.** At plan freeze: LIVE_STAGE_B_EXECUTED=NO. Target-Mac signed identity, codesign/CDHash/App-Sandbox and live Stage-B outcomes remain NOT_OBSERVED unless already preserved historical evidence explicitly says otherwise; this plan does not create new runtime evidence.
+
+A PASS here is a plan-static result, not implementation/runtime verification and not plan certification.
 
 ---
 
