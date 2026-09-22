@@ -1002,12 +1002,19 @@ from gate0.feasibility.macos_stage_b_evidence_macho import (
 
 PAGE = 16384
 CODE_LIMIT = PAGE * 2
-ENTITLEMENTS_BLOB = b"\xfa\xde\x71\x71" + struct.pack(">I", 16) + b"<plist>ent</plist>"
+def _blob(magic: int, payload: bytes) -> bytes:
+    return struct.pack(">II", magic, 8 + len(payload)) + payload
+
+
+REQUIREMENTS_BLOB = _blob(0xFADE0C01, b"requirements-bytes")
+ENTITLEMENTS_BLOB = _blob(0xFADE7171, b"<plist>ent</plist>")
+DER_ENTITLEMENTS_BLOB = _blob(0xFADE7172, b"der-bytes")
+CMS_BLOB = _blob(0xFADE0B01, b"cms-bytes")
 
 
 def _slots() -> dict[int, bytes]:
-    return {-1: b"info-plist", -2: b"requirements-bytes", -3: b"code-resources",
-            -5: ENTITLEMENTS_BLOB, -7: b"der-bytes", -4: b"", -6: b""}
+    return {-1: b"info-plist", -2: REQUIREMENTS_BLOB, -3: b"code-resources",
+            -5: ENTITLEMENTS_BLOB, -7: DER_ENTITLEMENTS_BLOB, -4: b"", -6: b""}
 
 
 def test_parser_reads_code_directory_fields(signed_image_builder):
@@ -1027,16 +1034,16 @@ def test_synthetic_fixture_structure_is_directly_proven_before_higher_level_use(
     assert image.fields.n_special_slots == 7
     assert all(len(bytes.fromhex(v)) == 32 for v in image.special_slot_digests.values())
     assert len(image.code_directory_bytes) == image.fields.hash_offset + image.fields.hash_size * image.fields.n_code_slots
-    assert len(data) == 48 + CODE_LIMIT + len(image.superblob_bytes)
+    assert len(data) == CODE_LIMIT + len(image.superblob_bytes)
 
 
 def test_special_slot_digests_match_named_preimages(signed_image_builder):
     image = parse_signed_executable_bytes(signed_image_builder(special_slots=_slots()))
     assert image.special_slot_digests[-1] == sha256_hex(b"info-plist")
-    assert image.special_slot_digests[-2] == sha256_hex(b"requirements-bytes")
+    assert image.special_slot_digests[-2] == sha256_hex(REQUIREMENTS_BLOB)
     assert image.special_slot_digests[-3] == sha256_hex(b"code-resources")
     assert image.special_slot_digests[-5] == sha256_hex(ENTITLEMENTS_BLOB)
-    assert image.special_slot_digests[-7] == sha256_hex(b"der-bytes")
+    assert image.special_slot_digests[-7] == sha256_hex(DER_ENTITLEMENTS_BLOB)
 
 
 def test_unbound_slots_are_all_zero_and_code_slots_recompute(signed_image_builder):
@@ -1062,7 +1069,7 @@ def test_code_directory_identity_is_the_sha256_of_the_directory_blob(signed_imag
 
 def test_unsupported_special_slot_count_fails_closed(signed_image_builder):
     data = bytearray(signed_image_builder(special_slots=_slots()))
-    code_directory_header = 48 + CODE_LIMIT + 52          # macho header+load cmd, code region, superblob index
+    code_directory_header = CODE_LIMIT + 52               # signature dataoff + superblob header/index
     struct.pack_into(">I", data, code_directory_header + 24, 6)   # nSpecialSlots := 6
     with pytest.raises(MachOParseError) as excinfo:
         parse_signed_executable_bytes(bytes(data))
@@ -1095,7 +1102,8 @@ def signed_image_builder():
         page, code_limit = 16384, 16384 * 2
         identifier = b"org.centaurioun.video-intelligence-pipeline.gate0.stageb\0"
         team = b"TEAMID1234\0"
-        ident_offset = 64
+        # Version 0x20400 has an 88-byte fixed header through execSegFlags.
+        ident_offset = 88
         team_offset = ident_offset + len(identifier)
         hash_offset = team_offset + len(team) + 32 * 7
         size = hash_offset + 32 * code_slots
@@ -1103,38 +1111,46 @@ def signed_image_builder():
         struct.pack_into(">IIIIIIIII", cd, 0, 0xFADE0C02, size, 0x20400, 0, hash_offset,
                          ident_offset, 7, code_slots, code_limit)
         struct.pack_into(">BBBB", cd, 36, 32, 2, 0, 14)
-        struct.pack_into(">I", cd, 44, 0)           # scatterOffset
-        struct.pack_into(">I", cd, 48, team_offset) # teamOffset
-        struct.pack_into(">I", cd, 52, 0)           # spare3
+        struct.pack_into(">I", cd, 44, 0)             # scatterOffset
+        struct.pack_into(">I", cd, 48, team_offset)   # teamOffset
+        struct.pack_into(">I", cd, 52, 0)             # spare3
+        struct.pack_into(">Q", cd, 56, code_limit)    # codeLimit64
+        struct.pack_into(">QQQ", cd, 64, 0, code_limit, 0)  # execSegBase/Limit/Flags
         cd[ident_offset:ident_offset + len(identifier)] = identifier
         cd[team_offset:team_offset + len(team)] = team
         for slot, blob in special_slots.items():
             value = b"\0" * 32 if (slot in (-4, -6) and not unbound_nonzero) else \
                 bytes.fromhex(hashlib.sha256(blob).hexdigest())
             cd[hash_offset + slot * 32:hash_offset + (slot + 1) * 32] = value
-        code_region = bytes(range(256)) * (code_limit // 256)
-        for i in range(code_slots):
-            cd[hash_offset + i * 32:hash_offset + (i + 1) * 32] = bytes.fromhex(hashlib.sha256(code_region[i * page:(i + 1) * page]).hexdigest())
-        members = {0x0: bytes(cd), 0x2: b"requirements-bytes", 0x5: special_slots[-5],
-                   0x7: special_slots[-7]}
+
+        others = {0x2: special_slots[-2], 0x5: special_slots[-5], 0x7: special_slots[-7]}
         if include_cms:
-            members[0x10000] = b"cms-bytes"
+            others[0x10000] = CMS_BLOB
+        superblob_size = 12 + 8 * (1 + len(others)) + size + sum(len(v) for v in others.values())
+
+        # The CodeDirectory codeLimit equals LC_CODE_SIGNATURE.dataoff. Header/load-command bytes
+        # are part of the hashed code region; no duplicated zero prefix is inserted.
+        code_region = bytearray(bytes(range(256)) * (code_limit // 256))
+        struct.pack_into("<IiiIIIII", code_region, 0, 0xFEEDFACF, 0x0100000C, 0, 2, 1, 16, 0, 0)
+        struct.pack_into("<IIII", code_region, 32, 0x1D, 16, code_limit, superblob_size)
+        for i in range(code_slots):
+            digest = hashlib.sha256(code_region[i * page:(i + 1) * page]).digest()
+            cd[hash_offset + i * 32:hash_offset + (i + 1) * 32] = digest
+
+        members = {0x0: bytes(cd), **others}
         order = sorted(members, key=lambda t: {0x0: 0, 0x2: 1, 0x5: 2, 0x7: 3, 0x10000: 4}[t])
         cursor = 12 + 8 * len(members)
         offsets = {}
         for blob_type in order:
             offsets[blob_type] = cursor
             cursor += len(members[blob_type])
+        assert cursor == superblob_size
         superblob = bytearray(cursor)
         struct.pack_into(">III", superblob, 0, 0xFADE0CC0, cursor, len(members))
         for i, blob_type in enumerate(order):
             struct.pack_into(">II", superblob, 12 + 8 * i, blob_type, offsets[blob_type])
-            superblob[offsets[blob_type]:offsets[blob_type] + len(members[blob_type])] = \
-                members[blob_type]
-        macho = bytearray(32 + 16 + code_limit)
-        struct.pack_into("<IiiIIIII", macho, 0, 0xFEEDFACF, 0x0100000C, 0, 2, 1, 16, 0, 0)
-        struct.pack_into("<IIII", macho, 32, 0x1D, 16, code_limit, len(superblob))
-        return bytes(macho) + code_region + bytes(superblob)
+            superblob[offsets[blob_type]:offsets[blob_type] + len(members[blob_type])] = members[blob_type]
+        return bytes(code_region) + bytes(superblob)
     return _build
 ```
 
@@ -1412,7 +1428,7 @@ def test_authority_tuple_is_derived_from_repository_authority(authority_repo: Gi
 
 def test_generation_identity_is_derived_and_collision_fails_closed(authority_repo: GitObjectStore):
     head = _commit(authority_repo, "root")
-    authority = derive_authority(authority_repo, head)
+    authority = derive_authority(authority_repo, head, ancestry_commit=head)
     assert derive_generation_identity(authority, authority.generation_ordinal) == authority.generation_identity
     # A second generation whose S10 records the first identity must get ordinal 2.
     manifest = authority_repo.write_blob(
@@ -1428,7 +1444,7 @@ def test_generation_identity_is_derived_and_collision_fails_closed(authority_rep
 
 def test_p1_fails_closed_on_any_divergent_echo(authority_repo: GitObjectStore):
     head = _commit(authority_repo, "root")
-    authority = derive_authority(authority_repo, head)
+    authority = derive_authority(authority_repo, head, ancestry_commit=head)
     good = authority.as_dict()
     assert evaluate_p1(authority_repo, head, good, ancestry_commit=head) == ("SATISFIED", None, None)
     for field in ("base_controller_commit", "applicable_spec_blob", "applicable_plan_blob",
@@ -2151,7 +2167,7 @@ AUTHORITY = {"base_controller_commit": "a" * 40, "applicable_spec_blob": "b" * 4
              "applicable_plan_blob": "c" * 40, "design_record_blob": "d" * 40,
              "decision_record_id": "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20",
              "generation_ordinal": 1, "generation_identity": "e" * 64}
-ENTITLEMENTS_BLOB = b"\xfa\xde\x71\x71\x00\x00\x00\x10<plist>ent</plist>"
+ENTITLEMENTS_PAYLOAD = b"<plist>ent</plist>"\nENTITLEMENTS_BLOB = bytes.fromhex("fade7171") + (8 + len(ENTITLEMENTS_PAYLOAD)).to_bytes(4, "big") + ENTITLEMENTS_PAYLOAD
 
 
 def _slots():
@@ -3991,7 +4007,7 @@ Add this row-21 RED/GREEN test after the six registry/gate tests:
 ~~~python
 def test_row_21_reverifies_from_seal_bytes_without_codesign(signed_image_builder):
     slots = {-1:b"info-plist",-2:b"requirements-bytes",-3:b"code-resources",
-             -5:b"\xfa\xde\x71\x71\x00\x00\x00\x10<plist>ent</plist>",
+             -5:(lambda p: bytes.fromhex("fade7171") + (8 + len(p)).to_bytes(4, "big") + p)(b"<plist>ent</plist>"),
              -7:b"der-bytes",-4:b"",-6:b""}
     data = signed_image_builder(special_slots=slots)
     from gate0.feasibility.macos_stage_b_evidence_macho import parse_signed_executable_bytes
@@ -4741,8 +4757,7 @@ def test_post_seal_hybrid_mutation_fails_p21(sealed):
                         seal_commit=seal.commit_sha)[2]=="EVIDENCE_PACKAGE_NOT_ADDITIVE"
 
 def test_nonzero_unbound_slot_fails_closed(signed_image_builder):
-    bad=signed_image_builder(special_slots={-1:b"i",-2:b"r",-3:b"c",-5:ENTITLEMENTS_BLOB,
-                                            -7:b"d",-4:b"smuggled",-6:b""},unbound_nonzero=True)
+    req = bytes.fromhex("fade0c01") + (9).to_bytes(4, "big") + b"r"\n    der = bytes.fromhex("fade7172") + (9).to_bytes(4, "big") + b"d"\n    bad=signed_image_builder(special_slots={-1:b"i",-2:req,-3:b"c",-5:ENTITLEMENTS_BLOB,\n                                            -7:der,-4:b"smuggled",-6:b""},unbound_nonzero=True)
     image=parse_signed_executable_bytes(bad)
     projection=build_projection(image,code_region=bad[:image.fields.code_limit],
                                 bundle_members={"Info.plist":b"i","CodeResources":b"c"})
@@ -4767,7 +4782,7 @@ def test_retention_classifier_cannot_launder_retained_preimage_into_mode_b(seale
     missing=RecordedValue(key="some_other_sha256",digest="b"*64,kind="digest")
     assert assign_retention_mode(store,missing,package_commit=seal.commit_sha,
                                  evaluation_commit=anchor.commit_sha,elision_bindings={}) is None
-    assert evaluate_p20(store,[missing],package_commit=seal.commit_sha,anchor_commit=anchor.commit_sha,
+    assert evaluate_p20(store,[missing],package_commit=seal.commit_sha,evaluation_commit=anchor.commit_sha,
                         elision_bindings={},unbound_state={-4:"ALL_ZERO",-6:"ALL_ZERO"})[2] == (
         "EVIDENCE_NOT_RETAINED")
 
