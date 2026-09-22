@@ -3315,7 +3315,7 @@ ledger_path(generation_identity) =
 
 **Interfaces:**
 - `PackageRecord(commit_sha, parent_sha, added_paths)`
-- `LedgerRecord(commit_sha, path, generation_identity)`
+- `LedgerRecord(commit_sha, path, generation_identity, ref_name)`
 - `create_initial_ledger(store, *, authority, evaluation_commit) -> LedgerRecord`
 - `append_s13_ledger_record(store, *, previous, package_record, authority) -> LedgerRecord`
 - `append_preentry_gate_record(store, *, previous, preentry_gate_record) -> LedgerRecord`
@@ -3325,7 +3325,7 @@ ledger_path(generation_identity) =
 - `typed_generation_scan_surfaces(...)`
 - `evaluate_p25(store, *, package_commit=None, ledger_commit, generation_identity) -> PredicateResult`
 
-The ledger is a repository-tracked artifact. No API accepts a ledger path. Every update is a new commit preserving the previous commit in ancestry.
+The ledger is a repository-tracked artifact. No API accepts a ledger path or ledger ref. `evidence_ledger_ref(generation_identity)` is derived by Task 2; the initial ledger creates that ref and every later ledger commit compare-and-swaps it from the exact previous ledger commit. Every update is therefore both ancestry-preserving and durably referenced.
 
 - [ ] **Step 1 — RED (6 tests)**
 
@@ -3336,6 +3336,8 @@ def test_initial_ledger_path_is_generation_derived_and_tracked(repo, authority):
     assert repo.blob_at(record.commit_sha, record.path) is not None
     value = json.loads(repo.read_bytes(record.commit_sha, record.path))
     assert value["generation_identity"] == authority.generation_identity
+    assert record.ref_name == evidence_ledger_ref(authority.generation_identity)
+    assert repo.resolve_ref(record.ref_name) == record.commit_sha
     assert "s13_commit" not in value
 
 def test_s13_is_pure_addition_and_p21_checks_all_three_hops(graph):
@@ -3406,11 +3408,21 @@ def ledger_path(generation_identity):
         raise ValueError("INVALID_GENERATION_IDENTITY")
     return f"{RUN_LEDGER_ROOT}/{generation_identity}/ledger.json"
 
-def _commit_ledger(store, previous_commit, path, body, message):
+def _commit_ledger(store, previous_commit, path, body, message, *, initial=False):
     previous_tree = store.list_tree(previous_commit)
-    tree = store.create_tree({**previous_tree, path: store.write_blob(canonical_text(body).encode())})
-    commit = store.create_commit(tree, (store.rev_parse(previous_commit),), message)
-    return LedgerRecord(commit, path, body["generation_identity"])
+    tree = store.create_tree({
+        **previous_tree, path: store.write_blob(canonical_text(body).encode())})
+    commit = store.create_commit(
+        tree, (store.rev_parse(previous_commit),), message)
+    ref_name = evidence_ledger_ref(body["generation_identity"])
+    if initial:
+        store.create_ref(ref_name, commit)
+    else:
+        if store.resolve_ref(ref_name) != store.rev_parse(previous_commit):
+            raise ValueError("LEDGER_DURABLE_REF_MOVED")
+        store.update_ref(ref_name, commit, previous_commit)
+    return LedgerRecord(
+        commit, path, body["generation_identity"], ref_name)
 
 def create_initial_ledger(store, *, authority, evaluation_commit):
     path = ledger_path(authority.generation_identity)
@@ -3419,8 +3431,9 @@ def create_initial_ledger(store, *, authority, evaluation_commit):
         "authority_evaluation_commit": store.rev_parse(evaluation_commit),
         "events": [{"event":"AUTHORITY_DERIVED","stage":"N1"}],
     }
-    return _commit_ledger(store, evaluation_commit, path, body,
-                          "gate0: initialize evidence-dag ledger")
+    return _commit_ledger(
+        store, evaluation_commit, path, body,
+        "gate0: initialize evidence-dag ledger", initial=True)
 
 def append_s13_ledger_record(store, *, previous, package_record, authority):
     if previous.path != ledger_path(authority.generation_identity):
@@ -3463,10 +3476,20 @@ def evaluate_p21(store, *, package_commit, anchor_commit, seal_commit):
 def typed_generation_scan_surfaces(store, *, package_commit, ledger_commit,
                                    generation_identity):
     path = ledger_path(generation_identity)
+    ledger_ref = evidence_ledger_ref(generation_identity)
+    if store.resolve_ref(ledger_ref) != store.rev_parse(ledger_commit):
+        raise ValueError("TRACKED_RUN_LEDGER_REF_MISMATCH")
     if store.blob_at(ledger_commit, path) is None:
         raise ValueError("TRACKED_RUN_LEDGER_MISSING")
-    if package_commit is not None and package_commit not in set(store.ancestor_commits(ledger_commit)):
-        raise ValueError("LEDGER_NOT_DESCENDED_FROM_PACKAGE_OR_EVALUATION_CHAIN")
+    ledger = json.loads(store.read_bytes(ledger_commit, path))
+    if ledger.get("generation_identity") != generation_identity:
+        raise ValueError("TRACKED_RUN_LEDGER_IDENTITY_MISMATCH")
+    if package_commit is not None:
+        package_ref = evidence_package_ref(generation_identity)
+        if store.resolve_ref(package_ref) != store.rev_parse(package_commit):
+            raise ValueError("PACKAGE_DURABLE_REF_MISMATCH")
+        if ledger.get("s13_commit") != store.rev_parse(package_commit):
+            raise ValueError("LEDGER_S13_IDENTITY_MISMATCH")
     return build_closed_typed_surface_registry(
         store, package_commit=package_commit, ledger_commit=ledger_commit,
         ledger_path=path)
@@ -3805,7 +3828,7 @@ This is the bounded implementation of the spec's “B alone selects the subject�
 
 The operation does not accept prebuilt S11/S12/S10 bytes.
 
-`package()` requires state N6c. It first writes a candidate S13 and its forward-only ledger identity while the run remains `N7_PENDING`; it then re-runs the real Tier-1 rows 1–20 from verifier evidence and requires `pre_n7_state() == SATISFIED` **before advancing state to N7**. It then:
+`package()` requires state N6c. It first writes a candidate S13, creates its generation-derived durable package ref, and writes its forward-only ledger identity while the run remains `N7_PENDING`; it then re-runs the real Tier-1 rows 1–20 from verifier evidence and requires `pre_n7_state() == SATISFIED` **before advancing state to N7**. It then:
 - creates S13;
 - evaluates P19, P20 and P21 over the candidate;
 - writes the forward-only S13 identity into the verifier-derived tracked ledger path via Task 13;
@@ -4047,6 +4070,9 @@ class EvidenceDagRun:
             anchor_commit=self.artifacts["anchor"].commit_sha,
             result_artifacts=self.artifacts["results"],
             s8_bytes=self.artifacts["measurement"]["s8"])
+        package_ref = evidence_package_ref(
+            self.artifacts["authority"].generation_identity)
+        self.store.create_ref(package_ref, candidate.commit_sha)
 
         # S13 identity is recorded forward first so P25 can inspect the required
         # tracked ledger while the run is still N7_PENDING.
