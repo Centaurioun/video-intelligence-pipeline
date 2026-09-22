@@ -1939,7 +1939,7 @@ git commit -m "feat(evidence-dag): add S7 prebuild anchor with P18a/P18b/P18c"
 **Interfaces:**
 - `ProjectionMember(member_name, slot, kind, blob_bytes, digest, bundle_path)`
 - `SealProjection(members, code_region, superblob_index, code_directory, elided_digests, unbound_state)`
-- `ScanSurface(name, kind, payload)`, with `kind in {"TEXT","JSON","PLIST","NAME_SET","OPAQUE_BINARY"}`
+- `SCAN_SURFACE_KINDS = frozenset({"JSON","PLIST","PLIST_BLOB","NAME_SET","OPAQUE_BINARY"})`\n- `ScanSurface(name, kind, payload)`, with `kind in SCAN_SURFACE_KINDS`; producers may emit only this exact closed set
 - `build_projection(image, *, code_region, bundle_members) -> SealProjection`
 - `build_identity_manifest(projection, *, authority_tuple, bundle_identifier, parent_commit) -> dict`
 - `projection_scan_surfaces(projection, identity_json) -> tuple[ScanSurface,...]`
@@ -2048,6 +2048,10 @@ def test_p13_never_text_decodes_opaque_binary_members(signed_image_builder):
     opaque = replace(projection, members=members,
                      code_directory=projection.code_directory + b"personal_name=Ada")
     surfaces = projection_scan_surfaces(opaque, b'{"projection_paths":{}}\n')
+    assert SCAN_SURFACE_KINDS == frozenset({
+        "JSON", "PLIST", "PLIST_BLOB", "NAME_SET", "OPAQUE_BINARY"})
+    assert {x.kind for x in surfaces} == {
+        "JSON", "PLIST", "PLIST_BLOB", "NAME_SET", "OPAQUE_BINARY"}
     assert {x.name for x in surfaces if x.kind == "OPAQUE_BINARY"} >= {
         "CodeDirectory.bin", "DER-Entitlements.blob", "code-region.bin"}
     assert evaluate_p13(opaque, b'{"projection_paths":{}}\n') == ("SATISFIED", None, None)
@@ -2109,11 +2113,18 @@ manifest["elided_blob_digests"] = {
 This records the measured subject/class/algorithm/digest/reason/seal-subject identity demanded by §9.5 without adding a new top-level schema field. Replace the privacy/P11 surfaces below:
 
 ```python
+SCAN_SURFACE_KINDS = frozenset({
+    "JSON", "PLIST", "PLIST_BLOB", "NAME_SET", "OPAQUE_BINARY"})
+
 @dataclass(frozen=True)
 class ScanSurface:
     name: str
     kind: str
     payload: object
+
+    def __post_init__(self):
+        if self.kind not in SCAN_SURFACE_KINDS:
+            raise ValueError("UNKNOWN_SCAN_SURFACE_KIND")
 
 def projection_scan_surfaces(projection, identity_json):
     by_name = {m.member_name: m for m in projection.members}
@@ -3653,6 +3664,10 @@ def test_rows_1_18_are_named_machine_checks_not_caller_results(tier1_fixture):
     assert all(result.rows[n].evidence_digest for n in range(1, 19))
     assert all(result.rows[n].state in {"SATISFIED", "FAILED", "NOT_OBSERVED"}
                for n in range(1, 19))
+    # Row 19 must have passed canonical evidence-digest construction; a non-JSON
+    # canonical_input (for example a raw range object) would raise before this.
+    assert 19 in result.rows
+    assert len(result.rows[19].evidence_digest) == 64
 
 def test_p22_aggregates_actual_prerequisite_row_records():
     rows = {n: Tier1RowRecord(n, "SATISFIED", None, "a"*64) for n in range(1,19)}
@@ -3774,7 +3789,8 @@ def evaluate_tier1_gate(store, *, evaluation_commit,
         store, evaluation_commit=evaluation_commit,
         package_commit=package_commit, ledger_commit=ledger_commit)
     rows = evaluate_capability_rows(context)
-    rows[19] = _row_record(19, evaluate_p22(rows), {"rows": range(1,19)})
+    rows[19] = _row_record(
+        19, evaluate_p22(rows), {"rows": list(range(1, 19))})
     rows[20] = _row_record(
         20, evaluate_p23(EVIDENCE_DAG_PREDICATE_IDS, TIER1_ROWS),
         {"predicate_ids": EVIDENCE_DAG_PREDICATE_IDS})
@@ -3843,6 +3859,61 @@ Stop/refusal: no production stage, S11 builder, tracked ledger, or CLI may consu
 
 No method accepts a caller-selected destination, projection, capture bytes, predicate status, row status, or expected B1 digest.
 
+### Private orchestration and Task-15 test contracts
+
+These declarations are part of Task 15 and are implemented in the orchestrator module **before**
+`EvidenceDagRun`. They are private implementation/test contracts, not new evidence nodes or public
+authority surfaces.
+
+```python
+@dataclass(frozen=True)
+class VerifierBoundSubject:
+    commit_sha: str
+    app_path: Path
+    destination_token: str
+
+@dataclass(frozen=True)
+class PackageOutcome:
+    candidate: PackageRecord
+    p19: PredicateResult
+    p20: PredicateResult
+    p21: PredicateResult
+    final_gate_state: str
+    p25: PredicateResult | None = None
+
+def verifier_token() -> str:
+    # Production issuance source: exactly 32 cryptographically random bytes
+    # rendered as 64 lowercase hex characters.
+    return secrets.token_hex(32)
+```
+
+`VerifierBoundSubject` contains only the three fields consumed by Task 15 and Task 16. It is an
+in-memory verifier-private handle and is never serialized as evidence. `PackageOutcome.candidate`
+is the Task-13 `PackageRecord`. `p19`, `p20`, and `p21` are always populated from
+`evaluate_candidate_package_closure`. `p25 is None` means P25 was intentionally **not evaluated**
+because the earlier pre-N7 gate/package closure already failed; `None` is never interpreted as
+SATISFIED. Any outcome with `final_gate_state == "SATISFIED"` must carry a non-None SATISFIED
+`p25`.
+
+Task-15 tests patch only the module-local `verifier_token` callable to a deterministic
+`lambda: "a" * 64` (or another fixed 64-hex test token). Production code uses the
+`secrets.token_hex(32)` source above; no deterministic literal is used in production.
+
+The RED-test helper contracts are also exact:
+
+- `_call_with_minimal_args(method)` calls `n4a_handoff` with an inert temporary `Path` and
+  inert object, calls `results` with three inert byte callbacks, and calls every other listed
+  method with no arguments. Its only purpose is to prove that each method's leading `_require`
+  rejects the wrong stage **before** any supplied inert value is touched.
+- `_fresh_run_to_n3(root)` creates an independent temporary Git-backed `EvidenceDagRun` using
+  the same Task-5-valid synthetic snapshot inputs and tracked target-safety fixture as
+  `run_to_n3`, then calls exactly `authority()`, `snapshot(...)`, and `anchor()`, asserts
+  `state == "N3"`, and returns that run. It never calls N4a or later work.
+- `_rerender` is the deterministic test callback that reproduces the baseline render bytes;
+  `_effective` returns byte-distinct render bytes for the designated effective perturbation;
+  `_non_effective` returns the baseline render bytes for the designated non-effective
+  perturbation. These callbacks supply only Task-12 P14/P15 test behavior and carry no gate state.
+
 ### Verifier-owned N4a→N4b→N5 chain
 
 1. `n4a_handoff` calls Task-8 `issue_destination(build_root, generation_identity,...)`.
@@ -3876,7 +3947,20 @@ If any required result is not SATISFIED, the package is retained only as failed 
 
 - [ ] **Step 1 — RED (5 orchestrator tests)**
 
+The test module defines `_call_with_minimal_args` exactly as follows; the other test-only
+fixtures/callbacks obey the contracts above.
+
 ```python
+def _call_with_minimal_args(method):
+    if method.__name__ == "n4a_handoff":
+        return method(Path("."), object())
+    if method.__name__ == "results":
+        inert = lambda value: value
+        return method(rerender=inert, effective_perturbation=inert,
+                      non_effective_perturbation=inert)
+    return method()
+
+
 def test_operations_structurally_reject_out_of_order_calls(run):
     for method in (run.snapshot, run.anchor, run.n4a_handoff,
                    run.seal, run.measure, run.results, run.package):
@@ -3935,6 +4019,9 @@ Portable fixtures use a `FakeRuntimeAdapter` whose build/sign and extractor meth
 
 ```python
 STATE_ORDER = ("INIT","N1","N2","N3","N4a","N4b","N5","N6a","N6b","N6c","N7")
+
+# VerifierBoundSubject, PackageOutcome, and verifier_token are the exact
+# declarations specified above and appear here before EvidenceDagRun.
 
 class StageOrderError(RuntimeError):
     pass
