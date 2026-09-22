@@ -1,17 +1,17 @@
-# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 16 — REV15 PRE-REVIEW MECHANICAL-CORRECTION SUCCESSOR**
+# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 17 — RR16 REVIEW-REMEDIATION SUCCESSOR**
 
-**Run:** `run-20260923-gate0-rev16-pre-review-correction-v1`  
-**Author:** ChatGPT Gate-0 Revision-16 pre-review mechanical-correction author (GPT-5.6 Sol / High), sole writer on
-`chatgpt/gate0-rev16-pre-review-mechanical-correction-v1` under explicit owner architecture/specification
-correction authority only.  
-**Revision identity:** **REVISION 16 — REV15 PRE-REVIEW MECHANICAL-CORRECTION SUCCESSOR**. Revision 15 at
-`55b3375c841820f0b5f88d35f7c9a184d1cd7635`, spec blob
-`78dbd0d5bd72a3bd1430c7fc52dec289b12dfe8f`, is the immediate frozen review predecessor and remains
+**Run:** `run-20260923-gate0-rev17-remediation-v1`  
+**Author:** ChatGPT Gate-0 Revision-17 review-remediation author (GPT-5.6 Sol / High), sole writer on
+`chatgpt/gate0-rev17-review-remediation-v1` under explicit owner architecture/specification-remediation
+authority only.  
+**Revision identity:** **REVISION 17 — RR16 REVIEW-REMEDIATION SUCCESSOR**. Revision 16 at
+`948f726f144dc591eb7629ff417a199870b3bcbf`, spec blob
+`3f5afcee6fd001d692367cf75c4949efabf6af3a`, is the exact frozen review predecessor and remains
 historical review evidence. Its later freeze-record commit
-`f01feb7335a79ed3814e8f210f658f19f1bdf50d` is metadata only and is not this branch base.  
-**Revision-16 author base:** exactly `55b3375c841820f0b5f88d35f7c9a184d1cd7635`; no Revision-15 freeze
-commit, moderator branch, canonical main, Gate-0 controller or future reviewer branch is substituted as
-candidate ancestry.  
+`ff74daa9902553a569e93fc6b4274876ce5a823f` is metadata only and is not this branch base.  
+**Revision-17 author base:** exactly `948f726f144dc591eb7629ff417a199870b3bcbf`; no Revision-16 freeze
+commit, RR16 reviewer branch, moderator branch, canonical main, Gate-0 controller or future reviewer branch
+is substituted as candidate ancestry.  
 **Owner-approved dependency architecture:** `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`, from
 `164bec97f720683504bc740c6b4a0abccc85def9` / blob
 `0e4bfa5acb8791dbb9c032d7668fb3e2d6a6eada`.  
@@ -23,16 +23,17 @@ candidate ancestry.
 `e7c3bb00fe6133d709506ab441ea1489bc20eaa8` /
 `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` /
 blob `ccd39d7f31241514e50156a8a68a4d7765d079d2`.  
-**Binding pre-review mechanical finding:** `PR15-F01-ADVERSARIAL-ROW-COUNT-SELF-INCONSISTENCY`, from
-`9bda1d56d37f6596e6744dc85b50fdb17194e43a` /
-`docs/agent-runs/run-20260922-gate0-rev15-independent-review-v1/pre-review-mechanical-intake-blocker.md` /
-blob `0678e5b3ca3bdf8203e187eafb0acf6fdac08be0`. It requires a forward-only mechanical count/self-consistency
-correction and expressly requires no new architecture decision or C² amendment.  
-**Self-identity:** eventual Revision-16 review-subject SHA/spec blob are deliberately absent and are
+**Binding RR16 independent-review findings:** `RR16-2-F01`, `RR16-2-F02`, and `RR16-3-F01`, adjudicated
+as specification-closure defects inside the existing approved architecture by moderator convergence
+`f5655988c093db258006b98090da95fa55c85fd0` /
+`docs/agent-runs/run-20260923-gate0-rev16-independent-review-v1/moderator-convergence-and-rev17-direction.md` /
+blob `32f09a56678c6009d789d0d9590f33e5ee70268a`. No new owner architecture decision or C² amendment is
+required.  
+**Self-identity:** eventual Revision-17 review-subject SHA/spec blob are deliberately absent and are
 recorded forward-only after creation.  
 **Current successor design-authority candidate:**
-`docs/gates/gate0/rulings/2026-09-23-rev15-pre-review-mechanical-correction-design-ruling.md`,
-decision id `GATE0-REV15-PRE-REVIEW-MECHANICAL-CORRECTION-DESIGN-RULING-2026-09-23`.  
+`docs/gates/gate0/rulings/2026-09-23-rr16-independent-review-remediation-design-ruling.md`,
+decision id `GATE0-RR16-INDEPENDENT-REVIEW-REMEDIATION-DESIGN-RULING-2026-09-23`.  
 **Selected architecture:** `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`;
 `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`;
 `G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1`; `OD_1_B_ONLY`;
@@ -66,7 +67,14 @@ live Stage B, provider/model activity, dependency/model download or protected-me
 | **Revision-15 predecessor ruling** | `docs/gates/gate0/rulings/2026-09-22-rr14-specification-closure-remediation-design-ruling.md`, id `GATE0-RR14-SPECIFICATION-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22`, blob `a4f6eec5e315a7b377dd2f76edd6127e03a3a57b` | preserved historical candidate record; not rewritten |
 | **Revision-15 review subject** | `55b3375c841820f0b5f88d35f7c9a184d1cd7635`, spec blob `78dbd0d5bd72a3bd1430c7fc52dec289b12dfe8f` | immediate frozen predecessor; historical review evidence |
 | **Revision-15 pre-review blocker** | `9bda1d56d37f6596e6744dc85b50fdb17194e43a` / `docs/agent-runs/run-20260922-gate0-rev15-independent-review-v1/pre-review-mechanical-intake-blocker.md` / blob `0678e5b3ca3bdf8203e187eafb0acf6fdac08be0` | binding forward-correction evidence; no architecture decision |
-| **Revision-16 successor ruling** | `docs/gates/gate0/rulings/2026-09-23-rev15-pre-review-mechanical-correction-design-ruling.md`, id `GATE0-REV15-PRE-REVIEW-MECHANICAL-CORRECTION-DESIGN-RULING-2026-09-23` | formal successor candidate |
+| **Revision-16 predecessor ruling** | `docs/gates/gate0/rulings/2026-09-23-rev15-pre-review-mechanical-correction-design-ruling.md`, id `GATE0-REV15-PRE-REVIEW-MECHANICAL-CORRECTION-DESIGN-RULING-2026-09-23`, blob `b0a749b03cda474783d820fcfa26261378728fbd` | preserved historical candidate record; not rewritten |
+| **Revision-16 review subject** | `948f726f144dc591eb7629ff417a199870b3bcbf`, spec blob `3f5afcee6fd001d692367cf75c4949efabf6af3a` | exact immediate frozen predecessor; historical review evidence |
+| **Revision-16 freeze record** | `ff74daa9902553a569e93fc6b4274876ce5a823f` | later metadata only; not Revision-17 ancestry base |
+| **RR16-1** | `review/gate0-rev16-r1-authority-c2-v1@ee13c979deb9f7a2a5d7e1ec8e4eda252886b980`, memo blob `60dc69c84a9964bf84ee91f065c3695f0bd99c0f` | PASS; authority/C²/mechanical/evidence lifecycle closures preserved |
+| **RR16-2** | `review/gate0-rev16-r2-m1r-runtime-v1@5d91dabf820402e14f4a8a1a5c83a77816af0f45`, memo blob `a446bf497d75887ed36c36e1adf28e8c1901a377` | BLOCKED; `RR16-2-F01` and `RR16-2-F02` accepted for Revision-17 specification closure |
+| **RR16-3** | `review/gate0-rev16-r3-macho-structure-v1@eebb158d463bf4e529e622177080c2da5d290c26`, memo blob `7bb51e7e18cef878413ecf5a020e10c90e9a5038` | BLOCKED; `RR16-3-F01` accepted for Revision-17 specification closure |
+| **RR16 moderator convergence** | `f5655988c093db258006b98090da95fa55c85fd0` / `docs/agent-runs/run-20260923-gate0-rev16-independent-review-v1/moderator-convergence-and-rev17-direction.md` / blob `32f09a56678c6009d789d0d9590f33e5ee70268a` | binding Revision-17 remediation direction; no new architecture decision; C² amendment not required |
+| **Revision-17 successor ruling** | `docs/gates/gate0/rulings/2026-09-23-rr16-independent-review-remediation-design-ruling.md`, id `GATE0-RR16-INDEPENDENT-REVIEW-REMEDIATION-DESIGN-RULING-2026-09-23` | formal successor candidate |
 | **Option-A owner decision** | `164bec97f720683504bc740c6b4a0abccc85def9` / `docs/agent-runs/run-20260922-gate0-rev11-independent-review-v1/owner-approved-architecture-decision.md` / blob `0e4bfa5acb8791dbb9c032d7668fb3e2d6a6eada` | separately pinned immutable owner decision; not candidate ancestry |
 | **A2R owner decision** | `3f8f2fa98d97f8720c4a1a9687dcaab5a29225cd` / `docs/agent-runs/run-20260922-gate0-rev12-independent-review-v1/owner-approved-a2r-seed-authority-decision.md` / blob `591c525ce8d517d8d44e2fa9f8803a19167c2102` | separately pinned immutable owner decision; not candidate ancestry |
 | **M1R owner decision** | `e7c3bb00fe6133d709506ab441ea1489bc20eaa8` / `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` / blob `ccd39d7f31241514e50156a8a68a4d7765d079d2` | separately pinned immutable owner decision; closed architecture choice |
@@ -83,22 +91,25 @@ live Stage B, provider/model activity, dependency/model download or protected-me
 
 ### 1.1 Revision identity and history policy
 
-**Current revision:** **REVISION 16 — REV15 PRE-REVIEW MECHANICAL-CORRECTION SUCCESSOR**.
+**Current revision:** **REVISION 17 — RR16 REVIEW-REMEDIATION SUCCESSOR**.
 
-Revision 15 is preserved exactly as the immediate frozen review subject. Its substantive RR14 closure
-repairs remain inherited and are not reopened. The only Revision-16 repair is the forward correction of
-`PR15-F01-ADVERSARIAL-ROW-COUNT-SELF-INCONSISTENCY`: the adversarial-matrix echo is re-derived from the
-finished successor's table rather than inherited from the Revision-15 author memo. No legitimate
-adversarial row is deleted or rewritten to recover the stale count.
+Revision 16 is preserved exactly as the immediate frozen review subject. Its independently closed RR16-1
+surfaces and the RR16-2/RR16-3 surfaces not challenged by their findings remain inherited and are not
+reopened. Revision 17 repairs only the three moderator-accepted specification-closure defects:
 
-The Revision-16 successor ruling preserves the root §6 supersession protocol by naming
+- `RR16-2-F01`: total project-owned symlink canonicalization outcomes;
+- `RR16-2-F02`: bounded two-census population stability for the M1R Python native closure;
+- `RR16-3-F01`: exact project-owned 32-byte `MH_MAGIC_64` thin-header grammar and command-region anchor.
+
+The Revision-17 successor ruling preserves the root §6 supersession protocol by naming
 `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` in `supersedes`, while separately naming the
-Revision-15 ruling as its immediate predecessor successor-record. Its normative formal field table and
+Revision-16 ruling as its immediate predecessor successor-record. Its normative formal field table and
 labelled canonical JSON projection must have exact field-name and typed-value equality.
 
 None of the three explicit owner decisions is claimed to have a cryptographic owner signature. Supported
 authority remains limited to the repository-resolvable explicit owner acts at their immutable tuples, the
-RR14 review/moderator evidence, and the binding Revision-15 pre-review mechanical blocker above.
+independent RR16 reviewer evidence, the binding RR16 moderator convergence above, and the current explicit
+owner delegation for this bounded specification remediation.
 
 ### 1.2 Scope and explicit non-authorization
 
@@ -129,12 +140,20 @@ open-ended host scanning, full Python runtime-tree attestation and wheel/RECORD 
 selected. M1R is a narrow permission-shaping runtime-closure refinement, not a full software-supply-chain
 attestation system.
 
-Revision 16 introduces exactly one additional bounded correction:
+Revision 17 introduces exactly three bounded specification-closure refinements inside the already selected
+architecture:
 
-- **RD16-01:** mechanically re-derived Tier-1 adversarial-matrix data-row echo and directly dependent
-  successor-authority/count-verification references; no adversarial row is added, removed or rewritten.
+- **RD17-01:** `PATH_CANONICALIZATION_V1` totalizes every lstat-classified symlink resolution into a
+  project-owned finite result partition and makes all non-regular/non-directory resolutions fail P25.
+- **RD17-02:** `PYTHON_NATIVE_CLOSURE_STABLE_CENSUS_V1` adds project-writer quiescence plus two complete
+  bounded namespace censuses and native-classification/digest stability checks without expanding M1R into
+  full Python software-supply-chain attestation or an atomic-filesystem-snapshot claim.
+- **RD17-03:** `TABLE-MACHO-HEADER64-V1` owns the exact 32-byte little-endian selected-thin header layout
+  and anchors the load-command region at selected-slice byte 32 for both standalone thin and selected FAT
+  inputs.
 
-Revision 16 otherwise preserves without reopening the Revision-15 decisions:
+Revision 17 preserves Revision-16 **RD16-01** (the mechanically corrected adversarial-row-count method) and
+otherwise preserves without reopening the Revision-15 decisions:
 
 - **RD15-01:** generation-bound `RUN_SCOPED_VENV_ROOT_V1` under verifier-derived `GENERATION_NAMESPACE_V1`;
 - **RD15-02:** exhaustive two-root enumeration and unique symlink/cross-root scope law;
@@ -144,13 +163,13 @@ Revision 16 otherwise preserves without reopening the Revision-15 decisions:
 - **RD15-06:** deterministic Tier-1 falsifiers and accepted-policy↔structure-row bijection;
 - **RD15-07:** all RR14-1 and RR14-4 PASS surfaces, plus other previously closed surfaces, are preserved.
 
-No new DAG node, retained raw closure manifest, primitive event field, runtime selector, runtime nonce,
+No new DAG node, retained raw closure manifest or namespace census, primitive event field, runtime selector, runtime nonce,
 cryptographic attestation, P19 class, P20 mode, predicate or failure code is introduced.
 
 ### 2.2 Design-authority chain and phase-correct resolution
 
 The normative candidate lineage remains the historical root/B+D1/Revision-8/Revision-11/Revision-12/
-Revision-13/Revision-14/Revision-15 design line plus this Revision-16 candidate. Option-A, A2R and M1R owner decisions, RR14 reviewer memos and moderator convergence are separately pinned immutable repository objects, not candidate ancestry.
+Revision-13/Revision-14/Revision-15/Revision-16 design line plus this Revision-17 candidate. Option-A, A2R and M1R owner decisions, RR16 reviewer memos and moderator convergence are separately pinned immutable repository objects, not candidate ancestry.
 
 Three resolution phases remain normative:
 
@@ -249,7 +268,7 @@ the tracked run ledger.
 ### 3.2 Conditional nodes, dropped nodes, counts
 
 **This revision declares no conditional node.** Every row of `TABLE-NODES` is always present. The
-historical runtime branch-selection nodes `S5` (`OWNER_RULING`) and `S6` (`OWNER_DELTA`) remain **not defined**. Revision 15 is OD-1(b)-only by design authority, not by a runtime branch or selector; those historical nodes remain preserved by reference only (§2.3). `S7`'s Git tree **is** the anchor manifest, so no separate manifest artifact is defined.
+historical runtime branch-selection nodes `S5` (`OWNER_RULING`) and `S6` (`OWNER_DELTA`) remain **not defined**. Revision 17 remains OD-1(b)-only by design authority, not by a runtime branch or selector; those historical nodes remain preserved by reference only (§2.3). `S7`'s Git tree **is** the anchor manifest, so no separate manifest artifact is defined.
 
 ### 3.3 Declared counts — derived echoes, not normative authority
 
@@ -278,8 +297,8 @@ re-derivation — never the reverse. The stable table identities are defined in 
 | Distinct failure codes | **29** | row count of `TABLE-CODES` (§13.1) | `V-11` |
 | Verification checks | **21** (`V-1`…`V-21`) | row count of `TABLE-VERIFICATION-CHECKS` (§15) | `V-13` |
 | Tier-1 gate rows | **21** | row count of `TABLE-TIER1-GATE` (§14.2) | `V-14` |
-| Tier-1 adversarial-matrix data rows | **249** | data-row count of `TABLE-TIER1-ADVERSARIAL-MATRIX` (§14.2.1) | `V-14` |
-| Load-bearing machine-readable tables | **13** | row count of the table directory in §17 (each row names one stable table id) | `V-15` |
+| Tier-1 adversarial-matrix data rows | **289** | data-row count of `TABLE-TIER1-ADVERSARIAL-MATRIX` (§14.2.1) | `V-14` |
+| Load-bearing machine-readable tables | **14** | row count of the table directory in §17 (each row names one stable table id) | `V-15` |
 
 ---
 
@@ -498,11 +517,11 @@ declared schema in this document is consumed by a named predicate or by a named 
 ### 7.1 Three distinct authority-resolution phases
 
 **Phase A — candidate-lineage static objects.** Static review resolves objects actually present at the
-Revision-16 candidate SHA from that exact candidate tree, including this specification and the new
-Revision-16 ruling.
+Revision-17 candidate SHA from that exact candidate tree, including this specification and the new
+Revision-17 ruling.
 
 **Phase B — separately pinned immutable repository authority/review objects.** Option-A, A2R and M1R owner
-decisions, all four RR14 reviewer memos and moderator convergence resolve only from their explicit
+decisions, all three RR16 reviewer memos and moderator convergence resolve only from their explicit
 immutable commit/path/blob tuples. They are never candidate-lineage objects merely because this candidate
 references them.
 
@@ -520,21 +539,21 @@ At the future post-integration evaluation point, before N1:
 | `base_controller_commit` | exact governing Gate-0 controller commit frozen at evaluation | echo only |
 | `applicable_spec_blob` | exact spec blob at that commit | echo only |
 | `applicable_plan_blob` | exact blob of `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` at the controller commit | echo only |
-| `design_record_blob` | exact blob of `docs/gates/gate0/rulings/2026-09-23-rev15-pre-review-mechanical-correction-design-ruling.md` at that commit | echo only |
+| `design_record_blob` | exact blob of `docs/gates/gate0/rulings/2026-09-23-rr16-independent-review-remediation-design-ruling.md` at that commit | echo only |
 | `generation_ordinal` | one plus distinct committed generation identities reachable from evaluation point | echo only |
 
 P19 arm (d) remains exactly
 `(authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)`:
 
-1. `repository_path` is the Revision-16 ruling path above;
+1. `repository_path` is the Revision-17 ruling path above;
 2. `authority_ref` names that path;
 3. `commit_id = base_controller_commit`, never candidate/reviewer/moderator/owner-decision/sibling/later ref;
 4. `blob_id` resolves from exact `commit_id:repository_path`;
 5. `strict_ancestry` requires one N1 controller resolution, equality to `commit_id`, successful
    ancestry test and re-confirmed equality;
 6. parsed id equals
-   `GATE0-REV15-PRE-REVIEW-MECHANICAL-CORRECTION-DESIGN-RULING-2026-09-23`;
-7. candidate-time/static review separately resolves the three owner decisions and RR14
+   `GATE0-RR16-INDEPENDENT-REVIEW-REMEDIATION-DESIGN-RULING-2026-09-23`;
+7. candidate-time/static review separately resolves the three owner decisions and RR16
    review/adjudication evidence at their pinned tuples; P19(d) never pretends those objects were newly
    integrated.
 
@@ -542,11 +561,12 @@ The current pre-integration controller is not claimed to contain this ruling.
 
 ### 7.3 Candidate/review-time static check
 
-Candidate-lineage verification resolves the exact Revision-16 specification and new ruling. The ruling's
+Candidate-lineage verification resolves the exact Revision-17 specification and new ruling. The ruling's
 normative formal table and labelled canonical JSON projection must have exactly the same complete key set
 and typed values. Its `supersedes` value remains
 `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`, satisfying the root §6 protocol, while its
-predecessor-successor fields name the preserved Revision-15 ruling.
+immediate-predecessor fields name the preserved Revision-16 ruling and exact frozen Revision-16 review
+subject.
 
 Separately pinned verification resolves:
 
@@ -562,15 +582,27 @@ Separately pinned verification resolves:
   `e7c3bb00fe6133d709506ab441ea1489bc20eaa8` /
   `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` /
   `ccd39d7f31241514e50156a8a68a4d7765d079d2`;
-- RR14-1/2/3/4 and moderator convergence at their declared immutable tuples;
-- Revision-15 pre-review blocker exactly at
-  `9bda1d56d37f6596e6744dc85b50fdb17194e43a` /
-  `docs/agent-runs/run-20260922-gate0-rev15-independent-review-v1/pre-review-mechanical-intake-blocker.md` /
-  `0678e5b3ca3bdf8203e187eafb0acf6fdac08be0`.
+- RR16-1 exactly at
+  `ee13c979deb9f7a2a5d7e1ec8e4eda252886b980` /
+  `docs/agent-runs/run-20260923-gate0-rev16-independent-review-v1/lanes/RR16-1-authority-c2-evidence.md` /
+  `60dc69c84a9964bf84ee91f065c3695f0bd99c0f`;
+- RR16-2 exactly at
+  `5d91dabf820402e14f4a8a1a5c83a77816af0f45` /
+  `docs/agent-runs/run-20260923-gate0-rev16-independent-review-v1/lanes/RR16-2-m1r-runtime.md` /
+  `a446bf497d75887ed36c36e1adf28e8c1901a377`;
+- RR16-3 exactly at
+  `eebb158d463bf4e529e622177080c2da5d290c26` /
+  `docs/agent-runs/run-20260923-gate0-rev16-independent-review-v1/lanes/RR16-3-macho-structure.md` /
+  `7bb51e7e18cef878413ecf5a020e10c90e9a5038`;
+- binding RR16 moderator convergence exactly at
+  `f5655988c093db258006b98090da95fa55c85fd0` /
+  `docs/agent-runs/run-20260923-gate0-rev16-independent-review-v1/moderator-convergence-and-rev17-direction.md` /
+  `32f09a56678c6009d789d0d9590f33e5ee70268a`.
 
 The frozen recovery implementation plan remains
 `827ad4e19f56812562dc93376a36f33204800a8d`.
-Unavailable until future integration: a Generation-B `base_controller_commit` that contains the Revision-16 ruling. No candidate/reviewer/moderator/owner-decision ref substitutes.
+Unavailable until future integration: a Generation-B `base_controller_commit` that contains the
+Revision-17 ruling. No candidate/reviewer/moderator/owner-decision ref substitutes.
 
 ### 7.4 A2R/M1R seed eligibility; S3/S4 are coherence surfaces only
 
@@ -1313,63 +1345,159 @@ canonical scan roots: `BASE_RUNTIME = PYTHON_BASE_RUNTIME_ROOT_V1` and
 non-nested: equality, either root being a path-component ancestor of the other, or any canonical overlap
 that makes ownership ambiguous fails P25.
 
-**Exhaustive bounded enumeration algorithm.** For each canonical root independently:
+**Total symlink resolver — `PATH_CANONICALIZATION_V1`.** This project-owned resolver applies only to
+lstat-classified symlinks encountered inside the already authorized bounded traversal; it does not create
+another scan root. Resolution begins from the symlink pathname itself without following it. Relative
+targets are interpreted relative to the containing directory. While resolving each hop, the verifier keeps
+a transient set of exact symlink-pathname identities visited during **that** resolution. Pathname identity
+uses the already-resolved parent plus the encountered entry name, requires lossless UTF-8, performs no
+Unicode normalization or case folding, and does not delegate cycle semantics to host `realpath`,
+`ELOOP`, retry counts or library-specific policy.
 
-1. begin at the canonical root and recursively enumerate every directory entry beneath every real directory;
+The result is exactly one member of this closed partition:
+
+- `SYMLINK_CYCLE`: a symlink pathname identity repeats during the same resolution;
+- `DANGLING`: the target or any required intermediate component does not exist;
+- `CANONICALIZATION_FAILURE`: permission failure, I/O failure, invalid component, non-lossless pathname,
+  unstable/inconsistent observation, or any other inability to produce exactly one canonical target;
+- `RESOLVED_REGULAR_FILE`: exactly one canonical regular-file target;
+- `RESOLVED_DIRECTORY`: exactly one canonical directory target;
+- `RESOLVED_UNSUPPORTED_OBJECT`: exactly one canonical target whose filesystem-object kind is unsupported.
+
+Every result except `RESOLVED_REGULAR_FILE` and `RESOLVED_DIRECTORY` fails P25 immediately. A
+`RESOLVED_DIRECTORY` symlink also fails P25 under the existing directory-symlink rule and is never
+traversed. Only `RESOLVED_REGULAR_FILE` continues to the file-symlink/cross-root scope law below. The
+implementation may use platform primitives to observe components, but the result partition and terminal
+behavior above are normative.
+
+**Stable population protocol — `PYTHON_NATIVE_CLOSURE_STABLE_CENSUS_V1`.** The protocol remains bounded
+to `BASE_RUNTIME` and `RUN_SCOPED_VENV`; it is not a host-wide scan, an atomic filesystem snapshot or
+full Python software-supply-chain attestation.
+
+**Project-writer quiescence.** From before Census A begins until Census B and all required stability
+comparisons complete, the producer, build adapter and runtime/config surfaces have no project write
+capability to either root, and the verifier itself does not mutate either root. If project execution cannot
+establish that write-quiescent state, P25 fails before a successful capture exists. This is a future
+execution invariant only. It authorizes no `chmod`, `chown`, mount operation, filesystem lock,
+directory creation, venv creation, package installation or profile-freeze measurement, and it does not
+claim that external/root host mutation is impossible. The two complete censuses below detect mutations
+visible to their complete observations.
+
+**Census A.** Perform one complete exhaustive traversal of both roots. For each canonical root
+independently:
+
+1. recursively enumerate every directory entry beneath every real directory, including hidden/dot and
+   arbitrarily deep package subtrees;
 2. classify each entry with lstat-equivalent semantics before following any symlink;
-3. a real directory recurses, including hidden/dot directories and arbitrarily deep package subtrees;
-4. a symlink whose canonical target is a directory is a directory symlink: it is never traversed and the
-   entire closure eligibility check fails;
-5. a regular file is a candidate file and is read once into the verifier-owned immutable byte image used
-   by the common container policy;
-6. a symlink whose canonical target is a regular file follows the file-symlink law below;
-7. a dangling symlink fails;
-8. sockets, FIFOs, device nodes and every other unsupported filesystem-object type fail;
-9. traversal MUST NOT use a suffix allowlist, package allowlist, known-runtime-directory subset,
-   `site-packages`-only shortcut, host-discovery result, or prior manifest to prune the tree;
-10. enumeration order has no identity meaning; only the completed canonical row set and final canonical
-    sorting define the profile.
+3. recurse only into a real directory;
+4. for every symlink invoke `PATH_CANONICALIZATION_V1`; a resolved-directory symlink fails and is never
+   traversed, a resolved-regular-file symlink continues only under the file-symlink law, and every other
+   resolver result fails;
+5. sockets, FIFOs, device nodes and every other unsupported encountered object type fail;
+6. never prune using suffix/package allowlists, known-runtime-directory subsets, `site-packages`-only
+   shortcuts, host-discovery results or a prior manifest;
+7. enumeration order has no identity meaning.
 
-A candidate regular file is a native closure member only when its immutable bytes are accepted as a
-supported native Mach-O by `MACHO_CONTAINER_SLICE_POLICY_V1`. Filename suffix never establishes
-membership. A known V1 Mach-O magic with an unsupported disposition fails eligibility rather than being
-ignored. Pure-Python source, bytecode, data, metadata and caches are not members merely because they are
-inside a root.
+Build a transient namespace census containing **every encountered pathname entry** beneath the roots. Each
+namespace row contains exactly:
 
-**File-symlink and cross-root scope law.** A symlink entry itself never creates a manifest row. Resolve its
-canonical target without adding any new root:
+1. scope tag, exactly `BASE_RUNTIME` or `RUN_SCOPED_VENV`;
+2. exact canonical root-relative lossless UTF-8 pathname bytes of the encountered entry without following
+   a final symlink, with no leading slash, `.` or `..` component and no Unicode normalization/case fold;
+3. entry kind, exactly one of `DIRECTORY`, `REGULAR_FILE`, `SYMLINK`;
+4. only for `SYMLINK`: exact raw link-target bytes, exact `PATH_CANONICALIZATION_V1` result, and, when
+   resolution succeeds, the exact canonical target identity.
 
-- dangling target: fail;
-- target outside both Python roots: fail;
-- target inside exactly one authorized root: classify the canonical target under that target-owning root;
-- row scope = target-owning scope tag; row path = canonical target path relative to that target-owning root;
-- alias path contributes no row;
-- direct discovery plus one or more aliases to the same canonical target collapses to one target subject
-  before row serialization;
-- a target that appears to belong to both roots fails, though the disjoint/non-nested root law should make
-  that state unreachable.
+An unsupported encountered entry type or a symlink resolving to an unsupported object fails before a
+successful Census-A set exists.
 
-Thus a `RUN_SCOPED_VENV/bin/python` file symlink that resolves to the frozen base interpreter is classified
-under `BASE_RUNTIME`, never falsely under `RUN_SCOPED_VENV`.
+For every ordinary regular file and every successfully resolved regular-file symlink target, inspect the
+candidate bytes under the one common `MACHO_CONTAINER_SLICE_POLICY_V1` +
+`TABLE-MACHO-HEADER64-V1` + FAT-selected-slice recognition law of §12.2.2. Classification is exactly one
+of `NATIVE_MEMBER`, `NON_NATIVE`, or `UNSUPPORTED_MACHO_CANDIDATE`.
+`UNSUPPORTED_MACHO_CANDIDATE` fails P25 immediately. For each canonical pathname subject classified
+`NATIVE_MEMBER`, the verifier retains the **first Census-A read** as its immutable byte image together
+with SHA-256; later aliases to that same canonical pathname do not replace it. Hardlink pathnames remain
+distinct pathname subjects. The existing canonical M1R native manifest is derived only from these
+Census-A native immutable byte images and is not accepted until Census B succeeds.
+
+For M1R census recognition specifically: raw first-four bytes not matching any row of
+`TABLE-MACHO-CONTAINER-SLICE-POLICY` are `NON_NATIVE`; a listed `REJECT_UNSUPPORTED` magic is
+`UNSUPPORTED_MACHO_CANDIDATE`; a listed `SUPPORTED` magic must satisfy the entire project-owned
+container/selected-slice/header grammar or it is `UNSUPPORTED_MACHO_CANDIDATE`. Thus pure Python/data
+bytes remain `NON_NATIVE`, while a file beginning with supported `MH_MAGIC_64` but carrying a truncated
+or invalid V1 header fails eligibility and never degrades to `NON_NATIVE`. No external parser creates a
+second native-recognition grammar.
+
+**File-symlink and cross-root scope law after successful resolution.** A symlink entry itself never creates
+a native-manifest row, although it remains a namespace-census row. For
+`RESOLVED_REGULAR_FILE`:
+
+- canonical target outside both Python roots: fail;
+- canonical target inside exactly one authorized root: classify the canonical target under that
+  target-owning root;
+- manifest row scope = target-owning scope tag; manifest row path = canonical target path relative to that
+  target-owning root;
+- alias path contributes no native-manifest row;
+- direct discovery plus one or more aliases to the same canonical target collapses to one canonical target
+  subject for native-manifest serialization, while every alias remains independently visible in the
+  namespace census;
+- a target that appears to belong to both roots fails.
+
+Thus a `RUN_SCOPED_VENV/bin/python` symlink resolving to the frozen base interpreter is classified under
+`BASE_RUNTIME`, never falsely under `RUN_SCOPED_VENV`.
 
 Distinct hardlink pathnames remain distinct pathname subjects under the existing path+digest model. No
 inode-based identity is introduced.
 
-Each member yields exactly one canonical row:
+**Census B.** After **all** Census-A native immutable byte images have been captured, but before closure
+acceptance, perform a second complete traversal of both roots using exactly the same lstat-first
+enumeration, `PATH_CANONICALIZATION_V1`, root-disjointness, symlink, unsupported-object and native
+recognition laws. Census B independently reconstructs the complete namespace census. Require exact set
+equality:
+
+`CENSUS_A_NAMESPACE_ROWS == CENSUS_B_NAMESPACE_ROWS`.
+
+Because a symlink row includes its raw target bytes, resolver result and resolved target identity, visible
+insertion, removal, rename, regular↔directory change, regular↔symlink change, symlink-target-byte change,
+canonical-target change and root-scope relocation all fail equality.
+
+Additionally:
+
+- every canonical pathname subject classified `NATIVE_MEMBER` in Census A must again classify
+  `NATIVE_MEMBER` in Census B, and one stability-only second read must have the same SHA-256 as the
+  retained Census-A immutable byte image;
+- every Census-A ordinary `REGULAR_FILE` classified `NON_NATIVE` must again classify `NON_NATIVE`;
+  its ordinary non-native content is not required to be byte-identical;
+- `NON_NATIVE → NATIVE`, `NATIVE_MEMBER → NON_NATIVE`, or native-byte mutation fails;
+- every resolved symlink row must reproduce the exact raw link-target bytes, exact
+  `PATH_CANONICALIZATION_V1` result and exact canonical target identity;
+- any Census-B canonicalization failure, unsupported object, unsupported Mach-O candidate, namespace-set
+  difference or required native-digest mismatch fails P25.
+
+A pure-Python/data content mutation that keeps the same pathname, entry kind and `NON_NATIVE`
+classification is intentionally outside M1R and may pass this stability protocol.
+
+**Successful logical capture.** A successful capture is exactly namespace-set equality plus all required
+native classification/digest equalities. This is the project-defined logical stable-census event, not a
+claim of an atomic historical filesystem snapshot. A mutation that occurs and is completely restored
+between the two complete observations is not claimed observed.
+
+The accepted `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` manifest uses the following existing canonical rows,
+derived only from Census-A native immutable images:
 
 - scope tag exactly `BASE_RUNTIME` or `RUN_SCOPED_VENV`;
-- non-empty canonical root-relative path represented by its exact lossless UTF-8 byte sequence, with no
-  leading slash, `.` or `..` component after canonicalization;
+- non-empty canonical root-relative pathname exact lossless UTF-8 bytes, with no leading slash, `.` or
+  `..` component after canonicalization;
 - no Unicode normalization and no case folding;
-- a path not losslessly representable as UTF-8 fails;
-- lowercase SHA-256 of the exact immutable file bytes used for recognition and later inspection.
+- lowercase SHA-256 of the retained Census-A immutable bytes.
 
-Canonical-target subjects are de-duplicated before rows are serialized. Distinct canonical pathnames,
-including filesystem-permitted Unicode-normalization lookalikes or case variants, remain distinct subjects.
-Rows sort by scope-tag UTF-8 bytes, then exact relative-path UTF-8 bytes, then lowercase digest ASCII bytes.
-Any duplicate canonical row remaining after the required target de-duplication fails.
+Canonical target subjects are de-duplicated before native rows are serialized. Distinct canonical
+pathnames, including filesystem-permitted Unicode-normalization lookalikes or case variants, remain
+distinct subjects. Rows sort by scope-tag UTF-8 bytes, then exact relative-path UTF-8 bytes, then lowercase
+digest ASCII bytes. Any duplicate canonical row remaining after target de-duplication fails.
 
-The exact canonical serialization is binary and closed:
+The exact canonical serialization is unchanged:
 
 1. UTF-8 bytes of `PYTHON_NATIVE_RUNTIME_CLOSURE_V1`, then one NUL octet;
 2. unsigned 64-bit big-endian member count;
@@ -1378,8 +1506,14 @@ The exact canonical serialization is binary and closed:
 
 Length/count encoding overflow fails. No separator, normalization, host path or unspecified metadata is
 added. Profile identity is exactly the format token, member count, and lowercase SHA-256 of these exact
-serialization bytes. The raw manifest, absolute roots, personal paths and native file bytes are transient
-derivation material and are not durable Gate-0 evidence merely by this contract.
+serialization bytes.
+
+The Census-A namespace rows, Census-B namespace rows, raw symlink-target bytes, absolute Python roots,
+traversal state and ordinary non-native content are transient only. They are not a DAG node, retained
+evidence artifact, P19 class or permission to retain personal paths. The existing durable M1R profile
+remains only its authorized canonical projection. Census-A native byte images remain transient derivation
+material only for the already-authorized dependency inventory/materialization step and are discarded
+under the existing retention law after lawful materialization.
 
 **Baseline availability.** Repository evidence contains no measured authoritative profile digest/count.
 Thus `PYTHON_NATIVE_CLOSURE_BASELINE = NOT_OBSERVED`. A lock digest does not imply installed-file
@@ -1389,11 +1523,12 @@ venv path. Until a future separately owner-authorized local profile-freeze measu
 `GENERATION_B_ELIGIBILITY = BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`. This revision authorizes
 neither future act.
 
-Once such a profile is owner-pinned, event-time eligibility exhaustively recomputes this exact closure and
-requires exact token/count/digest equality. Addition, removal, relocation, replacement or byte mutation of
-a native member changes the profile and fails. Pure-Python/data integrity remains outside this
-entitlement-authority contract. A future full software-supply-chain requirement requires a separate
-architecture decision.
+Once such a profile is owner-pinned, event-time Domain-P membership is valid only after
+`PYTHON_NATIVE_CLOSURE_STABLE_CENSUS_V1 = PASS` **and** exact equality to that owner-pinned profile.
+The transient namespace census never grants membership by itself. Addition, removal, relocation,
+replacement or byte mutation of a native member visible to the protocol fails. Pure-Python/data content
+integrity remains outside this entitlement-authority contract. A future full software-supply-chain
+requirement requires a separate architecture decision.
 
 **FFmpeg/FFprobe coherent tool authority.****FFmpeg/FFprobe coherent tool authority.** Define `HOMEBREW_FFMPEG_KEG_ROOT_V1`. After canonical
 realpath resolution FFmpeg MUST structurally be
@@ -1418,15 +1553,21 @@ If no eligible existing frozen-profile subjects exist, or the M1R baseline prere
 Generation B is ineligible. This specification does not authorize creating/installing one. A future profile
 change requires a narrow owner-approved seed-profile revision.
 
-For every seed and admitted non-system dependency, canonicalize the source then **read the exact source
-bytes exactly once** into a verifier-owned transient immutable byte image/private snapshot. Define
+For a Python Domain-P native seed, the authoritative source image for SHA-256 identity, container/slice
+parsing, load-command extraction and canonical materialization is **exactly the retained Census-A immutable
+native byte image** that survived Census-B stability validation. No post-Census-B host read may replace
+those bytes. For frozen FFmpeg/FFprobe and later admitted non-system dependencies not already represented by
+a Census-A image, canonicalize the source and perform one verifier-owned immutable first read at admission.
+Define
 
 `MACHO_SOURCE_ID_V1(canonical_absolute_event_time_path, sha256_transient_exact_bytes)`.
 
-SHA-256 identity, container/slice parsing, load-command extraction and canonical materialization MUST all
-use that same byte image. No second host read may substitute later file state. The transient bytes/path are
-derivation-only, discarded after lawful materialization, and are not retained evidence, a DAG node, a raw
-discovery object, or authority to retain arbitrary host binaries.
+Every operation on one source subject uses its one governing immutable byte image. The Census-B
+stability-only read is comparison evidence and never replaces the Census-A image. A later host mutation
+cannot alter the already-derived dependency inventory or materialized bytes, but this protocol does not
+claim full host immutability after capture. Transient bytes/paths remain derivation-only, are discarded
+after lawful materialization, and are not retained evidence, a DAG node, a raw discovery object, or
+authority to retain arbitrary host binaries.
 
 The canonical source-identity comparison string remains the UTF-8 encoding of
 
@@ -1452,9 +1593,42 @@ are classified against this closed table. Any unlisted encoding is `REJECT_UNSUP
 | `ca fe ba bf` | `FAT_MAGIC_64 = 0xcafebabf` | fat64 big-endian | `SUPPORTED` |
 | `bf ba fe ca` | `FAT_CIGAM_64 = 0xbfbafeca` | fat64 swapped/little-endian form | `REJECT_UNSUPPORTED` |
 
-For a supported thin container, the complete 64-bit Mach header and declared load-command region must fit
-inside the immutable bytes, `cputype` must be exactly `CPU_TYPE_ARM64 = 0x0100000c`, and raw
-`cpusubtype` must be exactly 0 or 1.
+For every supported standalone thin input and every FAT-selected ARM64 slice, the selected-thin header is
+owned by the following project table.
+
+**Selected thin header — `TABLE-MACHO-HEADER64-V1`.** The only supported thin encoding is
+`MH_MAGIC_64`, little-endian. Header length is exactly
+`MACHO_HEADER64_SIZE_V1 = 32` bytes. All offsets are relative to byte 0 of the selected thin slice.
+
+| Offset | Width | Field | Normative V1 rule |
+|---:|---:|---|---|
+| 0 | 4 | `magic` | little-endian raw u32; must equal `0xfeedfacf` |
+| 4 | 4 | `cputype` | little-endian raw u32; must equal `0x0100000c` |
+| 8 | 4 | `cpusubtype` | little-endian raw u32; must equal exactly `0` or `1` |
+| 12 | 4 | `filetype` | little-endian raw u32; decode only, no additional V1 rejection |
+| 16 | 4 | `ncmds` | little-endian raw u32 |
+| 20 | 4 | `sizeofcmds` | little-endian raw u32 |
+| 24 | 4 | `flags` | little-endian raw u32; decode only, no additional V1 rejection |
+| 28 | 4 | `reserved` | little-endian raw u32; decode only, no additional V1 rejection |
+
+Define exactly:
+
+`LOAD_COMMAND_REGION_START_V1 = 32`
+
+`LOAD_COMMAND_REGION_END_V1 = 32 + sizeofcmds`.
+
+All arithmetic after fixed-width decode uses mathematical non-negative integers. Require
+`LOAD_COMMAND_REGION_END_V1 <= selected_slice_length`. For FAT input, selected-slice-local byte 0 is
+the header origin. For standalone thin input, file byte 0 is the header origin. The command walker begins
+**exactly** at selected-slice byte 32 and, under the already closed global command-region law, consumes
+exactly `ncmds` commands and exactly `sizeofcmds` bytes.
+
+`filetype`, `flags` and `reserved` are raw metadata fields in V1 and do not independently cause P25
+rejection. A generic parser's stricter semantic validation of those fields is non-normative. No external
+parser/header may select another header size, field order, byte offset, field width or command-region
+start. A supported `MH_MAGIC_64` candidate with fewer than 32 bytes, a wrong required CPU field, an
+unsupported subtype, or an invalid declared command region fails eligibility; it is not ordinary
+`NON_NATIVE`.
 
 **Complete supported FAT outer grammar.** FAT32 and FAT64 are big-endian. Decode every field at its
 on-disk width, then perform all validation calculations in mathematical non-negative integers; native
@@ -1486,9 +1660,11 @@ one allowed ARM64 slice is required. Its payload must be a complete supported th
 `MH_MAGIC_64` little-endian image contained in the declared slice, and its inner raw CPU type/subtype
 must exactly equal its outer FAT entry. Zero or more than one allowed ARM64 slice fails.
 
-**Selected-slice command envelope.** The 64-bit selected slice owns `ncmds` and `sizeofcmds`. Their
-region must fit wholly inside the selected slice. Command validity is exactly the global law and structural
-table below; library-specific stricter/looser behavior is non-normative.
+**Selected-slice command envelope.** `TABLE-MACHO-HEADER64-V1` is the only source of the selected
+slice's `ncmds`, `sizeofcmds`, 32-byte header extent and command-region start. The command walker starts
+exactly at selected-slice offset 32; mathematical `32 + sizeofcmds` must fit wholly inside the selected
+slice. It consumes exactly `ncmds` commands and exactly `sizeofcmds` bytes under the global law and
+structural table below. Library-specific stricter/looser behavior is non-normative.
 
 **Numeric load-command policy — `TABLE-MACHO-LOAD-COMMAND-POLICY`.** Numeric value is authoritative;
 symbolic name is explanatory. Every enumerated value maps to exactly one disposition. Every numeric value
@@ -1669,14 +1845,17 @@ following closed rules.
 
 **Domain P — M1R Python native authority.** `PYTHON_BASE_RUNTIME_ROOT_V1` and the eligible
 `RUN_SCOPED_VENV` are bounded scan containers, not lexical grants. Python-family native seed membership
-is exactly the canonical native identities represented by the verifier-recomputed, owner-pinned
-`PYTHON_NATIVE_RUNTIME_CLOSURE_V1` profile. An added, removed, relocated, replaced or mutated native
-object changes that profile and makes eligibility fail. While the baseline is `NOT_OBSERVED`, no
+exists only after `PYTHON_NATIVE_CLOSURE_STABLE_CENSUS_V1 = PASS` and, once a real baseline is later
+authorized/measured/pinned, exact equality of the resulting canonical native manifest to the existing
+owner-pinned `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` profile. The transient namespace census does not itself
+grant membership. An insertion, removal, relocation, replacement, native-classification transition or
+native-byte mutation visible to the protocol fails. While the baseline is `NOT_OBSERVED`, no
 Generation-B Domain-P authority is claimed and Generation B remains blocked.
 
 A native dependency reached from a lawful Python seed but canonically outside the two Python roots is not
 made Domain P merely by reachability; it must satisfy Domain H or system-domain rules. Pure-Python/data
-files are not native seeds under this contract.
+files are not native seeds under this contract, and ordinary non-native content mutation that remains
+`NON_NATIVE` is outside M1R.
 
 **Domain H — Homebrew dependency target.** A non-system target may be admitted under Domain H only when
 its canonical event-time target is beneath `/opt/homebrew/Cellar` on a path-component boundary **and**
@@ -2008,15 +2187,15 @@ exists; missing, malformed, mismatching or cross-generation evidence fails close
 | 15 | Reference resolution including deterministic authority arm (d) (`P19`) | fixture package with all four classes; for arm (d) freeze the evaluation controller commit, derive `commit_id = base_controller_commit`, derive `blob_id` from `commit_id:repository_path`, require `strict_ancestry=true` under §7.2, parse exact `decision_record_id`, and compare P17 SHA-256 of those exact bytes; then substitute a reviewer/sibling/later ref and each tuple component | each class resolves exactly once; independent derivation yields the same arm-(d) tuple/bytes; substituted ref/tuple/digest or untagged/dangling reference ⇒ `EVIDENCE_REFERENCE_UNRESOLVED` | PARTIAL — git mechanics exist, arm-(d) resolver does not |
 | 16 | Package retention and additivity (`P20`, `P21`) | per-hop diffs `S7`..`S9`, `S9`..`S13`, `S7`..`S13`; §9.5 mode assignment over the staged package: assign every value recorded in `S8`/`S9`/`S11`/`S12`/`S10`, resolve mode A under arm (a)/(b)/(c)/(d), otherwise verify mode B's three conditions (closed membership in `MEASUREMENT_ONLY_DIGEST_KEYS`, `P12` elision binding, proven-absent pre-image) | empty diffs, else `EVIDENCE_PACKAGE_NOT_ADDITIVE`; **every value outside `MEASUREMENT_ONLY_DIGEST_KEYS` resolves as a retained object** (retained-object resolution) and **exactly the two enumerated elided-member digests resolve as retained measurement records** (retained measurement-record resolution), the two resolution kinds reported separately, else `EVIDENCE_NOT_RETAINED` | PARTIAL — git mechanics exist, no generator |
 | 17 | Envelope-reference acceptance (`P24`) | `S3`'s `execution_mode` and `target_safety_validation_ref` present and accepted by the governing envelope checks | acceptance, else `ENVELOPE_REFERENCE_NOT_ACCEPTED` | NO |
-| 18 | Verifier-derived S1 A2R/M1R authorization + closed Mach-O/context/same-byte/domain closure (`P25`) | from synthetic fixtures enforce exact frozen Python/lock and FFmpeg/FFprobe constants; mechanically derive base and coherent keg roots; validate run-scoped venv binding; construct deterministic synthetic `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` manifests without using the host; prove exact serialization/order/profile behavior; prove current real baseline state is `NOT_OBSERVED` and therefore pre-entry Generation B is blocked; validate every active-state field of `TABLE-S4-A2R-M1R-ECHO-SCHEMA`; exercise every row of `TABLE-MACHO-CONTAINER-SLICE-POLICY`, every numeric row of `TABLE-MACHO-LOAD-COMMAND-POLICY`, and every accepted row of `TABLE-MACHO-LOAD-COMMAND-STRUCTURE-V1`; require exact accepted-policy↔structure-row bijection; reject every unlisted command; preserve context fixed point, one-byte-image rule, Domain P/H/system, empty optional registry, family/order/privacy; execute every falsifier in `TABLE-TIER1-ADVERSARIAL-MATRIX` | synthetic lawful capability fixtures behave exactly as declared; current pre-entry eligibility fails specifically on absent owner-pinned native-closure baseline rather than fabricating it; every root/profile/closure/S4/container/subtype/command/context/TOCTOU/domain/optional/inventory/privacy attack fails before tracked generation evidence with `DEPENDENCY_INVENTORY_DERIVATION_INVALID`; no synthetic profile becomes runtime authority | NO |
+| 18 | Verifier-derived S1 A2R/M1R authorization + closed Mach-O/context/same-byte/domain closure (`P25`) | from synthetic fixtures enforce exact frozen Python/lock and FFmpeg/FFprobe constants; mechanically derive base and coherent keg roots; validate run-scoped venv binding; exercise total `PATH_CANONICALIZATION_V1`; exercise project-writer quiescence and complete Census-A/Census-B equality/classification/digest rules of `PYTHON_NATIVE_CLOSURE_STABLE_CENSUS_V1`; construct deterministic synthetic `PYTHON_NATIVE_RUNTIME_CLOSURE_V1` manifests from Census-A native immutable images without using the host; prove current real baseline state is `NOT_OBSERVED` and therefore pre-entry Generation B is blocked; validate every active-state field of `TABLE-S4-A2R-M1R-ECHO-SCHEMA`; exercise every row of `TABLE-MACHO-CONTAINER-SLICE-POLICY`, every row of `TABLE-MACHO-HEADER64-V1`, every numeric row of `TABLE-MACHO-LOAD-COMMAND-POLICY`, and every accepted row of `TABLE-MACHO-LOAD-COMMAND-STRUCTURE-V1`; require exact accepted-policy↔structure-row bijection; reject every unlisted command; preserve context fixed point, Census-A same-byte derivation, Domain P/H/system, empty optional registry, family/order/privacy; execute every falsifier in `TABLE-TIER1-ADVERSARIAL-MATRIX` | synthetic lawful capability fixtures behave exactly as declared; current pre-entry eligibility fails specifically on absent owner-pinned native-closure baseline rather than fabricating it; every root/canonicalization/quiescence/census/profile/closure/S4/container/header/subtype/command/context/TOCTOU/domain/optional/inventory/privacy attack fails before tracked generation evidence with `DEPENDENCY_INVENTORY_DERIVATION_INVALID`; no synthetic census/profile becomes runtime authority | NO |
 | 19 | Phase-aware Tier-1 gate conjunction over every prerequisite row above (`P22`) | **PRE-ENTRY:** evaluate the conjunction of rows 1–18 using the pre-entry capability arms of rows 2 and 4. **GENERATION RE-ASSERTION / LATER AUDIT:** evaluate the same row-1-through-row-18 conjunction, but rows 2 and 4 additionally require their retained-event-evidence arms from the generation's own `S9` + parent `S7`. Never combine a pre-entry capability result with generation-specific event evidence as though they were one observation | every prerequisite row applicable to the phase exists and verifies, else `GENERATION_B_TIER1_GATE_UNMET`; pre-entry success makes no claim that future N4a occurred, and a retained-generation audit cannot substitute capability-only evidence for rows 2/4 event binding | NO (the capabilities are absent at this base, `MEASURED`) |
 | 20 | Gate-coverage closure (`P23`) | mechanically enumerate the `MACHINE_REQUIRES_TIER1` rows of `TABLE-PREDICATES` **other than `P23` itself**, and require each to be named by at least one other row of this table | zero unguarded predicates, else `GATE_COVERAGE_INCOMPLETE` | NO |
 | 21 | Later retained-evidence re-measurement checks (§8.7) | from B remeasure retained subjects; from S13 read exact S8; from parent S7 read exact verifier-produced S1; reconstruct §10.3 expected policy and re-run type-strict P7/P8. Confirm event-time provenance result but **do not claim historical host dependency re-observation**; historical B1 metadata only; no `codesign` on B/N5 re-observation claim | retained checks match; zero host-reobservation, B1-as-gate or `codesign`-reexecution claims | NO |
 
-### 14.2.1 Revision-16 Tier-1 adversarial matrix (`TABLE-TIER1-ADVERSARIAL-MATRIX`)
+### 14.2.1 Revision-17 Tier-1 adversarial matrix (`TABLE-TIER1-ADVERSARIAL-MATRIX`)
 
 This matrix is the required deterministic falsifier surface for rows 5 and 18. It is synthetic
-implementation-capability testing only. Synthetic roots, manifests, baseline values and native bytes used
+implementation-capability testing only. Synthetic roots, namespace censuses, manifests, baseline values and native bytes used
 by these tests are fixtures only; they create no authoritative M1R profile, Generation-B/N4a/N5/S9 event
 evidence, profile-freeze measurement, host observation or runtime authorization.
 
@@ -2273,6 +2452,46 @@ evidence, profile-freeze measurement, host observation or runtime authorization.
 | Load-command structural grammar | command walk consumes a count different from `ncmds` | fail P25 |
 | Load-command structural grammar | command walk byte total differs from `sizeofcmds` | fail P25 |
 
+| PATH_CANONICALIZATION_V1 | direct self-referential symlink under an authorized root | resolver result exactly `SYMLINK_CYCLE`; fail P25; terminate without traversal |
+| PATH_CANONICALIZATION_V1 | two symlinks resolve to each other | resolver result exactly `SYMLINK_CYCLE`; fail P25; terminate without host retry/ELOOP semantics |
+| PATH_CANONICALIZATION_V1 | longer symlink chain repeats an earlier symlink pathname identity | resolver result exactly `SYMLINK_CYCLE`; fail P25 |
+| PATH_CANONICALIZATION_V1 | symlink target is missing | resolver result exactly `DANGLING`; fail P25 |
+| PATH_CANONICALIZATION_V1 | an intermediate target component is missing | resolver result exactly `DANGLING`; fail P25 |
+| PATH_CANONICALIZATION_V1 | injected permission/I/O/canonicalization failure prevents one canonical target | resolver result exactly `CANONICALIZATION_FAILURE`; fail P25 |
+| PATH_CANONICALIZATION_V1 | symlink uniquely resolves to an unsupported filesystem object | resolver result exactly `RESOLVED_UNSUPPORTED_OBJECT`; fail P25 |
+| PATH_CANONICALIZATION_V1 | symlink uniquely resolves to a regular file inside exactly one authorized root | resolver result exactly `RESOLVED_REGULAR_FILE`; continue only under existing target-owning file-symlink law |
+| PATH_CANONICALIZATION_V1 | symlink uniquely resolves to a real directory | resolver result exactly `RESOLVED_DIRECTORY`; directory-symlink law fails P25 and never traverses it |
+| Stable census | insert a file into a directory already enumerated by Census A before Census B | Census A/B namespace sets differ; fail P25 |
+| Stable census | remove an entry between Census A and Census B | Census A/B namespace sets differ; fail P25 |
+| Stable census | rename an entry between Census A and Census B | Census A/B namespace sets differ; fail P25 |
+| Stable census | replace a Census-A regular file pathname with a symlink before Census B | entry-kind/namespace row differs; fail P25 |
+| Stable census | replace a Census-A symlink pathname with a regular file before Census B | entry-kind/namespace row differs; fail P25 |
+| Stable census | retarget a symlink while preserving its pathname | raw target bytes and/or canonical target identity differs; fail P25 |
+| Stable census | mutate bytes of a Census-A `NATIVE_MEMBER` while preserving namespace | Census-B native stability digest differs; fail P25 |
+| Stable census | Census-A ordinary regular file `NON_NATIVE` becomes `NATIVE_MEMBER` before Census B | classification transition; fail P25 |
+| Stable census | Census-A `NATIVE_MEMBER` becomes `NON_NATIVE` before Census B | classification transition; fail P25 |
+| Stable census | relocate a native pathname between roots or pathnames | namespace/root-scope rows differ; fail P25 |
+| Stable census | mutate pure-Python/data content while pathname/type remain unchanged and both censuses classify `NON_NATIVE` | allowed by M1R; namespace/classification stability passes; no full-content-integrity claim |
+| Stable census | Census A and Census B are exactly identical and all native stability digests match | stable-census capability passes; fixture grants no runtime/profile authority |
+| Stable census | producer, build adapter, or runtime/config surface retains project write capability to either root during capture | project-writer quiescence not established; fail P25 before successful capture |
+| Stable census | verifier mutates either authorized root during capture | verifier-quiescence invariant violated; fail P25 |
+| Mach-O header64 | exact 32-byte `MH_MAGIC_64` ARM64 header with subtype 0 and empty command region | `TABLE-MACHO-HEADER64-V1` accepts header; command region begins/ends at 32 |
+| Mach-O header64 | supported `MH_MAGIC_64` prefix but selected slice has fewer than 32 bytes | invalid/truncated supported candidate; fail P25; never classify `NON_NATIVE` |
+| Mach-O header64 | selected thin header magic is not `0xfeedfacf` | fail project header/container policy |
+| Mach-O header64 | `cputype` is not raw `0x0100000c` | fail P25 |
+| Mach-O header64 | raw `cpusubtype = 2` (ARM64E) | fail P25 |
+| Mach-O header64 | raw `cpusubtype` is an unknown value other than 0 or 1 | fail P25 |
+| Mach-O header64 | mathematical `32 + sizeofcmds` exceeds selected-slice length | fail P25 without host-integer overflow semantics |
+| Mach-O header64 | `ncmds=0`, `sizeofcmds=0` with otherwise valid 32-byte header | accept empty command region; consumed command count and bytes are both exactly zero |
+| Mach-O header64 | `ncmds>0`, `sizeofcmds=0` | exact command-count/byte-total law cannot both hold; fail P25 |
+| Mach-O header64 | bytes shaped like a load command begin at selected-slice offset 31 | non-authoritative placement; walker still starts exactly at 32 and malformed project walk fails P25 |
+| Mach-O header64 | bytes shaped like a load command begin at selected-slice offset 33 | non-authoritative placement; walker still starts exactly at 32 and malformed project walk fails P25 |
+| Mach-O header64 | valid FAT container selects ARM64 slice at nonzero file offset with valid header at selected-slice-local byte 0 | header origin is selected-slice-local 0; command walker begins selected-slice-local 32 |
+| Mach-O header64 | valid standalone thin input | file byte 0 is header origin; command walker begins file byte 32 |
+| Mach-O header64 | arbitrary raw `filetype` with all project-required fields/commands valid | accepted as raw V1 metadata; no independent rejection |
+| Mach-O header64 | arbitrary raw `flags` with all project-required fields/commands valid | accepted as raw V1 metadata; no independent rejection |
+| Mach-O header64 | arbitrary raw `reserved` with all project-required fields/commands valid | accepted as raw V1 metadata; no independent rejection |
+| Mach-O header64 | generic parser rejects an otherwise project-valid header solely because of stricter `filetype`/`flags`/`reserved` semantics | generic-parser result is non-normative; project result remains determined solely by V1 grammar |
 Every numeric row of `TABLE-MACHO-LOAD-COMMAND-POLICY` has exactly one numeric-policy fixture row above, and the three unknown/parser-knowledge cases separately prove the default-reject law. Every accepted numeric value additionally has exactly one `Load-command structural grammar` fixture-family row generated from the one-to-one structure table; each family contains the required valid, undersized, formula/trailing and applicable padding/reserved falsifiers. S4 omission/type fixtures
 iterate the active-state field set of `TABLE-S4-A2R-M1R-ECHO-SCHEMA`; they are not a single cherry-picked
 field. Container fixtures cover every supported V1 encoding and explicit reject boundaries.
@@ -2357,14 +2576,14 @@ for the check count**; §3.3's declared value is a derived echo checked by `V-13
 | V-11 | Failure-code count self-consistency | mechanically count the code-rows of §13.1 **by row, not by token shape**, and compare with §3.3's declared code echo | equal | `DOCUMENT_CHECK` |
 | V-12 | **Reachability and consumer closure** | every §13.1 row has a non-empty `Reachable because` cell; every field declared in §7.2, §7.3, `TABLE-S4-A2R-M1R-ECHO-SCHEMA`, the closed §8.2 primitive schema, §9.7 and §12.4 names a predicate or stage obligation. Require the S4 echo schema to bind exclusively to P25; its conditional baseline fields obey active-state presence/absence. `S3.target_safety_validation_ref` resolves to P24; `S3.argv` to N2 plus P18a/P18b; all five N4a primitive fields bind to their named obligations/consumers; every §3.1 node names ≥1 consumer | zero empty/unbound fields; exact S4 conditional schema binding; all N4a primitive fields bound; zero nodes without consumer | `DOCUMENT_CHECK` |
 | V-13 | Verification-check count self-consistency | mechanically count the `V`-rows of §15 and compare with §3.3's declared check echo | equal | `DOCUMENT_CHECK` |
-| V-14 | Tier-1 gate and adversarial-row count self-consistency | mechanically count the data rows of `TABLE-TIER1-GATE` and `TABLE-TIER1-ADVERSARIAL-MATRIX`; compare both with §3.3 echoes; additionally require exactly one numeric-policy adversarial fixture for every numeric policy row plus the three unknown/parser-knowledge cases; derive the accepted numeric set (`DEPENDENCY_EDGE` + `SUPPORTED_NONEDGE`) and require exact set equality with `TABLE-MACHO-LOAD-COMMAND-STRUCTURE-V1`; require exactly one structural fixture-family row per accepted value | both counts equal; numeric-policy fixture equality; accepted-policy↔structure-row↔structural-fixture bijection | `DOCUMENT_CHECK` |
+| V-14 | Tier-1 gate and adversarial-row count self-consistency | mechanically count the data rows of `TABLE-TIER1-GATE` and `TABLE-TIER1-ADVERSARIAL-MATRIX`; compare both with §3.3 echoes; require all explicit `PATH_CANONICALIZATION_V1`, stable-census and header64 falsifiers; count all eight rows of `TABLE-MACHO-HEADER64-V1`; additionally require exactly one numeric-policy adversarial fixture for every numeric policy row plus the three unknown/parser-knowledge cases; derive the accepted numeric set (`DEPENDENCY_EDGE` + `SUPPORTED_NONEDGE`) and require exact set equality with `TABLE-MACHO-LOAD-COMMAND-STRUCTURE-V1`; require exactly one structural fixture-family row per accepted value | both declared counts equal; header-table rows = 8; required RR16 closure falsifiers present; numeric-policy fixture equality; accepted-policy↔structure-row↔structural-fixture bijection | `DOCUMENT_CHECK` |
 | V-15 | Table count self-consistency | mechanically count the load-bearing machine-readable tables named in §17, including `TABLE-TIER1-ADVERSARIAL-MATRIX` and `TABLE-MACHO-LOAD-COMMAND-STRUCTURE-V1` | equal to §3.3's declared echo | `DOCUMENT_CHECK` |
 | V-16 | **`S7`/`S9`/`S13` topology and self-identity** | `parent(S9) = S7`, `parent(S13) = S9`, the three `git diff --diff-filter=MDRT --name-only` ranges are empty, and **no path inside `B`'s tree carries `B`'s commit SHA or tree SHA**; those values appear only in `S10` | empty for all three ranges; zero self-reference in `B` | `MACHINE_REQUIRES_TIER1` |
 | V-17 | **Reference-resolution model** | §9.4 declares exactly four reference classes/arms; arm (c) alone resolves commit/tree identities; arm (d) derives the six-element authority tuple under §7.2, with `commit_id=base_controller_commit`, deterministic `strict_ancestry`, exact `commit_id:repository_path` bytes/blob and P17 digest. No commit is resolved as a file and no fifth class exists | four classes; deterministic arm-(d) values; exact byte/digest binding; no fifth class | `DOCUMENT_CHECK` |
-| V-18 | **Verifier-derived security truth is not producer-selectable** | inspect schemas/fields/graph/predicates for zero selectors over OD-1/B1/expected policy/canonical roles/seed membership/cardinality/family/order/optional registry/M1R baseline/parser policy/P20/oracle. Require exact A2R constants + M1R owner token; exact base/venv/keg-root rules; `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`; lock-vs-closure semantic separation; closed exact-key S4 schema; exact container/subtype table; exact numeric load-command table with default reject; one-to-one accepted-command structural table; preserved context fixed point/same-byte/domain/system/optional/de-dup/family/order/privacy. Require every §14.2.1 attack | zero producer/runtime security selectors; exact owner-approved constants; baseline not fabricated; parser-independent single-valued policy; zero producer-authored population/oracle/profile | `DOCUMENT_CHECK` |
-| V-19 | **Successor authority, owner-decision binding, Mode-A design-record binding and runtime-policy separation** | candidate-lineage: new Revision-16 ruling formal table and canonical JSON projection have exact typed equality and `supersedes` root. Separately pinned: resolve Option-A, A2R and M1R owner decisions plus all four RR14 memos and moderator at explicit immutable commit/path/blob tuples. Future: §7.2/P19(d) resolves only the integrated Revision-16 ruling from future controller evaluation. Profile-freeze authorization, owner pinning and runtime policy remain separate acts | formal/projection equality; all three owner tuples + RR14 tuples resolve; future-controller substitution prohibited; no profile-freeze/runtime-policy/baseline conflation | `DOCUMENT_CHECK` |
+| V-18 | **Verifier-derived security truth is not producer-selectable** | inspect schemas/fields/graph/predicates for zero selectors over OD-1/B1/expected policy/canonical roles/seed membership/cardinality/family/order/optional registry/M1R baseline/parser policy/P20/oracle. Require exact A2R constants + M1R owner token; exact base/venv/keg-root rules; `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`; total `PATH_CANONICALIZATION_V1`; project-writer quiescence; exact two-census namespace/classification/native-digest stability; Census-A byte provenance; lock-vs-closure semantic separation; closed exact-key S4 schema; exact container/subtype table; exact `TABLE-MACHO-HEADER64-V1` and offset-32 command anchor; exact numeric load-command table with default reject; one-to-one accepted-command structural table; preserved context fixed point/domain/system/optional/de-dup/family/order/privacy. Require every §14.2.1 attack | zero producer/runtime security selectors; exact owner-approved constants; baseline not fabricated; canonicalization/census/header/parser policy single-valued; zero producer-authored population/oracle/profile; Census-A bytes remain governing after stability check | `DOCUMENT_CHECK` |
+| V-19 | **Successor authority, owner-decision binding, Mode-A design-record binding and runtime-policy separation** | candidate-lineage: new Revision-17 ruling formal table and canonical JSON projection have exact typed equality and `supersedes` root. Separately pinned: resolve Option-A, A2R and M1R owner decisions plus RR16-1/RR16-2/RR16-3 and moderator at explicit immutable commit/path/blob tuples. Future: §7.2/P19(d) resolves only the integrated Revision-17 ruling from future controller evaluation. Profile-freeze authorization, owner pinning and runtime policy remain separate acts | formal/projection equality; all three owner tuples + RR16 tuples resolve; future-controller substitution prohibited; no profile-freeze/runtime-policy/baseline conflation | `DOCUMENT_CHECK` |
 | V-20 | Placeholder scan | normative closed token set: `UNFILLED_WORK_MARKER_TOKENS = {TODO, TBD, FIXME, XXX}`. Run a deterministic literal-token scanner with each of those four tokens supplied as a separate pattern argument, plus the empty-heading test. The scan domain is this document's text **excluding the whole of this row's own cells**, because this row necessarily declares the tokens. A heading is empty only when followed by no paragraph before the next heading at the same or shallower level | zero occurrences of any member of `UNFILLED_WORK_MARKER_TOKENS` outside this row's own cells; zero empty headings | `DOCUMENT_CHECK` |
-| V-21 | **Phase-correct authority immutability and frozen-plan preservation** | re-resolve candidate-lineage contracts/C²/frozen plan/historical design/root/B+D1/Rev8/Rev11/Rev12/Rev13/Rev14/Rev15/new Rev16 ruling from the candidate SHA; resolve Option-A/A2R/M1R owner decisions, RR14 memos and moderator only at separately pinned immutable tuples; verify formal supersession/projection equality. Do not derive future `base_controller_commit` or require the current pre-integration controller to contain the new ruling | all candidate and pinned objects match correct domains; frozen plan remains `827ad4e19f56812562dc93376a36f33204800a8d`; no candidate/reviewer/moderator/owner-decision commit substitutes for future controller | `DOCUMENT_CHECK` |
+| V-21 | **Phase-correct authority immutability and frozen-plan preservation** | re-resolve candidate-lineage contracts/C²/frozen plan/historical design/root/B+D1/Rev8/Rev11/Rev12/Rev13/Rev14/Rev15/Rev16/new Rev17 ruling from the candidate SHA; resolve Option-A/A2R/M1R owner decisions and RR16 reviewer/moderator evidence only at separately pinned immutable tuples; verify formal supersession/projection equality. Do not derive future `base_controller_commit` or require the current pre-integration controller to contain the new ruling | all candidate and pinned objects match correct domains; frozen plan remains `827ad4e19f56812562dc93376a36f33204800a8d`; no candidate/reviewer/moderator/owner-decision commit substitutes for future controller | `DOCUMENT_CHECK` |
 
 **Honest limits.** The `DOCUMENT_CHECK` class verifies this specification's internal consistency; it is
 not a runtime certification. `V-16` requires the §14.2 capabilities and was **not** executed. `V-20`
@@ -2470,6 +2689,20 @@ This is an author-side mechanical correction only. It is not independent certifi
 substantive closure surfaces and creates no new architecture, implementation, runtime, profile-freeze or
 execution authority.
 
+### 16.6 RR16 independent-review remediation
+
+RR16-1 independently passed the Revision-16 authority/C²/mechanical/evidence-lifecycle surfaces. RR16-2
+and RR16-3 identified exactly the three moderator-accepted material specification-closure findings below.
+These are author-side Revision-17 candidate dispositions, not independent certification.
+
+| Finding | Status | Revision-17 candidate closure |
+|---|---|---|
+| `RR16-2-F01` | `CLOSED_IN_CANDIDATE` | `PATH_CANONICALIZATION_V1` defines a total finite result partition for every encountered symlink, explicit cycle detection by repeated symlink pathname identity, deterministic dangling/canonicalization-failure outcomes, and fail-closed unsupported/directory behavior before the existing regular-file cross-root law. |
+| `RR16-2-F02` | `CLOSED_IN_CANDIDATE` | `PYTHON_NATIVE_CLOSURE_STABLE_CENSUS_V1` requires project-writer/verifier quiescence, two complete namespace censuses, exact namespace equality, native-classification/digest stability, and downstream reuse of Census-A immutable native bytes; transient census material is not retained and no atomic-snapshot/full-supply-chain claim is made. |
+| `RR16-3-F01` | `CLOSED_IN_CANDIDATE` | `TABLE-MACHO-HEADER64-V1` owns all eight little-endian 32-byte header fields, exact raw-field behavior, mathematical `32 + sizeofcmds` bounds, standalone/FAT-local origins, and the exact offset-32 command walker used by M1R and dependency parsing. |
+
+`NEEDS_NEW_OWNER_DECISION` rows: none. No row changes Option A, A2R, M1R or C².
+
 ## 17. Scope, size discipline, and disposition
 
 **Line budget, stated honestly.** The target for this revision is **600–900 lines**. This revision's frozen
@@ -2500,6 +2733,7 @@ themselves authority, they may drift as the document is reorganised, and no clos
 | `TABLE-TIER1-GATE` | the `N8` required Tier-1 implementation phase | §14.2 |
 | `TABLE-S4-A2R-M1R-ECHO-SCHEMA` | exact typed non-authoritative S4 A2R/M1R echo schema | §7.4 |
 | `TABLE-MACHO-CONTAINER-SLICE-POLICY` | closed Mach-O container encoding / ARM64 slice policy | §12.2.2 |
+| `TABLE-MACHO-HEADER64-V1` | exact project-owned selected-thin 64-bit Mach header grammar and command-region anchor | §12.2.2 |
 | `TABLE-MACHO-LOAD-COMMAND-POLICY` | closed project-owned numeric load-command dispositions | §12.2.2 |
 | `TABLE-MACHO-LOAD-COMMAND-STRUCTURE-V1` | one-to-one structural validators for every accepted numeric command | §12.2.2 |
 | `TABLE-TIER1-ADVERSARIAL-MATRIX` | deterministic M1R/parser/context/TOCTOU/domain/optional/inventory/oracle falsifiers preserved from Revision 15 | §14.2.1 |
@@ -2518,7 +2752,7 @@ names no revision-7 edit, and §1.1's history policy governs.
 A future revision **must not add a node, a stage, a rank, a predicate, a code, a check or a gate row
 without naming what it replaces, or why the addition is necessary.**
 
-The Revision-16 pre-review mechanical-correction successor **author-side** terminal disposition is recorded outside this self-identifying artifact in this run's author-verification / candidate-freeze evidence. Its permitted author outcomes are `READY_FOR_INDEPENDENT_REV16_REVIEW` or `MECHANICAL_CORRECTION_NOT_CLOSED`. A frozen review candidate is still
+The Revision-17 RR16 review-remediation successor **author-side** terminal disposition is recorded outside this self-identifying artifact in this run's author-verification / candidate-freeze evidence. Its permitted author outcomes are `READY_FOR_INDEPENDENT_REV17_REVIEW` or `REV17_REMEDIATION_NOT_CLOSED`. A frozen review candidate is still
 **not independently certified**, does not become owner-approved for implementation by being frozen, and
 does not authorize plan writing or runtime execution.
 
