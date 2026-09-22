@@ -3302,267 +3302,244 @@ Stop/refusal: the ledger path is never optional/caller-selected; missing/unresol
 
 ---
 
-## Task 14: Complete predicate registry, Tier-1 gate, P22/P23 and mechanical coverage
+## Task 14: Verifier-derived Tier-1 rows, P22/P23, and required row 21
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. No build/sign/live action.
 
 **Files:**
-- Create: src/gate0/feasibility/macos_stage_b_evidence_gate.py
-- Test: tests/gate0/unit/test_evidence_dag_tier1_gate.py
+- Create: `src/gate0/feasibility/macos_stage_b_evidence_gate.py`
+- Test: `tests/gate0/unit/test_evidence_dag_tier1_gate.py`
 
-**Governing design:** §5.2, §14.2, §15 V-18. The registry has exactly the 29 certified predicate ids. This task, not Task 15, owns registry population because Tasks 1-13 already own every non-gate predicate implementation. P22 and P23 are local to this module; P24 is imported from Task 5; P10 is imported from Task 3.
+**Governing design:** §5.2 and §14.2. Production Tier-1 truth is verifier-derived. No public production function accepts predicate states, row states, `SATISFIED` tuples, an expected S8 digest, a `SignedExecutableImage`, or any equivalent pre-decided result.
 
-**Owned interfaces:** REGISTRY, populate_registry(), evaluate_p22(), evaluate_p23(), evaluate_tier1_gate(), reverification_row_21(), tier0_escape_present(), extract_spec_predicate_ids(spec_text).
+**Production interfaces:**
+- `REGISTRY`, `populate_registry()`
+- `Tier1RowRecord(row, state, failure_code, evidence_digest)`
+- `Tier1Result(rows)` with `pre_n7_state()` and `final_state()`
+- `load_tier1_context(store, *, evaluation_commit, package_commit=None, ledger_commit=None)` — the sole production context constructor
+- `evaluate_capability_rows(context) -> dict[int,Tier1RowRecord]`
+- `evaluate_p22(rows) -> PredicateResult`
+- `evaluate_p23(predicate_ids, tier1_rows) -> PredicateResult`
+- `reverification_row_21(store, *, seal_commit, package_commit) -> PredicateResult`
+- `evaluate_tier1_gate(store, *, evaluation_commit, package_commit=None, ledger_commit=None) -> Tier1Result`
 
-- [ ] **Step 1 — RED**
+A private/test-only pure aggregation helper may accept synthetic row records, but it is named `_aggregate_rows_for_unit_test_only`, is not exported, is not used by `EvidenceDagRun`, cannot write S11/ledger data, and cannot transition any stage.
 
-Write tests/gate0/unit/test_evidence_dag_tier1_gate.py:
+### Named row derivation
 
-~~~python
-import hashlib
-from pathlib import Path
-from gate0.feasibility.macos_stage_b_evidence_constants import EVIDENCE_DAG_PREDICATE_IDS, TIER1_ROWS
-from gate0.feasibility.macos_stage_b_evidence_gate import (
-    REGISTRY, evaluate_p22, evaluate_p23, evaluate_tier1_gate, extract_spec_predicate_ids,
-    populate_registry, reverification_row_21, tier0_escape_present,
-)
+`load_tier1_context` re-reads all available governed subjects from Git and, when a current generation exists, derives S7/S9/S8/S11/S12/S10 and the tracked ledger from their fixed paths. It also reconstructs the deterministic renderer and the bounded synthetic falsifier subjects used by the §14.2 machine checks. It never loads a caller-authored row-result map.
 
-ROOT = Path(__file__).parents[3]
-SPEC = ROOT / "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md"
+The eighteen capability row checkers are fixed functions with this exact ownership:
 
-def test_spec_table_constants_registry_are_a_mechanical_bijection():
-    spec_ids = extract_spec_predicate_ids(SPEC.read_text(encoding="utf-8"))
+| Row | Checker | Machine derivation |
+|---:|---|---|
+| 1 | `check_row_01` | derive P1 authority from evaluation commit; compare every S3 echo |
+| 2 | `check_row_02` | P3a/P3b over frozen S1/S3 plus verifier N4a handoff primitive record |
+| 3 | `check_row_03` | P2 recomputation plus committed-identity reuse falsifier |
+| 4 | `check_row_04` | P4: signer-input digest from verifier N4a primitive record equals S2 bytes |
+| 5 | `check_row_05` | P5a/P5b over actual B topology and finalized S10 |
+| 6 | `check_row_06` | P6: B is the sole subject key in the verifier N5 record |
+| 7 | `check_row_07` | P7/P8 over exact retained S8 and embedded entitlement payload |
+| 8 | `check_row_08` | P9 over S11 B1 application record |
+| 9 | `check_row_09` | P10 over parsed exact S8 keys |
+| 10 | `check_row_10` | P11 over S4 and B/identity.json |
+| 11 | `check_row_11` | P12/P13 over B's retained projection and typed scan registry |
+| 12 | `check_row_12` | P14/P15 by deterministic re-render and effective/non-effective perturbations |
+| 13 | `check_row_13` | P16/P17 over S11≺S12≺S10 and authority-consumption records |
+| 14 | `check_row_14` | P18a/P18b/P18c over S7/current anchored bytes/S11 digests |
+| 15 | `check_row_15` | P19 exact four-arm resolution over declared references |
+| 16 | `check_row_16` | P20/P21 over complete package-derived values and additive topology |
+| 17 | `check_row_17` | P24 by the governing envelope acceptance routine |
+| 18 | `check_row_18` | P25 over the complete typed tracked surface including mandatory ledger |
+
+Each checker returns a `Tier1RowRecord` only after executing the named predicate APIs. `evidence_digest` is a verifier-computed digest over the canonical machine-check input description and result, never a producer assertion.
+
+Rows 19 and 20 are then derived:
+- row 19 = `evaluate_p22(rows 1..18)`;
+- row 20 = `evaluate_p23(...)`.
+
+Row 21 is independent of P22/P23 and is nevertheless required by final Tier-1 truth.
+
+- [ ] **Step 1 — RED (7 tests)**
+
+```python
+def test_spec_constants_and_registry_are_exact_29_predicate_bijection():
     populate_registry()
-    assert len(spec_ids) == 29
-    assert len(set(spec_ids)) == 29
-    assert set(spec_ids) == set(EVIDENCE_DAG_PREDICATE_IDS) == set(REGISTRY)
-    assert {"P10", "P22", "P23", "P24"} <= set(REGISTRY)
+    ids = extract_spec_predicate_ids(SPEC.read_text())
+    assert len(ids) == len(set(ids)) == 29
+    assert set(ids) == set(EVIDENCE_DAG_PREDICATE_IDS) == set(REGISTRY)
 
-def test_p23_covers_every_machine_predicate_except_itself_including_p22():
-    assert evaluate_p23(EVIDENCE_DAG_PREDICATE_IDS, TIER1_ROWS) == ("SATISFIED", None, None)
-    all_guarded = {p for row in TIER1_ROWS for p in row["predicates"]}
-    assert set(EVIDENCE_DAG_PREDICATE_IDS) - {"P23"} <= all_guarded
-    assert "P22" in all_guarded
-    narrowed = tuple(row for row in TIER1_ROWS if "P22" not in row["predicates"])
-    assert evaluate_p23(EVIDENCE_DAG_PREDICATE_IDS, narrowed)[2] == "GATE_COVERAGE_INCOMPLETE"
-
-def test_tier1_rows_have_exact_18_1_1_1_shape():
+def test_tier1_shape_is_18_capability_plus_aggregate_closure_reverification():
     kinds = [row["kind"] for row in TIER1_ROWS]
     assert kinds.count("capability") == 18
-    assert TIER1_ROWS[18]["predicates"] == ("P22",)
-    assert TIER1_ROWS[19]["predicates"] == ("P23",)
-    assert TIER1_ROWS[20]["predicates"] == ()
+    assert kinds.count("aggregate") == kinds.count("closure") == kinds.count("reverification") == 1
 
-def test_p22_is_conjunction_of_18_capability_rows():
-    class R:
-        def __init__(self, rows): self.rows = rows
-    passing = R({row["row"]: ("SATISFIED", None, None)
-                 for row in TIER1_ROWS if row["kind"] == "capability"})
-    assert evaluate_p22(passing)[0] == "SATISFIED"
-    failing = R({**passing.rows, 7: ("FAILED", "b1",
-                 "BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE")})
-    assert evaluate_p22(failing)[2] == "GENERATION_B_TIER1_GATE_UNMET"
+def test_production_gate_has_no_status_injection_surface():
+    params = set(inspect.signature(evaluate_tier1_gate).parameters)
+    assert params == {"store", "evaluation_commit", "package_commit", "ledger_commit"}
+    forbidden = {"capability_results", "row_results", "predicate_results", "statuses"}
+    assert params.isdisjoint(forbidden)
 
-def test_missing_runtime_capability_stays_not_observed_and_no_tier0_escape():
-    result = evaluate_tier1_gate()
-    assert result.tier1_gate_state() == "NOT_OBSERVED"
-    assert all(value[0] == "NOT_OBSERVED" for value in result.rows.values())
-    assert tier0_escape_present() is False
+def test_rows_1_18_are_named_machine_checks_not_caller_results(tier1_fixture):
+    store, evaluation, package, ledger = tier1_fixture
+    result = evaluate_tier1_gate(
+        store, evaluation_commit=evaluation,
+        package_commit=package, ledger_commit=ledger)
+    assert set(range(1, 19)) <= set(result.rows)
+    assert all(result.rows[n].evidence_digest for n in range(1, 19))
+    assert all(result.rows[n].state in {"SATISFIED", "FAILED", "NOT_OBSERVED"}
+               for n in range(1, 19))
 
-def test_registry_functions_have_exactly_one_owner_module():
-    populate_registry()
-    owner = {pid: fn.__module__ for pid, fn in REGISTRY.items()}
-    assert owner["P10"].endswith("macos_stage_b_evidence_macho")
-    assert owner["P22"].endswith("macos_stage_b_evidence_gate")
-    assert owner["P23"].endswith("macos_stage_b_evidence_gate")
-    assert owner["P24"].endswith("macos_stage_b_evidence_snapshot")
-    assert len(owner) == 29
-~~~
+def test_p22_aggregates_actual_prerequisite_row_records():
+    rows = {n: Tier1RowRecord(n, "SATISFIED", None, "a"*64) for n in range(1,19)}
+    assert _aggregate_rows_for_unit_test_only(rows)[19].state == "SATISFIED"
+    rows[7] = Tier1RowRecord(7, "FAILED",
+                             "BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE", "b"*64)
+    assert _aggregate_rows_for_unit_test_only(rows)[19].failure_code == (
+        "GENERATION_B_TIER1_GATE_UNMET")
 
-Add this row-21 RED/GREEN test after the six registry/gate tests:
-
-~~~python
-def test_row_21_reverifies_from_seal_bytes_without_codesign(signed_image_builder):
-    blob = lambda magic, p: bytes.fromhex(magic) + (8 + len(p)).to_bytes(4, "big") + p
-    slots = {-1:b"info-plist",-2:blob("fade0c01", b"requirements-bytes"),-3:b"code-resources",
-             -5:blob("fade7171", b"<plist>ent</plist>"),
-             -7:blob("fade7172", b"der-bytes"),-4:b"",-6:b""}
-    data = signed_image_builder(special_slots=slots)
-    from gate0.feasibility.macos_stage_b_evidence_macho import parse_signed_executable_bytes
-    image = parse_signed_executable_bytes(data)
-    members = {
-        "seal/CodeDirectory.bin": image.code_directory_bytes,
-        "seal/code-region.bin": data[:image.fields.code_limit],
-        "seal/Info.plist": b"info-plist",
-        "seal/CodeResources": b"code-resources",
-        "seal/Entitlements.blob": image.members[0x5],
-        "seal/DER-Entitlements.blob": image.members[0x7],
-    }
-    s8 = b"<?xml version=\"1.0\"?><plist><dict/></plist>\n"
-    s8_sha256 = hashlib.sha256(s8).hexdigest()
+def test_row21_rederives_only_from_retained_b_and_s13(row21_fixture):
+    store, seal_commit, package_commit = row21_fixture
+    params = set(inspect.signature(reverification_row_21).parameters)
+    assert params == {"store", "seal_commit", "package_commit"}
     assert reverification_row_21(
-        members, image, s8_bytes=s8, expected_s8_sha256=s8_sha256) == (
-            "SATISFIED", None, None)
-    tampered = dict(members); tampered["seal/Info.plist"] = b"tampered"
+        store, seal_commit=seal_commit,
+        package_commit=package_commit) == ("SATISFIED", None, None)
+    tampered = _tamper_package_s8(store, package_commit)
     assert reverification_row_21(
-        tampered, image, s8_bytes=s8, expected_s8_sha256=s8_sha256)[2] == (
-            "SEAL_PROJECTION_ELISION_INVALID")
-    assert reverification_row_21(
-        members, image, s8_bytes=s8 + b"x", expected_s8_sha256=s8_sha256)[2] == (
-            "S8_NOT_RETAINED_EXACTLY")
-~~~
+        store, seal_commit=seal_commit,
+        package_commit=tampered)[0] == "FAILED"
 
-Task 3's low-level fixture structure tests must pass before this higher-level test is relied upon.
+def test_final_gate_requires_row21_even_when_rows_1_20_pass():
+    rows = {n: Tier1RowRecord(n, "SATISFIED", None, "a"*64) for n in range(1,21)}
+    rows[21] = Tier1RowRecord(21, "FAILED",
+                             "SEAL_PROJECTION_ELISION_INVALID", "b"*64)
+    result = Tier1Result(rows)
+    assert result.pre_n7_state() == "SATISFIED"
+    assert result.final_state() == "FAILED"
+```
 
-RED:
-~~~bash
-PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_tier1_gate.py -q
-~~~
-Expected: module absent.
+The `tier1_fixture` is built from the real Task-owned predicate implementations and Git objects. It may use synthetic media-free bytes, but it cannot inject pass states. A fixture defect may yield FAILED/NOT_OBSERVED; the test asserts derivation/provenance, not an invented all-pass outcome.
 
 - [ ] **Step 2 — minimal implementation**
 
-~~~python
-from __future__ import annotations
-import re
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
-from typing import Any, Callable
-
-from gate0.feasibility.macos_stage_b_evidence_constants import (
-    EVIDENCE_DAG_PREDICATE_IDS, TIER1_ROWS, PredicateResult, failed, not_observed, satisfied,
-)
-from gate0.feasibility.macos_stage_b_evidence_macho import SignedExecutableImage, sha256_hex
-
-REGISTRY: dict[str, Callable[..., PredicateResult]] = {}
-
-def extract_spec_predicate_ids(spec_text: str) -> tuple[str, ...]:
-    match = re.search(r"### 5\.2.*?(?=\n## 6\.)", spec_text, re.S)
-    if match is None:
-        raise ValueError("SPEC_PREDICATE_TABLE_NOT_FOUND")
-    return tuple(re.findall(r"^\|\s*\*\*(P\d+(?:[abc])?)\*\*\s*\|", match.group(0), re.M))
-
-def evaluate_p23(predicate_ids: Sequence[str], rows: Sequence[Mapping[str, Any]]) -> PredicateResult:
-    guarded = {pred for row in rows for pred in row["predicates"]}
-    missing = sorted(set(predicate_ids) - {"P23"} - guarded)
-    return failed("GATE_COVERAGE_INCOMPLETE", ",".join(missing)) if missing else satisfied()
-
-def evaluate_p22(results: Any) -> PredicateResult:
-    capability = [row["row"] for row in TIER1_ROWS if row["kind"] == "capability"]
-    failing = [str(row) for row in capability
-               if results.rows.get(row, ("NOT_OBSERVED",))[0] != "SATISFIED"]
-    return failed("GENERATION_B_TIER1_GATE_UNMET", ",".join(failing)) if failing else satisfied()
-
-def populate_registry() -> None:
-    from gate0.feasibility import (
-        macos_stage_b_evidence_anchor as anchor,
-        macos_stage_b_evidence_authority as authority,
-        macos_stage_b_evidence_macho as macho,
-        macos_stage_b_evidence_package as package,
-        macos_stage_b_evidence_projection as projection,
-        macos_stage_b_evidence_references as references,
-        macos_stage_b_evidence_retention as retention,
-        macos_stage_b_evidence_results as results,
-        macos_stage_b_evidence_s8 as s8,
-        macos_stage_b_evidence_seal as seal,
-        macos_stage_b_evidence_snapshot as snapshot,
-    )
-    bindings = {
-        "P1": authority.evaluate_p1, "P2": authority.evaluate_p2,
-        "P3a": snapshot.evaluate_p3a, "P3b": snapshot.evaluate_p3b, "P4": snapshot.evaluate_p4,
-        "P5a": seal.evaluate_p5a, "P5b": seal.evaluate_p5b, "P6": seal.evaluate_p6,
-        "P7": s8.evaluate_p7, "P8": s8.evaluate_p8, "P9": s8.evaluate_p9,
-        "P10": macho.evaluate_p10,
-        "P11": projection.evaluate_p11, "P12": projection.evaluate_p12,
-        "P13": projection.evaluate_p13,
-        "P14": results.evaluate_p14, "P15": results.evaluate_p15,
-        "P16": results.evaluate_p16, "P17": results.evaluate_p17,
-        "P18a": anchor.evaluate_p18a, "P18b": anchor.evaluate_p18b,
-        "P18c": anchor.evaluate_p18c,
-        "P19": references.evaluate_p19, "P20": retention.evaluate_p20,
-        "P21": package.evaluate_p21, "P22": evaluate_p22, "P23": evaluate_p23,
-        "P24": snapshot.evaluate_p24, "P25": package.evaluate_p25,
-    }
-    if set(bindings) != set(EVIDENCE_DAG_PREDICATE_IDS):
-        raise RuntimeError("PREDICATE_REGISTRY_GAP")
-    REGISTRY.clear(); REGISTRY.update(bindings)
+```python
+@dataclass(frozen=True)
+class Tier1RowRecord:
+    row: int
+    state: str
+    failure_code: str | None
+    evidence_digest: str
 
 @dataclass(frozen=True)
 class Tier1Result:
-    rows: dict[int, PredicateResult] = field(default_factory=dict)
-    aggregate: PredicateResult = ("NOT_OBSERVED", None, None)
-    coverage: PredicateResult = ("NOT_OBSERVED", None, None)
-    def tier1_gate_state(self) -> str:
-        if self.aggregate[0] == self.coverage[0] == "SATISFIED": return "SATISFIED"
-        if "NOT_OBSERVED" in (self.aggregate[0], self.coverage[0]): return "NOT_OBSERVED"
-        return "FAILED"
+    rows: Mapping[int, Tier1RowRecord]
+    def pre_n7_state(self):
+        required = range(1, 21)
+        states = [self.rows[n].state for n in required]
+        if all(x == "SATISFIED" for x in states): return "SATISFIED"
+        if any(x == "FAILED" for x in states): return "FAILED"
+        return "NOT_OBSERVED"
+    def final_state(self):
+        if self.pre_n7_state() != "SATISFIED":
+            return self.pre_n7_state()
+        return self.rows[21].state
 
-def evaluate_tier1_gate(capability_results: Mapping[int, PredicateResult] | None = None) -> Tier1Result:
-    """Registry completeness never upgrades capability evidence. Omitted rows remain NOT_OBSERVED."""
-    populate_registry()
-    provided = dict(capability_results or {})
-    rows: dict[int, PredicateResult] = {}
-    for row in TIER1_ROWS:
-        if row["kind"] != "capability":
-            continue
-        rows[row["row"]] = provided.get(
-            row["row"], not_observed("GENERATION_B_TIER1_GATE_UNMET", "capability not observed"))
-    coverage = evaluate_p23(EVIDENCE_DAG_PREDICATE_IDS, TIER1_ROWS)
-    if any(value[0] == "NOT_OBSERVED" for value in rows.values()):
-        aggregate = not_observed("GENERATION_B_TIER1_GATE_UNMET", "one or more capability rows not observed")
-    else:
-        aggregate = evaluate_p22(Tier1Result(rows=rows))
-    return Tier1Result(rows=rows, aggregate=aggregate, coverage=coverage)
+def _row_record(row, result, canonical_input):
+    state, _detail, code = result
+    digest = hashlib.sha256(canonical_bytes({
+        "row": row, "input": canonical_input,
+        "state": state, "failure_code": code})).hexdigest()
+    return Tier1RowRecord(row, state, code, digest)
 
-def reverification_row_21(members: Mapping[str, bytes],
-                          image: SignedExecutableImage, *,
-                          s8_bytes: bytes, expected_s8_sha256: str) -> PredicateResult:
-    if sha256_hex(s8_bytes) != expected_s8_sha256:
-        return failed("S8_NOT_RETAINED_EXACTLY", "retained S8 digest mismatch")
-    if sha256_hex(members["seal/CodeDirectory.bin"]) != sha256_hex(image.code_directory_bytes):
+def evaluate_p22(rows):
+    missing_or_bad = [n for n in range(1,19)
+                      if n not in rows or rows[n].state != "SATISFIED"]
+    return (failed("GENERATION_B_TIER1_GATE_UNMET", ",".join(map(str, missing_or_bad)))
+            if missing_or_bad else satisfied())
+
+def evaluate_p23(predicate_ids, rows):
+    guarded = {pid for row in rows for pid in row["predicates"]}
+    missing = sorted(set(predicate_ids) - {"P23"} - guarded)
+    return failed("GATE_COVERAGE_INCOMPLETE", ",".join(missing)) if missing else satisfied()
+
+def evaluate_capability_rows(context):
+    return {number: ROW_CHECKERS[number](context) for number in range(1,19)}
+
+def reverification_row_21(store, *, seal_commit, package_commit):
+    # Every input below is re-read from B/S13. No SignedExecutableImage or expected digest enters.
+    cd = store.read_bytes(seal_commit, "seal/CodeDirectory.bin")
+    region = store.read_bytes(seal_commit, "seal/code-region.bin")
+    info = store.read_bytes(seal_commit, "seal/Info.plist")
+    resources = store.read_bytes(seal_commit, "seal/CodeResources")
+    entitlements_blob = store.read_bytes(seal_commit, "seal/Entitlements.blob")
+    der_blob = store.read_bytes(seal_commit, "seal/DER-Entitlements.blob")
+    identity = json.loads(store.read_bytes(seal_commit, "seal/identity.json"))
+    s8 = store.read_bytes(package_commit, S8_PACKAGE_PATH)
+    s10 = json.loads(store.read_bytes(package_commit, PACKAGE_RESULT_PATHS["S10"]))
+
+    fields, special_digests, code_slot_digests = parse_retained_code_directory(cd)
+    if hashlib.sha256(cd).hexdigest() != identity["code_directory_sha256"]:
         return failed("SEAL_PROJECTION_ELISION_INVALID", "CodeDirectory identity mismatch")
-    for slot, name in ((-1, "seal/Info.plist"), (-3, "seal/CodeResources"),
-                       (-5, "seal/Entitlements.blob"), (-7, "seal/DER-Entitlements.blob")):
-        if sha256_hex(members[name]) != image.special_slot_digests[slot]:
-            return failed("SEAL_PROJECTION_ELISION_INVALID", f"slot {slot} mismatch")
+    for slot, payload in ((-1, info), (-3, resources), (-5, entitlements_blob), (-7, der_blob)):
+        if hashlib.sha256(payload).hexdigest() != special_digests[slot]:
+            return failed("SEAL_PROJECTION_ELISION_INVALID", f"special slot {slot} mismatch")
     for slot in (-4, -6):
-        if image.special_slot_digests[slot] != "0" * image.fields.hash_size * 2:
-            return failed("SEAL_PROJECTION_ELISION_INVALID", f"unbound slot {slot}")
-    region = members["seal/code-region.bin"]
-    page = 2 ** image.fields.page_size_log2
-    for index, expected in enumerate(image.code_slot_digests):
-        if sha256_hex(region[index * page:(index + 1) * page]) != expected:
-            return failed("SEAL_PROJECTION_ELISION_INVALID", f"code slot {index}")
+        if special_digests[slot] != "0" * 64:
+            return failed("SEAL_PROJECTION_ELISION_INVALID", f"unbound slot {slot} nonzero")
+    page = 1 << fields.page_size_log2
+    for i, expected in enumerate(code_slot_digests):
+        if hashlib.sha256(region[i*page:(i+1)*page]).hexdigest() != expected:
+            return failed("SEAL_PROJECTION_ELISION_INVALID", f"code slot {i} mismatch")
+    measured = hashlib.sha256(s8).hexdigest()
+    if measured != B1_S8_EXTRACTION_SHA256 or s10.get("s8_digest") != measured:
+        return failed("S8_NOT_RETAINED_EXACTLY", "retained S8/B1/S10 mismatch")
     return satisfied()
 
-def tier0_escape_present() -> bool:
-    return False
-~~~
+def evaluate_tier1_gate(store, *, evaluation_commit,
+                        package_commit=None, ledger_commit=None):
+    context = load_tier1_context(
+        store, evaluation_commit=evaluation_commit,
+        package_commit=package_commit, ledger_commit=ledger_commit)
+    rows = evaluate_capability_rows(context)
+    rows[19] = _row_record(19, evaluate_p22(rows), {"rows": range(1,19)})
+    rows[20] = _row_record(
+        20, evaluate_p23(EVIDENCE_DAG_PREDICATE_IDS, TIER1_ROWS),
+        {"predicate_ids": EVIDENCE_DAG_PREDICATE_IDS})
+    if package_commit is None:
+        rows[21] = _row_record(
+            21, not_observed("GENERATION_B_TIER1_GATE_UNMET",
+                             "retained B/S13 evidence absent"),
+            {"package": None})
+    else:
+        seal_commit = context.seal_commit
+        rows[21] = _row_record(
+            21, reverification_row_21(
+                store, seal_commit=seal_commit, package_commit=package_commit),
+            {"seal_commit": seal_commit, "package_commit": package_commit})
+    return Tier1Result(rows)
+```
 
-Row 21 is not a predicate and is never inserted in REGISTRY.
+`parse_retained_code_directory` is a read-only parser over the retained CodeDirectory blob and exposes only the fields/digests needed above. It does not execute `codesign`. `ROW_CHECKERS` is an exact 1..18 mapping to the named functions in the table; a static assertion requires `set(ROW_CHECKERS) == set(range(1,19))`.
+
+`load_tier1_context` derives raw predicate inputs by fixed paths and verifier primitive records. Missing required evidence yields `NOT_OBSERVED`/FAILED from the named check; it never inserts SATISFIED as a default.
 
 - [ ] **Step 3 — GREEN and zero-gap proof**
 
-~~~bash
+```bash
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_tier1_gate.py -q
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
-~~~
+```
 
-Expected: exit 0. The first test mechanically derives the spec-table ↔ constants ↔ registry bijection. The second mechanically derives the P23 zero-gap state including P22. No prose gap count substitutes for these checks.
+- [ ] **Step 4 — commit**
 
-- [ ] **Step 4 — commit boundary**
-
-Changed-file set equals commit-file set:
-- src/gate0/feasibility/macos_stage_b_evidence_gate.py
-- tests/gate0/unit/test_evidence_dag_tier1_gate.py
-
-~~~bash
+```bash
 git add src/gate0/feasibility/macos_stage_b_evidence_gate.py tests/gate0/unit/test_evidence_dag_tier1_gate.py
 git diff --cached --name-only
-git commit -m "feat(evidence-dag): close 29-predicate Tier-1 registry mechanically"
-~~~
+git commit -m "feat(evidence-dag): derive all Tier-1 rows under verifier control"
+```
 
-Stop/refusal: any missing predicate, any P23 gap, or any attempt to make a missing runtime capability count as SATISFIED stops the task.
+Stop/refusal: no production stage, S11 builder, tracked ledger, or CLI may consume the private test-only aggregation helper or caller-authored row/predicate states.
 
 ---
 
