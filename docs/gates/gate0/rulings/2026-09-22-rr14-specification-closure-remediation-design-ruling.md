@@ -200,3 +200,89 @@ It is stale lower-authority material. Revision 15 neither modifies nor executes 
 ## 6. Certification boundary
 
 This ruling is an author-produced successor candidate. It is not independent certification. Independent Revision-15 review is required before any later owner/integration action.
+
+
+## 7. Binding Revision-15 closure decisions
+
+### DR15-01 — generation-derived run-scoped venv binding
+
+The existing P2 verifier-derived `generation_identity` determines exactly:
+`/private/tmp/vip-gate0/<generation_identity>` and
+`/private/tmp/vip-gate0/<generation_identity>/runtime/python-venv`.
+The namespace must be exclusively verifier-reserved for exactly one generation. Pre-existing collision,
+reuse, symlink/alias substitution, another-generation ownership, non-derived locator, or inability to
+establish exclusive verifier ownership fails. This binding is not seed authority and authorizes no
+directory creation, venv provisioning, package installation or profile-freeze measurement.
+
+### DR15-02 — exhaustive bounded enumeration and cross-root scope
+
+The two canonical Python roots are disjoint and non-nested. Every entry beneath every real directory is
+recursively enumerated lstat-first. Directory symlinks fail and are not traversed; dangling and unsupported
+filesystem entries fail. File symlinks produce no alias row and are classified by the one authorized root
+that owns their canonical regular-file target. Repeated aliases collapse before serialization. Hardlink
+pathnames remain pathname subjects. Canonical relative path identity is exact lossless UTF-8 with no
+Unicode normalization or case folding.
+
+### DR15-03 — exact S4 key sets
+
+`NOT_OBSERVED` has exactly the 20 non-baseline-value keys named by the governed spec.
+`MEASURED_AND_OWNER_PINNED` has exactly those keys plus both baseline digest/count keys. Every undeclared,
+duplicate, alias, missing, wrong-type or conflicting member fails. S4 remains non-authoritative.
+
+### DR15-04 — complete FAT outer grammar
+
+Supported FAT32/FAT64 big-endian containers use fixed 8-byte headers and respectively 20-byte/32-byte
+entries. All disk fields decode at declared widths; validation arithmetic uses mathematical non-negative
+integers. `nfat_arch >= 1`; complete table fit, positive slice size, metadata disjointness, in-file ranges,
+pairwise disjoint ranges, exact alignment and FAT64 reserved-zero are mandatory. Gaps/trailing bytes are
+permitted and ignored. Non-selected architecture payloads are opaque after outer validation. Exactly one
+allowed ARM64 slice is selected and its supported thin inner CPU type/subtype must equal the outer entry.
+
+### DR15-05 — complete accepted-command structural grammar
+
+The numeric `MACHO_LOAD_COMMAND_POLICY_V1` remains unchanged: 54 numeric rows, unknown values default
+`REJECT_UNSUPPORTED` without stripping `LC_REQ_DYLD`. The governed spec adds project-owned
+`TABLE-MACHO-LOAD-COMMAND-STRUCTURE-V1` with exactly one structural row for every accepted numeric value.
+No accepted command may defer well-formedness to parser/library defaults. All fixed sizes, count formulas,
+lc_str offsets/NULs, reserved/padding bytes, command-region bounds and trailing-byte laws are project-owned.
+
+For accepted `SUPPORTED_NONEDGE` commands containing references to other file regions, Revision 15 uses
+external-reference policy **A**: V1 command structural validity checks command-local fields/ranges only and
+deliberately does not dereference/validate the referenced external data as part of command validity. This
+preserves dependency-edge scope and removes parser-strictness divergence without adding an external-content
+dependency contract.
+
+## 8. Preservation rulings
+
+RR14-1 PASS and RR14-4 PASS are preserved. C² remains unamended. No DAG node, stage, rank, predicate,
+failure code, P19 class, P20 mode, retained raw native-closure artifact, runtime selector or optional seed
+is introduced. `OPTIONAL_TOOL_SEED_REGISTRY_V1 = []`. Historical B1 is not a future pass condition and
+`OD_1_B_ONLY` remains fixed.
+
+The frozen implementation plan remains blob
+`827ad4e19f56812562dc93376a36f33204800a8d` and is neither modified nor executed.
+
+## 9. RR14 finding disposition
+
+| Finding | Candidate disposition |
+|---|---|
+| `RR14-2-F01` | `CLOSED_IN_CANDIDATE` |
+| `RR14-2-F02` | `CLOSED_IN_CANDIDATE` |
+| `RR14-2-F03` | `CLOSED_IN_CANDIDATE` |
+| `RR14-2-F04` | `CLOSED_IN_CANDIDATE` |
+| `RR14-3-F01` | `CLOSED_IN_CANDIDATE` |
+| `RR14-3-F02` | `CLOSED_IN_CANDIDATE` |
+
+No row requires a new owner architecture decision. These are author-side candidate dispositions and do
+not self-certify independent closure.
+
+## 10. Evidence / execution boundary
+
+`PYTHON_NATIVE_CLOSURE_BASELINE = NOT_OBSERVED`.
+`GENERATION_B_ELIGIBILITY = BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`.
+
+The only lawful future baseline sequence remains: separate owner authorization → actual local measurement
+→ genuinely MEASURED digest/count → later narrow owner-approved seed-profile record → event-time exact
+recomputation. This ruling performs and authorizes none of those acts.
+
+Independent Revision-15 review is required.
