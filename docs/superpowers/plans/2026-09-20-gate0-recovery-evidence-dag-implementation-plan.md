@@ -4343,11 +4343,12 @@ git commit -m "test(evidence-dag): add cross-surface revision-7 falsifiers"
 ## Authority Separation for Future Execution
 
 A. **Plan approval** — independent plan review followed by owner approval of this exact frozen plan candidate.
-B. **Implementation authorization** — a separate explicit owner node, G0-O01B-IMPLEMENTATION-AUTH. It is not granted by plan approval and is currently NO.
-C. **Generation-B runtime policy** — a separate owner-governed runtime decision. It is not granted by implementation authorization.
-D. **Live Stage-B probe authorization** — a separate explicit owner authorization. It is currently NO.
-E. **Model/download/dependency/entitlement exceptions** — each requires separate explicit owner authorization if later needed; none is granted here.
-F. **Gate promotion** — a separate owner decision after admissible evidence; it is not implied by any earlier authority.
+B. **Implementation authorization** — a separate explicit owner node, G0-O01B-IMPLEMENTATION-AUTH. It is not granted by plan approval and is currently NO. It authorizes code/static/shim implementation only, not actual target-Mac build/sign execution.
+C. **Actual build/sign runtime authorization** — a further separate owner-gated runtime action. It is currently NO and is not implied by implementation authorization.
+D. **Generation-B runtime policy** — a separate owner-governed runtime decision. It is not granted by implementation authorization.
+E. **Live Stage-B probe authorization** — a separate explicit owner authorization. It is currently NO.
+F. **Model/download/dependency/entitlement exceptions** — each requires separate explicit owner authorization if later needed; none is granted here.
+G. **Gate promotion** — a separate owner decision after admissible evidence; it is not implied by any earlier authority.
 
 Actual signed build identity, CodeDirectory/CDHash/codesign-derived facts, App-Sandbox denial, target-local runtime/tool facts and live Stage-B attempts are OWNER_GATED_RUNTIME evidence. They are downstream of effective runtime policy and explicit live-probe authorization, never an early preflight task.
 
@@ -4372,9 +4373,14 @@ Future implementers must follow the project protocols and the Superpowers workfl
   `docs/project/STATE_MAINTENANCE_PROTOCOL.md`.
 - After independent review and owner plan approval, wait for the separate explicit G0-O01B-IMPLEMENTATION-AUTH node. Only then may an implementation worktree start. The recommended execution method after that authorization is DeepSeek Harness + `superpowers:subagent-driven-development`.
 
-**What this plan does NOT authorize:** implementation, a live Stage-B v3 probe, any provider-shaped
-network attempt, any Generation-B execution, a Gate promotion, or a build/sign operation outside the
-explicitly gated Task 16 step. Those remain separate, later, explicitly owner-authorized acts.
+**What this plan does NOT authorize:** implementation, any actual build/sign execution, any target-Mac
+Swift/codesign invocation, a live Stage-B v3 probe, any provider-shaped network attempt, any Generation-B
+execution, or Gate promotion. Plan approval authorizes none of them.
+
+After the separate future `G0-O01B-IMPLEMENTATION-AUTH` node, Task 16 may implement handoff code,
+static validation and shim-based unit tests only. **Actual target-Mac build/sign execution still requires a
+separate later owner-gated runtime authorization.** Generation-B runtime policy, live Stage-B authorization,
+model/download/dependency/entitlement exceptions and Gate promotion remain further distinct authorities.
 
 ---
 
