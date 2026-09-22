@@ -3417,8 +3417,16 @@ def _preimage_exists(store: GitObjectStore, digest: str, *, package_commit: str,
 def assign_retention_mode(store: GitObjectStore, recorded: RecordedValue, *,
                           package_commit: str, evaluation_commit: str,
                           elision_bindings: Mapping[str, str]) -> str | None:
-    if recorded.kind == "commit":
-        return MODE_A if store.exists(recorded.value) else None
+    if recorded.kind == "commit_oid":
+        return MODE_A if store.exists(recorded.value) and store.object_type(recorded.value) == "commit" else None
+    if recorded.kind == "tree_oid":
+        return MODE_A if store.exists(recorded.value) and store.object_type(recorded.value) == "tree" else None
+    if recorded.kind == "blob_oid":
+        retained_blob_ids = set(store.list_tree(package_commit).values())
+        retained_blob_ids |= set(store.list_tree(evaluation_commit).values())
+        return MODE_A if recorded.value in retained_blob_ids else None
+    if recorded.kind != "content_sha256":
+        return None
     if _preimage_exists(store, recorded.value, package_commit=package_commit,
                         evaluation_commit=evaluation_commit):
         return MODE_A
