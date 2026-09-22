@@ -1,256 +1,186 @@
-# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 9 — REVISION-8 REVIEW REMEDIATION SUCCESSOR**
 
-**Run:** `run-20260922-gate0-rev8-remediation-v1`  
-**Author:** ChatGPT Gate-0 Revision-8 remediation author (GPT-5.6 Sol / High), operating only within the
-owner-delegated specification-remediation scope on
-`chatgpt/gate0-rev8-remediation-v1`.  
-**Revision identity:** **REVISION 9 — REVISION-8 REVIEW REMEDIATION SUCCESSOR**. It preserves the certified
-Revision-7 architecture, the historical `G0-N4A-OPTION-B-D1` amendment, and applies only the frozen
-Revision-8 review-convergence decisions AD-R8-01, AD-R8-02 and AD-R8-03 plus mechanically necessary
-closure repairs.  
-**Immediate historical predecessor:** the failed frozen **Revision 8** review subject
-`e70b46aa3607d8719f06eecb0828f53b066ace0d`, spec blob
-`db7436be7e538fb2d1dc401db900109567c45cd7`. It remains immutable historical evidence and is not
-relabelled as certified.  
-**Certified semantic predecessor:** **Revision 7**, frozen at commit
-`9c9d1f7e63b7015cf628aadfd493210a430c02f7` with spec blob
-`c2011ad8874a24d8d3459e20cf6d89d53472ccc1`, disposition
-`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_CERTIFIED`.  
-**Remediation branch base SHA:** `e70b46aa3607d8719f06eecb0828f53b066ace0d`. The live Gate-0 controller
-was independently re-resolved before authoring as `246bc4abadbc74a7ff0690cd45b7b606c5354bbc`; neither it nor
-canonical `main` is mutated by this specification-remediation branch.  
-**Revision-9 self-identity is deliberately absent from this file.** This document carries **no eventual
-Revision-9 commit SHA, tree SHA, blob id, or digest of its own revision**. Those identities do not exist
-until a later freeze and may be recorded only forward in run/review evidence after they exist.  
-**Canonical `main`:** not modified by this revision-authoring branch.  
-**Architecture authority:** `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`.  
-**Predecessor design authority:** `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`
-(decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`), preserved for every
-decision not expressly amended by the successor ruling.  
-**Immediate design predecessor:**
-`docs/gates/gate0/rulings/2026-09-22-n4a-boundary-primitive-design-ruling.md`
-(decision-record id `GATE0-N4A-BOUNDARY-PRIMITIVE-DESIGN-RULING-2026-09-22`), preserving the historical
-`G0-N4A-OPTION-B-D1` amendment.  
-**Current convergence successor design authority:**
-`docs/gates/gate0/rulings/2026-09-22-rev8-review-convergence-design-ruling.md`
-(decision-record id `GATE0-REV8-REVIEW-CONVERGENCE-DESIGN-RULING-2026-09-22`), freezing AD-R8-01,
-AD-R8-02 and AD-R8-03.  
-**Selected architecture:** **A′** — privacy-reduced, content-addressed, CodeDirectory-anchored build-output
-evidence projection, **absorbed by the existing node `S9`**. Revision 9 does **not** replace A′.
+# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 10 — REVISION-9 TARGETED-REVIEW SUCCESSOR**
 
-**Status:** `GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REVISION_DRAFT`. This is a **design specification draft / review candidate**, not a certification, not an implementation plan, not an implementation
-authorization, and not a runtime policy decision for any generation. Candidate-freeze state, if reached
-after author verification, is recorded **forward only outside this file**; this specification never carries
-its own eventual commit/tree/blob identity. **No `PASS` is claimed** for Gate 0, Stage B, independent
-Revision-9 remediation review, or any generation, and no runtime test is claimed to have been executed.
+**Run:** `run-20260922-gate0-rev10-successor-v1`  
+**Author:** ChatGPT Gate-0 Revision-10 successor specification author (GPT-5.6 Sol / High), operating
+only within the owner-delegated architecture/specification-remediation scope on
+`chatgpt/gate0-rev10-successor-v1`.  
+**Revision identity:** **REVISION 10 — REVISION-9 TARGETED-REVIEW SUCCESSOR**. It preserves Revision 7
+as the certified semantic predecessor; preserves failed Revision 8 and failed Revision 9 as historical
+review evidence; preserves the historical N4a B+D1 architecture except where directly strengthened here;
+and applies the bounded successor decisions AD-R9-01..05 frozen by the current successor ruling.  
+**Immediate historical predecessor:** failed targeted-review **Revision 9** at
+`44efd6276193590f21ad17620ed8e33111ee579a`, spec blob
+`b241a73a80a51ab2bc477dae0730e62beaf8c65f`. The later freeze-record commit
+`d350f984abcdbb3c63e2d8175bf00b4612430586` is metadata only and is not substituted for that subject.  
+**Certified semantic predecessor:** Revision 7 at
+`9c9d1f7e63b7015cf628aadfd493210a430c02f7`, spec blob
+`c2011ad8874a24d8d3459e20cf6d89d53472ccc1`.  
+**Successor-author branch base:** exactly
+`44efd6276193590f21ad17620ed8e33111ee579a`. No reviewer branch and no later freeze-record commit is used
+as a base.  
+**Revision-10 self-identity is deliberately absent from this file.** This file contains no eventual
+Revision-10 review-subject SHA, tree SHA, spec blob id or digest of its own revision. Those identities are
+recorded forward only after the candidate exists.  
+**Current successor design authority:**
+`docs/gates/gate0/rulings/2026-09-22-rev9-targeted-review-successor-design-ruling.md`
+(decision-record id
+`GATE0-REV9-TARGETED-REVIEW-SUCCESSOR-DESIGN-RULING-2026-09-22`).  
+**Selected architecture:** **A′**, still the privacy-reduced, content-addressed, CodeDirectory-anchored
+build-output evidence projection absorbed by existing node `S9`, with OD-1 fixed at
+**`OD_1_B_ONLY`** and the replacement security baseline
+**`VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`**.
+
+**Status:** `GATE0_RECOVERY_EVIDENCE_DAG_SPEC_REVISION_DRAFT`. This is a design/specification review
+candidate only: not an implementation plan, not implementation authorization, not a runtime policy,
+not a Gate promotion and not independent certification. No runtime `PASS`, Generation-B event, build/sign,
+live Stage-B execution, provider/model activity, or protected-media activity is claimed.
 
 ---
+
 
 ## 1. Authority, revision identity, and scope
 
 | Item | Identity | State |
 |---|---|---|
-| Shared contracts (DO NOT MODIFY) | `docs/architecture/CANONICAL_CONTRACTS.md`, blob `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` | byte-unchanged |
-| Governing C² specification | `docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md` rev-6, FINAL-OWNER-APPROVED, blob `f0d070f6e34ca107c03c8cfd35b79b246110f4a0` | byte-unchanged |
-| Frozen v3 implementation plan | `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` rev-9, blob `f6b89017f61ffc5dce4e6b1f2fe9929b268b353f` | byte-unchanged |
-| Historical recovery design | `docs/audits/2026-09-19-gate0-stage-b-c2-v3-reproducibility-recovery-design.md`, blob `1454b4649872905ef49d12191ddfaf6e96d0481d` | byte-unchanged; not patched again |
-| **Failed immediate historical predecessor** | Revision 8 at `e70b46aa3607d8719f06eecb0828f53b066ace0d`, spec blob `db7436be7e538fb2d1dc401db900109567c45cd7` | independently reviewed failed candidate; immutable historical evidence, not certified |
-| **Certified semantic predecessor** | Revision 7 at `9c9d1f7e63b7015cf628aadfd493210a430c02f7`, spec blob `c2011ad8874a24d8d3459e20cf6d89d53472ccc1`; evidence: `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/ledger.md` and `docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/certification-closeout.md` | certified predecessor; historical evidence preserved by reference |
-| **Predecessor design authority for unaffected decisions** | `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, decision-record id `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` | remains governing except to the limited extent expressly superseded by the 2026-09-22 successor ruling |
-| **Immediate design predecessor** | `docs/gates/gate0/rulings/2026-09-22-n4a-boundary-primitive-design-ruling.md`, decision-record id `GATE0-N4A-BOUNDARY-PRIMITIVE-DESIGN-RULING-2026-09-22` | preserved historical B+D1 successor authority; superseded only within the explicit convergence scope |
-| **Current convergence successor design authority** | `docs/gates/gate0/rulings/2026-09-22-rev8-review-convergence-design-ruling.md`, decision-record id `GATE0-REV8-REVIEW-CONVERGENCE-DESIGN-RULING-2026-09-22` | current design authority for AD-R8-01..03 and directly dependent remediation semantics |
-| **Owner-delegated convergence direction** | `docs/agent-runs/run-20260922-gate0-rev8-independent-review-v1/owner-delegated-architecture-direction.md` at `review/gate0-rev8-moderator-convergence-v1@94809512f5ff9f4d34d0869a3e25ad6efe75786d`, blob `8f1120cca42e3391219b0f221f540823f2a90700` | explicit conversational delegation durably recorded; **cryptographic owner attestation is not claimed** |
-| **Repository-recorded owner approval** | `docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/g0-n4a-option-b-d1-owner-approval.md` at `planning/chatgpt-first-remaining-work-v1@aca402721f94672d61e14cda04b4678795ba6a87` | explicit owner architecture approval is recorded; **cryptographic owner attestation is not claimed** |
-| Architecture authority; revision-1 failure record; revision-2 blocker register; local-defect interaction matrix; 227-row prior-findings matrix; formal state surface | `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-final-review-closeout.md`; `docs/audits/2026-09-20-gate0-recovery-evidence-dag-spec-revision-closeout.md`; `docs/agent-runs/run-20260920-gate0-build-output-identity-architecture-review/lanes/LANE-F-local-defect-interaction.md`; `docs/agent-runs/run-20260920-gate0-recovery-evidence-architecture-reset/lanes/LANE-F-findings-matrix.md`; `docs/gates/gate0/COORDINATOR_STATE.md` | preserved historical/current repository evidence; not rewritten by this revision slice |
+| Shared contracts | `docs/architecture/CANONICAL_CONTRACTS.md`, blob `c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` | byte-unchanged |
+| Governing C² specification | `docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md` rev-6, blob `f0d070f6e34ca107c03c8cfd35b79b246110f4a0` | byte-unchanged; no amendment required by this successor |
+| Frozen v3 C² implementation plan | `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` rev-9, blob `f6b89017f61ffc5dce4e6b1f2fe9929b268b353f` | byte-unchanged |
+| Frozen recovery Evidence-DAG implementation plan | `docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md`, blob `827ad4e19f56812562dc93376a36f33204800a8d` | byte-unchanged; **not revised or approved by this turn** |
+| Historical recovery design | `docs/audits/2026-09-19-gate0-stage-b-c2-v3-reproducibility-recovery-design.md`, blob `1454b4649872905ef49d12191ddfaf6e96d0481d` | byte-unchanged |
+| Certified semantic predecessor | Revision 7 at `9c9d1f7e63b7015cf628aadfd493210a430c02f7`, spec blob `c2011ad8874a24d8d3459e20cf6d89d53472ccc1` | certified historical authority |
+| Failed Revision 8 | frozen failed review subject and its review evidence | preserved; not certified |
+| Failed immediate predecessor | Revision 9 at `44efd6276193590f21ad17620ed8e33111ee579a`, spec blob `b241a73a80a51ab2bc477dae0730e62beaf8c65f` | failed targeted review; immutable historical evidence |
+| Root design authority | `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md` | preserved except where explicitly superseded |
+| Historical B+D1 successor authority | `docs/gates/gate0/rulings/2026-09-22-n4a-boundary-primitive-design-ruling.md`, blob `82f035fbe45f4af99a72174b7af7bdb54609789e` | preserved except where directly dependent on this successor |
+| Revision-8 convergence authority | `docs/gates/gate0/rulings/2026-09-22-rev8-review-convergence-design-ruling.md`, blob `9570052f5b3af5a180f13bbdcd1dc246566e2c1d` | preserved except where this successor explicitly supersedes it |
+| **Current Revision-10 successor authority** | `docs/gates/gate0/rulings/2026-09-22-rev9-targeted-review-successor-design-ruling.md`, decision-record id `GATE0-REV9-TARGETED-REVIEW-SUCCESSOR-DESIGN-RULING-2026-09-22` | current bounded design authority for AD-R9-01..05 |
+| Moderator adjudication / owner-delegated direction | `review/gate0-rev8-moderator-convergence-v1@a7df39951f8e7dbbf444962e63210f89715c19b8`, `docs/agent-runs/run-20260922-gate0-rev9-targeted-review-v1/moderator-adjudication-and-successor-direction.md`, blob `ecef25c11ab0dd50fc2688626087b6588752ce9e` | owner-delegated architecture convergence; **no cryptographic owner attestation claimed** |
+| RR9-1 | head `6ad8c92fd20eeb1caa43a0b33ff472a7b9ac6e58`, memo blob `6ff39a4883e0bc7a3a63152380bfab569b43492a` | `CLOSED_BY_REVIEW` |
+| RR9-2 | head `caa0c26032ea1d6e554e5bb9dae40bf6a48ba196`, memo blob `6a10d524a4a5173b2ff87e6e71bc37cd21904876` | F01 material blocker; F02 nonblocking successor fix |
+| RR9-3 | head `fdc18815572fbe58711dd0e2505cc94105d2df0e`, memo blob `bd35a31e28cbafe7051a22edbe1b03ab330e6c6a` | AD-01 architecture blocker resolved by current ruling; NB-01 successor fix |
 
-### 1.1 Revision identity and predecessor
+### 1.1 Revision identity and history policy
 
-This section contains **only** what is needed to interpret the **current** normative artifact. It is
-deliberately small. It is **not** a change log, and it is **not** an exhaustive defect/change table.
+**Current revision:** **REVISION 10 — REVISION-9 TARGETED-REVIEW SUCCESSOR**.
 
-**A. Current revision.** **REVISION 9 — REVISION-8 REVIEW REMEDIATION SUCCESSOR.**
+The immediate historical predecessor is failed Revision 9 at the exact subject/blob above. Failed
+Revision 8 remains preserved behind it; Revision 7 remains the certified semantic predecessor. This
+revision never upgrades a failed review to certification and never rewrites predecessor review evidence.
 
-**B. Immediate historical predecessor.** Failed frozen **Revision 8** — review-subject commit
-`e70b46aa3607d8719f06eecb0828f53b066ace0d`, frozen spec blob
-`db7436be7e538fb2d1dc401db900109567c45cd7`. Its failed independent-review evidence is preserved and is
-not upgraded to certification.
+The specification intentionally does not maintain an exhaustive changed-section list. Exact revision
+history belongs to Git and run/review evidence. Mutable repository-wide measurements belong in run
+evidence rather than in normative prose. Historical findings remain preserved by reference.
 
-**C. Certified semantic predecessor.** Revision 7's recorded disposition is
-`GATE0_RECOVERY_EVIDENCE_DAG_SPEC_FINAL_CERTIFIED`. Its frozen subject is
-`9c9d1f7e63b7015cf628aadfd493210a430c02f7`, spec blob
-`c2011ad8874a24d8d3459e20cf6d89d53472ccc1`; durable sources are
-`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/ledger.md` and
-`docs/agent-runs/run-20260920-gate0-recovery-evidence-dag-spec-revision7/certification-closeout.md`.
-Revision 9 preserves those certified semantics except where later owner-authorized design rulings
-explicitly supersede a bounded point. It does **not** rewrite, reinterpret or erase Revision-7 or failed
-Revision-8 evidence.
+The current successor decisions are numbered after the inherited historical decisions rather than
+renumbering them. Historical DR-1/DR-2/DR-9 remain truthful records of the earlier OD-1(a)/B1 design, but
+their **future-generation role is expressly superseded** by the current successor ruling; they are not live
+Revision-10 predicates.
 
-**D. History policy — normative.** **THE CURRENT SPECIFICATION SHALL NOT CONTAIN A MANUALLY MAINTAINED
-EXHAUSTIVE CHANGED-SECTION LIST.** Exact change history — which files and sections changed in which
-revision, and every per-revision defect register — is **repository history and run evidence**, obtained
-from Git and from each turn's run ledger, audit reports and certification closeouts. This specification may
-name **its own revision number**, **its immediate predecessor**, **the predecessor's disposition** and
-**durable evidence paths**; it must **not** normatively duplicate the full diff, and it must **not** turn
-this rule into a counted list of the sections it affects. The same discipline governs **mutable
-repository-wide statistics** (file counts, byte counts, per-command line offsets and similar
-whole-repository measures): they are run/audit evidence, they are not asserted here as current, and a
-figure that is not a property of a table in this document belongs in the run ledger or audit rather than in
-normative text.
+### 1.2 Scope and explicit non-authorization
 
-**E. Historical evidence.** Revision-7 certification evidence and all prior remediation/certification
-findings — including the `MB-*` register, the `MB-A…H` residual family, the `P-MB-*` prior-material
-set, and the `MC-*`/`RC-*` architecture-reset families — remain preserved **by reference** in their
-named frozen closeouts, ledgers and Git history. Historical audit records, including the failed Revision-8 subject and its independent-review evidence, are not rewritten by Revision 9;
-§16.2 continues to define the two deterministic closure domains already present in the predecessor.
+This specification does **not** authorize implementation, implementation-plan creation/modification/
+execution, build/sign execution, Generation B, live Stage B, provider/model calls, downloads,
+protected/archive-media processing, a runtime policy decision, Gate promotion, canonical-main mutation,
+or destructive cleanup. It does not approve the frozen recovery implementation plan.
 
-**F. Explicit non-claims.** This section does **not** claim, and no other section of this specification may
-claim, that all changed sections are enumerated here, that every historical finding is restated, or that a
-repository commit cryptographically attests the owner's approval. The normative specification describes
-the **current** design; historical audits and frozen closeouts describe how it was reached. The historical
-`DR-1`…`DR-9` decisions remain current normative content through their predecessor design record except
-where the historical B+D1 ruling expressly amends the narrow N4a boundary-primitive subject; `DR-10`
-records that historical amendment, while `DR-11`…`DR-13` below record the frozen Revision-8 review
-convergence decisions without silently renumbering or reinterpreting `DR-1`…`DR-10`.
+**Runtime policy remains separate.** A future Generation-B runtime policy decision remains a separate
+pre-execution artifact under `CANONICAL_CONTRACTS.md` §5. Nothing in this design is runtime `ALLOW`.
 
-### 1.2 Scope
+This revision does not modify C². The C² compatibility conclusion is narrow: C² requires the unchanged
+renderer and generation-local byte identity where applicable; it contains no B1 token and no historical
+`c6e5d058...` cross-generation literal requirement. Exact frozen-S1 rendering, P14/P15, P4, P8 and the
+new verifier-derived key/value closure preserve that higher-authority security property without a C²
+amendment.
 
-This specification does **not** authorize implementation; implementation-plan creation, modification, or
-execution; build or signing execution; Generation-B execution; live Stage-B execution; provider or model
-calls; dependency or model downloads; protected/archive-media processing; a runtime policy decision; or
-Gate promotion. This Revision-9 remediation candidate is **not independently certified**; candidate-freeze state, if any,
-is recorded forward-only in the run evidence and is not self-asserted by this file.
 
-It does **not** rewrite the C² specification, the revision-9 plan, the historical recovery design,
-historical audit records, or `COORDINATOR_STATE.md`. It does **not** claim cryptographic owner
-attestation. The repository-recorded owner approval authorizes the successor **architecture/specification
-amendment only**; it is not implementation authorization and is not runtime policy approval.
-
-**Nothing in this specification may be read as a runtime policy decision.** The future Generation-B
-runtime policy decision remains a **separate pre-execution artifact** under `CANONICAL_CONTRACTS.md` §5
-and is not created, implied or pre-empted here (§10.1).
-
----
-
-## 2. Selected architecture, successor design authority, and the `OD-1(a)`-only scope
+## 2. Selected architecture, successor design authority, and the `OD_1_B_ONLY` scope
 
 ### 2.1 Three non-collapsible principles
 
-*(P-A)* A path is not identity: the measurement subject is never selected by a producer-authored path or a
-caller-supplied argument. *(P-B)* A digest is identity only for the bytes actually measured: an independent
-expected identity must exist for those bytes. *(P-C)* Retention is what makes later re-measurement
-possible: the measured bytes need a durable, independently re-resolvable home.
+*(P-A)* A path is not identity: producer/caller path choice never selects a measurement or policy subject.
+*(P-B)* A digest is identity only for the bytes actually measured: exact preimages and independent expected
+truth remain necessary. *(P-C)* Retention makes later re-measurement possible: later audit uses only
+retained subjects that actually exist.
 
-**A′ remains selected.** Revision 9 does **not** replace or reopen architecture A′. The tracked object
-created at the build boundary remains **`SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL`** — a privacy-reduced,
-content-addressed projection absorbed by existing node `S9`. The exact signed output may exist
-transiently at `N4a`, but the naive complete signed `.app` byte tree and exact signed bundle remain
-**prohibited from tracked retention**. The seal permanently retains only the governed privacy-minimal
-evidence required for later independent verification.
+A′ remains selected. The tracked N4a build-output object remains the privacy-reduced
+`SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` absorbed by existing `S9`. The complete signed application remains
+transient through N5 and prohibited from tracked retention.
 
-Revision 9 preserves the historical owner-approved `G0-N4A-OPTION-B-D1` amendment **within A′** and applies
-three frozen review-convergence decisions: AD-R8-01, AD-R8-02 and AD-R8-03. The N4a event primitive remains
-absorbed into existing `S9`; no new DAG node is introduced. The exact `S1` renderer handoff and exact `S2`
-signer-entitlement handoff are measured by the verifier-owned boundary while `S7` remains their durable
-exact-preimage home. AD-R8-01 separates the transient event-time N5 `codesign` subject from durable commit
-`B`; AD-R8-02 makes exact S1 paths non-personal by construction under one verifier-materialized canonical
-execution root; AD-R8-03 assigns the P17 authority-record digest to ordinary P20 Mode A through existing
-P19 arm (d). The truth conditions of `P3a`, `P3b`, and `P4` remain unchanged. The complete signed
-application remains prohibited from tracked retention.
+Revision 10 applies five current successor decisions while preserving unaffected predecessor architecture:
 
-### 2.2 Design authority and the applied decisions
+- AD-R9-01 closes the N4a→N4b **measurement-origin** hole with one production measure-and-handoff boundary
+  plus a test-only sentinel measurement-oracle seam;
+- AD-R9-02 exercises the historical reconsideration trigger and fixes `OD_1_B_ONLY` at design time;
+- AD-R9-03 replaces the historical universal B1 gate with
+  `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`;
+- AD-R9-04 keeps the generation-scoped privacy root but closes every renderer-consumed S1 path to a
+  deterministic verifier-owned role;
+- AD-R9-05 makes P19 arm (d)'s full tuple deterministic without a fifth reference class or third P20 mode.
 
-Revision 9 has a **three-record design-authority chain**:
+### 2.2 Design-authority chain and applied decisions
 
-1. root predecessor authority
-   `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`
-   (`GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`) continues to govern every unaffected
-   decision;
-2. immediate design predecessor
-   `docs/gates/gate0/rulings/2026-09-22-n4a-boundary-primitive-design-ruling.md`
-   (`GATE0-N4A-BOUNDARY-PRIMITIVE-DESIGN-RULING-2026-09-22`) preserves the owner-approved
-   `G0-N4A-OPTION-B-D1` amendment; and
-3. current convergence successor authority
-   `docs/gates/gate0/rulings/2026-09-22-rev8-review-convergence-design-ruling.md`
-   (`GATE0-REV8-REVIEW-CONVERGENCE-DESIGN-RULING-2026-09-22`) supersedes the immediate design predecessor
-   **only within AD-R8-01..03 and their directly dependent remediation semantics**.
+The governing chain is:
 
-Architecture A′ is therefore amended narrowly, not replaced. Both predecessor rulings remain immutable
-historical authority records and continue to govern every unaffected decision.
+1. root ruling:
+   `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`;
+2. B+D1 ruling:
+   `docs/gates/gate0/rulings/2026-09-22-n4a-boundary-primitive-design-ruling.md`;
+3. Revision-8 convergence ruling:
+   `docs/gates/gate0/rulings/2026-09-22-rev8-review-convergence-design-ruling.md`;
+4. current successor:
+   `docs/gates/gate0/rulings/2026-09-22-rev9-targeted-review-successor-design-ruling.md`.
 
-| Decision | Application in this revision |
+The first three remain immutable historical authority. The fourth supersedes only the explicitly named
+OD-1/B1, canonical-role, CR-01 mechanical-origin, and arm-(d) mechanics plus directly dependent wording.
+
+| Decision | Revision-10 application |
 |---|---|
-| **DR-1 / `OD-1 = (a)`** | The governing recovery path retains and applies **B1**. The governing baseline object is the verifier-derived `codesign` entitlement extraction from the signed build output. Generation-local reproducibility does **not** replace B1 and is strictly weaker (§11) |
-| **DR-2 / `OD-4`** | `B1` is the byte-exact equality of `sha256(S8_VERIFIER_EXTRACTION_BYTES)` with the normative constant; the extraction is retained as post-build evidence with the derivation and retention semantics of §8.4 |
-| **DR-3 / `OD-6`** | Generation B **must not** execute before the required Tier-1 machine enforcement exists and verifies. There is no procedural Tier-0 Generation-B execution path (§14.2) |
-| **DR-4 / `OD-8`** | YES for the **design scope** of the required verifier/allowlist strengthening, including the production host surface required to make verifier-derived bundle evidence real. No implementation is authorized by this revision |
-| **DR-5 / `OD-9`** | YES, **only** for the governed privacy-reduced build-output evidence projection defined by A′. Tracking the naive complete signed `.app` bundle is **not** authorized |
-| **DR-6 / `OPEN-B2`** | `GENERATION_SCOPED_ONLY`. `STANDING` is not a member of any vocabulary, predicate or branch in this specification; the structural proof is §12.4 |
-| **DR-7 / `OD-C1`** | Track **only** the governing minimal projection. No human-readable certificate common name, email address, personal name, designated-requirement expression, or redundant standalone team-identifier field may appear in new tracked evidence (§12) |
-| **DR-8** | Generation A remains sealed historical failure and is never laundered |
-| **DR-9** | This specification supports **`OD-1(a)` only** — historical **B1 retained and mandatory** |
-| **DR-10 / `G0-N4A-OPTION-B-D1`** | Historical B+D1 amendment preserved: within existing A′, retain the N4a boundary primitive in existing verifier-owned `S9` with **no new node**; the verifier-owned boundary measures the exact `S1` renderer handoff and exact `S2` signer-entitlement handoff, while `S7` remains their exact-preimage home. `P3a`/`P3b`/`P4` truth conditions remain unchanged. |
-| **DR-11 / AD-R8-01** | N5 operational `codesign` extraction uses the verifier-owned transient sealed signed application produced at N4a as its event-time subject. Commit `B` remains the durable privacy-reduced seal/projection and identity anchor, not the operational `codesign` subject. Exact captured S8 bytes are retained in S13 and later B1 hashes those retained bytes without re-running `codesign`. |
-| **DR-12 / AD-R8-02** | Generation-B-capable rendering uses exactly `VERIFIER_MATERIALIZED_CANONICAL_ROOT_V1`: `/private/tmp/vip-gate0/<generation_identity>/root`; every renderer-consumed path in S1 is absolute, verifier-materialized and inside that root, with no user/home prefix, producer alias or outside-root indirection. |
-| **DR-13 / AD-R8-03** | P19 remains four classes and P20 remains two modes. The current successor authority-record bytes and P17 digest resolve through existing arm (d) and are ordinary Mode-A `RETAINED_OBJECT` evidence. No design-record exemption survives. |
+| **DR-1 / DR-2 / DR-9 — historical predecessor state** | Historical OD-1(a), B1 byte-literal baseline and OD-1(a)-only scope are preserved as historical decisions but **superseded for future Generation-B truth** by DR-15/DR-16 below. |
+| **DR-3 / `OD-6`** | Tier-1 machine enforcement must exist and verify before Generation B may execute. |
+| **DR-4 / `OD-8`** | Verifier/allowlist strengthening remains design-required; this revision authorizes no implementation. |
+| **DR-5 / `OD-9`** | Only the governed privacy-reduced projection may be tracked; complete signed-app retention remains prohibited. |
+| **DR-6 / `OPEN-B2`** | `GENERATION_SCOPED_ONLY` remains; no standing runtime authorization exists. |
+| **DR-7 / `OD-C1`** | Minimal governed tracked projection and signing-identity privacy/minimization remain. |
+| **DR-8** | Generation A remains sealed historical failure. |
+| **DR-10 / `G0-N4A-OPTION-B-D1`** | Existing `S9` primitive remains; P3a/P3b/P4 truth conditions remain unchanged. |
+| **DR-11 / AD-R8-01** | N5 event-time `codesign` subject is the verifier-owned transient signed application; B is the durable projection/identity anchor; exact S8 is retained. Historical-B1 future-gate wording is superseded. |
+| **DR-12 / AD-R8-02** | Generation-scoped root `/private/tmp/vip-gate0/<generation_identity>/root` remains; arbitrary-descendant freedom is superseded by the closed role map of §12.2. |
+| **DR-13 / AD-R8-03** | P19 remains four classes and P20 two modes; P17 authority bytes/digest remain ordinary arm-(d) Mode-A evidence. |
+| **DR-14 / AD-R9-01** | Production capability is constructed directly from the measurement-operation returns at one measure-and-handoff boundary; Tier-1 uses a test-only non-content sentinel oracle to distinguish origin from equal-value recomputation. |
+| **DR-15 / AD-R9-02** | `OD_1_B_ONLY` is design-time fixed. Historical B1 is preserved as historical evidence but is not a future pass predicate. No runtime A/B selector or fallback exists. |
+| **DR-16 / AD-R9-03** | `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` is the future anti-widening baseline: independently derive expected key/value policy from exact S1 + closed role contract + frozen renderer/schema semantics and compare with observed signed S8 policy. |
+| **DR-17 / AD-R9-04** | Keep generation isolation/privacy root; exact role paths replace arbitrary in-root descendants. |
+| **DR-18 / AD-R9-05** | Arm (d) derives `commit_id` and `strict_ancestry` deterministically from the frozen controller evaluation point; no producer choice. |
 
-**Historical numbering is preserved.** `DR-10` is the historical B+D1 successor decision. `DR-11`…`DR-13`
-are the convergence successor decisions. They do not renumber, reinterpret or republicate earlier decisions.
+### 2.3 `OD_1_B_ONLY` is fixed design, not runtime branching
 
-**`OD-1(a)`-only is a structural property of this revision, not a promise.** Revision 9 deliberately
-carries **no** live `OD-1(b)` branch:
+The earlier reconsideration trigger
+`FUTURE_OD1_B_REQUIRES_NEW_OWNER_RULING_AND_SPEC_REVISION` has now been exercised by the current durable
+successor ruling and this successor specification.
 
-1. there is **no** generation-scoped owner-ruling artifact, **no** owner delta artifact, **no** ruling
-   resolver, **no** branch selector, and **no** supersession machinery;
-2. **no** producer-authored field can disable, weaken or re-target B1;
-3. **no** field in any artifact of this design carries `od_1_reading`, `baseline_policy`,
-   `supersession_permitted`, `generation_applicability`, `scope`, or a `STANDING` token;
-4. the historical discussion of `OD-1(b)`, of the former nodes `S5`/`S6` and of supersession deltas is
-   preserved **by reference only**, at
-   `docs/audits/2026-09-20-gate0-build-output-identity-architecture-review.md` and
-   `docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md`'s revision-2 history. It is
-   **non-normative history** and must not be re-admitted as executable structure without a new owner
-   ruling and a new specification revision.
+`OD_1_B_ONLY` does **not** resurrect the historical runtime branch machinery. Revision 10 has no S5/S6
+owner-ruling/delta nodes, no baseline selector, no `od_1_reading` field, no policy field choosing B1 versus
+replacement, no generation-specific authority election and no fallback to OD-1(a). The current successor
+ruling is the design authority; runtime artifacts cannot select a different baseline.
 
-**Reconsideration trigger.** A future desire to use `OD-1(b)` requires **both** a new owner ruling
-recorded as its own durable decision record **and** a new revision of this specification that defines the
-machinery it needs: `FUTURE_OD1_B_REQUIRES_NEW_OWNER_RULING_AND_SPEC_REVISION` (predecessor design record
-§6.3).
+The historical B1 literal
+`c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4` remains a truthful measurement of
+the historical retained S8 extraction. It is explicitly **historical/superseded as a universal future
+pass condition**, because generation-scoped absolute-path values make one cross-generation S8 literal
+unsatisfiable. Security is not silently dropped: §10.3 freezes the generation-specific independently
+verifier-derived exact key/value closure that replaces that role.
 
-**No conflict with higher authority.** Neither the shared contracts, governing C² revision, nor frozen
-revision-9 plan is amended by `G0-N4A-OPTION-B-D1` or AD-R8-01..03. The convergence decisions remain
-inside A′'s privacy-reduced evidence architecture and authorize neither execution nor a policy branch.
+### 2.4 Provenance stated honestly
 
-### 2.3 Provenance of the design decisions — stated honestly
+The current successor authority follows the moderator adjudication at
+`review/gate0-rev8-moderator-convergence-v1@a7df39951f8e7dbbf444962e63210f89715c19b8`,
+blob `ecef25c11ab0dd50fc2688626087b6588752ce9e`, which durably records the owner's delegated architecture
+resolution. The supported claim is **owner-delegated architecture convergence plus repository-resolvable
+successor authority**. `CRYPTOGRAPHIC_OWNER_ATTESTATION` is not claimed.
 
-The predecessor `DR-1`…`DR-9` provenance remains the repository-resolvable design authority recorded
-in `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`.
-
-For `DR-10 / G0-N4A-OPTION-B-D1`, the historical owner approval remains **explicitly repository-recorded**
-in `docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/g0-n4a-option-b-d1-owner-approval.md`
-at `planning/chatgpt-first-remaining-work-v1@aca402721f94672d61e14cda04b4678795ba6a87`.
-
-For `DR-11`…`DR-13`, the owner/user explicitly delegated the necessary resolution path during moderator
-convergence. That delegation is durably recorded in
-`docs/agent-runs/run-20260922-gate0-rev8-independent-review-v1/owner-delegated-architecture-direction.md`
-at `review/gate0-rev8-moderator-convergence-v1@94809512f5ff9f4d34d0869a3e25ad6efe75786d`, blob
-`8f1120cca42e3391219b0f221f540823f2a90700`; the current convergence ruling is repository-resolvable at
-its declared tracked path.
-
-The supported claim is **repository-recorded explicit historical B+D1 approval plus durably recorded
-owner delegation for the convergence decisions and repository-resolvable successor design authority**.
-**`CRYPTOGRAPHIC_OWNER_ATTESTATION` is not claimed and must never be claimed.**
-
-Owner/delegated architecture direction, runtime policy approval, and implementation authorization are
-**distinct authority acts**. This revision records only specification/design authority. It creates no
-runtime `ALLOW`, no Generation-B policy decision, no implementation authorization, and no execution
-authority.
-
-**State-surface preservation.** Historical state-surface records are not rewritten here.
-`docs/gates/gate0/COORDINATOR_STATE.md` remains outside this revision-authoring slice. Revision 9 derives
-its design authority from the three-record chain above and does not infer runtime state from a historical
-coordinator entry.
-
----
+Design authority, runtime policy approval, implementation authorization and execution authorization are
+distinct acts. This document records only design/specification authority.
 
 ## 3. Artifact model
 
@@ -271,7 +201,7 @@ consumers are the tracked run ledger and later audits, resolved by path. Rank is
 | `S7` | `PREBUILD_ANCHOR` — commit `A` | content-addressed commit of the immutable pre-build set | `N3` | producer (commit creation only; content is `S1`…`S4`) | its own commit SHA, assigned by the container; no path inside its tree records it | 3 | `S9` (parent), `S13` (parent and contains bytes), `S10` |
 | `S9` | `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` — commit `B` | the privacy-reduced projection of the build output `N4a` produced, plus the durable verifier-owned `n4a_boundary_primitive` event commitments; commit `B` is the **durable repository seal/projection and identity anchor**, not N5's operational `codesign` subject | `N4b` | **verifier** | its own commit SHA is recorded forward in `S10` (`TABLE-EDGES` row 23); `identity.json` carries the pre-`B` `SIGNING_TIME_STABLE_CODEDIRECTORY_IDENTITY` and verifier-owned `n4a_boundary_primitive`; `S10` remains the forward-only home for `B` commit/tree/member identities; §8.6 | 4 | `S11`, `S13` (parent), `S10` |
 | `S8` | `S8_VERIFIER_EXTRACTION_BYTES` | **the exact verifier-derived operational entitlement extraction bytes captured at N5 from the transient sealed signed application produced by this generation's N4a**, retained byte-exact | `N5` | **verifier** | digest recorded in `S10`; bytes and digest retained in `S13`'s tree | 5 | `S11`, `S12`, `S13` |
-| `S11` | `VERIFICATION_RECORD` | predicate results; anchored-set re-check; authority echo-coherence result; B1 result; the gate record; the design-record record required by `P17` | `N6a` | producer | digest recorded in `S10` | 6 | `S10`, `S12`, `S13` |
+| `S11` | `VERIFICATION_RECORD` | predicate results; anchored-set re-check; authority echo-coherence result; **`VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` application/result**; the gate record; the design-record record required by `P17` | `N6a` | producer | digest recorded in `S10` | 6 | `S10`, `S12`, `S13` |
 | `S12` | `REPRODUCIBILITY_ATTESTATION` | deterministic re-render proof; non-vacuity controls | `N6b` | producer | digest recorded in `S10` | 7 | `S10`, `S13` |
 | `S10` | `RESULT_MANIFEST` | **the post-seal identity home** — `B`'s commit SHA, `B`'s tree SHA and the member blob ids — created **last** among result artifacts; self-excluding | `N6c` | producer | self-excluding; integrity comes from `S13`'s tree | 8 | `S13` |
 | `S13` | `EVIDENCE_PACKAGE` — commit `E` | pure-addition descendant of `S7`; the retention and audit surface | `N7` | producer | content-addressed commit SHA, recorded forward only in the tracked run ledger | 9 | the tracked run ledger and later audits (by path) |
@@ -296,8 +226,7 @@ the tracked run ledger.
 ### 3.2 Conditional nodes, dropped nodes, counts
 
 **This revision declares no conditional node.** Every row of `TABLE-NODES` is always present. The
-`OD-1(b)`-only nodes `S5` (`OWNER_RULING`) and `S6` (`OWNER_DELTA`) are **not defined** and are preserved
-by reference only (§2.2). `S7`'s Git tree **is** the anchor manifest, so no separate manifest artifact is defined.
+historical runtime branch-selection nodes `S5` (`OWNER_RULING`) and `S6` (`OWNER_DELTA`) remain **not defined**. Revision 10 is OD-1(b)-only by design authority, not by a runtime branch or selector; those historical nodes remain preserved by reference only (§2.3). `S7`'s Git tree **is** the anchor manifest, so no separate manifest artifact is defined.
 
 ### 3.3 Declared counts — derived echoes, not normative authority
 
@@ -338,11 +267,11 @@ re-derivation — never the reverse. The stable table identities are defined in 
 |---|---|---|---|
 | **N0** | Record `S0` (pre-existing head plus Generation A's sealed terminal record), by reference | nothing | — |
 | **N1** | Freeze `S4`, then verify the **verifier-derived authority tuple** of §7.2 and record the generation's echo-coherence result | `S4` | `AUTHORITY_ECHO_MISMATCH` |
-| **N2** | Under `VERIFIER_MATERIALIZED_CANONICAL_ROOT_V1`, capture exact renderer-effective `S1`; render `S2` from `S1` **only**; write `S3` | `S1`, `S2`, `S3` | `RENDER_INPUT_NOT_FROZEN`, `OUTPUT_ROOT_AMBIGUOUS`, `GENERATION_IDENTITY_COLLISION`, `RAW_DISCOVERY_RETAINED` |
+| **N2** | Under `VERIFIER_MATERIALIZED_CANONICAL_ROOT_V1` and the closed role map of §12.2, materialize and capture exact renderer-effective `S1`; render `S2` from `S1` **only**; write `S3` | `S1`, `S2`, `S3` | `RENDER_INPUT_NOT_FROZEN`, `OUTPUT_ROOT_AMBIGUOUS`, `GENERATION_IDENTITY_COLLISION`, `RAW_DISCOVERY_RETAINED` |
 | **N3** | Freeze `S7` (commit `A`, parent `S0`) adding **exactly** `{S1,S2,S3,S4}`; re-read every anchored path from the commit object | `S7` | `PREBUILD_ANCHOR_NOT_FROZEN` |
 | **N4** | Build/sign through the verifier-owned immutable handoff boundary: measure the exact `S1` renderer handoff and exact `S2` signer-entitlement handoff (SHA-256 plus octet count), pass those same immutable byte objects onward, then seal in sub-order `N4a ≺ N4b` (§4.2) | `S9` (the destination is scratch, never a tracked path) | `RENDER_INPUT_NOT_FROZEN`, `SIGNING_ENTITLEMENTS_NOT_FROZEN`, `SIGNING_IDENTITY_DRIFT`, `BUILD_OUTPUT_SEAL_NOT_FROZEN`, `SEAL_PROJECTION_ELISION_INVALID` |
-| **N5** | Verifier measurement on two explicit surfaces: operational `codesign -d --entitlements :-` extraction from the verifier-owned transient sealed signed application produced by this generation's N4a, plus repository-object re-reads from durable commit `B` for projection/identity checks; capture exact `S8`, digest it, and apply entitlement-key closure | `S8` | `SIGNED_BYTES_NOT_VERIFIER_DERIVED`, `FROZEN_EVIDENCE_MUTATED_BY_BUILD`, `ENTITLEMENT_ALLOWLIST_VIOLATION`, `BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE` |
-| **N6** | Result artifacts in sub-order `N6a ≺ N6b ≺ N6c` (§4.2) | `S11`, `S12`, `S10` | `ANCHOR_DIGEST_NOT_RECORDED`, `RENDER_NOT_BYTE_REPRODUCIBLE`, `REPRODUCIBILITY_PROOF_VACUOUS`, `RESULT_MANIFEST_NOT_FINAL`, `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
+| **N5** | Verifier measurement on two explicit surfaces: operational `codesign -d --entitlements :-` extraction from the verifier-owned transient sealed signed application produced by this generation's N4a, plus repository-object re-reads from durable commit `B`; capture exact `S8`, retain its digest, evaluate exact signed-payload binding, `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`, and entitlement-key closure | `S8` | `SIGNED_BYTES_NOT_VERIFIER_DERIVED`, `FROZEN_EVIDENCE_MUTATED_BY_BUILD`, `ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE`, `ENTITLEMENT_ALLOWLIST_VIOLATION` |
+| **N6** | Result artifacts in sub-order `N6a ≺ N6b ≺ N6c` (§4.2) | `S11`, `S12`, `S10` | `ANCHOR_DIGEST_NOT_RECORDED`, `POLICY_CLOSURE_RESULT_NOT_RECORDED`, `RENDER_NOT_BYTE_REPRODUCIBLE`, `REPRODUCIBILITY_PROOF_VACUOUS`, `RESULT_MANIFEST_NOT_FINAL`, `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
 | **N7** | Commit `S13` `EVIDENCE_PACKAGE`, parent `S9` | `S13` | `EVIDENCE_PACKAGE_NOT_ADDITIVE`, `EVIDENCE_NOT_RETAINED`, `EVIDENCE_REFERENCE_UNRESOLVED` |
 | **N8** | Generation-B execution gate — the eligibility precondition of §14 | nothing | `GENERATION_B_TIER1_GATE_UNMET` |
 
@@ -355,8 +284,8 @@ rather than a sentence in a document. It is evaluated **before entry** to any Ge
 
 | Sub-stage | Artifact | Constraint |
 |---|---|---|
-| `N4a` | (the verifier-owned transient sealed signed application) | **BUILD / SIGN + CONTEMPORANEOUS HANDOFF MEASUREMENT**: the verifier-owned boundary holds the exact immutable `S1` byte object passed to the renderer, computes `renderer_input_sha256` and `renderer_input_octets` over that exact object, and passes that same immutable object onward; it likewise holds the exact immutable `S2` byte object passed to the signer, computes `signer_entitlements_sha256` and `signer_entitlements_octets` over that exact object, and passes that same immutable object onward. The four results are returned only through the verifier-private, single-use, current-invocation continuity handle `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY`; they must not come from producer input, build-script output, runtime-adapter return metadata, caller-supplied path, scratch metadata, ledger row, predicate result, recomputation from S7, a prior generation, or injected matching scalars. The handle is ephemeral control-flow state, not a DAG node or retained artifact. If exact-object identity or current-invocation continuity cannot be guaranteed — including any mutable-path substitution or TOCTOU window — N4a fails closed under the existing `RENDER_INPUT_NOT_FROZEN` / `SIGNING_ENTITLEMENTS_NOT_FROZEN` semantics and no S9 seal may be emitted. The sealed signed application remains verifier-controlled and transient through N5 so it can be the lawful event-time `codesign` subject; it is never a tracked evidence home. |
-| `N4b` | `S9` `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` | **SEAL**: accepts only the unconsumed verifier-private `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` handle produced by this exact N4a invocation and serializes its four already-measured values, with the fixed primitive format discriminator, into `S9/identity.json` **before commit `B` exists**. Direct scalar parameters, S7 recomputation, cached/prior-generation handles, producer/build/runtime-adapter values, and matching-value injection are inadmissible. N4b consumes the handle exactly once and does not re-measure the historical handoff. The seal must complete before launch, retry, entitlement extraction used as evidence, post-build verifier measurement, or repeatability walk. `N5` may perform later integrity observations but is not retrospective proof of which objects crossed the N4a handoff. |
+| `N4a` | (the verifier-owned transient sealed signed application) | **BUILD / SIGN + ORIGIN-PRESERVING MEASURE-AND-HANDOFF.** For each governed handoff, one verifier-owned boundary receives and holds the exact immutable object, calls the production measurement operation on that exact object, receives its SHA-256/octet return values, constructs `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` **directly from those returned values**, and passes the same immutable object onward. No helper may discard/replace those returned scalars before capability construction. The values may not come from producer input, build output/metadata, runtime-adapter metadata, caller path, S7 recomputation, prior evidence, ledger/predicate rows or injected equal scalars. The capability is ephemeral, opaque, verifier-private and single-use; it is not retained and is not a DAG node. If exact-object continuity or direct measurement-result origin cannot be guaranteed, N4a fails closed under the existing `RENDER_INPUT_NOT_FROZEN` / `SIGNING_ENTITLEMENTS_NOT_FROZEN` semantics and no S9 seal may be emitted. The transient complete application remains verifier-controlled through N5 and is never a tracked evidence home. |
+| `N4b` | `S9` `SIGNED_BUILD_OUTPUT_EVIDENCE_SEAL` | **SEAL.** Production N4b accepts only the unconsumed opaque capability emitted by the immediately preceding production measure-and-handoff boundary and serializes its four values exactly once. It has no public or production scalar-input API, no S7/current-byte recomputation path and no producer/build/runtime-adapter value source. A test-only measurement-oracle seam exists solely for Tier-1 capability falsification (§8.1, row 5 of `TABLE-TIER1-GATE`): the oracle returns per-invocation-unique non-content sentinel values so direct measurement-result flow is distinguishable from recomputation. That oracle is not a Generation-B configuration, runtime policy, retained evidence field/node/nonce/witness, or event evidence. N4b completes B before launch/retry/evidence extraction; N5 later observations are not retrospective proof of N4a. |
 | `N6a` | `S11` `VERIFICATION_RECORD` | may record `S1`…`S4`, `S7`, `S8`, `S9` and the design-record values required by `P17`; **must not** record `S10` or `S12` |
 | `N6b` | `S12` `REPRODUCIBILITY_ATTESTATION` | may record `S1`, `S2`, `S8`, `S11`; **must not** record `S10` |
 | `N6c` | `S10` `RESULT_MANIFEST` | may record `S0`, `S7`, `S8`, `S9` (commit SHA, tree SHA, member blob ids), `S11`, `S12` and the design-record values required by `P17`; **must exclude itself and `S13`'s commit SHA** |
@@ -478,14 +407,14 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P1** | **Verifier-derived authority binding and echo coherence.** The verifier derives the authority tuple of §7.2 from repository authority **before `N1`**, and `S3`'s echoed values equal the verifier-derived values exactly; `S3` never defines them | `N1`, re-asserted `N5` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_ECHO_MISMATCH` |
 | **P2** | **Generation identity derivation and separation.** The generation identity is **verifier-derived**, never producer-chosen: `generation_identity = H(base_controller_commit ‖ applicable_spec_blob ‖ applicable_plan_blob ‖ generation_ordinal)`, where `generation_ordinal` is one plus the number of distinct generation identities already recorded in committed result manifests reachable from the current evaluation point. `S3` records it as an **echo**; a mismatch, or a reused identity, fails closed | `N2` | `MACHINE_REQUIRES_TIER1` | `GENERATION_IDENTITY_COLLISION` |
 | **P3a** | **Capture-boundary coherence — render input.** **Truth condition unchanged:** the renderer consumed the frozen `S1` and nothing else. At `N4a` the verifier-owned boundary measures SHA-256 and octet count over the exact immutable `S1` object actually handed to the renderer and hands onward that same object; at `N4b` those values are retained in `S9.identity.json.n4a_boundary_primitive`. Later repository-only verification resolves governed `B`, reads the retained primitive, resolves parent `S7`, reads exact `S1`, recomputes SHA-256 + octet count and compares them. That later computation re-evaluates the durable binding; it does **not** physically re-observe historical `N4a`, and output equivalence alone is not evidence that the renderer consumed `S1` | `N2`, `N4a`, `N5` | `MACHINE_REQUIRES_TIER1` | `RENDER_INPUT_NOT_FROZEN` |
-| **P3b** | **Capture-boundary coherence — write root.** **Truth condition unchanged:** the effective write root from the actual frozen `S1` resolves uniquely and agrees with `S3`'s declared root and provenance token. Later repository-only verification first establishes the `N4a` renderer-handoff binding to exact `S1` under `P3a`; then it parses the effective write root from that retained `S1`, reads `S3` from the **same parent `S7`**, and reruns the existing unique-resolution / declared-root / provenance-token comparison. No `S9 ⟸ S3` dependency and no root-specific duplicate primitive field is created | `N2`, `N4a`, `N5` | `MACHINE_REQUIRES_TIER1` | `OUTPUT_ROOT_AMBIGUOUS` |
+| **P3b** | **Capture-boundary coherence — exact canonical write role.** **Truth condition unchanged:** the effective write root from the actual frozen `S1` is exactly the verifier-assigned `roots.output` canonical role of §12.2, resolves uniquely, and agrees with `S3`'s declared root and provenance token. Later repository-only verification first establishes the `N4a` renderer-handoff binding to exact `S1` under `P3a`; then it parses that exact canonical write role from retained `S1`, reads `S3` from the **same parent `S7`**, and reruns the existing unique-resolution / declared-root / provenance-token comparison. No `S9 ⟸ S3` dependency and no root-specific duplicate primitive field is created | `N2`, `N4a`, `N5` | `MACHINE_REQUIRES_TIER1` | `OUTPUT_ROOT_AMBIGUOUS` |
 | **P4** | **Sign-time byte binding.** **Truth condition unchanged:** the exact signer-handoff entitlement bytes equal frozen `S2` byte-for-byte, and the renderer consumed frozen `S1`. At `N4a` the verifier-owned boundary measures SHA-256 + octet count over the exact immutable `S2` object actually handed to the signer; `N4b` retains those values in the N4a primitive. Later repository-only verification compares `signer_entitlements_sha256` and `signer_entitlements_octets` against exact `S2` in parent `S7` and also requires the `P3a` renderer-input binding. It does not infer signer input from the final signed output | `N4a` | `MACHINE_REQUIRES_TIER1` | `SIGNING_ENTITLEMENTS_NOT_FROZEN` |
 | **P5a** | **Seal freeze.** Commit `B` exists with `parent(B) = S7` and tree equal to `S7`'s tree plus exactly the projection paths, and every projection member re-read from the commit object equals the sealed bytes | `N4b` | `MACHINE_REQUIRES_TIER1` | `BUILD_OUTPUT_SEAL_NOT_FROZEN` |
 | **P5b** | **Post-seal identity home.** `S10` records `B`'s commit SHA, `B`'s tree SHA and the member blob ids. **No member of `B`'s own tree carries `B`'s own SHA or tree SHA** (§8.6) | `N6c` | `MACHINE_REQUIRES_TIER1` | `SEAL_IDENTITY_HOME_INCOMPLETE` |
 | **P6** | **Verifier-derived event-time extraction binding.** N5's operational `codesign -d --entitlements :-` subject is exactly the verifier-owned, generation-scoped, transient sealed signed application produced by this generation's N4a. No caller-supplied argument, producer-authored path, commit-B path reconstruction or alternate bundle may select it. Commit `B` remains the durable privacy-reduced seal/projection and identity anchor for repository-only checks; it is not the operational `codesign` subject | `N5` | `MACHINE_REQUIRES_TIER1` | `SIGNED_BYTES_NOT_VERIFIER_DERIVED` |
-| **P7** | **B1 byte-exact.** At N5, `sha256(S8_VERIFIER_EXTRACTION_BYTES)` captured from the lawful transient event-time subject equals the normative constant of §10.3. Later repository-only B1 re-verification hashes the retained exact S8 bytes in S13 and does **not** re-run `codesign` against B. **Unconditional in this revision**: no field, echo, artifact or environment can parameterize, disable or weaken it | `N5`; later audit over retained S8 | `MACHINE_REQUIRES_TIER1` | `BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE` |
+| **P7** | **Verifier-derived entitlement-policy closure.** Under `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`, the verifier independently derives the expected semantic policy from exact frozen `S1`, the closed canonical-role map of §12.2 and the frozen renderer/schema semantics of §10.3. The expected value is not read from `S2`, `S8`, the signed bundle, producer/build/runtime-adapter metadata or a caller-provided expected plist. The parsed exact `S8` captured from the lawful N5 subject must equal that expected policy with **exact key and value closure**: no extra/missing key, extra/missing path, broader ancestor, arbitrary in-root descendant, alternate alias, outside-root value or wildcard-equivalent widening is admissible | `N5`; later audit over retained `S1` + exact `S8` | `MACHINE_REQUIRES_TIER1` | `ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE` |
 | **P8** | **Exact `S8` retention.** The exact `S8_VERIFIER_EXTRACTION_BYTES` captured at `N5` from the lawful transient event-time subject are retained byte-exact in `S13`'s tree, and `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`. The payload-to-`S8` **transformation** is optional/extra/non-load-bearing and is not a gate (§8.4) | `N5`, `N7` | `MACHINE_REQUIRES_TIER1` | `S8_NOT_RETAINED_EXACTLY` |
-| **P9** | **Baseline application completeness.** B1 is recorded as an applied result in `S11`, carrying the normative constant and the measured digest | `N6a` | `MACHINE_REQUIRES_TIER1` | `BASELINE_ANCHOR_NOT_APPLIED` |
+| **P9** | **Policy-closure result completeness.** `S11` records application/result of `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` for this generation, including predicate id/result and the governing successor design-record identity. The record is a **RESULT surface**, never primitive event evidence and never an expected-policy input | `N6a` | `MACHINE_REQUIRES_TIER1` | `POLICY_CLOSURE_RESULT_NOT_RECORDED` |
 | **P10** | **Entitlement key closure.** Every key in the verifier-derived extraction is in `PERMITTED_ENTITLEMENT_KEYS`, and no `PROHIBITED_ENTITLEMENT_KEYS` key is present | `N5` | `MACHINE_REQUIRES_TIER1` | `ENTITLEMENT_ALLOWLIST_VIOLATION` |
 | **P11** | **Signing-identity derived-value drift.** The **pre-build declared** values in `S4` (bundle identifier and signing policy) equal the verifier's own re-read of the sealed bundle, and the **post-build** derived values live only in the seal's `identity.json`, never in `S4`. The team identifier's status is fixed by the single normative privacy rule of §12.4 and is not restated here; no human-readable field participates | `N4a`, `N5` | `MACHINE_REQUIRES_TIER1` | `SIGNING_IDENTITY_DRIFT` |
 | **P12** | **Seal projection integrity.** Every superblob member is retained byte-exact or elided-with-digest, and every elided member's recorded digest equals its slot or declared derived binding. **In the supported seal schema (`nSpecialSlots = 7`), the two unbound special slots −4 and −6 are additionally required to be all-zero entries carrying no object binding; a non-zero −4 or −6 is outside the supported projection contract and fails this predicate** (§8.3, §8.7) | `N4b`, `N5` | `MACHINE_REQUIRES_TIER1` | `SEAL_PROJECTION_ELISION_INVALID` |
@@ -493,7 +422,7 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P14** | **Reproducibility byte equality.** A re-render from `S1` is byte-identical to `S2` | `N6b` | `MACHINE_REQUIRES_TIER1` | `RENDER_NOT_BYTE_REPRODUCIBLE` |
 | **P15** | **Reproducibility non-vacuity.** An effective-field perturbation diverges; a non-effective perturbation does not | `N6b` | `MACHINE_REQUIRES_TIER1` | `REPRODUCIBILITY_PROOF_VACUOUS` |
 | **P16** | **Result finalization order.** `S11 ≺ S12 ≺ S10`; `S10` excludes itself and `S13`'s commit SHA | `N6a`–`N6c` | `MACHINE_REQUIRES_TIER1` | `RESULT_MANIFEST_NOT_FINAL` |
-| **P17** | **Design-record record.** `S10` and `S11` record the **current convergence successor** `decision_record_id` selected by the §2.2/§7.2 authority chain and the digest of that successor record's exact bytes as resolved at `N1` through existing P19 arm (d), together with this generation's **own** provenance acknowledgement that its authority tuple was derived from that record at `N1`. The convergence successor's declared predecessor/supersession relation must resolve to the preserved 2026-09-22 B+D1 design predecessor, and that predecessor must resolve to the preserved 2026-09-20 root design authority; no separate producer-selectable branch is created. Every generation records this independently for itself: no generation's record is keyed to, exhausted by, or resolved through another generation's evidence. `P17` is a **record-honesty predicate and never a branch selector** | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
+| **P17** | **Design-record record.** `S10` and `S11` record the **current Revision-10 successor** `decision_record_id` selected by §2.2/§7.2 and the SHA-256 of that exact authority record's bytes resolved at N1 through P19 arm (d), together with this generation's provenance acknowledgement that its authority tuple came from that record. The current successor's declared predecessor chain must resolve through the Revision-8 convergence ruling, historical B+D1 ruling and 2026-09-20 root authority as §2.2 states. Every generation records its own resolution; `P17` is record honesty, never a runtime branch or baseline selector | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
 | **P18a** | **Anchor byte equality.** For every path in the closed anchor set, `sha256(worktree) == sha256(git cat-file -p S7:p)`; the anchor commit exists with the required parent and exact added set | `N3` | `MACHINE_REQUIRES_TIER1` | `PREBUILD_ANCHOR_NOT_FROZEN` |
 | **P18b** | **Frozen-evidence immutability.** Every anchored path still equals its bytes in `S7` after the build | `N5` | `MACHINE_REQUIRES_TIER1` | `FROZEN_EVIDENCE_MUTATED_BY_BUILD` |
 | **P18c** | **Anchor digest recording.** `S11` records each anchored input's digest | `N6a` | `MACHINE_REQUIRES_TIER1` | `ANCHOR_DIGEST_NOT_RECORDED` |
@@ -503,7 +432,7 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P22** | **Tier-1 gate (aggregate).** The truth condition remains the conjunction of prerequisite rows 1–18 of `TABLE-TIER1-GATE`. For **pre-entry eligibility**, rows 2 and 4 contribute their verifier-bound capability arms only; this proves the implementation can enforce the handoff laws and does **not** claim that a future `N4a` event occurred. For a generation-specific re-assertion before `N7`, and for later audit of retained generation evidence, rows 2 and 4 additionally satisfy their retained-event-evidence arms from `S9` + parent `S7`. A capability result and a generation-specific event result may never be substituted for or mixed with one another as though they were the same observation. Row 19 records this phase-aware conjunction | before entry, re-asserted before `N7` | `MACHINE_REQUIRES_TIER1` | `GENERATION_B_TIER1_GATE_UNMET` |
 | **P23** | **Gate-coverage closure.** Every `MACHINE_REQUIRES_TIER1` predicate of `TABLE-PREDICATES` **other than the coverage predicate `P23` itself** is named by at least one `TABLE-TIER1-GATE` row. `P23`'s own coverage obligation is discharged by row 20 of that table, the single closure row, which names `P23`; the domain therefore excludes `P23` so that the coverage predicate is never its own coverage obligation | before entry, re-asserted before `N7` | `MACHINE_REQUIRES_TIER1` | `GATE_COVERAGE_INCOMPLETE` |
 | **P24** | **Envelope-reference acceptance.** `S3`'s `execution_mode` and `target_safety_validation_ref` are present and are accepted by the governing C² rev-6 / rev-9 envelope checks; this design binds them to the governing contract, not to a branch of its own | `N2`, `N5` | `MACHINE_REQUIRES_TIER1` | `ENVELOPE_REFERENCE_NOT_ACCEPTED` |
-| **P25** | **Raw-discovery and personal-path prohibition.** No raw host discovery bytes, digest or fingerprint, and no personal field, appears in any tracked artifact of this generation, **including the tracked run ledger**. Exact S1 path values must satisfy `VERIFIER_MATERIALIZED_CANONICAL_ROOT_V1`; a concrete local username/home prefix, outside-root path, producer/caller-selected alias, or indirection resolving outside the canonical root fails closed **before tracked generation evidence is committed** | `N1`–`N7` | `MACHINE_REQUIRES_TIER1` | `RAW_DISCOVERY_RETAINED` |
+| **P25** | **Raw-discovery and personal-path prohibition.** No raw host-discovery bytes, digest/fingerprint or personal field appears in any tracked artifact, including the run ledger. Every exact S1 path must equal its **one verifier-assigned canonical role path** under §12.2. A concrete username/home prefix, outside-root value, producer/caller alias, arbitrary different in-root descendant, broader ancestor, alternate alias, symlink/indirection escape or wildcard-equivalent widening fails closed **before tracked generation evidence is committed** | `N1`–`N7` | `MACHINE_REQUIRES_TIER1` | `RAW_DISCOVERY_RETAINED` |
 
 **Tier labelling is honest, not generous.** `MACHINE_AVAILABLE_NOW` requires the check, all its tools **and
 an instance of its subject** to exist in the repository at this base. At this base **the class has no
@@ -530,8 +459,7 @@ non-edge, §4.5); **I-3** closed anchor set and per-hop additivity (the anchored
 `{S1,S2,S3,S4}`, and `git diff --diff-filter=MDRT --name-only` is empty for `S7`..`S9`, `S9`..`S13` **and**
 `S7`..`S13`, so a modification in `S9` restored in `S13` is still caught); **I-4** additive chain (every
 `S7` path is byte-identical in `S9`'s and `S13`'s trees; every `S9` path in `S13`'s); **I-5** no hybrid
-artifact (no path is written at two stages); **I-6** **no branch selector** (this revision has no
-producer- or owner-selectable security branch and no supersession machinery; B1 is unconditional);
+artifact (no path is written at two stages); **I-6** **no runtime baseline selector** (OD-1(b) is fixed by successor design authority; no producer, owner-field, policy-field or generation artifact can select historical B1, OD-1(a), or another baseline; `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` is unconditional for future Generation-B eligibility);
 **I-7** no future reference (no artifact's bytes depend on a later **rank** — ranks are finer than stages,
 so this also governs the `S2 ⟸ S1` order inside `N2`); **I-8** verifier-derived security truth;
 **I-9** two-surface measurement discipline: N5 operational `codesign` observes only the verifier-owned transient sealed signed application produced by the current N4a, while later repository-only checks use only the retained subjects that actually exist in `B`/`S13`; neither surface is substituted for the other; **I-10** byte/semantic discipline
@@ -540,152 +468,139 @@ declared schema in this document is consumed by a named predicate or by a named 
 
 ---
 
+
 ## 7. Authority model — verifier-derived values and producer echoes
 
 ### 7.1 The rule
 
-**Authority values come only from repository authority.** The governing spec blob, the governing plan
-blob, the design-record identity, the base controller commit and the repository state are read by the
-**verifier** from the repository at the evaluation point. `S3` may **ECHO** these values; it may **never
-DEFINE** them. Any `S3` mismatch **fails closed**. A producer cannot select a different policy by changing
-a generation id, a spec blob, a plan blob, a ruling reference, or a branch token — because there is no
-branch token, and because every value it could name is compared against a verifier-derived value by `P1`
-and `P2`.
+Security/design authority comes only from repository authority. The verifier freezes the controller
+evaluation commit before N1 and derives the spec blob, plan blob, current design-record identity and
+generation identity from that repository state. S3 may echo those values; it may never define them.
+Any mismatch fails closed under P1/P2.
+
+No runtime artifact carries an OD-1 selector or expected entitlement-policy value. The policy closure is
+derived independently by the verifier from exact S1 and frozen design/schema semantics.
 
 ### 7.2 The verifier-derived authority tuple
 
-The tuple is derived **before `N1`**, from repository authority only:
+The tuple is derived **before N1**:
 
 | Term | Source of truth | Producer may |
 |---|---|---|
-| `base_controller_commit` | the resolved controller-branch commit at which this generation is evaluated | echo only |
+| `base_controller_commit` | exact controller-branch commit frozen at the evaluation point | echo only |
 | `applicable_spec_blob` | `git rev-parse <base_controller_commit>:docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md` | echo only |
 | `applicable_plan_blob` | `git rev-parse <base_controller_commit>:docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` | echo only |
-| `design_record_blob` | `git rev-parse <base_controller_commit>:docs/gates/gate0/rulings/2026-09-22-rev8-review-convergence-design-ruling.md` — the current convergence successor authority selected by §2.2 | echo only |
+| `design_record_blob` | `git rev-parse <base_controller_commit>:docs/gates/gate0/rulings/2026-09-22-rev9-targeted-review-successor-design-ruling.md` | echo only |
 | `generation_ordinal` | one plus the number of distinct generation identities already recorded in committed result manifests reachable from the evaluation point | echo only |
 
-The current authority path for `design_record_blob` is
-`docs/gates/gate0/rulings/2026-09-22-rev8-review-convergence-design-ruling.md`; its reference form is
-`(authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)`, where
-`authority_ref` is a normative constant naming that tracked authority path. The verifier also resolves the current convergence successor's immediate design predecessor to
-`docs/gates/gate0/rulings/2026-09-22-n4a-boundary-primitive-design-ruling.md`, then resolves that record's
-root predecessor to `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`, and
-requires both limited supersession relations to agree with §2.2. This predecessor-chain validation adds
-**no** producer-authored selector and no second `S3` authority-choice field.
+The current `AUTHORITY_DESIGN_RECORD_REFERENCE` tuple is exactly:
 
-### 7.3 `S3`'s echo set
+`(authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)`.
 
-`S3` echoes exactly: `base_controller_commit`, `applicable_spec_blob`, `applicable_plan_blob`,
-`design_record_blob`, `decision_record_id`, `generation_identity`, `generation_ordinal`, plus its own
-producer-authored `argv`, declared output root and provenance token, `execution_mode`, and
-`target_safety_validation_ref`. Here
-`design_record_blob` and `decision_record_id` mean the **current successor authority** resolved by §7.2;
-the predecessor chain is verifier-resolved from that authority record and is not a producer-selected echo.
-**The producer authors only `argv`, the declared output root and token, `execution_mode`, and
-`target_safety_validation_ref`.** Everything else in `S3` is an echo, `P1` compares every echo against the
-verifier-derived value, and `P2` fails closed on identity collision. `P24` binds both envelope fields to the
-governing C²/rev-9 acceptance checks.
+Its derivation is deterministic:
+
+1. `repository_path` is the normative constant
+   `docs/gates/gate0/rulings/2026-09-22-rev9-targeted-review-successor-design-ruling.md`.
+2. `authority_ref` is the normative constant naming that same tracked authority path.
+3. `commit_id = base_controller_commit` — not a record-introducing commit, reviewer head, working-tree
+   commit or later ref.
+4. `blob_id = git rev-parse <commit_id>:<repository_path>`.
+5. `strict_ancestry = true` only when the controller ref resolved and frozen at N1 equals `commit_id`,
+   `commit_id` remains the generation's frozen evaluation commit, and the authority path/blob is read from
+   exactly `commit_id` rather than a sibling/reviewer branch, mutable worktree or later ref. Any failure
+   yields `strict_ancestry = false` and P19 fails closed.
+6. `decision_record_id` is parsed from the exact bytes at `commit_id:repository_path` and must equal
+   `GATE0-REV9-TARGETED-REVIEW-SUCCESSOR-DESIGN-RULING-2026-09-22`.
+
+The verifier also resolves the successor record's declared predecessor chain through the Revision-8
+convergence ruling, B+D1 ruling and root 2026-09-20 ruling, requiring the limited supersession relations to
+match §2.2. No producer field selects any tuple member.
+
+### 7.3 S3 echo set
+
+S3 echoes exactly: `base_controller_commit`, `applicable_spec_blob`, `applicable_plan_blob`,
+`design_record_blob`, `decision_record_id`, `generation_identity` and `generation_ordinal`, plus its
+producer-authored `argv`, declared output root/provenance token, `execution_mode` and
+`target_safety_validation_ref`.
+
+The producer authors only `argv`, declared output root/token, `execution_mode` and
+`target_safety_validation_ref`. P1 compares every authority echo against the verifier-derived value; P2
+owns generation identity/reuse; P3b owns declared/effective output-root coherence; P24 owns the two C²
+envelope references. P3a/P3b do not claim to inspect `argv`; its bytes are frozen by S7/P18.
 
 ### 7.4 No security-relevant value is producer-authored
 
-`MEASURED` by construction: the only producer-authored values in `S3` are `argv`, the declared output root
-and its provenance token, `execution_mode`, and `target_safety_validation_ref`. None selects a design or
-security branch. The declared output root and provenance token are checked by `P3b`. `execution_mode` and
-`target_safety_validation_ref` are checked by `P24` against the governing C²/rev-9 envelope. `argv` is
-ordinary exact run configuration: its bytes are captured at N2 and protected by the S3/S7 anchoring and
-immutability obligations `P18a`/`P18b`; **P3a/P3b do not claim to inspect `argv`**. **No field of this
-design admits a `STANDING` value, and there is no branch to elect.**
-
----
+No producer-authored field selects a design branch, retention mode, expected entitlement policy, canonical
+role assignment, authority tuple member or historical baseline. `OD_1_B_ONLY` and
+`VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` are design authority, not artifact fields.
+`MEASUREMENT_ONLY_DIGEST_KEYS` remains verifier-derived. No field admits `STANDING` runtime authority.
 
 ## 8. The build-output seal
 
-### 8.1 `N4a` — build/sign destination and verifier-owned handoff boundary
 
-Before the build/sign step, `VERIFIER_MATERIALIZED_CANONICAL_ROOT_V1` is already in force. The verifier
-constructs `/private/tmp/vip-gate0/<generation_identity>/root`, materializes the renderer-visible local
-layout under it, rejects any S1 path outside that generation root or any indirection resolving outside it,
-and hands the renderer the exact canonical S1 bytes. This is a representation/execution boundary, not a
-tracked evidence home; §12.2 is the complete path contract.
+### 8.1 `N4a` — production measure-and-handoff and test-only origin oracle
 
-The build/sign step writes the signed bundle **directly into a destination the verifier constructs**:
-generation-scoped, created with an exclusive-create (`O_EXCL`) no-overwrite discipline that fails if it
-already exists. The destination is **never** supplied by a caller `--app`-style argument and **never**
-derived from a producer-authored `S3` value; that selection channel is **removed**. The build root remains
-a scratch root, and the build must never be pointed at a tracked evidence path. The three simultaneous
-preconditions of the historical `RD-1` rule are retained: the build root is a scratch root; the destination
-is the verifier-constructed sealed destination; the build is invoked from the canonical script copy.
-Satisfying only some of them makes B1 false on an honest bundle.
+Before build/sign, the verifier has already constructed the generation-scoped canonical root and
+materialized each renderer-visible S1 role at the exact closed path of §12.2. The build destination is
+verifier-constructed, generation-scoped, exclusive-create/no-overwrite scratch and never a tracked evidence
+path or caller-selected `--app` subject.
 
-**The N4a handoff is verifier-owned and identity preserving.** For the renderer, the boundary holds the
-exact immutable `S1` byte object that will be consumed, computes SHA-256 and octet count over that exact
-object as `renderer_input_sha256` and `renderer_input_octets`, and passes **that same immutable object**
-onward. For the signer, it holds the exact immutable `S2` entitlement byte object that will be consumed,
-computes SHA-256 and octet count over that exact object as `signer_entitlements_sha256` and
-`signer_entitlements_octets`, and passes **that same immutable object** onward.
+**Production boundary.** Renderer and signer each pass through the same normative pattern: one
+verifier-owned measure-and-handoff operation receives and holds the exact immutable object, measures that
+object, receives the measurement operation's SHA-256/octet returns, constructs the opaque
+`N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` capability **directly from those returned values**, and then hands
+the same immutable object onward. There is no intermediate scalar-source interface capable of replacing
+the returned measurements.
 
-Those four values are contemporaneous **verifier measurements**. They are not accepted from producer
-input, build-script output, runtime-adapter return metadata, a caller-supplied path, scratch metadata, a
-ledger row, a predicate result, S7 recomputation, a prior generation, or injected matching scalars.
+The four retained primitive values remain:
 
-**Same-invocation continuity is a required control-flow property, not a sixth primitive field.** N4a
-creates a verifier-private, opaque, single-use `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` handle containing
-exactly the four measurement results and bound internally to the current verifier invocation/generation.
-Only N4b in that same invocation can consume it, exactly once. N4b has no alternate scalar-input API and
-may not reconstruct those values from retained preimages or any producer/build/runtime-adapter surface.
-The handle is not serialized, is not a DAG node, is not retained, and is not a security-policy selector.
-Tier-1 row 5 names the adversarial capability obligation that proves this dataflow mechanically.
+- `renderer_input_sha256` and `renderer_input_octets` for exact renderer S1;
+- `signer_entitlements_sha256` and `signer_entitlements_octets` for exact signer S2.
 
-Measuring bytes before or after an uncontrolled mutable-path window is not equivalent: if the boundary
-cannot guarantee that the immutable object measured is the object actually consumed, or if N4b cannot
-prove current-invocation continuity of the handle, the governed seal is not emitted.
+They are contemporaneous verifier measurements, never producer/build/runtime-adapter/caller/ledger/
+predicate/S7-recomputation/prior-generation values. The opaque capability is invocation-bound, single-use,
+not serialized, not a node, not a runtime selector and not retained.
 
-### 8.2 `N4b` — the seal act, and what the seal can contain
+**Tier-1 origin-sensitivity seam.** The implementation must expose an internal **test-only measurement
+oracle** substitutable only in Tier-1 tests. The oracle preserves the exact handoff-object control path but
+returns deliberately non-content-derived, per-invocation-unique sentinel digest/octet values. A conforming
+test proves that exact sentinels — not content recomputation — reach N4b serialization. Recomputing from
+actual S1/S2 bytes yields different values and must fail; prior-invocation sentinel replay, forged
+capabilities, alternate scalar APIs and producer/build/runtime-adapter sources must also fail.
 
-`N4b` is `N4a`'s **terminal seal act** and must precede launch, retry, entitlement extraction used as
-evidence, post-build verifier measurement, and the repeatability walk. It re-reads every governed
-post-build field from the produced bundle (code slots, special slots, `codeLimit`, page size, bundle
-identifier, elided-blob digests); **consumes the current invocation's single-use `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` handle and serializes
-those already-measured N4a boundary values without re-measuring, replaying or injecting the historical
-handoff**; builds the privacy-reduced projection of §8.3; commits it as
-**commit `B`** with `parent(B) = S7`, adding exactly the projection paths and nothing else; and re-reads
-every projection member from the commit object, comparing it to the sealed bytes. Failure at any seal step
-is `BUILD_OUTPUT_SEAL_NOT_FROZEN`.
+The **test-only measurement oracle** is capability evidence only. It is not selectable by Generation-B configuration, not a runtime policy, not retained generation evidence, not a primitive field/node/nonce/witness and not evidence that an N4a event occurred. It changes no `P3a`, `P3b` or `P4` truth condition.
 
-**The seal manifest carries only pre-`B` values.** `identity.json` is a member of `B`'s own tree, so it
-**cannot** carry `B`'s commit SHA, `B`'s tree SHA, or `identity.json`'s own blob id. It records the
-CodeDirectory identity class, `codeLimit`, page size, **the bound special-slot digests and the unbound
-all-zero special-slot state as two distinguished kinds** (§8.3), the elided-blob digests, the bundle
-identifier, the generation's verifier-derived authority tuple, `B`'s **parent** commit SHA (`S7`), the
-projection path list, and exactly one verifier-owned nested object named
-`n4a_boundary_primitive`. `B`'s own commit SHA, `B`'s tree SHA and the member blob ids are recorded
-**forward only**, in `S10` (§8.6) and in the tracked run ledger.
+If the production boundary cannot prove same-object handoff or direct measurement-result origin, it emits
+no governed S9 seal.
 
-**Closed `n4a_boundary_primitive` schema.** The nested object contains **exactly five fields**:
+### 8.2 `N4b` — seal act and closed N4a primitive
+
+N4b is N4a's terminal seal act. Production N4b accepts only the fresh, unconsumed opaque capability from
+the immediately preceding production measure-and-handoff boundary and serializes its four values exactly
+once. It has no public/production scalar constructor or scalar-input API; no S7/current-byte recomputation
+path; no cached/prior handle acceptance; and no producer/build/runtime-adapter source.
+
+N4b then re-reads the governed post-build fields, builds the privacy-reduced projection, commits it as B
+with `parent(B)=S7`, and re-reads every committed projection member. B remains the durable projection and
+identity anchor; it is not N5's operational `codesign` subject.
+
+`identity.json` contains only values known before B exists plus the closed nested
+`n4a_boundary_primitive`:
 
 | Field | Required value / meaning |
 |---|---|
-| `format` | fixed discriminator `N4A_BOUNDARY_PRIMITIVE_V1` |
-| `renderer_input_sha256` | verifier-measured SHA-256 over the exact immutable `S1` renderer-handoff bytes |
-| `renderer_input_octets` | verifier-measured octet count of that exact `S1` handoff |
-| `signer_entitlements_sha256` | verifier-measured SHA-256 over the exact immutable `S2` signer-entitlement handoff bytes |
-| `signer_entitlements_octets` | verifier-measured octet count of that exact `S2` handoff |
+| `format` | fixed `N4A_BOUNDARY_PRIMITIVE_V1` |
+| `renderer_input_sha256` | production measurement return for exact immutable S1 renderer handoff |
+| `renderer_input_octets` | corresponding production octet-count return |
+| `signer_entitlements_sha256` | production measurement return for exact immutable S2 signer handoff |
+| `signer_entitlements_octets` | corresponding production octet-count return |
 
-All five fields are known before `B` exists. The two SHA-256 values are contemporaneous event
-commitments to exact preimages already retained in parent `S7`; the two octet counts are structural
-companions to those measured byte sequences. No sixth primitive field is authorized. In particular the
-nested object may contain **no** path, scratch reference, destination/capability token, raw discovery,
-raw-discovery hash or fingerprint, certificate identity, team-id convenience field, runtime-policy
-selector, predicate-result boolean, `B` commit SHA, `B` tree SHA, or `identity.json` blob id.
+No sixth field is authorized. The object may contain no path, scratch reference, capability token,
+test-oracle marker/sentinel, raw discovery, certificate identity, standalone team identifier, runtime
+policy/baseline selector, predicate-result boolean, B commit/tree identity, or self-dependent blob id.
 
-**"The slot digests" is a two-kind field set, never an undifferentiated list of seven raw entries.** The
-recorded special-slot values divide into: **(i) BOUND SPECIAL-SLOT DIGESTS** — the four retained-object
-slot digests (−1, −3, −5, −7) and the one lawful-elision digest (−2), each of which is a digest of an
-object that slot binds — and **(ii) UNBOUND ALL-ZERO SPECIAL-SLOT ENTRIES** — slots −4 and −6, recorded as
-structural slot **state** (the declared, measured all-zero entry), each binding **no** referenced object.
-An unbound entry is **not** a digest of an evidence object and **must never** be represented as one; it is
-not placed in Mode A or Mode B and lies outside `P20`'s evidence-value domain (§8.7, §9.5). No other
-reading of any unqualified "slot digests" phrase in this document is admissible.
+The test-only oracle changes **only the return values of the internal test measurement operation** to
+falsify dataflow origin. It does not alter this retained schema or create generation evidence.
 
 ### 8.3 Retained projection (byte-exact)
 
@@ -703,7 +618,7 @@ reading of any unqualified "slot digests" phrase in this document is admissible.
 | 7 | `DER-Entitlements` blob | 481 | bound by CodeDirectory special slot −7 |
 | 8 | `identity.json` — a canonical, deterministic manifest whose field set **is** the enumeration of §8.2, including the closed five-field `n4a_boundary_primitive`. **No personal value.** | `NOT_OBSERVED` | declared projection manifest; it is the **only** lawful home for post-build derived values *that are computable before `B` exists*, including the already-measured N4a primitive |
 | | **Total, byte-exact members 1–7** | **264,342** | ≈ 69 KB compressed at zlib level 6 |
-| | **Total including the revised `identity.json`** | **`NOT_OBSERVED`** | no authorized canonical Revision-9 manifest instance exists from which to compute a lawful current byte total; no hypothetical manifest size or total is promoted to `MEASURED`. The zlib-level-6 figure for members 1–7 alone remains `NOT_OBSERVED` as a compression observation |
+| | **Total including the revised `identity.json`** | **`NOT_OBSERVED`** | no authorized canonical Revision-10 manifest instance exists from which to compute a lawful current byte total; no hypothetical manifest size or total is promoted to `MEASURED`. The zlib-level-6 figure for members 1–7 alone remains `NOT_OBSERVED` as a compression observation |
 
 **Superblob structure, measured and stated exactly.** `MEASURED`: `LC_CODE_SIGNATURE` declares
 `dataoff = 259,392`, `datasize = 20,464`, and that **region** ends at EOF. Inside it, the superblob
@@ -764,61 +679,44 @@ unbound entries. If either is **non-zero**, the seal is **outside the supported 
 `SEAL_PROJECTION_ELISION_INVALID` (§13.1) is its failure code. No new predicate id and no new failure code
 is introduced for this rule.
 
-### 8.4 `S8` — the exact retained verifier extraction
 
-**`EMBEDDED_ENTITLEMENT_PAYLOAD`** is the **803-byte payload** of the sealed `Entitlements` blob of §8.3
-row 6 (the blob is 811 bytes: an 8-byte blob header plus the payload), retained byte-exact in `B`'s tree.
-`MEASURED`: that payload is **byte-identical** to the standalone rendered entitlement file
-(`sha256 3a2c93d0…`), which reconciles the two representations by definition and closes the historical
-two-representations-of-one-policy splice.
+### 8.4 `S8` — exact retained verifier extraction and historical-B1 boundary
 
-**Event-time subject law.** The operational N5 subject for `codesign -d --entitlements :-` is the exact
-verifier-owned, generation-scoped, transient sealed signed application produced by this generation's N4a.
-It remains under verifier control through N5, is not selected by a caller or producer, is not commit `B`,
-and is never a tracked evidence home. Commit `B` is the durable privacy-reduced seal/projection and
-identity anchor used for repository-only checks that its retained tree can actually support. After N5 has
-captured S8 and completed the required event-time observations, the transient complete application may be
-discarded; tracked retention of it remains prohibited.
+`EMBEDDED_ENTITLEMENT_PAYLOAD` is the payload of the retained Entitlements blob in B. The CodeDirectory
+special slot −5 binds the complete Entitlements blob; the payload is transitively bound as its suffix.
 
-**`S8_VERIFIER_EXTRACTION_BYTES`** is **the exact bytes the verifier captures at `N5`** from that lawful
-event-time subject by the operational `codesign -d --entitlements :-` extraction, defined byte-operationally
-and **independently of how the capture was redirected** (the producer's own capture merges stderr): the whitespace-stripped
-`<?xml`…`</plist>` slice plus **one** trailing newline. Those **exact captured bytes are retained
-byte-exact**; `B1` hashes **those retained bytes**; and the embedded entitlement payload is **separately
-retained and bound**. `S8`'s identity is therefore a property of the **retained bytes**, **not** of any
-regeneration from the payload. `MEASURED`: the slice is 767 bytes plus the newline = **768 bytes**, and
-its sha256 **is**
+The lawful N5 operational `codesign -d --entitlements :-` subject is the exact verifier-owned,
+generation-scoped, transient sealed signed application produced by the current N4a lifecycle. It remains
+under verifier control through N5, is never selected by a caller/producer, is not commit B and is not a
+tracked complete-app evidence home.
+
+`S8_VERIFIER_EXTRACTION_BYTES` is the exact byte slice captured at N5 under the already-frozen operational
+extraction rule; those exact bytes are retained byte-for-byte in S13. P8 keeps two distinct duties:
+
+1. exact S8 byte retention; and
+2. `parsed(S8_VERIFIER_EXTRACTION_BYTES) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`.
+
+Revision 10 does **not** infer exact S8 bytes from the payload and does not make a payload→S8 transform
+load-bearing.
+
+**Historical B1 evidence is preserved, but no longer a future predicate.** On the preserved historical
+fixture, the historical S8 extraction was measured as 768 bytes with SHA-256
+
 `c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`.
 
-**The load-bearing model is exact-byte retention.** `S8`'s **exact bytes** are written at `N5` and
-retained byte-exact in `S13`'s tree; they are **not** a member of commit `B`. The lawful binding is stated
-in two parts, keeping byte identity and parsed equality **distinct**:
+That is truthful historical evidence and remains auditable wherever the historical retained bytes exist.
+It is **not** the Revision-10 expected digest for every future generation and is not consumed by P7, P9,
+N8 or a runtime selector.
 
-1. **B1** evaluates `sha256(S8_VERIFIER_EXTRACTION_BYTES)` byte-exactly against the normative constant
-   (§10.2), on the bytes as retained. Later repository-only re-measurement of B1 is a `sha256` over the **retained** S8 bytes in S13, not a
-   re-derivation and not a `codesign` re-execution against B;
-2. **`parsed(S8_VERIFIER_EXTRACTION_BYTES) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`** — `MEASURED` true on
-   the fixture; and the retained `Entitlements` **blob** is bound to the `CodeDirectory` entitlement
-   special slot (`-5`) — `MEASURED` true on the fixture. **Precision:** the slot's pre-image is the
-   **811-byte blob**, not the 803-byte payload; `EMBEDDED_ENTITLEMENT_PAYLOAD` is `blob[8:]`. The bare
-   sentence "the payload is bound by special slot −5" is therefore imprecise and must not be used:
-   the payload is bound **transitively** through the blob it is a suffix of.
+Future anti-widening is instead §10.3's
+`VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`: independently derive the expected semantic policy from
+exact frozen S1 + closed canonical roles + frozen renderer/schema semantics, then compare the parsed exact
+S8 policy against that expected policy. P8 separately proves the observed S8 is the policy embedded in the
+signed subject.
 
-**The payload-to-`S8` exact byte transformation is OPTIONAL / EXTRA evidence.** A deterministic exact
-transformation from the retained payload to the exact `S8` bytes was demonstrated on **one** retained
-fixture during revision 2: normalise the DTD URL
-`http://www.apple.com/DTDs/PropertyList-1.0.dtd` to `https://…`, collapse every inter-tag whitespace run
-(`>\s+<`) to `><`, strip trailing whitespace, and append one newline — 768 bytes whose sha256 is the B1
-constant. It is recorded as `MATCHED` on one fixture and classified **`NON_LOAD_BEARING`**, and that
-classification is now **consistent everywhere**:
-
-- it is **NOT** required by `N8` (the gate has no row for it);
-- it is **NOT** required for later B1 re-measurement, because the exact `S8` bytes are themselves retained
-  and B1 is a digest over those retained bytes;
-- it is **NOT** a Generation-B gate, and no predicate, failure code, gate row or verification check
-  depends on it;
-- no algorithm is frozen by this specification. A future revision that wishes to make any transformation
-  load-bearing must freeze the algorithm *and* demonstrate it on a second, independent fixture.
+The previously demonstrated payload-to-S8 exact transformation remains optional historical extra evidence
+only. It is not a Generation-B gate, not a policy-closure satisfier and not a substitute for retaining
+exact S8.
 
 ### 8.5 Signing-time-stable CodeDirectory identity
 
@@ -882,7 +780,7 @@ this partition, while their all-zero **state** is itself re-derivable from the r
 
 | Class | Members | Meaning |
 |---|---|---|
-| `INDEPENDENTLY_RE_VERIFIABLE_FROM_RETAINED_BYTES` | the CodeDirectory identity `sha256(CodeDirectory)`; the 16 code slots recomputed against the retained code region; special slots −1, −3, −5, −7 recomputed against retained members, plus the all-zero unbound-slot state of −4 and −6 read back from the retained `CodeDirectory`; every retained member digest; `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`; the **retained exact `S8` bytes** and their `sha256`; the bundle identifier and the team identifier, both re-read from the retained `CodeDirectory`; B1, re-evaluated as a digest over the **retained exact `S8` bytes**; and the N4a `renderer_input_sha256` / `renderer_input_octets` commitment recomputed against exact `S1` in parent `S7`, plus the N4a `signer_entitlements_sha256` / `signer_entitlements_octets` commitment recomputed against exact `S2` in parent `S7` | Pure arithmetic over retained bytes and retained contemporaneous commitments. **No `codesign` re-execution and no certificate are required.** |
+| `INDEPENDENTLY_RE_VERIFIABLE_FROM_RETAINED_BYTES` | the CodeDirectory identity `sha256(CodeDirectory)`; the 16 code slots recomputed against the retained code region; special slots −1, −3, −5, −7 recomputed against retained members, plus the all-zero unbound-slot state of −4 and −6 read back from the retained `CodeDirectory`; every retained member digest; `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`; the **retained exact `S8` bytes** and their `sha256`; the bundle identifier and the team identifier, both re-read from the retained `CodeDirectory`; `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`, re-evaluated from retained exact `S1` plus retained exact `S8` under §10.3; and the N4a `renderer_input_sha256` / `renderer_input_octets` commitment recomputed against exact `S1` in parent `S7`, plus the N4a `signer_entitlements_sha256` / `signer_entitlements_octets` commitment recomputed against exact `S2` in parent `S7` | Pure arithmetic over retained bytes and retained contemporaneous commitments. **No `codesign` re-execution and no certificate are required.** |
 | `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` | the two recorded elided-member digests of §12.4 — the `Requirements` blob digest, which **is** CodeDirectory special slot −2, and the `CMS-Signature` blob digest — these being the entire membership of `MEASUREMENT_ONLY_DIGEST_KEYS` (§9.5); the `CMS-Signature` elided bytes themselves; and the CMS `signingTime` and the certificate chain, neither of which is recorded as a digest value and both of which are therefore outside `P20`'s domain | Recorded at seal time and re-checkable **as recorded values** only. Reconstructing the underlying bytes, or inspecting them semantically, is impossible from the retained projection. **No `P20` obligation is created for the CMS `signingTime` or the certificate chain**, because neither is a recorded digest. |
 
 **N4a evidentiary limit.** A later auditor may read the retained commitment from `S9`, read exact `S1` or
@@ -933,27 +831,30 @@ artifact may name a later-ranked value (`I-7`), and `P16` enforces the governed 
 that SHA does not exist at `N6c`, so the rule is enforced structurally by `S10`'s field list and
 mechanically by `P16`.
 
+
 ### 9.4 Reference classes and resolution arms (`P19`)
 
-No class may be resolved by pretending it is another. **Every reference declares its class tag**, and an
-untagged reference fails `P19`.
+Every declared reference carries exactly one class tag; an untagged or multiply-resolved reference fails
+P19.
 
 | Class | Denotes | Resolution mechanism |
 |---|---|---|
-| `PATH_REFERENCE` | a repository path expected in a commit's tree | `git cat-file -e <commit>:<path>`, then blob comparison |
-| `FILE_BLOB_REFERENCE` | a blob identity independent of any path | `git hash-object` on the artifact, compared to the recorded blob id |
-| `COMMIT_OBJECT_REFERENCE` | a commit identity (e.g. `S0`, `S7`, `S9`), or the tree-object identity of such a commit (e.g. commit `B`'s tree SHA) | `git cat-file -e <sha>^{commit}` — or, for a tree identity, `git cat-file -e <sha>^{tree}` — plus reachability from a durable ref. **A commit or tree SHA is never resolved by `git ls-files`; it is not a file.** |
-| `AUTHORITY_DESIGN_RECORD_REFERENCE` | the current convergence design record of §2.2, at the §7.2 authority path | resolve the full tuple of §7.2: `(authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)`; read the immutable authority-record bytes at `commit_id:repository_path`; require their blob identity to equal `blob_id`; and, when P17 supplies the recorded byte digest, require `sha256(exact authority-record bytes)` to equal that digest |
+| `PATH_REFERENCE` | repository path expected in a commit tree | `git cat-file -e <commit>:<path>`, then blob comparison |
+| `FILE_BLOB_REFERENCE` | blob identity independent of path | `git hash-object` on the artifact, compared with recorded blob id |
+| `COMMIT_OBJECT_REFERENCE` | commit identity or such a commit's tree identity | object-database type check plus reachability from a durable ref; never `git ls-files` |
+| `AUTHORITY_DESIGN_RECORD_REFERENCE` | current successor design record of §2.2 | resolve the **verifier-derived six-element tuple of §7.2**, read exact bytes at `commit_id:repository_path`, require their blob id to equal `blob_id`, require `strict_ancestry=true`, require embedded `decision_record_id` equality, and when P17 records the byte digest require `sha256(exact bytes)` equality |
 
-`P19` resolves every declared reference to exactly one of four arms: **(a)** a path present in `S13`'s
-tree; **(b)** a tracked repository path that already existed at `S7`, with `git hash-object` compared to
-the tree's blob id rather than to a path string; **(c)** a commit-object identity, and the tree-object
-identity of such a commit, resolved from the object database and reachable from a durable ref; **(d)** the
-authority design-record reference resolving by the full tuple of §7.2 **including the immutable
-record bytes and, where P17 records it, the digest of those exact bytes**. This specification deliberately does
-**not** assert a universal "everything must exist in `S13`" rule, because the design record is
-intentionally external to the generation. No reference may
-resolve to an untracked path, to scratch, or to an unresolvable authority value.
+The four resolution arms remain exactly: **(a)** path in S13; **(b)** tracked path that existed at S7 with
+object comparison; **(c)** commit/tree object identity from the object database; **(d)** the authority
+record through the deterministic tuple above.
+
+For arm (d), `commit_id` is **exactly the frozen `base_controller_commit`** and not an introducing commit,
+reviewer branch, mutable working-tree head or later ref. `strict_ancestry` has the single deterministic
+meaning defined in §7.2. Independent implementers given the same frozen evaluation commit therefore derive
+the same record bytes/blob and P17 preimage. No producer field selects tuple values.
+
+No reference may resolve to untracked scratch, build output, a mutable current ref, or an unresolved
+authority value.
 
 ### 9.5 Retention rule (`P20`)
 
@@ -1081,101 +982,115 @@ its implementation in `src/gate0/feasibility/macos_stage_b_verdict.py`
 (`DOCUMENTED_NETWORK_EXCEPTION_ENTITLEMENT_KEYS`, `PROHIBITED_NETWORK_ENTITLEMENT_KEYS`); C² §15.3's `N20`
 row makes their presence a security failure. C² rev-6 §28 requires a byte-identical rendered entitlement
 policy and forbids outgoing/incoming network entitlement widening. `P10` is unconditional and evaluated on
-every generation. On `OD-1(a)` B1 remains the byte-exact anti-widening predicate and `P10` adds a
-key-closure control; **neither substitutes for the other**, and a passing `P10` never weakens B1. The
-permit set must **never** be defined from `S2`, `S8`, or the measured bundle.
+every generation. `P10` remains an independent exact-key closure defence. It neither substitutes for nor defines `P7`: `P7` independently derives the complete expected key/value policy from exact `S1` and frozen design semantics, while `P10` separately refuses any key outside `PERMITTED_ENTITLEMENT_KEYS` and every prohibited network key. The permit set and expected policy must **never** be defined from `S2`, `S8`, the measured bundle, or producer/build/runtime metadata.
 
 ---
 
-## 10. B1, the design record, and the runtime-policy boundary
 
-### 10.1 The future Generation-B runtime policy decision is separate
+## 10. Historical B1, successor policy closure, design record, and runtime-policy boundary
 
-Under `CANONICAL_CONTRACTS.md` §5 a **policy decision** is a runtime-scoped artifact: policy decision id,
-authority, decision time, expiry, named source revisions and occurrence contexts, sensitivity/consent
-state, purpose, allowed artifact types, processing boundary, approval reference, retention rule, egress
-manifest digest and limits, and `decision ∈ {ALLOW, DENY, EXPIRED, REVOKED}`. **This specification does
-not create, imply, or pre-empt that artifact.** It remains a separate **pre-execution** obligation of the
-future Generation-B turn, and no field in this design may be consumed as one. The durable **design**
-record of §2.2 is a design-authority record, not a policy decision, and claims no `ALLOW`.
+### 10.1 Future Generation-B runtime policy remains separate
 
-### 10.2 B1 model and the shape-versus-provenance limit
+Under `CANONICAL_CONTRACTS.md` §5, a runtime policy decision is a separate pre-execution artifact with its
+own authority/lifecycle/processing/retention/egress fields and
+`decision ∈ {ALLOW, DENY, EXPIRED, REVOKED}`. This specification creates none of those decisions and no
+design record or S11 result may be consumed as runtime `ALLOW`.
 
-`B1` is the byte-exact equality of `sha256(S8_VERIFIER_EXTRACTION_BYTES)` with
-`c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`. The constant is **normative
-authority**: no artifact field supplies, overrides or parameterizes the expected value, and no producer
-action can disable it. `B1` is evaluated on the **verifier-derived** extraction, never on a
-producer-authored declaration. Generation-local reproducibility (`bytes(re-render) == S2`) is **necessary
-but strictly weaker** than B1 and has no substitution relation to it.
+### 10.2 Historical B1 — preserved evidence, superseded future role
 
-That the post-build artifacts are separate objects from the pre-build set is a **shape** property carrying
-**no** provenance guarantee. Only `P5a`, `P6`, `P12` and `P19` together make `S8` and the seal trustworthy.
-This must never be paraphrased as "because they are separate, they are sound".
+Historical B1 is the truthful historical equality:
 
-### 10.3 The supported owner-binding claim
+`sha256(historical S8_VERIFIER_EXTRACTION_BYTES) ==
+c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`.
 
-The supported owner-binding claim for the design record is exactly **`DURABLY_RECORDED_DESIGN_DECISION` +
-`REPOSITORY_RESOLVABLE`**. **`TAMPER_PROOF_OWNER_SIGNATURE` and `CRYPTOGRAPHIC_OWNER_ATTESTATION` are not
-made and must never be made**, because the repository cannot cryptographically attest an owner act.
-`MEASURED`: `commit.gpgsign=true` is configured while recent commits are unsigned,
-`gpg.ssh.allowedSignersFile` is unconfigured, and commit identity does not separate the actors.
+Its historical extraction and measurements remain immutable evidence. Revision 10 does not erase,
+relabel false or rewrite them.
 
-### 10.4 Recording of the design record
+The historical role that is now superseded is **universal future Generation-B exact-S8 pass condition**.
+Repeated lawful generations have distinct generation identities; the verifier-owned canonical path values
+therefore differ; the unchanged renderer serializes those absolute paths; exact S2→signer and signed
+payload→S8 semantics therefore make one fixed cross-generation S8 byte literal unsatisfiable.
 
-The design record's `decision_record_id`, resolved repository blob identity, and P17 byte digest
-`sha256(exact authority-record bytes)` are recorded/resolved without conflation: `S10` and `S11` record the
-`decision_record_id` and P17 byte digest, while P19 arm (d) resolves the exact bytes and their repository
-blob identity (`P17`, §9.4–§9.5). The record is recorded **per generation and independently**: every
-generation records (i) the `decision_record_id`, (ii) `sha256(exact authority-record bytes)` as the P17
-Mode-A digest, and (iii) the current generation's own
-provenance acknowledgement that its authority tuple was derived from that record at `N1` via the
-`AUTHORITY_DESIGN_RECORD_REFERENCE` tuple of §7.2. There is **no first-consuming-generation semantics**,
-no keyed one-shot consumption, **no digest of any other generation's `S10`**, and no requirement to resolve
-another generation's `S10`. Each generation does this for itself; no generation's record is keyed to,
-exhausted by, or conditional on another generation's. `MEASURED` at this base: no generation has ever run,
-so every future generation records its own values independently.
+No predicate, failure code, Tier-1 row, S11 result, producer field, runtime policy field or fallback in
+Revision 10 treats historical B1 as the current security baseline.
 
-The design record remains **`DURABLY_RECORDED_DESIGN_DECISION` + `REPOSITORY_RESOLVABLE`** and remains
-**non-runtime-authority**: it is a provenance record, not an execution authority, and no field of it may be
-consumed as a runtime `ALLOW` (design record §2.2; §10.1). A later generation resolves the same
-`decision_record_id` and proceeds under `OD-1(a)` regardless: **record-honesty, never a branch selector**,
-because there is no branch. The failure code is `AUTHORITY_CONSUMPTION_NOT_RECORDED`, and it fails closed
-on the **record**, never on B1.
+### 10.3 `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`
 
-**Why the removed cross-generation digest is not a gap.** Requiring a later generation to record the digest
-of an earlier generation's `S10` would be a value `P20` could not lawfully require: §9.4's arms resolve
-against this generation's own `S13` tree (arm a), paths that already existed at this generation's `S7`
-(arm b), the object database (arm c) and the design record (arm d) alone. A prior generation's artifact
-would be reachable, if at all, only by the arm-(b) coincidence that its package commit happens to be an
-ancestor of this generation's `S7` — a condition this specification does not state and does not impose, and
-one that is false whenever the prior package is not merged. Requiring it would make `P20` fail closed on an
-honest later generation; it is therefore removed rather than repaired.
+For each generation, the verifier constructs the expected **semantic** policy independently from exact
+frozen S1 and the closed role contract. Under the unchanged renderer semantics, the expected value is:
 
-### 10.5 What must never be said
+- `com.apple.security.app-sandbox = true`;
+- `com.apple.security.temporary-exception.files.absolute-path.read-only` equals exactly
+  `sorted(set(role_path + "/" for every populated read role and every dependency-role entry))`;
+- `com.apple.security.temporary-exception.files.absolute-path.read-write` equals exactly
+  `[canonical roots.output role path + "/"]`;
+- no other key exists.
 
-Until §14.2 lands and verifies, any description of Generation B must say **"not V1-protected, not
-allowlist-protected"**. Producer-authored truth must never substitute for verifier-derived truth. The
-sentences "the exact signed bundle is retained", "no team identifier is retained anywhere", "the
-superblob ends exactly at EOF", "the retained index carries each blob's length", "because they are
-separate, they are sound", "the signature protects the bundle", "B1 may be parameterized by a
-generation-scoped ruling", and "the `I-12` or `V-12` instruments prove the no-producer-selected-retention
-rule" are all **false about this design** and must never be written.
+The populated fixed read roles are the eight named §12.2 read roles. Dependency entries are mapped by
+their zero-based consumed-order role index before the renderer's existing `sorted(set(...))` semantics are
+applied. The expected value is therefore deterministic from S1/design authority and independent of the
+observed signed artifact.
 
----
+The expected policy **must not** be sourced or seeded from S2, S8, the signed bundle, producer metadata,
+build metadata, runtime-adapter result metadata, a caller-provided expected plist, or a runtime baseline
+selector.
 
-## 11. Byte discipline
+P7 requires exact semantic equality between that expected policy and `parsed(exact retained S8)`. This
+closes both key set and value set. The following all fail P7:
+
+- extra or missing entitlement keys;
+- extra or missing path values;
+- broader ancestors;
+- arbitrary different in-root descendants;
+- alternate aliases or symlink-equivalent values;
+- outside-root or personal-home values;
+- wildcard-equivalent widening;
+- a correct key set paired with any different path value.
+
+P10 remains an independent exact-key/prohibited-network-key closure. P3a, P3b, P14/P15, P4 and P8 form
+the exact S1→S2→signer→signed-payload→S8 binding chain around P7. S11 records only the P7 application/result
+under P9; S11 is never expected-policy or primitive event evidence.
+
+### 10.4 Supported owner-binding claim and P17 record
+
+The supported authority claim is exactly `DURABLY_RECORDED_DESIGN_DECISION +
+REPOSITORY_RESOLVABLE`. `TAMPER_PROOF_OWNER_SIGNATURE` and
+`CRYPTOGRAPHIC_OWNER_ATTESTATION` are not claimed.
+
+Each generation independently records in S10/S11 the current successor `decision_record_id`, the P17
+SHA-256 of the exact authority-record bytes, and its own N1 authority-derivation acknowledgement. P19
+arm (d) resolves those exact bytes at the deterministic `commit_id:repository_path` tuple of §7.2 and P20
+treats the P17 digest as ordinary Mode-A retained-object evidence.
+
+This is record honesty, never a baseline selector and never runtime authority.
+
+### 10.5 Statements prohibited by this design
+
+Until Tier-1 exists and verifies, Generation B must be described as not protected by the not-yet-landed
+Revision-10 enforcement. Producer truth never substitutes for verifier truth. It is false to claim that:
+
+- the complete signed application is retained;
+- historical B1 is the future universal pass condition;
+- a runtime field may select OD-1(a) versus OD-1(b);
+- any arbitrary descendant of the generation root is an admissible entitlement path;
+- key-only allowlisting substitutes for exact path/value closure;
+- a fresh capability wrapper by itself proves measurement-result origin;
+- the test-only sentinel oracle is generation event evidence;
+- the repository cryptographically attests the owner's architecture act.
+
+
+## 11. Byte and semantic discipline
 
 | Relation | Lawful form | Forbidden substitution |
 |---|---|---|
-| Scratch signing bytes vs frozen render | **byte-exact**: `bytes(scratch) == S2` | parsed equality |
-| Anchored path vs commit object | **byte-exact**: `sha256(worktree) == sha256(git cat-file -p S7:p)` | parsed equality |
-| B1 baseline | **byte-exact** on the **retained** `S8_VERIFIER_EXTRACTION_BYTES` | any structural or key-set equivalence |
-| Sealed extraction vs embedded payload | **parsed equality** only: `parsed(S8) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)` | raw-byte equality across the serialization boundary |
-| Retained member vs commit object | **byte-exact**: re-read from `B`'s tree | reading the mutable destination |
-| Generation-local reproducibility | `bytes(re-render) == S2` — necessary, strictly weaker than B1 | presenting it as a satisfier of B1 |
-| Payload-to-`S8` transformation | **optional extra evidence**; `MATCHED` on one fixture only | presenting it as a B1 satisfier, an `N8` requirement, or a re-measurement requirement |
-
----
+| Scratch signing bytes vs frozen render | **byte-exact:** signer handoff bytes equal exact S2 | parsed equality |
+| Anchored path vs commit object | **byte-exact:** retained-object digest equality | parsed equality |
+| Same-S1 re-render | **byte-exact:** `bytes(re-render(S1)) == S2` | comparing only parsed plists |
+| Observed signed policy vs expected policy | **semantic exact key/value closure:** `parsed(S8) == verifier_derived_expected_policy(S1)` | historical fixed digest; key-only equality; broad-path acceptance |
+| S8 vs embedded signed entitlement payload | **parsed equality** plus exact S8 byte retention | pretending serialization bytes must equal |
+| Retained projection member vs B object | **byte-exact** re-read from B | reading mutable scratch destination |
+| Historical B1 | preserved historical digest fact only | treating the historical literal as a future Generation-B predicate |
+| Payload→S8 transformation | optional historical extra evidence only | using it instead of exact S8 retention/P8/P7 |
 
 ## 12. Privacy and retention
 
@@ -1186,41 +1101,56 @@ consumed by the renderer, build or sign boundary; (3) required to reproduce a go
 required for provenance under frozen authority. Anything else is excluded, whatever a capture tool
 happened to emit.
 
-### 12.2 `S1` — the closed render-input field set
 
-`S1` contains **only** the renderer-effective values, canonically represented: the **eight named read
-roots** the renderer reads — `roots.worktree`, `roots.worktree_src`, `roots.python`, `roots.python_runtime`,
-`roots.model`, `roots.synthetic`, `roots.ffmpeg`, `roots.ffprobe` — resolved exactly as the renderer
-resolves them and in the renderer's own order; the two dependency-root lists the renderer reads
-(`tool_dependency_roots`, `python_dependency_roots`), in consumed order with each entry resolved
-identically; and the **effective write root** (`roots.output`), i.e. the renderer's own resolved output
-root. `S3` records the declared root and its provenance token, and `OUTPUT_ROOT_AMBIGUOUS` fails closed when
-they disagree. **That is the complete set of discovery-document keys the renderer consumes — three groups
-and nothing else**, matching `scripts/stage-b-render-entitlements.py`'s consumed keys exactly. In particular
-`S1` carries **no** digest, copy or fingerprint of raw discovery bytes. Canonical representation: UTF-8, no
-BOM, keys sorted lexicographically, no insignificant whitespace, one trailing newline.
+### 12.2 `S1` — closed render-input fields and canonical role map
 
-**`VERIFIER_MATERIALIZED_CANONICAL_ROOT_V1` is the single path contract.** For a Generation-B-capable
-execution the verifier constructs exactly
-`/private/tmp/vip-gate0/<generation_identity>/root`, using the verifier-derived generation identity, and
-materializes the renderer-visible execution layout beneath it before S1 is frozen. Every path-valued S1
-entry — all named read roots, every dependency-root-list member and `roots.output` — is an absolute path
-that is a descendant of that exact generation root. The renderer actually consumes those canonical
-absolute paths. Producer/caller-selected aliases are inadmissible, and symlinks or other indirections that
-resolve outside the generation root are inadmissible. Scratch/staging is not made authoritative or durable
-by this rule; it only provides the non-personal execution layout. A generation whose renderer-effective S1
-contains a concrete local username/home prefix, an outside-root path, or an outside-root indirection fails
-closed under P25 **before tracked generation evidence is committed**. There is no post-hoc redaction.
+S1 contains only the renderer-effective values the unchanged renderer consumes: eight fixed read roots,
+the two dependency-root lists in consumed order, and the effective write root. It carries no raw discovery
+bytes, digest or fingerprint.
 
-**Every path value in `S1` is stored already resolved to an absolute path.** The renderer normalises each
-consumed path through `pathlib.Path.expanduser()` before use, so a `~`-bearing or otherwise unresolved value
-would make the renderer's result depend on the ambient `HOME` value. This specification removes that
-dependence by construction: `S1` is the renderer-effective set, an unresolved value is not admitted, and for
-an already-absolute path `expanduser()` is the identity. No path value with a `~` prefix or a variable token
-is canonical in `S1`, and `P3a` fails closed on a render input that is not the frozen `S1`. Because `S1`
-carries the effective write root and only resolved absolute path values, the renderer's **document** input is
-fully frozen, and `S2` depends on `S1` alone (`TABLE-EDGES` row 1) — which is why `S2` has no dependency on
-`S3`.
+The verifier derives
+
+`GENERATION_ROOT = /private/tmp/vip-gate0/<generation_identity>/root`
+
+and materializes the renderer-visible layout under that root **before S1 is frozen**. Each S1 role has
+exactly one lawful canonical value:
+
+| S1 role | Exact relative path beneath `GENERATION_ROOT` |
+|---|---|
+| `roots.worktree` | `roots/worktree` |
+| `roots.worktree_src` | `roots/worktree-src` |
+| `roots.python` | `roots/python` |
+| `roots.python_runtime` | `roots/python-runtime` |
+| `roots.model` | `roots/model` |
+| `roots.synthetic` | `roots/synthetic` |
+| `roots.ffmpeg` | `roots/ffmpeg` |
+| `roots.ffprobe` | `roots/ffprobe` |
+| `roots.output` | `roots/output` |
+| `tool_dependency_roots[i]` | `dependency-roots/tool/<i>` |
+| `python_dependency_roots[i]` | `dependency-roots/python/<i>` |
+
+For each dependency list, `i` is the zero-based index in the exact order the renderer consumes that list,
+encoded as canonical unsigned base-10 with no leading zero except `0` itself. An absent optional entry has
+no role path and contributes no entitlement value; a present entry has exactly the indexed role above.
+
+Every stored S1 path is the absolute concatenation of `GENERATION_ROOT` and its one relative role path.
+The renderer actually consumes those absolute paths. Arbitrary descendants are **not** admissible merely
+because they remain under the root.
+
+Before S1 freeze, the verifier must resolve/materialize each role without a producer/caller alias or
+outside-root indirection. No symlink or other alias may cause the effective renderer value to differ from
+the assigned role path. No broader ancestor, alternate alias, wildcard-equivalent value, arbitrary in-root
+descendant, outside-root value or personal-home value is permitted. P25 fails closed before tracked
+generation evidence is committed; P7 independently fails the signed observed policy if its values differ
+from the expected role values.
+
+The unchanged renderer applies `expanduser().resolve()` and emits read values with a trailing slash after
+`sorted(set(...))` plus one output value with a trailing slash. Because S1 already contains absolute
+verifier-materialized role paths with no alternate indirection, ambient HOME does not select policy truth.
+
+This layout rule is **not** authority to copy protected/archive media, download a dependency/model, perform
+network egress or mutate source media. If a required dependency cannot lawfully be represented under its
+assigned role using existing authorization, that generation is ineligible.
 
 ### 12.3 Raw host discovery — including the tracked ledger
 
@@ -1369,7 +1299,7 @@ by `V-11`, which counts its rows.
 | Code | One semantic condition | Evaluated at | Reachable because | Resulting branch |
 |---|---|---|---|---|
 | `AUTHORITY_ECHO_MISMATCH` | an echoed authority value in `S3` differs from the verifier-derived value of §7.2 | `N1`, `N5` | a producer echo may disagree | fail closed |
-| `AUTHORITY_CONSUMPTION_NOT_RECORDED` | `S10`/`S11` do not record the design record's `decision_record_id`, the P17 `sha256(exact authority-record bytes)` Mode-A digest resolved through arm (d), or this generation's own provenance acknowledgement of its `N1` authority derivation | `N1` pre-check, `N6c` | a recording step may be omitted | fail closed on the record; B1 unaffected |
+| `AUTHORITY_CONSUMPTION_NOT_RECORDED` | `S10`/`S11` omit the current successor `decision_record_id`, P17 Mode-A digest of the exact arm-(d) authority-record bytes, or this generation's N1 authority-derivation acknowledgement | `N1` pre-check, `N6c` | a recording step may be omitted | fail closed on the record; policy closure unaffected |
 | `GENERATION_IDENTITY_COLLISION` | the verifier-derived generation identity is reused by a committed generation | `N2` | an identity may be reused | fail closed |
 | `RENDER_INPUT_NOT_FROZEN` | the render input is not the frozen `S1` | `N2`, `N4a`, `N5` | discovery may be re-run | fail closed |
 | `OUTPUT_ROOT_AMBIGUOUS` | the effective write root has no unique recorded source, or disagrees with `S3` | `N2` | two sources may disagree | fail closed |
@@ -1382,9 +1312,9 @@ by `V-11`, which counts its rows.
 | `SIGNING_IDENTITY_DRIFT` | the derived signing-identity values differ from the verifier's re-read of `B` | `N4a`, `N5` | a substituted identity is constructible | fail closed |
 | `SIGNED_BYTES_NOT_VERIFIER_DERIVED` | N5 operational `codesign` extraction was not taken from this generation's verifier-owned transient sealed signed application, or a caller/producer/alternate path selected the subject | `N5` | a swapped or caller-selected bundle is constructible | fail closed |
 | `ENTITLEMENT_ALLOWLIST_VIOLATION` | a key in the extraction is outside `PERMITTED_ENTITLEMENT_KEYS`, or a `PROHIBITED_ENTITLEMENT_KEYS` key is present | `N5` | a widened entitlement set is constructible | fail closed |
-| `BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE` | B1's byte-exact equality fails on the retained `S8` bytes | `N5` | a changed entitlement policy is constructible | fail closed |
+| `ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE` | independently verifier-derived expected policy from exact S1/closed roles/frozen renderer semantics differs from parsed exact S8 in any key or value, or the expected value was sourced from an inadmissible observed/producer/build/runtime surface | `N5`; later audit | a key/value widening or wrong expected-policy source is constructible | fail closed |
 | `S8_NOT_RETAINED_EXACTLY` | the exact `S8` bytes are not retained in `S13`'s tree, or `parsed(S8)` differs from `parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)` | `N7` | a lossy or parsed-only retention is constructible | fail closed |
-| `BASELINE_ANCHOR_NOT_APPLIED` | `S11` records no applied B1 result | `N6a` | a recording omission is constructible | fail closed |
+| `POLICY_CLOSURE_RESULT_NOT_RECORDED` | `S11` records no application/result for `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` under the current successor authority | `N6a` | a result-recording omission is constructible | fail closed |
 | `SEAL_PROJECTION_ELISION_INVALID` | a superblob member is neither retained nor elided-with-digest; or an elided member's digest does not equal its slot or derived binding; or, in the supported seal schema (`nSpecialSlots = 7`), an unbound special slot −4 or −6 is non-zero rather than the required all-zero entry | `N4b`, `N5` | a miscounted or mislabelled projection is constructible, and a non-zero unbound slot is constructible | fail closed |
 | `SEAL_PROJECTION_PRIVACY_VIOLATION` | a retained projection member contains a forbidden personal-data field class | `N4b`, `N5` | a projection may include a personal value | fail closed |
 | `RENDER_NOT_BYTE_REPRODUCIBLE` | a re-render from `S1` is not byte-identical to `S2` | `N6b` | a non-deterministic renderer is constructible | fail closed |
@@ -1393,37 +1323,17 @@ by `V-11`, which counts its rows.
 | `EVIDENCE_PACKAGE_NOT_ADDITIVE` | `S13` modifies, deletes, renames or type-changes a path of `S7` or `S9` | `N7` | a non-additive diff is constructible | fail closed |
 | `EVIDENCE_NOT_RETAINED` | a value recorded in this generation's own artifacts is assigned to no retention mode of §9.5; or is assigned to `RETAINED_OBJECT` and resolves to no retained home under arm (a), (b), (c) or (d) of §9.4; or is claimed in `RETAINED_SEAL_TIME_MEASUREMENT_ONLY` outside the closed set `MEASUREMENT_ONLY_DIGEST_KEYS`, or without its `P12` elision binding, or while a retained pre-image exists | `N7` | a scratch-only home, a missing required digest, and a foreign or mislabelled digest are each constructible, and each satisfies neither mode | fail closed |
 | `EVIDENCE_REFERENCE_UNRESOLVED` | a declared reference resolves to no arm of §9.4 | `N7` | a dangling reference is constructible | fail closed |
-| `RAW_DISCOVERY_RETAINED` | raw-discovery bytes, a raw-discovery digest or fingerprint, or a personal field appears in a tracked artifact of this generation, including the tracked ledger; or exact S1 contains a concrete local username/home prefix, an outside-canonical-root path, a producer/caller alias, or an indirection resolving outside the canonical root | `N1`–`N7` | a capture tool may emit one | fail closed |
+| `RAW_DISCOVERY_RETAINED` | raw-discovery bytes/digest/fingerprint or a personal field appears in tracked generation evidence/ledger; or exact S1 differs from its one verifier-assigned canonical role path through personal-home, outside-root, arbitrary in-root descendant, broader ancestor, alias, symlink/indirection escape or wildcard-equivalent substitution | `N1`–`N7` | a capture or path-materialization implementation may widen/leak | fail closed |
 | `GENERATION_B_TIER1_GATE_UNMET` | a §14.2 prerequisite does not exist or does not verify | `N8` | the capabilities are absent at this base (`MEASURED`) | Generation B blocked |
 | `GATE_COVERAGE_INCOMPLETE` | a `MACHINE_REQUIRES_TIER1` predicate of §5.2 is named by no §14.2 row | `N8` | a predicate may be added without a gate row | Generation B blocked |
 | `ENVELOPE_REFERENCE_NOT_ACCEPTED` | `S3`'s `execution_mode` or `target_safety_validation_ref` is absent, or is rejected by the governing C² rev-6 / rev-9 envelope checks | `N2`, `N5` | a producer may write an envelope value the governing contract does not accept | fail closed |
 
-**Removed from the code vocabulary, relative to revision 2.** Every code whose condition existed only for
-the `OD-1(b)` branch is removed with its machinery: `OWNER_RULING_ABSENT`, `OWNER_RULING_AMBIGUOUS`,
-`OWNER_RULING_UNRESOLVABLE`, `OWNER_RULING_DIGEST_MISMATCH`, `OWNER_RULING_INAPPLICABLE`,
-`OWNER_RULING_NOT_EFFECTIVE`, `OWNER_RULING_ALREADY_CONSUMED`, `OWNER_RULING_BRANCH_CONFLICT`,
-`OWNER_RULING_SUPERSEDED_AFTER_FREEZE`, `OWNER_RULING_SUPERSESSION_INCOMPLETE`, and
-`SUPERSESSION_DELTA_INVALID`. With the branch and the resolver gone, each names an unreachable condition.
 
-**Also removed, for reachability reasons carried from revision 2.** `OWNER_RULING_NOT_PRIOR` and
-`OWNER_RULING_SCOPE_MISMATCH` (already removed in revision 2: the condition was unreachable once
-enumeration replaced reference-resolution). `TARGET_SAFETY_NOT_VALIDATED` — its condition is reachable,
-but the predicate that would evaluate it is **not implementable**, so retaining the code would have made
-the gate fail closed on a capability that cannot exist (§14.4).
-
-**Added to the code vocabulary, relative to revision 2.** **Seven** codes are new, and they are
-exactly: `AUTHORITY_ECHO_MISMATCH` (the producer-echo divergence condition, the `MC-3`/`RC-C` closure),
-`AUTHORITY_CONSUMPTION_NOT_RECORDED` (the design-record consumption record),
-`ENVELOPE_REFERENCE_NOT_ACCEPTED` (envelope-reference acceptance), `GATE_COVERAGE_INCOMPLETE` (the
-gate-coverage closure condition), `RAW_DISCOVERY_RETAINED` (the previously prose-only §12.3 prohibition,
-now coded and predicate-backed), `S8_NOT_RETAINED_EXACTLY` (exact `S8` retention), and
-`SEAL_IDENTITY_HOME_INCOMPLETE` (the post-seal identity home). **Eleven** codes are removed. Both
-cardinalities are re-derived mechanically from the revision-2 and the current `TABLE-CODES` sets —
-thirty-three rows minus eleven removed plus seven added equals the twenty-nine rows of `TABLE-CODES` — and
-are asserted from prose nowhere. These two lists are **historical vocabulary bookkeeping** relative to
-revision 2; they are **not** a changed-section list and make no claim about any other revision. The
-declared code count of §3.3 remains a derived echo of `TABLE-CODES`, checked by `V-11`, which counts rows
-and makes no claim about this list.
+**Historical code-vocabulary deltas are repository history, not current authority.** Revision 10 does not
+restate the old add/remove arithmetic because the live authority is `TABLE-CODES` itself. The table has a
+one-to-one relation with `TABLE-PREDICATES`, checked by V-7; V-11 re-counts it against §3.3. Historical
+owner-ruling branch codes remain absent because Revision 10 contains no runtime branch machinery.
+`TARGET_SAFETY_NOT_VALIDATED` remains absent for the previously recorded reachability reason in §14.4.
 
 ### 13.2 No false single-stage invariant
 
@@ -1453,9 +1363,7 @@ deliberately not restated here. Every `MACHINE_REQUIRES_TIER1` predicate of `TAB
 rows (1–18), which each name at least one predicate id of `TABLE-PREDICATES` and together form the domain
 of `P22`; **rows 2 and 4 are phase-aware within that same capability-row kind** — their pre-entry arms prove
 enforcement capability only, while generation-specific re-assertion/later audit additionally requires the
-retained N4a event evidence declared in those rows; row 5 additionally carries the named
-`N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` capability obligation that mechanically rejects alternate N4b
-value sources without adding a predicate or DAG node; the single **aggregate** row (row 19), which names `P22`; the single **closure** row (row 20),
+retained N4a event evidence declared in those rows; row 5 additionally carries the named `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` capability obligation and its test-only non-content sentinel oracle, mechanically distinguishing direct measurement-operation-result flow from equal-value recomputation without adding a predicate, retained field or DAG node; the single **aggregate** row (row 19), which names `P22`; the single **closure** row (row 20),
 which names `P23`; and the single **re-verification** row (row 21), whose requirement is `§8.7`/`I-9`
 rather than a §5.2 predicate, so it names **no** predicate id and is deliberately outside `P22`'s
 capability domain. `V-10` and `P23` measure predicate-to-row coverage, not row-to-predicate coverage, so
@@ -1472,23 +1380,23 @@ exists; missing, malformed, mismatching or cross-generation evidence fails close
 | 2 | Phase-aware frozen effective-input binding (`P3a`, `P3b`) | **PRE-ENTRY CAPABILITY:** prove a verifier-owned exact renderer-input handoff exists, with no producer/caller re-discovery channel and no mutable-path substitution channel; force a bypass/re-render attempt. **GENERATION / LATER REPOSITORY:** resolve governed `B`, read `S9.identity.json.n4a_boundary_primitive`, resolve parent `S7`, recompute SHA-256 + octet count over exact `S1`, then parse its effective write root and compare with `S3` from the same `S7` under the existing unique-resolution / declared-root / provenance-token law | pre-entry: governed handoff succeeds and forced bypass/re-render fails closed, without claiming an `N4a` event; generation/later: exact S1 commitment matches and `P3b` comparison passes, else `RENDER_INPUT_NOT_FROZEN` / `OUTPUT_ROOT_AMBIGUOUS`; missing, malformed, mismatching or cross-generation retained evidence fails closed | NO (`stage-b-build-app.sh:11` re-runs discovery inline) |
 | 3 | Generation-identity derivation and separation (`P2`) | recompute the identity derivation; then reuse a committed identity | recomputation equals the `S3` echo; reuse ⇒ `GENERATION_IDENTITY_COLLISION` | NO (`GENERATION_IDENTITY_COLLISION` matches no implementation file) |
 | 4 | Phase-aware sign-time byte binding (`P4`) | **PRE-ENTRY CAPABILITY:** prove the verifier controls the signer-input measurement boundary, measures the exact immutable object consumed by the signer, and rejects substitution. **GENERATION / LATER REPOSITORY:** resolve governed `B`, compare `signer_entitlements_sha256` + `signer_entitlements_octets` in the N4a primitive against exact `S2` in parent `S7`, and require the row-2 / `P3a` renderer-input binding | pre-entry: exact-object measurement capability succeeds and substitution fails closed, without claiming an `N4a` event; generation/later: signer commitment matches exact `S2` and required `P3a` binding passes, else `SIGNING_ENTITLEMENTS_NOT_FROZEN` / `RENDER_INPUT_NOT_FROZEN`; final signed output alone is insufficient | NO |
-| 5 | Verifier-constructed `O_EXCL` destination, same-invocation N4a→N4b continuity, and build-output seal `S9` as commit `B` (`P5a`, `P5b`; named obligation `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY`) | start twice against one destination; require N4b to accept only the opaque single-use handle returned by the immediately preceding N4a invocation; prove there is no scalar/metadata alternate input; then adversarially attempt **(a)** recomputation from S7 in N4b, **(b)** replay of a prior-generation handle, **(c)** injected matching scalars/forged handle, and **(d)** producer/build/runtime-adapter sourcing; finally serialize the current handle, create `B`, re-read every projection member, and verify `S10` carries B's commit/tree/member identities | second start fails closed; alternate scalar/metadata source is structurally absent or refused; each of the four adversarial source substitutions is refused before B is emitted; the current invocation's four N4a results are exactly the four serialized primitive values; byte-equality for every projection member, else `BUILD_OUTPUT_SEAL_NOT_FROZEN` | NO (`O_EXCL` and the named continuity control match no implementation file) |
+| 5 | Origin-sensitive N4a→N4b continuity plus build-output seal (`P5a`, `P5b`; named obligation `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY`) | **PRODUCTION SHAPE:** prove N4a uses one measure-and-handoff boundary that constructs the opaque capability directly from the measurement-operation returns and N4b has no scalar/recompute/metadata API. **TEST-ONLY ORACLE:** substitute the internal measurement operation with a per-invocation-unique non-content sentinel digest/octet oracle while preserving the exact handoff object; require N4b serialization to equal the sentinels exactly; show recomputation from actual S1/S2 bytes yields different values and fails. Separately attempt prior-invocation sentinel/handle replay, forged capability, alternate scalar API and producer/build/runtime-adapter sourcing. Then create B and verify its projection and S10 identities | direct returned sentinel values reach N4b exactly; content recomputation differs/fails; replay/forgery/alternate API/alternate source all fail before B; oracle is unavailable to Generation-B configuration and creates no retained field/node/event evidence; projection re-read is byte-exact, else `BUILD_OUTPUT_SEAL_NOT_FROZEN` | NO |
 | 6 | Verifier-owned N5 event-time subject, no caller/producer-selected subject (`P6`) | prove the operational `codesign` subject is the transient sealed signed application returned by this generation's N4a lifecycle; attempt a deliberately substituted/caller-selected bundle and require no CLI or producer field that can retarget the subject; separately verify B remains only the durable projection/identity anchor | substituted or retargeted event-time subject ⇒ `SIGNED_BYTES_NOT_VERIFIER_DERIVED`; no claim that `codesign` can run against B | NO |
-| 7 | Exact `S8` retention and B1 (`P7`, `P8`) | pinned-input run; then re-measure B1 from the retained `S13` bytes alone, with `codesign` unavailable | `sha256(S8)` equals the constant on the retained bytes, else `BASELINE_ENTITLEMENT_IDENTITY_DIVERGENCE`; `parsed` equality holds | NO |
-| 8 | Baseline application record (`P9`) | inspect `S11` on a pinned-input run | B1 row present, else `BASELINE_ANCHOR_NOT_APPLIED` | NO |
+| 7 | Exact S8 retention and verifier-derived entitlement-policy closure (`P7`, `P8`) | fixture generation with lawful exact S1/S8, then independently derive expected policy from exact S1 + §12.2 roles + frozen renderer/schema semantics with no S2/S8/bundle expected-value source. Adversarial fixtures: correct keys plus broader ancestor; arbitrary different in-root descendant; extra/missing path; alternate alias; outside-root/personal path; extra/missing key. Separately require exact S8 retention and parsed S8==embedded payload | lawful fixture closes exact keys/values and P8; every adversarial key/value change ⇒ `ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE`; lossy/mismatched S8 ⇒ `S8_NOT_RETAINED_EXACTLY` | NO |
+| 8 | Policy-closure application/result record (`P9`) | inspect S11 after a lawful fixture and then omit the P7 application/result row | current `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` result present; omission ⇒ `POLICY_CLOSURE_RESULT_NOT_RECORDED`; S11 result is never accepted as expected-policy or primitive event evidence | NO |
 | 9 | Entitlement key closure (`P10`) | fixtures with one permitted-set-violating key and each of the four prohibited network keys | `ENTITLEMENT_ALLOWLIST_VIOLATION` in every case | NO |
 | 10 | Signing-identity derived-value check (`P11`) | fixture with a substituted pre-build declared value, and one with a post-build value wrongly placed in `S4` | `SIGNING_IDENTITY_DRIFT` | NO |
 | 11 | Canonical projection, elision-digest computation and privacy scan (`P12`, `P13`) | reconstruct the projection manifest from the produced bundle; require the −2 slot and CMS digests to equal the declared elision digests; require the unbound special slots −4 and −6 to be all-zero; run the closed personal-value scan over declared and textual members | every superblob member accounted; digest equality, else `SEAL_PROJECTION_ELISION_INVALID`; zero forbidden classes, else `SEAL_PROJECTION_PRIVACY_VIOLATION` | NO |
 | 12 | Reproducibility byte equality and non-vacuity (`P14`, `P15`) | re-render from `S1`; then perturb one effective and one non-effective field | byte-equality with `S2`, else `RENDER_NOT_BYTE_REPRODUCIBLE`; divergence pattern as specified, else `REPRODUCIBILITY_PROOF_VACUOUS` | NO |
 | 13 | Result finalization order and manifest record (`P16`, `P17`) | create result artifacts out of order; omit the design-record consumption record | `RESULT_MANIFEST_NOT_FINAL`; `AUTHORITY_CONSUMPTION_NOT_RECORDED` | NO |
 | 14 | Anchor byte equality, immutability and digest recording (`P18a`, `P18b`, `P18c`) | compare every anchored path against `git cat-file -p S7:<path>`; omit one digest from `S11` | agreement, else `FROZEN_EVIDENCE_MUTATED_BY_BUILD` / `PREBUILD_ANCHOR_NOT_FROZEN`; omission ⇒ `ANCHOR_DIGEST_NOT_RECORDED` | NO |
-| 15 | Reference resolution including commit-object identities and authority-record bytes/digest (`P19`) | fixture package with one reference of each of the four classes, one dangling reference, and one untagged reference; for arm (d), resolve the authority tuple, read the immutable record bytes, require the declared blob id, and compare the P17 SHA-256 digest of those exact bytes | each tagged class resolves; arm (d) resolves both exact authority-record bytes and recorded digest; dangling, digest-mismatching or untagged ⇒ `EVIDENCE_REFERENCE_UNRESOLVED` | PARTIAL — git mechanics exist, the arm-(c) and arm-(d) resolvers do not |
+| 15 | Reference resolution including deterministic authority arm (d) (`P19`) | fixture package with all four classes; for arm (d) freeze the evaluation controller commit, derive `commit_id = base_controller_commit`, derive `blob_id` from `commit_id:repository_path`, require `strict_ancestry=true` under §7.2, parse exact `decision_record_id`, and compare P17 SHA-256 of those exact bytes; then substitute a reviewer/sibling/later ref and each tuple component | each class resolves exactly once; independent derivation yields the same arm-(d) tuple/bytes; substituted ref/tuple/digest or untagged/dangling reference ⇒ `EVIDENCE_REFERENCE_UNRESOLVED` | PARTIAL — git mechanics exist, arm-(d) resolver does not |
 | 16 | Package retention and additivity (`P20`, `P21`) | per-hop diffs `S7`..`S9`, `S9`..`S13`, `S7`..`S13`; §9.5 mode assignment over the staged package: assign every value recorded in `S8`/`S9`/`S11`/`S12`/`S10`, resolve mode A under arm (a)/(b)/(c)/(d), otherwise verify mode B's three conditions (closed membership in `MEASUREMENT_ONLY_DIGEST_KEYS`, `P12` elision binding, proven-absent pre-image) | empty diffs, else `EVIDENCE_PACKAGE_NOT_ADDITIVE`; **every value outside `MEASUREMENT_ONLY_DIGEST_KEYS` resolves as a retained object** (retained-object resolution) and **exactly the two enumerated elided-member digests resolve as retained measurement records** (retained measurement-record resolution), the two resolution kinds reported separately, else `EVIDENCE_NOT_RETAINED` | PARTIAL — git mechanics exist, no generator |
 | 17 | Envelope-reference acceptance (`P24`) | `S3`'s `execution_mode` and `target_safety_validation_ref` present and accepted by the governing envelope checks | acceptance, else `ENVELOPE_REFERENCE_NOT_ACCEPTED` | NO |
-| 18 | Raw-discovery and canonical-path privacy prohibition (`P25`) | scan every tracked artifact of a fixture generation, including the run ledger, for raw-discovery bytes, digests, fingerprints and personal fields; construct S1 fixtures containing a concrete local home prefix, an outside-root path, a producer/caller alias and an indirection resolving outside `/private/tmp/vip-gate0/<generation_identity>/root` | clean fixture has zero forbidden occurrences and all S1 paths are verifier-materialized descendants of the canonical root; each adversarial path fixture fails before tracked generation evidence is committed with `RAW_DISCOVERY_RETAINED` | NO (`grep` finds no implementation) |
+| 18 | Raw-discovery and closed canonical-role privacy prohibition (`P25`) | scan every tracked fixture artifact/ledger for raw-discovery/personal classes; for every §12.2 role assert exact assigned path. Adversarial S1 fixtures: concrete home prefix, outside-root path, producer/caller alias, arbitrary different in-root descendant, broader ancestor, symlink/indirection escape and wildcard-equivalent value | clean fixture has zero forbidden occurrences and every S1 value equals its exact verifier-assigned role; each adversarial fixture fails before tracked generation evidence with `RAW_DISCOVERY_RETAINED` | NO |
 | 19 | Phase-aware Tier-1 gate conjunction over every prerequisite row above (`P22`) | **PRE-ENTRY:** evaluate the conjunction of rows 1–18 using the pre-entry capability arms of rows 2 and 4. **GENERATION RE-ASSERTION / LATER AUDIT:** evaluate the same row-1-through-row-18 conjunction, but rows 2 and 4 additionally require their retained-event-evidence arms from the generation's own `S9` + parent `S7`. Never combine a pre-entry capability result with generation-specific event evidence as though they were one observation | every prerequisite row applicable to the phase exists and verifies, else `GENERATION_B_TIER1_GATE_UNMET`; pre-entry success makes no claim that future N4a occurred, and a retained-generation audit cannot substitute capability-only evidence for rows 2/4 event binding | NO (the capabilities are absent at this base, `MEASURED`) |
 | 20 | Gate-coverage closure (`P23`) | mechanically enumerate the `MACHINE_REQUIRES_TIER1` rows of `TABLE-PREDICATES` **other than `P23` itself**, and require each to be named by at least one other row of this table | zero unguarded predicates, else `GATE_COVERAGE_INCOMPLETE` | NO |
-| 21 | Later retained-evidence re-measurement checks (§8.7) | from `B`'s tree recompute only the projection members B actually retains (member digests, CodeDirectory identity, code slots, special slots −1/−3/−5/−7, and all-zero −4/−6 state); separately read the **retained exact S8 bytes from S13** and re-measure their digest/B1. Do not claim to re-run `codesign` against B or to re-observe historical N5 | every re-derivable B member matches; retained S8 digest/B1 matches from S13; zero `codesign` re-execution claims | NO |
+| 21 | Later retained-evidence re-measurement checks (§8.7) | from B recompute only retained projection subjects; from S13 read exact retained S8; from parent S7 read exact S1; independently re-derive §10.3 expected policy and re-run the P7 semantic key/value closure plus P8 retained-S8/payload relation. Historical B1 may be separately reported only as historical audit metadata and is not a gate. Do not re-run `codesign` against B or claim to re-observe N5 | every re-derivable B member matches; retained S8/payload binding and independently re-derived policy closure match; zero historical-B1-as-gate or `codesign`-reexecution claims | NO |
 
 `P23`'s gate-coverage clause is what makes this table complete rather than illustrative: a predicate that
 no row names is a capability with no gate, and the check fails closed on it. `P22` is the conjunction of
@@ -1499,28 +1407,21 @@ predicate is ever its own gate** and the model is **non-recursive**. All 29 pred
 Tier-0 generation. It requires code, hence a new substantive candidate and its own certification, and it
 must land **before** any Generation-B freeze.
 
-### 14.3 Present-state honesty — GR-02 remains `NOT_OBSERVED`
 
-This Revision-9 remediation authoring turn is **static specification work**. It does not execute `N4a`, `N5`,
-build/sign, live Stage B, or a Generation-B lifecycle, and it does not create `S8`, `S9` or `S13`
-runtime evidence.
+### 14.3 Present-state honesty — Generation-B runtime evidence remains `NOT_OBSERVED`
 
-**No authorized exact B1 `S8` preimage is declared as a current runtime subject for this revision.**
-Therefore no B1-`SATISFIED` `N5` event is claimed, and the runtime subject required by Tier-1 row 21
-remains **`NOT_OBSERVED`**. The row-21 `Exists today` value remains `NO`. Static specification
-inspection, historical fixture observations, or a pre-entry capability result cannot upgrade that state to
-runtime-proven `SATISFIED`.
+Revision-10 authoring is static specification work. It does not execute N4a, N5, build/sign, Generation B
+or live Stage B and creates no runtime S8/S9/S13 evidence.
 
-A future exact `S8` subject becomes admissible only after separately authorized `N5` execution captures it
-from the lawful verifier-owned transient N4a event-time subject and it is lawfully retained byte-exact in
-`S13`; only then may the corresponding repository-only retained-byte re-measurement be performed, without
-claiming that `codesign` can be re-run from B. Likewise, the pre-entry arms of rows 2 and 4 prove **capability only**; their generation-event
-arms require the generation's own retained `S9` primitive plus parent-`S7` preimages.
+No authorized current-generation S8 subject exists in this authoring turn. Therefore neither P7 policy
+closure nor any N5 event is claimed `SATISFIED` at runtime. Pre-entry Tier-1 capability tests — including
+the test-only sentinel oracle — prove implementation capability only and can never be substituted for a
+generation event.
 
-Historical implementation-gap measurements from earlier certified/reviewed revisions remain preserved in
-those revisions' ledgers and closeouts and are not relabelled as current runtime measurements here. The
-current successor design-authority path of §7.2 being repository-resolvable is a **static authority fact**,
-not runtime evidence and not a runtime policy `ALLOW`.
+The historical B1 fixture and literal remain historical evidence only. Their existence does not upgrade
+the Revision-10 future runtime state. A future generation may produce admissible S8 only after separately
+authorized N4a/N5 execution and exact retention; later repository audit may then re-derive policy closure
+from retained S1/S8 without claiming physical re-observation of N5.
 
 ### 14.4 Target safety — the orphan code removed and deferred
 
@@ -1575,18 +1476,18 @@ for the check count**; §3.3's declared value is a derived echo checked by `V-13
 | V-7 | **Predicate-to-code and code-to-predicate closure** | every §5.2 row names **exactly one** code defined in §13.1, and every §13.1 row is named by **exactly one** §5.2 predicate | zero gaps; zero orphans; no many-to-one mapping | `DOCUMENT_CHECK` |
 | V-8 | Predicate count self-consistency | mechanically count the `P`-rows of §5.2 and compare with §3.3's declared predicate echo | equal | `DOCUMENT_CHECK` |
 | V-9 | **Code vocabulary uniqueness** | one code row of `TABLE-CODES` = exactly one code token; no duplicate code token; each code row's `Evaluated at`, `Reachable because` and `Resulting branch` cells are non-empty. The instrument counts **rows and tokens**, and makes **no** claim about how many code names happen to contain a digit | zero duplicates; zero empty cells | `DOCUMENT_CHECK` |
-| V-10 | **Tier-1 gate coverage and tier honesty** | every `MACHINE_REQUIRES_TIER1` predicate of §5.2 is named by ≥1 §14.2 row; every §5.2 class is one of the four §5.1 labels; no §5.2 row is `MACHINE_AVAILABLE_NOW`; no §5.2 row is described as enforced; rows 2 and 4 must distinguish pre-entry capability from generation/later retained-event evidence; row 5 must name `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY` and enumerate rejection of S7 recomputation, prior-generation replay, matching-value injection and producer/build/runtime-adapter sourcing; and no capability result may be stated as observation of a future `N4a` event | zero unguarded; zero label violations; zero enforcement claims; named row-5 continuity obligation present with all four adversarial source classes; zero capability/event conflations | `DOCUMENT_CHECK` |
+| V-10 | **Tier-1 gate coverage, tier honesty and origin-sensitive continuity** | every `MACHINE_REQUIRES_TIER1` predicate is named by ≥1 Tier-1 row; labels are closed; no predicate is described as already enforced. Rows 2/4 distinguish capability from event evidence. Row 5 must name `N4A_TO_N4B_SAME_INVOCATION_CONTINUITY`, one production measure-and-handoff boundary, direct capability construction from measurement-operation returns, and a TEST-ONLY per-invocation non-content sentinel oracle proving sentinels reach N4b while actual-byte recomputation differs/fails; it must reject prior replay, forged handles, alternate scalar APIs and producer/build/runtime-adapter sources and state the oracle is not Generation-B config/retained/event evidence | zero unguarded predicates/label/enforcement defects; origin-sensitive test mechanically distinguishes direct return flow from recomputation; zero capability/event conflations | `DOCUMENT_CHECK` |
 | V-11 | Failure-code count self-consistency | mechanically count the code-rows of §13.1 **by row, not by token shape**, and compare with §3.3's declared code echo | equal | `DOCUMENT_CHECK` |
 | V-12 | **Reachability and consumer closure** | every §13.1 row has a non-empty `Reachable because` cell; every field declared in the schema tables/prose of §7.2, §7.3, §7.4, the **closed §8.2 `identity.json` / `n4a_boundary_primitive` schema**, §9.7 and §12.4 names a predicate or a stage obligation that exists in this document; specifically `S3.target_safety_validation_ref` must resolve to P24, `S3.argv` must resolve to N2 recording plus P18a/P18b anchoring rather than a fictitious P3a/P3b check, and the five N4a primitive fields must resolve to the N4a/N4b schema obligation and the `P3a`/`P3b`/`P4` retained-event consumers as applicable; and every §3.1 node names ≥1 consumer in its own row | zero empty cells; zero unbound fields; all five N4a primitive fields bound to named obligations/consumers; zero nodes without a named consumer | `DOCUMENT_CHECK` |
 | V-13 | Verification-check count self-consistency | mechanically count the `V`-rows of §15 and compare with §3.3's declared check echo | equal | `DOCUMENT_CHECK` |
 | V-14 | Tier-1 gate row count self-consistency | mechanically count the rows of §14.2 and compare with §3.3's declared gate-row echo | equal | `DOCUMENT_CHECK` |
 | V-15 | Table count self-consistency | mechanically count the load-bearing machine-readable tables named in §17 | equal to §3.3's declared echo | `DOCUMENT_CHECK` |
 | V-16 | **`S7`/`S9`/`S13` topology and self-identity** | `parent(S9) = S7`, `parent(S13) = S9`, the three `git diff --diff-filter=MDRT --name-only` ranges are empty, and **no path inside `B`'s tree carries `B`'s commit SHA or tree SHA**; those values appear only in `S10` | empty for all three ranges; zero self-reference in `B` | `MACHINE_REQUIRES_TIER1` |
-| V-17 | **Reference-resolution model** | §9.4 declares exactly four reference classes and arms (a)–(d); commit/tree identities resolve only under arm (c), while arm (d) resolves the authority tuple, immutable authority-record bytes and P17 digest of those exact bytes. No rule resolves a commit SHA as a file path and no fifth class exists | present; arm (d) byte/digest semantics explicit; no fifth class | `DOCUMENT_CHECK` |
-| V-18 | **Verifier-derived security truth is not producer-selectable — security-branch selectors and retention-mode selectors** | inspect **every declared field** of §7.2, §7.3, §7.4, §12 and every declared schema in this document (including the §8.2 `identity.json` field enumeration), reading each field's **declared purpose** — its declared name, type, value source and consumer — and test **two forbidden selector classes**. **Class A — security-branch selectors:** require that no field is named or typed `od_1_reading`, `baseline_policy`, `supersession_permitted`, `generation_applicability`, `scope`, or `STANDING`, and that no branch selector and no supersession machinery exists in `TABLE-EDGES`, `TABLE-PREDICATES`, §6 or `TABLE-CODES`. **Class B — retention-mode selectors:** require **zero declared artifact fields whose declared purpose is to select, propose, declare, override or exempt a `P20` retention mode/class** for any recorded value, whether or not the field's name contains any listed token. This clause additionally fails closed on promoting the verifier-derived constant `MEASUREMENT_ONLY_DIGEST_KEYS` into an artifact-carried, producer-supplied or policy-supplied field, and on consuming the future runtime policy decision's own `retention rule` field of §10.1 as a `P20` mode — that field is a runtime **policy** field of a separate artifact, not a `P20` evidence-value mode selector, and it is outside Class B's subject. Canonical forbidden selector names/stems are listed **for deterministic scanning only** — `retention_mode`, `retention_class`, `retention_exemption`, `measurement_only_mode`, `evidence_retention_class` — and that scan result is **necessary but not sufficient**: **string matching alone does not define semantics**. The governing requirement is the schema semantics that a `P20` mode is **derived by the verifier** and is **never producer-selected** (§9.5). Class B does not overlap `V-12`: `V-12` asks whether a declared field is **consumed**, while Class B asks whether it **selects**, so a field may satisfy `V-12` and fail Class B; Revision 9 preserves `V-12`'s inspection domain to the closed §8.2 schema without changing this semantic separation | **zero bound occurrences** for Class A; **zero declared artifact fields** of Class B, producible by the schema-semantics test above. The instrument remains **field-scoped, not text-scoped**: a listed token may occur as an ordinary prose word, and such an occurrence is not an assertion and is outside the domain, exactly as §12.4 states for the structural-vocabulary proof | `DOCUMENT_CHECK` |
-| V-19 | **Authority echo, Mode-A design-record binding and runtime-policy separation** | §7 declares that authority values are verifier-derived and that S3 only echoes the **current convergence successor** design-record id/blob selected by the §2.2 three-record authority chain; both predecessors remain verifier-resolved history, not producer branches; §9.4/§9.5 require the current authority-record bytes and P17 digest to resolve as ordinary Mode A through existing arm (d); §10.1 declares the future runtime policy decision a separate artifact and no architecture approval is consumed as runtime `ALLOW` | three-record successor chain present and cited; arm-(d) Mode-A binding explicit; producer choice/exemption absent; runtime-policy separation explicit | `DOCUMENT_CHECK` |
+| V-17 | **Reference-resolution model** | §9.4 declares exactly four reference classes/arms; arm (c) alone resolves commit/tree identities; arm (d) derives the six-element authority tuple under §7.2, with `commit_id=base_controller_commit`, deterministic `strict_ancestry`, exact `commit_id:repository_path` bytes/blob and P17 digest. No commit is resolved as a file and no fifth class exists | four classes; deterministic arm-(d) values; exact byte/digest binding; no fifth class | `DOCUMENT_CHECK` |
+| V-18 | **Verifier-derived security truth is not producer-selectable** | inspect every declared artifact field/schema and graph/predicate/code vocabulary. Require zero runtime fields selecting OD-1(a) vs OD-1(b), historical B1 vs policy closure, expected entitlement policy, canonical-role assignment, or P20 retention mode. Forbidden selector names/stems include `od_1_reading`, `baseline_policy`, `supersession_permitted`, `generation_applicability`, `scope`, `STANDING`, `retention_mode`, `retention_class`, `retention_exemption`, `measurement_only_mode`, `evidence_retention_class`; string matching is necessary but schema semantics control. `MEASUREMENT_ONLY_DIGEST_KEYS` and `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` remain verifier/design constants, not artifact fields. Runtime-policy retention fields remain outside P20 selection | zero producer/policy/runtime branch or retention selector fields; zero artifact-carried expected-policy source | `DOCUMENT_CHECK` |
+| V-19 | **Successor authority, Mode-A design-record binding and runtime-policy separation** | §7 derives S3 authority echoes from the current Revision-10 successor ruling at the frozen controller evaluation commit; arm (d) resolves exact successor bytes/blob/P17 digest and predecessor chain; §10.1 keeps future runtime policy separate and no architecture record is consumed as `ALLOW` | current successor + three predecessor records resolve; deterministic arm-(d) Mode-A binding; runtime-policy separation explicit; no producer baseline choice | `DOCUMENT_CHECK` |
 | V-20 | Placeholder scan | normative closed token set: `UNFILLED_WORK_MARKER_TOKENS = {TODO, TBD, FIXME, XXX}`. Run a deterministic literal-token scanner with each of those four tokens supplied as a separate pattern argument, plus the empty-heading test. The scan domain is this document's text **excluding the whole of this row's own cells**, because this row necessarily declares the tokens. A heading is empty only when followed by no paragraph before the next heading at the same or shallower level | zero occurrences of any member of `UNFILLED_WORK_MARKER_TOKENS` outside this row's own cells; zero empty headings | `DOCUMENT_CHECK` |
-| V-21 | Authority immutability and successor resolution | `git hash-object` the four immutable authorities of §1 (`CANONICAL_CONTRACTS.md`, C² rev-6, the revision-9 plan, the historical recovery design) and compare with the §1 blobs; require the §7.2 current-convergence-successor authority path to resolve; then resolve its declared 2026-09-22 immediate design predecessor and that record's 2026-09-20 root predecessor, requiring both limited supersession relations to agree with §2.2 | four immutable blobs match; convergence-successor path resolves; both predecessor paths resolve; both limited supersession relations agree with §2.2 | `MACHINE_AVAILABLE_NOW` (the immutable subject files and all three repository design-record paths exist on the Revision-9 remediation branch; this is static authority resolution, not runtime evidence) |
+| V-21 | **Authority immutability, frozen-plan preservation and successor resolution** | hash/re-resolve the immutable authorities of §1: `CANONICAL_CONTRACTS.md`, C² rev-6, frozen v3 C² plan, frozen recovery Evidence-DAG implementation plan, historical recovery design; require the §7.2 current Revision-10 successor path to resolve at the frozen evaluation commit; then resolve Revision-8 convergence, B+D1 and root predecessors and require limited supersession relations to agree with §2.2 | all declared blobs match, including recovery implementation-plan blob `827ad4e19f56812562dc93376a36f33204800a8d`; successor and all three predecessor paths resolve; supersession relations agree | `MACHINE_AVAILABLE_NOW` (static repository authority only, not runtime evidence) |
 
 **Honest limits.** The `DOCUMENT_CHECK` class verifies this specification's internal consistency; it is
 not a runtime certification. `V-16` requires the §14.2 capabilities and was **not** executed. `V-20`
@@ -1614,7 +1515,7 @@ this specification.
 |---|---|---|
 | **RC-A** — unbounded artifact-graph coupling | `MC-1`; `MB-1`, `RD-7`, `E-33`; `CY-2`…`CY-6` | `I-1` (dependency rank discipline) realised by `TABLE-EDGES`, and `I-2` (same-rank independence) realised by `TABLE-NONEDGES`; the anchor set is a verifier constant (`I-3`); no separate anchor artifact (§3.2) |
 | **RC-B** — mutation-after-freeze via hybrid artifacts | `MC-2`; `MB-4`, `RD-2` | `I-4`, `I-5`, `P18a`–`P18c`, `P21`; the additive chain `S7` ≺ `S9` ≺ `S13` (§9.6) |
-| **RC-C** — producer election of a security branch | `MC-3`; `O-14`/`O-15` write-only fields | **Structurally eliminated**: there is no branch to elect. §2.2 removes the selector machinery, `I-6` states the property, and `P1`/`P2` bind every authority value to a verifier-derived value |
+| **RC-C** — producer election of a security branch | `MC-3`; `O-14`/`O-15` write-only fields | **Structurally eliminated**: OD-1(b) is fixed by current design authority and there is no runtime branch to elect. §2.3 excludes selector machinery, `I-6` states the property, and P1/P2 bind authority values while P7 derives policy truth independently |
 | **RC-D** — a record asserts completeness it lacks | `MC-4`, `MC-5`; `MB-1`, `MB-2`, `R1-BLOCKER-1` | The two deterministic closure domains of §16.2 with a declared normalization key — the instrument is the **membership check over two finite literal sets run against this run's ledger**, as §16.2's own text states, and it is deliberately **not** a row of `TABLE-VERIFICATION-CHECKS`; §13.2 refuses the false single-stage invariant; §15 labels every check's class and refuses results it cannot produce |
 | **RC-E** — descriptive-artifact creep | cumulative | §17 line and scope discipline; historical artifacts referenced rather than reproduced |
 
@@ -1624,7 +1525,7 @@ this specification.
 |---|---|
 | `MC-1` — the mutual digest cycle made the anchor uncreatable | **Structurally eliminated**: the separate anchor artifact is dropped, the anchor set is a verifier constant, and the edge table forbids the edge (§3.2, §4.4, §4.6) |
 | `MC-2` — a frozen manifest re-verified after a hybrid artifact was rewritten | **Structurally eliminated**: no in-anchor manifest, no hybrid path, additive chain checked per hop (§3.2, §9.6, `I-4`, `I-5`, `P18a`–`P18c`, `P21`) |
-| `MC-3` — the branch selector was producer-authored and bound by nothing | **Structurally eliminated in this revision**: the selector, the owner-ruling artifact, the delta artifact and the resolver do not exist. B1 is unconditional (`I-6`, `P7`), and every remaining authority value is verifier-derived with a fail-closed echo check (`P1`, `P2`) |
+| `MC-3` — the branch selector was producer-authored and bound by nothing | **Structurally eliminated in this revision**: the runtime selector, owner-ruling artifact, delta artifact and branch resolver do not exist. `OD_1_B_ONLY` is design-fixed, historical B1 is not a future predicate, and `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1` is verifier-derived (`I-6`, `P7`, `P1`, `P2`) |
 | `MC-4` — a reported finding had no disposition while two surfaces asserted completeness | **Handled by two explicitly enumerated closure domains** with a declared normalization key (§16.2), not by a literal-identifier grep and not by an unbounded historical union |
 | `MC-5` — a false "exactly one canonical stage" assertion with a recorded `PASS` | **Not inherited and repaired**: many-to-many stage evaluation is declared intentional, `V-10` forbids describing a `MACHINE_REQUIRES_TIER1` predicate as enforced, every count-bearing check re-counts its own table, and `V-4`/`V-5` use the sole graph of record (§13.2, §15) |
 | `N-12` — identity-code ambiguity | **Structurally resolved**: one identity concept, `GENERATION_IDENTITY_COLLISION`, defined in §13.1 and evaluated at `N2` by `P2`; the term "namespace reuse" is not used |
@@ -1683,10 +1584,7 @@ Compressing the load-bearing tables into prose is the exact defect `P-MB-3` iden
 "consumed by" cell could not be resolved by the check that named it. Prose has been reduced to the
 minimum that keeps each table interpretable; `RC-E` (descriptive-artifact creep) is addressed by **not**
 embedding the 227-row finding matrix, the historical certification transcripts, the owner-decision texts,
-or any repeated evidence narrative — all are referenced by path and blob. Relative to revision 2, the whole
-`OD-1(b)`-branch machinery is absent — the two conditional nodes `S5`/`S6`, ten dependency edges and four
-declared non-edges are not defined — while the design-authority, verifier-derivation, privacy-disclosure
-and closure-domain text that `MB-1`…`MB-13` require is present. The predicate and failure-code deltas are
+or any repeated evidence narrative — all are referenced by path and blob. Historical runtime OD-1 branch machinery remains absent — the conditional S5/S6 ruling/delta nodes are not defined. Current `OD_1_B_ONLY` is fixed by design authority and needs no runtime selector. The design-authority, verifier-derivation, privacy-disclosure and closure-domain text remains present. The predicate and failure-code deltas are
 **not** restated here: they are derived from `TABLE-PREDICATES` and `TABLE-CODES`, and the revision-2
 comparison is recorded in §13.1 and in the run ledger. The net line delta against revision 2 is likewise
 recorded in the run ledger, not asserted here. **Nothing in this paragraph is a changed-section list**; it
@@ -1695,10 +1593,7 @@ names no revision-7 edit, and §1.1's history policy governs.
 A future revision **must not add a node, a stage, a rank, a predicate, a code, a check or a gate row
 without naming what it replaces, or why the addition is necessary.**
 
-The Revision-9 / Revision-8-remediation **author-side** terminal disposition is recorded outside this
-self-identifying artifact in this run's author-verification / candidate-freeze evidence. Its permitted
-author outcomes are `READY_FOR_INDEPENDENT_REV8_REMEDIATION_REVIEW` or
-`REV8_REMEDIATION_AUTHOR_VERIFICATION_FAIL`. A frozen review candidate is still
+The Revision-10 successor **author-side** terminal disposition is recorded outside this self-identifying artifact in this run's author-verification / candidate-freeze evidence. Its permitted author outcomes are `READY_FOR_INDEPENDENT_REV10_REVIEW` or `REV10_SUCCESSOR_AUTHOR_VERIFICATION_FAIL`. A frozen review candidate is still
 **not independently certified**, does not become owner-approved for implementation by being frozen, and
 does not authorize plan writing or runtime execution.
 
