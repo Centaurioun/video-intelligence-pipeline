@@ -204,6 +204,7 @@ handoff (Task 16), which is confined to `N4a` and is included in this plan.
 | `tests/gate0/conftest.py` | append after the existing v3 fixture block | Add only the shared signed_image_builder synthetic fixture and its struct import. Task-local repo fixtures remain in their owning test modules. |
 | `scripts/stage-b-build-app.sh` | replace the whole current file as one closed-form edit | Accept a verifier-constructed sealed destination and frozen discovery/entitlements; preserve BUILD_ROOT; inject build/sign command paths from the verifier-owned seam so tests cannot reach real system signing. Future Mac build/sign execution remains separately authorized. |
 | `.gitignore` | after `:47` | Add `.stage-b-build/` so the scratch build root can never be a tracked evidence path. |
+| `tests/gate0/unit/test_stage_b_build_script.py` | existing three assertions | Task 16 updates the frozen literal-command expectations to the injected Swift/codesign seam; no other existing test file is edited. |
 
 **Leave unchanged (explicitly)**
 
@@ -4404,20 +4405,73 @@ Implement scripts/stage-b-evidence-dag.py as a thin loader:
 - any GitError/ValueError is rendered BLOCKED:<reason> and returns 20;
 - no command accepts any filesystem path to a signed app/bundle and no command performs N4a.
 
-Required dispatch core:
+Use this complete CLI implementation; there is no NOT_WIRED sentinel:
 
 ~~~python
-handlers = {
-    "tier1-gate": lambda run, args: run.tier1_state(),
-    "verify-package": lambda run, args: run.verify_package(
-        package_commit=args.package_commit, anchor_commit=args.anchor_commit,
-        seal_commit=args.seal_commit),
-    "inspect-seal": lambda run, args: run.inspect_seal(seal_commit=args.seal_commit),
-}
-assert set(handlers) == {"tier1-gate", "verify-package", "inspect-seal"}
+#!/usr/bin/env python3
+from __future__ import annotations
+import argparse, json, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+
+from gate0.feasibility.macos_stage_b_evidence_git import GitError, GitObjectStore
+from gate0.feasibility.macos_stage_b_evidence_orchestrator import EvidenceDagRun
+
+def _absolute(value: str) -> Path:
+    path = Path(value)
+    if not path.is_absolute():
+        raise ValueError("PACKAGE_REPO_MUST_BE_ABSOLUTE")
+    return path
+
+def _common(sub):
+    sub.add_argument("--package-repo", required=True)
+    sub.add_argument("--base-commit", required=True)
+    sub.add_argument("--s0-commit", required=True)
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser()
+    subs = parser.add_subparsers(dest="command", required=True)
+    tier1 = subs.add_parser("tier1-gate"); _common(tier1)
+    verify = subs.add_parser("verify-package"); _common(verify)
+    verify.add_argument("--package-commit", required=True)
+    verify.add_argument("--anchor-commit", required=True)
+    verify.add_argument("--seal-commit", required=True)
+    inspect = subs.add_parser("inspect-seal"); _common(inspect)
+    inspect.add_argument("--seal-commit", required=True)
+    return parser
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        store = GitObjectStore(_absolute(args.package_repo))
+        run = EvidenceDagRun(store, base_commit=args.base_commit, s0_commit=args.s0_commit)
+        if args.command == "tier1-gate":
+            state = run.tier1_state()
+            print(state)
+            return 0 if state == "SATISFIED" else 20
+        if args.command == "verify-package":
+            value = run.verify_package(package_commit=args.package_commit,
+                                       anchor_commit=args.anchor_commit,
+                                       seal_commit=args.seal_commit)
+        elif args.command == "inspect-seal":
+            value = {k: v.hex() for k, v in run.inspect_seal(
+                seal_commit=args.seal_commit).items()}
+        else:
+            raise ValueError("UNKNOWN_COMMAND")
+        print(json.dumps(value, sort_keys=True, default=str))
+        return 0
+    except (GitError, ValueError) as exc:
+        print(f"BLOCKED:{exc}", file=sys.stderr)
+        return 20
+
+if __name__ == "__main__":
+    raise SystemExit(main())
 ~~~
 
-There is no NOT_WIRED sentinel.
+The three parser commands map one-for-one to real EvidenceDagRun methods. No command accepts a signed-app path or performs N4a.
 
 - [ ] **Step 4 — GREEN**
 
@@ -4858,31 +4912,14 @@ Recorded, not repaired, and **not** part of this plan's tasks:
 
 ## Plan Self-Review
 
-**A. Spec coverage.** Every implementation-bearing section of the certified revision-7 spec is mapped
-in *Implementation Traceability* above: `TABLE-NODES`, `TABLE-STAGES` (incl. sub-stage order),
-`TABLE-EDGES`/`TABLE-NONEDGES`, `TABLE-PREDICATES` (all 29 rows / 29 ids), `TABLE-CODES` (all 29),
-`TABLE-TIER1-GATE` (all 21 rows), `TABLE-VERIFICATION-CHECKS` (`V-18` on the implementation side), `B1`,
-the exact `S8` model, `P12`, `P17`, `P20`, `P22`, `P23`, `S7`/`S9`/`S13`, privacy (§12.4/§12.5/§12.6),
-the seven special slots incl. −4/−6, reference resolution, package additivity, and the entitlement
-allowlist. §16.2's two closure domains are a planning/document surface with no runtime requirement and
-are recorded in the planning ledger. **Gap count: 0.** Two spec-document checks (`V-15`, `V-20`) are
-spec-side instruments over the spec's own text and are not re-implemented, by design.
+**A. Factual/spec coverage.** Coverage is not certified by prose. Task 14 mechanically parses the certified §5.2 table, requires 29 unique ids, and requires equality with the constants list and populated registry. P23 mechanically requires every machine predicate other than P23 itself, including P22, to be present in the predicate-bearing Tier-1 rows. V-15/V-20 remain spec-document instruments rather than runtime predicates.
 
-**B. Placeholder scan.** The plan contains no `TBD`, no `TODO`, no "implement later", no "add
-appropriate error handling", no "similar to Task N", no undefined helper or type, and no invented CLI
-flag. Every step that changes code shows the code. Every command names the exact test path.
+**B. Placeholder and executability discipline.** The plan-lint scan below is authoritative for forbidden placeholder tokens and undefined forward surfaces. All changed-file sets are explicit. Task 17 cannot repair production code. Task 16's one existing test-file edit is declared in both the Modify table and its commit boundary.
 
-**C. Type/interface consistency.** Verified across tasks: `Result`/`PredicateResult` and
-`satisfied/failed/not_observed` come only from Task 1; `GitObjectStore` method names are defined in
-Task 2 and used unchanged thereafter; `SealProjection`/`build_identity_manifest` (Task 7) are consumed
-with the same keyword-only signature in Tasks 8 and 11; `SealRecord` (Task 8) is consumed by
-`P5b`/`P6` and Task 14; `S8_PACKAGE_PATH` (Task 9) matches `PACKAGE_RESULT_PATHS`/`S8_PATH` usage in
-Task 13; `PACKAGE_RESULT_PATHS` (Task 13) is the single definition of the result paths;
-`REGISTRY`/`register_predicate` (Task 14) match `register_predicates(registry)` in Task 15; the CLI
-flag names asserted in Task 15 match those built by `build_parser()`.
+**C. Type/interface consistency.** ContentSHA256 and Git object-id domains are explicit in Task 2; P18b/P20 compare content digests only. Task 14 solely owns registry population. Task 15 declares and implements one exact EvidenceDagRun method set and exposes only three verifier-only CLI commands, each mapped to a real method. Task 13 defines the exact S13 added-path set as S8_PATH plus PACKAGE_RESULT_PATHS.
 
-**D. Review Focus.** All five Review Focus items name an owning task and at least one exact test, and
-each of those tests exists in the task's Step 1 code: (1) Task 8 + Task 15; (2) Task 8; (3) Tasks 3/7;
-(4) Task 11; (5) Task 13 + Task 6, with Task 17 as the permanent cross-cutting falsifier suite.
+**D. Runtime non-upgrade.** Registry presence never satisfies Tier-1 capability evidence: evaluate_tier1_gate() leaves absent capability rows NOT_OBSERVED. No task in this plan executes Generation B or a live Stage-B probe.
+
+**E. Independent review boundary.** This self-review only checks the authored candidate for internal defects. It does not certify or approve the plan; the frozen plan is handed to a separate fresh reviewer.
 
 
