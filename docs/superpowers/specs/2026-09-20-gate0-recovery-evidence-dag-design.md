@@ -59,7 +59,9 @@ live Stage B, provider/model activity, dependency/model download or protected-me
 | Revision-8 convergence ruling | `docs/gates/gate0/rulings/2026-09-22-rev8-review-convergence-design-ruling.md`, blob `9570052f5b3af5a180f13bbdcd1dc246566e2c1d` | preserved |
 | **Revision-13 review subject** | `7360cfb98c619eb21850405c3da613906a595c0a`, spec blob `5c9749a591640bdbb7fe5966b1724621a25f883c` | immediate frozen predecessor; historical review evidence |
 | Revision-13 ruling | `docs/gates/gate0/rulings/2026-09-22-rr12-a2r-seed-authority-remediation-design-ruling.md`, blob `96889dd8a309e5056dd8cdea7ebae9a867eae6f8` | preserved historical candidate record; not rewritten |
-| **Revision-14 predecessor ruling** | `docs/gates/gate0/rulings/2026-09-22-rr13-m1r-runtime-closure-remediation-design-ruling.md`, blob `1d7ec387334edd8878aef887d75233bb7456586e` | preserved historical candidate record; not rewritten |\n| **Revision-14 review subject** | `0d7e093d3651ed6d8ea1ac241291c5e964792d35`, spec blob `71f20ebc9a20992396cd508d1ae555d991096b55` | immediate frozen predecessor; historical review evidence |\n| **Revision-15 successor ruling** | `docs/gates/gate0/rulings/2026-09-22-rr14-specification-closure-remediation-design-ruling.md`, id `GATE0-RR14-SPECIFICATION-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22` | formal successor candidate |
+| **Revision-14 predecessor ruling** | `docs/gates/gate0/rulings/2026-09-22-rr13-m1r-runtime-closure-remediation-design-ruling.md`, blob `1d7ec387334edd8878aef887d75233bb7456586e` | preserved historical candidate record; not rewritten |
+| **Revision-14 review subject** | `0d7e093d3651ed6d8ea1ac241291c5e964792d35`, spec blob `71f20ebc9a20992396cd508d1ae555d991096b55` | immediate frozen predecessor; historical review evidence |
+| **Revision-15 successor ruling** | `docs/gates/gate0/rulings/2026-09-22-rr14-specification-closure-remediation-design-ruling.md`, id `GATE0-RR14-SPECIFICATION-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22` | formal successor candidate |
 | **Option-A owner decision** | `164bec97f720683504bc740c6b4a0abccc85def9` / `docs/agent-runs/run-20260922-gate0-rev11-independent-review-v1/owner-approved-architecture-decision.md` / blob `0e4bfa5acb8791dbb9c032d7668fb3e2d6a6eada` | separately pinned immutable owner decision; not candidate ancestry |
 | **A2R owner decision** | `3f8f2fa98d97f8720c4a1a9687dcaab5a29225cd` / `docs/agent-runs/run-20260922-gate0-rev12-independent-review-v1/owner-approved-a2r-seed-authority-decision.md` / blob `591c525ce8d517d8d44e2fa9f8803a19167c2102` | separately pinned immutable owner decision; not candidate ancestry |
 | **M1R owner decision** | `e7c3bb00fe6133d709506ab441ea1489bc20eaa8` / `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` / blob `ccd39d7f31241514e50156a8a68a4d7765d079d2` | separately pinned immutable owner decision; closed architecture choice |
@@ -67,7 +69,12 @@ live Stage B, provider/model activity, dependency/model download or protected-me
 | RR13-2 | `review/gate0-rev13-r2-oracle-isolation-v1@55dcf0b37c95bd3d664e5a894a98b7f93e283028`, memo blob `8aa255c3c61279c020d0c188d374fb98ae4b3dde` | PASS; `RR13-2-N01` bookkeeping correction accepted |
 | RR13-3 | `review/gate0-rev13-r3-a2r-seed-authority-v1@29d89a7cafcf651d737931eb71b87eb9a13b0531`, memo blob `1740e438a748874f84c75fb1e05d26de64899cbb` | AD-01/AD-02 owner-resolved by M1R; F01 specification repair required |
 | RR13-4 | `review/gate0-rev13-r4-macho-closure-v1@5efb58a42c688437a8b2986fa22b403adb25a461`, memo blob `d805632fe981519819add28072a16275500fd1d5` | F01/F02 specification repairs required; other reviewed closure surfaces preserved |
-| RR13 moderator convergence | `37dbf2761f4ebfd59f129371d3eb5567b3e21cfa` / `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/moderator-convergence-and-a2r-runtime-closure-options.md` / blob `788e4e04a6c918b1fa48a44098254349bdfe950f` | historical adjudication evidence only; not candidate ancestry |\n| RR14-1 | `9b0db9dd4915c995f0d1206fec6c1e001c5ed6af`, memo blob `7cbe0072de345e803bf3c62b8a5dc98b7123c2f2` | PASS; authority/C²/mechanical surfaces preserved |\n| RR14-2 | `27b2e747b4a139fa85629089799346900956e029`, memo blob `90221126079a4bd6e9230696ca18e40ad5f0a4e0` | BLOCKED; F01–F04 accepted for Revision-15 specification closure |\n| RR14-3 | `25c3679298f2a5dd8b48d560a70dba85e8c630b7`, memo blob `d414d9407265108ded38220628a6462677c4fd54` | BLOCKED; F01–F02 accepted for Revision-15 specification closure |\n| RR14-4 | `40892cf0969349dfd1c751b4ffe79df433f57b03`, memo blob `8c0fc890ea441ff1fb52e2fc88a963142f6db0ad` | PASS; evidence/profile-freeze lifecycle preserved |\n| RR14 moderator convergence | `0e44fa59022fd22c833539211f9dbaf63af8510d` / `docs/agent-runs/run-20260922-gate0-rev14-independent-review-v1/moderator-convergence-and-rev15-direction.md` / blob `3aa01a6aa09230962180770b58792feb9028530f` | binding remediation direction; no new architecture decision |
+| RR13 moderator convergence | `37dbf2761f4ebfd59f129371d3eb5567b3e21cfa` / `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/moderator-convergence-and-a2r-runtime-closure-options.md` / blob `788e4e04a6c918b1fa48a44098254349bdfe950f` | historical adjudication evidence only; not candidate ancestry |
+| RR14-1 | `9b0db9dd4915c995f0d1206fec6c1e001c5ed6af`, memo blob `7cbe0072de345e803bf3c62b8a5dc98b7123c2f2` | PASS; authority/C²/mechanical surfaces preserved |
+| RR14-2 | `27b2e747b4a139fa85629089799346900956e029`, memo blob `90221126079a4bd6e9230696ca18e40ad5f0a4e0` | BLOCKED; F01–F04 accepted for Revision-15 specification closure |
+| RR14-3 | `25c3679298f2a5dd8b48d560a70dba85e8c630b7`, memo blob `d414d9407265108ded38220628a6462677c4fd54` | BLOCKED; F01–F02 accepted for Revision-15 specification closure |
+| RR14-4 | `40892cf0969349dfd1c751b4ffe79df433f57b03`, memo blob `8c0fc890ea441ff1fb52e2fc88a963142f6db0ad` | PASS; evidence/profile-freeze lifecycle preserved |
+| RR14 moderator convergence | `0e44fa59022fd22c833539211f9dbaf63af8510d` / `docs/agent-runs/run-20260922-gate0-rev14-independent-review-v1/moderator-convergence-and-rev15-direction.md` / blob `3aa01a6aa09230962180770b58792feb9028530f` | binding remediation direction; no new architecture decision |
 
 ### 1.1 Revision identity and history policy
 
@@ -87,7 +94,7 @@ None of the three explicit owner decisions is claimed to have a cryptographic ow
 authority is limited to the repository-resolvable explicit owner acts at their immutable tuples plus the
 RR14 moderator convergence tuple above.
 
-### 1.2 Scope and explicit non-authorization### 1.2 Scope and explicit non-authorization
+### 1.2 Scope and explicit non-authorization
 
 This specification authorizes no implementation or implementation-plan change/execution, profile-freeze
 measurement, `otool`, `/usr/bin/file`, host dependency/runtime scan, Homebrew query, pip operation,
@@ -214,7 +221,7 @@ consumers are the tracked run ledger and later audits, resolved by path. Rank is
 **Canonical anchor-digest homes and N4a event commitments are distinct.** `S1`…`S4` are pinned by
 the `S7` commit; the verifier's **N5 anchor-digest records** for those artifacts are recorded in `S11`,
 and `S10` is not a second anchor-digest home for them. The `S12 ⟸ S2` `RECORDS_DIGEST` relation names
-the canonical `S11` digest for reproducibility accounting. Revision 14 preserves the two
+the canonical `S11` digest for reproducibility accounting. Revision 15 preserves the two
 **contemporaneous N4a event commitments** in `S9.identity.json.n4a_boundary_primitive`:
 `renderer_input_sha256` over the exact `S1` renderer handoff and `signer_entitlements_sha256` over the
 exact `S2` signer handoff, each with its octet count. Those values are not duplicate N5 anchor-digest
@@ -231,7 +238,7 @@ the tracked run ledger.
 ### 3.2 Conditional nodes, dropped nodes, counts
 
 **This revision declares no conditional node.** Every row of `TABLE-NODES` is always present. The
-historical runtime branch-selection nodes `S5` (`OWNER_RULING`) and `S6` (`OWNER_DELTA`) remain **not defined**. Revision 14 is OD-1(b)-only by design authority, not by a runtime branch or selector; those historical nodes remain preserved by reference only (§2.3). `S7`'s Git tree **is** the anchor manifest, so no separate manifest artifact is defined.
+historical runtime branch-selection nodes `S5` (`OWNER_RULING`) and `S6` (`OWNER_DELTA`) remain **not defined**. Revision 15 is OD-1(b)-only by design authority, not by a runtime branch or selector; those historical nodes remain preserved by reference only (§2.3). `S7`'s Git tree **is** the anchor manifest, so no separate manifest artifact is defined.
 
 ### 3.3 Declared counts — derived echoes, not normative authority
 
@@ -480,11 +487,11 @@ declared schema in this document is consumed by a named predicate or by a named 
 ### 7.1 Three distinct authority-resolution phases
 
 **Phase A — candidate-lineage static objects.** Static review resolves objects actually present at the
-Revision-14 candidate SHA from that exact candidate tree, including this specification and the new
-Revision-14 ruling.
+Revision-15 candidate SHA from that exact candidate tree, including this specification and the new
+Revision-15 ruling.
 
 **Phase B — separately pinned immutable repository authority/review objects.** Option-A, A2R and M1R owner
-decisions, all four RR13 reviewer memos and moderator convergence resolve only from their explicit
+decisions, all four RR14 reviewer memos and moderator convergence resolve only from their explicit
 immutable commit/path/blob tuples. They are never candidate-lineage objects merely because this candidate
 references them.
 
@@ -502,21 +509,21 @@ At the future post-integration evaluation point, before N1:
 | `base_controller_commit` | exact governing Gate-0 controller commit frozen at evaluation | echo only |
 | `applicable_spec_blob` | exact spec blob at that commit | echo only |
 | `applicable_plan_blob` | exact blob of `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` at the controller commit | echo only |
-| `design_record_blob` | exact blob of `docs/gates/gate0/rulings/2026-09-22-rr13-m1r-runtime-closure-remediation-design-ruling.md` at that commit | echo only |
+| `design_record_blob` | exact blob of `docs/gates/gate0/rulings/2026-09-22-rr14-specification-closure-remediation-design-ruling.md` at that commit | echo only |
 | `generation_ordinal` | one plus distinct committed generation identities reachable from evaluation point | echo only |
 
 P19 arm (d) remains exactly
 `(authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)`:
 
-1. `repository_path` is the Revision-14 ruling path above;
+1. `repository_path` is the Revision-15 ruling path above;
 2. `authority_ref` names that path;
 3. `commit_id = base_controller_commit`, never candidate/reviewer/moderator/owner-decision/sibling/later ref;
 4. `blob_id` resolves from exact `commit_id:repository_path`;
 5. `strict_ancestry` requires one N1 controller resolution, equality to `commit_id`, successful
    ancestry test and re-confirmed equality;
 6. parsed id equals
-   `GATE0-RR13-M1R-RUNTIME-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22`;
-7. candidate-time/static review separately resolves the three owner decisions and RR13
+   `GATE0-RR14-SPECIFICATION-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22`;
+7. candidate-time/static review separately resolves the three owner decisions and RR14
    review/adjudication evidence at their pinned tuples; P19(d) never pretends those objects were newly
    integrated.
 
@@ -524,11 +531,11 @@ The current pre-integration controller is not claimed to contain this ruling.
 
 ### 7.3 Candidate/review-time static check
 
-Candidate-lineage verification resolves the exact Revision-14 specification and new ruling. The ruling's
+Candidate-lineage verification resolves the exact Revision-15 specification and new ruling. The ruling's
 normative formal table and labelled canonical JSON projection must have exactly the same complete key set
 and typed values. Its `supersedes` value remains
 `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`, satisfying the root §6 protocol, while its
-predecessor-successor fields name the preserved Revision-13 ruling.
+predecessor-successor fields name the preserved Revision-14 ruling.
 
 Separately pinned verification resolves:
 
@@ -738,7 +745,7 @@ authorized. Test instrumentation changes only leaf returns; N4b has no test bran
 | 7 | `DER-Entitlements` blob | 481 | bound by CodeDirectory special slot −7 |
 | 8 | `identity.json` — a canonical, deterministic manifest whose field set **is** the enumeration of §8.2, including the closed five-field `n4a_boundary_primitive`. **No personal value.** | `NOT_OBSERVED` | declared projection manifest; it is the **only** lawful home for post-build derived values *that are computable before `B` exists*, including the already-measured N4a primitive |
 | | **Total, byte-exact members 1–7** | **264,342** | ≈ 69 KB compressed at zlib level 6 |
-| | **Total including the revised `identity.json`** | **`NOT_OBSERVED`** | no authorized canonical Revision-14 manifest instance exists from which to compute a lawful current byte total; no hypothetical manifest size or total is promoted to `MEASURED`. The zlib-level-6 figure for members 1–7 alone remains `NOT_OBSERVED` as a compression observation |
+| | **Total including the revised `identity.json`** | **`NOT_OBSERVED`** | no authorized canonical Revision-15 manifest instance exists from which to compute a lawful current byte total; no hypothetical manifest size or total is promoted to `MEASURED`. The zlib-level-6 figure for members 1–7 alone remains `NOT_OBSERVED` as a compression observation |
 
 **Superblob structure, measured and stated exactly.** `MEASURED`: `LC_CODE_SIGNATURE` declares
 `dataoff = 259,392`, `datasize = 20,464`, and that **region** ends at EOF. Inside it, the superblob
@@ -816,7 +823,7 @@ extraction rule; those exact bytes are retained byte-for-byte in S13. P8 keeps t
 1. exact S8 byte retention; and
 2. `parsed(S8_VERIFIER_EXTRACTION_BYTES) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`.
 
-Revision 14 does **not** infer exact S8 bytes from the payload and does not make a payload→S8 transform
+Revision 15 does **not** infer exact S8 bytes from the payload and does not make a payload→S8 transform
 load-bearing.
 
 **Historical B1 evidence is preserved, but no longer a future predicate.** On the preserved historical
@@ -825,7 +832,7 @@ fixture, the historical S8 extraction was measured as 768 bytes with SHA-256
 `c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`.
 
 That is truthful historical evidence and remains auditable wherever the historical retained bytes exist.
-It is **not** the Revision-14 expected digest for every future generation and is not consumed by P7, P9,
+It is **not** the Revision-15 expected digest for every future generation and is not consumed by P7, P9,
 N8 or a runtime selector.
 
 Future anti-widening is instead §10.3's
@@ -1001,7 +1008,7 @@ an acceptable home for retained evidence: the destination holds the transient bu
 home of the governed projection is commit `B`'s tree, inherited by `S13`.
 
 **The authority design record and N4a boundary commitments use ordinary Mode A; no new mode or reference
-class exists.** The immutable current Revision-14 successor design-record bytes are a retained repository authority
+class exists.** The immutable current Revision-15 successor design-record bytes are a retained repository authority
 object resolved by existing arm (d). The P17 digest recorded in S10/S11 is therefore ordinary Mode-A
 `RETAINED_OBJECT` evidence: arm (d) resolves the exact authority-record bytes and the verifier recomputes
 and compares their SHA-256. There is no exemption and no mode-less authority-record value.
@@ -1123,7 +1130,7 @@ Historical B1 is the truthful historical equality:
 `sha256(historical S8_VERIFIER_EXTRACTION_BYTES) ==
 c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`.
 
-Its historical extraction and measurements remain immutable evidence. Revision 14 does not erase,
+Its historical extraction and measurements remain immutable evidence. Revision 15 does not erase,
 relabel false or rewrite them.
 
 The historical role that is now superseded is **universal future Generation-B exact-S8 pass condition**.
@@ -1132,7 +1139,7 @@ therefore differ; the unchanged renderer serializes those absolute paths; exact 
 payload→S8 semantics therefore make one fixed cross-generation S8 byte literal unsatisfiable.
 
 No predicate, failure code, Tier-1 row, S11 result, producer field, runtime policy field or fallback in
-Revision 14 treats historical B1 as the current security baseline.
+Revision 15 treats historical B1 as the current security baseline.
 
 ### 10.3 `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`
 
@@ -1181,7 +1188,7 @@ This is record honesty, never a baseline selector and never runtime authority.
 ### 10.5 Statements prohibited by this design
 
 Until Tier-1 exists and verifies, Generation B must be described as not protected by the not-yet-landed
-Revision-14 enforcement. Producer truth never substitutes for verifier truth. It is false to claim that:
+Revision-15 enforcement. Producer truth never substitutes for verifier truth. It is false to claim that:
 
 - the complete signed application is retained;
 - historical B1 is the future universal pass condition;
@@ -1595,11 +1602,14 @@ For all DYLIB/DYLINKER/RPATH rows, the declared `lc_str` offset is exact, not me
 
 Fixed-size rows admit no unmodelled trailing bytes. Formula rows admit exactly the declared array/string/payload plus declared zero padding and nothing else. `LC_SEGMENT`/`LC_SEGMENT_64` validate their in-command section-array cardinality and byte extent only; section-referenced file ranges are policy A. `LC_BUILD_VERSION` validates the `ntools×8` in-command array exactly. `LC_LINKER_OPTION` validates exactly `count` strings and terminal zero alignment padding.
 
-**Factual derivation provenance, not runtime authority.** The project-owned constants above were checked
+**Factual derivation provenance, not runtime authority.** The project-owned thin/load-command and FAT32 constants above were checked
 against immutable public Apple XNU source blobs: `EXTERNAL_HEADERS/mach-o/loader.h`
 `4d1b930c3dcee476538d4cb022e3cffb2d3a50e2`; `EXTERNAL_HEADERS/mach-o/fat.h`
 `e2bcf433d518ee192244d31ce063611ec2f9d3fa`; and `osfmk/mach/machine.h`
-`0169116b28174d5190b37efabbb2c90032099302`. Those sources are factual references only. Runtime
+`0169116b28174d5190b37efabbb2c90032099302`. FAT64 magic and `fat_arch_64` field widths/order were
+independently checked against Apple cctools `include/mach-o/fat.h` blob
+`03fca1644ce36180e71b6faa2575b9405544b5d3` at commit
+`e0d56624eca2a76c2ace4c21850df9e666de4ca5`. Those sources are factual references only. Runtime
 validity depends solely on this specification's copied project-owned tables/formulas and never on an
 external header revision or parser library.
 
@@ -1919,10 +1929,10 @@ by `V-11`, which counts its rows.
 | `ENVELOPE_REFERENCE_NOT_ACCEPTED` | `S3`'s `execution_mode` or `target_safety_validation_ref` is absent, or is rejected by the governing C² rev-6 / rev-9 envelope checks | `N2`, `N5` | a producer may write an envelope value the governing contract does not accept | fail closed |
 
 
-**Historical code-vocabulary deltas are repository history, not current authority.** Revision 14 does not
+**Historical code-vocabulary deltas are repository history, not current authority.** Revision 15 does not
 restate the old add/remove arithmetic because the live authority is `TABLE-CODES` itself. The table has a
 one-to-one relation with `TABLE-PREDICATES`, checked by V-7; V-11 re-counts it against §3.3. Historical
-owner-ruling branch codes remain absent because Revision 14 contains no runtime branch machinery.
+owner-ruling branch codes remain absent because Revision 15 contains no runtime branch machinery.
 `TARGET_SAFETY_NOT_VALIDATED` remains absent for the previously recorded reachability reason in §14.4.
 
 ### 13.2 No false single-stage invariant
@@ -2199,9 +2209,9 @@ evidence, profile-freeze measurement, host observation or runtime authorization.
 | Load-command structural grammar | `LC_SEGMENT` / `0x00000001`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
 | Load-command structural grammar | `LC_SYMTAB` / `0x00000002`: minimal valid row fixture; undersized fixed/formula fixture; oversized cmdsize/trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
 | Load-command structural grammar | `LC_SYMSEG` / `0x00000003`: minimal valid row fixture; undersized fixed/formula fixture; oversized cmdsize/trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
-| Load-command structural grammar | `LC_THREAD` / `0x00000004`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails; one required pad/reserved zero byte changed nonzero fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
-| Load-command structural grammar | `LC_UNIXTHREAD` / `0x00000005`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails; one required pad/reserved zero byte changed nonzero fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
-| Load-command structural grammar | `LC_IDENT` / `0x00000008`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails; one required pad/reserved zero byte changed nonzero fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
+| Load-command structural grammar | `LC_THREAD` / `0x00000004`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
+| Load-command structural grammar | `LC_UNIXTHREAD` / `0x00000005`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
+| Load-command structural grammar | `LC_IDENT` / `0x00000008`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
 | Load-command structural grammar | `LC_DYSYMTAB` / `0x0000000b`: minimal valid row fixture; undersized fixed/formula fixture; oversized cmdsize/trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
 | Load-command structural grammar | `LC_LOAD_DYLIB` / `0x0000000c`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails; one required pad/reserved zero byte changed nonzero fails | minimal valid fixture is accepted with policy disposition `DEPENDENCY_EDGE`; every malformed variant fails P25 before edge extraction |
 | Load-command structural grammar | `LC_ID_DYLIB` / `0x0000000d`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails; one required pad/reserved zero byte changed nonzero fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
@@ -2236,7 +2246,7 @@ evidence, profile-freeze measurement, host observation or runtime authorization.
 | Load-command structural grammar | `LC_VERSION_MIN_TVOS` / `0x0000002f`: minimal valid row fixture; undersized fixed/formula fixture; oversized cmdsize/trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
 | Load-command structural grammar | `LC_VERSION_MIN_WATCHOS` / `0x00000030`: minimal valid row fixture; undersized fixed/formula fixture; oversized cmdsize/trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
 | Load-command structural grammar | `LC_NOTE` / `0x00000031`: minimal valid row fixture; undersized fixed/formula fixture; oversized cmdsize/trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
-| Load-command structural grammar | `LC_BUILD_VERSION` / `0x00000032`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails; one required pad/reserved zero byte changed nonzero fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
+| Load-command structural grammar | `LC_BUILD_VERSION` / `0x00000032`: minimal valid row fixture; undersized fixed/formula fixture; malformed count/formula or unparsed trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
 | Load-command structural grammar | `LC_DYLD_EXPORTS_TRIE` / `0x80000033`: minimal valid row fixture; undersized fixed/formula fixture; oversized cmdsize/trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
 | Load-command structural grammar | `LC_DYLD_CHAINED_FIXUPS` / `0x80000034`: minimal valid row fixture; undersized fixed/formula fixture; oversized cmdsize/trailing byte fails | minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction |
 | Load-command structural grammar | `LC_LOAD_DYLIB` has valid numeric value but fixed payload shorter than 24 bytes | fail P25; no edge is emitted |
@@ -2465,7 +2475,8 @@ themselves authority, they may drift as the document is reorganised, and no clos
 | `TABLE-TIER1-GATE` | the `N8` required Tier-1 implementation phase | §14.2 |
 | `TABLE-S4-A2R-M1R-ECHO-SCHEMA` | exact typed non-authoritative S4 A2R/M1R echo schema | §7.4 |
 | `TABLE-MACHO-CONTAINER-SLICE-POLICY` | closed Mach-O container encoding / ARM64 slice policy | §12.2.2 |
-| `TABLE-MACHO-LOAD-COMMAND-POLICY` | closed project-owned numeric load-command dispositions | §12.2.2 |\n| `TABLE-MACHO-LOAD-COMMAND-STRUCTURE-V1` | one-to-one structural validators for every accepted numeric command | §12.2.2 |
+| `TABLE-MACHO-LOAD-COMMAND-POLICY` | closed project-owned numeric load-command dispositions | §12.2.2 |
+| `TABLE-MACHO-LOAD-COMMAND-STRUCTURE-V1` | one-to-one structural validators for every accepted numeric command | §12.2.2 |
 | `TABLE-TIER1-ADVERSARIAL-MATRIX` | deterministic Revision-15 M1R/parser/context/TOCTOU/domain/optional/inventory/oracle falsifiers | §14.2.1 |
 | `TABLE-VERIFICATION-CHECKS` | verification checks | §15 |
 
