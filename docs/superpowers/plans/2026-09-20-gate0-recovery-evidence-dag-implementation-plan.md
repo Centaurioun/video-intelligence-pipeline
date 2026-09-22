@@ -3369,12 +3369,14 @@ def test_s13_identity_is_recorded_forward_only_in_ledger(graph, authority):
 
 def test_p25_requires_clean_ledger_and_never_decodes_opaque_binary(graph, authority):
     repo, anchor, seal = graph
-    ledger = create_initial_ledger(repo, authority=authority,
-                                   evaluation_commit=authority.base_controller_commit)
+    initial = create_initial_ledger(repo, authority=authority,
+                                    evaluation_commit=authority.base_controller_commit)
     package = _package(repo, anchor, seal)
     repo.create_ref(
         evidence_package_ref(authority.generation_identity),
         package.commit_sha)
+    ledger = append_s13_ledger_record(
+        repo, previous=initial, package_record=package, authority=authority)
     surfaces = typed_generation_scan_surfaces(
         repo, package_commit=package.commit_sha,
         ledger_commit=ledger.commit_sha,
@@ -3396,7 +3398,13 @@ def test_p25_fails_on_missing_unresolved_or_tainted_ledger(graph, authority):
     assert evaluate_p25(
         repo, package_commit=package.commit_sha, ledger_commit=missing,
         generation_identity=authority.generation_identity)[2] == "RAW_DISCOVERY_RETAINED"
-    tainted = _ledger_with_extra(repo, authority, {"raw_discovery_sha256":"a"*64})
+    initial = create_initial_ledger(
+        repo, authority=authority,
+        evaluation_commit=authority.base_controller_commit)
+    forward = append_s13_ledger_record(
+        repo, previous=initial, package_record=package, authority=authority)
+    tainted = _ledger_with_extra(
+        repo, previous=forward, extra={"raw_discovery_sha256":"a"*64})
     assert evaluate_p25(
         repo, package_commit=package.commit_sha, ledger_commit=tainted.commit_sha,
         generation_identity=authority.generation_identity)[2] == "RAW_DISCOVERY_RETAINED"
@@ -3514,7 +3522,20 @@ def evaluate_p25(store, *, package_commit=None, ledger_commit, generation_identi
     return satisfied()
 ```
 
-`build_closed_typed_surface_registry` has an explicit path/type registry. JSON/plist/text/name surfaces are parsed according to type; CodeDirectory, code region, DER, superblob index and other declared opaque binary evidence are byte/structure-only. Unknown generation-owned tracked paths fail closed rather than being blindly decoded or ignored.
+`build_closed_typed_surface_registry` is not an open-ended helper. Implement it with this exact generation-owned registry:
+
+| Governed surface | Kind | Parsing/scan rule |
+|---|---|---|
+| `inputs/S1.render-input.json`, `inputs/S3.run-config.json`, `inputs/S4.source-identity.json`, `seal/identity.json`, S11, S12, S10, every version of the generation ledger | `JSON` | strict UTF-8 JSON; recursively scan declared field names and textual scalar values |
+| `inputs/S2.entitlements.plist`, S8, `seal/Info.plist`, `seal/CodeResources`, retained Entitlements payload after its 8-byte blob header | `PLIST` | strict plist parser; recursively scan declared field names and textual scalar values |
+| `seal/identity.json.elided_blob_digests` keys and `projection_paths` declared names | `NAME_SET` | scan names as names; do not scan associated opaque bytes |
+| `seal/CodeDirectory.bin`, `seal/code-region.bin`, `seal/DER-Entitlements.blob`, `seal/superblob-index.bin` | `OPAQUE_BINARY` | byte/structure verification only; **never** decode for regex/text privacy scanning |
+
+The package-side path domain is exactly Task-6 anchor paths + Task-8 `GOVERNED_SEAL_PATHS` + `S8_PATH` + `PACKAGE_RESULT_PATHS.values()`; inherited S0 paths are not generation-owned. Any additional path introduced by S7/S9/S13 outside those governed sets fails closed as an unknown generation-owned surface.
+
+For the ledger, scan **every ledger blob version reachable on the generation ledger-ref ancestry from the current `ledger_commit` back to (but excluding) the pre-generation evaluation commit**, not only the latest bytes. This prevents a forbidden raw-discovery/personal value from being written and later removed while remaining Git-tracked. Each ledger version is strict JSON. The current ledger ref must still resolve exactly to `ledger_commit`.
+
+No `decode("utf-8", "ignore")` exists anywhere in P25. Malformed textual/structured surfaces and unknown generation-owned paths fail `RAW_DISCOVERY_RETAINED`.
 
 - [ ] **Step 3 — GREEN**
 
