@@ -688,7 +688,7 @@ git commit -m "feat(evidence-dag): add closed constants, predicate registry and 
 
 **Interfaces:**
 - Consumes: nothing from prior tasks.
-- Produces: `GitError`; `GitObjectStore(repo_root: Path)` with `rev_parse(rev: str) -> str`, `exists(sha: str) -> bool`, `object_type(sha: str) -> str`, `parent_of(commit: str) -> str | None`, `tree_of(commit: str) -> str`, `list_tree(commit: str) -> dict[str, str]`, `blob_at(commit: str, path: str) -> str | None`, `read_bytes(commit: str, path: str) -> bytes`, `hash_blob(data: bytes) -> str`, `write_blob(data: bytes) -> str`, `create_tree(entries: Mapping[str, str]) -> str`, `create_commit(tree_sha: str, parents: Sequence[str], message: str, *, author: str = "gate0-evidence-dag") -> str`, `diff_name_status(left: str, right: str) -> dict[str, str]`, `ancestor_commits(commit: str) -> tuple[str, ...]`, `tracked_blob_ids(commit: str = "HEAD") -> dict[str, str]`.
+- Produces: `GitError`; `GitObjectStore(repo_root: Path)` with `rev_parse(rev: str) -> str`, `exists(sha: str) -> bool`, `object_type(sha: str) -> str`, `parent_of(commit: str) -> str | None`, `tree_of(commit: str) -> str`, `list_tree(commit: str) -> dict[str, str]`, `blob_at(commit: str, path: str) -> GitBlobOID | None`, `read_bytes(commit: str, path: str) -> bytes`, `content_sha256(data: bytes) -> ContentSHA256`, `hash_blob(data: bytes) -> GitBlobOID`, `write_blob(data: bytes) -> GitBlobOID`, `create_tree(entries: Mapping[str, GitBlobOID]) -> GitTreeOID`, `create_commit(tree_sha: GitTreeOID, parents: Sequence[str], message: str, *, author: str = "gate0-evidence-dag") -> GitCommitOID`, `diff_name_status(left: str, right: str, *, diff_filter: str | None = None) -> dict[str, str]`, `ancestor_commits(commit: str) -> tuple[str, ...]`, `tracked_blob_ids(commit: str = "HEAD") -> dict[str, GitBlobOID]`. Domain aliases are NewType wrappers: ContentSHA256, GitBlobOID, GitTreeOID, GitCommitOID.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -726,6 +726,28 @@ def test_create_and_resolve_a_commit_tree_and_blob(store: GitObjectStore):
     assert store.list_tree(sha) == {"a.txt": store.hash_blob(b"alpha")}
     assert store.read_bytes(sha, "a.txt") == b"alpha"
     assert store.parent_of(sha) is None
+
+
+def test_recursive_tree_builder_handles_two_nested_levels(store: GitObjectStore):
+    sha = _commit(store, {"inputs/deep/S1.json": b"alpha", "seal/identity.json": b"beta"}, "nested")
+    assert store.read_bytes(sha, "inputs/deep/S1.json") == b"alpha"
+    assert store.read_bytes(sha, "seal/identity.json") == b"beta"
+    assert set(store.list_tree(sha)) == {"inputs/deep/S1.json", "seal/identity.json"}
+
+
+def test_hash_domains_are_explicit_and_content_sha_is_not_a_git_oid(store: GitObjectStore):
+    oid = store.write_blob(b"same-bytes")
+    digest = store.content_sha256(b"same-bytes")
+    assert str(oid) != str(digest)
+    assert len(str(digest)) == 64
+
+
+def test_diff_filter_mdrt_ignores_lawful_addition_but_reports_mutation(store: GitObjectStore):
+    first = _commit(store, {"a.txt": b"alpha"}, "first")
+    added = _commit(store, {"a.txt": b"alpha", "b.txt": b"beta"}, "added", (first,))
+    assert store.diff_name_status(first, added, diff_filter="MDRT") == {}
+    mutated = _commit(store, {"a.txt": b"changed", "b.txt": b"beta"}, "mutated", (added,))
+    assert store.diff_name_status(added, mutated, diff_filter="MDRT") == {"a.txt": "M"}
 
 
 def test_parent_and_ancestor_order(store: GitObjectStore):
@@ -773,10 +795,17 @@ it is the only Evidence-DAG module that shells out to ``git``.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import NewType
+
+ContentSHA256 = NewType("ContentSHA256", str)
+GitBlobOID = NewType("GitBlobOID", str)
+GitTreeOID = NewType("GitTreeOID", str)
+GitCommitOID = NewType("GitCommitOID", str)
 
 _DETERMINISTIC_ENV = {
     "GIT_AUTHOR_NAME": "gate0-evidence-dag", "GIT_AUTHOR_EMAIL": "evidence-dag@invalid",
@@ -840,11 +869,17 @@ class GitObjectStore:
             raise GitError(f"PATH_NOT_IN_COMMIT:{path}")
         return self._run("cat-file", "blob", f"{commit}:{path}")
 
-    def hash_blob(self, data: bytes) -> str:
-        return self._run("hash-object", "-t", "blob", "--stdin", input_bytes=data).decode().strip()
+    def content_sha256(self, data: bytes) -> ContentSHA256:
+        return ContentSHA256(hashlib.sha256(data).hexdigest())
 
-    def diff_name_status(self, left: str, right: str) -> dict[str, str]:
-        raw = self._run("diff", "--name-status", "-z", left, right)
+    def hash_blob(self, data: bytes) -> GitBlobOID:
+        return GitBlobOID(self._run("hash-object", "-t", "blob", "--stdin", input_bytes=data).decode().strip())
+
+    def diff_name_status(self, left: str, right: str, *, diff_filter: str | None = None) -> dict[str, str]:
+        args = ["diff", "--name-status", "-z"]
+        if diff_filter is not None:
+            args.append(f"--diff-filter={diff_filter}")
+        raw = self._run(*args, left, right)
         parts = [p.decode() for p in raw.split(b"\0") if p]
         return {parts[i + 1]: parts[i] for i in range(0, len(parts) - 1, 2)}
 
@@ -855,13 +890,37 @@ class GitObjectStore:
         return self.list_tree(commit)
 
     # -- create (new objects only) -----------------------------------------------------------
-    def write_blob(self, data: bytes) -> str:
-        return self._run("hash-object", "-w", "-t", "blob", "--stdin", input_bytes=data).decode().strip()
+    def write_blob(self, data: bytes) -> GitBlobOID:
+        return GitBlobOID(self._run("hash-object", "-w", "-t", "blob", "--stdin", input_bytes=data).decode().strip())
 
-    def create_tree(self, entries: Mapping[str, str]) -> str:
-        payload = b"".join(
-            f"100644 blob {entries[path]}\t{path}\n".encode("utf-8") for path in sorted(entries))
-        return self._run("mktree", input_bytes=payload).decode().strip()
+    def create_tree(self, entries: Mapping[str, GitBlobOID]) -> GitTreeOID:
+        """Build nested trees bottom-up; no mktree input path ever contains a slash."""
+        root: dict[str, object] = {}
+        for path, blob_oid in entries.items():
+            parts = path.split("/")
+            if not path or any(part in ("", ".", "..") for part in parts):
+                raise GitError(f"INVALID_TREE_PATH:{path}")
+            node = root
+            for part in parts[:-1]:
+                child = node.setdefault(part, {})
+                if not isinstance(child, dict):
+                    raise GitError(f"TREE_PATH_COLLISION:{path}")
+                node = child
+            if parts[-1] in node:
+                raise GitError(f"TREE_PATH_COLLISION:{path}")
+            node[parts[-1]] = GitBlobOID(str(blob_oid))
+
+        def build(node: Mapping[str, object]) -> GitTreeOID:
+            rows: list[bytes] = []
+            for name in sorted(node):
+                value = node[name]
+                if isinstance(value, dict):
+                    oid = build(value)
+                    rows.append(f"040000 tree {oid}\t{name}\n".encode("utf-8"))
+                else:
+                    rows.append(f"100644 blob {value}\t{name}\n".encode("utf-8"))
+            return GitTreeOID(self._run("mktree", input_bytes=b"".join(rows)).decode().strip())
+        return build(root)
 
     def create_commit(self, tree_sha: str, parents: Sequence[str], message: str, *,
                       author: str = "gate0-evidence-dag") -> str:
@@ -935,6 +994,17 @@ def test_parser_reads_code_directory_fields(signed_image_builder):
     assert fields.team_identifier == "TEAMID1234"
 
 
+def test_synthetic_fixture_structure_is_directly_proven_before_higher_level_use(signed_image_builder):
+    data = signed_image_builder(special_slots=_slots())
+    image = parse_signed_executable_bytes(data)
+    assert image.fields.identifier == "org.centaurioun.video-intelligence-pipeline.gate0.stageb"
+    assert image.fields.team_identifier == "TEAMID1234"
+    assert image.fields.n_special_slots == 7
+    assert all(len(bytes.fromhex(v)) == 32 for v in image.special_slot_digests.values())
+    assert len(image.code_directory_bytes) == image.fields.hash_offset + 32 * image.fields.n_code_slots
+    assert len(data) == 48 + CODE_LIMIT + len(image.superblob_bytes)
+
+
 def test_special_slot_digests_match_named_preimages(signed_image_builder):
     image = parse_signed_executable_bytes(signed_image_builder(special_slots=_slots()))
     assert image.special_slot_digests[-1] == sha256_hex(b"info-plist")
@@ -968,7 +1038,7 @@ def test_code_directory_identity_is_the_sha256_of_the_directory_blob(signed_imag
 def test_unsupported_special_slot_count_fails_closed(signed_image_builder):
     data = bytearray(signed_image_builder(special_slots=_slots()))
     code_directory_header = 48 + CODE_LIMIT + 52          # macho header+load cmd, code region, superblob index
-    struct.pack_into(">I", data, code_directory_header + 28, 6)   # nSpecialSlots := 6
+    struct.pack_into(">I", data, code_directory_header + 24, 6)   # nSpecialSlots := 6
     with pytest.raises(MachOParseError) as excinfo:
         parse_signed_executable_bytes(bytes(data))
     assert "UNSUPPORTED_SPECIAL_SLOTS" in str(excinfo.value)
@@ -996,24 +1066,26 @@ def signed_image_builder():
         page, code_limit = 16384, 16384 * 2
         identifier = b"org.centaurioun.video-intelligence-pipeline.gate0.stageb\0"
         team = b"TEAMID1234\0"
-        ident_offset = 44 + 4
-        hash_offset = 44 + 4 + len(identifier) + len(team) + 32 * 7
+        ident_offset = 64
+        team_offset = ident_offset + len(identifier)
+        hash_offset = team_offset + len(team) + 32 * 7
         size = hash_offset + 32 * code_slots
         cd = bytearray(size)
         struct.pack_into(">IIIIIIIII", cd, 0, 0xFADE0C02, size, 0x20400, 0, hash_offset,
                          ident_offset, 7, code_slots, code_limit)
         struct.pack_into(">BBBB", cd, 36, 32, 2, 0, 14)
+        struct.pack_into(">I", cd, 44, 0)           # scatterOffset
+        struct.pack_into(">I", cd, 48, team_offset) # teamOffset
+        struct.pack_into(">I", cd, 52, 0)           # spare3
         cd[ident_offset:ident_offset + len(identifier)] = identifier
-        team_offset = ident_offset + len(identifier)
         cd[team_offset:team_offset + len(team)] = team
         for slot, blob in special_slots.items():
             value = b"\0" * 32 if (slot in (-4, -6) and not unbound_nonzero) else \
-                hashlib.sha256(blob).hexdigest().encode()
+                bytes.fromhex(hashlib.sha256(blob).hexdigest())
             cd[hash_offset + slot * 32:hash_offset + (slot + 1) * 32] = value
         code_region = bytes(range(256)) * (code_limit // 256)
         for i in range(code_slots):
-            cd[hash_offset + i * 32:hash_offset + (i + 1) * 32] = hashlib.sha256(
-                code_region[i * page:(i + 1) * page]).hexdigest().encode()
+            cd[hash_offset + i * 32:hash_offset + (i + 1) * 32] = bytes.fromhex(hashlib.sha256(code_region[i * page:(i + 1) * page]).hexdigest())
         members = {0x0: bytes(cd), 0x2: b"requirements-bytes", 0x5: special_slots[-5],
                    0x7: special_slots[-7]}
         if include_cms:
@@ -1284,7 +1356,7 @@ def authority_repo(tmp_path: Path) -> GitObjectStore:
 
 
 def _commit(store: GitObjectStore, message: str, parents: tuple[str, ...] = ()) -> str:
-    entries = {p: store.hash_blob((store.repo_root / p).read_bytes())
+    entries = {p: store.write_blob((store.repo_root / p).read_bytes())
                for p in store.repo_root.rglob("*") if p.is_file() and ".git" not in p.parts}
     return store.create_commit(store.create_tree(entries), parents, message)
 
@@ -1410,22 +1482,21 @@ def _recorded_generation_identities(store: GitObjectStore, ancestry_commit: str)
     return found
 
 
-def generation_identity(store: GitObjectStore, authority: AuthorityTuple,
-                        *, ancestry_commit: str | None = None) -> str:
+def derive_generation_ordinal(store: GitObjectStore, evaluation_commit: str) -> int:
+    return 1 + len(_recorded_generation_identities(store, evaluation_commit))
+
+
+def derive_generation_identity(authority: AuthorityTuple, ordinal: int) -> str:
     import hashlib
-    ordinal = authority.generation_ordinal
-    if ancestry_commit is not None:
-        ordinal = 1 + len(_recorded_generation_identities(store, ancestry_commit))
     terms = [authority.base_controller_commit, authority.applicable_spec_blob,
              authority.applicable_plan_blob, ordinal]
     return hashlib.sha256(canonical_bytes(terms)).hexdigest()
 
 
 def derive_authority(store: GitObjectStore, base_commit: str, *,
-                     ancestry_commit: str | None = None) -> AuthorityTuple:
+                     ancestry_commit: str) -> AuthorityTuple:
     resolved = store.rev_parse(base_commit)
-    ordinal = 1 if ancestry_commit is None else (
-        1 + len(_recorded_generation_identities(store, ancestry_commit)))
+    ordinal = derive_generation_ordinal(store, ancestry_commit)
     draft = AuthorityTuple(
         base_controller_commit=resolved,
         applicable_spec_blob=_resolve(store, resolved, AUTHORITY_PATHS["evidence_dag_spec"]),
@@ -1435,7 +1506,7 @@ def derive_authority(store: GitObjectStore, base_commit: str, *,
         generation_ordinal=ordinal,
         generation_identity="")
     return AuthorityTuple(**{**draft.as_dict(),
-                             "generation_identity": generation_identity(store, draft)})
+                             "generation_identity": derive_generation_identity(draft, ordinal)})
 
 
 def evaluate_p1(store: GitObjectStore, base_commit: str,
@@ -1449,9 +1520,12 @@ def evaluate_p1(store: GitObjectStore, base_commit: str,
 
 def evaluate_p2(store: GitObjectStore, authority: AuthorityTuple,
                 ancestry_commit: str) -> PredicateResult:
-    expected = generation_identity(store, authority, ancestry_commit=ancestry_commit)
+    ordinal = derive_generation_ordinal(store, ancestry_commit)
+    if authority.generation_ordinal != ordinal:
+        return failed("GENERATION_IDENTITY_COLLISION", "generation ordinal differs from verifier derivation")
+    expected = derive_generation_identity(authority, ordinal)
     if authority.generation_identity != expected:
-        return failed("GENERATION_IDENTITY_COLLISION", "reused generation identity")
+        return failed("GENERATION_IDENTITY_COLLISION", "generation identity differs from verifier derivation")
     return satisfied()
 ```
 
