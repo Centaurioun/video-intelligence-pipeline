@@ -37,6 +37,17 @@
 - Before implementation starts, create an isolated worktree using `superpowers:using-git-worktrees`.
 - Every behavior-changing task uses `superpowers:test-driven-development`; unexpected failures use `superpowers:systematic-debugging`; completed task/feature review uses `superpowers:requesting-code-review`; final completion uses `superpowers:verification-before-completion`.
 
+## Implementation-Run Preconditions
+
+Before Task 1 on the later authorized implementation worktree:
+
+1. resolve `GATE0_PY` to an already-present interpreter;
+2. run `"$GATE0_PY" -m pytest --version` and require `pytest 8.3.3`;
+3. run `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q` and persist the exact baseline result/count in `docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md` before any code edit;
+4. if the interpreter/pytest or baseline suite cannot run without installation, STOP with `GATE0_REV18_IMPLEMENTATION_BLOCKED_LOCAL_TEST_ENV` — do not install anything under this plan.
+
+The baseline result is regression evidence only; it is not A2R runtime evidence and does not change `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`.
+
 ## Review Focus
 
 The five highest-risk implementation failures to pin explicitly:
@@ -283,6 +294,8 @@ Unknown numeric command → `REJECT_UNSUPPORTED`; do not strip `LC_REQ_DYLD`. Va
 
 - [ ] **Step 6: Add one parameterized fixture per numeric-policy row and one per accepted structure row**
 
+Define test-only helpers in `test_evidence_macho.py`: `build_minimal_command_fixture(cmd_value: int) -> bytes` constructs the smallest spec-valid command for the row, and `exercise_command_fixture(command_bytes: bytes, cmd_value: int) -> LoadCommandDisposition` embeds it in a minimal valid thin image and returns the project disposition observed from the production parser.
+
 ```python
 @pytest.mark.parametrize("cmd_value", sorted(MACHO_LOAD_COMMAND_POLICY_V1))
 def test_every_numeric_policy_row_has_a_fixture(cmd_value):
@@ -445,7 +458,7 @@ Use `subprocess.run(..., check=True, capture_output=True)` with argv arrays only
 
 **Interfaces:**
 - Consumes Tasks 3–5.
-- Produces immutable bytes for S1/S2/S3/S4 and P3a/P3b/P4/P24 capability checks.
+- Produces immutable bytes for S1/S2/S3/S4, `render_s2_from_s1(s1_bytes: bytes) -> bytes`, and P3a/P3b/P4/P24 capability checks.
 
 - [ ] **Step 1: RED — S1 is verifier-derived**
 
@@ -461,7 +474,7 @@ Inject an adapter that returns different bytes on a second read; implementation 
 
 - [ ] **Step 4: Implement S2/S3/S4**
 
-Use canonical JSON/text helpers; S3/S4 contain echoes only. Validate C² envelope fields `execution_mode` and `target_safety_validation_ref` without adding a new target-safety predicate.
+Implement `render_s2_from_s1` as the sole Revision-18 entitlement renderer: it accepts exact frozen canonical S1 bytes, parses only the renderer-effective roles declared by the spec, and returns exact S2 entitlement bytes. Use canonical JSON/text helpers; S3/S4 contain echoes only. Validate C² envelope fields `execution_mode` and `target_safety_validation_ref` without adding a new target-safety predicate.
 
 - [ ] **Step 5: GREEN + commit**
 
@@ -500,12 +513,12 @@ Synthetic post-build worktree mutation must make P18b fail; no real build is run
 - Create: `tests/gate0/unit/test_evidence_boundary.py`
 
 **Interfaces:**
-- Produces immutable `N4ABoundaryPrimitive` containing renderer-input and signer-entitlement SHA-256/octet measurements plus continuity metadata.
+- Consumes Task-6 `render_s2_from_s1` and produces immutable `N4ABoundaryPrimitive` containing renderer-input and signer-entitlement SHA-256/octet measurements plus continuity metadata.
 - Does **not** execute build/sign in tests.
 
 - [ ] **Step 1: RED — immutable-object handoff**
 
-Test that the exact bytes object handed to renderer/signer measurer is the same object passed onward; equal-value recomputation is insufficient.
+Test that the exact S1 bytes object measured at the boundary is the object passed to `render_s2_from_s1`, and that the exact resulting S2 bytes object measured at the boundary is the object passed to the build/sign adapter; equal-value recomputation is insufficient.
 
 - [ ] **Step 2: Implement one production core with a private leaf measurer**
 
@@ -736,11 +749,11 @@ Read script text/AST-like shell tokens and prove it no longer re-runs discovery 
 
 - [ ] **Step 2: RED — sealed destination is required and caller-generic retargeting is absent**
 
-The script contract is exactly three required verifier-owned environment variables: `GATE0_STAGE_B_FROZEN_S1`, `GATE0_STAGE_B_FROZEN_S2`, and `GATE0_STAGE_B_SEALED_DESTINATION`. Tests prove all three are required and there is no fallback to arbitrary `$PWD`, caller bundle path, rediscovery output or alternate entitlement file.
+The script contract is exactly two new required verifier-owned environment variables: `GATE0_STAGE_B_FROZEN_S2` and `GATE0_STAGE_B_SEALED_DESTINATION`. The N4a Python boundary retains/measures S1 and invokes `render_s2_from_s1` before this script; the shell script must never rediscover or rerender S1. Existing signing-identity input remains accepted only when supplied by the verifier-owned boundary. Tests prove both new variables are required and there is no fallback to arbitrary `$PWD`, caller bundle path, rediscovery output or alternate entitlement file.
 
 - [ ] **Step 3: Modify script minimally**
 
-Keep existing build commands, but replace rediscovery/render-input creation with the exact bytes/files named by `GATE0_STAGE_B_FROZEN_S1` and `GATE0_STAGE_B_FROZEN_S2`; write only to `GATE0_STAGE_B_SEALED_DESTINATION`. The boundary/orchestrator owns those values; the script must not derive or override them. Do not add any new network/tool discovery behavior.
+Keep existing Swift build and codesign commands, but remove the `stage-b-discover-host.py` and `stage-b-render-entitlements.py` calls. Use only `GATE0_STAGE_B_FROZEN_S2` as the entitlement file and write the application only to `GATE0_STAGE_B_SEALED_DESTINATION`. The boundary/orchestrator owns both values and the existing signing-identity value; the script must not derive or override them. Do not add any new network/tool discovery behavior.
 
 - [ ] **Step 4: Static GREEN only**
 
