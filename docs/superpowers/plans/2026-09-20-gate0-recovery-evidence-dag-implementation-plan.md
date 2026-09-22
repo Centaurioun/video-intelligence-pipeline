@@ -3240,7 +3240,7 @@ git commit -m "feat(evidence-dag): add reference classes, resolution arms and P1
   (`SealProjection`, `build_identity_manifest`); `macos_stage_b_evidence_constants`
   (`MEASUREMENT_ONLY_DIGEST_KEYS`, `MODE_A`, `MODE_B`, `RETENTION_MODES`, `UNBOUND_SPECIAL_SLOTS`,
   `FORBIDDEN_FIELD_TOKENS`, `failed`, `not_observed`, `satisfied`).
-- Produces: `RecordedValue` dataclass (`key`, `digest`, `kind`); `assign_retention_mode(store,
+- Produces: `RecordedValue` dataclass (`key`, `value`, `kind`), where `kind` is one of `content_sha256`, `commit_oid`, `tree_oid`, `blob_oid`; `assign_retention_mode(store,
   recorded, *, package_commit, evaluation_commit, elision_bindings: Mapping[str, str]) -> str | None`;
   `evaluate_p20(store, recorded_values, *, package_commit, evaluation_commit, elision_bindings,
   unbound_state) -> PredicateResult`; `evaluate_v18(declared_fields, *, graph_tokens=()) -> PredicateResult`.
@@ -3284,15 +3284,15 @@ def package(repo: GitObjectStore):
 
 def test_retained_object_resolves_under_mode_a(package):
     repo, anchor, package_commit, retained = package
-    recorded = RecordedValue(key="s8_sha256", digest=hashlib.sha256(b"retained-object-bytes").hexdigest(),
-                             kind="digest")
+    recorded = RecordedValue(key="s8_sha256", value=hashlib.sha256(b"retained-object-bytes").hexdigest(),
+                             kind="content_sha256")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
                                  evaluation_commit=anchor, elision_bindings={}) == MODE_A
 
 
 def test_measurement_only_member_resolves_under_mode_b(package):
     repo, anchor, package_commit, _retained = package
-    recorded = RecordedValue(key="requirements_blob_sha256", digest="a" * 64, kind="digest")
+    recorded = RecordedValue(key="requirements_blob_sha256", value="a" * 64, kind="content_sha256")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
                                  evaluation_commit=anchor,
                                  elision_bindings={"requirements_blob_sha256": "a" * 64}) == MODE_B
@@ -3302,21 +3302,37 @@ def test_mode_b_is_refused_when_a_retained_preimage_exists(package):
     repo, anchor, package_commit, _retained = package
     recorded = RecordedValue(key="requirements_blob_sha256",
                              digest=hashlib.sha256(b"retained-object-bytes").hexdigest(),
-                             kind="digest")
+                             kind="content_sha256")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
                                  evaluation_commit=anchor,
-                                 elision_bindings={"requirements_blob_sha256": recorded.digest}) is None
+                                 elision_bindings={"requirements_blob_sha256": recorded.value}) is None
 
 
 def test_missing_retained_object_is_not_launderable_as_mode_b(package):
     repo, anchor, package_commit, _retained = package
-    recorded = RecordedValue(key="some_other_sha256", digest="b" * 64, kind="digest")
+    recorded = RecordedValue(key="some_other_sha256", value="b" * 64, kind="content_sha256")
     assert assign_retention_mode(repo, recorded, package_commit=package_commit,
                                  evaluation_commit=anchor, elision_bindings={}) is None
     status, _detail, code = evaluate_p20(repo, [recorded], package_commit=package_commit,
                                          evaluation_commit=anchor, elision_bindings={},
                                          unbound_state={-4: "ALL_ZERO", -6: "ALL_ZERO"})
     assert (status, code) == ("FAILED", "EVIDENCE_NOT_RETAINED")
+
+
+def test_git_object_id_kinds_resolve_in_their_own_domains(package):
+    repo, anchor, package_commit, retained_blob = package
+    tree_oid = repo.tree_of(package_commit)
+    values = [
+        RecordedValue(key="package_commit", value=package_commit, kind="commit_oid"),
+        RecordedValue(key="package_tree", value=tree_oid, kind="tree_oid"),
+        RecordedValue(key="s8_blob", value=retained_blob, kind="blob_oid"),
+    ]
+    for recorded in values:
+        assert assign_retention_mode(repo, recorded, package_commit=package_commit,
+                                     evaluation_commit=anchor, elision_bindings={}) == MODE_A
+    wrong = RecordedValue(key="wrong_kind", value=tree_oid, kind="commit_oid")
+    assert assign_retention_mode(repo, wrong, package_commit=package_commit,
+                                 evaluation_commit=anchor, elision_bindings={}) is None
 
 
 def test_unbound_slot_state_is_outside_p20_and_is_not_a_third_mode(package):
@@ -3384,8 +3400,8 @@ from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
 @dataclass(frozen=True)
 class RecordedValue:
     key: str
-    digest: str
-    kind: str = "digest"
+    value: str
+    kind: str = "content_sha256"
 
 
 def _preimage_exists(store: GitObjectStore, digest: str, *, package_commit: str,
@@ -3402,13 +3418,13 @@ def assign_retention_mode(store: GitObjectStore, recorded: RecordedValue, *,
                           package_commit: str, evaluation_commit: str,
                           elision_bindings: Mapping[str, str]) -> str | None:
     if recorded.kind == "commit":
-        return MODE_A if store.exists(recorded.digest) else None
-    if _preimage_exists(store, recorded.digest, package_commit=package_commit,
+        return MODE_A if store.exists(recorded.value) else None
+    if _preimage_exists(store, recorded.value, package_commit=package_commit,
                         evaluation_commit=evaluation_commit):
         return MODE_A
     if recorded.key not in MEASUREMENT_ONLY_DIGEST_KEYS:
         return None
-    if elision_bindings.get(recorded.key) != recorded.digest:
+    if elision_bindings.get(recorded.key) != recorded.value:
         return None
     return MODE_B
 
@@ -4797,11 +4813,11 @@ def test_s8_byte_mismatch_fails_before_parsed_equality_can_launder(sealed):
 def test_retention_classifier_cannot_launder_retained_preimage_into_mode_b(sealed):
     store,anchor,seal,_projection,_image,_data=sealed
     retained=RecordedValue(key="requirements_blob_sha256",
-                           digest=hashlib.sha256(b"info-plist").hexdigest(),kind="digest")
+                           digest=hashlib.sha256(b"info-plist").hexdigest(),kind="content_sha256")
     assert assign_retention_mode(store,retained,package_commit=seal.commit_sha,
                                  evaluation_commit=anchor.commit_sha,
                                  elision_bindings={"requirements_blob_sha256":retained.digest})==MODE_A
-    missing=RecordedValue(key="some_other_sha256",digest="b"*64,kind="digest")
+    missing=RecordedValue(key="some_other_sha256",digest="b"*64,kind="content_sha256")
     assert assign_retention_mode(store,missing,package_commit=seal.commit_sha,
                                  evaluation_commit=anchor.commit_sha,elision_bindings={}) is None
     assert evaluate_p20(store,[missing],package_commit=seal.commit_sha,evaluation_commit=anchor.commit_sha,
