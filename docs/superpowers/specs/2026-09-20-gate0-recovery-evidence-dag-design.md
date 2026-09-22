@@ -215,7 +215,7 @@ consumers are the tracked run ledger and later audits, resolved by path. Rank is
 **Canonical anchor-digest homes and N4a event commitments are distinct.** `S1`…`S4` are pinned by
 the `S7` commit; the verifier's **N5 anchor-digest records** for those artifacts are recorded in `S11`,
 and `S10` is not a second anchor-digest home for them. The `S12 ⟸ S2` `RECORDS_DIGEST` relation names
-the canonical `S11` digest for reproducibility accounting. Revision 13 preserves the two
+the canonical `S11` digest for reproducibility accounting. Revision 14 preserves the two
 **contemporaneous N4a event commitments** in `S9.identity.json.n4a_boundary_primitive`:
 `renderer_input_sha256` over the exact `S1` renderer handoff and `signer_entitlements_sha256` over the
 exact `S2` signer handoff, each with its octet count. Those values are not duplicate N5 anchor-digest
@@ -232,7 +232,7 @@ the tracked run ledger.
 ### 3.2 Conditional nodes, dropped nodes, counts
 
 **This revision declares no conditional node.** Every row of `TABLE-NODES` is always present. The
-historical runtime branch-selection nodes `S5` (`OWNER_RULING`) and `S6` (`OWNER_DELTA`) remain **not defined**. Revision 13 is OD-1(b)-only by design authority, not by a runtime branch or selector; those historical nodes remain preserved by reference only (§2.3). `S7`'s Git tree **is** the anchor manifest, so no separate manifest artifact is defined.
+historical runtime branch-selection nodes `S5` (`OWNER_RULING`) and `S6` (`OWNER_DELTA`) remain **not defined**. Revision 14 is OD-1(b)-only by design authority, not by a runtime branch or selector; those historical nodes remain preserved by reference only (§2.3). `S7`'s Git tree **is** the anchor manifest, so no separate manifest artifact is defined.
 
 ### 3.3 Declared counts — derived echoes, not normative authority
 
@@ -274,7 +274,7 @@ re-derivation — never the reverse. The stable table identities are defined in 
 |---|---|---|---|
 | **N0** | Record `S0` (pre-existing head plus Generation A's sealed terminal record), by reference | nothing | — |
 | **N1** | Freeze `S4`, then verify the **verifier-derived authority tuple** of §7.2 and record the generation's echo-coherence result | `S4` | `AUTHORITY_ECHO_MISMATCH` |
-| **N2** | Under `VERIFIER_MATERIALIZED_CANONICAL_ROOT_V1` + `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1` + `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`, verifier authorizes and resolves exact event-time seeds, derives dependency membership/cardinality/family/order by the closed Mach-O fixed-point contract, lawfully materializes fixed/indexed roles, constructs and freezes verifier-produced `S1`, renders `S2` from `S1` only, writes `S3`; producer-proposed dependency universes/lists are never authoritative | `S1`, `S2`, `S3` | `RENDER_INPUT_NOT_FROZEN`, `OUTPUT_ROOT_AMBIGUOUS`, `GENERATION_IDENTITY_COLLISION`, `DEPENDENCY_INVENTORY_DERIVATION_INVALID` |
+| **N2** | Under `VERIFIER_MATERIALIZED_CANONICAL_ROOT_V1` + `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1` + `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1` + `G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1`, verifier authorizes and resolves exact event-time seeds, derives dependency membership/cardinality/family/order by the closed Mach-O fixed-point contract, lawfully materializes fixed/indexed roles, constructs and freezes verifier-produced `S1`, renders `S2` from `S1` only, writes `S3`; producer-proposed dependency universes/lists are never authoritative | `S1`, `S2`, `S3` | `RENDER_INPUT_NOT_FROZEN`, `OUTPUT_ROOT_AMBIGUOUS`, `GENERATION_IDENTITY_COLLISION`, `DEPENDENCY_INVENTORY_DERIVATION_INVALID` |
 | **N3** | Freeze `S7` (commit `A`, parent `S0`) adding **exactly** `{S1,S2,S3,S4}`; re-read every anchored path from the commit object | `S7` | `PREBUILD_ANCHOR_NOT_FROZEN` |
 | **N4** | Build/sign through the verifier-owned immutable handoff boundary: measure the exact `S1` renderer handoff and exact `S2` signer-entitlement handoff (SHA-256 plus octet count), pass those same immutable byte objects onward, then seal in sub-order `N4a ≺ N4b` (§4.2) | `S9` (the destination is scratch, never a tracked path) | `RENDER_INPUT_NOT_FROZEN`, `SIGNING_ENTITLEMENTS_NOT_FROZEN`, `SIGNING_IDENTITY_DRIFT`, `BUILD_OUTPUT_SEAL_NOT_FROZEN`, `SEAL_PROJECTION_ELISION_INVALID` |
 | **N5** | Verifier measurement on two explicit surfaces: operational `codesign -d --entitlements :-` extraction from the verifier-owned transient sealed signed application produced by this generation's N4a, plus repository-object re-reads from durable commit `B`; capture exact `S8`, retain its digest, evaluate exact signed-payload binding, `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`, and entitlement-key closure | `S8` | `SIGNED_BYTES_NOT_VERIFIER_DERIVED`, `FROZEN_EVIDENCE_MUTATED_BY_BUILD`, `ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE`, `ENTITLEMENT_ALLOWLIST_VIOLATION` |
@@ -481,18 +481,18 @@ declared schema in this document is consumed by a named predicate or by a named 
 ### 7.1 Three distinct authority-resolution phases
 
 **Phase A — candidate-lineage static objects.** Static review resolves objects actually present at the
-Revision-13 candidate SHA from that exact candidate tree, including this specification and the new
-Revision-13 ruling.
+Revision-14 candidate SHA from that exact candidate tree, including this specification and the new
+Revision-14 ruling.
 
-**Phase B — separately pinned immutable repository authority/review objects.** The Option-A and A2R owner
-decisions, RR12 reviewer memos and moderator convergence resolve only from their explicit immutable
-commit/path/blob tuples. They are never described as candidate-lineage objects unless ancestry/tree
-evidence actually establishes that fact.
+**Phase B — separately pinned immutable repository authority/review objects.** Option-A, A2R and M1R owner
+decisions, all four RR13 reviewer memos and moderator convergence resolve only from their explicit
+immutable commit/path/blob tuples. They are never candidate-lineage objects merely because this candidate
+references them.
 
 **Phase C — future integrated-controller evaluation.** Only after independent review, later owner approval
 and integration may a future evaluator freeze the then-governing Gate-0 controller commit as
-`base_controller_commit`. No candidate, reviewer, moderator, sibling, mutable worktree or symbolic
-"latest" ref substitutes.
+`base_controller_commit`. No candidate, reviewer, moderator, owner-decision commit, sibling, mutable
+worktree or symbolic "latest" ref substitutes.
 
 ### 7.2 Future verifier-derived authority tuple
 
@@ -503,32 +503,33 @@ At the future post-integration evaluation point, before N1:
 | `base_controller_commit` | exact governing Gate-0 controller commit frozen at evaluation | echo only |
 | `applicable_spec_blob` | exact spec blob at that commit | echo only |
 | `applicable_plan_blob` | exact blob of `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` at the controller commit | echo only |
-| `design_record_blob` | exact blob of `docs/gates/gate0/rulings/2026-09-22-rr12-a2r-seed-authority-remediation-design-ruling.md` at that commit | echo only |
+| `design_record_blob` | exact blob of `docs/gates/gate0/rulings/2026-09-22-rr13-m1r-runtime-closure-remediation-design-ruling.md` at that commit | echo only |
 | `generation_ordinal` | one plus distinct committed generation identities reachable from evaluation point | echo only |
 
 P19 arm (d) remains exactly
 `(authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)`:
 
-1. `repository_path` is the Revision-13 ruling path;
+1. `repository_path` is the Revision-14 ruling path above;
 2. `authority_ref` names that path;
-3. `commit_id = base_controller_commit`, never candidate/reviewer/moderator/sibling/later ref;
+3. `commit_id = base_controller_commit`, never candidate/reviewer/moderator/owner-decision/sibling/later ref;
 4. `blob_id` resolves from exact `commit_id:repository_path`;
 5. `strict_ancestry` requires one N1 controller resolution, equality to `commit_id`, successful
    ancestry test and re-confirmed equality;
 6. parsed id equals
-   `GATE0-RR12-A2R-SEED-AUTHORITY-REMEDIATION-DESIGN-RULING-2026-09-22`;
-7. candidate-time/static review separately resolves both owner decisions and RR12 evidence at their pinned
-   tuples; P19(d) does not pretend those separately pinned objects were newly integrated.
+   `GATE0-RR13-M1R-RUNTIME-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22`;
+7. candidate-time/static review separately resolves the three owner decisions and RR13
+   review/adjudication evidence at their pinned tuples; P19(d) never pretends those objects were newly
+   integrated.
 
 The current pre-integration controller is not claimed to contain this ruling.
 
 ### 7.3 Candidate/review-time static check
 
-Candidate-lineage verification resolves the exact Revision-13 specification and new ruling. The ruling's
+Candidate-lineage verification resolves the exact Revision-14 specification and new ruling. The ruling's
 normative formal table and labelled canonical JSON projection must have exactly the same complete key set
 and typed values. Its `supersedes` value remains
 `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`, satisfying the root §6 protocol, while its
-predecessor-successor fields name the preserved Revision-12 ruling.
+predecessor-successor fields name the preserved Revision-13 ruling.
 
 Separately pinned verification resolves:
 
@@ -540,12 +541,16 @@ Separately pinned verification resolves:
   `3f8f2fa98d97f8720c4a1a9687dcaab5a29225cd` /
   `docs/agent-runs/run-20260922-gate0-rev12-independent-review-v1/owner-approved-a2r-seed-authority-decision.md` /
   `591c525ce8d517d8d44e2fa9f8803a19167c2102`;
-- RR12-1/2/3 and moderator convergence at their declared immutable tuples.
+- M1R owner decision exactly at
+  `e7c3bb00fe6133d709506ab441ea1489bc20eaa8` /
+  `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` /
+  `ccd39d7f31241514e50156a8a68a4d7765d079d2`;
+- RR13-1/2/3/4 and moderator convergence at their declared immutable tuples.
 
-The frozen recovery plan must remain
+The frozen recovery implementation plan remains
 `827ad4e19f56812562dc93376a36f33204800a8d`.
 Unavailable until future integration: a Generation-B `base_controller_commit` that contains the
-Revision-13 ruling. No candidate/reviewer/moderator ref substitutes.
+Revision-14 ruling. No candidate/reviewer/moderator/owner-decision ref substitutes.
 
 ### 7.4 A2R/M1R seed eligibility; S3/S4 are coherence surfaces only
 
@@ -721,7 +726,7 @@ authorized. Test instrumentation changes only leaf returns; N4b has no test bran
 | 7 | `DER-Entitlements` blob | 481 | bound by CodeDirectory special slot −7 |
 | 8 | `identity.json` — a canonical, deterministic manifest whose field set **is** the enumeration of §8.2, including the closed five-field `n4a_boundary_primitive`. **No personal value.** | `NOT_OBSERVED` | declared projection manifest; it is the **only** lawful home for post-build derived values *that are computable before `B` exists*, including the already-measured N4a primitive |
 | | **Total, byte-exact members 1–7** | **264,342** | ≈ 69 KB compressed at zlib level 6 |
-| | **Total including the revised `identity.json`** | **`NOT_OBSERVED`** | no authorized canonical Revision-13 manifest instance exists from which to compute a lawful current byte total; no hypothetical manifest size or total is promoted to `MEASURED`. The zlib-level-6 figure for members 1–7 alone remains `NOT_OBSERVED` as a compression observation |
+| | **Total including the revised `identity.json`** | **`NOT_OBSERVED`** | no authorized canonical Revision-14 manifest instance exists from which to compute a lawful current byte total; no hypothetical manifest size or total is promoted to `MEASURED`. The zlib-level-6 figure for members 1–7 alone remains `NOT_OBSERVED` as a compression observation |
 
 **Superblob structure, measured and stated exactly.** `MEASURED`: `LC_CODE_SIGNATURE` declares
 `dataoff = 259,392`, `datasize = 20,464`, and that **region** ends at EOF. Inside it, the superblob
@@ -799,7 +804,7 @@ extraction rule; those exact bytes are retained byte-for-byte in S13. P8 keeps t
 1. exact S8 byte retention; and
 2. `parsed(S8_VERIFIER_EXTRACTION_BYTES) == parsed(EMBEDDED_ENTITLEMENT_PAYLOAD)`.
 
-Revision 13 does **not** infer exact S8 bytes from the payload and does not make a payload→S8 transform
+Revision 14 does **not** infer exact S8 bytes from the payload and does not make a payload→S8 transform
 load-bearing.
 
 **Historical B1 evidence is preserved, but no longer a future predicate.** On the preserved historical
@@ -808,7 +813,7 @@ fixture, the historical S8 extraction was measured as 768 bytes with SHA-256
 `c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`.
 
 That is truthful historical evidence and remains auditable wherever the historical retained bytes exist.
-It is **not** the Revision-13 expected digest for every future generation and is not consumed by P7, P9,
+It is **not** the Revision-14 expected digest for every future generation and is not consumed by P7, P9,
 N8 or a runtime selector.
 
 Future anti-widening is instead §10.3's
@@ -984,7 +989,7 @@ an acceptable home for retained evidence: the destination holds the transient bu
 home of the governed projection is commit `B`'s tree, inherited by `S13`.
 
 **The authority design record and N4a boundary commitments use ordinary Mode A; no new mode or reference
-class exists.** The immutable current Revision-13 successor design-record bytes are a retained repository authority
+class exists.** The immutable current Revision-14 successor design-record bytes are a retained repository authority
 object resolved by existing arm (d). The P17 digest recorded in S10/S11 is therefore ordinary Mode-A
 `RETAINED_OBJECT` evidence: arm (d) resolves the exact authority-record bytes and the verifier recomputes
 and compares their SHA-256. There is no exemption and no mode-less authority-record value.
@@ -1106,7 +1111,7 @@ Historical B1 is the truthful historical equality:
 `sha256(historical S8_VERIFIER_EXTRACTION_BYTES) ==
 c6e5d05824bfd8a6f5d20ba6b24567bd741779d4ad8838d735116b596390a0e4`.
 
-Its historical extraction and measurements remain immutable evidence. Revision 13 does not erase,
+Its historical extraction and measurements remain immutable evidence. Revision 14 does not erase,
 relabel false or rewrite them.
 
 The historical role that is now superseded is **universal future Generation-B exact-S8 pass condition**.
@@ -1115,7 +1120,7 @@ therefore differ; the unchanged renderer serializes those absolute paths; exact 
 payload→S8 semantics therefore make one fixed cross-generation S8 byte literal unsatisfiable.
 
 No predicate, failure code, Tier-1 row, S11 result, producer field, runtime policy field or fallback in
-Revision 13 treats historical B1 as the current security baseline.
+Revision 14 treats historical B1 as the current security baseline.
 
 ### 10.3 `VERIFIER_DERIVED_ENTITLEMENT_POLICY_CLOSURE_V1`
 
@@ -1164,7 +1169,7 @@ This is record honesty, never a baseline selector and never runtime authority.
 ### 10.5 Statements prohibited by this design
 
 Until Tier-1 exists and verifies, Generation B must be described as not protected by the not-yet-landed
-Revision-13 enforcement. Producer truth never substitutes for verifier truth. It is false to claim that:
+Revision-14 enforcement. Producer truth never substitutes for verifier truth. It is false to claim that:
 
 - the complete signed application is retained;
 - historical B1 is the future universal pass condition;
@@ -1335,7 +1340,7 @@ choose architecture or command semantics for this contract.
 
 **Container/slice policy — `TABLE-MACHO-CONTAINER-SLICE-POLICY`.** The first four immutable source bytes
 are classified against this closed table. Byte order below is the byte order used for all fields of that
-container/header. Any first-four-byte encoding not listed is not a V1 Mach-O encoding and cannot be
+container/header. Any first-four-byte encoding not listed is `REJECT_UNSUPPORTED` for this V1 and cannot be
 admitted as a native V1 seed/dependency. Any listed `REJECT_UNSUPPORTED` encoding fails if encountered as
 a native candidate rather than being silently skipped.
 
@@ -1772,7 +1777,7 @@ by `V-11`, which counts its rows.
 **Historical code-vocabulary deltas are repository history, not current authority.** Revision 13 does not
 restate the old add/remove arithmetic because the live authority is `TABLE-CODES` itself. The table has a
 one-to-one relation with `TABLE-PREDICATES`, checked by V-7; V-11 re-counts it against §3.3. Historical
-owner-ruling branch codes remain absent because Revision 13 contains no runtime branch machinery.
+owner-ruling branch codes remain absent because Revision 14 contains no runtime branch machinery.
 `TARGET_SAFETY_NOT_VALIDATED` remains absent for the previously recorded reachability reason in §14.4.
 
 ### 13.2 No false single-stage invariant
