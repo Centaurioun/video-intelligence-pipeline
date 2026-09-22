@@ -1952,6 +1952,12 @@ def test_identity_manifest_is_closed_and_excludes_self_identity(signed_image_bui
     assert manifest["bundle_identifier"] == image.fields.identifier
     assert set(manifest["elided_blob_digests"]) == {
         "requirements_blob_sha256", "cms_signature_blob_sha256"}
+    for key, record in manifest["elided_blob_digests"].items():
+        assert record["digest"] == projection.elided_digests[key]
+        assert record["measurement_class"] == "RETAINED_SEAL_TIME_MEASUREMENT_ONLY"
+        assert record["digest_algorithm"] == "sha256"
+        assert record["reason"] == "INTENTIONALLY_ELIDED_PRIVACY_REDUCTION"
+        assert record["seal_parent"] == "f" * 40
 
 def test_identity_manifest_rejects_unknown_and_selector_fields(signed_image_builder):
     data, image = _image(signed_image_builder)
@@ -2035,7 +2041,26 @@ Fixtures retain the previous structurally valid signed-image builder. `_bundle()
 
 - [ ] **Step 2 — minimal implementation**
 
-The existing byte-exact `build_projection`, P12 special-slot logic, manifest field set, and elision rules from the previous candidate remain. Replace only the privacy/P11 surfaces below:
+The existing byte-exact `build_projection` and P12 special-slot logic remain. The top-level identity-manifest field set also remains unchanged, but `elided_blob_digests` is now the §9.5 measurement-record home rather than a bare digest map. Build it as:
+
+```python
+def _measurement_record(key, digest, parent_commit):
+    return {
+        "subject": key.removesuffix("_sha256"),
+        "measurement_class": "RETAINED_SEAL_TIME_MEASUREMENT_ONLY",
+        "digest_algorithm": "sha256",
+        "digest": digest,
+        "reason": "INTENTIONALLY_ELIDED_PRIVACY_REDUCTION",
+        "seal_parent": parent_commit,
+    }
+
+# inside build_identity_manifest(...)
+manifest["elided_blob_digests"] = {
+    key: _measurement_record(key, digest, parent_commit)
+    for key, digest in projection.elided_digests.items()}
+```
+
+This records the measured subject/class/algorithm/digest/reason/seal-subject identity demanded by §9.5 without adding a new top-level schema field. Replace the privacy/P11 surfaces below:
 
 ```python
 @dataclass(frozen=True)
@@ -2819,9 +2844,9 @@ P20_EXEMPT_FIELD_PATHS = frozenset({
 RECORDED_VALUE_FIELDS = {
     # artifact, JSON path, semantic key, kind
     ("S9", ("code_directory_sha256",)): ("code_directory_sha256", "content_sha256"),
-    ("S9", ("elided_blob_digests", "requirements_blob_sha256")):
+    ("S9", ("elided_blob_digests", "requirements_blob_sha256", "digest")):
         ("requirements_blob_sha256", "content_sha256"),
-    ("S9", ("elided_blob_digests", "cms_signature_blob_sha256")):
+    ("S9", ("elided_blob_digests", "cms_signature_blob_sha256", "digest")):
         ("cms_signature_blob_sha256", "content_sha256"),
     ("S10", ("s8_digest",)): ("s8_sha256", "content_sha256"),
     ("S10", ("seal_commit",)): ("seal_commit", "commit_oid"),
@@ -2868,7 +2893,7 @@ def _mode_b(store, recorded, *, package_commit, seal_commit):
     if recorded.kind != "content_sha256" or recorded.key not in MEASUREMENT_ONLY_DIGEST_KEYS:
         return False
     identity = load_identity_json(store, seal_commit)
-    measurement = identity["measurement_only_records"].get(recorded.key)
+    measurement = identity["elided_blob_digests"].get(recorded.key)
     if not measurement:
         return False
     if measurement != {
