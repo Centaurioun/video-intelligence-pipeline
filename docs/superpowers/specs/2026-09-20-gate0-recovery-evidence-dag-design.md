@@ -1,15 +1,16 @@
-# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 15 — RR14 SPECIFICATION-CLOSURE SUCCESSOR**
+# Gate-0 Recovery **Evidence DAG** — Design Specification — **REVISION 16 — REV15 PRE-REVIEW MECHANICAL-CORRECTION SUCCESSOR**
 
-**Run:** `run-20260922-gate0-rev15-remediation-v1`  
-**Author:** ChatGPT Gate-0 Revision-15 specification-closure author (GPT-5.6 Sol / High), sole writer on
-`chatgpt/gate0-rev15-spec-closure-v1` under explicit owner architecture/specification authority only.  
-**Revision identity:** **REVISION 15 — RR14 SPECIFICATION-CLOSURE SUCCESSOR**. Revision 14 at
-`0d7e093d3651ed6d8ea1ac241291c5e964792d35`, spec blob
-`71f20ebc9a20992396cd508d1ae555d991096b55`, is the immediate frozen review predecessor and remains
+**Run:** `run-20260923-gate0-rev16-pre-review-correction-v1`  
+**Author:** ChatGPT Gate-0 Revision-16 pre-review mechanical-correction author (GPT-5.6 Sol / High), sole writer on
+`chatgpt/gate0-rev16-pre-review-mechanical-correction-v1` under explicit owner architecture/specification
+correction authority only.  
+**Revision identity:** **REVISION 16 — REV15 PRE-REVIEW MECHANICAL-CORRECTION SUCCESSOR**. Revision 15 at
+`55b3375c841820f0b5f88d35f7c9a184d1cd7635`, spec blob
+`78dbd0d5bd72a3bd1430c7fc52dec289b12dfe8f`, is the immediate frozen review predecessor and remains
 historical review evidence. Its later freeze-record commit
-`bdcb7b944a051646fbb02df77c6255788a41061d` is metadata only and is not this branch base.  
-**Revision-15 author base:** exactly `0d7e093d3651ed6d8ea1ac241291c5e964792d35`; no RR14 reviewer
-branch, moderator branch, owner-decision commit, freeze-record commit or canonical main is substituted as
+`f01feb7335a79ed3814e8f210f658f19f1bdf50d` is metadata only and is not this branch base.  
+**Revision-16 author base:** exactly `55b3375c841820f0b5f88d35f7c9a184d1cd7635`; no Revision-15 freeze
+commit, moderator branch, canonical main, Gate-0 controller or future reviewer branch is substituted as
 candidate ancestry.  
 **Owner-approved dependency architecture:** `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`, from
 `164bec97f720683504bc740c6b4a0abccc85def9` / blob
@@ -22,15 +23,16 @@ candidate ancestry.
 `e7c3bb00fe6133d709506ab441ea1489bc20eaa8` /
 `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` /
 blob `ccd39d7f31241514e50156a8a68a4d7765d079d2`.  
-**RR14 moderator convergence:** `0e44fa59022fd22c833539211f9dbaf63af8510d` /
-`docs/agent-runs/run-20260922-gate0-rev14-independent-review-v1/moderator-convergence-and-rev15-direction.md` /
-blob `3aa01a6aa09230962180770b58792feb9028530f`. It adjudicates exactly six specification-closure defects
-and no new owner architecture choice.  
-**Self-identity:** eventual Revision-15 review-subject SHA/spec blob are deliberately absent and are
+**Binding pre-review mechanical finding:** `PR15-F01-ADVERSARIAL-ROW-COUNT-SELF-INCONSISTENCY`, from
+`9bda1d56d37f6596e6744dc85b50fdb17194e43a` /
+`docs/agent-runs/run-20260922-gate0-rev15-independent-review-v1/pre-review-mechanical-intake-blocker.md` /
+blob `0678e5b3ca3bdf8203e187eafb0acf6fdac08be0`. It requires a forward-only mechanical count/self-consistency
+correction and expressly requires no new architecture decision or C² amendment.  
+**Self-identity:** eventual Revision-16 review-subject SHA/spec blob are deliberately absent and are
 recorded forward-only after creation.  
 **Current successor design-authority candidate:**
-`docs/gates/gate0/rulings/2026-09-22-rr14-specification-closure-remediation-design-ruling.md`,
-decision id `GATE0-RR14-SPECIFICATION-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22`.  
+`docs/gates/gate0/rulings/2026-09-23-rev15-pre-review-mechanical-correction-design-ruling.md`,
+decision id `GATE0-REV15-PRE-REVIEW-MECHANICAL-CORRECTION-DESIGN-RULING-2026-09-23`.  
 **Selected architecture:** `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`;
 `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`;
 `G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1`; `OD_1_B_ONLY`;
@@ -61,7 +63,10 @@ live Stage B, provider/model activity, dependency/model download or protected-me
 | Revision-13 ruling | `docs/gates/gate0/rulings/2026-09-22-rr12-a2r-seed-authority-remediation-design-ruling.md`, blob `96889dd8a309e5056dd8cdea7ebae9a867eae6f8` | preserved historical candidate record; not rewritten |
 | **Revision-14 predecessor ruling** | `docs/gates/gate0/rulings/2026-09-22-rr13-m1r-runtime-closure-remediation-design-ruling.md`, blob `1d7ec387334edd8878aef887d75233bb7456586e` | preserved historical candidate record; not rewritten |
 | **Revision-14 review subject** | `0d7e093d3651ed6d8ea1ac241291c5e964792d35`, spec blob `71f20ebc9a20992396cd508d1ae555d991096b55` | immediate frozen predecessor; historical review evidence |
-| **Revision-15 successor ruling** | `docs/gates/gate0/rulings/2026-09-22-rr14-specification-closure-remediation-design-ruling.md`, id `GATE0-RR14-SPECIFICATION-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22` | formal successor candidate |
+| **Revision-15 predecessor ruling** | `docs/gates/gate0/rulings/2026-09-22-rr14-specification-closure-remediation-design-ruling.md`, id `GATE0-RR14-SPECIFICATION-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22`, blob `a4f6eec5e315a7b377dd2f76edd6127e03a3a57b` | preserved historical candidate record; not rewritten |
+| **Revision-15 review subject** | `55b3375c841820f0b5f88d35f7c9a184d1cd7635`, spec blob `78dbd0d5bd72a3bd1430c7fc52dec289b12dfe8f` | immediate frozen predecessor; historical review evidence |
+| **Revision-15 pre-review blocker** | `9bda1d56d37f6596e6744dc85b50fdb17194e43a` / `docs/agent-runs/run-20260922-gate0-rev15-independent-review-v1/pre-review-mechanical-intake-blocker.md` / blob `0678e5b3ca3bdf8203e187eafb0acf6fdac08be0` | binding forward-correction evidence; no architecture decision |
+| **Revision-16 successor ruling** | `docs/gates/gate0/rulings/2026-09-23-rev15-pre-review-mechanical-correction-design-ruling.md`, id `GATE0-REV15-PRE-REVIEW-MECHANICAL-CORRECTION-DESIGN-RULING-2026-09-23` | formal successor candidate |
 | **Option-A owner decision** | `164bec97f720683504bc740c6b4a0abccc85def9` / `docs/agent-runs/run-20260922-gate0-rev11-independent-review-v1/owner-approved-architecture-decision.md` / blob `0e4bfa5acb8791dbb9c032d7668fb3e2d6a6eada` | separately pinned immutable owner decision; not candidate ancestry |
 | **A2R owner decision** | `3f8f2fa98d97f8720c4a1a9687dcaab5a29225cd` / `docs/agent-runs/run-20260922-gate0-rev12-independent-review-v1/owner-approved-a2r-seed-authority-decision.md` / blob `591c525ce8d517d8d44e2fa9f8803a19167c2102` | separately pinned immutable owner decision; not candidate ancestry |
 | **M1R owner decision** | `e7c3bb00fe6133d709506ab441ea1489bc20eaa8` / `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` / blob `ccd39d7f31241514e50156a8a68a4d7765d079d2` | separately pinned immutable owner decision; closed architecture choice |
@@ -78,21 +83,22 @@ live Stage B, provider/model activity, dependency/model download or protected-me
 
 ### 1.1 Revision identity and history policy
 
-**Current revision:** **REVISION 15 — RR14 SPECIFICATION-CLOSURE SUCCESSOR**.
+**Current revision:** **REVISION 16 — REV15 PRE-REVIEW MECHANICAL-CORRECTION SUCCESSOR**.
 
-Revision 14 is preserved exactly as the immediate frozen review subject. RR14-1 and RR14-4 PASS surfaces
-remain inherited and are not reopened. RR14-2-F01 through F04 and RR14-3-F01 through F02 are repaired
-forward only under the moderator's binding conclusion that all six are specification-closure defects inside
-the already owner-approved Option-A + A2R + M1R architecture. No owner decision is rewritten.
+Revision 15 is preserved exactly as the immediate frozen review subject. Its substantive RR14 closure
+repairs remain inherited and are not reopened. The only Revision-16 repair is the forward correction of
+`PR15-F01-ADVERSARIAL-ROW-COUNT-SELF-INCONSISTENCY`: the adversarial-matrix echo is re-derived from the
+finished successor's table rather than inherited from the Revision-15 author memo. No legitimate
+adversarial row is deleted or rewritten to recover the stale count.
 
-The Revision-15 successor ruling preserves the root §6 supersession protocol by naming
+The Revision-16 successor ruling preserves the root §6 supersession protocol by naming
 `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20` in `supersedes`, while separately naming the
-Revision-14 ruling as its predecessor successor-record. Its normative formal field table and labelled
-canonical JSON projection have exact field-name and typed-value equality.
+Revision-15 ruling as its immediate predecessor successor-record. Its normative formal field table and
+labelled canonical JSON projection must have exact field-name and typed-value equality.
 
 None of the three explicit owner decisions is claimed to have a cryptographic owner signature. Supported
-authority is limited to the repository-resolvable explicit owner acts at their immutable tuples plus the
-RR14 moderator convergence tuple above.
+authority remains limited to the repository-resolvable explicit owner acts at their immutable tuples, the
+RR14 review/moderator evidence, and the binding Revision-15 pre-review mechanical blocker above.
 
 ### 1.2 Scope and explicit non-authorization
 
@@ -123,7 +129,12 @@ open-ended host scanning, full Python runtime-tree attestation and wheel/RECORD 
 selected. M1R is a narrow permission-shaping runtime-closure refinement, not a full software-supply-chain
 attestation system.
 
-Revision 15 applies only:
+Revision 16 introduces exactly one additional bounded correction:
+
+- **RD16-01:** mechanically re-derived Tier-1 adversarial-matrix data-row echo and directly dependent
+  successor-authority/count-verification references; no adversarial row is added, removed or rewritten.
+
+Revision 16 otherwise preserves without reopening the Revision-15 decisions:
 
 - **RD15-01:** generation-bound `RUN_SCOPED_VENV_ROOT_V1` under verifier-derived `GENERATION_NAMESPACE_V1`;
 - **RD15-02:** exhaustive two-root enumeration and unique symlink/cross-root scope law;
@@ -139,18 +150,18 @@ cryptographic attestation, P19 class, P20 mode, predicate or failure code is int
 ### 2.2 Design-authority chain and phase-correct resolution
 
 The normative candidate lineage remains the historical root/B+D1/Revision-8/Revision-11/Revision-12/
-Revision-13/Revision-14 design line plus this Revision-15 candidate. Option-A, A2R and M1R owner decisions, RR14 reviewer memos and moderator convergence are separately pinned immutable repository objects, not candidate ancestry.
+Revision-13/Revision-14/Revision-15 design line plus this Revision-16 candidate. Option-A, A2R and M1R owner decisions, RR14 reviewer memos and moderator convergence are separately pinned immutable repository objects, not candidate ancestry.
 
 Three resolution phases remain normative:
 
-1. **candidate-lineage:** objects actually present in the Revision-15 candidate tree, including this specification and the new Revision-15 ruling;
+1. **candidate-lineage:** objects actually present in the Revision-16 candidate tree, including this specification and the new Revision-16 ruling;
 2. **separately pinned immutable repository objects:** all three owner decisions and RR13
    review/adjudication evidence resolve only at their explicit immutable commit/path/blob tuples;
 3. **future integrated controller:** only after independent review, later owner approval and integration
    may P19(d) bind the then-governing `base_controller_commit`; candidate/reviewer/moderator/sibling SHAs
    never substitute.
 
-| Decision family | Revision-15 application |
+| Decision family | Revision-16 preserved application |
 |---|---|
 | historical DR-1/DR-2/DR-9 | historical B1 preserved; future universal-B1 role remains formally superseded |
 | DR-3 / `OD-6` | Tier-1 must verify before Generation B |
@@ -267,7 +278,7 @@ re-derivation — never the reverse. The stable table identities are defined in 
 | Distinct failure codes | **29** | row count of `TABLE-CODES` (§13.1) | `V-11` |
 | Verification checks | **21** (`V-1`…`V-21`) | row count of `TABLE-VERIFICATION-CHECKS` (§15) | `V-13` |
 | Tier-1 gate rows | **21** | row count of `TABLE-TIER1-GATE` (§14.2) | `V-14` |
-| Tier-1 adversarial-matrix data rows | **243** | data-row count of `TABLE-TIER1-ADVERSARIAL-MATRIX` (§14.2.1) | `V-14` |
+| Tier-1 adversarial-matrix data rows | **249** | data-row count of `TABLE-TIER1-ADVERSARIAL-MATRIX` (§14.2.1) | `V-14` |
 | Load-bearing machine-readable tables | **13** | row count of the table directory in §17 (each row names one stable table id) | `V-15` |
 
 ---
@@ -435,7 +446,7 @@ A `DOCUMENT_CHECK` subject (§15) is this document's own text, which exists at t
 | **P14** | **Reproducibility byte equality.** A re-render from `S1` is byte-identical to `S2` | `N6b` | `MACHINE_REQUIRES_TIER1` | `RENDER_NOT_BYTE_REPRODUCIBLE` |
 | **P15** | **Reproducibility non-vacuity.** An effective-field perturbation diverges; a non-effective perturbation does not | `N6b` | `MACHINE_REQUIRES_TIER1` | `REPRODUCIBILITY_PROOF_VACUOUS` |
 | **P16** | **Result finalization order.** `S11 ≺ S12 ≺ S10`; `S10` excludes itself and `S13`'s commit SHA | `N6a`–`N6c` | `MACHINE_REQUIRES_TIER1` | `RESULT_MANIFEST_NOT_FINAL` |
-| **P17** | **Design-record record.** S10/S11 record the current Revision-15 successor id and SHA-256 of exact authority bytes resolved at the future N1 controller evaluation through P19(d), plus provenance acknowledgement. The candidate-time chain distinguishes candidate-lineage records from separately pinned immutable owner/reviewer authority objects. Candidate/reviewer/moderator refs never substitute for future controller evaluation. P17 is record honesty, not runtime authority | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
+| **P17** | **Design-record record.** S10/S11 record the current Revision-16 successor id and SHA-256 of exact authority bytes resolved at the future N1 controller evaluation through P19(d), plus provenance acknowledgement. The candidate-time chain distinguishes candidate-lineage records from separately pinned immutable owner/reviewer authority objects. Candidate/reviewer/moderator refs never substitute for future controller evaluation. P17 is record honesty, not runtime authority | `N1` pre-check, `N6c` | `MACHINE_REQUIRES_TIER1` | `AUTHORITY_CONSUMPTION_NOT_RECORDED` |
 | **P18a** | **Anchor byte equality.** For every path in the closed anchor set, `sha256(worktree) == sha256(git cat-file -p S7:p)`; the anchor commit exists with the required parent and exact added set | `N3` | `MACHINE_REQUIRES_TIER1` | `PREBUILD_ANCHOR_NOT_FROZEN` |
 | **P18b** | **Frozen-evidence immutability.** Every anchored path still equals its bytes in `S7` after the build | `N5` | `MACHINE_REQUIRES_TIER1` | `FROZEN_EVIDENCE_MUTATED_BY_BUILD` |
 | **P18c** | **Anchor digest recording.** `S11` records each anchored input's digest | `N6a` | `MACHINE_REQUIRES_TIER1` | `ANCHOR_DIGEST_NOT_RECORDED` |
@@ -487,8 +498,8 @@ declared schema in this document is consumed by a named predicate or by a named 
 ### 7.1 Three distinct authority-resolution phases
 
 **Phase A — candidate-lineage static objects.** Static review resolves objects actually present at the
-Revision-15 candidate SHA from that exact candidate tree, including this specification and the new
-Revision-15 ruling.
+Revision-16 candidate SHA from that exact candidate tree, including this specification and the new
+Revision-16 ruling.
 
 **Phase B — separately pinned immutable repository authority/review objects.** Option-A, A2R and M1R owner
 decisions, all four RR14 reviewer memos and moderator convergence resolve only from their explicit
@@ -509,20 +520,20 @@ At the future post-integration evaluation point, before N1:
 | `base_controller_commit` | exact governing Gate-0 controller commit frozen at evaluation | echo only |
 | `applicable_spec_blob` | exact spec blob at that commit | echo only |
 | `applicable_plan_blob` | exact blob of `docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md` at the controller commit | echo only |
-| `design_record_blob` | exact blob of `docs/gates/gate0/rulings/2026-09-22-rr14-specification-closure-remediation-design-ruling.md` at that commit | echo only |
+| `design_record_blob` | exact blob of `docs/gates/gate0/rulings/2026-09-23-rev15-pre-review-mechanical-correction-design-ruling.md` at that commit | echo only |
 | `generation_ordinal` | one plus distinct committed generation identities reachable from evaluation point | echo only |
 
 P19 arm (d) remains exactly
 `(authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)`:
 
-1. `repository_path` is the Revision-15 ruling path above;
+1. `repository_path` is the Revision-16 ruling path above;
 2. `authority_ref` names that path;
 3. `commit_id = base_controller_commit`, never candidate/reviewer/moderator/owner-decision/sibling/later ref;
 4. `blob_id` resolves from exact `commit_id:repository_path`;
 5. `strict_ancestry` requires one N1 controller resolution, equality to `commit_id`, successful
    ancestry test and re-confirmed equality;
 6. parsed id equals
-   `GATE0-RR14-SPECIFICATION-CLOSURE-REMEDIATION-DESIGN-RULING-2026-09-22`;
+   `GATE0-REV15-PRE-REVIEW-MECHANICAL-CORRECTION-DESIGN-RULING-2026-09-23`;
 7. candidate-time/static review separately resolves the three owner decisions and RR14
    review/adjudication evidence at their pinned tuples; P19(d) never pretends those objects were newly
    integrated.
@@ -531,11 +542,11 @@ The current pre-integration controller is not claimed to contain this ruling.
 
 ### 7.3 Candidate/review-time static check
 
-Candidate-lineage verification resolves the exact Revision-15 specification and new ruling. The ruling's
+Candidate-lineage verification resolves the exact Revision-16 specification and new ruling. The ruling's
 normative formal table and labelled canonical JSON projection must have exactly the same complete key set
 and typed values. Its `supersedes` value remains
 `GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20`, satisfying the root §6 protocol, while its
-predecessor-successor fields name the preserved Revision-14 ruling.
+predecessor-successor fields name the preserved Revision-15 ruling.
 
 Separately pinned verification resolves:
 
@@ -551,11 +562,15 @@ Separately pinned verification resolves:
   `e7c3bb00fe6133d709506ab441ea1489bc20eaa8` /
   `docs/agent-runs/run-20260922-gate0-rev13-independent-review-v1/owner-approved-m1r-runtime-closure-decision.md` /
   `ccd39d7f31241514e50156a8a68a4d7765d079d2`;
-- RR14-1/2/3/4 and moderator convergence at their declared immutable tuples.
+- RR14-1/2/3/4 and moderator convergence at their declared immutable tuples;
+- Revision-15 pre-review blocker exactly at
+  `9bda1d56d37f6596e6744dc85b50fdb17194e43a` /
+  `docs/agent-runs/run-20260922-gate0-rev15-independent-review-v1/pre-review-mechanical-intake-blocker.md` /
+  `0678e5b3ca3bdf8203e187eafb0acf6fdac08be0`.
 
 The frozen recovery implementation plan remains
 `827ad4e19f56812562dc93376a36f33204800a8d`.
-Unavailable until future integration: a Generation-B `base_controller_commit` that contains the Revision-15 ruling. No candidate/reviewer/moderator/owner-decision ref substitutes.
+Unavailable until future integration: a Generation-B `base_controller_commit` that contains the Revision-16 ruling. No candidate/reviewer/moderator/owner-decision ref substitutes.
 
 ### 7.4 A2R/M1R seed eligibility; S3/S4 are coherence surfaces only
 
@@ -1008,7 +1023,7 @@ an acceptable home for retained evidence: the destination holds the transient bu
 home of the governed projection is commit `B`'s tree, inherited by `S13`.
 
 **The authority design record and N4a boundary commitments use ordinary Mode A; no new mode or reference
-class exists.** The immutable current Revision-15 successor design-record bytes are a retained repository authority
+class exists.** The immutable current Revision-16 successor design-record bytes are a retained repository authority
 object resolved by existing arm (d). The P17 digest recorded in S10/S11 is therefore ordinary Mode-A
 `RETAINED_OBJECT` evidence: arm (d) resolves the exact authority-record bytes and the verifier recomputes
 and compares their SHA-256. There is no exemption and no mode-less authority-record value.
@@ -1998,7 +2013,7 @@ exists; missing, malformed, mismatching or cross-generation evidence fails close
 | 20 | Gate-coverage closure (`P23`) | mechanically enumerate the `MACHINE_REQUIRES_TIER1` rows of `TABLE-PREDICATES` **other than `P23` itself**, and require each to be named by at least one other row of this table | zero unguarded predicates, else `GATE_COVERAGE_INCOMPLETE` | NO |
 | 21 | Later retained-evidence re-measurement checks (§8.7) | from B remeasure retained subjects; from S13 read exact S8; from parent S7 read exact verifier-produced S1; reconstruct §10.3 expected policy and re-run type-strict P7/P8. Confirm event-time provenance result but **do not claim historical host dependency re-observation**; historical B1 metadata only; no `codesign` on B/N5 re-observation claim | retained checks match; zero host-reobservation, B1-as-gate or `codesign`-reexecution claims | NO |
 
-### 14.2.1 Revision-15 Tier-1 adversarial matrix (`TABLE-TIER1-ADVERSARIAL-MATRIX`)
+### 14.2.1 Revision-16 Tier-1 adversarial matrix (`TABLE-TIER1-ADVERSARIAL-MATRIX`)
 
 This matrix is the required deterministic falsifier surface for rows 5 and 18. It is synthetic
 implementation-capability testing only. Synthetic roots, manifests, baseline values and native bytes used
@@ -2347,9 +2362,9 @@ for the check count**; §3.3's declared value is a derived echo checked by `V-13
 | V-16 | **`S7`/`S9`/`S13` topology and self-identity** | `parent(S9) = S7`, `parent(S13) = S9`, the three `git diff --diff-filter=MDRT --name-only` ranges are empty, and **no path inside `B`'s tree carries `B`'s commit SHA or tree SHA**; those values appear only in `S10` | empty for all three ranges; zero self-reference in `B` | `MACHINE_REQUIRES_TIER1` |
 | V-17 | **Reference-resolution model** | §9.4 declares exactly four reference classes/arms; arm (c) alone resolves commit/tree identities; arm (d) derives the six-element authority tuple under §7.2, with `commit_id=base_controller_commit`, deterministic `strict_ancestry`, exact `commit_id:repository_path` bytes/blob and P17 digest. No commit is resolved as a file and no fifth class exists | four classes; deterministic arm-(d) values; exact byte/digest binding; no fifth class | `DOCUMENT_CHECK` |
 | V-18 | **Verifier-derived security truth is not producer-selectable** | inspect schemas/fields/graph/predicates for zero selectors over OD-1/B1/expected policy/canonical roles/seed membership/cardinality/family/order/optional registry/M1R baseline/parser policy/P20/oracle. Require exact A2R constants + M1R owner token; exact base/venv/keg-root rules; `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`; lock-vs-closure semantic separation; closed exact-key S4 schema; exact container/subtype table; exact numeric load-command table with default reject; one-to-one accepted-command structural table; preserved context fixed point/same-byte/domain/system/optional/de-dup/family/order/privacy. Require every §14.2.1 attack | zero producer/runtime security selectors; exact owner-approved constants; baseline not fabricated; parser-independent single-valued policy; zero producer-authored population/oracle/profile | `DOCUMENT_CHECK` |
-| V-19 | **Successor authority, owner-decision binding, Mode-A design-record binding and runtime-policy separation** | candidate-lineage: new Revision-15 ruling formal table and canonical JSON projection have exact typed equality and `supersedes` root. Separately pinned: resolve Option-A, A2R and M1R owner decisions plus all four RR14 memos and moderator at explicit immutable commit/path/blob tuples. Future: §7.2/P19(d) resolves only the integrated Revision-15 ruling from future controller evaluation. Profile-freeze authorization, owner pinning and runtime policy remain separate acts | formal/projection equality; all three owner tuples + RR14 tuples resolve; future-controller substitution prohibited; no profile-freeze/runtime-policy/baseline conflation | `DOCUMENT_CHECK` |
+| V-19 | **Successor authority, owner-decision binding, Mode-A design-record binding and runtime-policy separation** | candidate-lineage: new Revision-16 ruling formal table and canonical JSON projection have exact typed equality and `supersedes` root. Separately pinned: resolve Option-A, A2R and M1R owner decisions plus all four RR14 memos and moderator at explicit immutable commit/path/blob tuples. Future: §7.2/P19(d) resolves only the integrated Revision-16 ruling from future controller evaluation. Profile-freeze authorization, owner pinning and runtime policy remain separate acts | formal/projection equality; all three owner tuples + RR14 tuples resolve; future-controller substitution prohibited; no profile-freeze/runtime-policy/baseline conflation | `DOCUMENT_CHECK` |
 | V-20 | Placeholder scan | normative closed token set: `UNFILLED_WORK_MARKER_TOKENS = {TODO, TBD, FIXME, XXX}`. Run a deterministic literal-token scanner with each of those four tokens supplied as a separate pattern argument, plus the empty-heading test. The scan domain is this document's text **excluding the whole of this row's own cells**, because this row necessarily declares the tokens. A heading is empty only when followed by no paragraph before the next heading at the same or shallower level | zero occurrences of any member of `UNFILLED_WORK_MARKER_TOKENS` outside this row's own cells; zero empty headings | `DOCUMENT_CHECK` |
-| V-21 | **Phase-correct authority immutability and frozen-plan preservation** | re-resolve candidate-lineage contracts/C²/frozen plan/historical design/root/B+D1/Rev8/Rev11/Rev12/Rev13/Rev14/new Rev15 ruling from the candidate SHA; resolve Option-A/A2R/M1R owner decisions, RR14 memos and moderator only at separately pinned immutable tuples; verify formal supersession/projection equality. Do not derive future `base_controller_commit` or require the current pre-integration controller to contain the new ruling | all candidate and pinned objects match correct domains; frozen plan remains `827ad4e19f56812562dc93376a36f33204800a8d`; no candidate/reviewer/moderator/owner-decision commit substitutes for future controller | `DOCUMENT_CHECK` |
+| V-21 | **Phase-correct authority immutability and frozen-plan preservation** | re-resolve candidate-lineage contracts/C²/frozen plan/historical design/root/B+D1/Rev8/Rev11/Rev12/Rev13/Rev14/Rev15/new Rev16 ruling from the candidate SHA; resolve Option-A/A2R/M1R owner decisions, RR14 memos and moderator only at separately pinned immutable tuples; verify formal supersession/projection equality. Do not derive future `base_controller_commit` or require the current pre-integration controller to contain the new ruling | all candidate and pinned objects match correct domains; frozen plan remains `827ad4e19f56812562dc93376a36f33204800a8d`; no candidate/reviewer/moderator/owner-decision commit substitutes for future controller | `DOCUMENT_CHECK` |
 
 **Honest limits.** The `DOCUMENT_CHECK` class verifies this specification's internal consistency; it is
 not a runtime certification. `V-16` requires the §14.2 capabilities and was **not** executed. `V-20`
@@ -2426,7 +2441,7 @@ historical review memos are **not** normalized, **not** unioned, and **not** req
 RR13-1 PASS and RR13-2 PASS are not reopened. RR13-4's independently closed context-sensitive
 `@executable_path`, `@loader_path`, `@rpath`, fixed-point, one-image TOCTOU/materialization,
 system-domain, empty optional registry, global de-dup/family/order and privacy/later-audit surfaces remain
-normative. Those rows preserve the historical Revision-14 author-side dispositions. Independent RR14 review is now durable evidence; the six resulting blockers and their Revision-15 candidate closures are stated in §16.4. Current Revision-15 closure still requires fresh independent review.
+normative. Those rows preserve the historical Revision-14 author-side dispositions. Independent RR14 review is now durable evidence; the six resulting blockers and their Revision-15 candidate closures are stated in §16.4. Revision 16 preserves those surfaces without certifying them.
 
 ### 16.4 RR14 independent-review closure
 
@@ -2444,6 +2459,16 @@ are author-side candidate dispositions, not independent certification.
 
 `NEEDS_NEW_OWNER_DECISION` rows: none. The moderator expressly classified all six as closure inside
 existing authority.
+
+### 16.5 Revision-15 pre-review mechanical correction
+
+| Finding | Status | Revision-16 candidate disposition |
+|---|---|---|
+| `PR15-F01-ADVERSARIAL-ROW-COUNT-SELF-INCONSISTENCY` | `CLOSED_IN_CANDIDATE` | `V-14` re-counts the finished successor's complete adversarial table through its table boundary and compares that fresh result with §3.3; the stale Revision-15 echo is not inherited. The adversarial rows themselves are preserved. |
+
+This is an author-side mechanical correction only. It is not independent certification of the Revision-15
+substantive closure surfaces and creates no new architecture, implementation, runtime, profile-freeze or
+execution authority.
 
 ## 17. Scope, size discipline, and disposition
 
@@ -2477,7 +2502,7 @@ themselves authority, they may drift as the document is reorganised, and no clos
 | `TABLE-MACHO-CONTAINER-SLICE-POLICY` | closed Mach-O container encoding / ARM64 slice policy | §12.2.2 |
 | `TABLE-MACHO-LOAD-COMMAND-POLICY` | closed project-owned numeric load-command dispositions | §12.2.2 |
 | `TABLE-MACHO-LOAD-COMMAND-STRUCTURE-V1` | one-to-one structural validators for every accepted numeric command | §12.2.2 |
-| `TABLE-TIER1-ADVERSARIAL-MATRIX` | deterministic Revision-15 M1R/parser/context/TOCTOU/domain/optional/inventory/oracle falsifiers | §14.2.1 |
+| `TABLE-TIER1-ADVERSARIAL-MATRIX` | deterministic M1R/parser/context/TOCTOU/domain/optional/inventory/oracle falsifiers preserved from Revision 15 | §14.2.1 |
 | `TABLE-VERIFICATION-CHECKS` | verification checks | §15 |
 
 Compressing the load-bearing tables into prose is the exact defect `P-MB-3` identified, where a
@@ -2493,7 +2518,7 @@ names no revision-7 edit, and §1.1's history policy governs.
 A future revision **must not add a node, a stage, a rank, a predicate, a code, a check or a gate row
 without naming what it replaces, or why the addition is necessary.**
 
-The Revision-15 specification-closure successor **author-side** terminal disposition is recorded outside this self-identifying artifact in this run's author-verification / candidate-freeze evidence. Its permitted author outcomes are `READY_FOR_INDEPENDENT_REV15_REVIEW` or `REV15_REMEDIATION_AUTHOR_VERIFICATION_FAIL`. A frozen review candidate is still
+The Revision-16 pre-review mechanical-correction successor **author-side** terminal disposition is recorded outside this self-identifying artifact in this run's author-verification / candidate-freeze evidence. Its permitted author outcomes are `READY_FOR_INDEPENDENT_REV16_REVIEW` or `MECHANICAL_CORRECTION_NOT_CLOSED`. A frozen review candidate is still
 **not independently certified**, does not become owner-approved for implementation by being frozen, and
 does not authorize plan writing or runtime execution.
 
