@@ -53,7 +53,7 @@ Additional results:
   surviving B1 mentions are historical/supersession/prohibition or row-21 historical-audit wording only;
 - V-20 scan outside its own declaration found zero `TODO`, `TBD`, `FIXME`, `XXX` and zero empty
   headings;
-- no concrete `/Users/<name>`, `/home/<name>` or `yusuf` string occurs in the corrected spec;
+- no concrete personal username/home-prefix token occurs in the corrected spec; only class/placeholder terminology is used;
 - stale phrases “current convergence design-record” and “Revision 9 preserves two” now have zero
   occurrences;
 - the origin-sensitive oracle, exact canonical `roots.output` role, exact policy-closure token,

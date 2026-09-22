@@ -81,7 +81,7 @@ found.
   canonical role.
 - P19 has exactly four reference classes; P20 remains exactly two modes.
 - Placeholder scan outside V-20's own declaration found zero `TODO`, `TBD`, `FIXME` or `XXX`.
-- Concrete `/Users/` and `/Users/yusuf` occurrences in the candidate are zero.
+- Concrete personal username/home-prefix occurrences in the candidate are zero; the tracked memo uses only class/placeholder terminology and does not transcribe a concrete personal value.
 
 ## Cycle 3 — CONTRACT
 
