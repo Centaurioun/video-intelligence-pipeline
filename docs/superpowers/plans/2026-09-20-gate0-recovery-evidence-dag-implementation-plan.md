@@ -2483,500 +2483,476 @@ Stop/refusal: production P7 must never accept an expected digest, disable flag, 
 
 ---
 
-## Task 10: Reference classes, resolution arms and `P19`
+## Task 10: Exact §9.4 reference arms and `P19`
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_references.py`
 - Test: `tests/gate0/unit/test_evidence_dag_references.py`
 
-**Interfaces:**
-- Consumes: `macos_stage_b_evidence_git.GitObjectStore`;
-  `macos_stage_b_evidence_constants` (`REFERENCE_CLASSES`, `RESOLUTION_ARMS`, `failed`, `satisfied`).
-- Produces: `Reference` dataclass (`class_tag`, `value`, `repository_path`, `blob_id`, `commit_id`,
-  `strict_ancestry`, `decision_record_id`) with `is_authority()`; `REFERENCE_PATH`, `REFERENCE_BLOB`,
-  `REFERENCE_COMMIT`, `REFERENCE_AUTHORITY`; `resolve_reference(store, reference, *, package_commit,
-  anchor_commit) -> tuple[str, Any]`; `evaluate_p19(store, references, *, package_commit,
-  anchor_commit) -> PredicateResult`.
+**Governing design:** Revision-7 §9.4/P19. The four reference classes are modeled as a tagged union; no generic substitute `value` field exists.
 
-- [ ] **Step 1: Write the failing test**
+**Interfaces:**
+- `PathReference(class_tag, commit_id, repository_path, blob_id)`
+- `FileBlobReference(class_tag, repository_path, blob_id)`
+- `CommitObjectReference(class_tag, object_id, object_kind)`, `object_kind in {"commit","tree"}`
+- `AuthorityDesignRecordReference(class_tag, authority_ref, repository_path, blob_id, commit_id, strict_ancestry, decision_record_id)`
+- `resolve_reference(store, ref, *, package_commit, anchor_commit, durable_ref_commit)`
+- `evaluate_p19(store, references, *, package_commit, anchor_commit, durable_ref_commit)`
+
+`AUTHORITY_DESIGN_RECORD_REF` is the normative constant naming `docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md`.
+
+- [ ] **Step 1 — RED (5 tests)**
 
 ```python
-"""Four reference classes, four resolution arms, P19 reference closure."""
-from __future__ import annotations
+def test_path_reference_requires_path_and_expected_blob(repo):
+    anchor, package, _anchor_blob, package_blob = _commits(repo)
+    good = PathReference("PATH_REFERENCE", package, "S8.bin", package_blob)
+    assert resolve_reference(repo, good, package_commit=package, anchor_commit=anchor,
+                             durable_ref_commit=package)[0] == "a_package_path"
+    wrong = replace(good, blob_id="0" * 40)
+    assert evaluate_p19(repo, [wrong], package_commit=package, anchor_commit=anchor,
+                        durable_ref_commit=package)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 
-import subprocess
-from pathlib import Path
+def test_file_blob_reference_hashes_the_anchor_artifact(repo):
+    anchor, package, anchor_blob, _package_blob = _commits(repo)
+    ref = FileBlobReference("FILE_BLOB_REFERENCE", "S1.bin", anchor_blob)
+    assert resolve_reference(repo, ref, package_commit=package, anchor_commit=anchor,
+                             durable_ref_commit=package) == (
+        "b_tracked_path_at_anchor", anchor_blob)
+    assert evaluate_p19(repo, [replace(ref, blob_id="0" * 40)],
+                        package_commit=package, anchor_commit=anchor,
+                        durable_ref_commit=package)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 
-import pytest
+def test_commit_and_tree_references_require_object_and_durable_reachability(repo):
+    anchor, package, _a, _p = _commits(repo)
+    refs = [
+        CommitObjectReference("COMMIT_OBJECT_REFERENCE", anchor, "commit"),
+        CommitObjectReference("COMMIT_OBJECT_REFERENCE", repo.tree_of(anchor), "tree")]
+    assert evaluate_p19(repo, refs, package_commit=package, anchor_commit=anchor,
+                        durable_ref_commit=package) == ("SATISFIED", None, None)
+    orphan = repo.create_commit(repo.create_tree({}), (), "orphan")
+    assert evaluate_p19(
+        repo, [CommitObjectReference("COMMIT_OBJECT_REFERENCE", orphan, "commit")],
+        package_commit=package, anchor_commit=anchor,
+        durable_ref_commit=package)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-from gate0.feasibility.macos_stage_b_evidence_references import (
-    REFERENCE_AUTHORITY, REFERENCE_BLOB, REFERENCE_COMMIT, REFERENCE_PATH, Reference,
-    evaluate_p19, resolve_reference,
-)
-
-
-@pytest.fixture
-def repo(tmp_path: Path) -> GitObjectStore:
-    path = tmp_path / "repo"
-    path.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True)
-    return GitObjectStore(path)
-
-
-def _commits(repo: GitObjectStore):
-    blob = repo.write_blob(b"anchored\n")
-    anchor = repo.create_commit(repo.create_tree({"S1.bin": blob}), (), "anchor")
-    package_blob = repo.write_blob(b"packaged\n")
-    package = repo.create_commit(repo.create_tree({"S1.bin": blob, "S8.bin": package_blob}),
-                                 (anchor,), "package")
-    return anchor, package, blob, package_blob
-
-
-def test_path_arm_resolves_inside_the_package_tree(repo: GitObjectStore):
-    anchor, package, _blob, _pb = _commits(repo)
-    reference = Reference(REFERENCE_PATH, value="S8.bin")
-    arm, resolved = resolve_reference(repo, reference, package_commit=package, anchor_commit=anchor)
-    assert arm == "a_package_path" and resolved == package
-
-
-def test_blob_arm_resolves_a_path_independent_blob(repo: GitObjectStore):
-    anchor, package, blob, _pb = _commits(repo)
-    reference = Reference(REFERENCE_BLOB, value="S1.bin", blob_id=blob)
-    arm, resolved = resolve_reference(repo, reference, package_commit=package, anchor_commit=anchor)
-    assert arm == "b_tracked_path_at_anchor" and resolved == blob
-
-
-def test_commit_and_tree_arm_resolves_from_the_object_database(repo: GitObjectStore):
-    anchor, package, _blob, _pb = _commits(repo)
-    for value in (anchor, repo.tree_of(anchor)):
-        arm, resolved = resolve_reference(repo, Reference(REFERENCE_COMMIT, value=value),
-                                          package_commit=package, anchor_commit=anchor)
-        assert arm == "c_object_database" and resolved == value
-
-
-def test_authority_arm_requires_the_full_tuple(repo: GitObjectStore):
-    anchor, _package, _blob, _pb = _commits(repo)
-    authority_blob = repo.write_blob(b"design-ruling\n")
+def test_authority_reference_is_exact_six_field_tuple(repo):
+    anchor, package, _a, _p = _commits(repo)
+    ruling_blob = repo.write_blob(b"ruling\n")
     authority_commit = repo.create_commit(
-        repo.create_tree({**repo.list_tree(anchor), "docs/ruling.md": authority_blob}),
+        repo.create_tree({**repo.list_tree(anchor),
+                          AUTHORITY_DESIGN_RECORD_PATH: ruling_blob}),
         (anchor,), "authority")
-    package = repo.create_commit(repo.create_tree(repo.list_tree(authority_commit)),
-                                 (authority_commit,), "package-after-authority")
-    reference = Reference(REFERENCE_AUTHORITY, value="docs/ruling.md", repository_path="docs/ruling.md",
-                          blob_id=authority_blob, commit_id=authority_commit, strict_ancestry=True,
-                          decision_record_id="GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20")
-    assert reference.is_authority() is True
-    arm, resolved = resolve_reference(repo, reference, package_commit=package,
-                                      anchor_commit=authority_commit)
-    assert arm == "d_authority_design_record"
-    wrong = Reference(REFERENCE_AUTHORITY, value="docs/ruling.md",
-                      repository_path="docs/ruling.md", blob_id="0" * 40,
-                      commit_id=authority_commit, strict_ancestry=True,
-                      decision_record_id=reference.decision_record_id)
-    assert evaluate_p19(repo, [wrong], package_commit=package,
-                        anchor_commit=authority_commit)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
+    durable = repo.create_commit(repo.create_tree(repo.list_tree(package)),
+                                 (authority_commit,), "durable")
+    ref = AuthorityDesignRecordReference(
+        "AUTHORITY_DESIGN_RECORD_REFERENCE", AUTHORITY_DESIGN_RECORD_REF,
+        AUTHORITY_DESIGN_RECORD_PATH, ruling_blob, authority_commit, True,
+        DESIGN_DECISION_RECORD_ID)
+    assert resolve_reference(repo, ref, package_commit=package, anchor_commit=anchor,
+                             durable_ref_commit=durable)[0] == "d_authority_design_record"
+    assert evaluate_p19(repo, [replace(ref, authority_ref="OTHER")],
+                        package_commit=package, anchor_commit=anchor,
+                        durable_ref_commit=durable)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 
-
-def test_p19_fails_on_dangling_and_untagged_references(repo: GitObjectStore):
-    anchor, package, _blob, _pb = _commits(repo)
-    good = [Reference(REFERENCE_PATH, value="S8.bin"),
-            Reference(REFERENCE_COMMIT, value=package)]
-    assert evaluate_p19(repo, good, package_commit=package, anchor_commit=anchor) == (
-        "SATISFIED", None, None)
-    dangling = [Reference(REFERENCE_PATH, value="missing.bin")]
-    assert evaluate_p19(repo, dangling, package_commit=package,
-                        anchor_commit=anchor)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
-    untagged = [Reference("NOT_A_CLASS", value="S8.bin")]
-    assert evaluate_p19(repo, untagged, package_commit=package,
-                        anchor_commit=anchor)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
+def test_every_reference_resolves_exactly_one_arm_and_untagged_fails(repo):
+    anchor, package, anchor_blob, package_blob = _commits(repo)
+    refs = [
+        PathReference("PATH_REFERENCE", package, "S8.bin", package_blob),
+        FileBlobReference("FILE_BLOB_REFERENCE", "S1.bin", anchor_blob),
+        CommitObjectReference("COMMIT_OBJECT_REFERENCE", package, "commit")]
+    arms = [resolve_reference(repo, r, package_commit=package, anchor_commit=anchor,
+                              durable_ref_commit=package)[0] for r in refs]
+    assert arms == ["a_package_path", "b_tracked_path_at_anchor", "c_object_database"]
+    assert evaluate_p19(repo, [object()], package_commit=package, anchor_commit=anchor,
+                        durable_ref_commit=package)[2] == "EVIDENCE_REFERENCE_UNRESOLVED"
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_references.py -q`
-Expected: FAIL — `ModuleNotFoundError`
-
-- [ ] **Step 3: Write minimal implementation**
+- [ ] **Step 2 — minimal implementation**
 
 ```python
-"""Reference classes and resolution arms (§9.4) and reference closure (P19).
-
-No class may be resolved by pretending it is another.  A commit or tree SHA is never resolved by
-``git ls-files``: it is not a file.  An untagged or dangling reference fails closed.
-"""
-from __future__ import annotations
-
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
-from typing import Any
-
-from gate0.feasibility.macos_stage_b_evidence_constants import (
-    REFERENCE_CLASSES, PredicateResult, failed, satisfied,
-)
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-
 REFERENCE_PATH = "PATH_REFERENCE"
 REFERENCE_BLOB = "FILE_BLOB_REFERENCE"
 REFERENCE_COMMIT = "COMMIT_OBJECT_REFERENCE"
 REFERENCE_AUTHORITY = "AUTHORITY_DESIGN_RECORD_REFERENCE"
-_AUTHORITY_FIELDS = ("value", "repository_path", "blob_id", "commit_id", "strict_ancestry",
-                     "decision_record_id")
-
+AUTHORITY_DESIGN_RECORD_PATH = (
+    "docs/gates/gate0/rulings/2026-09-20-recovery-evidence-dag-design-ruling.md")
+AUTHORITY_DESIGN_RECORD_REF = "GATE0_RECOVERY_EVIDENCE_DAG_DESIGN_RECORD"
+DESIGN_DECISION_RECORD_ID = (
+    "GATE0-RECOVERY-EVIDENCE-DAG-DESIGN-RULING-2026-09-20")
 
 @dataclass(frozen=True)
-class Reference:
+class PathReference:
     class_tag: str
-    value: str
-    repository_path: str | None = None
-    blob_id: str | None = None
-    commit_id: str | None = None
-    strict_ancestry: bool = False
-    decision_record_id: str | None = None
-    extra: Mapping[str, Any] = field(default_factory=dict)
+    commit_id: str
+    repository_path: str
+    blob_id: str
 
-    def is_authority(self) -> bool:
-        return all(getattr(self, name) is not None for name in _AUTHORITY_FIELDS)
+@dataclass(frozen=True)
+class FileBlobReference:
+    class_tag: str
+    repository_path: str
+    blob_id: str
 
+@dataclass(frozen=True)
+class CommitObjectReference:
+    class_tag: str
+    object_id: str
+    object_kind: str
 
-def resolve_reference(store: GitObjectStore, reference: Reference, *, package_commit: str,
-                      anchor_commit: str) -> tuple[str, Any]:
-    if reference.class_tag not in REFERENCE_CLASSES:
-        raise ValueError(f"UNTAGGED_REFERENCE:{reference.class_tag}")
-    if reference.class_tag == REFERENCE_PATH:
-        if store.blob_at(package_commit, reference.value) is None:
-            raise ValueError(f"RESOLUTION_ARM_A_FAILED:{reference.value}")
-        return "a_package_path", package_commit
-    if reference.class_tag == REFERENCE_BLOB:
-        path = reference.repository_path or reference.value
-        blob_id = store.blob_at(anchor_commit, path)
-        if blob_id != reference.blob_id:
-            raise ValueError(f"RESOLUTION_ARM_B_FAILED:{path}")
-        return "b_tracked_path_at_anchor", blob_id
-    if reference.class_tag == REFERENCE_COMMIT:
-        if not store.exists(reference.value):
-            raise ValueError(f"RESOLUTION_ARM_C_FAILED:{reference.value}")
-        reachable_commits = set(store.ancestor_commits(package_commit))
-        object_type = store.object_type(reference.value)
-        if object_type == "commit":
-            if reference.value not in reachable_commits:
-                raise ValueError(f"RESOLUTION_ARM_C_NOT_REACHABLE:{reference.value}")
-        elif object_type == "tree":
-            reachable_trees = {store.tree_of(commit) for commit in reachable_commits}
-            if reference.value not in reachable_trees:
-                raise ValueError(f"RESOLUTION_ARM_C_TREE_NOT_REACHABLE:{reference.value}")
-        else:
-            raise ValueError(f"RESOLUTION_ARM_C_WRONG_TYPE:{object_type}")
-        return "c_object_database", reference.value
-    if not reference.is_authority():
-        raise ValueError("AUTHORITY_REFERENCE_INCOMPLETE")
-    commit_id = reference.commit_id or ""
-    repository_path = reference.repository_path or ""
-    blob_id = reference.blob_id or ""
-    if not store.exists(commit_id) or store.object_type(commit_id) != "commit":
-        raise ValueError("RESOLUTION_ARM_D_FAILED:commit")
-    if reference.strict_ancestry and commit_id not in set(store.ancestor_commits(package_commit)):
-        raise ValueError("RESOLUTION_ARM_D_FAILED:strict_ancestry")
-    if store.blob_at(commit_id, repository_path) != blob_id:
-        raise ValueError("RESOLUTION_ARM_D_FAILED:repository_path_blob")
-    return "d_authority_design_record", reference.decision_record_id
+@dataclass(frozen=True)
+class AuthorityDesignRecordReference:
+    class_tag: str
+    authority_ref: str
+    repository_path: str
+    blob_id: str
+    commit_id: str
+    strict_ancestry: bool
+    decision_record_id: str
 
+def _reachable(store, object_id, object_kind, durable_ref_commit):
+    commits = set(store.ancestor_commits(store.rev_parse(durable_ref_commit)))
+    if object_kind == "commit":
+        return store.exists(object_id) and store.object_type(object_id) == "commit" and object_id in commits
+    if object_kind == "tree":
+        return (store.exists(object_id) and store.object_type(object_id) == "tree"
+                and object_id in {store.tree_of(c) for c in commits})
+    return False
 
-def evaluate_p19(store: GitObjectStore, references: Iterable[Reference], *,
-                 package_commit: str, anchor_commit: str) -> PredicateResult:
-    for reference in references:
+def resolve_reference(store, ref, *, package_commit, anchor_commit, durable_ref_commit):
+    if isinstance(ref, PathReference) and ref.class_tag == REFERENCE_PATH:
+        if ref.commit_id != package_commit:
+            raise ValueError("ARM_A_WRONG_COMMIT")
+        actual = store.blob_at(ref.commit_id, ref.repository_path)
+        if actual is None or actual != ref.blob_id:
+            raise ValueError("ARM_A_PATH_OR_BLOB_MISMATCH")
+        return "a_package_path", actual
+    if isinstance(ref, FileBlobReference) and ref.class_tag == REFERENCE_BLOB:
+        actual = store.blob_at(anchor_commit, ref.repository_path)
+        if actual is None:
+            raise ValueError("ARM_B_PATH_MISSING")
+        computed = store.hash_blob(store.read_bytes(anchor_commit, ref.repository_path))
+        if actual != ref.blob_id or computed != ref.blob_id:
+            raise ValueError("ARM_B_BLOB_MISMATCH")
+        return "b_tracked_path_at_anchor", actual
+    if isinstance(ref, CommitObjectReference) and ref.class_tag == REFERENCE_COMMIT:
+        if not _reachable(store, ref.object_id, ref.object_kind, durable_ref_commit):
+            raise ValueError("ARM_C_OBJECT_NOT_DURABLY_REACHABLE")
+        return "c_object_database", ref.object_id
+    if isinstance(ref, AuthorityDesignRecordReference) and ref.class_tag == REFERENCE_AUTHORITY:
+        if (ref.authority_ref != AUTHORITY_DESIGN_RECORD_REF
+                or ref.repository_path != AUTHORITY_DESIGN_RECORD_PATH
+                or ref.decision_record_id != DESIGN_DECISION_RECORD_ID
+                or ref.strict_ancestry is not True):
+            raise ValueError("ARM_D_TUPLE_MISMATCH")
+        if ref.commit_id not in set(store.ancestor_commits(durable_ref_commit)):
+            raise ValueError("ARM_D_ANCESTRY_MISMATCH")
+        if store.blob_at(ref.commit_id, ref.repository_path) != ref.blob_id:
+            raise ValueError("ARM_D_PATH_BLOB_MISMATCH")
+        return "d_authority_design_record", ref.decision_record_id
+    raise ValueError("REFERENCE_CLASS_OR_SHAPE_INVALID")
+
+def evaluate_p19(store, references, *, package_commit, anchor_commit, durable_ref_commit):
+    for ref in references:
         try:
-            resolve_reference(store, reference, package_commit=package_commit,
-                              anchor_commit=anchor_commit)
-        except ValueError as exc:
+            resolve_reference(store, ref, package_commit=package_commit,
+                              anchor_commit=anchor_commit,
+                              durable_ref_commit=durable_ref_commit)
+        except (ValueError, GitError) as exc:
             return failed("EVIDENCE_REFERENCE_UNRESOLVED", str(exc))
     return satisfied()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_references.py -q`
-Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
-
-- [ ] **Step 5: Run the regression subset**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 3 — GREEN**
 
 ```bash
-git add src/gate0/feasibility/macos_stage_b_evidence_references.py \
-        tests/gate0/unit/test_evidence_dag_references.py
-git commit -m "feat(evidence-dag): add reference classes, resolution arms and P19 closure"
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_references.py -q
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 ```
+
+- [ ] **Step 4 — commit**
+
+```bash
+git add src/gate0/feasibility/macos_stage_b_evidence_references.py tests/gate0/unit/test_evidence_dag_references.py
+git diff --cached --name-only
+git commit -m "feat(evidence-dag): implement exact four-arm P19 resolution"
+```
+
+Stop/refusal: no fifth reference class, no generic mandatory `value` field, and no commit/tree identity resolved as a file.
 
 ---
 
-## Task 11: Retention closure `P20` and the no-selector rule (`V-18`)
+## Task 11: Total `P20` retention closure and semantic `V-18`
 
-**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE. This task produces no target-Mac runtime evidence and executes no live Stage-B probe.
+**Environment classification:** CHATGPT_PORTABLE_EXECUTABLE.
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_retention.py`
 - Test: `tests/gate0/unit/test_evidence_dag_retention.py`
 
-**Interfaces:**
-- Consumes: `macos_stage_b_evidence_git.GitObjectStore`; `macos_stage_b_evidence_projection`
-  (`SealProjection`, `build_identity_manifest`); `macos_stage_b_evidence_constants`
-  (`MEASUREMENT_ONLY_DIGEST_KEYS`, `MODE_A`, `MODE_B`, `RETENTION_MODES`, `UNBOUND_SPECIAL_SLOTS`,
-  `FORBIDDEN_FIELD_TOKENS`, `failed`, `not_observed`, `satisfied`).
-- Produces: `RecordedValue` dataclass (`key`, `value`, `kind`), where `kind` is one of `content_sha256`, `commit_oid`, `tree_oid`, `blob_oid`; `assign_retention_mode(store,
-  recorded, *, package_commit, evaluation_commit, elision_bindings: Mapping[str, str]) -> str | None`;
-  `evaluate_p20(store, recorded_values, *, package_commit, evaluation_commit, elision_bindings,
-  unbound_state) -> PredicateResult`; `evaluate_v18(declared_fields, *, graph_tokens=()) -> PredicateResult`.
+**Governing design:** §9.5 P20 and §15 V-18. Public P20 derives its own complete evidence-value domain from this generation's S8/S9/S11/S12/S10. Slots −4/−6 never enter this domain. The design-record reference/digest exemption remains the explicit §9.5 exemption, not a third retention mode.
 
-- [ ] **Step 1: Write the failing test**
+**Interfaces:**
+- `RecordedValue(artifact, field_path, key, value, kind)`
+- `DeclaredFieldSemantic(artifact, name, field_type, source, purpose, consumer)`
+- `collect_recorded_values(store, *, package_commit, seal_commit) -> tuple[RecordedValue,...]`
+- private `_assign_retention_mode(store, recorded, *, package_commit, seal_commit, durable_ref_commit)`
+- `evaluate_p20(store, *, package_commit, seal_commit, durable_ref_commit) -> PredicateResult`
+- `evaluate_v18(field_inventory, *, graph_semantics=()) -> PredicateResult`
+
+The recorded-value collector is driven by a closed field registry for S9/S11/S12/S10 plus the retained exact S8 digest. Unknown digest/OID-shaped fields in those JSON artifacts fail collection rather than being silently omitted.
+
+- [ ] **Step 1 — RED (9 tests)**
 
 ```python
-"""P20 two-mode total retention partition, Mode B conditions, no-selector rule (V-18)."""
-from __future__ import annotations
+def test_collector_derives_complete_domain_and_excludes_unbound_slot_state(generation):
+    repo, seal, package, durable = generation
+    values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
+    assert values
+    assert not any(v.key in {"-4", "-6"} for v in values)
+    assert {v.key for v in values} >= {
+        "s8_sha256", "requirements_blob_sha256", "cms_signature_blob_sha256",
+        "seal_commit", "seal_tree"}
 
-import hashlib
-import subprocess
-from pathlib import Path
+def test_mode_a_content_digest_resolves_from_retained_bytes(generation):
+    repo, seal, package, durable = generation
+    value = next(v for v in collect_recorded_values(
+        repo, package_commit=package, seal_commit=seal) if v.key == "s8_sha256")
+    assert _assign_retention_mode(repo, value, package_commit=package,
+                                  seal_commit=seal,
+                                  durable_ref_commit=durable) == MODE_A
 
-import pytest
+def test_mode_b_requires_closed_key_p12_binding_measurement_record_and_absent_preimage(generation):
+    repo, seal, package, durable = generation
+    values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
+    for key in MEASUREMENT_ONLY_DIGEST_KEYS:
+        value = next(v for v in values if v.key == key)
+        assert _assign_retention_mode(repo, value, package_commit=package,
+                                      seal_commit=seal,
+                                      durable_ref_commit=durable) == MODE_B
 
-from gate0.feasibility.macos_stage_b_evidence_constants import MODE_A, MODE_B
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-from gate0.feasibility.macos_stage_b_evidence_retention import (
-    RecordedValue, assign_retention_mode, evaluate_p20, evaluate_v18,
-)
+def test_mode_b_is_refused_when_preimage_is_retained(generation):
+    repo, seal, package, durable = generation
+    values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
+    measurement = next(v for v in values if v.key == "requirements_blob_sha256")
+    injected = repo.write_blob(bytes.fromhex(measurement.value))
+    # The fixture helper rebuilds an S13 whose additional retained object hashes to the
+    # measurement digest; _assign must refuse Mode B rather than laundering it.
+    package2, durable2 = _package_with_digest_preimage(repo, seal, package, measurement.value)
+    assert _assign_retention_mode(repo, measurement, package_commit=package2,
+                                  seal_commit=seal,
+                                  durable_ref_commit=durable2) is None
 
+def test_commit_tree_and_blob_ids_require_type_and_durable_reachability(generation):
+    repo, seal, package, durable = generation
+    values = collect_recorded_values(repo, package_commit=package, seal_commit=seal)
+    for key in ("seal_commit", "seal_tree"):
+        value = next(v for v in values if v.key == key)
+        assert _assign_retention_mode(repo, value, package_commit=package,
+                                      seal_commit=seal,
+                                      durable_ref_commit=durable) == MODE_A
+    orphan = repo.create_commit(repo.create_tree({}), (), "orphan")
+    fake = RecordedValue("S10", ("orphan",), "seal_commit", orphan, "commit_oid")
+    assert _assign_retention_mode(repo, fake, package_commit=package,
+                                  seal_commit=seal,
+                                  durable_ref_commit=durable) is None
 
-@pytest.fixture
-def repo(tmp_path: Path) -> GitObjectStore:
-    path = tmp_path / "repo"
-    path.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True)
-    return GitObjectStore(path)
+def test_p20_cannot_pass_an_empty_or_incomplete_generation(generation):
+    repo, seal, package, durable = generation
+    assert evaluate_p20(repo, package_commit=package, seal_commit=seal,
+                        durable_ref_commit=durable) == ("SATISFIED", None, None)
+    broken = _remove_required_result_field(repo, package, "results/S10.result-manifest.json",
+                                           "s8_digest")
+    assert evaluate_p20(repo, package_commit=broken, seal_commit=seal,
+                        durable_ref_commit=durable)[2] == "EVIDENCE_NOT_RETAINED"
 
+def test_v18_class_a_rejects_security_branch_semantics():
+    inventory = [DeclaredFieldSemantic("S3", "scope", "str", "producer",
+                                       "select security branch", "verifier")]
+    assert evaluate_v18(inventory)[0] == "FAILED"
+    assert evaluate_v18([], graph_semantics=("supersession machinery",))[0] == "FAILED"
 
-@pytest.fixture
-def package(repo: GitObjectStore):
-    retained = repo.write_blob(b"retained-object-bytes")
-    anchor_blob = repo.write_blob(b"anchor\n")
-    anchor = repo.create_commit(repo.create_tree({"S1.bin": anchor_blob}), (), "anchor")
-    package_commit = repo.create_commit(
-        repo.create_tree({"S1.bin": anchor_blob, "S8.bin": retained}), (anchor,), "package")
-    return repo, anchor, package_commit, retained
+def test_v18_class_b_rejects_differently_named_retention_selector():
+    safe = [DeclaredFieldSemantic("S9", "code_limit", "int", "verifier",
+                                  "record CodeDirectory code limit", "P12")]
+    assert evaluate_v18(safe) == ("SATISFIED", None, None)
+    disguised = [DeclaredFieldSemantic("S11", "storage_hint", "str", "producer",
+                                       "select Mode B retention for a recorded digest", "P20")]
+    assert evaluate_v18(disguised)[2] == "EVIDENCE_NOT_RETAINED"
 
-
-def test_retained_object_resolves_under_mode_a(package):
-    repo, anchor, package_commit, retained = package
-    recorded = RecordedValue(key="s8_sha256", value=hashlib.sha256(b"retained-object-bytes").hexdigest(),
-                             kind="content_sha256")
-    assert assign_retention_mode(repo, recorded, package_commit=package_commit,
-                                 evaluation_commit=anchor, elision_bindings={}) == MODE_A
-
-
-def test_measurement_only_member_resolves_under_mode_b(package):
-    repo, anchor, package_commit, _retained = package
-    recorded = RecordedValue(key="requirements_blob_sha256", value="a" * 64, kind="content_sha256")
-    assert assign_retention_mode(repo, recorded, package_commit=package_commit,
-                                 evaluation_commit=anchor,
-                                 elision_bindings={"requirements_blob_sha256": "a" * 64}) == MODE_B
-
-
-def test_mode_b_is_refused_when_a_retained_preimage_exists(package):
-    repo, anchor, package_commit, _retained = package
-    recorded = RecordedValue(key="requirements_blob_sha256",
-                             digest=hashlib.sha256(b"retained-object-bytes").hexdigest(),
-                             kind="content_sha256")
-    assert assign_retention_mode(repo, recorded, package_commit=package_commit,
-                                 evaluation_commit=anchor,
-                                 elision_bindings={"requirements_blob_sha256": recorded.value}) is None
-
-
-def test_missing_retained_object_is_not_launderable_as_mode_b(package):
-    repo, anchor, package_commit, _retained = package
-    recorded = RecordedValue(key="some_other_sha256", value="b" * 64, kind="content_sha256")
-    assert assign_retention_mode(repo, recorded, package_commit=package_commit,
-                                 evaluation_commit=anchor, elision_bindings={}) is None
-    status, _detail, code = evaluate_p20(repo, [recorded], package_commit=package_commit,
-                                         evaluation_commit=anchor, elision_bindings={},
-                                         unbound_state={-4: "ALL_ZERO", -6: "ALL_ZERO"})
-    assert (status, code) == ("FAILED", "EVIDENCE_NOT_RETAINED")
-
-
-def test_git_object_id_kinds_resolve_in_their_own_domains(package):
-    repo, anchor, package_commit, retained_blob = package
-    tree_oid = repo.tree_of(package_commit)
-    values = [
-        RecordedValue(key="package_commit", value=package_commit, kind="commit_oid"),
-        RecordedValue(key="package_tree", value=tree_oid, kind="tree_oid"),
-        RecordedValue(key="s8_blob", value=retained_blob, kind="blob_oid"),
-    ]
-    for recorded in values:
-        assert assign_retention_mode(repo, recorded, package_commit=package_commit,
-                                     evaluation_commit=anchor, elision_bindings={}) == MODE_A
-    wrong = RecordedValue(key="wrong_kind", value=tree_oid, kind="commit_oid")
-    assert assign_retention_mode(repo, wrong, package_commit=package_commit,
-                                 evaluation_commit=anchor, elision_bindings={}) is None
-
-
-def test_unbound_slot_state_is_outside_p20_and_is_not_a_third_mode(package):
-    repo, anchor, package_commit, _retained = package
-    status, _detail, code = evaluate_p20(repo, [], package_commit=package_commit,
-                                         evaluation_commit=anchor, elision_bindings={},
-                                         unbound_state={-4: "ALL_ZERO", -6: "ALL_ZERO"})
-    assert (status, code) == ("SATISFIED", None)
-    assert {-4, -6}.isdisjoint({-1, -2, -3, -5, -7})
-
-
-def test_p20_rejects_a_non_zero_unbound_slot(package):
-    repo, anchor, package_commit, _retained = package
-    status, _detail, code = evaluate_p20(repo, [], package_commit=package_commit,
-                                        evaluation_commit=anchor, elision_bindings={},
-                                        unbound_state={-4: "NON_ZERO", -6: "ALL_ZERO"})
-    assert (status, code) == ("FAILED", "EVIDENCE_NOT_RETAINED")
-
-
-def test_v18_rejects_security_branch_selector_fields_and_graph_tokens():
-    for token in ("od_1_reading", "baseline_policy", "supersession_permitted",
-                  "generation_applicability", "scope", "STANDING"):
-        assert evaluate_v18({token: str})[0] == "FAILED"
-        assert evaluate_v18({"code_limit": int}, graph_tokens=(token,))[0] == "FAILED"
-
-
-def test_v18_rejects_declared_selector_fields():
-    assert evaluate_v18({"code_limit": int, "bundle_identifier": str}) == (
-        "SATISFIED", None, None)
-    for token in ("retention_mode", "retention_class", "measurement_only_mode"):
-        status, _detail, code = evaluate_v18({"code_limit": int, token: str})
-        assert (status, code) == ("FAILED", "EVIDENCE_NOT_RETAINED")
+def test_v18_rejects_promoting_measurement_only_constant_into_artifact_field():
+    inventory = [DeclaredFieldSemantic(
+        "S11", "measurement_keys", "list", "producer",
+        "carry MEASUREMENT_ONLY_DIGEST_KEYS into artifact", "P20")]
+    assert evaluate_v18(inventory)[2] == "EVIDENCE_NOT_RETAINED"
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+The Mode-B retained-preimage fixture uses bytes whose SHA-256 is deliberately constructed by fixture helper; it must not confuse raw digest bytes with a preimage. The helper asserts `content_sha256(preimage) == measurement.value` before invoking P20.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_retention.py -q`
-Expected: FAIL — `ModuleNotFoundError`
-
-- [ ] **Step 3: Write minimal implementation**
+- [ ] **Step 2 — minimal implementation**
 
 ```python
-"""P20 retention closure and the schema-semantics no-selector rule.
-
-P20 applies to RECORDED EVIDENCE VALUES.  Every recorded value is assigned by the VERIFIER to
-exactly one of two modes: Mode A (the pre-image resolves to a retained home under §9.4 arms
-(a)/(b)/(c)) or Mode B (closed membership in MEASUREMENT_ONLY_DIGEST_KEYS + a P12 elision binding +
-a proven-absent pre-image).  The all-zero unbound special-slot entries -4/-6 are recorded structural
-slot STATE, not recorded evidence values, and are outside this predicate's domain -- there is no
-third mode.  No artifact field may select a mode.
-"""
-from __future__ import annotations
-
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from typing import Any
-
-from gate0.feasibility.macos_stage_b_evidence_constants import (
-    FORBIDDEN_FIELD_TOKENS, MEASUREMENT_ONLY_DIGEST_KEYS, MODE_A, MODE_B, UNBOUND_SPECIAL_SLOTS,
-    PredicateResult, failed, satisfied,
-)
-from gate0.feasibility.macos_stage_b_evidence_git import GitObjectStore
-
-
 @dataclass(frozen=True)
 class RecordedValue:
+    artifact: str
+    field_path: tuple[str, ...]
     key: str
     value: str
-    kind: str = "content_sha256"
+    kind: str
 
+@dataclass(frozen=True)
+class DeclaredFieldSemantic:
+    artifact: str
+    name: str
+    field_type: str
+    source: str
+    purpose: str
+    consumer: str
 
-def _preimage_exists(store: GitObjectStore, digest: str, *, package_commit: str,
-                     evaluation_commit: str) -> bool:
-    """Enumerate the finite S13 + tracked-evaluation path set; compare content SHA-256 only."""
-    pairs = {(package_commit, path) for path in store.list_tree(package_commit)}
-    pairs |= {(evaluation_commit, path) for path in store.list_tree(evaluation_commit)}
-    wanted = str(digest)
-    return any(str(store.content_sha256(store.read_bytes(commit, path))) == wanted
-               for commit, path in sorted(pairs))
+P20_EXEMPT_FIELD_PATHS = frozenset({
+    ("S10", "design_record", "digest"),
+    ("S11", "design_record", "digest"),
+})
+RECORDED_VALUE_FIELDS = {
+    # artifact, JSON path, semantic key, kind
+    ("S9", ("code_directory_sha256",)): ("code_directory_sha256", "content_sha256"),
+    ("S9", ("elided_blob_digests", "requirements_blob_sha256")):
+        ("requirements_blob_sha256", "content_sha256"),
+    ("S9", ("elided_blob_digests", "cms_signature_blob_sha256")):
+        ("cms_signature_blob_sha256", "content_sha256"),
+    ("S10", ("s8_digest",)): ("s8_sha256", "content_sha256"),
+    ("S10", ("seal_commit",)): ("seal_commit", "commit_oid"),
+    ("S10", ("seal_tree",)): ("seal_tree", "tree_oid"),
+    ("S10", ("s11_digest",)): ("s11_digest", "content_sha256"),
+    ("S10", ("s12_digest",)): ("s12_digest", "content_sha256"),
+    ("S11", ("anchored_digests", "*")): ("anchored_digest", "content_sha256"),
+    ("S11", ("baseline_entitlement_identity", "measured_sha256")):
+        ("s8_sha256", "content_sha256"),
+    ("S12", ("s1_digest",)): ("s1_digest", "content_sha256"),
+    ("S12", ("s2_digest",)): ("s2_digest", "content_sha256"),
+    ("S12", ("rerender_digest",)): ("rerender_digest", "content_sha256"),
+}
+# member_blob_ids.* and authority repository blob/commit identities are added by
+# dedicated typed extractors; design-record digest uses the explicit §9.5 exemption.
 
+def collect_recorded_values(store, *, package_commit, seal_commit):
+    artifacts = load_and_validate_generation_artifacts(
+        store, package_commit=package_commit, seal_commit=seal_commit)
+    values = extract_registered_values(artifacts, RECORDED_VALUE_FIELDS)
+    values += extract_member_blob_ids(artifacts["S10"])
+    values += extract_repository_authority_object_ids(artifacts)
+    values += [RecordedValue("S8", ("sha256",), "s8_sha256",
+                             content_sha256(artifacts["S8"]), "content_sha256")]
+    reject_unregistered_digest_or_oid_fields(artifacts, registered=values,
+                                             exemptions=P20_EXEMPT_FIELD_PATHS)
+    if not values:
+        raise ValueError("RECORDED_VALUE_DOMAIN_EMPTY")
+    return tuple(dedupe_same_value_home(values))
 
-def assign_retention_mode(store: GitObjectStore, recorded: RecordedValue, *,
-                          package_commit: str, evaluation_commit: str,
-                          elision_bindings: Mapping[str, str]) -> str | None:
-    if recorded.kind == "commit_oid":
-        return MODE_A if store.exists(recorded.value) and store.object_type(recorded.value) == "commit" else None
-    if recorded.kind == "tree_oid":
-        return MODE_A if store.exists(recorded.value) and store.object_type(recorded.value) == "tree" else None
+def _mode_a(store, recorded, *, package_commit, seal_commit, durable_ref_commit):
+    if recorded.kind == "content_sha256":
+        return retained_preimage_reference(
+            store, recorded.value, package_commit=package_commit,
+            seal_commit=seal_commit, durable_ref_commit=durable_ref_commit)
     if recorded.kind == "blob_oid":
-        retained_blob_ids = set(store.list_tree(package_commit).values())
-        retained_blob_ids |= set(store.list_tree(evaluation_commit).values())
-        return MODE_A if recorded.value in retained_blob_ids else None
-    if recorded.kind != "content_sha256":
-        return None
-    if _preimage_exists(store, recorded.value, package_commit=package_commit,
-                        evaluation_commit=evaluation_commit):
-        return MODE_A
-    if recorded.key not in MEASUREMENT_ONLY_DIGEST_KEYS:
-        return None
-    if elision_bindings.get(recorded.key) != recorded.value:
-        return None
-    return MODE_B
+        return retained_blob_reference(store, recorded, package_commit=package_commit)
+    if recorded.kind in {"commit_oid", "tree_oid"}:
+        return object_is_typed_and_reachable(
+            store, recorded.value, recorded.kind, durable_ref_commit)
+    return False
 
+def _mode_b(store, recorded, *, package_commit, seal_commit):
+    if recorded.kind != "content_sha256" or recorded.key not in MEASUREMENT_ONLY_DIGEST_KEYS:
+        return False
+    identity = load_identity_json(store, seal_commit)
+    measurement = identity["measurement_only_records"].get(recorded.key)
+    if not measurement:
+        return False
+    if measurement != {
+        "subject": recorded.key.removesuffix("_sha256"),
+        "measurement_class": "RETAINED_SEAL_TIME_MEASUREMENT_ONLY",
+        "digest_algorithm": "sha256",
+        "digest": recorded.value,
+        "reason": "INTENTIONALLY_ELIDED_PRIVACY_REDUCTION",
+        "seal_parent": identity["parent_commit"]}:
+        return False
+    if not p12_lawful_elision_from_retained_seal(
+            store, seal_commit, recorded.key, recorded.value):
+        return False
+    if preimage_exists_in_package_or_tracked_repository(
+            store, recorded.value, package_commit=package_commit):
+        return False
+    return True
 
-def evaluate_p20(store: GitObjectStore, recorded_values: Sequence[RecordedValue], *,
-                 package_commit: str, evaluation_commit: str,
-                 elision_bindings: Mapping[str, str],
-                 unbound_state: Mapping[int, str]) -> PredicateResult:
-    for slot in UNBOUND_SPECIAL_SLOTS:
-        if unbound_state.get(slot) != "ALL_ZERO":
-            return failed("EVIDENCE_NOT_RETAINED", f"unbound slot {slot} is not all-zero")
-    for recorded in recorded_values:
-        if assign_retention_mode(store, recorded, package_commit=package_commit,
-                                 evaluation_commit=evaluation_commit,
-                                 elision_bindings=elision_bindings) is None:
-            return failed("EVIDENCE_NOT_RETAINED", recorded.key)
+def _assign_retention_mode(store, recorded, *, package_commit, seal_commit,
+                           durable_ref_commit):
+    a = _mode_a(store, recorded, package_commit=package_commit,
+                seal_commit=seal_commit, durable_ref_commit=durable_ref_commit)
+    b = _mode_b(store, recorded, package_commit=package_commit,
+                seal_commit=seal_commit)
+    if a == b:          # both true or both false violates exactly-one assignment
+        return None
+    return MODE_A if a else MODE_B
+
+def evaluate_p20(store, *, package_commit, seal_commit, durable_ref_commit):
+    try:
+        values = collect_recorded_values(
+            store, package_commit=package_commit, seal_commit=seal_commit)
+    except (ValueError, KeyError, GitError) as exc:
+        return failed("EVIDENCE_NOT_RETAINED", f"recorded-value enumeration failed:{exc}")
+    for recorded in values:
+        if _assign_retention_mode(
+                store, recorded, package_commit=package_commit,
+                seal_commit=seal_commit,
+                durable_ref_commit=durable_ref_commit) is None:
+            return failed("EVIDENCE_NOT_RETAINED",
+                          f"{recorded.artifact}:{'.'.join(recorded.field_path)}")
     return satisfied()
 
+SECURITY_BRANCH_PURPOSE_TERMS = (
+    "select security branch", "supersession", "choose baseline policy")
+RETENTION_SELECTOR_PURPOSE_TERMS = (
+    "select mode a", "select mode b", "select retention", "override retention",
+    "exempt retention", "retention mode", "retention class")
 
-SECURITY_BRANCH_SELECTOR_NAMES = frozenset({"od_1_reading", "baseline_policy", "supersession_permitted",
-                                             "generation_applicability", "scope", "standing"})
-
-
-def evaluate_v18(declared_fields: Mapping[str, Any], *, graph_tokens: Sequence[str] = ()) -> PredicateResult:
-    """Implementation-side V-18: Class A security selectors plus Class B P20 selectors."""
-    lowered = {str(name).lower() for name in declared_fields}
-    class_a = sorted(lowered & SECURITY_BRANCH_SELECTOR_NAMES)
-    if class_a:
-        return failed("GATE_COVERAGE_INCOMPLETE", f"security-branch selector:{class_a[0]}")
-    for token in FORBIDDEN_FIELD_TOKENS:
-        if token in lowered:
-            return failed("EVIDENCE_NOT_RETAINED", f"retention selector field:{token}")
-    graph_lower = {str(token).lower() for token in graph_tokens}
-    forbidden_graph = sorted(SECURITY_BRANCH_SELECTOR_NAMES & graph_lower)
-    if forbidden_graph:
-        return failed("GATE_COVERAGE_INCOMPLETE", f"security-branch machinery:{forbidden_graph[0]}")
+def evaluate_v18(field_inventory, *, graph_semantics=()):
+    for field in field_inventory:
+        combined = " ".join((field.name, field.source, field.purpose, field.consumer)).lower()
+        if field.name.lower() in SECURITY_BRANCH_SELECTOR_NAMES or any(
+                term in combined for term in SECURITY_BRANCH_PURPOSE_TERMS):
+            return failed("GATE_COVERAGE_INCOMPLETE",
+                          f"security selector:{field.artifact}.{field.name}")
+        if (field.name.lower() in FORBIDDEN_FIELD_TOKENS
+                or any(term in combined for term in RETENTION_SELECTOR_PURPOSE_TERMS)
+                or "measurement_only_digest_keys" in combined):
+            return failed("EVIDENCE_NOT_RETAINED",
+                          f"retention selector:{field.artifact}.{field.name}")
+    graph = " ".join(graph_semantics).lower()
+    if any(term in graph for term in SECURITY_BRANCH_PURPOSE_TERMS):
+        return failed("GATE_COVERAGE_INCOMPLETE", "security-branch graph machinery")
     return satisfied()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+Helper functions named above are all private Task-11 helpers and are implemented in the same file. `load_and_validate_generation_artifacts` requires the exact S8/S9/S11/S12/S10 paths and parses their closed schemas. `reject_unregistered_digest_or_oid_fields` recursively walks structured artifacts and fails on an unclassified digest/OID-shaped field, which mechanically prevents an incomplete P20 domain. It does not inspect opaque binary bytes as text.
 
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_retention.py -q`
-Expected: pytest exits 0; reconcile collected nodes with the mechanically derived per-task count in `Deterministic Plan-Lint Contract`.
-
-- [ ] **Step 5: Run the regression subset**
-
-Run: `PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q`
-Expected: pytest exits 0; record the actual reported count in the implementation run and compare it with the mechanically derived task/test manifest.
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 3 — GREEN**
 
 ```bash
-git add src/gate0/feasibility/macos_stage_b_evidence_retention.py \
-        tests/gate0/unit/test_evidence_dag_retention.py
-git commit -m "feat(evidence-dag): add P20 two-mode retention closure and the no-selector rule"
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_dag_retention.py -q
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 ```
+
+- [ ] **Step 4 — commit**
+
+```bash
+git add src/gate0/feasibility/macos_stage_b_evidence_retention.py tests/gate0/unit/test_evidence_dag_retention.py
+git diff --cached --name-only
+git commit -m "feat(evidence-dag): derive total P20 retention and semantic V18"
+```
+
+Stop/refusal: no public P20 API accepts a value list, retention-mode label, exemption label, elision-binding map, or −4/−6 slot state.
 
 ---
 
