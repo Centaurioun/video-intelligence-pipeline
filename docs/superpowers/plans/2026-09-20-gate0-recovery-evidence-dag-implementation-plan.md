@@ -3624,6 +3624,9 @@ def test_p17_requires_the_record_and_the_generations_own_acknowledgement():
         authority_tuple=AUTHORITY, design_record_digest="9" * 40))
     assert evaluate_p17(s10=s10, s11=s11, authority_tuple=AUTHORITY,
                         design_record_digest="9" * 40) == ("SATISFIED", None, None)
+    wrong_authority = {**AUTHORITY, "generation_identity": "f" * 64}
+    assert evaluate_p17(s10=s10, s11=s11, authority_tuple=wrong_authority,
+                        design_record_digest="9" * 40)[2] == "AUTHORITY_CONSUMPTION_NOT_RECORDED"
     assert evaluate_p17(s10={}, s11=s11, authority_tuple=AUTHORITY,
                         design_record_digest="9" * 40)[2] == (
         "AUTHORITY_CONSUMPTION_NOT_RECORDED")
@@ -3730,6 +3733,8 @@ def evaluate_p17(*, s10: Mapping[str, Any], s11: Mapping[str, Any],
             return failed("AUTHORITY_CONSUMPTION_NOT_RECORDED", f"{label} digest")
         if design.get("acknowledged_at") != "N1":
             return failed("AUTHORITY_CONSUMPTION_NOT_RECORDED", f"{label} acknowledgement")
+        if record.get("authority_tuple") != dict(authority_tuple):
+            return failed("AUTHORITY_CONSUMPTION_NOT_RECORDED", f"{label} authority tuple")
     return satisfied()
 ```
 
@@ -4298,7 +4303,8 @@ Stop/refusal: any missing predicate, any P23 gap, or any attempt to make a missi
 - results(...)
 - package(result_artifacts)
 - verify_package(package_commit, anchor_commit, seal_commit)
-- tier1_state()
+- inspect_seal(seal_commit)
+- tier1_state(capability_results=None)
 - execute_generation_b() — hard refusal only.
 
 No other EvidenceDagRun method is declared. Registry population belongs only to Task 14.
@@ -4341,10 +4347,13 @@ def test_stage_and_substage_order_is_exact(run):
     run.enter("N4")
     with pytest.raises(StageOrderError): run.enter_substage("N4b")
     run.enter_substage("N4a"); run.enter_substage("N4b")
-    for stage in ("N5", "N6", "N7"): run.enter(stage)
+    for stage in ("N5", "N6"): run.enter(stage)
+    with pytest.raises(StageOrderError, match="GENERATION_B_TIER1_GATE_UNMET"):
+        run.enter("N7")
+    all_pass = {row: ("SATISFIED", None, None) for row in range(1, 19)}
+    run.enter("N7", capability_results=all_pass)
     with pytest.raises(StageOrderError, match="GENERATION_B_TIER1_GATE_UNMET"):
         run.enter("N8")
-    all_pass = {row: ("SATISFIED", None, None) for row in range(1, 19)}
     run.enter("N8", capability_results=all_pass)
     assert run.completed[-1] == "N8"
 
@@ -4363,12 +4372,13 @@ def test_measure_has_no_bundle_or_path_parameter():
 
 def test_verifier_constructs_generation_scoped_destination_under_scratch(run, tmp_path):
     from types import SimpleNamespace
+    from gate0.feasibility.macos_stage_b_evidence_seal import DestinationExistsError
     run.artifacts["authority"] = SimpleNamespace(generation_identity="e" * 64)
     scratch = tmp_path / "scratch"
     destination = run.prepare_sealed_destination(scratch)
     assert destination == scratch / ("sealed-" + "e" * 64)
     assert (destination / ".exclusive").is_file()
-    with pytest.raises(Exception):
+    with pytest.raises(DestinationExistsError):
         run.prepare_sealed_destination(scratch)
     with pytest.raises(StageOrderError, match="BUILD_ROOT_MUST_BE_SCRATCH"):
         run.prepare_sealed_destination(run.store.repo_root / "tracked")
@@ -4434,7 +4444,7 @@ class EvidenceDagRun:
     def enter(self, stage: str, *, capability_results=None) -> None:
         if stage not in STAGE_ORDER or stage != STAGE_ORDER[len(self.completed)]:
             raise StageOrderError(f"STAGE_OUT_OF_ORDER:{stage}")
-        if stage == "N8":
+        if stage in ("N7", "N8"):
             state = evaluate_tier1_gate(capability_results).tier1_gate_state()
             if state != "SATISFIED":
                 raise StageOrderError("GENERATION_B_TIER1_GATE_UNMET")
