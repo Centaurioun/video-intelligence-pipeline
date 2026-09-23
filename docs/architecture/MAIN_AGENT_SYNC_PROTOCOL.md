@@ -98,7 +98,7 @@ A blocked Goal still preserves safe accepted work.
 
 ## 8. Canonical-main mutation boundary
 
-Canonical main may be mutated only by a task whose explicit purpose/authority includes canonical integration or policy promotion.
+Canonical main mutation requires explicit owner authorization for a task whose purpose/authority includes canonical integration or policy promotion.
 
 Before such mutation:
 
