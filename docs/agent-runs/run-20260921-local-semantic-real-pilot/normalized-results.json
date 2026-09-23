@@ -1,0 +1,56 @@
+{
+  "schema": "vip-local-semantic-real-pilot.v1",
+  "run_id": "run-20260921-local-semantic-real-pilot",
+  "source": {
+    "path": "/Users/yusuf/Movies/kolaj-1-uzun.mp4",
+    "sha256_before": "3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139",
+    "sha256_after": "3834a376ecdb0358377fbc62f914f651a21e8486f9a23c179b22a1b889fae139",
+    "size_bytes": 841521389,
+    "mtime_ns_observed": 1789495404,
+    "immutable": true
+  },
+  "model": {
+    "identity": "google/siglip-base-patch16-224",
+    "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+    "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+    "device": "mps",
+    "runtime": "/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python"
+  },
+  "index": {
+    "generation_id": "648dd7391ec2a92e51aacdd20d11c4bd5c1a5c3ce88755066c819e0faa852508",
+    "space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+    "sampling_interval_seconds": 4.5,
+    "rows": 59,
+    "row_range": [0, 59],
+    "wall_time_seconds": 52.55,
+    "source_count": 1,
+    "result": "PASS"
+  },
+  "query_repeatability": {
+    "invocations": 2,
+    "json_byte_identical": true,
+    "ranking_identical": true,
+    "row_ids_identical": true,
+    "pts_timebase_thumbnail_identity_identical": true,
+    "scores_identical": true
+  },
+  "queries": [
+    {"id":"Q1","text":"two young women taking a selfie inside a shopping mall","anchor_seconds":3.0,"label":"STRONG","nearest_delta_seconds":1.5,"best_anchor_near_rank":1,"top1":{"row_id":1,"pts":2700,"timebase":[1,600],"seconds":4.5,"score":0.07222034},"top5":[[1,1,2700,0.07222034],[2,0,0,0.06015991],[3,12,32410,0.03167911],[4,2,5400,-0.00160462],[5,10,27010,-0.00539127]]},
+    {"id":"Q2","text":"a line of ballet students standing in a dance studio","anchor_seconds":57.0,"label":"STRONG","nearest_delta_seconds":1.516667,"best_anchor_near_rank":1,"top1":{"row_id":13,"pts":35110,"timebase":[1,600],"seconds":58.516667,"score":0.15959513},"top5":[[1,13,35110,0.15959513],[2,18,48620,0.15234974],[3,14,37810,0.15101351],[4,31,83730,0.13515894],[5,29,78330,0.13404834]]},
+    {"id":"Q3","text":"a group of dancers rehearsing together in front of mirrors","anchor_seconds":134.0,"label":"STRONG","nearest_delta_seconds":1.05,"best_anchor_near_rank":2,"top1":{"row_id":31,"pts":83730,"timebase":[1,600],"seconds":139.55,"score":0.16090554},"top5":[[1,31,83730,0.16090554],[2,30,81030,0.14928104],[3,26,70220,0.14318956],[4,27,72920,0.14055401],[5,22,59420,0.13810924]]},
+    {"id":"Q4","text":"a male dance instructor leading a group dance rehearsal","anchor_seconds":157.0,"label":"STRONG","nearest_delta_seconds":0.55,"best_anchor_near_rank":2,"top1":{"row_id":36,"pts":97230,"timebase":[1,600],"seconds":162.05,"score":0.14332944},"top5":[[1,36,97230,0.14332944],[2,35,94530,0.12359068],[3,22,59420,0.10255533],[4,20,54020,0.10144954],[5,31,83730,0.10084900]]},
+    {"id":"Q5","text":"three women taking a selfie outdoors in front of a historic castle and fountain","anchor_seconds":174.0,"label":"STRONG","nearest_delta_seconds":1.55,"best_anchor_near_rank":1,"top1":{"row_id":39,"pts":105330,"timebase":[1,600],"seconds":175.55,"score":0.04028185},"top5":[[1,39,105330,0.04028185],[2,38,102630,0.02810945],[3,41,110730,0.02536987],[4,46,124230,0.02261636],[5,48,129630,0.00490567]]},
+    {"id":"Q6","text":"a large Gothic cathedral in a city square","anchor_seconds":204.0,"label":"STRONG","nearest_delta_seconds":1.45,"best_anchor_near_rank":1,"top1":{"row_id":45,"pts":121530,"timebase":[1,600],"seconds":202.55,"score":0.13559923},"top5":[[1,45,121530,0.13559923],[2,46,124230,0.06174004],[3,43,116130,0.05351261],[4,42,113430,0.04554636],[5,47,126930,0.02097767]]},
+    {"id":"Q7","text":"a poster showing a male ballet dancer leaping through the air","anchor_seconds":220.0,"label":"STRONG","nearest_delta_seconds":0.55,"best_anchor_near_rank":1,"top1":{"row_id":49,"pts":132330,"timebase":[1,600],"seconds":220.55,"score":0.07290955},"top5":[[1,49,132330,0.07290955],[2,25,67520,0.04495867],[3,28,75620,0.04312513],[4,20,54020,0.04237997],[5,53,143130,0.04070630]]}
+  ],
+  "refinement": {"binding_eligible": 7,"total": 7,"endpoint_rule":"first actual measured PTS strictly after hit PTS","nominal_fps_arithmetic":false,"source_digest_equal_each_run":true},
+  "quality_counts": {"STRONG":7,"USEFUL":0,"WEAK":0,"MISS":0,"NOT_OBSERVED":0},
+  "proceed_signal": "PASS",
+  "network_guard": "STRUCTURAL_LOCAL_ONLY",
+  "provider_network_activity": "NO_OBSERVED",
+  "model_download": "NO",
+  "unauthorized_media_access": "NO_OBSERVED",
+  "visual_review": "NOT_OBSERVED",
+  "non_claims": ["not exact-boundary accuracy","not frame-accurate edit authority","not a Gate-1 benchmark","not archive generalization"]
+}

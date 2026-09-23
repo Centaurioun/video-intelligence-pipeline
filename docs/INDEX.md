@@ -23,6 +23,24 @@ to be manually synchronized after every task.
 Current verified repository evidence and explicit user authorization always supersede a
 stale handoff summary.
 
+The latest real-source FVS mainline reconciliation is
+`audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md`, with
+the durable run index at
+`agent-runs/run-20260921-real-source-fvs-mainline-integration-v1/`.
+
+## Current repository-process reading order — Execution Portfolio
+
+For ordinary Codex/DeepSeek repository execution, after the fresh-session project handoff read:
+
+1. [Throughput-first development protocol](architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md)
+2. [Subagent lane protocol](architecture/SUBAGENT_LANE_PROTOCOL.md)
+3. [Remote durability and rolling-frontier orchestration protocol](architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md)
+4. [Main-agent synchronization protocol](architecture/MAIN_AGENT_SYNC_PROTOCOL.md)
+5. [Execution Portfolio resource policy v3](portfolio/portfolio-v1/resource-policy-v3.yaml)
+6. [Execution Portfolio orchestration design](superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md)
+
+This is the current ordinary-development process order. Older Gate/audit/run documents remain evidence and may govern the historical task they document, but they do not reintroduce intermediate review/certification as the default current execution loop.
+
 ## Gate-0 architecture/specification reading order
 
 For a Gate-0 planning, remediation, review, or execution task, continue with:
@@ -45,6 +63,33 @@ For the current Gate-0 implementation state, always prefer the current-state han
 `docs/agent-runs/run-20260912-issue12/ledger.md`,
 `docs/gate0/implementation-receipt.md`, and the Issue #12 whole-branch recertification
 memos over older execution summaries.
+
+## Experimental vertical-slice evidence
+
+The following records preserve the local semantic-retrieval vertical-slice evidence,
+including negative results, root-cause diagnostics, performance measurements, design
+choices, execution failures/non-starts, terminal implementation evidence, bounded
+real-media validation, target-scale exact-search measurements, exact-search metadata
+optimization evidence, non-claims, and follow-up authority:
+
+- [Single-video semantic retrieval spike findings](experiments/2026-09-15-single-video-semantic-retrieval-spike-findings.md)
+- [Persistent local semantic index v1 execution evidence ledger](experiments/2026-09-15-persistent-local-semantic-index-v1-evidence.md)
+- [Persistent local semantic index v1 terminal implementation reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md)
+- [Persistent local semantic index v1 real-media + 320k scale reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-real-media-and-320k-scale-reconciliation.md)
+- [Persistent local semantic index v1 Attempt 4 metadata/result materialization reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md)
+
+The remotely preserved single-video throwaway implementation is
+`experiment/single-video-semantic-spike-v1@0c14fce1fa979d466292fbd5cfd1e876bfacee92`.
+The persistent-index approved design and plan live on
+`planning/persistent-local-semantic-index-v1`. The experimental implementation/evidence
+branch is currently preserved at
+`experiment/persistent-local-semantic-index-v1@93f5d362091555937bf00ed221bb8dc24d656573`.
+That branch has now accumulated synthetic implementation proof, a one-file bounded
+real-media persistent-index smoke, a synthetic ~320k-row exact-search benchmark, and a
+behavior-preserving metadata/result materialization optimization that reduced the measured
+320k exact-search path from ~3,044 ms to ~47.7 ms while preserving exact outputs.
+These evidence records do not promote a Gate, authorize broader protected/archive
+execution, or make the experimental slices production architecture.
 
 ## Orchestration planning history
 
