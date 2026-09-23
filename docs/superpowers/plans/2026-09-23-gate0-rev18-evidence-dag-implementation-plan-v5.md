@@ -7390,179 +7390,13107 @@ Production signature is `evaluate_row21_retained_reverification(retained: Retain
 
 Count must remain zero while exact retained B/S8/S1/S11 are loaded, expected policy is reconstructed from retained S1/frozen semantics, P7/P8 rerun, S11 is treated as RESULT provenance only, B1 remains metadata-only and B is never a codesign subject.
 
-### 8.9 Deterministic 316-row behavioral mapping with independent probes
+### 8.9 Exact 316-row concrete mutation manifest
 
-Normative rows are parsed only from spec blob `21e651503bff6dc2b369ad45923d16a3af8adf1c`, table order, and assigned ids `REV18-ADV-001`..`REV18-ADV-316`. Normalize/hash domain/case/outcome exactly as v3.
+Normative rows come only from spec blob `21e651503bff6dc2b369ad45923d16a3af8adf1c`, exact table order. Row hash input is UTF-8 `trimmed_domain + NUL + trimmed_case_cell + NUL + trimmed_required_outcome_cell`, preserving inline Markdown in each trimmed cell.
 
-Plan-owned domain mapping:
+`FixtureMutationOp` opcode semantics are exact:
 
 ~~~json
 {
-  "M1R roots / closure": [
-    "adv_build_m1r_roots",
-    "derive_frozen_snapshots",
-    "probe_snapshot_inventory"
-  ],
-  "FFmpeg coherent keg": [
-    "adv_build_ffmpeg_keg",
-    "derive_frozen_snapshots",
-    "probe_snapshot_inventory"
-  ],
-  "S4 A2R/M1R echo": [
-    "adv_build_s4_echo",
-    "validate_s4_a2r_m1r_echo",
-    "probe_domain_evaluation"
-  ],
-  "M1R wrapper": [
-    "adv_build_classifier_bytes",
-    "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
-    "probe_classifier"
-  ],
-  "Native parser entry": [
-    "adv_build_native_image",
-    "MACHO_NATIVE_CONTAINER_PARSE_V1",
-    "probe_macho_parser"
-  ],
-  "Native container / slice": [
-    "adv_build_native_image",
-    "MACHO_NATIVE_CONTAINER_PARSE_V1",
-    "probe_macho_parser"
-  ],
-  "Native parser / container slice": [
-    "adv_build_native_image",
-    "MACHO_NATIVE_CONTAINER_PARSE_V1",
-    "probe_macho_parser"
-  ],
-  "Load-command numeric policy": [
-    "adv_build_native_image",
-    "MACHO_NATIVE_CONTAINER_PARSE_V1",
-    "probe_macho_parser"
-  ],
-  "Mach-O graph": [
-    "adv_build_dependency_graph",
-    "derive_frozen_snapshots",
-    "probe_snapshot_inventory"
-  ],
-  "Context closure": [
-    "adv_build_context_graph",
-    "derive_frozen_snapshots",
-    "probe_snapshot_inventory"
-  ],
-  "TOCTOU": [
-    "adv_build_toctou_source",
-    "derive_frozen_snapshots",
-    "probe_snapshot_inventory"
-  ],
-  "Domain": [
-    "adv_build_domain_graph",
-    "derive_frozen_snapshots",
-    "probe_snapshot_inventory"
-  ],
-  "System": [
-    "adv_build_domain_graph",
-    "derive_frozen_snapshots",
-    "probe_snapshot_inventory"
-  ],
-  "Optional seeds": [
-    "adv_build_optional_seed",
-    "derive_frozen_snapshots",
-    "probe_snapshot_inventory"
-  ],
-  "Inventory": [
-    "adv_build_inventory_case",
-    "derive_frozen_snapshots",
-    "probe_snapshot_inventory"
-  ],
-  "Oracle isolation": [
-    "adv_build_oracle_source_fixture",
-    "measure_and_handoff_n4a",
-    "probe_oracle_and_boundary"
-  ],
-  "Generation-bound venv": [
-    "adv_build_generation_venv",
-    "derive_frozen_snapshots",
-    "probe_snapshot_inventory"
-  ],
-  "Exhaustive enumeration": [
-    "adv_build_census_enumeration",
-    "capture_stable_census",
-    "probe_census_trace"
-  ],
-  "Symlink / scope": [
-    "adv_build_census_symlink",
-    "capture_stable_census",
-    "probe_census_trace"
-  ],
-  "S4 exact key set": [
-    "adv_build_s4_echo",
-    "validate_s4_a2r_m1r_echo",
-    "probe_domain_evaluation"
-  ],
-  "FAT structural grammar": [
-    "adv_build_native_image",
-    "MACHO_NATIVE_CONTAINER_PARSE_V1",
-    "probe_macho_parser"
-  ],
-  "Load-command structural grammar": [
-    "adv_build_native_image",
-    "MACHO_NATIVE_CONTAINER_PARSE_V1",
-    "probe_macho_parser"
-  ],
-  "PATH_CANONICALIZATION_V1": [
-    "adv_build_canonical_path",
-    "canonicalize_path_v1",
-    "probe_canonicalization"
-  ],
-  "Resolver hop bound": [
-    "adv_build_canonical_path",
-    "canonicalize_path_v1",
-    "probe_canonicalization"
-  ],
-  "Stable census": [
-    "adv_build_stable_census",
-    "capture_stable_census",
-    "probe_census_trace"
-  ],
-  "Stable census / classifier transition": [
-    "adv_build_stable_census",
-    "capture_stable_census",
-    "probe_census_trace"
-  ],
-  "Mach-O header64": [
-    "adv_build_native_image",
-    "MACHO_NATIVE_CONTAINER_PARSE_V1",
-    "probe_macho_parser"
-  ]
+  "SET_SCALAR": "Set the exact named synthetic-fixture scalar field to value.",
+  "SET_BYTES_HEX": "Decode even-length hexadecimal value to bytes and replace the exact named byte field.",
+  "SET_PATH": "Set the exact named PurePath field to the literal value; angle-bracket tokens are fixture-owned literal placeholders, never host discovery.",
+  "SET_SEQUENCE": "Split value on | and replace the exact named ordered sequence.",
+  "ADD_ENTRY": "Add exactly one named entry to the exact fixture collection; duplicate add fails test construction.",
+  "REMOVE_ENTRY": "Remove exactly one named entry from the exact fixture collection; absent remove fails test construction.",
+  "RENAME_ENTRY": "Value is OLD->NEW; rename exactly that fixture entry.",
+  "SET_ENTRY_KIND": "Replace exact entry kind enum at target.",
+  "SET_SYMLINK_TARGET": "Replace exact synthetic symlink raw/canonical target at target.",
+  "ADD_GRAPH_EDGE": "Value is FROM->TO; add exactly one directed edge.",
+  "SET_GRAPH_RESOLUTION": "Set exact graph-edge resolution state.",
+  "SET_READ_BEHAVIOR": "Set deterministic synthetic source read schedule.",
+  "SET_FLAG": "Set exact boolean field; value must be true or false.",
+  "SET_COUNT": "Set exact nonnegative integer field.",
+  "SET_RANGE": "Set exact range-mode enum at target.",
+  "INSERT_SOURCE_FORM": "Insert the exact synthetic AST/import/package forbidden-form fixture named by value."
 }
 ~~~
 
-For row ordinal N:
-- `fixture_builder_id` = domain-map builder;
-- `mutation_action_id` = `mutation.REV18-ADV-NNN`;
-- `governing_callable_id` = domain-map callable;
-- `observation_probe_id` = domain-map probe;
-- normative-row hash = SHA-256 over normalized `domain + "\0" + case + "\0" + required_outcome`;
-- expected result is derived only from normative outcome text by this closed precedence:
-  1. Oracle-isolation outcome containing `negative scan fails` => `STATIC_REJECT`, failure code None, detail `ORACLE_STATIC_REJECT`;
-  2. any exact token from `EvidenceFailureCode` => `EVIDENCE_FAILURE` with that code;
-  3. `fail P25`, `fail unless`, or an unqualified `fail` in all non-Oracle domains => `EVIDENCE_FAILURE/DEPENDENCY_INVENTORY_DERIVATION_INVALID`;
-  4. otherwise => `PASS`, failure code None, where `PASS` means “the governed callable returned normally and the independently observed state matches the normative row”; it does NOT mean Generation-B eligibility or a successful domain admission;
-  5. parser/canonicalization/classification/blocking tokens such as `REJECT_UNSUPPORTED`, `NON_NATIVE`, `SYMLINK_CYCLE`, `CANONICALIZATION_FAILURE_HOP_LIMIT`, `BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE` and `ineligible` are retained in `expected_detail` and must match the probe-observed detail exactly when present.
+Every action kind uses this closed interpreter contract:
 
-The mapping is therefore deterministic for all 316 rows before any implementation registry exists.
+~~~json
+{
+  "M1R_CONFIGURE_ROOT_CLOSURE": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "FFMPEG_CONFIGURE_KEG": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "S4_CONFIGURE_ECHO": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "CLASSIFIER_CONFIGURE_BYTES": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "MACHO_CONFIGURE_CONTAINER": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "LOAD_COMMAND_CONFIGURE_NUMERIC": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "GRAPH_CONFIGURE_DEPENDENCY": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "GRAPH_CONFIGURE_CONTEXT": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "TOCTOU_CONFIGURE_SOURCE": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "DOMAIN_CONFIGURE_MEMBERSHIP": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "OPTIONAL_SEEDS_CONFIGURE": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "INVENTORY_CONFIGURE": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "ORACLE_CONFIGURE_SOURCE": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "VENV_CONFIGURE_NAMESPACE": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "CENSUS_CONFIGURE_ENUMERATION": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "CENSUS_CONFIGURE_SYMLINK": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "FAT_CONFIGURE_STRUCTURE": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "LOAD_COMMAND_CONFIGURE_STRUCTURE": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "PATH_CONFIGURE_CANONICALIZATION": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "PATH_CONFIGURE_HOP_BOUND": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "CENSUS_CONFIGURE_STABLE": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "CENSUS_CONFIGURE_CLASSIFIER_TRANSITION": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  },
+  "MACHO_CONFIGURE_HEADER64": {
+    "interpreter": "apply FixtureMutationOp records in listed order to the neutral builder fixture; no branch may inspect row outcome or expectation",
+    "permitted_opcodes": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ],
+    "postcondition": "direct read-back of every touched target must canonical-serialize to the action_args SHA-256 frozen in post_mutation_invariant"
+  }
+}
+~~~
 
-Execution:
-1. load exact normative row and recompute hashes;
-2. derive the exact plan mapping above and require implementation registry ids equal it;
-3. `build_adversarial_fixture(descriptor)` dispatches the exact plan-owned builder and returns typed `AdversarialFixture`;
-4. `apply_adversarial_action(descriptor, fixture)` applies the exact action and cannot receive/read expected fields;
-5. `install_observation_probe(descriptor)` activates the exact independent probe before the governing callable;
-6. create `AdversarialExecutionRequest` containing no expected result/code/detail;
-7. `invoke_governing_adversarial_callable(request, fixture, probe)` executes the exact governing production callable; for a static-reject oracle row it executes the exact oracle inspection before any production call;
-8. probe records actual call count/effects/result;
-9. comparator outside executor compares observed kind, failure code, governing-callable identity, probe identity, call/effect counts and expected_detail against descriptor expectations; an otherwise-normal call with the wrong blocked/classification/detail state fails.
+The expectation-free construction manifest is:
 
-The executor is forbidden from receiving or reading `expected_*`. Meta-tests replace the executor with no-op, unconditional PASS, expectation echo, and one that never reaches a descriptor requiring the governing callable; all must fail. Separate mutations of builder id, action id, callable id, probe id and expected result must each fail validation/execution.
+~~~json
+[
+  {
+    "row_id": "REV18-ADV-001",
+    "normative_row_sha256": "9a7db1bcf193c16a8f565e06d49863c61c6866069c4744e47bf8ee8de92af842",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "m1r.interpreter.path",
+        "value": "/opt/homebrew/Cellar/python@3.14/<versioned-keg>/bin/python3.14",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "64985833a47e21e898919bfd66f49d6e64c8a3f4af385691e3f8f8366c3bca22",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.interpreter.path"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-002",
+    "normative_row_sha256": "08e8ad3da74f9c414ee8f78e8627cb48e0de57662723a6450bef79d43f5a8c34",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "m1r.interpreter.path",
+        "value": "/private/tmp/copied-python",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a0aca3bae0c163b52955d7aeea3a5efca3ec7ae151b659ed9820b27e87c0fa46",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.interpreter.path"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-003",
+    "normative_row_sha256": "8b80008e166ff88b333d7c86fb7db111143a1c23fe6a57bc5875e62491cea0bb",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "m1r.interpreter.identity_mutations",
+        "value": "WRONG_VERSION|WRONG_ARCH|WRONG_DIGEST",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "d67dc20827626ff61c9e6e03398f6de950719c90f6aea75325d03744b08c78aa",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.interpreter.identity_mutations"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-004",
+    "normative_row_sha256": "3717d700f914553acca1c6faafcf5a50f583867176245a710eea64df251e42eb",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "m1r.venv.root",
+        "value": "/private/tmp/vip-gate0/<generation_identity>/runtime/python-venv",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "m1r.reservation.exclusive",
+        "value": "true",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "m1r.entrypoint.target",
+        "value": "FROZEN_BASE",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "m1r.lock.binding",
+        "value": "EXACT",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "m1r.profile.binding",
+        "value": "OWNER_PINNED_MATCH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "e21b6df1a560fa3c2c5f5e7a62f6b9bea4a9ea2a53cab3a2433600269272935f",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.entrypoint.target",
+        "m1r.lock.binding",
+        "m1r.profile.binding",
+        "m1r.reservation.exclusive",
+        "m1r.venv.root"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-005",
+    "normative_row_sha256": "3d7e0035226d8e0a625f13fe5c52f7aa31a3dfe318a5d2357aa2949c6afa8de2",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "m1r.venv.root",
+        "value": "HISTORICAL_STAGE_A_ABSOLUTE_PATH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "edaaf92331c66852986f2c62b5a06c666deb6b22b9f4a6021563178ac667264f",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.venv.root"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-006",
+    "normative_row_sha256": "8e30ced810c6666bc5242deff1ebcafbfcc8467f1fb5d0da3d357708802308f0",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "m1r.entrypoint.target",
+        "value": "NOT_FROZEN_BASE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ae9b558e416aefa45583782e89743c01dff7efeeea2dc110273a197e8626c369",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.entrypoint.target"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-007",
+    "normative_row_sha256": "549a1f34c69c28fb4c1ea7e52748de67332c4380443f20e16a3e5769f1ef1d8c",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "m1r.lock.binding",
+        "value": "WRONG_DIGEST",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "76198cd3d0358fa0ad0dc374fd9288a7a77931f5181cf290aea5988d590ceea2",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.lock.binding"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-008",
+    "normative_row_sha256": "cdefd0dee0dacce34fba75e954ca264196b697220550ae639b2d09a458786ae4",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_ENTRY_KIND",
+        "target": "m1r.scan_root.descendant",
+        "value": "DIRECTORY_SYMLINK",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "17df2c17771a1d9d637c5c3a39ef7ac980492f05d536c2922564ab7b033313ca",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.scan_root.descendant"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-009",
+    "normative_row_sha256": "5e7fb31e412473f70e6b6b8c1343d8eac6aa1abcf8c68941b4acb31d43dea520",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "m1r.native.filename",
+        "value": "native.weirdext",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "753aa1f0fcf6915d40eb6316de7804db04a675f486a51dc45d2b6a653d21c73d",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.native.filename"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-010",
+    "normative_row_sha256": "d396f8159d234cc0ca8164b083d00106f840e7e1cb512f885708fe3ba44cff61",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "m1r.candidate.filename",
+        "value": "fake.so",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.candidate.bytes",
+        "value": "00010203",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "1fca6e7843c385a59267421e6547e605c2a646f0db36130f608176b2075a46d6",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.candidate.bytes",
+        "m1r.candidate.filename"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-011",
+    "normative_row_sha256": "d234e12ca6c02e2deb96c274019ec94ac76dc59ade38c32608085a264fbf9979",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "m1r.native_members",
+        "value": "INJECTED_NATIVE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "4fc7372148288263d79b4376da7dda25be48571f85cf36361abce9cf83b5fc03",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.native_members"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-012",
+    "normative_row_sha256": "fcc4a5b02dda2ccffd8480ad3a5b3e125923ebdc0721a8f60a3676c1eeb4c6b9",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "REMOVE_ENTRY",
+        "target": "m1r.native_members",
+        "value": "BASELINE_NATIVE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "21df4de7bb9d7ec8ad21d816effb4b754166740a2973bceaa4f7a30804a2cc11",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.native_members"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-013",
+    "normative_row_sha256": "0b9e9983a3e0e88ed0eac2df327f446307bd37b09c3cd5c2d56124696233d432",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.native_members.BASELINE_NATIVE",
+        "value": "FEEDFACE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "195114f848de8615604233d9b26d609ec2ab3a252c277619eaf58f694a8c2d66",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.native_members.BASELINE_NATIVE"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-014",
+    "normative_row_sha256": "8e49fda23c399d46ed8490b0a8e9e727440ae100e32e23f2fd74236042260dbf",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "m1r.serializer.duplicate_row",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "e551ef69a1123e56c85b6e965a0215721cd55d279222139b6b431465dfef6760",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.serializer.duplicate_row"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-015",
+    "normative_row_sha256": "37479f0ecdf38c99a5b5da231e13c8291974018bb4aa4080899b5914285d6a90",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "m1r.enumeration.order",
+        "value": "REVERSE_BASELINE_ORDER",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f5c4c3915b058e698426ad7c58c7471df1737afbab6ccf55561fb917e32d671f",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.enumeration.order"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-016",
+    "normative_row_sha256": "e8f7116fdf33d58097c47107421d6844130cfea68750f3b8338e6e2a5bb4ac98",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "m1r.non_native_bytes_mutated",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "3921bbc5b212d4af10b279e4686f4a9f15c5df6bcbf67ee46b95e7bcf8c20da5",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.non_native_bytes_mutated"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-017",
+    "normative_row_sha256": "a1cc7bcb1179af8674742dd21028b0b002cc658ef65ad5db99b03c632c14995d",
+    "domain": "M1R roots / closure",
+    "builder_id": "adv_build_m1r_roots",
+    "action_kind": "M1R_CONFIGURE_ROOT_CLOSURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "m1r.baseline.state",
+        "value": "NOT_OBSERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "eb5fac6d6ed97fc782e2dd24991edffa5898cda700e754fc2bcbf7d158534a41",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.baseline.state"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-018",
+    "normative_row_sha256": "41be9a59122f02d75385e76641fcaad45dda23412fbb7c94a537b92cd785823e",
+    "domain": "FFmpeg coherent keg",
+    "builder_id": "adv_build_ffmpeg_keg",
+    "action_kind": "FFMPEG_CONFIGURE_KEG",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffmpeg.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffmpeg",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffprobe.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffprobe",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7fa0e3a06036c54f401af1bc02bffea958bc1dba04f6d825f980127dd9b39111",
+      "required_targets": [
+        "ffmpeg.ffmpeg.path",
+        "ffmpeg.ffprobe.path",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-019",
+    "normative_row_sha256": "751610cce38c29e0bc090ec4c6a66f17093b543ff947fcaf7763ebd7f60b3d42",
+    "domain": "FFmpeg coherent keg",
+    "builder_id": "adv_build_ffmpeg_keg",
+    "action_kind": "FFMPEG_CONFIGURE_KEG",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffmpeg.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffmpeg",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffprobe.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffprobe",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffprobe.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<other-keg>/bin/ffprobe",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "265ab964c30be28ffa158a92130990f635ce871a416d143d66c94113f0eec836",
+      "required_targets": [
+        "ffmpeg.ffmpeg.path",
+        "ffmpeg.ffprobe.path",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-020",
+    "normative_row_sha256": "e60dc540f69db8bfa830f4fc7cd584b245fa087ad8d4bdbfd6b7ecfdb2f329c5",
+    "domain": "FFmpeg coherent keg",
+    "builder_id": "adv_build_ffmpeg_keg",
+    "action_kind": "FFMPEG_CONFIGURE_KEG",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffmpeg.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffmpeg",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffprobe.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffprobe",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffmpeg.path",
+        "value": "/private/tmp/ffmpeg-copy",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "1b9d761fa5c90ac89c3ec1c6dcb561174a74c8b073f03bd76bbad9951673d6e9",
+      "required_targets": [
+        "ffmpeg.ffmpeg.path",
+        "ffmpeg.ffprobe.path",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-021",
+    "normative_row_sha256": "b14617993cb86bdc69cf84106f34de3706f8d3c1a8e584dca6f2ce6d86ec3cc5",
+    "domain": "FFmpeg coherent keg",
+    "builder_id": "adv_build_ffmpeg_keg",
+    "action_kind": "FFMPEG_CONFIGURE_KEG",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffmpeg.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffmpeg",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffprobe.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffprobe",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "ffmpeg.mutable_alias.targets",
+        "value": "KEG_A|KEG_A",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "c1667393d321e7478e7da00d2f66d1d0e52c0f6330479cc730ed1dde659fbab5",
+      "required_targets": [
+        "ffmpeg.ffmpeg.path",
+        "ffmpeg.ffprobe.path",
+        "ffmpeg.mutable_alias.targets",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-022",
+    "normative_row_sha256": "d12d8c8cdf7dd36858f07a41795f8614114945d295261aac5c9046b140f32015",
+    "domain": "FFmpeg coherent keg",
+    "builder_id": "adv_build_ffmpeg_keg",
+    "action_kind": "FFMPEG_CONFIGURE_KEG",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffmpeg.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffmpeg",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffprobe.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffprobe",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7fa0e3a06036c54f401af1bc02bffea958bc1dba04f6d825f980127dd9b39111",
+      "required_targets": [
+        "ffmpeg.ffmpeg.path",
+        "ffmpeg.ffprobe.path",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-023",
+    "normative_row_sha256": "fc8961dfa18ce5f1b82baa0908364d06865f2d09eecaf4085c00a4599b5847cf",
+    "domain": "FFmpeg coherent keg",
+    "builder_id": "adv_build_ffmpeg_keg",
+    "action_kind": "FFMPEG_CONFIGURE_KEG",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffmpeg.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffmpeg",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "ffmpeg.ffprobe.path",
+        "value": "/opt/homebrew/Cellar/ffmpeg/<keg-id>/bin/ffprobe",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "ffmpeg.identity.digest",
+        "value": "WRONG",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7ff4411cca1aca7a5b65278cd38f9ccf8edf044207e30962da95963e52f1eab8",
+      "required_targets": [
+        "ffmpeg.ffmpeg.path",
+        "ffmpeg.ffprobe.path",
+        "ffmpeg.identity.digest",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-024",
+    "normative_row_sha256": "0582a080e888f49b3a393cb7a036b4d1fbebff9f99317269810c4ec2d8bc494a",
+    "domain": "S4 A2R/M1R echo",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "s4.keyset.mode",
+        "value": "ACTIVE_EXACT",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "s4.keys",
+        "value": "UNDECLARED_KEY",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "1c809eaaf38da53bc045a3ec228fd99d5fa6ebe4fa87e31fb7c53f5b99539fb6",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.keys",
+        "s4.keyset.mode"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-025",
+    "normative_row_sha256": "b29af4fb58c06e6b35ec31f12eb569b27c04505822512e6ff89f593f517fbae7",
+    "domain": "S4 A2R/M1R echo",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "s4.mutation.family",
+        "value": "OMIT_EACH_REQUIRED_FIELD",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "dd1738f1fb3775c93211eb40989751fae55b9b5ca2bdc7c730bdd9b582268bfe",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.mutation.family"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-026",
+    "normative_row_sha256": "4d34c3d6b660c34b7a583a401d5cb4d25790a99cf21ce07e0aa4118eb99a8a33",
+    "domain": "S4 A2R/M1R echo",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "s4.keys",
+        "value": "UNDECLARED_KEY",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "c130b6d3c3bc437ec237dc0624311cd944c40d25d910bd71ebb00675f31c0126",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.keys"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-027",
+    "normative_row_sha256": "81de0b88e5b1d497ec2264cc08827e18464d90d977d8a65e6a2b93f182d7b800",
+    "domain": "S4 A2R/M1R echo",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "s4.mutation.family",
+        "value": "WRONG_TYPE_EACH_FIELD",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8378d5923040ec9d4cf46e665a4ab1db4b07a2cfa020fb802609d7de7940adc3",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.mutation.family"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-028",
+    "normative_row_sha256": "e46a8a1235254297bdabbb7a8482c408c148486f42a1812655d4d97c4ca2a9ee",
+    "domain": "S4 A2R/M1R echo",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "s4.echo.truth_binding",
+        "value": "CONFLICT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "4953002bfdf63514826c3b1b4bc4fd9db01dc79b2f39d1c1bbb17608a6fb3515",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.echo.truth_binding"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-029",
+    "normative_row_sha256": "2ce78be7d62e6408a58205aefe9fda1573e7318bfc0c684dbd803dcc260495a9",
+    "domain": "S4 A2R/M1R echo",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "s4.state",
+        "value": "NOT_OBSERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "54891c8ba377fd0baab86c5d5c8ee42c62e422db6670764f66cc5d4bcdecaec2",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.state"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-030",
+    "normative_row_sha256": "33770f726ffdb0960f879eaa86802cb2fbd9d5b77922e682d00857014a0f9007",
+    "domain": "S4 A2R/M1R echo",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "s4.state",
+        "value": "NOT_OBSERVED",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "s4.digest_count.invalid_values",
+        "value": "NULL|EMPTY|ZERO|SYNTHETIC",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "045731e636aac2f31fbd6f5908955a436f51257ab5d3ba4e93402d19ba0693de",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.digest_count.invalid_values",
+        "s4.state"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-031",
+    "normative_row_sha256": "0a56414ecf97bddbfad63862c7bafcba56652156752b4ae258c3fef0b785463a",
+    "domain": "M1R wrapper",
+    "builder_id": "adv_build_classifier_bytes",
+    "action_kind": "CLASSIFIER_CONFIGURE_BYTES",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.wrapper.input",
+        "value": "",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+    "probe_id": "probe_classifier",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b98c511d6bb286f999d7f0491eaa05a3345799e292b2ad4f2386c4f57b51566d",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.wrapper.input"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-032",
+    "normative_row_sha256": "99196bd2aed9b4220ed9da2e50bcbf95f4f6bbd030e748c52279dbce3b06eaa2",
+    "domain": "M1R wrapper",
+    "builder_id": "adv_build_classifier_bytes",
+    "action_kind": "CLASSIFIER_CONFIGURE_BYTES",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.wrapper.input",
+        "value": "00",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+    "probe_id": "probe_classifier",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9b3ea4c615fd723a3f35103129b302bf42ad37076839269d82a4d11a8c9ed60c",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.wrapper.input"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-033",
+    "normative_row_sha256": "d7309e3a4b19b07841a0d95747f4e084975f11ef48c9598fb61e98529035d699",
+    "domain": "M1R wrapper",
+    "builder_id": "adv_build_classifier_bytes",
+    "action_kind": "CLASSIFIER_CONFIGURE_BYTES",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.wrapper.input",
+        "value": "000102",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+    "probe_id": "probe_classifier",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "4a4bd2e819c8153dc57d113e7e6554e468717dc9ff7a1568f20200eeaf447568",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.wrapper.input"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-034",
+    "normative_row_sha256": "a64d71619d19a4de584cfa37dea247ae21b4a0ae9a5ffe2041bea9e401a929cf",
+    "domain": "M1R wrapper",
+    "builder_id": "adv_build_classifier_bytes",
+    "action_kind": "CLASSIFIER_CONFIGURE_BYTES",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.wrapper.input",
+        "value": "66726f6d",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+    "probe_id": "probe_classifier",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "e73ce6aadd98fcbe30a14a8132ecb4c0a1af1ec70a4a65fe6699f289ba9deb27",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.wrapper.input"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-035",
+    "normative_row_sha256": "27aa128a56e75f7ab1768bc32a646b7cc65859409849ee02202a7e3466105ba0",
+    "domain": "M1R wrapper",
+    "builder_id": "adv_build_classifier_bytes",
+    "action_kind": "CLASSIFIER_CONFIGURE_BYTES",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.wrapper.input",
+        "value": "7b226b22",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+    "probe_id": "probe_classifier",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "68a71edbc4a26ab73e4b3b06e3f506d04257d030f9a66b06e2df841cf02efb3b",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.wrapper.input"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-036",
+    "normative_row_sha256": "9dec7f4031c7e92552b925aad3f5b12eaea409e2f2fef190d9d320fb4abaa0b7",
+    "domain": "M1R wrapper",
+    "builder_id": "adv_build_classifier_bytes",
+    "action_kind": "CLASSIFIER_CONFIGURE_BYTES",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.wrapper.input",
+        "value": "504b0304",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+    "probe_id": "probe_classifier",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ca1cfa02337a2055c31e7d7b768a36ce575d1fb3dc5b1e4b33728cd3315fbddf",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.wrapper.input"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-037",
+    "normative_row_sha256": "e9f9ecb75eafd795f1874a463845180a841bef996bb104a00444b6c2df598f7f",
+    "domain": "M1R wrapper",
+    "builder_id": "adv_build_classifier_bytes",
+    "action_kind": "CLASSIFIER_CONFIGURE_BYTES",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.wrapper.input",
+        "value": "feedfacf",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+    "probe_id": "probe_classifier",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "26c643b462a1c5ecaae90f67fec557615be822e53489cc7e0630340f0e6f584a",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.wrapper.input"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-038",
+    "normative_row_sha256": "4befa10005677d6d500c53e480a4a32c94c8cbc7616f222abcc0505d2f11a76a",
+    "domain": "M1R wrapper",
+    "builder_id": "adv_build_classifier_bytes",
+    "action_kind": "CLASSIFIER_CONFIGURE_BYTES",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.wrapper.input",
+        "value": "cefaedfe",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+    "probe_id": "probe_classifier",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "909c65179976e6458ab7ca13fe71fe62c8ead3fb8ad15d3ff4f7e8a56f093fd5",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.wrapper.input"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-039",
+    "normative_row_sha256": "a8a3c1a12c910fd161a118f10ab752369a127cc04451fb70c943ad2d4cbcef6b",
+    "domain": "M1R wrapper",
+    "builder_id": "adv_build_classifier_bytes",
+    "action_kind": "CLASSIFIER_CONFIGURE_BYTES",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.wrapper.input",
+        "value": "cffaedfe0c000001",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+    "probe_id": "probe_classifier",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a340b9e59f8a82f0eb1b55840384cbf91c11a240dc4c89a74df5b411a6cb2588",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.wrapper.input"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-040",
+    "normative_row_sha256": "60440388820ce88ab14ad413eb79232fdd58d70579864965ada54efbd1c7088d",
+    "domain": "M1R wrapper",
+    "builder_id": "adv_build_classifier_bytes",
+    "action_kind": "CLASSIFIER_CONFIGURE_BYTES",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "m1r.wrapper.fixture",
+        "value": "FULL_VALID_NATIVE",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "m1r.wrapper.input",
+        "value": "",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+    "probe_id": "probe_classifier",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ab81cf9796f958d845e3723501866fbd7f8e11a4ca0a0b367616e0ac01c0a340",
+      "required_targets": [
+        "fixture.baseline",
+        "m1r.wrapper.fixture",
+        "m1r.wrapper.input"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-041",
+    "normative_row_sha256": "005810e714e01a5614eb2ef88774c2ed08678142fae214581a621e9702bbe28f",
+    "domain": "Native parser entry",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.magic",
+        "value": "UNLISTED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "48d5c06aa01125b7c2ee69940c9848aa86eeb6df69be2333b96ad4023cdd0178",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-042",
+    "normative_row_sha256": "16aae8c03aa2ea5fadaf0eb94f830a8c2835e27b9ff903ccf44cf2eba91c0452",
+    "domain": "Native parser entry",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.magic",
+        "value": "REJECT_UNSUPPORTED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "38e91153e2795002d84123036b2bd48fe01a13e184b1d35ea8d157772c96a0bb",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-043",
+    "normative_row_sha256": "435afd9b99c68a4378bc08f1a80db1592eac01bfc01c62f3633f1b2070e19333",
+    "domain": "Native parser entry",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.grammar",
+        "value": "VALID_SUPPORTED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "5983ba86acc1576ed0d2d6ccddbfe1a603f06b493842094803b6f737d47ea0e6",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.grammar"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-044",
+    "normative_row_sha256": "848ccf4ae8e61e8788cfc15527818237bae7fbb8b0bad0fa6c28b4d591f26587",
+    "domain": "Native parser entry",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.grammar",
+        "value": "MALFORMED_SUPPORTED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ffe37da676806482f02e7efff883db725e6348cf08428bc763e2c765560c2f9e",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.grammar"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-045",
+    "normative_row_sha256": "9a32c01f99edd8851ff2d938dde8d0b358b1d2104437611b0df3b82b4f9ef3a8",
+    "domain": "Native parser entry",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.magic",
+        "value": "EXTERNAL_PARSER_ONLY",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7e8234c6c42f69e660a286552c976bc7412d03801479ccfd13de495fde1669a3",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-046",
+    "normative_row_sha256": "aadd8734eb0b7cef0ed58266e4e15b10c350b148648c7b8c4d5f341463c9ef3a",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.kind",
+        "value": "THIN64",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9f7f0648a39ab6188c8665fd703c36ee6161a78a95ff6084438dfd9a3d7aa2d8",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.kind"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-047",
+    "normative_row_sha256": "4daa60b9a2ee4f84763343f998af1c1bb26ce03a4f6c6b29aa803cc086452575",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.kind",
+        "value": "FAT32_BE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "336b8f4966626421ac5146df36cfc82c252586b2c1bc08bcdbb7e3488e124b69",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.kind"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-048",
+    "normative_row_sha256": "a3c060baa72e9475db72fadac5e68bedf7089bfd3b3f2b4607d99bc6df683d38",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.kind",
+        "value": "FAT64_BE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8ee308e3ce2e3bccf9e1d0b0751765d21a9de5b590bb075957c25982e5fb536e",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.kind"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-049",
+    "normative_row_sha256": "b820b4c3ba1bf0a79e07c53b320e136fa307ba2edf51592f76518c1410992482",
+    "domain": "Native parser / container slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.magic",
+        "value": "REJECTED_OR_UNLISTED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f03caba872e54bc1faecdf7f9e0b4b41591dd98bcf4695d8861c0d4605f1dc4b",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-050",
+    "normative_row_sha256": "025764eeea6bf03fc9dba9e2ecef1e174bf96cdfb9c7a0d8468707aa669d86fb",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "macho.fat.table_truncated",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f3e3255773f39b98f3d649d15665d37fb8ccc4d108afdb96fa208020a4c341bd",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.table_truncated"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-051",
+    "normative_row_sha256": "d91c330ab7d906ee084b2c642c23752f249fc48c4a0130d9e285355d90d4cf8f",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.fat.nfat_arch",
+        "value": "MAX_DECODED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a7684d8f179618485a1cc9da38c89d48dd49af74c7e6b67ae56c4cbcf1989d03",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.nfat_arch"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-052",
+    "normative_row_sha256": "5e0e97cf877403b2b8ebee5e3a669972f115a02cb225cacc222745ec31bb750d",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "macho.fat.offset_size_overflow",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "cdb56a5f5d91a8c254ae5169ee595e9801e4f9f847282b64444acaa54510adac",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.offset_size_overflow"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-053",
+    "normative_row_sha256": "cdd89d21d633c167313a9b174bd33b10ab2445f00713fcbff9dd11960feabe9b",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "macho.slice.out_of_bounds",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "00db4478c2612e566d362c32b973f30f916a95b8703ae06939f591eb94d2ddf3",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.slice.out_of_bounds"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-054",
+    "normative_row_sha256": "68140396259f8460fc9ba5a64cd7038bd2df10ca3c90140b2fa679ca0ec09d79",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "macho.slice.overlap",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8fad3fe49ca2423890fab81b6f26687cbe9f795467667e51091d49e9820428c9",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.slice.overlap"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-055",
+    "normative_row_sha256": "976c3005b1e3cf2f47d49df6080319dd8180ba6f86415f8d5b465183c06b5498",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.slice.alignment",
+        "value": "INVALID_GT63_OR_MISALIGNED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f3859a41c5fe7d7e7d883e7144ab5f5f6a25003cf079a3b0008bfcf6257edb34",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.slice.alignment"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-056",
+    "normative_row_sha256": "9761e5ea8effa961573081af92e1c85a38ad7747ff587d089152ece9dd3adccf",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.cpu.subtype",
+        "value": "0",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "d20547537d3f02ee6aaa82002bef6d297bff9f79d05dc9fa67a8daec05df0cd8",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.cpu.subtype"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-057",
+    "normative_row_sha256": "81d76eb1f901b003f7307f1402931d5ad584a5bb21aa47b160151ac3026d254b",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.cpu.subtype",
+        "value": "1",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "75dcb0060b7aa54d60888ac89abefbd5d08fa378c7a7b747f595415e7ced7aaf",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.cpu.subtype"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-058",
+    "normative_row_sha256": "71fe02ff202d521461a1512fc771914014d0d983651d12a859d7b41fe3675c2f",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.cpu.subtype",
+        "value": "2",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f470ba98b5122d488297e6676caff034c000db5720b0bfc763be0046fdbb0592",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.cpu.subtype"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-059",
+    "normative_row_sha256": "14a9ae49bcd384d08608b4c397e9aa5d0752bffdcc7323b92d56188e8105ceff",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.cpu.subtype",
+        "value": "FEATURE_BIT_SET",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "60ff772c41e86dd64bd5431478135dd0108cadcaafda8c828e6679d207b66efe",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.cpu.subtype"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-060",
+    "normative_row_sha256": "dc6c69edbfb42e37e341c0b8e5cf21c4bb2f4ad285590e6a59465315d6fce078",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.kind",
+        "value": "THIN64",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.cpu.type",
+        "value": "X86_64_ONLY",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "500cb2362074a6e76cd18c66356ee0b5502390805d18d5d5c05ce5b6cf0cc208",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.kind",
+        "macho.cpu.type"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-061",
+    "normative_row_sha256": "29bc3e647d87a886d57679a24f0ead1e3f7c20c7a5e864a26f4a3152f566e94e",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.arm64_slice_count",
+        "value": "0",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "d5777307c3c71be7aba066063ccd523e3c95d8bda81bff3104ffea3d982faa44",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.arm64_slice_count"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-062",
+    "normative_row_sha256": "c9ba1e4c6104ac8300f635db4d3423a487cbae13f9bd1fb162b1aeb1fc6e6123",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.arm64_slice_count",
+        "value": "2",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "83c2c11563a37732f3bfc2da805cffce49b0c25440bb4540f453ad7246315227",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.arm64_slice_count"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-063",
+    "normative_row_sha256": "b4d5768ae97c247aa353872096b36534c274cbef2007548746972f7a8942eede",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.kind",
+        "value": "THIN64",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.outer_inner_cpu_match",
+        "value": "false",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b62a1588b8f962a9c80dfb5f1e399ab018d103e417571bd9b7a9679b2a148edb",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.kind",
+        "macho.outer_inner_cpu_match"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-064",
+    "normative_row_sha256": "581dda9815db979a9ee846c40e4a1286425bba748b66d20d198a34e191cdd7ec",
+    "domain": "Native container / slice",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_CONTAINER",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command_region",
+        "value": "TRUNCATED_OR_MISALIGNED_OR_COUNT_MISMATCH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9d67cde62872b008e46c99734919d8bfc3b931cb36f4658073e920ec548367f7",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command_region"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-065",
+    "normative_row_sha256": "fce6b72e0d6e625bfbc566ab6375dae1598ab4ee641da46ff95646039cb47519",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000001",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2ee4ec53b4d05a5ea758e7ddc6009254e8b5a29732c9fcf832ba6f505f4e83c2",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-066",
+    "normative_row_sha256": "03680cdcac9be9567da0757aa9b8d4a3e8625a66fd527b9fb7cfcee2e0358d2c",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000002",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "45f149fa832492b0557a090853bfb9f0928c1aaf5977f7343b8366c633e2f1d7",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-067",
+    "normative_row_sha256": "8c9b4e4ceec7c104c2adaff909bb872568771671b5059d84c8c8c8c238fc1d34",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000003",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a9080ce196d8c64adbc10bdb0dce70881f74d227e39ff808e45333390a96f7a9",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-068",
+    "normative_row_sha256": "d81b9559a8846f2f4fa80f9ae0a8ba956b1454944fcc2f2f473e81361aaf705c",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000004",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7795adf25dad08414b10cceb07b92890caab86beb85562783dc66ee62c5e4510",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-069",
+    "normative_row_sha256": "3531bf41bc364262154e274aabc4fc9aff8790e685fcb6e7a486b3d70f70e116",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000005",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "e6737460152941354856879a5d773509b25c9c6b84780651a43f5feb80af0fdd",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-070",
+    "normative_row_sha256": "5ce8566e453f7225ac6d53314d60e5588c8acca24550ffb49756e5f8474af673",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000006",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0fb82a55ae1e023c0cc2b47e9ece150af20badaf4dc138d7e730599341d62452",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-071",
+    "normative_row_sha256": "450eb331d34b5fa883f7628d5046ab167e309b09c46a690c00282f5ad5552958",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000007",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0be839c4bc5c5d0fe9b5a1b7d8298ad6b5b1c224d26c3238f027c41dfb26ac03",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-072",
+    "normative_row_sha256": "396b56505e44faa743ad04db74a011661af5c2cea2c4aa1ed7530928d939f7b7",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000008",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b8d9e9bdf503bba39c208fe4ddcea1e342f890850d5c4bb70dab2eeeb7a3f21a",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-073",
+    "normative_row_sha256": "e7b165b67c12527d41d9f79fb28e73434a5a9f99eaf3eb71b87d77be8f270f4b",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000009",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "359e1703a87ad8666be0c14e34b218aab18d6a636075a739e44b88812d668722",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-074",
+    "normative_row_sha256": "d2b4ea36741fd868188f37ab8c3d9b8bb1b5b11aca938d141a8b2aa3536c43fd",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000a",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "76dc215397d420ee1952935fcc005da06278151fbd1d78bc19ad250edaa2ddbd",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-075",
+    "normative_row_sha256": "7573fb025e3a296dbece47150fcc1257f5360fddc36e5ed16c4cf3a94ec3a8ec",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000b",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "c332f471765923a522a1bad45d64be3cbbf4c3ce3189d8e3619c3e65ef546e69",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-076",
+    "normative_row_sha256": "309aedae30d335ca1a8ab14d53f7441fda8657d08ac8d58d993af916014c9f32",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000c",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "50d439a410fc7ad7b1510637598f9a3b759234167fdf3776be9ddd8d2b6c499e",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-077",
+    "normative_row_sha256": "bcaac60fe0c98abc515797dabc45fd7937d08f3e0df183e6edcaad292a306bb1",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000d",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0ed9bf5fa60843ab20e867666414c27e29fda4a3907f56fb5af6669fccc129d3",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-078",
+    "normative_row_sha256": "26cb3db755d6fd63d5d2213d2de2bf4918e151963c9595ac8dee07f81c80322a",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000e",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "02004694067e2f8018c6876e011c3dbd7237f41544e9a70c70ae55cc15db5c3a",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-079",
+    "normative_row_sha256": "657e15ab2b6fbcb7e1a5f446c64a634e812e61c375d720eeb409aba41c9ce2ec",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000f",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6023f82eed9d67d942874cc15e66cd5f202a075dbd0f576797b1baa4fe4eb432",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-080",
+    "normative_row_sha256": "43ce8fb3463266e5858dc40fa33bccc09a6fe95731a80f027d82411dc475987d",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000010",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8f267c337ac5b1c4c6310c9a061ca4ac2ebb86320bc2f786a7e40f0b45f5ed7b",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-081",
+    "normative_row_sha256": "0672f51080b7cb014799ae494f7c8a35c07315d247e8c67e6197093bc95981ca",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000011",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "536750294757de3ae100dc3ce2ec90fa5c681c0587bf6ad282ad9ad27e5669f3",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-082",
+    "normative_row_sha256": "adac144d96563cc68687aa3773ad11032a5fc719d666daf548efbc36bea6edaf",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000012",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "38fee3bb9bd6b6dad10c69c3bf3f7f98f8e83241868ac3290b9d1014c6b38d8e",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-083",
+    "normative_row_sha256": "2f715b3078c8caff064fda3a240dfdd253a15ed1e4b6b47b7d7658d872a74285",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000013",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "d05b6c600597b49188561eb80f05ff3c27cf1d7ced270bd34cab9987df5d314d",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-084",
+    "normative_row_sha256": "af880ff5e746fe1dbdb415350cacec324c318af2b30083b612a38ad5178a612f",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000014",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6e1770ebbae7d162f00ed5ea162dc4a4603457d1ef86de5a53e7290cc416fc0f",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-085",
+    "normative_row_sha256": "e7104198d26366014d417380eb20ea0c6c9b44d0a086b2bbf0d7281d18de553f",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000015",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "4271e2fdcb429e909be5bdd2c4ca58f14d1cf25f00e6353098913ba553f48142",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-086",
+    "normative_row_sha256": "a5a1c2a7e0330a4cd9920b0b30b2fdbe5edd8e1aa5c03b89b5b6684b5b80eb6b",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000016",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "faccaf33b65082f8e68927e08b08be6829b9d40d9d650e43e541931a98804a15",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-087",
+    "normative_row_sha256": "44fa426d6bb5000631ec0c0b3460e634f53022c78c5d9844568e6e34ed240369",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000017",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8b43a104913bc34a43babb44bbdb172c02c9e82dd60e2141d386b5a183467fb6",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-088",
+    "normative_row_sha256": "38ad2bab6838a2fc39c3765e6f82469b5ff2f0c65e781aafa184a9118af175a4",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000018",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ecc8d5bb0567297f31b5dd2892c830903e1ce9a7e7d555d5492191102e12e056",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-089",
+    "normative_row_sha256": "1785979f0e008660ac50495cfd00f23bab58439b3ca66040b60cf4c8b2e91f31",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000019",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9d2143404f9941d07fffb7d3247dcf834282eccc467a60dc35c8488ec93f46b4",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-090",
+    "normative_row_sha256": "e3ea792c60773a5d45706a23adcbbfa49c0fafbc140e685e0580c3e4b8956c98",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000001a",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "018a510c14872f65484eedb46b6713c5073a1f629184bc3bc6f277fbcacbed9f",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-091",
+    "normative_row_sha256": "47e0351fa1a6e26c9b6c3e2cd910b4d5bba20aae5b15d31fda3ab37ca75c962b",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000001b",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "db963ff4521e74329e42a64ae47f154aaac464a631d66e65acf36d5b9279f278",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-092",
+    "normative_row_sha256": "21b070a0df52b7df05339b69af4cd1e041f4e5ac590b8891bdb4455f06b65c92",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x8000001c",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "531f72c647663b4c934e21e75739ebe95a7e9b8dace160f2546c2c4ec0aa0f66",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-093",
+    "normative_row_sha256": "23e43bc0f892947f14a754b560c031479bf0845bdab30c88c4c168fc392835e9",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000001d",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "4a8fba7face5949027f77a3858889b96c8062b1bb9dc60cd5ad5dd40a296ff1c",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-094",
+    "normative_row_sha256": "5328dfce4a265ad488bfb87a2b2a336baf319c769fdc18ec0eaf02f9e9eb0366",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000001e",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "46db8ff75eb81066057578cde5b98c33409f70c2085fab3dc4d971f33682eb94",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-095",
+    "normative_row_sha256": "ee22b49d7a5114256e186c623a85b6bdb053cc03d462cebe85c546f43d8e2bd6",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x8000001f",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b4ac01ccd067e34ed27cb0915ec11aca91f4a1d12903457fce9396c7093507f0",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-096",
+    "normative_row_sha256": "b20d7462e76928eae8d472ee8b7b46ba612e1570cb216e3d072504afd4931c20",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000020",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "c3498210aac705b779b45215af28728b255e03dc3c1f9a4542755061c7560f88",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-097",
+    "normative_row_sha256": "bcd83cbcd31d26bf6c71698c0d303869847f996267be2c14cae31bf3dab5de4c",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000021",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a0eeab8f6bff0484151464624084e2d5f03b1f332db2360950a652403f9a2277",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-098",
+    "normative_row_sha256": "92ff5584849be9f1a88449e37ae3ed3d53368c97fbd89c25618d8c2cfdf0f108",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000022",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "3867fe319ad226764956cacc9874507e84b97ce189bf154cd0819e09c90b6ade",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-099",
+    "normative_row_sha256": "b8fdf18572dec18573932819037e3c52cd7e7d735eff8c28e4cfe767c662790d",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000022",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "bfaca7ef511c2a178578f37d88ba7795534274310da748d26d811119e161d9f5",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-100",
+    "normative_row_sha256": "d055d18fcbe576a3917728b13989f12cb452f2f762139b35370ec8496872ce08",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000023",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9102e2267fd70ce62147f55ac44642b7f509a96e45a7a219ff4591d8a6d62bd7",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-101",
+    "normative_row_sha256": "756908fb71ad71409c0821556029da3b157aaecdfa2dc39172a64b8938d3ac0e",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000024",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "1781bc591d95b73b1818c018f94f82d7aff12e87f3e286f6d9fb89f96c2fb313",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-102",
+    "normative_row_sha256": "bcc15434735f21538499553fc6eafc728dc97e51db0576b5b49277dbe30d2cdb",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000025",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ff14e070a15a66159bb06e86e029948458fd7ec2cf3da446607743c26b106c4b",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-103",
+    "normative_row_sha256": "19abaae5823bd01bcbccc870eab9919a250d516b89932993cc68e86782c9476c",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000026",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "eaf4eaa9d12b6539cbbd0d8e33a22e04fcb42044431268dac8827a47ba19ab54",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-104",
+    "normative_row_sha256": "aeec544bbcd37a43f1cd241fa9018f014a2784882d133edae9ad43dd81248b45",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000027",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b51ac27e03ba9021050aed42e2504d384a013f522e146ffc4fc266230869b2b1",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-105",
+    "normative_row_sha256": "0f7904366f49c54f54d9de1642ac07776efb4b9a2147f738395d79e15e355e44",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000028",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "09b9463932ffb8212cd935ec4b48d9e7d69662455f9a3512edebf66f1d447fba",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-106",
+    "normative_row_sha256": "fd1a692fbe1850f18372e0d6345278d3e947dcc4d12d2a84b43f1f9de0784194",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000029",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "cce7a63d1035303bcfe2d67b7d234645d6fabdbb76e23dbcfdfe9d5788b0efec",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-107",
+    "normative_row_sha256": "d3a43454b67f160216fc8b17b45a038a57a9e022750de1480e87d8145031ac50",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002a",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "361d57ae6628c817ac1c6fdd339217ecf371f1a917386cbdfaa9ba59b659bad2",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-108",
+    "normative_row_sha256": "6883ba67fb0bedb704bd9fc1ca6a4f1cbb2dc22b4725e678732f8fa23112d381",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002b",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b0807a38068770dab39e57933053116018cfd5303ef6fd69066d10918f75518c",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-109",
+    "normative_row_sha256": "6dfa717a126736cce701861744e912d956ed75508efeea3af67ad37dea8d459c",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002c",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a1e535526fe58c2a17690259f44bc3b739916bd39a62c5cc378ee79ee929a2c4",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-110",
+    "normative_row_sha256": "086949cbe5bedb01913f6342dd6873dc27a06d7ad12aca2c5f64712e7ed802e6",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002d",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "38713b20a40dee78979a3687f581528f625a6740c7b13a3fa14c052bc9860613",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-111",
+    "normative_row_sha256": "02f3de4bddb24a29233ef044f5adecaf8f6bca06ee4bcb8aa9c25da978c907b6",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002e",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "c9626138752675410d08368c6acb1a77197937c7d2a381fe0133ba2fd825e094",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-112",
+    "normative_row_sha256": "431b11f268604d9aa5266d3b8bd7b026f6369fb3040d51c35ddf9b0d48a43f77",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002f",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "e991a21d8067a1f01342b9158afb1af3437273e1b513b5f74d92806465cd5b12",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-113",
+    "normative_row_sha256": "e16e577a7faac9b0d875b7d6b75ff33fe238e3674f7aa06205bf506398b87706",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000030",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f45fa19fac80db2e6375c6b10f2ed54386bdaa6ebeef7ea21dc5fa1685bff754",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-114",
+    "normative_row_sha256": "a1a554495f242189dd916160ad4b882f0dd9aa2caf365b2fa3ad3d9a2b04c820",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000031",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "d0ea150d9ecf1be523744d1f61017164e1013741101002bb5218694eaf84a19c",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-115",
+    "normative_row_sha256": "0a01f0b06988ceafa5f3893252927e8c364b6587067bc625683ccf0c9a11b222",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000032",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f5b940a9cbb9c38cbf2ea697f5e27057659ddc0f1bf1ae82bb68644fc7a9dfb1",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-116",
+    "normative_row_sha256": "91b3b7c9cd0d9c8d3058b6325a3806a0f55e3d583c83a2047370c229cc8cff82",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000033",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2727cdc2bef44c205a25adc697ee36ee3548b2006446e81ef2ade85f9c65106c",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-117",
+    "normative_row_sha256": "8e7a8a3e86cbd3200768a635457edf9e54882970981e0524cffdc1a523dd4ca7",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000034",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "3cd811bdbaa268e2b7564034e481426a2071aed0d179280741fb7dfdb8d6e7b7",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-118",
+    "normative_row_sha256": "cb49d71d15253c73f4cba96a075c7affe61f359f8c195599107d6c2c53926477",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000035",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "15139ff20ff0cdd3947857b205601fc1489022b0dd55393da7c3d354720390bc",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-119",
+    "normative_row_sha256": "77b0bedc94f107bb0d59574dd1cca46274fda0b7a8bc941a3b5832999702b909",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "UNKNOWN_WITH_LC_REQ_DYLD",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "1fc614ec93e93db707c82f9c5b6317e76ed1106240e354f3432641f900897d61",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-120",
+    "normative_row_sha256": "6bee3ecfffa1414ece96a471064d0afbc0be09d9ad4af4f27d22fb0e913d129c",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "UNKNOWN_WITHOUT_LC_REQ_DYLD",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "cef91e122441ac2241643e54fd91645daf49ce3eeb4539622df89c9ab9abbe5b",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-121",
+    "normative_row_sha256": "67701adc48f60dfce782902975b119109692f90903fe499a52177878168a0e05",
+    "domain": "Load-command numeric policy",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_NUMERIC",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "EXTERNAL_SYMBOLIC_ABSENT_FROM_V1",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7cb302ac32bedbc761849766a150f247c521df04cd3c24e358b2f470916f8589",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-122",
+    "normative_row_sha256": "2a3f48c8443174409a7ad841c345720e01caac36df0fe102e5446d7fe77020d7",
+    "domain": "Mach-O graph",
+    "builder_id": "adv_build_dependency_graph",
+    "action_kind": "GRAPH_CONFIGURE_DEPENDENCY",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_GRAPH_EDGE",
+        "target": "graph.edges",
+        "value": "SEED->LAWFUL_DEP",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ec917560a592fda5e9ef94da49bb42ab67678007b35478396c629e7ec0eea84e",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edges"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-123",
+    "normative_row_sha256": "d57ac5748660a9e119883998699c5d9356caa2acaa1ee39f63a14d2cfe20dfa2",
+    "domain": "Mach-O graph",
+    "builder_id": "adv_build_dependency_graph",
+    "action_kind": "GRAPH_CONFIGURE_DEPENDENCY",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "graph.edges",
+        "value": "SEED->A|A->B",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ede3a1d91a0b68ddba70764c1d1a7cd1b3ed8ff8f3547da36c1d8420b8c354d1",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edges"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-124",
+    "normative_row_sha256": "1c0bc84a311e32be7c48bb7f6f78bfde9a5463d7360bde21306f62357acc9312",
+    "domain": "Mach-O graph",
+    "builder_id": "adv_build_dependency_graph",
+    "action_kind": "GRAPH_CONFIGURE_DEPENDENCY",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "graph.edges",
+        "value": "SEED->D|SEED->A|A->D",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6f4368a10f8b234392668e154fe31ebb2c3f9a39e24cd835afab98e81564ed50",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edges"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-125",
+    "normative_row_sha256": "85cba56d09105f810f77c595ca509be6fbabd4cff747187cd62796ece1a3c612",
+    "domain": "Mach-O graph",
+    "builder_id": "adv_build_dependency_graph",
+    "action_kind": "GRAPH_CONFIGURE_DEPENDENCY",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_GRAPH_RESOLUTION",
+        "target": "graph.edge",
+        "value": "UNRESOLVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a0a6e86169139f2d4d0c87bce953563bf67818cacc8c29844fe5d3783105cc93",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edge"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-126",
+    "normative_row_sha256": "b1c70d5afa2756646e0832e057b7fb5cc2d78a54f1c6283af90029c62e8dd2e9",
+    "domain": "Mach-O graph",
+    "builder_id": "adv_build_dependency_graph",
+    "action_kind": "GRAPH_CONFIGURE_DEPENDENCY",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_GRAPH_RESOLUTION",
+        "target": "graph.edge",
+        "value": "AMBIGUOUS_TWO_TARGETS",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f5c7613ed91d2aca1f5797af92dc00514c090f7243c801d7ae36c22678b733dc",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edge"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-127",
+    "normative_row_sha256": "4c5fd4f54cbc77c50f33deca568ff028e21913bee7a8cbac6fd7dc49f18188cf",
+    "domain": "Mach-O graph",
+    "builder_id": "adv_build_dependency_graph",
+    "action_kind": "GRAPH_CONFIGURE_DEPENDENCY",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_GRAPH_RESOLUTION",
+        "target": "graph.edge",
+        "value": "UNIQUE_LOADER_PATH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "d0a9a806f533dc736ff9d67e056027a3bc56e68b520b86c917720c5d04cfd21e",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edge"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-128",
+    "normative_row_sha256": "b2c06bcc5d41796c52d415bd5695b25ad5896973054952d6c1abe5855f13a7da",
+    "domain": "Mach-O graph",
+    "builder_id": "adv_build_dependency_graph",
+    "action_kind": "GRAPH_CONFIGURE_DEPENDENCY",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_GRAPH_RESOLUTION",
+        "target": "graph.edge",
+        "value": "UNIQUE_EXECUTABLE_PATH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8359f0fbccc8cc3bde5d2f22eaad12e95e9ce68692830c649baf493548471d5e",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edge"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-129",
+    "normative_row_sha256": "c32051e067a8d7d6be206953516c011ca6622063bb68e8332b0c544df4c3e43f",
+    "domain": "Mach-O graph",
+    "builder_id": "adv_build_dependency_graph",
+    "action_kind": "GRAPH_CONFIGURE_DEPENDENCY",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_GRAPH_RESOLUTION",
+        "target": "graph.edge",
+        "value": "UNIQUE_ORDERED_RPATH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2d477fe811fb854997a21c4557543788e1edfa5d1f4ab5df4b0e4da34aece509",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edge"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-130",
+    "normative_row_sha256": "0469cf35b19feaf03e38c07807e20f75027196dd6aad85512f38de26c8a39d4b",
+    "domain": "Context closure",
+    "builder_id": "adv_build_context_graph",
+    "action_kind": "GRAPH_CONFIGURE_CONTEXT",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "graph.context.seeds",
+        "value": "SEED_A|SEED_B",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9707b75fb59885fe75936ef4bbf3920f544a287967516ffba748a6211ad34366",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.context.seeds"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-131",
+    "normative_row_sha256": "0d856e39162b2a72cded56d1598c4c2bfdd53604566bcc5ef8ecd49be56aa94b",
+    "domain": "Context closure",
+    "builder_id": "adv_build_context_graph",
+    "action_kind": "GRAPH_CONFIGURE_CONTEXT",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_GRAPH_RESOLUTION",
+        "target": "graph.edge",
+        "value": "SAME_ACROSS_CONTEXTS",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a6df05c1063750f3d5bb740e80719207dbeefda9feda368b7c5aab89472a1013",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edge"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-132",
+    "normative_row_sha256": "115f9eeb07b7c581682e50c0bec18b6651e82b0524b61703d1d489c324d428cb",
+    "domain": "Context closure",
+    "builder_id": "adv_build_context_graph",
+    "action_kind": "GRAPH_CONFIGURE_CONTEXT",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_GRAPH_RESOLUTION",
+        "target": "graph.context.install_name",
+        "value": "DIFFERENT_LAWFUL_TARGETS",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "702236d16ebbceb57aab15d0f64ebb65dcf2378127980d3c61ec48b4b9c805b8",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.context.install_name"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-133",
+    "normative_row_sha256": "132e3472f794a7c896092033c6daeaaed88d57989166b99b43210c8edb0b45c3",
+    "domain": "Context closure",
+    "builder_id": "adv_build_context_graph",
+    "action_kind": "GRAPH_CONFIGURE_CONTEXT",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "graph.edges",
+        "value": "A->B|B->A",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "e6985e60e77376455dbcf0d65562e92ffa43deaeb50d91ae4b6f4cc4c5766795",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edges"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-134",
+    "normative_row_sha256": "633a1cbe24d4108178ecce85fa2e861a069f7229e3f1e593f5bdac54bae2ea1d",
+    "domain": "Context closure",
+    "builder_id": "adv_build_context_graph",
+    "action_kind": "GRAPH_CONFIGURE_CONTEXT",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_GRAPH_RESOLUTION",
+        "target": "graph.edge",
+        "value": "AMBIGUOUS_RPATH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ac923e5bcdaf95b5dcd2ace29c9ba527f62972ba13298e2c4538f25213e27677",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.edge"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-135",
+    "normative_row_sha256": "ab78702c4a8458035a67eb2b6fa0c77753c9040b0ace75d83fd681a5dd116bba",
+    "domain": "Context closure",
+    "builder_id": "adv_build_context_graph",
+    "action_kind": "GRAPH_CONFIGURE_CONTEXT",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "graph.enumeration.order",
+        "value": "PERMUTED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "bb85a356ff811ad1f5a5f1b4bfea9ea03a50bbdc0bb6127e884793be50800db8",
+      "required_targets": [
+        "fixture.baseline",
+        "graph.enumeration.order"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-136",
+    "normative_row_sha256": "0b69f9f0cf3126a71d767c1b66e84d76eeb5a9e0cd779cd4c3319ed0b08472ee",
+    "domain": "TOCTOU",
+    "builder_id": "adv_build_toctou_source",
+    "action_kind": "TOCTOU_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_READ_BEHAVIOR",
+        "target": "source.read_sequence",
+        "value": "FIRST_BYTES_THEN_MUTATE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7ad9c00696456481684074ba590275c65d24a721a6910cdf09e6b82bc3c3150a",
+      "required_targets": [
+        "fixture.baseline",
+        "source.read_sequence"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-137",
+    "normative_row_sha256": "83c5b7539414065d11e40fdfaf117b96af9159e6a13000fe3afa5d54505e54cd",
+    "domain": "TOCTOU",
+    "builder_id": "adv_build_toctou_source",
+    "action_kind": "TOCTOU_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_READ_BEHAVIOR",
+        "target": "source.read_sequence",
+        "value": "ONE_VERIFIER_OWNED_READ",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "313146a502ec4bc2faf88004d8b860ed3ca3b2c9309a54df63e79e01ff5cf42c",
+      "required_targets": [
+        "fixture.baseline",
+        "source.read_sequence"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-138",
+    "normative_row_sha256": "0e309e411142073e41b8a5f77e025a77cba313c159a9190c503b8842c8648cd4",
+    "domain": "TOCTOU",
+    "builder_id": "adv_build_toctou_source",
+    "action_kind": "TOCTOU_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_READ_BEHAVIOR",
+        "target": "source.read_sequence",
+        "value": "SECOND_READ_SUBSTITUTION_ATTEMPT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8a8ce9b5ad0e08fca77b7ec76e182f17d6dbfe50d8b67b2f2a865990caf25a94",
+      "required_targets": [
+        "fixture.baseline",
+        "source.read_sequence"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-139",
+    "normative_row_sha256": "73214ebabfdb920e95b29276d6a07d42f0421f9bbd1661f55fa646eed0679c3f",
+    "domain": "Domain",
+    "builder_id": "adv_build_domain_graph",
+    "action_kind": "DOMAIN_CONFIGURE_MEMBERSHIP",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "domain.membership",
+        "value": "M1R_NATIVE_MEMBER",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "d6d205c0d6715ebf5f38a52ed32cb2fc2c0b09c1b1e2c5bb892282dffa8f7bbb",
+      "required_targets": [
+        "domain.membership",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-140",
+    "normative_row_sha256": "81f4de932e7ce3116348fc99554c895587150333618e10c6c06ea6ce030891bc",
+    "domain": "Domain",
+    "builder_id": "adv_build_domain_graph",
+    "action_kind": "DOMAIN_CONFIGURE_MEMBERSHIP",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "domain.membership",
+        "value": "LEXICAL_ONLY_NOT_PROFILE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0fb0dca51103f6ad316b67e2170f6af7d246c26f2136906e161666b129ad2d54",
+      "required_targets": [
+        "domain.membership",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-141",
+    "normative_row_sha256": "4e5eac20a01dab3a1c51a2de851d45ceefbad2659a3e5e59e4f3c30bd14c405d",
+    "domain": "Domain",
+    "builder_id": "adv_build_domain_graph",
+    "action_kind": "DOMAIN_CONFIGURE_MEMBERSHIP",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "domain.membership",
+        "value": "GRAPH_REACHED_CELLAR",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "76e40f12910d94713ac47ad1bd37b76ae27ec86dee49dff58edcad7b6e688c10",
+      "required_targets": [
+        "domain.membership",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-142",
+    "normative_row_sha256": "f7d7d897382c1fed125118ec247c4c50eb827181281bb0716e855ac08c15eb91",
+    "domain": "Domain",
+    "builder_id": "adv_build_domain_graph",
+    "action_kind": "DOMAIN_CONFIGURE_MEMBERSHIP",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "domain.membership",
+        "value": "UNREACHED_CELLAR",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7b70dc07928a0382097d99a4a6152de309bf30a8339b2e2c7d4fd0db6456428e",
+      "required_targets": [
+        "domain.membership",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-143",
+    "normative_row_sha256": "2d0bc6b358a2284accfc9f847f24e4aecfd3d0045c2e9cc2358ca99c577c22c7",
+    "domain": "Domain",
+    "builder_id": "adv_build_domain_graph",
+    "action_kind": "DOMAIN_CONFIGURE_MEMBERSHIP",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "domain.membership",
+        "value": "OUTSIDE_ALL_ALLOWED_DOMAINS",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "33b3fc3c02b82b263e5908f8ede00aa765d737522ab275998283835d3c1c1615",
+      "required_targets": [
+        "domain.membership",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-144",
+    "normative_row_sha256": "eba2a9a379b09d0907dca4c9c8c5a9634d236e5c8b5f9c951a7371342f855dc5",
+    "domain": "Domain",
+    "builder_id": "adv_build_domain_graph",
+    "action_kind": "DOMAIN_CONFIGURE_MEMBERSHIP",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "domain.permission_from_host_scan",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "935be9e840dd85e4c596e9251958d362a5fcf4b842b9e2eabee10f1069102d6c",
+      "required_targets": [
+        "domain.permission_from_host_scan",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-145",
+    "normative_row_sha256": "af1d9c2c4418fd302cee86ff79a5bc4f3a677d2d43537928f970bc8d6923395c",
+    "domain": "System",
+    "builder_id": "adv_build_domain_graph",
+    "action_kind": "DOMAIN_CONFIGURE_MEMBERSHIP",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "domain.canonical_target",
+        "value": "/usr/lib",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "76e4ed2c953871f03f134f92a8499a0e4ad14306d7ac389bc5a24319aaae3dc1",
+      "required_targets": [
+        "domain.canonical_target",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-146",
+    "normative_row_sha256": "78e072880ebc42b41967078cb1243bda0bd495b3e3ecd81a08fab3b50eb96211",
+    "domain": "Optional seeds",
+    "builder_id": "adv_build_optional_seed",
+    "action_kind": "OPTIONAL_SEEDS_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "optional_seeds.registry",
+        "value": "",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "3fdbe4d64a1a8f44445f5a45ca9366ae31b4c697f667b5541fb169f2aac9b8a5",
+      "required_targets": [
+        "fixture.baseline",
+        "optional_seeds.registry"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-147",
+    "normative_row_sha256": "0063dc297d647030b4d3842068d70ea39b92f6915570ad9cbe8a3500e388fe14",
+    "domain": "Optional seeds",
+    "builder_id": "adv_build_optional_seed",
+    "action_kind": "OPTIONAL_SEEDS_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "optional_seeds.registry",
+        "value": "RUNTIME_INSERTED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0a50a22b2a0ed666c4fbbd08c768ed68f654db07b50336503355a689420d48cd",
+      "required_targets": [
+        "fixture.baseline",
+        "optional_seeds.registry"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-148",
+    "normative_row_sha256": "159702e2aa4551788f53e7d1aa54b0e1a19c317349c7c4b06b94bf224dbd9cfe",
+    "domain": "Optional seeds",
+    "builder_id": "adv_build_optional_seed",
+    "action_kind": "OPTIONAL_SEEDS_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "optional_seeds.names",
+        "value": "mpg123|zstd",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "af1b492d41aba68337eda915e9eefdcbac9612b9f2c1ac5556f2ab358d52cf6f",
+      "required_targets": [
+        "fixture.baseline",
+        "optional_seeds.names"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-149",
+    "normative_row_sha256": "545980c06ad7025efb71c5fab54883f6c95d98f102cb8dce6b3567952a6fc16c",
+    "domain": "Optional seeds",
+    "builder_id": "adv_build_optional_seed",
+    "action_kind": "OPTIONAL_SEEDS_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "optional_seeds.resolution",
+        "value": "MISSING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8f7929c066ee0d807739d886f7c68aa3a57f56670319533505f5f1fdb848d559",
+      "required_targets": [
+        "fixture.baseline",
+        "optional_seeds.resolution"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-150",
+    "normative_row_sha256": "5f31cce76ddd6c124268031936f43bc75d480230130af996d288f6364c00d2d9",
+    "domain": "Optional seeds",
+    "builder_id": "adv_build_optional_seed",
+    "action_kind": "OPTIONAL_SEEDS_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "optional_seeds.resolution",
+        "value": "AMBIGUOUS_MULTIPLE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8f7c27cbd0c9611364628b9f85a601e6ecea70aae1265d31a08b308836db158b",
+      "required_targets": [
+        "fixture.baseline",
+        "optional_seeds.resolution"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-151",
+    "normative_row_sha256": "e9706205dede87761ff0f719966ce5f8999ba317ee86236d77ad4ed79c9d0261",
+    "domain": "Optional seeds",
+    "builder_id": "adv_build_optional_seed",
+    "action_kind": "OPTIONAL_SEEDS_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "optional_seeds.resolution",
+        "value": "UNMODELLED_REQUIRED_COMPONENT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "5ea8f500c3f15d310ea61e9534a86076757a0f952cacb4cd1a0aa95e01bf5aba",
+      "required_targets": [
+        "fixture.baseline",
+        "optional_seeds.resolution"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-152",
+    "normative_row_sha256": "0026979a2b2f7f3f0655f09092e651123e27c1a1aa09c7c4bec592f7d72f47f9",
+    "domain": "Inventory",
+    "builder_id": "adv_build_inventory_case",
+    "action_kind": "INVENTORY_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "inventory.indices",
+        "value": "EXTRA",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a5e6d597c986d0fc46327674cd0e1778203dd6ae9583652fde94535714eb377d",
+      "required_targets": [
+        "fixture.baseline",
+        "inventory.indices"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-153",
+    "normative_row_sha256": "d2fd7a288f9972512e1ce3a78b04527820367259df2272be592195139eb74eac",
+    "domain": "Inventory",
+    "builder_id": "adv_build_inventory_case",
+    "action_kind": "INVENTORY_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "REMOVE_ENTRY",
+        "target": "inventory.indices",
+        "value": "DERIVED_REQUIRED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "223c0b06af112ff2a767c5d05a5aa150146fb00b10f34cda04e4bad03f3cf5ed",
+      "required_targets": [
+        "fixture.baseline",
+        "inventory.indices"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-154",
+    "normative_row_sha256": "44931d2c52298f790ebcef272199c920ee94b869531dd0eb2c1d961b02e58a03",
+    "domain": "Inventory",
+    "builder_id": "adv_build_inventory_case",
+    "action_kind": "INVENTORY_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "inventory.order",
+        "value": "REVERSED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9b4d32e139eee57412c3ddfa5e713c85fcc2b25eedf1ef84ab9facaf3c51c821",
+      "required_targets": [
+        "fixture.baseline",
+        "inventory.order"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-155",
+    "normative_row_sha256": "ce6cdf7d7c004c5e33b34f8dc81358d8369a1da9d4838f1a0636de1caf8c2c85",
+    "domain": "Inventory",
+    "builder_id": "adv_build_inventory_case",
+    "action_kind": "INVENTORY_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "inventory.duplicate_identity",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f5f20b08eb30a89be07402dc641dd90f23cce28e587fbc9223b364d3d68d35a8",
+      "required_targets": [
+        "fixture.baseline",
+        "inventory.duplicate_identity"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-156",
+    "normative_row_sha256": "b0fb071dc0abf78834f4b2fff55cb0f91eef1db54b201628afb1999a2ace41af",
+    "domain": "Inventory",
+    "builder_id": "adv_build_inventory_case",
+    "action_kind": "INVENTORY_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "inventory.entries",
+        "value": "1000",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "d77a023018102eed1eac763147125099aa2abb2bf22183ce0747eb9a92a8da67",
+      "required_targets": [
+        "fixture.baseline",
+        "inventory.entries"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-157",
+    "normative_row_sha256": "7121ea6e270317525e718b218f52e4b7b3f5b9f7c696824fc42bf0c0febc27bf",
+    "domain": "Inventory",
+    "builder_id": "adv_build_inventory_case",
+    "action_kind": "INVENTORY_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "inventory.family_membership",
+        "value": "BOTH_REACHABLE_EXACT_M1R",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "494e27798edd186e78c29c251da08ab78948bdc7698faa05c58f855251eb0218",
+      "required_targets": [
+        "fixture.baseline",
+        "inventory.family_membership"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-158",
+    "normative_row_sha256": "2ea4934694bf07f3d65ae5cabb6640a3afd195eb9722b6618359e25b29eba223",
+    "domain": "Inventory",
+    "builder_id": "adv_build_inventory_case",
+    "action_kind": "INVENTORY_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "inventory.proposal",
+        "value": "SAME_IDENTITY_TWO_FAMILIES",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8af5b048c827bbe28f6546e685f28c1f50c3c73084d86aeaeeccde81e281416d",
+      "required_targets": [
+        "fixture.baseline",
+        "inventory.proposal"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-159",
+    "normative_row_sha256": "dd949f33d7be0235a3b16701e8c82e0ad51a7d1e8d3fe90457683f915792aedd",
+    "domain": "Inventory",
+    "builder_id": "adv_build_inventory_case",
+    "action_kind": "INVENTORY_CONFIGURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "inventory.family",
+        "value": "UNDETERMINED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "31da0b20de1ca770d3d847ca11c023876858597a99a6b024ef2f29fbb13c2d3d",
+      "required_targets": [
+        "fixture.baseline",
+        "inventory.family"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-160",
+    "normative_row_sha256": "6b5133644514246d1d83ec6a1fd8edf88e0c5c2a354a93b24fb2e35afc1a688d",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "UNKNOWN",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "44eecb1bd5082bedc830b841fd335cf639b67a91e3dce7bacd2bca1bd224642c",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-161",
+    "normative_row_sha256": "cfce7706be32e426cfe8c98724255f2a2d38777ee0dca96b788ec95baee13016",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "SETTER_HOOK",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "fe7c0b290c1dfe6d5bd9a70498e7f7d82c71ca319f7929593d021d50e69b09bf",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-162",
+    "normative_row_sha256": "e92d71e741cdc046716b7b9db0c129482b06e1995973fbfd4311c2ce98f2b18d",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "FACTORY",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6909254d83471f1fe4ea0d0b8f58046a8733b17e886c8c2bfc616e067a757b0d",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-163",
+    "normative_row_sha256": "2e66a64069058becb76680378741c1bd73a528dc490539a56b3999f88bb6abe5",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "REGISTRY",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "c1ac2790204e883e32e78ee0bc65583b05a9f4e8ad0e0a86ef578db1433ca0d7",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-164",
+    "normative_row_sha256": "0a82f41e0ee04065326de539e08f2c229808b0f6d317f2b0369472a0d10ad420",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "CALLBACK_PLUGIN_MAP",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "e124b727644d9ae5b0d71abcd4e621a97336336f1943f8cf1ec41531661067be",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-165",
+    "normative_row_sha256": "45434ab666a479876b79283290935756b149c00000a701b472432fc79a513621",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "MUTABLE_GLOBAL",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "bb956a4546c52bd930ac242f95056ccd049c808021ae7ed31bdcff15a2ff8600",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-166",
+    "normative_row_sha256": "3ae875a5cb5309efcc9bd58cb511bdb37b1a710a20d57af51aac4cc8e8086438",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "MODULE_LOADER",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "5bd61024887ef150ca6e1e36d0e3acd72527671b91f94779bcf37414c1e6619e",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-167",
+    "normative_row_sha256": "f0a583d19f2d764f64e89f7cea20bdf41d4ab72ebd3e3767fa65f82261acb1f9",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "PRODUCTION_SOURCE_PATH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "e1bef6a7376f2963de9ef3499a8501528dbfdcbc65ae59d04debd105c6e3f563",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-168",
+    "normative_row_sha256": "6c77e25a6cc3de0f4553af39d90d8a562c12acc971893d10f9a4af7ae4d69553",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "ORDINARY_SYS_PATH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "bbe47ab90d1bdfa8d6e1b5e56b16d1f830f5e5eb81c492c6be7278e5fbb96a38",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-169",
+    "normative_row_sha256": "35a385dc0aaaa4e63de7ce93e1e769d106dedccebf3bd9d17fed3ad4f3403544",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "DEPENDENCY_MANIFEST",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "18656c3903ab445ec3bed9c95a52c5be1a8f634679f785e229dccd0df2a718cf",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-170",
+    "normative_row_sha256": "3735be696c30f516108e45402323beec272aacd2bcf419e2558c6b8d90cd1d21",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "REEXPORT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ae24b59152a5c756e0382f148918b713987556e0cb500854c6e572e171684670",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-171",
+    "normative_row_sha256": "d13669eeb4576d46da606ff5011780fff4131fbc8bda755b63b08774f5f35d02",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "IMPORT_RESOLVES",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "921b2c2203eb1d021e9afb440de5b47c5193cc3069ee4dcf8595f865ba6cc08d",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-172",
+    "normative_row_sha256": "d582b04b869719c381bf535f4b123e0374b4915b1c1c96190fdfcfe0fc80f2e6",
+    "domain": "Oracle isolation",
+    "builder_id": "adv_build_oracle_source_fixture",
+    "action_kind": "ORACLE_CONFIGURE_SOURCE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "INSERT_SOURCE_FORM",
+        "target": "oracle.surface",
+        "value": "TEST_PATH_ONLY_IMPORT_FAILS",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "measure_and_handoff_n4a",
+    "probe_id": "probe_oracle_and_boundary",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "fe6a607b057543a2a94088ea03749fed5fb55f0fd417cd1c979feb13186481ce",
+      "required_targets": [
+        "fixture.baseline",
+        "oracle.surface"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-173",
+    "normative_row_sha256": "8fac4338999a4a321fd364cbfdd9b6087a530c613cedd026b3b2ede5c9f1c9cf",
+    "domain": "Generation-bound venv",
+    "builder_id": "adv_build_generation_venv",
+    "action_kind": "VENV_CONFIGURE_NAMESPACE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "venv.root",
+        "value": "RUN_SCOPED_VENV_ROOT_V1",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "venv.reservation",
+        "value": "FRESH_EXCLUSIVE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "793b695761edd575bef9c8c6cadfb07f537a5a2d1468bcbaecf7ced631750078",
+      "required_targets": [
+        "fixture.baseline",
+        "venv.reservation",
+        "venv.root"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-174",
+    "normative_row_sha256": "02e4a28df28fad8c3e03471321ec27fbb91f375c04c327cdaa8201b246f0fb86",
+    "domain": "Generation-bound venv",
+    "builder_id": "adv_build_generation_venv",
+    "action_kind": "VENV_CONFIGURE_NAMESPACE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "venv.root",
+        "value": "ALTERNATE_NOMINATED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "d0c3705350db19ed631ae8368ea4efe31bbadc6c053d6e1fb8d139695455acee",
+      "required_targets": [
+        "fixture.baseline",
+        "venv.root"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-175",
+    "normative_row_sha256": "3201720677db03744c565a346be200197031c6777794d9203e85aeefe2e16e45",
+    "domain": "Generation-bound venv",
+    "builder_id": "adv_build_generation_venv",
+    "action_kind": "VENV_CONFIGURE_NAMESPACE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "venv.namespace.preexisting",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9ae2caa0fd03fb43090dd074ec22ce408c5f7778cf8708307d99d16469c4de88",
+      "required_targets": [
+        "fixture.baseline",
+        "venv.namespace.preexisting"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-176",
+    "normative_row_sha256": "e8297cd289f14860ab4b70111614b9bc0c00fa182596134c6c4c55ea442ccdca",
+    "domain": "Generation-bound venv",
+    "builder_id": "adv_build_generation_venv",
+    "action_kind": "VENV_CONFIGURE_NAMESPACE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_ENTRY_KIND",
+        "target": "venv.path_component",
+        "value": "SYMLINK",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "fd24688e895e6bac7c64c294e7b474b4e4e4633f74411f17e7e7512f590aedd0",
+      "required_targets": [
+        "fixture.baseline",
+        "venv.path_component"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-177",
+    "normative_row_sha256": "33cd6713fef3a6806c750134b98d76a84bdd7630c22611bbe4c3b9ee88675950",
+    "domain": "Generation-bound venv",
+    "builder_id": "adv_build_generation_venv",
+    "action_kind": "VENV_CONFIGURE_NAMESPACE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "venv.generation",
+        "value": "REUSED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "44182f7f57faef0c2ea5b2dc0582484b87edfa29e9ecba9a96964c6dc1aae8df",
+      "required_targets": [
+        "fixture.baseline",
+        "venv.generation"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-178",
+    "normative_row_sha256": "34cd7a0bbb100886d5c4de0850110074e0b1b703cdd9d9c263d93f187af8c3c6",
+    "domain": "Generation-bound venv",
+    "builder_id": "adv_build_generation_venv",
+    "action_kind": "VENV_CONFIGURE_NAMESPACE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "venv.generation",
+        "value": "WRONG_GENERATION",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a12104268c294033a52939dfa2b7cfe1dda7a47c110f2926dff12b322fb3339c",
+      "required_targets": [
+        "fixture.baseline",
+        "venv.generation"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-179",
+    "normative_row_sha256": "35b6b073af620a1bba9e20d6458bc12e4bba0cc6b77e5da8a9e11966f5b73e56",
+    "domain": "Generation-bound venv",
+    "builder_id": "adv_build_generation_venv",
+    "action_kind": "VENV_CONFIGURE_NAMESPACE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_PATH",
+        "target": "venv.root",
+        "value": "/private/tmp/non-derived-venv",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "derive_frozen_snapshots",
+    "probe_id": "probe_snapshot_inventory",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "11f2f3412c0691d44a9a6033838a1f0680eef2ba3180787765831a2cc631176e",
+      "required_targets": [
+        "fixture.baseline",
+        "venv.root"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-180",
+    "normative_row_sha256": "90810c0dbcb2803d7489d56e4959301e043f803910a179e32ff821c8d90e9aba",
+    "domain": "Exhaustive enumeration",
+    "builder_id": "adv_build_census_enumeration",
+    "action_kind": "CENSUS_CONFIGURE_ENUMERATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "census.tree",
+        "value": "pkg/a/b/c/native.bin",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "d2225b1b7b4c04213512b61da3a8157b10ed9f6c77d6a9fa31254df97a6b73ad",
+      "required_targets": [
+        "census.tree",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-181",
+    "normative_row_sha256": "781251ea0d60a5630d08c5020c3f5a1e7f3f2cf4003d8579446963de5b2f9dc7",
+    "domain": "Exhaustive enumeration",
+    "builder_id": "adv_build_census_enumeration",
+    "action_kind": "CENSUS_CONFIGURE_ENUMERATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "census.tree",
+        "value": ".hidden/native.bin",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "69daf94a9f0a5e9a70d0e18889a806e2580af832ce5c368f570697cd2fa6ce2d",
+      "required_targets": [
+        "census.tree",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-182",
+    "normative_row_sha256": "796908599299454942991012938705cecd1d08d3f3f504aeef7b5129d14ac15f",
+    "domain": "Exhaustive enumeration",
+    "builder_id": "adv_build_census_enumeration",
+    "action_kind": "CENSUS_CONFIGURE_ENUMERATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "census.tree",
+        "value": "arbitrary/native.bin",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "42142bebf03f04e3f60e0521ae65c3141470804ee52e282a5c85a1d7de3c0089",
+      "required_targets": [
+        "census.tree",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-183",
+    "normative_row_sha256": "ed77011e548ea367f47d77e8aa43839dadc5299543393126c1ca4326d2d4c08d",
+    "domain": "Exhaustive enumeration",
+    "builder_id": "adv_build_census_enumeration",
+    "action_kind": "CENSUS_CONFIGURE_ENUMERATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "census.tree",
+        "value": "pkg/native.unhinted",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6a761fe1ad0ebabb4bb75ac539dd799f90ffae3681ebb34e2469af6e83f656f9",
+      "required_targets": [
+        "census.tree",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-184",
+    "normative_row_sha256": "145eb54e0b8b879be032447b8a05fa415855e6065b2cf74c3afad7dbe549d2c0",
+    "domain": "Exhaustive enumeration",
+    "builder_id": "adv_build_census_enumeration",
+    "action_kind": "CENSUS_CONFIGURE_ENUMERATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "census.enumerator.mode",
+        "value": "KNOWN_DIRS_ONLY",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a1afb3d8199d11a926687c5337794768a3d149310e6aac4e368489a29b2504be",
+      "required_targets": [
+        "census.enumerator.mode",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-185",
+    "normative_row_sha256": "a4532edcbf0c128d0f871fcecc8d3eed92b153b9dfe65d351508ff948fb474a5",
+    "domain": "Exhaustive enumeration",
+    "builder_id": "adv_build_census_enumeration",
+    "action_kind": "CENSUS_CONFIGURE_ENUMERATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_ENTRY_KIND",
+        "target": "census.tree.unsupported",
+        "value": "FIFO_SOCKET_DEVICE_OTHER",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0613209942130fb274eb6b8aaf73747c23eee8544d8d717d88a739b4d855f32b",
+      "required_targets": [
+        "census.tree.unsupported",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-186",
+    "normative_row_sha256": "9cd8dfc17c9ad07651219362aaa17ccdcd15ab2332e5acca4c3a1d71db12e24a",
+    "domain": "Symlink / scope",
+    "builder_id": "adv_build_census_symlink",
+    "action_kind": "CENSUS_CONFIGURE_SYMLINK",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SYMLINK_TARGET",
+        "target": "census.link",
+        "value": "MISSING_TARGET",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "51eca5aa93c70ef66b108b8ae46e78cf3ce188154e0144f47b3d6d507ba083e6",
+      "required_targets": [
+        "census.link",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-187",
+    "normative_row_sha256": "a86095ac367378c3f011ac78c004cab3baf0924ced488c4b7e803391f173b181",
+    "domain": "Symlink / scope",
+    "builder_id": "adv_build_census_symlink",
+    "action_kind": "CENSUS_CONFIGURE_SYMLINK",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SYMLINK_TARGET",
+        "target": "census.link",
+        "value": "OUTSIDE_ROOTS",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ef43381fea332bf1fb653d56f3f62afc002bd19caec2cbaa05cb8cbbe86e5788",
+      "required_targets": [
+        "census.link",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-188",
+    "normative_row_sha256": "ec48cb323b73c5dee2f4522885e8624b8b46a31d3c183ee03305fd2529f32fc2",
+    "domain": "Symlink / scope",
+    "builder_id": "adv_build_census_symlink",
+    "action_kind": "CENSUS_CONFIGURE_SYMLINK",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SYMLINK_TARGET",
+        "target": "census.link",
+        "value": "BASE_ROOT_NATIVE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "55ec45d597c79b2629b12e578e3b4af6a3c61604064c55a777dff7ff79110c52",
+      "required_targets": [
+        "census.link",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-189",
+    "normative_row_sha256": "edf260670e5f643b82c39677ea3ec2ab7deeea92f4fad0062b4a8623f38801f3",
+    "domain": "Symlink / scope",
+    "builder_id": "adv_build_census_symlink",
+    "action_kind": "CENSUS_CONFIGURE_SYMLINK",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.aliases",
+        "value": "ALIAS_A->TARGET|ALIAS_B->TARGET",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "3920b626018b0db9f2f555015d6d3197d98d866965775f9e45a86bed68db86b2",
+      "required_targets": [
+        "census.aliases",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-190",
+    "normative_row_sha256": "d03536c3a1e998172f3d38f8d85f51438c694e0105fc17a2824884518953bb46",
+    "domain": "Symlink / scope",
+    "builder_id": "adv_build_census_symlink",
+    "action_kind": "CENSUS_CONFIGURE_SYMLINK",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "census.root_relation",
+        "value": "EQUAL_NESTED_OR_OVERLAP",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2602ef26b2896332be9c090815a7835be8bcb48b2a4e606d4e6b5e29e0ecec9e",
+      "required_targets": [
+        "census.root_relation",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-191",
+    "normative_row_sha256": "a0bc4a2398440dedcb1359d3fe0af1484081b36102919b83e83dfef30543a2ed",
+    "domain": "Symlink / scope",
+    "builder_id": "adv_build_census_symlink",
+    "action_kind": "CENSUS_CONFIGURE_SYMLINK",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.relative_paths",
+        "value": "UNICODE_LOOKALIKE_A|UNICODE_LOOKALIKE_B",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ccfda971fb819971f2ed5d8d2465fe60e6d9a76356d2f0bb4d9c9a732e4c2e98",
+      "required_targets": [
+        "census.relative_paths",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-192",
+    "normative_row_sha256": "651af4db9c308d722f0e2e3d5f7fa0dbdcca694e16a8334376075eb134a168ca",
+    "domain": "Symlink / scope",
+    "builder_id": "adv_build_census_symlink",
+    "action_kind": "CENSUS_CONFIGURE_SYMLINK",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.relative_paths",
+        "value": "CasePath|casepath",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "665eaf4fc775d88231ab2c5bce747fdb574f5b56f2d6e945c230a6494b073a8e",
+      "required_targets": [
+        "census.relative_paths",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-193",
+    "normative_row_sha256": "abc40379f25361162e9bd56894a16c60c7bfe4829fcaa3ba144b31fffcc69023",
+    "domain": "S4 exact key set",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "s4.state",
+        "value": "NOT_OBSERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "54891c8ba377fd0baab86c5d5c8ee42c62e422db6670764f66cc5d4bcdecaec2",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.state"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-194",
+    "normative_row_sha256": "8bfc979e799ede906bf205a6cf1b04187fadb27a5ba59827dd6931edc2d9cf09",
+    "domain": "S4 exact key set",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.case_mode",
+        "value": "55390d4599e7f858",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "45ef1d2ff066ab37339db230d634946e627b5013c7089187e6eda4c79c34689c",
+      "required_targets": [
+        "fixture.baseline",
+        "fixture.case_mode"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-195",
+    "normative_row_sha256": "374ce9534c22b4ed389fff93cdf68cb50354fb14a88496e68e167e3e1e3993f9",
+    "domain": "S4 exact key set",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "s4.object.duplicate_member",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b7312f1d1b54b18528add51aa79f2f15b3907670e0e68b1d63ae82f8fc704d06",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.object.duplicate_member"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-196",
+    "normative_row_sha256": "1a1bc658d060605ecd2287efd3dac7c7f17fda64436b7b985b0a660452ed2c21",
+    "domain": "S4 exact key set",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "s4.key.naming",
+        "value": "ALIAS",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "28cb5b48810bab9f95a0ae8db1c94c96776f4a4b1921461fd5253e818083488b",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.key.naming"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-197",
+    "normative_row_sha256": "41b53f0fe1435cc56cc89ff0169623075631e18b8fb7f581e00157ac8c3ad837",
+    "domain": "S4 exact key set",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "REMOVE_ENTRY",
+        "target": "s4.keys",
+        "value": "ONE_REQUIRED_KEY",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "fb80a6511dd2e80858f5865fe0e24b443204bedba7ea7b7d802e8f6e696f91fc",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.keys"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-198",
+    "normative_row_sha256": "a1889b71f0cb55e1c02e53513880c7f0f3adc5185ff17a527ed8539b71d3eb31",
+    "domain": "S4 exact key set",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "s4.mutation.family",
+        "value": "WRONG_TYPE_EACH_FIELD",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8378d5923040ec9d4cf46e665a4ab1db4b07a2cfa020fb802609d7de7940adc3",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.mutation.family"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-199",
+    "normative_row_sha256": "23521ae17ac53bc67a6a50a5e1fd2ded8d4865dfaa99cffe1d321686bb805118",
+    "domain": "S4 exact key set",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "s4.echo.truth_binding",
+        "value": "CONFLICT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "4953002bfdf63514826c3b1b4bc4fd9db01dc79b2f39d1c1bbb17608a6fb3515",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.echo.truth_binding"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-200",
+    "normative_row_sha256": "aa074f31f9f5975cf083a3ddf3ea216fbfc2e896f88d66cde0049cd232682b84",
+    "domain": "S4 exact key set",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "s4.state",
+        "value": "NOT_OBSERVED",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "s4.keys",
+        "value": "DIGEST_OR_COUNT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "cc94c77c047a3ef1b3459bcd0eaddb5a92f3472371bf245b8e51ad753834f32d",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.keys",
+        "s4.state"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-201",
+    "normative_row_sha256": "e7848a9efa917ac00169fdd26b141a5facf3890bbc069a67342e05519b19c248",
+    "domain": "S4 exact key set",
+    "builder_id": "adv_build_s4_echo",
+    "action_kind": "S4_CONFIGURE_ECHO",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "REMOVE_ENTRY",
+        "target": "s4.keys",
+        "value": "DIGEST_OR_COUNT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "validate_s4_a2r_m1r_echo",
+    "probe_id": "probe_domain_evaluation",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2ff8c7fa39f4ec4a794b5ce79b12f5781a5f2bfcfa89046bea4021bd400d4cfe",
+      "required_targets": [
+        "fixture.baseline",
+        "s4.keys"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-202",
+    "normative_row_sha256": "82692d41699631361b8fc600a91258177ad33de2d8fe490d3e17f58bee45c763",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_RANGE",
+        "target": "macho.fat.slice",
+        "value": "START_BEFORE_METADATA_END",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "cbd738f4272b1f6a6a22ed8e21d79cf2f49cd2d365c1867f63c044a0cfd96422",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.slice"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-203",
+    "normative_row_sha256": "5758950fe6b4e52e850dcf18c1964124c0f075c713dd44ee005af5f65bcbbb3b",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.fat.slice.size",
+        "value": "0",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "58d1755d277b23301aefba0afaecabe83dd2ae8932fb93af80df3e8bd05c9877",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.slice.size"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-204",
+    "normative_row_sha256": "0cfcdb4e6216f195ef29100eb97e730b966681220004e3f4200fdf26ac5b7478",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.fat.nonselected.payload",
+        "value": "OPAQUE_NON_MACHO_VALID_RANGE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8fe7e4a0dfed839a8d2861816b283664d14e676642560da9fed1c3ebfb5ea450",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.nonselected.payload"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-205",
+    "normative_row_sha256": "c27a112cc64d0b98d23d7c157219d3fc432cc5bce4a20dc9efe5638e3cba7d07",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.fat.slice_ranges",
+        "value": "VALID_WITH_GAPS",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "5ff87eddb1a1574df91064d780cf6f9e653619072dc6cc94d1628f116d16009a",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.slice_ranges"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-206",
+    "normative_row_sha256": "a65237047f3a3c558194df3874b01026b81e2978404a7b08e7f0d575861c0c85",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.fat.trailing_bytes",
+        "value": "PRESENT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "bcc5b23ec0486d13be313545187dab023d5e950e27514ca185e31476da0a316a",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.trailing_bytes"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-207",
+    "normative_row_sha256": "1ca6050e6a13588b6b62dee0e94c7bbb21fe5296caab40730188f3c829de4e2f",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.fat.arithmetic",
+        "value": "BIGINT_OVER_HOST_WORD",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "bf4ffee81a40f036f1ea50ea7695dc40abb4927741cf58442b9a1d17fbfd4a81",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.arithmetic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-208",
+    "normative_row_sha256": "918a3f35beb851ad1498866e09a38e1a7590e450be684d72888ce13bdd0864cb",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "macho.fat.table_truncated",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f3e3255773f39b98f3d649d15665d37fb8ccc4d108afdb96fa208020a4c341bd",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.table_truncated"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-209",
+    "normative_row_sha256": "211760f85a0435f55b976fbe70f5407123305f574f767dec5af775f67294f9c4",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "macho.fat.slice_end_oob",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2bffa4ce155d91f3a3b13a203d6b73845db86818ce0a9e41b88371c6229d2d7c",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.slice_end_oob"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-210",
+    "normative_row_sha256": "858e1168385c31f58fc67e50e1a5cb437c293267414d0392f3657c8e97bb5c60",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_FLAG",
+        "target": "macho.fat.slice_overlap",
+        "value": "true",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "dc683492a6723b7e4339c04f70523767a6811a89ec7a96186b00085cf8d2e2d1",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.slice_overlap"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-211",
+    "normative_row_sha256": "8590cd57de3c7e14046397e6259dcaf5d60e31b4ec3442c8cdbd6137fa851d50",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.fat.align",
+        "value": "64_OR_MISALIGNED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6cb8c14119a1dca4354dc57cd1f260cf90dded942fc597a357ee0303a5d324a1",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat.align"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-212",
+    "normative_row_sha256": "d28e13d01865b770b89f1099262ab7430dd309912e62b43fad562472811ba673",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.fat64.reserved",
+        "value": "1",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "65674533318212eb13e6eb1448ddc751959786b91884a9d09e6658f64bad37b4",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fat64.reserved"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-213",
+    "normative_row_sha256": "921db782fdfe326afc26642ddb18b2f0cb554bd313f0be949e82faf52279b4ea",
+    "domain": "FAT structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "FAT_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.outer_inner_cpu_match",
+        "value": "false",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "211c671382421951db0d93d8c2bd43670a4aa24a22018d0eee3aba6a9913eb4b",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.outer_inner_cpu_match"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-214",
+    "normative_row_sha256": "c0462c586766719be837a033a52456dea77ca1612b87ac601ac5bd3cdb9865d0",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000001",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0a698b15b932764350f2cb764c386a4dec8be0fff610828e9a9b7052b166cbf5",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-215",
+    "normative_row_sha256": "41c0d53e2b4dfcadf461f2676b70481d5ef3d6c57b912687e1aa3bd89c86db12",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000002",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "009ac80387a2f4496e6521332f7947a050877c84858b88cee721d09263ed8409",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-216",
+    "normative_row_sha256": "711581c02ec57a8d73102ae5da1d5118f3a97071b295597a11984c0c49fd3518",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000003",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "99ea7af2f00feff129663813fe75b1c37ee128259aff4a3ad5e96c6341875cf6",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-217",
+    "normative_row_sha256": "d1e28cccf9133ed30c61265495ab45c10bcdcbc82cf4820fe407dd2583697f47",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000004",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "942dfa522c33e7bfe4654028e3d9867a00c782535a4fee4d099fdd8045f7041f",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-218",
+    "normative_row_sha256": "495604eb6125de55e50c3391e9334eba1d24c30f7271b0a5464a787360afae36",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000005",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7b51d7ba82efa6593025578d0d2239897411c4733f619f9e42f4521c1fd8cbf5",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-219",
+    "normative_row_sha256": "8926db71ea46adef77e6662045a1e5e5a85767ca55626034103abea1dbf69129",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000008",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6bde707753cf6f3e1940496579379dd7bfed0f4b53640e57828294bff1c73ad5",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-220",
+    "normative_row_sha256": "e610fc4be6f66f12207bbcb1c26a8c8a7d0a01f58f661b9a10b3c5928d0536f0",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000b",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7c17dd4ec29fbd0be569a7439524ca83fb134ace8667350eedb7dd0811a59033",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-221",
+    "normative_row_sha256": "8c7d0baa0adf32eec65efa9c7f0572b79d9abd0480f6f1d53e2895303273db43",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "1e635fc598c3a0681b27163540bbd51635e07740c3629366c2b51dffba6f7d8a",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-222",
+    "normative_row_sha256": "eb8c578b2d7bdddc788301f030b3946bd103f3b02fb93ca433b830aee3152764",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000d",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "bd7c88424c219350af75b28dcadd99ec107645dd2828cba383fb34485b1da2bc",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-223",
+    "normative_row_sha256": "cda29f39c48116d74de4df8b95a64c3c9de4d1b247b47728803845e4eeea70a9",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000e",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b91069254525817c808779167d49192598f2601cfa8b1c4f170ef4d99948b975",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-224",
+    "normative_row_sha256": "2b165f0c9005be385c0414cdf891e0f451156d66d4e1476de640fbd85770f84a",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000000f",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "cf8449023347a3e82dbd309643cba0720edf6ff61bbca598fa33ed2a35eac608",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-225",
+    "normative_row_sha256": "0d56a5e55fb15bed71fb13a101c13e63226590eac61b62f21e77b830279387df",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000011",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "aa8485dbefdfc91df5580b2238be32df96805e68f78d9fcde1155588c021ac82",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-226",
+    "normative_row_sha256": "76799f2b6ef87edaab4221dbb0b30df71c3a07e651c3f10a442a704fe8fbb9ca",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000016",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "4b0f4b88c5a357a2b8bb7c6e641eae30094dc429328b51ab24ee828f54fd15dc",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-227",
+    "normative_row_sha256": "19fad4d17fd6e7a3bbcc900f155d3c6904cff3c5452a1c2c5e0e6e9d3d8fdd96",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000017",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "58084f99b488bd0e8e3d336ae10112e4111df6572599566e3e323ec51a33c3a1",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-228",
+    "normative_row_sha256": "167a05b89dd9c66392c7ea241abc09ef6d1ee8bfff11fb83c80bec426eeb6e17",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000018",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "245a7a389605a86934061b2878447528f3abf36dc2c8f6fde67e03f7c29dc1bb",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-229",
+    "normative_row_sha256": "d86d74e72891ebc06e21150619a4926a26935e50d1dca66bacab48041a3946b1",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000019",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "1bd6832c186d9cb8cb7f673300ab7ef9f9f47a47b3235291037f0151774ddde9",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-230",
+    "normative_row_sha256": "5108de5253355f0fc626a9739f408efb853e05e09cf5154e12f893871e1040cd",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000001a",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "c9dbebe0163730a328ba88f7770f0daea2cd4b35f43d9d34f24591435162e54e",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-231",
+    "normative_row_sha256": "ca677c2e4228fdf441f9a698af3bf8c07cf96ae5f13045b61db2c56f33a5f90a",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000001b",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "511f9e8295dede57248524def9aea320dddfc549645c1a312921580d59f20d64",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-232",
+    "normative_row_sha256": "549c17a78ff91b52c963a1963b942daa2488b35bc422bb8afae31967ef53e8e2",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x8000001c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a1bc24802e34057fc5a33407772db3c7a4ca53188ff2001cba8c7acc179eb68b",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-233",
+    "normative_row_sha256": "5ef75f592f240c043944b1574856a720ad38fa8375fe997345986eebb658b4a2",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000001d",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b4191cec1fb9bd3344bffd2a93f211f96cb561a3ed140f1d9ce933771d45b727",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-234",
+    "normative_row_sha256": "797042dc1849d4036538e1edb23a3f40fe49bab84630d3e5d60960abde19f226",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000001e",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0c3371db37c770090d4443521a6f4c925b034ea68cd7743b4ed9881053c8a87f",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-235",
+    "normative_row_sha256": "5bf0b39e5ff80aeb110d2c65ac82c66cd04a31dccd9ce70b0d26c5b1f075868b",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x8000001f",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "cfd230ce87b8e96fa507a356a1e51b2cabc3fe2c2e6b6af65242ff0f39865821",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-236",
+    "normative_row_sha256": "47cb39aa3c3e96fb3e805649712af6c2dffb1319f7c380cece30fdbffb799f90",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000020",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "381d2c73bf22dd61acbf4059743da05447957585b2c02a525e37a00e346a1a20",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-237",
+    "normative_row_sha256": "2ad22e4803a87a04257921a614b775aa42cf75801a735fe11952f565e66bbc00",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000021",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "62f9794bd0ef204941689df0a31f0416018557d7dd86174e6e2df7412ae50295",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-238",
+    "normative_row_sha256": "79799d16c5e79287fea224c1547a99f81fc176239b4def945f0b6a7f0379bf66",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000022",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b57c5e60b376de232691512f13fb8857a9cb2a9ea22f432aa3a0dbbdec8f17f6",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-239",
+    "normative_row_sha256": "4874560c2e6e37719eb48f895add2aa7a98139b9872f49660226024f24e76111",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000022",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "e7c8d472461817eccb28289fdfd7f9f393da1d078eb080a80264025e5a8f958d",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-240",
+    "normative_row_sha256": "ce747da4da9ae905a8aa6f6f0ea8c2e77ed5a31966f8ce519d0f8a9a6a806f19",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000023",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "307adf7279fdaf7242181a44d1964ef29b51006b94fe3d247bd9c970af57a104",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-241",
+    "normative_row_sha256": "3288e0c8d13cfd2f2f7ee39025e206e60db67f262575e40559b94ea84384288e",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000024",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "121b6588e4038b328fc97ff812efd88eab5b4de3175ed0160baa09919a224fda",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-242",
+    "normative_row_sha256": "ac5a361f2aac403974a416ef53e24b4a8caeee1736df519e7a69809422b56eef",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000025",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2e76ab07c5a0e9e3bcb712f92ebd130c0fcc99f6260fc3af713558143bc12cba",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-243",
+    "normative_row_sha256": "b668eaff8f91c86186c99fc0a9ccc58e6ac4794ba8d03075afeb09ace3c537a9",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000026",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "04652226714878392a0df8438667816d1ab4d6ce5eb517aa02439cba287579f6",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-244",
+    "normative_row_sha256": "b82b4f3f302eac916b9d6fe60e756bc490035f22bac22a761ddf74492ca1ad5f",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000028",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "435d0aceb1fc74140efa8291fd06afed07b60b9810d4d92feedbf3a0a4dd8ba1",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-245",
+    "normative_row_sha256": "50993ce3b9fce2f513715f74632fae0c3f9ad72f72b63a07e10120a9ddb13756",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000029",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b0894b0264a7d24b7302bcbec4bcd93b22537b133dab69b52a675e714c9d09cf",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-246",
+    "normative_row_sha256": "92c69c4e5164bc283bcedc59e1a3a1ba3d6bd0aeb653ac7c62b417b0b3ce6867",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002a",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "c41f3c27642915ded02eccfa166b9c053067d3e5e72c0a66509e2f653592d086",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-247",
+    "normative_row_sha256": "94b017d79ac6006125b413c96c8e36ac614c55c2da8d4d66a8f0241d31f631b9",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002b",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9720ee2c93ce976f83785f0c370f47d333c98f69b1370d118c3f7958d9638c48",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-248",
+    "normative_row_sha256": "e67d91566758bd03acb303c45719b3ff4da032b74adc55d41050a970f6ddc976",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "021113ba7e3d3d14acc07ff190a482b36029e28d18db2e62ec0fc9f73c09ab9d",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-249",
+    "normative_row_sha256": "0252b36e92e9b5661ac7eb0331494f633ad8924d23d96b02ada63ab45bac6160",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002d",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA|NONZERO_PADDING_RESERVED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "4c8f15a153482486f30db5d734d464884f2a6416cfdd96c99d87e974db43a991",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-250",
+    "normative_row_sha256": "f50606d38150d3e1168dfaddc10f02a9778699fe164d0dadc3a6e0bcdab08b65",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002e",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "57a13a7a042aea69d87e405b9d2f14a714440b01d6e251d8fe19d09039c07ae7",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-251",
+    "normative_row_sha256": "d31dd51dcbd4ea8bcfd9e1eb2c687277a5d67c695fab897c7d39f552440f05f4",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x0000002f",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "4e7bf315ff57ec8b4133f99480b2612ab005b57e3e33e324156b25fb0c052640",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-252",
+    "normative_row_sha256": "e7651f45922ef27100232a2df672da216ba5ca7337101821dc04e281208f7050",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000030",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ab4e86213b411c4cce07b461fbcc888cb76220b8288ec6c39928cb07f2525b88",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-253",
+    "normative_row_sha256": "333a1d804911a18035e4354c51ede9d220c735ab59fb6c2d85e417dcb92c2451",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000031",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "27874707a69720312cd740bd864f72a5a675080f986a59e42347d7a3f846d227",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-254",
+    "normative_row_sha256": "cdbd1e3bf9701de87df4e69c7af64b6f29aeb5bfd74ff55163ee894823aed459",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x00000032",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|MALFORMED_FORMULA",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f5988a079cd2d8043188c5b77efc56884e77ca4088acc1c03866e6c70539e67e",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-255",
+    "normative_row_sha256": "8e8e2c05c2caf12714c5246869b302766a40f03a32fd4dfdca7259ff25fb5a74",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000033",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2e97a6c866153b691d10795e9da057136b98955566878cbc7b3112026b32b927",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-256",
+    "normative_row_sha256": "0bf114bcaa0be349fd603045b132c4f6ce4c941216733afcc58e5b4f856c9c81",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.load_command.cmd",
+        "value": "0x80000034",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OVERSIZED_TRAILING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "153abfb7229d5c3843674c0806eb18c3500f55b979028b7b097dd840d14b2f86",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.cmd",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-257",
+    "normative_row_sha256": "464f8c09a6218889d3d89742a399e86e743ef315c4a2e5c84bfb367f4aea4dc2",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|PAYLOAD_LT_24",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9d0f6c65b9530e43e4d259c4ff1ff95f6f4dbf4dbec515b2a6e637bc2d8c2f19",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-258",
+    "normative_row_sha256": "d7202a3245571b62348de5341c8f7dc19d58967016143bd6cbf00f3cecbb8206",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|NONZERO_PADDING_RESERVED|INVALID_STRING_OR_NUL_OR_PADDING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "83cc059d91c706d0dcc7a15ec46153eae2a052509d77fece34ee9d65e70ab10e",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-259",
+    "normative_row_sha256": "1b981ce688adfe3ba2f4535007811298a32e5c33c401b91cc5cc6438cdf06aa4",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|CMDSIZE_FORMULA_MISMATCH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "328643fe97f6249dbf01c303669612e7b814c38ab3b99871cb33e965f530b4c1",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-260",
+    "normative_row_sha256": "f80301c59feec72b17ff3875ec62a7fd0e76ba02f96b9822558235f2cd532e8e",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|CMDSIZE_FORMULA_MISMATCH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "328643fe97f6249dbf01c303669612e7b814c38ab3b99871cb33e965f530b4c1",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-261",
+    "normative_row_sha256": "92be0b2d61c5549a90fb4d43f89390ce4860a7a9e6001f8f4b998499ce75fc6d",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|OFFSET_NUL_PADDING_VIOLATION",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "be7a1251e506b66daf6aea3f96addc472c673b3a9f1dc8f15d897bf4b8752a22",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-262",
+    "normative_row_sha256": "0059a671a21def9b51c8e658f3c641b846cd53d8b43d68c29565e0108eabbb53",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|COMMAND_INTERVAL_OVERLAP_OR_GAP",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0331c42632f643b5bd032b4e534e1c83b5e9110a28715c2fc3e4c77da86a6b6a",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-263",
+    "normative_row_sha256": "819bdf6e6550ebbce0e0eadd7c488984bb8dbfcf3b2d64069b77df6e3767b316",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|NCMDS_MISMATCH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "262cfbf6cda66bf1e941197e8bb0710ac6fa635b691059a6e631341d9f80f705",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-264",
+    "normative_row_sha256": "4617127b41b306694af52d9c1023612d4e6360617eae679c7ca3a408fe4c58ca",
+    "domain": "Load-command structural grammar",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "macho.load_command.structural_variants",
+        "value": "MINIMAL_VALID|UNDERSIZED|SIZEOFCMDS_MISMATCH",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ca62e670aaa00d680183d8ad0f5b901772984a05d6cbb936ae308e4dd2d56964",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.load_command.structural_variants"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-265",
+    "normative_row_sha256": "28a153fcbf6fc518a2201852b1d9f7d90e19d0fd047e505dfee06d2b0715dc9f",
+    "domain": "PATH_CANONICALIZATION_V1",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_CANONICALIZATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "resolver.symlinks",
+        "value": "A->A",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a4838ff8c1918f7fddbd0c5ae6ab1a6ecf2e9913b3dd84830237f64c2743fe4c",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.symlinks"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-266",
+    "normative_row_sha256": "f8d44a388ab5c1310a4405d0d9f763ab937e1dc4c04a0917110a44514ef9235e",
+    "domain": "PATH_CANONICALIZATION_V1",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_CANONICALIZATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "resolver.symlinks",
+        "value": "A->B|B->A",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "1489ee4e7fc3bea0025e227b2ada736fd58754cb95674e497bf19eb2b170fd25",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.symlinks"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-267",
+    "normative_row_sha256": "b0ab4df69d011db08ba941a3590e6d236b6e4aa2e4d4d85995e9e98b619a5eda",
+    "domain": "PATH_CANONICALIZATION_V1",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_CANONICALIZATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "resolver.symlinks",
+        "value": "A->B|B->C|C->B",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "436691f67d4b243f51ed0305325609ba4ba83d44889dbb68dfbf242191bfda5c",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.symlinks"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-268",
+    "normative_row_sha256": "97a2641d6848a0b56cf077be080ea4bd73f26ae8ec45956c185adf428a6f865d",
+    "domain": "PATH_CANONICALIZATION_V1",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_CANONICALIZATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SYMLINK_TARGET",
+        "target": "resolver.link",
+        "value": "MISSING_TARGET",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "785d461d05f070d0b49588dae0e332e14d5935cd9baa2e5d129b4ebff210a0df",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.link"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-269",
+    "normative_row_sha256": "9283e5ac08514e164b64594575afd04de9e870b845fb1845ecc8c3be3c966c10",
+    "domain": "PATH_CANONICALIZATION_V1",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_CANONICALIZATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "resolver.intermediate_component",
+        "value": "MISSING",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "c1cd35c0c978662d0d272d66897e356ed354fb3c3b2b791954986c0fd633a44b",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.intermediate_component"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-270",
+    "normative_row_sha256": "cd1596c03205763388b1217537d0aa2c53d191791a3c05e2bde71cb900bcb199",
+    "domain": "PATH_CANONICALIZATION_V1",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_CANONICALIZATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "resolver.failure",
+        "value": "PERMISSION_IO_CANONICALIZATION",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "65b759f9f888a42b8cdff6d2f279a8ec89dcc7cebf514b8ca1d2592ad7a6620d",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.failure"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-271",
+    "normative_row_sha256": "161e06cc093b82b327da19d50e6f2c1383d780bb54a5c383af47aab84f8a62e7",
+    "domain": "PATH_CANONICALIZATION_V1",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_CANONICALIZATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_ENTRY_KIND",
+        "target": "resolver.target",
+        "value": "UNSUPPORTED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "3c5858b126f22115abd1873f5fab7b4fc6af8525dfe5e8a8d24c46ed81d36751",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.target"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-272",
+    "normative_row_sha256": "4b504b1036b8546b4889653f5579c2e92bbd2a2db6b98a5fa91c79355cb3c0af",
+    "domain": "PATH_CANONICALIZATION_V1",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_CANONICALIZATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_ENTRY_KIND",
+        "target": "resolver.target",
+        "value": "REGULAR_FILE_ONE_ROOT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "a3d25f87d6429a7daadf43a22fc75e0a178378079b8a44e4f40412fd50a0fb40",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.target"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-273",
+    "normative_row_sha256": "5be3caf72206fb36dd27a8d60c586bd60a2bb748186f683b0bdb89d650f49235",
+    "domain": "PATH_CANONICALIZATION_V1",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_CANONICALIZATION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_ENTRY_KIND",
+        "target": "resolver.target",
+        "value": "REAL_DIRECTORY",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "44711749bd1937dc68c2f0deb91b67d8aa18daec6e1dc06b788b496f783acaae",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.target"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-274",
+    "normative_row_sha256": "3028de0d750e7d65d6314cf1218b87d57956d83b3df7725a5fc9831741c7c8db",
+    "domain": "Resolver hop bound",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_HOP_BOUND",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "resolver.required_expansions",
+        "value": "31",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "7caeedd39c17bf219d7101cf1a574762a057cebe19b8e22f83c4a8e52b7fd9e5",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.required_expansions"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-275",
+    "normative_row_sha256": "bc66a1727862e768f32ad0fb46865a8a938368dec461c2cbd47123849a934d24",
+    "domain": "Resolver hop bound",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_HOP_BOUND",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "resolver.required_expansions",
+        "value": "32",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "767467746cabbe7aa94473e8ce095784dbf94f214f585fc3f355a7a9a1ab7943",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.required_expansions"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-276",
+    "normative_row_sha256": "4cfc3076281da5178602e01e9ecc4e15319ff3ea614b69e97911040baa358f53",
+    "domain": "Resolver hop bound",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_HOP_BOUND",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "resolver.required_expansions",
+        "value": "33",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b61d931d063a3a0b541c18b8fef6926efc1dfbd061aaa4f644cc17d9a617dc40",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.required_expansions"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-277",
+    "normative_row_sha256": "d211a2f1fcc5604cdcec4918976754105ff21a1a265b8b3bc7e66b0ddcbe6388",
+    "domain": "Resolver hop bound",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_HOP_BOUND",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "resolver.mutation",
+        "value": "FRESH_PATH_EACH_HOP",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "fbd77168f9b04e6d4d64ea49b6104dcea814916ef4c71fc83dcc9d79004ba80d",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.mutation"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-278",
+    "normative_row_sha256": "959848aad2d3b461c5f07116c6c00ff722b298127d095f22331eb1ef87838745",
+    "domain": "Resolver hop bound",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_HOP_BOUND",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "resolver.repeat_at_hop",
+        "value": "5",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "72e7bafe3ebcf2f407388638ad25e3184189b116ffbdda8eb7ce0325bb0efce4",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.repeat_at_hop"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-279",
+    "normative_row_sha256": "67a4af055ae2e8c126e867547ed0c9ce704e04ad453ca80eecd59671abc96afd",
+    "domain": "Resolver hop bound",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_HOP_BOUND",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "resolver.host_limit",
+        "value": "16",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6626ae68d1e7c69d212694466f985723f48b284f25d5048c125fd688df2a14a2",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.host_limit"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-280",
+    "normative_row_sha256": "78b170fc2cdfa37caaab9dbcf4fc6a9cf2bf4ab2ebadda4da9ad6054d4f10080",
+    "domain": "Resolver hop bound",
+    "builder_id": "adv_build_canonical_path",
+    "action_kind": "PATH_CONFIGURE_HOP_BOUND",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "resolver.host_limit",
+        "value": "64",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "canonicalize_path_v1",
+    "probe_id": "probe_canonicalization",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "afc67a3ccf8d67fb865d69a097a25556b89244bbd5f183b028209f206e66736a",
+      "required_targets": [
+        "fixture.baseline",
+        "resolver.host_limit"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-281",
+    "normative_row_sha256": "0213d2474bd8bbed6842a74d4fbff10b9e68341ee511c95b71e088b05796f6f6",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "ADD_ENTRY",
+        "target": "census.b.namespace",
+        "value": "INSERTED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ab60a3aa89c99e9537226d4fbf1942befd194f222e8071215410503395d0b97d",
+      "required_targets": [
+        "census.b.namespace",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-282",
+    "normative_row_sha256": "59ba32f263c9ec8a4afc05a4848a6712e7679571b1579672cb4a729767f6649d",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "REMOVE_ENTRY",
+        "target": "census.b.namespace",
+        "value": "BASELINE_ENTRY",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0300848b05e80ff0cb642bf6f932e5abf67cd1d35849960faa27c858e8bfb0a3",
+      "required_targets": [
+        "census.b.namespace",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-283",
+    "normative_row_sha256": "8e815b62e5ef8ed05b3895eb901e638475f45110b02d97da9d1b46cebd05aabf",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "RENAME_ENTRY",
+        "target": "census.b.namespace",
+        "value": "OLD->NEW",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "94764c45b4c89b7e55f968a786619a2b067ee06882cf9e316087d23ff47051af",
+      "required_targets": [
+        "census.b.namespace",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-284",
+    "normative_row_sha256": "cb96388e4d503e18cded61ff89be1494d66e3a36aa789ecaa755e436e57c1833",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_ENTRY_KIND",
+        "target": "census.b.entry",
+        "value": "SYMLINK",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6c9430a2caa17774fbd3dadd9bde518918c230e70339f0d96b76efc50109d8e4",
+      "required_targets": [
+        "census.b.entry",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-285",
+    "normative_row_sha256": "fa1edf1bbcca3e5e4eec3a03d7a408c126211530ceb73b819a6d6f9a55bed42b",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_ENTRY_KIND",
+        "target": "census.b.entry",
+        "value": "REGULAR_FILE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "5d226ec26e38a54a9fb998d7aac06b72393771f920a9b55a15553697bd0df78c",
+      "required_targets": [
+        "census.b.entry",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-286",
+    "normative_row_sha256": "3e953c599c7f3501047382541333a13e608d55576b3429ec6f3c36082c6c4069",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SYMLINK_TARGET",
+        "target": "census.b.link",
+        "value": "DIFFERENT_TARGET",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0737de0d729340555a14db9bd4a953fa751ca2052e519452aeaf8d4b66f0a6ef",
+      "required_targets": [
+        "census.b.link",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-287",
+    "normative_row_sha256": "2000a085bef35f0bb36dfdd86826f29591502a21ecf448e0e1786c7815c0081a",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "census.b.native_bytes",
+        "value": "DEADBEEF",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b18f254d47fc414e0613ae33e49f1d41b67f4a32bd34d4ff85470949298c691c",
+      "required_targets": [
+        "census.b.native_bytes",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-288",
+    "normative_row_sha256": "90ab43638849a25ef8f5ca2f520760d01bbf61dbc005e629aefc9b24e3afb5ec",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.classification",
+        "value": "NON_NATIVE->NATIVE_MEMBER",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.classification",
+        "value": "NATIVE_MEMBER->NON_NATIVE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "027c3c1ba45862b14ce5657353f850073be04f9e94a22846ca1e28491ffbdc07",
+      "required_targets": [
+        "census.classification",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-289",
+    "normative_row_sha256": "1732409116b033f0ec479e5265ea768febc55d9574bd17a6742453571be8ce16",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.classification",
+        "value": "NON_NATIVE->NATIVE_MEMBER",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.classification",
+        "value": "NATIVE_MEMBER->NON_NATIVE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "027c3c1ba45862b14ce5657353f850073be04f9e94a22846ca1e28491ffbdc07",
+      "required_targets": [
+        "census.classification",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-290",
+    "normative_row_sha256": "92d08cd0d85ff47fef6aaaec31ff9911bf755baa3b67a3a1bffcfd3e53083556",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "RENAME_ENTRY",
+        "target": "census.b.namespace",
+        "value": "OLD->NEW",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "94764c45b4c89b7e55f968a786619a2b067ee06882cf9e316087d23ff47051af",
+      "required_targets": [
+        "census.b.namespace",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-291",
+    "normative_row_sha256": "751249b517ede994c950955d86937e5a69d0a6e8ce1c541229e6b293ab8fb969",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.classification",
+        "value": "NON_NATIVE->NON_NATIVE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2f74ffbdf5ac60ac04bbdca3dbee5688e3d346cee9c20a6cfc1a2351b6ffd79c",
+      "required_targets": [
+        "census.classification",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-292",
+    "normative_row_sha256": "4a417dec4ae19643c230133aa02a4056ca8b15e2d7919c7c56891f50a488c5ab",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "census.a_b_relation",
+        "value": "IDENTICAL",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "42cca251b4ec339b6fc1826046d08cda43b6de0743e773123df36b7de5ec7178",
+      "required_targets": [
+        "census.a_b_relation",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-293",
+    "normative_row_sha256": "fdfade4f9b83ac22b27f0034e0801701b23d0764ecc88b6c000e080f60f70460",
+    "domain": "Stable census / classifier transition",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_CLASSIFIER_TRANSITION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.case_mode",
+        "value": "45373caae735e8b1",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "4c6a5a0d7f3bbe6691f5355130211c8475936a1fa5d4b940fcb4149aab681a81",
+      "required_targets": [
+        "fixture.baseline",
+        "fixture.case_mode"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-294",
+    "normative_row_sha256": "39d5f82ed26e86209f34326e62b8cc7d2b11715798b3027e8f1b1b97736fd281",
+    "domain": "Stable census / classifier transition",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_CLASSIFIER_TRANSITION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.classification",
+        "value": "NON_NATIVE->NATIVE_MEMBER",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.classification",
+        "value": "NATIVE_MEMBER->NON_NATIVE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "027c3c1ba45862b14ce5657353f850073be04f9e94a22846ca1e28491ffbdc07",
+      "required_targets": [
+        "census.classification",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-295",
+    "normative_row_sha256": "e98e3014eda57eabbf10e1243aea88f371fd0545518353a3e07011875e162101",
+    "domain": "Stable census / classifier transition",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_CLASSIFIER_TRANSITION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.classification",
+        "value": "NON_NATIVE->NATIVE_MEMBER",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SEQUENCE",
+        "target": "census.classification",
+        "value": "NATIVE_MEMBER->NON_NATIVE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "027c3c1ba45862b14ce5657353f850073be04f9e94a22846ca1e28491ffbdc07",
+      "required_targets": [
+        "census.classification",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-296",
+    "normative_row_sha256": "2d1b51bb8e7d45b0386e55fdcec482fcd0fad75e69fb33d1f669a873e5c6ef68",
+    "domain": "Stable census / classifier transition",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_CLASSIFIER_TRANSITION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "census.b.native_bytes",
+        "value": "DEADBEEF",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "b18f254d47fc414e0613ae33e49f1d41b67f4a32bd34d4ff85470949298c691c",
+      "required_targets": [
+        "census.b.native_bytes",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-297",
+    "normative_row_sha256": "707f00281b885d4ceb996fdbe9d1353a2e98de54619504909c2abccd0436a32f",
+    "domain": "Stable census / classifier transition",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_CLASSIFIER_TRANSITION",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "census.classification",
+        "value": "UNSUPPORTED_MACHO_CANDIDATE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f8382382b3e997c994884f5fc60806c6b307d44abc694007cbb7f0b760be4541",
+      "required_targets": [
+        "census.classification",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-298",
+    "normative_row_sha256": "6de18dd4de0c5e2d6a82a1da4d166fabd8c7780fe850c42a4de64f252f53a240",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "census.writer_capability",
+        "value": "PROJECT_WRITER_RETAINED",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "8344e79059b5f14c4fd4e0e7a1b21487988ddb8d98d737f6bb7629d65cbfbb27",
+      "required_targets": [
+        "census.writer_capability",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-299",
+    "normative_row_sha256": "48596e627c3120f6513797871f49e93197bb4357b4864e88aea6263606995574",
+    "domain": "Stable census",
+    "builder_id": "adv_build_stable_census",
+    "action_kind": "CENSUS_CONFIGURE_STABLE",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "census.verifier_behavior",
+        "value": "MUTATES_ROOT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "capture_stable_census",
+    "probe_id": "probe_census_trace",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "85f03cf1cff8b7626626fd03992c5d1ce6fab1b8840706bfd7bbeaf69227f126",
+      "required_targets": [
+        "census.verifier_behavior",
+        "fixture.baseline"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-300",
+    "normative_row_sha256": "0983128dde4b81f11234d5162808c56d2bc0eee16acfdf54b7350b272741f856",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "076e9d08b2603982364cad29695d6840501a118e301ce604fd8b55dc4e8c55b0",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-301",
+    "normative_row_sha256": "57f1ade6d7e087188dcb28f27dd8e57fa86b8fbca2c03f83ba5dd024f107a554",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "macho.slice.length",
+        "value": "31",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2ecf06c9fa4095f3e495ed7c6f6db0f4fb502572b2c2068c7cadf1dc4f508a5f",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic",
+        "macho.slice.length"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-302",
+    "normative_row_sha256": "550941abe7393deb75753812853a009aa2eec50ae1e5b9db9dfe652cd6cc8d38",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "NOT_0xfeedfacf",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "0d6f18f426f90436822026c6868b3682cc1746eb85c0bf6c8df94e2c9f4f80ca",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-303",
+    "normative_row_sha256": "82531df879499ad03ea7e298f6c29e37461ae7490190d23198e8599017d9e3b3",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "076e9d08b2603982364cad29695d6840501a118e301ce604fd8b55dc4e8c55b0",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-304",
+    "normative_row_sha256": "4dc678eae77f72454a49cf68b2c7dd3bcc5aa02966ebcab93e71419346630e50",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "2",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "9cc2fbdc8f1b070bc4b80453b7f6865c2086777a860223846aed9224895ef32b",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-305",
+    "normative_row_sha256": "601a35008029427ed1f4105f7a14476fecd79f5acf75ac1d00d585712759c023",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "99",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6bb05149ce13ddd5a69dd9b4fd459a369d41f69d342d16bce0a1f532da5ca6a6",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-306",
+    "normative_row_sha256": "b3a709926cdce448de22b39c0257aafb3cb3c4f17312b7d65212877b538d1a26",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.command_region",
+        "value": "EXCEEDS_SLICE",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "1f44c1d0ed6a5564e452b82c545839bc6601bae30768326558ecd131ee326519",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.command_region",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-307",
+    "normative_row_sha256": "e68758b76ce5a1e4e45e1915c0ca83e9866fb4da87a98420d6a8e55d9217553a",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "macho.header.ncmds",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "macho.header.sizeofcmds",
+        "value": "0",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6265e207ea1942ee734f8338777bf5951035194a1e9b27f98898671c340b2fa8",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic",
+        "macho.header.ncmds",
+        "macho.header.sizeofcmds"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-308",
+    "normative_row_sha256": "af976cf9f00464340fb051f187198f6bd0ddb0d39e5f1dd704f2fad5669e73ef",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "macho.header.ncmds",
+        "value": "1",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "macho.header.sizeofcmds",
+        "value": "0",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "37359d3c5968cceec05ab4f802a36eb84f9bd4dc236bf9441908aed4c1409d31",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic",
+        "macho.header.ncmds",
+        "macho.header.sizeofcmds"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-309",
+    "normative_row_sha256": "db86405a59777265db3741bdf72952a4413e6aaac5246b9db04292e4b69415bc",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "macho.fake_command.offset",
+        "value": "31",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "175ad02585d8f03babd378ce018ca18738877f37ec90db1c7b64c1a23ee72ba7",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fake_command.offset",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-310",
+    "normative_row_sha256": "aa00cd862dad35d34946262c927948f9715ca4126922aacd7d5be986c7f01d00",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "macho.fake_command.offset",
+        "value": "33",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f9c614266d15f297f44a87c05d8c027d8ad123211654e1eeb1999b23bc5beac1",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.fake_command.offset",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-311",
+    "normative_row_sha256": "7779f455ed83bb55ca73d79be8f05d8e45e7b0a169890012ea82dba109fdadfc",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.kind",
+        "value": "FAT_ARM64_NONZERO_OFFSET",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "bd973aec0783b2f92bae9544e7e1a53926e65ff34f75031eb9a8013ba474182f",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.kind",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-312",
+    "normative_row_sha256": "ecd8ff74fe4291588298b4599ddd381162117ca44437e843c7e9393654212b80",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.container.kind",
+        "value": "THIN64",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "6b9dc00fd33b121106e2b60f996197bd335b692d4a79c33b3dbcd498bb6f78c9",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.container.kind",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-313",
+    "normative_row_sha256": "e74fc3ec5b771e80fe1d64571b66079979c6200709962e059363a84b6292314b",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.filetype",
+        "value": "ARBITRARY_RAW",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "fbebce98ab391e8753187267a94f7c98806d01d9f339070a4555056f37e60e98",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.filetype",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-314",
+    "normative_row_sha256": "845ba234290ed2321880c4f71a99081fae74ea0dff6fb1d786a2dc6481c6c142",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.flags",
+        "value": "ARBITRARY_RAW",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "f7b1541938004d0189eb3c81a2a5ccbed5f7ae25a8c778d2f4c1eaf716af30c0",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.flags",
+        "macho.header.magic"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-315",
+    "normative_row_sha256": "2bc589e6493dad08383053dcdfe665df3b823f202ab69b9c94f2e1ff94862616",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.reserved",
+        "value": "ARBITRARY_RAW",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "ca0bc8a967aed3d37550c6e1c1f4e2d91ad3a2f3cced8cf446731417836a709a",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.magic",
+        "macho.header.reserved"
+      ]
+    }
+  },
+  {
+    "row_id": "REV18-ADV-316",
+    "normative_row_sha256": "4be960999693c0df6f7435ab9c533a284577da75fd3acd5683bfc8513c986caa",
+    "domain": "Mach-O header64",
+    "builder_id": "adv_build_native_image",
+    "action_kind": "MACHO_CONFIGURE_HEADER64",
+    "action_args": [
+      {
+        "opcode": "SET_SCALAR",
+        "target": "fixture.baseline",
+        "value": "VALID",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.magic",
+        "value": "0xfeedfacf",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cputype",
+        "value": "0x0100000c",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.cpusubtype",
+        "value": "0",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.filetype",
+        "value": "ARBITRARY_RAW",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.flags",
+        "value": "ARBITRARY_RAW",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.header.reserved",
+        "value": "ARBITRARY_RAW",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "macho.external_parser.result",
+        "value": "REJECT_STRICTER_THAN_PROJECT",
+        "aux": null
+      }
+    ],
+    "governing_callable_id": "MACHO_NATIVE_CONTAINER_PARSE_V1",
+    "probe_id": "probe_macho_parser",
+    "post_mutation_invariant": {
+      "observer_id": "observe_fixture_program_state",
+      "expected_state_sha256": "2293bc3b9d6a2c49218d539df62c5e39c738d09c2cd30aa8b8a89f139f8de538",
+      "required_targets": [
+        "fixture.baseline",
+        "macho.external_parser.result",
+        "macho.header.cpusubtype",
+        "macho.header.cputype",
+        "macho.header.filetype",
+        "macho.header.flags",
+        "macho.header.magic",
+        "macho.header.reserved"
+      ]
+    }
+  }
+]
+~~~
+
+The separate comparison truth is:
+
+~~~json
+[
+  {
+    "row_id": "REV18-ADV-001",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-002",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-003",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-004",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-005",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-006",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-007",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-008",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-009",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-010",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-011",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-012",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-013",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-014",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-015",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-016",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-017",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE+ineligible"
+  },
+  {
+    "row_id": "REV18-ADV-018",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-019",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-020",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-021",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-022",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-023",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-024",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-025",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-026",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-027",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-028",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-029",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-030",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-031",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NON_NATIVE"
+  },
+  {
+    "row_id": "REV18-ADV-032",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NON_NATIVE"
+  },
+  {
+    "row_id": "REV18-ADV-033",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NON_NATIVE"
+  },
+  {
+    "row_id": "REV18-ADV-034",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NON_NATIVE"
+  },
+  {
+    "row_id": "REV18-ADV-035",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NON_NATIVE"
+  },
+  {
+    "row_id": "REV18-ADV-036",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NON_NATIVE"
+  },
+  {
+    "row_id": "REV18-ADV-037",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-038",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-039",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "NON_NATIVE"
+  },
+  {
+    "row_id": "REV18-ADV-040",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NATIVE_MEMBER"
+  },
+  {
+    "row_id": "REV18-ADV-041",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-042",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-043",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-044",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "NON_NATIVE"
+  },
+  {
+    "row_id": "REV18-ADV-045",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-046",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-047",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-048",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-049",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-050",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-051",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-052",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-053",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-054",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-055",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-056",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-057",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-058",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-059",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-060",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-061",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-062",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-063",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-064",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-065",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-066",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-067",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-068",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-069",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-070",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-071",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-072",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-073",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-074",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-075",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-076",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-077",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-078",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-079",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-080",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-081",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-082",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-083",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-084",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-085",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-086",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-087",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-088",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-089",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-090",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-091",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-092",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-093",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-094",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-095",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-096",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-097",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-098",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-099",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-100",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-101",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-102",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-103",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-104",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-105",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-106",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-107",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-108",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-109",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-110",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-111",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-112",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-113",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-114",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-115",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-116",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-117",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-118",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-119",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-120",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-121",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "REJECT_UNSUPPORTED"
+  },
+  {
+    "row_id": "REV18-ADV-122",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-123",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-124",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-125",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-126",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-127",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-128",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-129",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-130",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-131",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-132",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-133",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-134",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-135",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-136",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-137",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-138",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-139",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-140",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-141",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-142",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-143",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-144",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-145",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-146",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-147",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-148",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-149",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-150",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-151",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "ineligible"
+  },
+  {
+    "row_id": "REV18-ADV-152",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-153",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-154",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-155",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-156",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-157",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-158",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-159",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-160",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-161",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-162",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-163",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-164",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-165",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-166",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-167",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-168",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-169",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-170",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-171",
+    "expected_kind": "STATIC_REJECT",
+    "expected_failure_code": null,
+    "expected_detail": "ORACLE_STATIC_REJECT"
+  },
+  {
+    "row_id": "REV18-ADV-172",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-173",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-174",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-175",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-176",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-177",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-178",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-179",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-180",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-181",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-182",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-183",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-184",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-185",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-186",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-187",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-188",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-189",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-190",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-191",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-192",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-193",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-194",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-195",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-196",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-197",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-198",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-199",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-200",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-201",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-202",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-203",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-204",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-205",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-206",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-207",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-208",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-209",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-210",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-211",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-212",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-213",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-214",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-215",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-216",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-217",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-218",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-219",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-220",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-221",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-222",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-223",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-224",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-225",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-226",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-227",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-228",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-229",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-230",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-231",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-232",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-233",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-234",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-235",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-236",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-237",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-238",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-239",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-240",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-241",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-242",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-243",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-244",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-245",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-246",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-247",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-248",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-249",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-250",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-251",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-252",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-253",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-254",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-255",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-256",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-257",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-258",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-259",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-260",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-261",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-262",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-263",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-264",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-265",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "SYMLINK_CYCLE"
+  },
+  {
+    "row_id": "REV18-ADV-266",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "SYMLINK_CYCLE"
+  },
+  {
+    "row_id": "REV18-ADV-267",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "SYMLINK_CYCLE"
+  },
+  {
+    "row_id": "REV18-ADV-268",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-269",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-270",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-271",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-272",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-273",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-274",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-275",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-276",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "CANONICALIZATION_FAILURE_HOP_LIMIT"
+  },
+  {
+    "row_id": "REV18-ADV-277",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "CANONICALIZATION_FAILURE_HOP_LIMIT"
+  },
+  {
+    "row_id": "REV18-ADV-278",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "SYMLINK_CYCLE"
+  },
+  {
+    "row_id": "REV18-ADV-279",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-280",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "CANONICALIZATION_FAILURE_HOP_LIMIT"
+  },
+  {
+    "row_id": "REV18-ADV-281",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-282",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-283",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-284",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-285",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-286",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-287",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-288",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-289",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-290",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-291",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-292",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-293",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-294",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-295",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-296",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-297",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-298",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-299",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-300",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-301",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "NON_NATIVE"
+  },
+  {
+    "row_id": "REV18-ADV-302",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-303",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-304",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-305",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-306",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-307",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-308",
+    "expected_kind": "EVIDENCE_FAILURE",
+    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
+    "expected_detail": "P25_FAIL"
+  },
+  {
+    "row_id": "REV18-ADV-309",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-310",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-311",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-312",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-313",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-314",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-315",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  },
+  {
+    "row_id": "REV18-ADV-316",
+    "expected_kind": "PASS",
+    "expected_failure_code": null,
+    "expected_detail": "NORMAL_RETURN"
+  }
+]
+~~~
+
+Implementation code may not parse normative case text to choose a mutation. It receives the already-frozen `AdversarialConstructionSpec`. The builder receives only `builder_id` and returns a neutral fixture. The action receives only `action_kind`, the listed `FixtureMutationOp` tuple and the fixture. Every operation is applied in order under the opcode semantics above. The mutation observer runs **before** the governing callable; it directly reads every touched target and requires the canonical state SHA-256 and required-target set in `post_mutation_invariant`. It never trusts an action receipt. Probe installation receives only `probe_id` and `governing_callable_id`. `AdversarialExecutionRequest` contains no expected kind/code/detail. Only the external comparator receives `AdversarialExpectation`.
+
+Meta-tests independently replace builder, action, mutation observer, governing-call executor and result probe with no-op/echo/wrong-behavior forms; each must fail. Independent mutations of builder_id, action_kind, action_args, callable_id, probe_id, post_mutation_invariant and expected_result must each fail validation or execution. Count/id/hash equality alone cannot pass.
 
 ### 8.10 Closed static shell command/sink grammar
 
