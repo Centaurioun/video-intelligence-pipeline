@@ -1,247 +1,360 @@
 # Repository Subagent Lane Protocol
 
-**Status:** repository process contract for substantial multi-agent work  
-**Scope:** Codex/main-agent orchestration only; this document does not authorize product implementation, real-archive execution, provider calls, or later gates.
+**Status:** CURRENT REPOSITORY PROCESS CONTRACT  
+**Scope:** Codex and DeepSeek repository execution under the current Execution Portfolio epoch.  
+**Primary authority:** `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
 
-## 1. Purpose
+This protocol defines child isolation, delegation, durable state, handoff, stale-base acceptance, and closure. It does not authorize product scope, protected/archive media, provider/cloud activity, model downloads, production export, Gate promotion, destructive Git, or canonical-main integration.
 
-Subagents are used to increase independent review/implementation capacity without overflowing the main agent's context window or losing work when an agent finishes, a context is compacted, or a session is interrupted.
+## 1. Lane purpose
 
-The main agent is the sole integrator. Each subagent works in an isolated writable lane, persists detailed work to git-backed files, and returns only a compact handoff envelope. The main agent reads persisted details on demand, records disposition, then explicitly closes the subagent.
+Subagents exist to:
 
-Canonical local/remote synchronization of `main` is governed separately by `MAIN_AGENT_SYNC_PROTOCOL.md`. The main agent must complete that protocol's start gate before spawning lanes and its end gate after integrating/disposing lanes. Subagent lane branches remain local by default and are not individually pushed for synchronization.
+- increase useful parallel execution capacity;
+- keep root/Area Lead contexts small;
+- isolate writable ownership;
+- make failures independent;
+- allow terminal agents to close without losing engineering state.
 
-## 2. Mandatory model policy
+The repository is durable memory; chat is not.
 
-Every child agent must have a **VERIFIED EFFECTIVE** model of
-`gpt-5.6-luna` with reasoning effort `medium` (Luna Medium), as required by
-`AGENTS.md`. Prefer explicit per-spawn overrides when the exposed native
-multi-agent tool supports them. If those fields are unavailable, verify the
-repository-local/default inheritance or runtime metadata instead; the absence
-of per-call override fields is not itself a blocker. Never accept Terra, Sol,
-Astra, or an unknown effective child model/reasoning. If effective Luna Medium
-cannot be verified by a supported surface, stop that lane and record the
-blocker.
+## 2. Ordinary execution roles
 
-## 3. Run and lane identity
+Normal execution lane classes:
 
-For every orchestrated multi-agent task, the main agent creates a durable `run_id`, for example:
+- BUILD;
+- ENABLE;
+- REPAIR.
 
-`run-20260912-gate0-plan`
+Optional read-only/support roles:
 
-Each child receives a unique `lane_id`, for example:
+- Area Lead;
+- Context/State Curator;
+- focused investigator;
+- migration/dependency analyzer;
+- convergence analyzer.
 
-`schema-review`, `temporal-review`, `security-review`, or `task-03-cli`.
+REVIEW / CERTIFY / RECERTIFY are not ordinary intermediate execution lane classes during the current epoch.
 
-The main agent owns:
+## 3. Model policy
 
-`docs/agent-runs/<run_id>/ledger.md`
+Model/reasoning policy is executor-specific.
 
-Each subagent owns exactly one lane memo path:
+For Codex:
 
-`docs/agent-runs/<run_id>/lanes/<lane_id>.md`
+- requested family: `LUNA`;
+- reasoning: `medium`;
+- resolve one concrete supported Luna model at Goal start;
+- freeze that resolution for the Goal;
+- explicitly set model + reasoning on eligible child spawns;
+- verify effective model/reasoning through supported metadata when possible.
 
-Subagents MUST NOT edit the shared run ledger.
+For DeepSeek:
 
-## 4. Isolation and write authority
+- follow the current verified DeepSeek controller profile and resource policy;
+- do not apply the Codex LUNA rule to DeepSeek.
 
-A subagent never works directly on `main`. Prefer a dedicated git worktree plus local branch:
+Unknown/unverified effective model state is a scheduling blocker for that lane when the governing Goal requires verification.
 
-`agent/<run_id>/<lane_id>`
+## 4. Preferred hierarchy
 
-The lane starts from the exact synchronized base SHA recorded by the main agent. Worktree creation follows the repository's applicable worktree skill/rules. If an in-repo worktree directory is used, it must already be safely gitignored; otherwise use a sibling/out-of-tree worktree path.
+Preferred maximum hierarchy:
 
-Every spawn contract declares one of two write modes:
+`Root Orchestrator -> Area Lead -> Worker`
 
-- `REVIEW_ONLY`: canonical repository files are read-only; the lane may write only its unique lane memo and explicitly assigned supporting artifacts.
-- `CANDIDATE_WRITE`: the lane may edit only an exclusive path set assigned by the main agent. Two active lanes may not own the same writable path. Shared/canonical integration remains main-agent-only.
+Area Leads may spawn workers only when the runtime positively supports compliant nested delegation with:
 
-If required work exceeds the assigned write scope, the child records a request/blocker instead of widening its own authority.
+- requested model/reasoning;
+- isolated context;
+- ownership controls;
+- durable handoff;
+- closure.
 
-### 4.1 Mandatory child branch/worktree preflight
+Workers do not spawn another generation by default.
 
-The main agent MUST create or assign the isolated lane from the recorded
-synchronized base SHA and include the exact lane branch/worktree and unique
-write paths in the child prompt. Before reading the task as substantive or
-writing any file, the child MUST record this preflight tuple in its lane memo:
+If nested delegation is unavailable or unverifiable, flatten to:
 
-```text
-repository_root=<absolute path>
-worktree_path=<absolute path>
-branch=<branch name or detached-state>
-base_sha=<exact expected base SHA>
-head_sha=<observed starting SHA>
-write_mode=REVIEW_ONLY|CANDIDATE_WRITE
-allowed_write_paths=<comma-separated exact paths>
-```
+`Root -> Workers`
 
-The child MUST stop with `BLOCKED` and write no task evidence if
-`branch=main`, the worktree is the canonical main worktree, the worktree path
-does not match the assigned lane, or `head_sha` does not equal the expected
-base SHA. The main agent MUST verify this tuple before trusting the handoff.
-For review-only lanes the only permitted substantive write is the unique lane
-memo and explicitly assigned supporting evidence. A child that discovers an
-isolation mismatch MUST be terminated/closed and respawned with a corrected
-lane; it may not repair the mismatch in place or continue on main. This
-preflight is a gate, not a documentation suggestion, and a handoff without it
-is invalid.
+An Area Lead may remain an analysis/scheduling role while the root performs the actual child spawn.
 
-The main-agent acceptance check compares both
-`git diff --name-only <base_sha>...<head_sha>` and the lane's untracked-path
-listing against the declared allowed write set, while excluding only
-pre-existing state recorded before spawn. Any unknown tracked or untracked path
-is a hard `PREFLIGHT_BLOCKED`/`REJECTED` condition; it must not be silently
-staged, deleted, or widened. A blocked child is terminal, is never reused, and
-the run ledger preserves its assigned base, observed preflight tuple, mismatch,
-close/terminate result, and any respawn lane ID. If the harness has no explicit
-close operation, record `COMPLETED_INACTIVE` and never reuse the child.
+## 5. Run / Goal / lane identity
 
-## 5. Durable lane output
+Every child receives:
 
-Detailed reasoning, findings, evidence, commands, failed approaches, candidate decisions, and references live in the lane memo or lane-owned files, not in the child-to-main chat response.
+- PORTFOLIO_ID when applicable;
+- GOAL_ID;
+- LANE_ID;
+- exact BASE_SHA;
+- root/Area Lead identity;
+- branch/worktree identity;
+- task;
+- read scope;
+- write mode/domain;
+- consumed contract refs;
+- required tests;
+- relevant Problem IDs;
+- model/reasoning requirement;
+- durable state path.
 
-A lane memo MUST record at least:
+Identities are unique inside the Goal.
 
-- run/lane/task identity and model/reasoning;
-- base SHA and lane branch;
-- assigned read/write scope;
-- files inspected and evidence used;
-- findings and severity/disposition recommendations;
-- commands/checks run and observed results;
-- candidate files changed, if any;
-- unresolved blockers/`NOT_OBSERVED` items;
-- candidate head SHA and evidence/memo commit SHA after commit;
-- a short final verdict.
+## 6. Isolation
 
-Before handoff, the child commits all lane-owned durable evidence. Candidate changes and lane evidence should be separable where practical so the main agent can preserve the memo even when rejecting the candidate patch.
+A writer child never works directly on canonical main.
 
-Do not put secrets, credentials, model weights, large media, caches, raw hidden reasoning, or unnecessary transcript dumps into lane artifacts.
+Writer child options:
 
-## 6. Compact handoff envelope
+- exclusive path ownership inside a root-owned milestone worktree where harness semantics make that safe; or
+- isolated child branch/worktree.
 
-The child response to the main agent is intentionally small. It contains only:
+Two active writer children may not own the same exact path unless the parent has explicitly defined them as competing disposable candidates that will not both be integrated.
 
-```text
-STATUS: COMPLETE | BLOCKED | FAILED
-RUN/LANE: <run_id>/<lane_id>
-BRANCH: <branch>
-BASE_SHA: <sha>
-HEAD_SHA: <sha>
-MEMO: <repo-relative path>
-MEMO_COMMIT: <sha>
-CHANGED_PATHS: <short list or NONE>
-VERDICT: <one sentence>
-BLOCKERS: <short list or NONE>
-DETAILS_PERSISTED: YES
-```
+Read-only children may inspect overlapping paths if their questions are genuinely distinct.
 
-Do not paste the full memo, full diff, long command logs, or the lane's complete analysis into the main context. The main agent retrieves them from git/files only when needed.
+## 7. Worktree safety
 
-## 7. Main-agent integration
+If a child worktree is used:
 
-The main agent maintains `ledger.md` and records each lane state and disposition. It verifies the referenced memo/commit before trusting the handoff.
+- its base SHA is explicit;
+- it is not the canonical main worktree;
+- its branch/worktree identity matches the assignment;
+- shared worktree/ref administration follows the serialized Worktree Admin rule;
+- sibling worktrees/refs are not mutated;
+- removal occurs only after the candidate/state is durable and dispositioned.
 
-For review lanes, the main agent reads the memo and integrates justified findings into the canonical work itself.
+Unknown dirty/untracked state is preserved and attributed rather than deleted.
 
-For candidate-write lanes, the main agent may cherry-pick, manually integrate, or reject candidate commits. Evidence preservation and candidate-code acceptance are separate decisions.
+## 8. Write-scope expansion
 
-The main agent must never infer that a subagent change is accepted merely because the child completed successfully.
+A child may discover that implementation needs a path or shared interface outside expected ownership.
 
-The main agent should preserve each completed lane memo in the canonical task history before deleting the lane branch. This lets later Codex sessions, the repository-local orchestrator, and external reviewers recover detail without relying on old chat context.
+It must not silently widen global authority.
 
-Remote agent branches are not required and should not be pushed by default. Main/canonical integration is the durable remote surface unless the user explicitly authorizes another branch policy. After integration/disposition, the main agent's end-of-turn canonical synchronization is what makes accepted lane work durable on `origin/main`.
+It records:
 
-## 8. Lane lifecycle and closure
+- UNPLANNED_SHARED_SURFACE;
+- reason;
+- exact path/interface;
+- PRODUCED_CONTRACT_DELTA if applicable;
+- known consumers/compatibility risk.
 
-Canonical lane states are:
+The change remains isolated on the child's/root's own branch and later convergence determines reconciliation.
 
-`PLANNED → ACTIVE → HANDOFF_READY → INTEGRATED | REJECTED | PARKED → CLOSED`
+## 9. Durable execution state
 
-`BLOCKED` and `FAILED` are terminal work outcomes but still require evidence preservation and closure handling.
+Routine child work does not require a long Markdown narrative memo.
 
-Before closing a child, the main agent verifies:
+Code/tests live in commits.
 
-1. the lane memo exists and is committed;
-2. candidate changes, if any, have an explicit disposition;
-3. the run ledger records the lane's branch, SHAs, verdict, and disposition;
-4. any evidence that must survive branch deletion has been integrated/preserved.
+Durable child state is compact and machine-readable.
 
-Then the main agent MUST invoke the harness's explicit close/terminate operation when one exists. If the harness exposes no close operation, mark the lane `COMPLETED_INACTIVE`/`CLOSED` in the ledger and never reuse that child for new work.
+Recommended sharded path:
 
-A UI may continue showing historical/inactive agents after closure; visual presence in history is not evidence that the child is still running.
+`.orchestration/goals/<goal-id>/lanes/<lane-id>.json`
 
-After closure, remove the worktree. Delete the local lane branch only after durable evidence and disposition are preserved. Keep unresolved lanes as `PARKED` rather than deleting them.
+Do not create one shared append-only lane/problemlog that every root writes.
 
-## 9. Context-compaction and recovery rule
+Ephemeral queue/polling/slot state may remain local and reconstructable.
 
-The repository is the durable memory surface; chat is not.
+## 10. Compact handoff
 
-Before the main context becomes constrained, it must checkpoint the current run ledger and completed lane memos. After compaction or a fresh instance, reconstruct state from `AGENTS.md`, this protocol, the run ledger, lane memos, git SHAs, and the governing issue/specification rather than asking completed agents to repeat their work.
+Terminal child handoff includes, as applicable:
 
-Never solve context pressure by requesting every child to paste its full work back into the main conversation.
+- STATUS;
+- PORTFOLIO_ID;
+- GOAL_ID;
+- LANE_ID;
+- BRANCH;
+- BASE_SHA;
+- HEAD_SHA;
+- CHANGED_PATHS;
+- PUBLIC_INTERFACES_CHANGED;
+- SHARED_SURFACES_TOUCHED;
+- CONSUMED_CONTRACT_REFS;
+- PRODUCED_CONTRACT_DELTAS;
+- UNPLANNED_SHARED_SURFACES;
+- ASSUMPTION_CHANGES;
+- TEST_ENTRYPOINTS;
+- OPEN_PROBLEM_IDS;
+- BLOCKER;
+- STATE_PATH.
 
-## 10. Parallel-first concurrency rules
+Do not paste:
 
-Parallel execution is the default whenever work can be decomposed without write conflicts or true data dependencies. The main agent MUST first identify the task's independent review/research/implementation surfaces, freeze one shared base SHA for the wave, assign distinct scopes, and spawn all useful lanes together rather than serializing them one-by-one.
+- full diff;
+- long logs;
+- complete internal analysis;
+- raw hidden reasoning.
 
-For broad review/research/planning tasks, target roughly **8–16 useful concurrent Luna Medium lanes** and use up to **24** when the harness supports it and at least that many non-overlapping questions genuinely exist. Narrow tasks may use fewer. Concurrency is not a quota: do not create redundant reviewers that ask the same question merely to reach a number.
+## 11. BASE_SHA and stale-base acceptance
 
-Review lanes may inspect overlapping canonical files, but each must own a distinct question, evidence surface, failure mode, or subsystem boundary. Candidate-write lanes must additionally have non-overlapping write sets. Children do not spawn grandchildren unless the governing task explicitly allows nested delegation and the same lane/model/persistence rules can be enforced.
+Every child handoff binds exact BASE_SHA.
 
-### 10.1 Preferred convergence topology
+Before accepting candidate work, parent compares:
 
-The normal topology is:
+- child BASE_SHA;
+- current milestone HEAD;
+- child changed paths;
+- public/interface/contract deltas;
+- changes integrated since child base.
 
-```text
-frozen base SHA
-  ├─ parallel discovery/review lane A
-  ├─ parallel discovery/review lane B
-  ├─ parallel discovery/review lane C
-  ├─ ...
-  └─ parallel discovery/review lane N
-          ↓
-main-agent deduplication + union of justified findings
-          ↓
-one canonical remediation/integration pass
-          ↓
-deterministic/static checks
-          ↓
-parallel certification lanes from one new frozen SHA
-          ↓
-main-agent final disposition and closeout
-```
+Disposition:
 
-Do **not** default to `reviewer → patch → reviewer → patch → reviewer`. That serial loop is reserved only when a later review logically depends on observing the previous review's correction and the dependency cannot be represented as one batch.
+### CURRENT_BASE
+Normal ownership/test/integration checks.
 
-### 10.2 Deterministic checks before another reviewer wave
+### STALE_DISJOINT
+If implementation paths and contract/semantic surfaces are disjoint:
+- integrate only through a safe non-destructive method;
+- run focused/regression verification.
 
-Before spending another certification wave, the main agent must run available local/static checks for mechanically detectable defects: undefined symbols/types, duplicate canonical owners, missing referenced paths, schema/artifact-count mismatches, placeholder/TODO text, task-to-test or task-to-interface matrix inconsistencies, invalid foreign-key declarations, duplicate writable ownership, and stale references. Fix justified mechanical defects in the single remediation pass before spawning certifiers.
+### STALE_OVERLAP
+If paths, contracts, migrations, dependency semantics, or assumptions overlap:
+- do not blindly cherry-pick/rebase;
+- PARK candidate;
+- inspect actual conflict;
+- spawn fresh reconciliation/repair work from current milestone head when needed.
 
-### 10.3 Certification wave
+A child may not rewrite its reported base to hide staleness.
 
-After remediation, default to **3 independent Luna Medium certification lanes in parallel** from the exact same frozen SHA. Certifiers must review the integrated state, not each other's work. The main agent unions justified blockers once.
+## 12. Parent acceptance
 
-If all certifiers pass or retain only non-blocking comments, the task may proceed to verification/closeout. If material blockers remain, perform at most one additional remediation plus certification generation by default. A user may explicitly authorize a different budget.
+Child completion is not acceptance.
 
-### 10.4 Bounded convergence
+Parent verifies:
 
-The repository default maximum is **two remediation generations after the initial discovery wave**. Once that budget is exhausted, stop with the governing task's `*_NEEDS_WORK` verdict and preserve the remaining blocker set. Do not continue an unbounded perfection loop.
+- exact branch/head exists;
+- BASE_SHA is truthful;
+- changed paths fit ownership;
+- required tests/checks actually ran where observable;
+- durable state exists;
+- open Problems are explicit;
+- contract/shared-surface deltas are explicit.
 
-A later narrowly scoped task may resolve the residual blockers directly; it should not repeat already completed broad discovery work unless the underlying authority changed.
+Disposition:
 
-## 11. Completion rule
+- INTEGRATED;
+- REJECTED;
+- PARKED;
+- BLOCKED.
 
-A multi-agent phase is not complete until:
+Acceptance is into the milestone execution branch, never directly into canonical main.
 
-- all required lanes have a terminal disposition;
-- durable memos are preserved;
-- accepted work is integrated by the main agent;
-- rejected/parked work is recorded;
-- child agents are closed or marked inactive when explicit close is unavailable;
-- obsolete worktrees are cleaned up safely;
-- fresh repository verification required by the governing task passes;
-- the main agent completes its canonical end-of-turn synchronization or reports an explicit `SYNC_BLOCKED_*` state.
+## 13. Child lifecycle
 
-The main agent should close each child immediately after its durable handoff has been verified and dispositioned; completed children must not remain active while unrelated integration continues.
+Canonical lifecycle:
 
-This protocol reduces context amplification without discarding evidence: children persist detail to git, the main agent exchanges compact pointers, canonical integration remains single-writer controlled, and only the canonical main surface is synchronized remotely by default. It also makes parallelism the throughput default while bounding review convergence so tasks do not stall in serial red-team loops.
+`PLANNED -> ACTIVE -> HANDOFF_READY -> INTEGRATED | REJECTED | PARKED | BLOCKED -> CLOSED`
+
+When terminal:
+
+1. persist authorized code/tests/state;
+2. emit compact handoff;
+3. parent verifies scheduler/integration facts;
+4. parent records disposition;
+5. close/terminate child where supported;
+6. if explicit close is unavailable, mark TERMINAL_INACTIVE;
+7. never reuse terminal child for new work;
+8. recycle the slot immediately.
+
+## 14. Rolling frontier
+
+The parent continuously:
+
+- discovers READY nodes;
+- allocates ownership;
+- dispatches all useful dependency-safe work;
+- processes completed handoffs;
+- closes terminal children;
+- unlocks dependent work;
+- refills capacity.
+
+Do not wait for an artificial whole-wave barrier.
+
+## 15. Slot saturation
+
+If all usable slots are active:
+
+- queue new READY work;
+- do not kill productive children merely to create capacity;
+- prioritize critical-path unblocks when a slot opens;
+- use event-driven/long waits rather than tight polling when supported;
+- parent performs only nondelegable scheduling/integration/verification work;
+- refill immediately after terminal closure.
+
+## 16. Context Curator
+
+A broad Goal may use an optional Context/State Curator.
+
+The curator:
+
+- reads compact durable scheduler state;
+- deduplicates READY/ACTIVE/BLOCKED/COMPLETE information;
+- identifies free ownership surfaces;
+- summarizes dependency/problem state;
+- does not review code quality;
+- does not certify;
+- does not make canonical product decisions.
+
+If curator context grows large, close it and create a fresh curator that reconstructs from repository state.
+
+## 17. Problem interaction
+
+A child encountering a failure follows systematic-debugging.
+
+Problem records are sharded by Goal/problem ID.
+
+A worker should consult relevant resolved/open Problem records before repeating expensive diagnostics.
+
+Repair attempts follow the bounded remediation budget in the throughput protocol.
+
+## 18. Root/Area Lead handoff discipline
+
+Area Leads return compact scheduler state to the root.
+
+They do not dump all worker outputs into root context.
+
+The root reads deeper state only on demand.
+
+A terminal milestone root emits one compact `milestone-handoff.json` or equivalent containing:
+
+- exact base/head;
+- changed paths;
+- public interfaces;
+- shared surfaces;
+- consumed/produced contract refs;
+- assumptions;
+- dependency/migration changes;
+- test entrypoints;
+- open Problem IDs;
+- terminal disposition.
+
+## 19. Remote durability
+
+Per-child remote branches are not required by default.
+
+Accepted work becomes durable through the root's execution branch checkpoints when authorized.
+
+A child/root may not interpret successful remote durability as permission to merge canonical main.
+
+## 20. Historical evidence
+
+Existing Markdown lane memos under `docs/agent-runs/` remain historical evidence.
+
+They are not the mandatory format for new execution lanes.
+
+Do not rewrite or delete them merely to conform to this protocol.
+
+## 21. Completion
+
+A lane is complete only when:
+
+- its candidate/state is durable as required;
+- BASE_SHA/HEAD_SHA are explicit;
+- ownership and open Problems are explicit;
+- tests/checks required by the task were observed;
+- parent has dispositioned the result;
+- child is closed/inactive.
+
+Formal review/certification is not part of ordinary lane completion during the current execution-first epoch.
