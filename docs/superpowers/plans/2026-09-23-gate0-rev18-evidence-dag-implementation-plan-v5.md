@@ -315,9 +315,9 @@ Before Task 1 the controller also snapshots `git status --porcelain=v1 -z --untr
 
 FV4 is deliberately bounded: it certifies the controlled authorized implementation run plus observable repository/worktree/static evidence; it does not claim omniscience about unobserved external host activity.
 
-## 5. Complete plan-owned shared type / callable contract
+## 5. Complete plan-owned enum / dataclass / callable / protocol contract
 
-This section is normative for v4. Implementation-side mirror manifests are convenience copies only; FV8 extracts the JSON below from this frozen plan and compares runtime shapes against it. No implementation file may redefine the expected manifest.
+This section is normative. No implementation file may redefine expected truth.
 
 ### 5.1 Enum manifest
 
@@ -452,6 +452,7 @@ This section is normative for v4. Implementation-side mirror manifests are conve
     "values": [
       "PASSED",
       "FAILED",
+      "ERROR",
       "SKIPPED",
       "XFAILED",
       "XPASSED",
@@ -480,7 +481,8 @@ This section is normative for v4. Implementation-side mirror manifests are conve
       "DEPENDENCY_MANIFEST",
       "IMPORT_RESOLUTION",
       "REEXPORT_GRAPH",
-      "PATH_ABSENCE"
+      "PATH_ABSENCE",
+      "CALL_REACHABILITY_GRAPH"
     ]
   },
   {
@@ -505,7 +507,9 @@ This section is normative for v4. Implementation-side mirror manifests are conve
       "COPY_DESTINATION",
       "CODESIGN_ENTITLEMENTS",
       "CODESIGN_IDENTITY",
-      "CODESIGN_SUBJECT"
+      "CODESIGN_SUBJECT",
+      "DIRECTORY_DESTINATION",
+      "STDOUT_REPORTED_PATH"
     ]
   },
   {
@@ -521,11 +525,76 @@ This section is normative for v4. Implementation-side mirror manifests are conve
       "PROCESS_LEAF",
       "STATIC_REJECT"
     ]
+  },
+  {
+    "name": "AdversarialActionKind",
+    "values": [
+      "M1R_CONFIGURE_ROOT_CLOSURE",
+      "FFMPEG_CONFIGURE_KEG",
+      "S4_CONFIGURE_ECHO",
+      "CLASSIFIER_CONFIGURE_BYTES",
+      "MACHO_CONFIGURE_CONTAINER",
+      "LOAD_COMMAND_CONFIGURE_NUMERIC",
+      "GRAPH_CONFIGURE_DEPENDENCY",
+      "GRAPH_CONFIGURE_CONTEXT",
+      "TOCTOU_CONFIGURE_SOURCE",
+      "DOMAIN_CONFIGURE_MEMBERSHIP",
+      "OPTIONAL_SEEDS_CONFIGURE",
+      "INVENTORY_CONFIGURE",
+      "ORACLE_CONFIGURE_SOURCE",
+      "VENV_CONFIGURE_NAMESPACE",
+      "CENSUS_CONFIGURE_ENUMERATION",
+      "CENSUS_CONFIGURE_SYMLINK",
+      "FAT_CONFIGURE_STRUCTURE",
+      "LOAD_COMMAND_CONFIGURE_STRUCTURE",
+      "PATH_CONFIGURE_CANONICALIZATION",
+      "PATH_CONFIGURE_HOP_BOUND",
+      "CENSUS_CONFIGURE_STABLE",
+      "CENSUS_CONFIGURE_CLASSIFIER_TRANSITION",
+      "MACHO_CONFIGURE_HEADER64"
+    ]
+  },
+  {
+    "name": "ActionArgType",
+    "values": [
+      "STRING",
+      "INTEGER",
+      "HEX",
+      "PATH",
+      "BOOLEAN",
+      "ENUM",
+      "STRING_TUPLE",
+      "JSON"
+    ]
+  },
+  {
+    "name": "EffectKind",
+    "values": [
+      "PROCESS",
+      "NETWORK",
+      "TRAVERSAL"
+    ]
+  },
+  {
+    "name": "ShellCommandFamily",
+    "values": [
+      "SWIFT_BUILD",
+      "MKDIR",
+      "CP",
+      "CODESIGN_SIGN",
+      "CODESIGN_VERIFY",
+      "ECHO"
+    ]
+  },
+  {
+    "name": "LedgerEventMarker",
+    "values": [
+      "START",
+      "END"
+    ]
   }
 ]
 ~~~
-
-Every enum is closed to exactly the listed values.
 
 ### 5.2 Dataclass/type manifest
 
@@ -1669,45 +1738,14 @@ Every enum is closed to exactly the listed values.
   },
   {
     "module": "tests.gate0.unit.evidence_dag_fixtures",
-    "name": "StableCensusExecutableCase",
-    "fields": [
-      {
-        "name": "case_id",
-        "type": "str"
-      },
-      {
-        "name": "fixture_builder_id",
-        "type": "str"
-      },
-      {
-        "name": "mutation_action_id",
-        "type": "str"
-      },
-      {
-        "name": "governing_callable_id",
-        "type": "str"
-      },
-      {
-        "name": "expected_trace",
-        "type": "tuple[str, ...]"
-      },
-      {
-        "name": "expected_success",
-        "type": "bool"
-      },
-      {
-        "name": "expected_failure_code",
-        "type": "EvidenceFailureCode | None"
-      }
-    ],
-    "frozen": true
-  },
-  {
-    "module": "tests.gate0.unit.evidence_dag_fixtures",
     "name": "StableCensusObservation",
     "fields": [
       {
         "name": "case_id",
+        "type": "str"
+      },
+      {
+        "name": "subaction_id",
         "type": "str"
       },
       {
@@ -1721,6 +1759,14 @@ Every enum is closed to exactly the listed values.
       {
         "name": "failure_code",
         "type": "EvidenceFailureCode | None"
+      },
+      {
+        "name": "governing_call_count",
+        "type": "int"
+      },
+      {
+        "name": "mutation_observed",
+        "type": "bool"
       }
     ],
     "frozen": true
@@ -1762,49 +1808,6 @@ Every enum is closed to exactly the listed values.
   },
   {
     "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
-    "name": "AdversarialExecutableCase",
-    "fields": [
-      {
-        "name": "row_id",
-        "type": "str"
-      },
-      {
-        "name": "normative_row_sha256",
-        "type": "str"
-      },
-      {
-        "name": "fixture_builder_id",
-        "type": "str"
-      },
-      {
-        "name": "mutation_action_id",
-        "type": "str"
-      },
-      {
-        "name": "governing_callable_id",
-        "type": "str"
-      },
-      {
-        "name": "observation_probe_id",
-        "type": "str"
-      },
-      {
-        "name": "expected_kind",
-        "type": "AdversarialObservedKind"
-      },
-      {
-        "name": "expected_failure_code",
-        "type": "EvidenceFailureCode | None"
-      },
-      {
-        "name": "expected_detail",
-        "type": "str | None"
-      }
-    ],
-    "frozen": true
-  },
-  {
-    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
     "name": "AdversarialExecutionRequest",
     "fields": [
       {
@@ -1812,12 +1815,12 @@ Every enum is closed to exactly the listed values.
         "type": "str"
       },
       {
-        "name": "fixture_builder_id",
-        "type": "str"
+        "name": "action_kind",
+        "type": "AdversarialActionKind"
       },
       {
-        "name": "mutation_action_id",
-        "type": "str"
+        "name": "action_args",
+        "type": "tuple[AdversarialTypedArg, ...]"
       },
       {
         "name": "governing_callable_id",
@@ -1855,6 +1858,14 @@ Every enum is closed to exactly the listed values.
         "type": "int"
       },
       {
+        "name": "mutation_observed",
+        "type": "bool"
+      },
+      {
+        "name": "post_mutation_invariant_passed",
+        "type": "bool"
+      },
+      {
         "name": "observed_kind",
         "type": "AdversarialObservedKind"
       },
@@ -1865,37 +1876,6 @@ Every enum is closed to exactly the listed values.
       {
         "name": "observed_detail",
         "type": "str | None"
-      }
-    ],
-    "frozen": true
-  },
-  {
-    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
-    "name": "OracleInspectionRecord",
-    "fields": [
-      {
-        "name": "domain",
-        "type": "OracleInspectionDomain"
-      },
-      {
-        "name": "surface_id",
-        "type": "str"
-      },
-      {
-        "name": "production_paths",
-        "type": "tuple[str, ...]"
-      },
-      {
-        "name": "mechanism",
-        "type": "OracleInspectionMechanism"
-      },
-      {
-        "name": "forbidden_form",
-        "type": "str"
-      },
-      {
-        "name": "expected",
-        "type": "OracleExpectedResult"
       }
     ],
     "frozen": true
@@ -2413,6 +2393,10 @@ Every enum is closed to exactly the listed values.
       {
         "name": "env",
         "type": "dict[str, str]"
+      },
+      {
+        "name": "head_commit",
+        "type": "str"
       }
     ],
     "frozen": false
@@ -2671,22 +2655,479 @@ Every enum is closed to exactly the listed values.
       }
     ],
     "frozen": false
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "StableCensusConstructionSpec",
+    "fields": [
+      {
+        "name": "case_id",
+        "type": "str"
+      },
+      {
+        "name": "fixture_builder_id",
+        "type": "str"
+      },
+      {
+        "name": "subaction_ids",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "governing_callable_id",
+        "type": "str"
+      },
+      {
+        "name": "probe_observer_id",
+        "type": "str"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "StableCensusSubcaseExpectation",
+    "fields": [
+      {
+        "name": "subaction_id",
+        "type": "str"
+      },
+      {
+        "name": "expected_trace",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "expected_success",
+        "type": "bool"
+      },
+      {
+        "name": "expected_failure_code",
+        "type": "EvidenceFailureCode | None"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "StableCensusExpectation",
+    "fields": [
+      {
+        "name": "case_id",
+        "type": "str"
+      },
+      {
+        "name": "subcases",
+        "type": "tuple[StableCensusSubcaseExpectation, ...]"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
+    "name": "OracleInspectionRequest",
+    "fields": [
+      {
+        "name": "domain",
+        "type": "OracleInspectionDomain"
+      },
+      {
+        "name": "surface_id",
+        "type": "str"
+      },
+      {
+        "name": "production_paths",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "mechanism",
+        "type": "OracleInspectionMechanism"
+      },
+      {
+        "name": "forbidden_form",
+        "type": "str"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
+    "name": "OracleInspectionExpectation",
+    "fields": [
+      {
+        "name": "surface_id",
+        "type": "str"
+      },
+      {
+        "name": "expected",
+        "type": "OracleExpectedResult"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
+    "name": "OracleInspectionObservation",
+    "fields": [
+      {
+        "name": "surface_id",
+        "type": "str"
+      },
+      {
+        "name": "mechanism",
+        "type": "OracleInspectionMechanism"
+      },
+      {
+        "name": "matches",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "reachable_symbols",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "import_resolution",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "import_succeeded",
+        "type": "bool | None"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
+    "name": "AdversarialTypedArg",
+    "fields": [
+      {
+        "name": "name",
+        "type": "str"
+      },
+      {
+        "name": "value_type",
+        "type": "ActionArgType"
+      },
+      {
+        "name": "value",
+        "type": "str"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
+    "name": "PostMutationInvariant",
+    "fields": [
+      {
+        "name": "observer_id",
+        "type": "str"
+      },
+      {
+        "name": "predicate_id",
+        "type": "str"
+      },
+      {
+        "name": "args",
+        "type": "tuple[AdversarialTypedArg, ...]"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
+    "name": "AdversarialConstructionSpec",
+    "fields": [
+      {
+        "name": "row_id",
+        "type": "str"
+      },
+      {
+        "name": "normative_row_sha256",
+        "type": "str"
+      },
+      {
+        "name": "domain",
+        "type": "str"
+      },
+      {
+        "name": "fixture_builder_id",
+        "type": "str"
+      },
+      {
+        "name": "action_kind",
+        "type": "AdversarialActionKind"
+      },
+      {
+        "name": "action_args",
+        "type": "tuple[AdversarialTypedArg, ...]"
+      },
+      {
+        "name": "governing_callable_id",
+        "type": "str"
+      },
+      {
+        "name": "observation_probe_id",
+        "type": "str"
+      },
+      {
+        "name": "post_mutation_invariant",
+        "type": "PostMutationInvariant"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
+    "name": "AdversarialExpectation",
+    "fields": [
+      {
+        "name": "row_id",
+        "type": "str"
+      },
+      {
+        "name": "expected_kind",
+        "type": "AdversarialObservedKind"
+      },
+      {
+        "name": "expected_failure_code",
+        "type": "EvidenceFailureCode | None"
+      },
+      {
+        "name": "expected_detail",
+        "type": "str | None"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "ExpectedProtocolMethod",
+    "fields": [
+      {
+        "name": "name",
+        "type": "str"
+      },
+      {
+        "name": "parameters",
+        "type": "tuple[ExpectedParameter, ...]"
+      },
+      {
+        "name": "return_annotation",
+        "type": "str"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "ExpectedProtocol",
+    "fields": [
+      {
+        "name": "module",
+        "type": "str"
+      },
+      {
+        "name": "name",
+        "type": "str"
+      },
+      {
+        "name": "methods",
+        "type": "tuple[ExpectedProtocolMethod, ...]"
+      },
+      {
+        "name": "visibility",
+        "type": "Literal['PUBLIC','PRIVATE_SECURITY','TEST_SUPPORT']"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "ShellCommandFamilyRule",
+    "fields": [
+      {
+        "name": "family",
+        "type": "ShellCommandFamily"
+      },
+      {
+        "name": "executables",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "argv_shape",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "source_positions",
+        "type": "tuple[int, ...]"
+      },
+      {
+        "name": "sink_positions",
+        "type": "tuple[tuple[int, ShellSinkKind], ...]"
+      },
+      {
+        "name": "aliases_may_feed_sinks",
+        "type": "bool"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "EffectPolicy",
+    "fields": [
+      {
+        "name": "production_roots",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "safe_module_prefixes",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "forbidden_network_prefixes",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "allowed_process_leaves",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "allowed_traversal_leaf",
+        "type": "str"
+      },
+      {
+        "name": "traversal_apis",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "unresolved_dynamic_local_rule",
+        "type": "Literal['FAIL_CLOSED']"
+      },
+      {
+        "name": "unknown_external_rule",
+        "type": "Literal['FAIL_CLOSED']"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "EffectScanFinding",
+    "fields": [
+      {
+        "name": "kind",
+        "type": "EffectKind"
+      },
+      {
+        "name": "module",
+        "type": "str"
+      },
+      {
+        "name": "function",
+        "type": "str"
+      },
+      {
+        "name": "symbol",
+        "type": "str"
+      },
+      {
+        "name": "line",
+        "type": "int"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "EffectScanResult",
+    "fields": [
+      {
+        "name": "findings",
+        "type": "tuple[EffectScanFinding, ...]"
+      },
+      {
+        "name": "resolved_local_edges",
+        "type": "tuple[tuple[str, str], ...]"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "CommandLedgerEvent",
+    "fields": [
+      {
+        "name": "schema",
+        "type": "Literal['gate0-rev18-controlled-run-ledger.v1']"
+      },
+      {
+        "name": "event_sequence",
+        "type": "int"
+      },
+      {
+        "name": "command_sequence",
+        "type": "int"
+      },
+      {
+        "name": "marker",
+        "type": "LedgerEventMarker"
+      },
+      {
+        "name": "argv",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "cwd",
+        "type": "str"
+      },
+      {
+        "name": "environment",
+        "type": "tuple[tuple[str, str], ...]"
+      },
+      {
+        "name": "task_step_id",
+        "type": "str"
+      },
+      {
+        "name": "exit_status",
+        "type": "int | None"
+      }
+    ],
+    "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "PytestRecorderSnapshot",
+    "fields": [
+      {
+        "name": "schema",
+        "type": "Literal['gate0-rev18-pytest-recorder.v3']"
+      },
+      {
+        "name": "pre_deselection_node_ids",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "deselected_node_ids",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "executed_node_ids",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "collection_errors",
+        "type": "tuple[tuple[str, str, str], ...]"
+      },
+      {
+        "name": "outcomes",
+        "type": "tuple[tuple[str, HistoricalOutcome], ...]"
+      }
+    ],
+    "frozen": true
   }
 ]
 ~~~
-
-No load-bearing field may be typed as bare `object`, `tuple[object,...]`, or an untyped dictionary. The only dictionary annotation in the callable manifest is the exact `dict[str,str]` private process environment.
-
-Exact test-support exception hierarchy: `class TestContractError(RuntimeError)`; `class ShellContractError(TestContractError)`. These are test-only and add no production failure code.
-
-All helper return/support types named by §6 are defined above; no helper return type is implicit.
-
-Additional exact protocols:
-- `CensusFS.list_entries(directory: PurePath) -> tuple[FSEntryObservation,...]`
-- `CensusFS.lstat_kind(path: PurePath) -> EntryKind`
-- `CensusFS.readlink_bytes(path: PurePath) -> bytes`
-- `CensusFS.read_file_bytes(path: PurePath) -> bytes`
-- `CensusFS.path_exists(path: PurePath) -> bool`.
 
 ### 5.3 Callable manifest
 
@@ -3499,58 +3940,6 @@ Additional exact protocols:
   },
   {
     "module": "tests.gate0.unit.evidence_dag_fixtures",
-    "name": "execute_stable_census_case",
-    "parameters": [
-      {
-        "name": "case",
-        "annotation": "StableCensusExecutableCase"
-      }
-    ],
-    "return_annotation": "StableCensusObservation",
-    "governed_error_type": "TestContractError",
-    "visibility": "TEST_SUPPORT"
-  },
-  {
-    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
-    "name": "descriptor_for",
-    "parameters": [
-      {
-        "name": "normative_row",
-        "annotation": "NormativeAdversarialRow"
-      }
-    ],
-    "return_annotation": "AdversarialExecutableCase",
-    "governed_error_type": "TestContractError",
-    "visibility": "TEST_SUPPORT"
-  },
-  {
-    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
-    "name": "execute_descriptor",
-    "parameters": [
-      {
-        "name": "descriptor",
-        "annotation": "AdversarialExecutableCase"
-      }
-    ],
-    "return_annotation": "AdversarialExecutionObservation",
-    "governed_error_type": "TestContractError",
-    "visibility": "TEST_SUPPORT"
-  },
-  {
-    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
-    "name": "inspect_oracle_record",
-    "parameters": [
-      {
-        "name": "record",
-        "annotation": "OracleInspectionRecord"
-      }
-    ],
-    "return_annotation": "OracleExpectedResult",
-    "governed_error_type": "TestContractError",
-    "visibility": "TEST_SUPPORT"
-  },
-  {
-    "module": "tests.gate0.unit.evidence_dag_fixtures",
     "name": "contract_source_reaches_sink",
     "parameters": [
       {
@@ -3733,12 +4122,106 @@ Additional exact protocols:
     "visibility": "TEST_SUPPORT"
   },
   {
+    "module": "macos_stage_b_evidence_git",
+    "name": "_discover_repository_root_from_module_location",
+    "parameters": [],
+    "return_annotation": "Path",
+    "governed_error_type": "EvidenceDagError",
+    "visibility": "PRIVATE_SECURITY"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "execute_stable_census_construction",
+    "parameters": [
+      {
+        "name": "spec",
+        "annotation": "StableCensusConstructionSpec"
+      }
+    ],
+    "return_annotation": "tuple[StableCensusObservation, ...]",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "compare_stable_census",
+    "parameters": [
+      {
+        "name": "observations",
+        "annotation": "tuple[StableCensusObservation, ...]"
+      },
+      {
+        "name": "expectation",
+        "annotation": "StableCensusExpectation"
+      }
+    ],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
+    "name": "inspect_oracle_request",
+    "parameters": [
+      {
+        "name": "request",
+        "annotation": "OracleInspectionRequest"
+      }
+    ],
+    "return_annotation": "OracleInspectionObservation",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
+    "name": "compare_oracle_observation",
+    "parameters": [
+      {
+        "name": "observation",
+        "annotation": "OracleInspectionObservation"
+      },
+      {
+        "name": "expectation",
+        "annotation": "OracleInspectionExpectation"
+      }
+    ],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
+    "name": "construction_for",
+    "parameters": [
+      {
+        "name": "normative_row",
+        "annotation": "NormativeAdversarialRow"
+      }
+    ],
+    "return_annotation": "AdversarialConstructionSpec",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
+    "name": "expectation_for",
+    "parameters": [
+      {
+        "name": "row_id",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "AdversarialExpectation",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
     "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
     "name": "build_adversarial_fixture",
     "parameters": [
       {
-        "name": "descriptor",
-        "annotation": "AdversarialExecutableCase"
+        "name": "builder_id",
+        "annotation": "str"
       }
     ],
     "return_annotation": "AdversarialFixture",
@@ -3750,8 +4233,12 @@ Additional exact protocols:
     "name": "apply_adversarial_action",
     "parameters": [
       {
-        "name": "descriptor",
-        "annotation": "AdversarialExecutableCase"
+        "name": "action_kind",
+        "annotation": "AdversarialActionKind"
+      },
+      {
+        "name": "action_args",
+        "annotation": "tuple[AdversarialTypedArg, ...]"
       },
       {
         "name": "fixture",
@@ -3764,11 +4251,32 @@ Additional exact protocols:
   },
   {
     "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
+    "name": "observe_post_mutation",
+    "parameters": [
+      {
+        "name": "fixture",
+        "annotation": "AdversarialFixture"
+      },
+      {
+        "name": "invariant",
+        "annotation": "PostMutationInvariant"
+      }
+    ],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
     "name": "install_observation_probe",
     "parameters": [
       {
-        "name": "descriptor",
-        "annotation": "AdversarialExecutableCase"
+        "name": "probe_id",
+        "annotation": "str"
+      },
+      {
+        "name": "governing_callable_id",
+        "annotation": "str"
       }
     ],
     "return_annotation": "ObservationProbeHandle",
@@ -3795,13 +4303,105 @@ Additional exact protocols:
     "return_annotation": "AdversarialExecutionObservation",
     "governed_error_type": "TestContractError",
     "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
+    "name": "compare_adversarial_observation",
+    "parameters": [
+      {
+        "name": "observation",
+        "annotation": "AdversarialExecutionObservation"
+      },
+      {
+        "name": "expectation",
+        "annotation": "AdversarialExpectation"
+      }
+    ],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "scan_production_effects",
+    "parameters": [
+      {
+        "name": "policy",
+        "annotation": "EffectPolicy"
+      }
+    ],
+    "return_annotation": "EffectScanResult",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
   }
 ]
 ~~~
 
-Parameter order/names/annotations, return annotations, governed error type, and public/private/test-support classification are exact. Missing or extra load-bearing callable is an FV8 failure.
+### 5.4 Protocol manifest
 
-### 5.4 Exact production constants and closed sets
+~~~json
+[
+  {
+    "module": "macos_stage_b_evidence_runtime",
+    "name": "CensusFS",
+    "visibility": "PUBLIC",
+    "methods": [
+      {
+        "name": "list_entries",
+        "parameters": [
+          {
+            "name": "directory",
+            "annotation": "PurePath"
+          }
+        ],
+        "return_annotation": "tuple[FSEntryObservation, ...]"
+      },
+      {
+        "name": "lstat_kind",
+        "parameters": [
+          {
+            "name": "path",
+            "annotation": "PurePath"
+          }
+        ],
+        "return_annotation": "EntryKind"
+      },
+      {
+        "name": "readlink_bytes",
+        "parameters": [
+          {
+            "name": "path",
+            "annotation": "PurePath"
+          }
+        ],
+        "return_annotation": "bytes"
+      },
+      {
+        "name": "read_file_bytes",
+        "parameters": [
+          {
+            "name": "path",
+            "annotation": "PurePath"
+          }
+        ],
+        "return_annotation": "bytes"
+      },
+      {
+        "name": "path_exists",
+        "parameters": [
+          {
+            "name": "path",
+            "annotation": "PurePath"
+          }
+        ],
+        "return_annotation": "bool"
+      }
+    ]
+  }
+]
+~~~
+
+### 5.5 Exact production constants and closed sets
 
 - `MEASUREMENT_ONLY_DIGEST_KEYS=frozenset({"requirements_blob_sha256","cms_signature_blob_sha256"})`.
 - Header64 table row count = 8; numeric load-command rows = 54; accepted structural rows = 43.
@@ -3811,23 +4411,21 @@ Parameter order/names/annotations, return annotations, governed error type, and 
 - `OPTIONAL_TOOL_SEED_REGISTRY_V1=()`.
 - `M1R_NATIVE_CANDIDATE_CLASSIFIER_V1` has exactly one parameter `data: bytes`.
 
-### 5.5 Authority / generation identity
+### 5.6 Authority / generation identity
 
 `derive_generation_identity(authority: AuthorityTuple) -> str` preserves the v3-approved four semantic H inputs only: base controller commit, applicable spec blob, applicable plan blob, generation ordinal. `design_record_blob` remains authority/P17 material but is not added to H. All malformed identities/ordinals fail `GENERATION_IDENTITY_COLLISION` before the hash leaf.
 
-### 5.6 Verified repository context
+### 5.7 Verified repository context
 
-`verify_repository_context(authority, evaluation_commit)` is the only lawful constructor. It:
-1. derives the candidate root from the installed module file, never a caller root;
-2. obtains bounded Git top-level/git-dir/object checks through Task-4 Git primitives;
-3. requires module-derived root == Git top-level after exact normalization and rejects a symlinked root/component;
-4. records root device/inode and revalidates them at every declared filesystem/process checkpoint;
-5. binds evaluation commit, base controller commit and `derive_generation_identity(authority)`;
-6. registers the exact returned instance in module-private verifier state.
+Production retains one fixed private zero-argument repository-root discovery leaf:
 
-A copied/reconstructed equal-field `VerifiedRepositoryContext` fails `_validate_verified_repository_context`. Alternate clean repository, symlink-root, and root replacement all fail before downstream filesystem/process leaves. Remote URL identity is not invented because Revision 18 does not make a remote name a trust primitive.
+`_discover_repository_root_from_module_location() -> Path`
 
-### 5.7 Anchored S1 and exact-instance opaque handles
+`verify_repository_context(authority, evaluation_commit)` always calls that leaf. It exposes no raw-root parameter, config selector, environment selector or dependency-injection hook. It then performs the already-frozen bounded Git checks, normalized module-derived root == Git top-level check, symlink rejection, device/inode binding, evaluation/base-controller commit binding, generation binding and exact-instance registration.
+
+Synthetic tests may monkeypatch only that exact private call site inside the test process to return `TmpGitRepo.root`; the fixture then calls the real production `verify_repository_context`. The monkeypatch is never retained and is not Gate evidence.
+
+### 5.8 Anchored S1 and exact-instance opaque handles
 
 `resolve_anchored_s1(repository_context, anchor)` verifies the registered repository context, verifies S7, reads exact `S1.json` and its blob id from S7, constructs the immutable S1 internally, and registers exactly that `AnchoredS1Handle` instance. N4a accepts the handle, not a raw S1.
 
@@ -3842,19 +4440,19 @@ The same instance-registration rule applies to `VerifiedRepositoryContext`, `Anc
 - sealed destination only as `<scratch>/StageBSandboxRunner.app`.
 It accepts no raw root, destination, application path, signing string, factory seed, or guard.
 
-### 5.8 Signed-image projection and row-21 production input
+### 5.9 Signed-image projection and row-21 production input
 
 `project_signed_image(image: SyntheticSignedImage) -> SignedImageProjection` is exact. Requirements and CMS preimages are absent from the returned projection, their only lawful Mode-B digests are in `measurement_digests`, and special slots -4/-6 remain structural all-zero state outside P20.
 
 Production row-21 takes `RetainedRow21Inputs`. Pytest owns a separate `RetainedRow21Fixture` wrapper whose `.inputs` field is that production type; production never imports the fixture type.
 
-### 5.9 Orchestrator
+### 5.10 Orchestrator
 
 `EvidenceDagOrchestrator` is a concrete production class with the exact fields/methods in the manifest. It stores typed outputs only, cannot retarget N5, cannot expose build/sign/live commands through the CLI, and cannot enter Generation B while the baseline is `NOT_OBSERVED`.
 
-### 5.10 FV8 source of truth
+### 5.11 FV8 source of truth
 
-The three JSON blocks in §§5.1–5.3 are the complete plan-owned `ExpectedEnum`, `ExpectedDataclass`, and `ExpectedInterface` truth. FV8 reads this v4 Markdown file, extracts the blocks by heading boundaries, and compares exact runtime shape. Implementation-owned `tests/gate0/unit/evidence_dag_interface_manifest.py` may mirror them for RED tests but cannot be the FV8 oracle.
+The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source of truth: enums, dataclasses/types, callables/interfaces, and protocols. Implementation mirrors are never the oracle. FV8 compares exact enum order; dataclass fields/order/types/frozen state; callable parameter names/order/annotations/returns/error/visibility; and protocol module/name/classification/method order/parameter names/order/annotations/returns. Missing, extra or mismatched protocol method fails.
 
 ## 6. Complete one-owner test helper / fixture manifest
 
