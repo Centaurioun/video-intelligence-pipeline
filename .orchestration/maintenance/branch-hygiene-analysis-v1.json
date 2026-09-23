@@ -47,7 +47,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -65,7 +65,19 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "DO_NOT_USE_5",
+        "FINAL-ACCIDENT",
+        "I-AM-STUCK",
+        "NEVERMIND",
+        "___STOP___",
+        "__accidental_unused_branch_do_not_use"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "DO_NOT_USE_5",
@@ -76,7 +88,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -94,7 +106,19 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "ACTUALLY-LAST",
+        "FINAL-ACCIDENT",
+        "I-AM-STUCK",
+        "NEVERMIND",
+        "___STOP___",
+        "__accidental_unused_branch_do_not_use"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "DO-NOT-USE-placeholder-2",
@@ -105,7 +129,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -123,7 +147,18 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "NO-MORE-BRANCHES",
+        "STOP",
+        "docs/persistent-index-real-media-reconciliation-v1",
+        "last-mistake",
+        "mistake-6"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "FINAL-ACCIDENT",
@@ -134,7 +169,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -152,7 +187,19 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "ACTUALLY-LAST",
+        "DO_NOT_USE_5",
+        "I-AM-STUCK",
+        "NEVERMIND",
+        "___STOP___",
+        "__accidental_unused_branch_do_not_use"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "I-AM-STUCK",
@@ -163,7 +210,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -181,7 +228,19 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "ACTUALLY-LAST",
+        "DO_NOT_USE_5",
+        "FINAL-ACCIDENT",
+        "NEVERMIND",
+        "___STOP___",
+        "__accidental_unused_branch_do_not_use"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "NEVERMIND",
@@ -192,7 +251,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -210,7 +269,19 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "ACTUALLY-LAST",
+        "DO_NOT_USE_5",
+        "FINAL-ACCIDENT",
+        "I-AM-STUCK",
+        "___STOP___",
+        "__accidental_unused_branch_do_not_use"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "NO-MORE-BRANCHES",
@@ -221,7 +292,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -239,7 +310,18 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "DO-NOT-USE-placeholder-2",
+        "STOP",
+        "docs/persistent-index-real-media-reconciliation-v1",
+        "last-mistake",
+        "mistake-6"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "STOP",
@@ -250,7 +332,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -268,7 +350,24 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "content_equivalent_branches": [
+        "DO-NOT-USE-placeholder-2",
+        "NO-MORE-BRANCHES",
+        "docs/persistent-index-real-media-reconciliation-v1",
+        "last-mistake",
+        "mistake-6"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "___STOP___",
@@ -279,7 +378,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -297,7 +396,19 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "ACTUALLY-LAST",
+        "DO_NOT_USE_5",
+        "FINAL-ACCIDENT",
+        "I-AM-STUCK",
+        "NEVERMIND",
+        "__accidental_unused_branch_do_not_use"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "acceptance/real-source-fvs-preflight-20260921",
@@ -308,7 +419,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -393,7 +504,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "__accidental_unused_branch_do_not_use",
@@ -404,7 +520,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -422,7 +538,19 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "ACTUALLY-LAST",
+        "DO_NOT_USE_5",
+        "FINAL-ACCIDENT",
+        "I-AM-STUCK",
+        "NEVERMIND",
+        "___STOP___"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "archive/linux-bwrap-pre-macos-pivot-20260913",
@@ -433,7 +561,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -464,7 +592,16 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "archive/macos-native-pivot-base-20260913",
@@ -475,7 +612,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -506,7 +643,16 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "audit/gate3-cold-code-auditor-v1",
@@ -517,7 +663,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -577,7 +723,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "audit/gate3-functional-acceptance-reconciliation-20260915",
@@ -588,7 +739,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -644,7 +795,16 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "audit/gate3-master-auditor-v1",
@@ -655,7 +815,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -715,7 +875,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "audit/post-astra-six-cycle-refinement",
@@ -726,7 +891,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -744,7 +909,12 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "certification/macos-stage-a-py314-post-remediation-20260913",
@@ -755,7 +925,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -842,7 +1012,16 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/cross-cutting-portable-v1",
@@ -853,7 +1032,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -898,7 +1077,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-evidence-dag-spec-revision8-v1",
@@ -909,7 +1093,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -1009,7 +1193,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-plan-revision-v1",
@@ -1020,7 +1209,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -1120,7 +1309,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-prep-v1",
@@ -1131,7 +1325,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -1176,7 +1370,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-rev8-remediation-v1",
@@ -1187,7 +1386,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -1287,7 +1486,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-rev10-successor-v1",
@@ -1298,7 +1502,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -1398,7 +1602,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-rev11-review-remediation-v1",
@@ -1409,7 +1618,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -1509,7 +1718,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-rev12-owner-decision-remediation-v1",
@@ -1520,7 +1734,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -1619,7 +1833,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-rev13-a2r-remediation-v1",
@@ -1630,7 +1849,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -1727,7 +1946,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-rev14-m1r-remediation-v1",
@@ -1738,7 +1962,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -1829,7 +2053,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-rev15-spec-closure-v1",
@@ -1840,7 +2069,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -1927,7 +2156,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-rev16-pre-review-mechanical-correction-v1",
@@ -1938,7 +2172,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2021,7 +2255,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-rev17-review-remediation-v1",
@@ -2032,7 +2271,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2111,7 +2350,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate0-rev18-final-spec-closure-v1",
@@ -2122,7 +2366,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2197,7 +2441,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate1-prep-v1",
@@ -2208,7 +2457,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2257,7 +2506,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate2-prep-v1",
@@ -2268,7 +2522,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2311,7 +2565,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/gate3-prep-v1",
@@ -2322,7 +2581,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2365,7 +2624,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "chatgpt/portfolio-synthesis-v1",
@@ -2376,7 +2640,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2429,7 +2693,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "control/fvs-closure-v1",
@@ -2440,7 +2709,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2471,7 +2740,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "control/local-semantic-pilot-implementation-v1",
@@ -2482,7 +2756,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2513,7 +2787,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "control/local-semantic-real-pilot-v1",
@@ -2524,7 +2803,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2555,7 +2834,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "control/real-source-fvs-compliance-remediation-v1",
@@ -2566,7 +2850,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2607,7 +2891,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "control/real-source-fvs-integration-v1",
@@ -2618,7 +2907,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2649,7 +2938,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "controller/gate0/portfolio-v1",
@@ -2660,7 +2954,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2760,7 +3054,18 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "controller/gate1/portfolio-v1",
@@ -2771,7 +3076,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2861,7 +3166,18 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "controller/gate2/portfolio-v1",
@@ -2872,7 +3188,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -2960,7 +3276,18 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "controller/gate3/portfolio-v1",
@@ -2971,7 +3298,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3042,7 +3369,18 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "dependabot/npm_and_yarn/reference-pack/recurser/source/frontend/npm_and_yarn-29cc12f3e6",
@@ -3061,7 +3399,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3092,7 +3430,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "design/four-gate-portfolio-orchestration-20260913",
@@ -3103,7 +3446,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3166,7 +3509,16 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "design/native-macos-gate0-execution-20260913-main",
@@ -3177,7 +3529,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3195,7 +3547,14 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "design/native-macos-gate0-execution-20260913-v2"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "design/native-macos-gate0-execution-20260913-v2",
@@ -3206,7 +3565,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3224,7 +3583,14 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "design/native-macos-gate0-execution-20260913-main"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "design/native-macos-gate0-execution-20260913",
@@ -3235,7 +3601,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3268,7 +3634,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "diagnostic/python314-compat-spike-20260913",
@@ -3279,7 +3650,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3348,7 +3719,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "diagnostic/real-preview-failure-portfolio-v1",
@@ -3359,7 +3735,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3444,7 +3820,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "diagnostic/stage-b-provider-probe-observability-20260913",
@@ -3455,7 +3836,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3547,7 +3928,18 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "diagnostic/stage-b-signing-identity-root-cause-20260913",
@@ -3558,7 +3950,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3650,7 +4042,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "docs/attempt4-reconciliation-v1",
@@ -3661,7 +4058,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3679,7 +4076,12 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "docs/persistent-index-real-media-reconciliation-v1",
@@ -3690,7 +4092,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3708,7 +4110,18 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "DO-NOT-USE-placeholder-2",
+        "NO-MORE-BRANCHES",
+        "STOP",
+        "last-mistake",
+        "mistake-6"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "docs/persistent-index-terminal-reconciliation-v1",
@@ -3719,7 +4132,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3737,7 +4150,16 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "evidence-terminal-placeholder",
+        "stop-creating-branches",
+        "tmp-noop-do-not-use"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "evidence-terminal-placeholder",
@@ -3748,7 +4170,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3766,7 +4188,16 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "docs/persistent-index-terminal-reconciliation-v1",
+        "stop-creating-branches",
+        "tmp-noop-do-not-use"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "experiment/gate3-authority-protocol-v1",
@@ -3777,7 +4208,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3833,7 +4264,16 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "experiment/gate3-builder-a-reuse-v1",
@@ -3844,7 +4284,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -3933,7 +4373,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "experiment/gate3-challenger-b-v1",
@@ -3944,7 +4389,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4032,7 +4477,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "experiment/gate3-chatgpt-sandbox-v1",
@@ -4043,7 +4493,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4105,7 +4555,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "experiment/gate3-functional-prototype-v1",
@@ -4116,7 +4571,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4172,7 +4627,16 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "experiment/local-semantic-real-pilot-v1",
@@ -4183,7 +4647,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4268,7 +4732,16 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "experiment/persistent-local-semantic-index-v1",
@@ -4279,7 +4752,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4374,7 +4847,14 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/INDEX.md"
+      ],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "experiment/single-video-semantic-spike-v1",
@@ -4385,7 +4865,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4480,7 +4960,14 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/INDEX.md"
+      ],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "fix/real-preview-exact-interval-v1",
@@ -4491,7 +4978,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4576,7 +5063,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "implementation/macos-stage-a-20260913",
@@ -4587,7 +5079,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4656,7 +5148,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "implementation/macos-stage-a-py314-continuation-20260913",
@@ -4667,7 +5164,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4754,7 +5251,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "implementation/macos-stage-b-app-sandbox-feasibility-20260913",
@@ -4765,7 +5267,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4857,7 +5359,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "implementation/macos-stage-b-evidence-closure-20260913",
@@ -4868,7 +5375,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -4960,7 +5467,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "implementation/macos-stage-b-signed-continuation-20260913",
@@ -4971,7 +5483,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5063,7 +5575,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "integration/functional-vertical-slice-v1",
@@ -5074,7 +5591,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5159,7 +5676,16 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "integration/local-semantic-pilot-v1",
@@ -5170,7 +5696,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5255,7 +5781,16 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "integration/real-source-fvs-integration-v1",
@@ -5266,7 +5801,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5351,7 +5886,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "integration/real-source-fvs-mainline-v1",
@@ -5362,7 +5902,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5421,7 +5961,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "issue16/pilot1-concurrency-closure",
@@ -5432,7 +5977,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5488,7 +6033,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "last-mistake",
@@ -5499,7 +6049,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5517,7 +6067,18 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "DO-NOT-USE-placeholder-2",
+        "NO-MORE-BRANCHES",
+        "STOP",
+        "docs/persistent-index-real-media-reconciliation-v1",
+        "mistake-6"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "main",
@@ -5528,7 +6089,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5546,7 +6107,31 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [
+        "AGENTS.md",
+        "docs/INDEX.md",
+        "docs/project/00_PROJECT_CHARTER.md",
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md",
+        "docs/project/STATE_MAINTENANCE_PROTOCOL.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+        "docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md",
+        "docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md",
+        "docs/portfolio/portfolio-v1/resource-policy-v3.yaml",
+        "docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md",
+        "docs/superpowers/specs/2026-09-23-execution-portfolio-rejected-alternatives.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "content_equivalent_branches": [
+        "planning/execution-portfolio-policy-promotion-v1"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "mistake-6",
@@ -5557,7 +6142,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5575,7 +6160,18 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "DO-NOT-USE-placeholder-2",
+        "NO-MORE-BRANCHES",
+        "STOP",
+        "docs/persistent-index-real-media-reconciliation-v1",
+        "last-mistake"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "pilot-1/issue15-20260913",
@@ -5586,7 +6182,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5642,7 +6238,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/chatgpt-first-remaining-work-v1",
@@ -5653,7 +6254,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5718,7 +6319,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/continuous-parallelism-v1",
@@ -5729,7 +6335,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5787,7 +6393,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/editorial-reels-quality-v1",
@@ -5798,7 +6409,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5839,7 +6450,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/execution-portfolio-orchestration-v1",
@@ -5850,7 +6466,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5889,7 +6505,14 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md"
+      ],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/execution-portfolio-policy-promotion-v1",
@@ -5900,7 +6523,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5918,7 +6541,14 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "main"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "planning/four-gate-portfolio-bootstrap-20260913",
@@ -5929,7 +6559,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -5978,7 +6608,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/functional-vertical-slice-implementation-plan-v1",
@@ -5989,7 +6624,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6090,7 +6725,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/functional-vertical-slice-v1",
@@ -6101,7 +6741,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6202,7 +6842,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-implementation-authorization-v1",
@@ -6213,7 +6858,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6285,7 +6930,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-implementation-plan-v1",
@@ -6296,7 +6946,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6368,7 +7018,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-implementation-plan-v2",
@@ -6379,7 +7034,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6451,7 +7106,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-implementation-plan-v3",
@@ -6462,7 +7122,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6534,7 +7194,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-implementation-plan-v4",
@@ -6545,7 +7210,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6617,7 +7282,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-implementation-plan-v5",
@@ -6628,7 +7298,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6700,7 +7370,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-implementation-plan-v6",
@@ -6711,7 +7386,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6783,7 +7458,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-implementation-plan-v7",
@@ -6794,7 +7474,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6866,7 +7546,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-plan-v6-moderator-convergence-v1",
@@ -6877,7 +7562,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -6948,7 +7633,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-plan-v7-final-convergence-v1",
@@ -6959,7 +7649,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7031,7 +7721,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate0-rev18-plan-v7-owner-approval-v1",
@@ -7042,7 +7737,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7114,7 +7809,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate3-authority-protocol-v1",
@@ -7125,7 +7825,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7198,7 +7898,16 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/gate3-sandbox-cross-audit-v1",
@@ -7209,7 +7918,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7273,7 +7982,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/local-semantic-pilot-implementation-plan-v1",
@@ -7284,7 +7998,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7343,7 +8057,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/local-semantic-pilot-v1",
@@ -7354,7 +8073,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7412,7 +8131,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/macos-stage-b-app-sandbox-feasibility-20260913",
@@ -7423,7 +8147,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7456,7 +8180,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/macos-stage-b-evidence-closure-20260913",
@@ -7467,7 +8196,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7560,7 +8289,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/native-macos-gate0-execution-20260913",
@@ -7571,7 +8305,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7619,7 +8353,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/persistent-local-semantic-index-v1",
@@ -7630,7 +8369,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7666,7 +8405,14 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/INDEX.md"
+      ],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/real-source-fvs-integration-implementation-plan-v1",
@@ -7677,7 +8423,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7717,7 +8463,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/real-source-fvs-integration-v1",
@@ -7728,7 +8479,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7763,7 +8514,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "planning/superpowers-orchestration-v2",
@@ -7774,7 +8530,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7839,7 +8595,14 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/INDEX.md"
+      ],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "portfolio/bootstrap-v1",
@@ -7850,7 +8613,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7898,7 +8661,18 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "referenced_by_current_handoff": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "reconcile/post-stage-a-pass-20260913",
@@ -7909,7 +8683,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7947,7 +8721,12 @@
       ],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "reconciliation/post-four-gate-bootstrap-20260913",
@@ -7958,7 +8737,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -7976,7 +8755,12 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "remediation/real-preview-autonomous-v1",
@@ -7987,7 +8771,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8076,7 +8860,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "research/macos-native-transition-chatgpt-20260913",
@@ -8087,7 +8876,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8120,7 +8909,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "research/macos-native-transition-codex-20260913",
@@ -8131,7 +8925,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8182,7 +8976,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/chatgpt-a-c-e-v1",
@@ -8193,7 +8992,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8236,7 +9035,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/chatgpt-b-d-v1",
@@ -8247,7 +9051,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8288,7 +9092,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/chatgpt-f-synthesis-v1",
@@ -8299,7 +9108,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8342,7 +9151,12 @@
       "unique_process_policy_path_sample": [],
       "unique_docs_only": true,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-n4a-retention-architecture-v1",
@@ -8353,7 +9167,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8453,7 +9267,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev8-moderator-convergence-v1",
@@ -8464,7 +9283,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8535,7 +9354,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev8-r1-authority-safety-v1",
@@ -8546,7 +9370,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8646,7 +9470,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev8-r2-evidence-tier1-v1",
@@ -8657,7 +9486,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8757,7 +9586,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev8-r3-mechanical-closure-v1",
@@ -8768,7 +9602,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8868,7 +9702,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev8-r4-privacy-adversarial-v1",
@@ -8879,7 +9718,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -8979,7 +9818,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev9-r1-authority-scope-v1",
@@ -8990,7 +9834,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -9090,7 +9934,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev9-r2-evidence-semantics-v1",
@@ -9101,7 +9950,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -9201,7 +10050,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev9-r3-privacy-retention-v1",
@@ -9212,7 +10066,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -9312,7 +10166,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev10-r1-authority-c2-v1",
@@ -9323,7 +10182,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -9423,7 +10282,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev10-r2-measurement-origin-v1",
@@ -9434,7 +10298,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -9534,7 +10398,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev10-r3-policy-privacy-v1",
@@ -9545,7 +10414,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -9645,7 +10514,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev11-r1-authority-c2-v1",
@@ -9656,7 +10530,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -9756,7 +10630,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev11-r2-measurement-origin-v1",
@@ -9767,7 +10646,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -9867,7 +10746,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev11-r3-policy-privacy-v1",
@@ -9878,7 +10762,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -9978,7 +10862,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev12-r1-authority-c2-v1",
@@ -9989,7 +10878,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -10088,7 +10977,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev12-r2-measurement-origin-v1",
@@ -10099,7 +10993,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -10198,7 +11092,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev12-r3-dependency-closure-v1",
@@ -10209,7 +11108,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -10308,7 +11207,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev13-r1-authority-c2-v1",
@@ -10319,7 +11223,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -10416,7 +11320,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev13-r2-oracle-isolation-v1",
@@ -10427,7 +11336,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -10524,7 +11433,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev13-r3-a2r-seed-authority-v1",
@@ -10535,7 +11449,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -10632,7 +11546,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev13-r4-macho-closure-v1",
@@ -10643,7 +11562,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -10740,7 +11659,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev14-r1-authority-c2-v1",
@@ -10751,7 +11675,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -10842,7 +11766,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev14-r2-m1r-runtime-v1",
@@ -10853,7 +11782,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -10944,7 +11873,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev14-r3-macho-policy-v1",
@@ -10955,7 +11889,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11046,7 +11980,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev14-r4-evidence-lifecycle-v1",
@@ -11057,7 +11996,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11148,7 +12087,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev16-r1-authority-c2-v1",
@@ -11159,7 +12103,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11242,7 +12186,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev16-r2-m1r-runtime-v1",
@@ -11253,7 +12202,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11336,7 +12285,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev16-r3-macho-structure-v1",
@@ -11347,7 +12301,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11430,7 +12384,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev17-r1-authority-c2-v1",
@@ -11441,7 +12400,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11520,7 +12479,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev17-r2-stable-census-v1",
@@ -11531,7 +12495,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11610,7 +12574,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev17-r3-macho-header-v1",
@@ -11621,7 +12590,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11700,7 +12669,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-r1-authority-v1",
@@ -11711,7 +12685,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11783,7 +12757,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-r2-executable-v1",
@@ -11794,7 +12773,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11866,7 +12845,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-r3-security-v1",
@@ -11877,7 +12861,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -11949,7 +12933,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v2-r1-authority-v1",
@@ -11960,7 +12949,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12032,7 +13021,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v2-r2-executable-v1",
@@ -12043,7 +13037,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12115,7 +13109,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v2-r3-security-v1",
@@ -12126,7 +13125,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12198,7 +13197,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v3-r1-authority-v1",
@@ -12209,7 +13213,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12281,7 +13285,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v3-r2-executable-v1",
@@ -12292,7 +13301,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12364,7 +13373,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v3-r3-security-v1",
@@ -12375,7 +13389,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12447,7 +13461,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v4-r1-contracts-v1",
@@ -12458,7 +13477,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12530,7 +13549,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v4-r2-verification-v1",
@@ -12541,7 +13565,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12613,7 +13637,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v4-r3-security-v1",
@@ -12624,7 +13653,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12696,7 +13725,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v5-r1-contracts-v1",
@@ -12707,7 +13741,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12779,7 +13813,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v5-r2-verification-v1",
@@ -12790,7 +13829,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12862,7 +13901,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v5-r3-security-v1",
@@ -12873,7 +13917,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -12945,7 +13989,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v6-r1-recorder-stdin-v1",
@@ -12956,7 +14005,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13028,7 +14077,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v6-r2-effects-v1",
@@ -13039,7 +14093,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13111,7 +14165,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-plan-v6-r3-sourceform-v1",
@@ -13122,7 +14181,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13194,7 +14253,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-r1-authority-c2-v1",
@@ -13205,7 +14269,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13280,7 +14344,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/gate0-rev18-r2-resolver-classifier-v1",
@@ -13291,7 +14360,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13366,7 +14435,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/nw-g0-plan-authority-v1",
@@ -13377,7 +14451,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13477,7 +14551,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/nw-g0-plan-executability-v1",
@@ -13488,7 +14567,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13588,7 +14667,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "review/nw-g0-plan-spec-v1",
@@ -13599,7 +14683,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13699,7 +14783,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     },
     {
       "branch_name": "stop-creating-branches",
@@ -13710,7 +14799,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13728,7 +14817,16 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "docs/persistent-index-terminal-reconciliation-v1",
+        "evidence-terminal-placeholder",
+        "tmp-noop-do-not-use"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "tmp-noop-do-not-use",
@@ -13739,7 +14837,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13757,7 +14855,16 @@
       "branch_vs_main_changed_path_sample": [],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [
+        "docs/persistent-index-terminal-reconciliation-v1",
+        "evidence-terminal-placeholder",
+        "stop-creating-branches"
+      ],
+      "same_head_as_other_branch": true,
+      "same_tree_as_other_branch": true
     },
     {
       "branch_name": "transition/workspace-consolidation-v2",
@@ -13768,7 +14875,7 @@
       "open_issue": "NOT_OBSERVED",
       "local_worktree_state": "NOT_OBSERVED",
       "mechanical_status": "COMPLETE",
-      "historical_reference_status": "PENDING",
+      "historical_reference_status": "NOT_OBSERVED_UNLESS_CURRENT_AUTHORITY",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
       "confidence": "PENDING",
@@ -13868,7 +14975,12 @@
       ],
       "unique_docs_only": false,
       "unique_compare_too_large": null,
-      "unique_surface_status": "COMPLETE"
+      "unique_surface_status": "COMPLETE",
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
+      "content_equivalent_branches": [],
+      "same_head_as_other_branch": false,
+      "same_tree_as_other_branch": false
     }
   ],
   "recommendation_summary": {
