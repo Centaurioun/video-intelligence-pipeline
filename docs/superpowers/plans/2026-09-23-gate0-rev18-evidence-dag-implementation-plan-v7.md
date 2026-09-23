@@ -23584,7 +23584,7 @@ V7 closes V6R2-F02 with an exact source-region contract. Task 1 must place exact
 
 `# BEGIN G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1` → exact bytes below → `# END G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1`.
 
-The block is exactly **12702 UTF-8 octets** with SHA-256 `8896c1822ec1a5a627c178bd7aae7a6d609bf0ac6b490f0614671a6cf8dd43ed`.
+The block is exactly **14237 UTF-8 octets** with SHA-256 `58963cd766d26d2bcf25e95be9ed330d5d6cadd8b4f7cd6e27b344aabedaaf64`.
 
 <!-- BEGIN EFFECT_SCANNER_SOURCE_CONTRACT_PY -->
 ~~~python
@@ -23604,12 +23604,21 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
         canonical_module_name(path_text)
         for path_text in policy.production_roots
     }
+    local_import_aliases: dict[str, str] = {}
+    for path_text in policy.production_roots:
+        canonical = canonical_module_name(path_text)
+        local_import_aliases[canonical] = canonical
+        if path_text.startswith("src/") and path_text.endswith(".py"):
+            dotted_name = path_text[len("src/"):-len(".py")].replace("/", ".")
+            local_import_aliases[dotted_name] = canonical
+
+    def canonical_local_module(name: str) -> str | None:
+        return local_import_aliases.get(name)
 
     def namespace_root(rule: str) -> str:
         return rule.rstrip("*").split(".", 1)[0]
 
     recognized_effect_roots = {
-        "subprocess",
         *[namespace_root(rule) for rule in policy.process_effect_rules],
         *[namespace_root(rule) for rule in policy.traversal_effect_rules],
     }
@@ -23617,7 +23626,7 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
     def is_safe_import(name: str) -> bool:
         root = name.split(".", 1)[0]
         return (
-            root in local_roots
+            canonical_local_module(name) is not None
             or root in recognized_effect_roots
             or any(
                 name == prefix
@@ -23675,7 +23684,9 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     imported = alias.name
-                    aliases[alias.asname or imported.split(".", 1)[0]] = imported
+                    aliases[alias.asname or imported.split(".", 1)[0]] = (
+                        canonical_local_module(imported) or imported
+                    )
                     if any(
                         imported == prefix or imported.startswith(prefix + ".")
                         for prefix in policy.forbidden_network_prefixes
@@ -23713,7 +23724,14 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
                 imported_module = node.module
                 for alias in node.names:
                     imported = f"{imported_module}.{alias.name}"
-                    aliases[alias.asname or alias.name] = imported
+                    imported_module_target = canonical_local_module(imported)
+                    imported_parent = canonical_local_module(imported_module)
+                    if imported_module_target is not None:
+                        aliases[alias.asname or alias.name] = imported_module_target
+                    elif imported_parent is not None:
+                        aliases[alias.asname or alias.name] = f"{imported_parent}.{alias.name}"
+                    else:
+                        aliases[alias.asname or alias.name] = imported
                 if any(
                     imported_module == prefix or imported_module.startswith(prefix + ".")
                     for prefix in policy.forbidden_network_prefixes
@@ -23769,10 +23787,21 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
         for node in ast.walk(fn):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    aliases[alias.asname or alias.name.split(".", 1)[0]] = alias.name
+                    imported = alias.name
+                    aliases[alias.asname or imported.split(".", 1)[0]] = (
+                        canonical_local_module(imported) or imported
+                    )
             elif isinstance(node, ast.ImportFrom) and node.module:
                 for alias in node.names:
-                    aliases[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+                    imported = f"{node.module}.{alias.name}"
+                    imported_module_target = canonical_local_module(imported)
+                    imported_parent = canonical_local_module(node.module)
+                    if imported_module_target is not None:
+                        aliases[alias.asname or alias.name] = imported_module_target
+                    elif imported_parent is not None:
+                        aliases[alias.asname or alias.name] = f"{imported_parent}.{alias.name}"
+                    else:
+                        aliases[alias.asname or alias.name] = imported
 
         def dotted(expr: ast.expr) -> str | None:
             if isinstance(expr, ast.Name):
@@ -23826,16 +23855,12 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
                 continue
 
             local_target = None
-            if "." not in symbol:
+            if symbol in local_function_names:
+                local_target = symbol
+            elif "." not in symbol:
                 candidate = f"{module_name}.{symbol}"
                 if candidate in local_function_names:
                     local_target = candidate
-            else:
-                parts = symbol.split(".")
-                if len(parts) >= 2:
-                    candidate = f"{parts[-2]}.{parts[-1]}"
-                    if candidate in local_function_names:
-                        local_target = candidate
             if local_target is not None:
                 local_edges.add((function_key, local_target))
                 continue
@@ -23966,7 +23991,7 @@ PLAN_BEGIN = "<!-- BEGIN EFFECT_SCANNER_SOURCE_CONTRACT_PY -->\n"
 PLAN_END = "<!-- END EFFECT_SCANNER_SOURCE_CONTRACT_PY -->\n"
 IMPL_BEGIN = "# BEGIN G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1\n"
 IMPL_END = "# END G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1\n"
-EXPECTED_SCANNER_SHA256 = "8896c1822ec1a5a627c178bd7aae7a6d609bf0ac6b490f0614671a6cf8dd43ed"
+EXPECTED_SCANNER_SHA256 = "58963cd766d26d2bcf25e95be9ed330d5d6cadd8b4f7cd6e27b344aabedaaf64"
 
 plan_text = os.environ["G0_REV18_V7_PLAN_PATH"]
 approved_blob = os.environ["G0_REV18_APPROVED_PLAN_BLOB"]
