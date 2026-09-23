@@ -276,10 +276,30 @@
       "open_pr": [],
       "open_issue": "NOT_OBSERVED",
       "known_remote_only_or_local_worktree_state": "LOCAL_WORKTREE_STATE=NOT_OBSERVED",
-      "mechanical_status": "PENDING",
+      "mechanical_status": "COMPLETE",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
-      "confidence": "PENDING"
+      "confidence": "PENDING",
+      "head_commit_date": "2026-09-15T20:14:31Z",
+      "head_commit_message": "docs: index persistent-index terminal implementation evidence",
+      "tree_sha": "5ae5d4202d3b4fc6ef9f8b7cb1fc40830edbb201",
+      "main_merge_base_sha": "1026a790d6b85d88f38036fee4cd6decfe31c439",
+      "compare_status": "behind",
+      "head_reachable_from_main": true,
+      "main_reachable_from_head": false,
+      "ahead_of_main_count": 0,
+      "behind_main_count": 71,
+      "unique_commit_count_vs_main": 0,
+      "unique_commit_shas": [],
+      "unique_commit_shas_note": "none",
+      "unique_changed_paths": [],
+      "unique_changed_path_count": 0,
+      "unique_compare_too_large": null,
+      "product_code_unique_to_branch": false,
+      "product_paths": [],
+      "process_policy_unique_to_branch": false,
+      "process_policy_paths": [],
+      "unique_paths_docs_only": false
     },
     {
       "branch_name": "___STOP___",
@@ -289,10 +309,30 @@
       "open_pr": [],
       "open_issue": "NOT_OBSERVED",
       "known_remote_only_or_local_worktree_state": "LOCAL_WORKTREE_STATE=NOT_OBSERVED",
-      "mechanical_status": "PENDING",
+      "mechanical_status": "COMPLETE",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
-      "confidence": "PENDING"
+      "confidence": "PENDING",
+      "head_commit_date": "2026-09-15T20:44:44Z",
+      "head_commit_message": "docs: index real-media and 320k persistent-index evidence",
+      "tree_sha": "009c4d96bc0a12824246c989ba9faba6bbae1935",
+      "main_merge_base_sha": "6d9818b7025ba2dd8f40dc357d195ff8ca7b8b7d",
+      "compare_status": "behind",
+      "head_reachable_from_main": true,
+      "main_reachable_from_head": false,
+      "ahead_of_main_count": 0,
+      "behind_main_count": 69,
+      "unique_commit_count_vs_main": 0,
+      "unique_commit_shas": [],
+      "unique_commit_shas_note": "none",
+      "unique_changed_paths": [],
+      "unique_changed_path_count": 0,
+      "unique_compare_too_large": null,
+      "product_code_unique_to_branch": false,
+      "product_paths": [],
+      "process_policy_unique_to_branch": false,
+      "process_policy_paths": [],
+      "unique_paths_docs_only": false
     },
     {
       "branch_name": "acceptance/real-source-fvs-preflight-20260921",
@@ -302,10 +342,2137 @@
       "open_pr": [],
       "open_issue": "NOT_OBSERVED",
       "known_remote_only_or_local_worktree_state": "LOCAL_WORKTREE_STATE=NOT_OBSERVED",
-      "mechanical_status": "PENDING",
+      "mechanical_status": "COMPLETE",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
-      "confidence": "PENDING"
+      "confidence": "PENDING",
+      "head_commit_date": "2026-09-21T17:52:30Z",
+      "head_commit_message": "docs: record fail-closed preview attempt",
+      "tree_sha": "0396249bc0537e683447290352058140b035ecd7",
+      "main_merge_base_sha": "e551bec3b8ec3444e09a2a36f6ad1b5f6b5a9a9b",
+      "compare_status": "diverged",
+      "head_reachable_from_main": false,
+      "main_reachable_from_head": false,
+      "ahead_of_main_count": 222,
+      "behind_main_count": 65,
+      "unique_commit_count_vs_main": 222,
+      "unique_commit_shas": [
+        "c46344b5333f52e4cbfa4e924ec41a223c79bed9"
+      ],
+      "unique_commit_shas_note": "bounded representative list: head only",
+      "unique_changed_paths": [
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/TASK_PACKET.md",
+          "status": "added",
+          "additions": 493,
+          "deletions": 0,
+          "changes": 493
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/A.md",
+          "status": "added",
+          "additions": 29,
+          "deletions": 0,
+          "changes": 29
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/B.md",
+          "status": "added",
+          "additions": 42,
+          "deletions": 0,
+          "changes": 42
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/C.md",
+          "status": "added",
+          "additions": 26,
+          "deletions": 0,
+          "changes": 26
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/D.md",
+          "status": "added",
+          "additions": 39,
+          "deletions": 0,
+          "changes": 39
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/E.md",
+          "status": "added",
+          "additions": 55,
+          "deletions": 0,
+          "changes": 55
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/F.md",
+          "status": "added",
+          "additions": 51,
+          "deletions": 0,
+          "changes": 51
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/G.md",
+          "status": "added",
+          "additions": 38,
+          "deletions": 0,
+          "changes": 38
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/H.md",
+          "status": "added",
+          "additions": 28,
+          "deletions": 0,
+          "changes": 28
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/I.md",
+          "status": "added",
+          "additions": 37,
+          "deletions": 0,
+          "changes": 37
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/J.md",
+          "status": "added",
+          "additions": 39,
+          "deletions": 0,
+          "changes": 39
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/K.md",
+          "status": "added",
+          "additions": 38,
+          "deletions": 0,
+          "changes": 38
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/L.md",
+          "status": "added",
+          "additions": 29,
+          "deletions": 0,
+          "changes": 29
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/M.md",
+          "status": "added",
+          "additions": 60,
+          "deletions": 0,
+          "changes": 60
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/N.md",
+          "status": "added",
+          "additions": 40,
+          "deletions": 0,
+          "changes": 40
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/O-retry.md",
+          "status": "added",
+          "additions": 23,
+          "deletions": 0,
+          "changes": 23
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/P.md",
+          "status": "added",
+          "additions": 63,
+          "deletions": 0,
+          "changes": 63
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/WHOLE_REREVIEW.md",
+          "status": "added",
+          "additions": 72,
+          "deletions": 0,
+          "changes": 72
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/ledger.md",
+          "status": "added",
+          "additions": 57,
+          "deletions": 0,
+          "changes": 57
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-fvs-closure-v1/lanes/final_whole_branch_review.md",
+          "status": "added",
+          "additions": 81,
+          "deletions": 0,
+          "changes": 81
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-fvs-closure-v1/lanes/fvs_impl_isolated.md",
+          "status": "added",
+          "additions": 63,
+          "deletions": 0,
+          "changes": 63
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-fvs-closure-v1/lanes/inventory_fix_isolated.md",
+          "status": "added",
+          "additions": 68,
+          "deletions": 0,
+          "changes": 68
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-fvs-closure-v1/lanes/receipt_diag_isolated.md",
+          "status": "added",
+          "additions": 189,
+          "deletions": 0,
+          "changes": 189
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-fvs-closure-v1/lanes/receipt_fix_isolated.md",
+          "status": "added",
+          "additions": 37,
+          "deletions": 0,
+          "changes": 37
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-fvs-closure-v1/lanes/source_diag_isolated.md",
+          "status": "added",
+          "additions": 123,
+          "deletions": 0,
+          "changes": 123
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/LOCAL_SEMANTIC_IMPLEMENTATION_RECEIPT.md",
+          "status": "added",
+          "additions": 17,
+          "deletions": 0,
+          "changes": 17
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/A-siglip.md",
+          "status": "added",
+          "additions": 27,
+          "deletions": 0,
+          "changes": 27
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/B-embedding.md",
+          "status": "added",
+          "additions": 44,
+          "deletions": 0,
+          "changes": 44
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/C-embedding-tests.md",
+          "status": "added",
+          "additions": 43,
+          "deletions": 0,
+          "changes": 43
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/D-api-fix.md",
+          "status": "added",
+          "additions": 46,
+          "deletions": 0,
+          "changes": 46
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/D-local-model.md",
+          "status": "added",
+          "additions": 50,
+          "deletions": 0,
+          "changes": 50
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/E-local-model-tests.md",
+          "status": "added",
+          "additions": 61,
+          "deletions": 0,
+          "changes": 61
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/F-persistent-cli.md",
+          "status": "added",
+          "additions": 45,
+          "deletions": 0,
+          "changes": 45
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/G-cli-tests.md",
+          "status": "added",
+          "additions": 55,
+          "deletions": 0,
+          "changes": 55
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/G-test-fix.md",
+          "status": "added",
+          "additions": 34,
+          "deletions": 0,
+          "changes": 34
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/H-boundary-fix.md",
+          "status": "added",
+          "additions": 31,
+          "deletions": 0,
+          "changes": 31
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/H-local-semantic.md",
+          "status": "added",
+          "additions": 59,
+          "deletions": 0,
+          "changes": 59
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/I-fvs-helpers.md",
+          "status": "added",
+          "additions": 51,
+          "deletions": 0,
+          "changes": 51
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/J-local-semantic-tests.md",
+          "status": "added",
+          "additions": 53,
+          "deletions": 0,
+          "changes": 53
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/K-authorization.md",
+          "status": "added",
+          "additions": 35,
+          "deletions": 0,
+          "changes": 35
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/L-auth-tests-fix.md",
+          "status": "added",
+          "additions": 22,
+          "deletions": 0,
+          "changes": 22
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/L-authorization-tests.md",
+          "status": "added",
+          "additions": 48,
+          "deletions": 0,
+          "changes": 48
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/M-pilot-report.md",
+          "status": "added",
+          "additions": 54,
+          "deletions": 0,
+          "changes": 54
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/M-report-fix.md",
+          "status": "added",
+          "additions": 37,
+          "deletions": 0,
+          "changes": 37
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/N-pilot-report-tests.md",
+          "status": "added",
+          "additions": 66,
+          "deletions": 0,
+          "changes": 66
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/O-fix.md",
+          "status": "added",
+          "additions": 39,
+          "deletions": 0,
+          "changes": 39
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/O-identity-adversarial.md",
+          "status": "added",
+          "additions": 42,
+          "deletions": 0,
+          "changes": 42
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/P-synthetic-e2e.md",
+          "status": "added",
+          "additions": 38,
+          "deletions": 0,
+          "changes": 38
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/Q-regression-map.md",
+          "status": "added",
+          "additions": 158,
+          "deletions": 0,
+          "changes": 158
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/R-offline-analysis.md",
+          "status": "added",
+          "additions": 187,
+          "deletions": 0,
+          "changes": 187
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/S-fvs-integration.md",
+          "status": "added",
+          "additions": 27,
+          "deletions": 0,
+          "changes": 27
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/T-compliance-watch.md",
+          "status": "added",
+          "additions": 81,
+          "deletions": 0,
+          "changes": 81
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/cert-a.md",
+          "status": "added",
+          "additions": 44,
+          "deletions": 0,
+          "changes": 44
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/cert-b.md",
+          "status": "added",
+          "additions": 115,
+          "deletions": 0,
+          "changes": 115
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/cert-c.md",
+          "status": "added",
+          "additions": 79,
+          "deletions": 0,
+          "changes": 79
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/final-fix.md",
+          "status": "added",
+          "additions": 55,
+          "deletions": 0,
+          "changes": 55
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/recert-a.md",
+          "status": "added",
+          "additions": 31,
+          "deletions": 0,
+          "changes": 31
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/recert-b.md",
+          "status": "added",
+          "additions": 93,
+          "deletions": 0,
+          "changes": 93
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/recert-c.md",
+          "status": "added",
+          "additions": 92,
+          "deletions": 0,
+          "changes": 92
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/ledger.md",
+          "status": "added",
+          "additions": 59,
+          "deletions": 0,
+          "changes": 59
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/A1-source-identity.md",
+          "status": "added",
+          "additions": 25,
+          "deletions": 0,
+          "changes": 25
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/A10-rubric-freeze.md",
+          "status": "added",
+          "additions": 95,
+          "deletions": 0,
+          "changes": 95
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/A2-model-identity.md",
+          "status": "added",
+          "additions": 69,
+          "deletions": 0,
+          "changes": 69
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/A3-runtime-device.md",
+          "status": "added",
+          "additions": 43,
+          "deletions": 0,
+          "changes": 43
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/A4-authorization.md",
+          "status": "added",
+          "additions": 95,
+          "deletions": 0,
+          "changes": 95
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/A6-offline-guard.md",
+          "status": "added",
+          "additions": 51,
+          "deletions": 0,
+          "changes": 51
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/A7-historical-baseline.md",
+          "status": "added",
+          "additions": 82,
+          "deletions": 0,
+          "changes": 82
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/A8-command-rehearsal.md",
+          "status": "added",
+          "additions": 72,
+          "deletions": 0,
+          "changes": 72
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/Q1-analysis.md",
+          "status": "added",
+          "additions": 51,
+          "deletions": 0,
+          "changes": 51
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/Q2-analysis.md",
+          "status": "added",
+          "additions": 59,
+          "deletions": 0,
+          "changes": 59
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/Q4-analysis-b.md",
+          "status": "added",
+          "additions": 59,
+          "deletions": 0,
+          "changes": 59
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/Q5-analysis.md",
+          "status": "added",
+          "additions": 68,
+          "deletions": 0,
+          "changes": 68
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/Q7-analysis.md",
+          "status": "added",
+          "additions": 60,
+          "deletions": 0,
+          "changes": 60
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/ledger.md",
+          "status": "added",
+          "additions": 37,
+          "deletions": 0,
+          "changes": 37
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-local-semantic-real-pilot/normalized-results.json",
+          "status": "added",
+          "additions": 56,
+          "deletions": 0,
+          "changes": 56
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-acceptance/OWNER_AUTHORIZATION_REQUEST.md",
+          "status": "added",
+          "additions": 120,
+          "deletions": 0,
+          "changes": 120
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-acceptance/authorization-digest-preimages.md",
+          "status": "added",
+          "additions": 47,
+          "deletions": 0,
+          "changes": 47
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-acceptance/editorial-acceptance-evidence.md",
+          "status": "added",
+          "additions": 27,
+          "deletions": 0,
+          "changes": 27
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-acceptance/ledger.md",
+          "status": "added",
+          "additions": 73,
+          "deletions": 0,
+          "changes": 73
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-acceptance/owner-authorization-envelope.json",
+          "status": "added",
+          "additions": 32,
+          "deletions": 0,
+          "changes": 32
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-acceptance/preview-authorization-preflight.md",
+          "status": "added",
+          "additions": 43,
+          "deletions": 0,
+          "changes": 43
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-acceptance/preview-authorization-preimage.json",
+          "status": "added",
+          "additions": 1,
+          "deletions": 0,
+          "changes": 1
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-acceptance/preview-authorization-review-only.json",
+          "status": "added",
+          "additions": 1,
+          "deletions": 0,
+          "changes": 1
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-acceptance/preview-execution-failure.md",
+          "status": "added",
+          "additions": 27,
+          "deletions": 0,
+          "changes": 27
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/REMEDIATION_RECEIPT.md",
+          "status": "added",
+          "additions": 43,
+          "deletions": 0,
+          "changes": 43
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/RESIDUAL_REMEDIATION_RECEIPT_V2.md",
+          "status": "added",
+          "additions": 11,
+          "deletions": 0,
+          "changes": 11
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/RESIDUAL_REMEDIATION_RECEIPT_V3.md",
+          "status": "added",
+          "additions": 35,
+          "deletions": 0,
+          "changes": 35
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/RESIDUAL_REMEDIATION_RECEIPT_V4.md",
+          "status": "added",
+          "additions": 51,
+          "deletions": 0,
+          "changes": 51
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/RESIDUAL_ROOT_CAUSE_V2.md",
+          "status": "added",
+          "additions": 13,
+          "deletions": 0,
+          "changes": 13
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/RESIDUAL_ROOT_CAUSE_V3.md",
+          "status": "added",
+          "additions": 33,
+          "deletions": 0,
+          "changes": 33
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/ROOT_CAUSE.md",
+          "status": "added",
+          "additions": 53,
+          "deletions": 0,
+          "changes": 53
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/V3_RED_GREEN_EVIDENCE.md",
+          "status": "added",
+          "additions": 25,
+          "deletions": 0,
+          "changes": 25
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/preview-cli-isolated.md",
+          "status": "added",
+          "additions": 56,
+          "deletions": 0,
+          "changes": 56
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/preview-receipt.md",
+          "status": "added",
+          "additions": 27,
+          "deletions": 0,
+          "changes": 27
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v3_audit.md",
+          "status": "added",
+          "additions": 100,
+          "deletions": 0,
+          "changes": 100
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v3_cert_a.md",
+          "status": "added",
+          "additions": 69,
+          "deletions": 0,
+          "changes": 69
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v3_cert_a_followup.md",
+          "status": "added",
+          "additions": 61,
+          "deletions": 0,
+          "changes": 61
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v3_cert_c.md",
+          "status": "added",
+          "additions": 48,
+          "deletions": 0,
+          "changes": 48
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v4_auth_audit.md",
+          "status": "added",
+          "additions": 55,
+          "deletions": 0,
+          "changes": 55
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v4_auth_red.md",
+          "status": "added",
+          "additions": 26,
+          "deletions": 0,
+          "changes": 26
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v4_evidence_audit.md",
+          "status": "added",
+          "additions": 71,
+          "deletions": 0,
+          "changes": 71
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v4_evidence_red.md",
+          "status": "added",
+          "additions": 26,
+          "deletions": 0,
+          "changes": 26
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v4_final_cert_b.md",
+          "status": "added",
+          "additions": 35,
+          "deletions": 0,
+          "changes": 35
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v5_final_code_review.md",
+          "status": "added",
+          "additions": 23,
+          "deletions": 0,
+          "changes": 23
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/v5_red_evidence.md",
+          "status": "added",
+          "additions": 16,
+          "deletions": 0,
+          "changes": 16
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/lanes/verifier-qc.md",
+          "status": "added",
+          "additions": 53,
+          "deletions": 0,
+          "changes": 53
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/ledger.md",
+          "status": "added",
+          "additions": 72,
+          "deletions": 0,
+          "changes": 72
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/ledger_v4.md",
+          "status": "added",
+          "additions": 28,
+          "deletions": 0,
+          "changes": 28
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/a-probe-tests.md",
+          "status": "added",
+          "additions": 39,
+          "deletions": 0,
+          "changes": 39
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/b-probe-boundaries.md",
+          "status": "added",
+          "additions": 66,
+          "deletions": 0,
+          "changes": 66
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/c-bundle-tests.md",
+          "status": "added",
+          "additions": 29,
+          "deletions": 0,
+          "changes": 29
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/d-bundle-impl.md",
+          "status": "added",
+          "additions": 165,
+          "deletions": 0,
+          "changes": 165
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/e-gate3-map.md",
+          "status": "added",
+          "additions": 216,
+          "deletions": 0,
+          "changes": 216
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/g-regression-map.md",
+          "status": "added",
+          "additions": 67,
+          "deletions": 0,
+          "changes": 67
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/h-gate3-watcher.md",
+          "status": "added",
+          "additions": 162,
+          "deletions": 0,
+          "changes": 162
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/i-receipt-analysis.md",
+          "status": "added",
+          "additions": 267,
+          "deletions": 0,
+          "changes": 267
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/j-cli-skeleton.md",
+          "status": "added",
+          "additions": 158,
+          "deletions": 0,
+          "changes": 158
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/k-temporal-audit.md",
+          "status": "added",
+          "additions": 199,
+          "deletions": 0,
+          "changes": 199
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/l-pilot-regression.md",
+          "status": "added",
+          "additions": 63,
+          "deletions": 0,
+          "changes": 63
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-implementation/lanes/m-service-analysis.md",
+          "status": "added",
+          "additions": 201,
+          "deletions": 0,
+          "changes": 201
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/IMPLEMENTATION_RECEIPT.md",
+          "status": "added",
+          "additions": 76,
+          "deletions": 0,
+          "changes": 76
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/cert-task5.md",
+          "status": "added",
+          "additions": 50,
+          "deletions": 0,
+          "changes": 50
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/cert-task6.md",
+          "status": "added",
+          "additions": 75,
+          "deletions": 0,
+          "changes": 75
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/f-human-tests.md",
+          "status": "added",
+          "additions": 122,
+          "deletions": 0,
+          "changes": 122
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/final-cert-after-fix.md",
+          "status": "added",
+          "additions": 61,
+          "deletions": 0,
+          "changes": 61
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/n-preview-analysis.md",
+          "status": "added",
+          "additions": 195,
+          "deletions": 0,
+          "changes": 195
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/rereview-task1.md",
+          "status": "added",
+          "additions": 97,
+          "deletions": 0,
+          "changes": 97
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/rereview-task2.md",
+          "status": "added",
+          "additions": 79,
+          "deletions": 0,
+          "changes": 79
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/rereview-task3.md",
+          "status": "added",
+          "additions": 87,
+          "deletions": 0,
+          "changes": 87
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/rereview-task4.md",
+          "status": "added",
+          "additions": 108,
+          "deletions": 0,
+          "changes": 108
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/review-task1.md",
+          "status": "added",
+          "additions": 130,
+          "deletions": 0,
+          "changes": 130
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/review-task2.md",
+          "status": "added",
+          "additions": 40,
+          "deletions": 0,
+          "changes": 40
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/review-task3.md",
+          "status": "added",
+          "additions": 94,
+          "deletions": 0,
+          "changes": 94
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/review-task4.md",
+          "status": "added",
+          "additions": 94,
+          "deletions": 0,
+          "changes": 94
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task1-probe-impl.md",
+          "status": "added",
+          "additions": 49,
+          "deletions": 0,
+          "changes": 49
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task1-review-fix.md",
+          "status": "added",
+          "additions": 36,
+          "deletions": 0,
+          "changes": 36
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task2-bundle-impl.md",
+          "status": "added",
+          "additions": 41,
+          "deletions": 0,
+          "changes": 41
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task2-review-fix.md",
+          "status": "added",
+          "additions": 39,
+          "deletions": 0,
+          "changes": 39
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task3-impl2.md",
+          "status": "added",
+          "additions": 49,
+          "deletions": 0,
+          "changes": 49
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task3-pts-fix.md",
+          "status": "added",
+          "additions": 51,
+          "deletions": 0,
+          "changes": 51
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task3-review-fix.md",
+          "status": "added",
+          "additions": 37,
+          "deletions": 0,
+          "changes": 37
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task3-tests.md",
+          "status": "added",
+          "additions": 50,
+          "deletions": 0,
+          "changes": 50
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task4-hardening.md",
+          "status": "added",
+          "additions": 31,
+          "deletions": 0,
+          "changes": 31
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task4-impl.md",
+          "status": "added",
+          "additions": 133,
+          "deletions": 0,
+          "changes": 133
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task4-impl2.md",
+          "status": "added",
+          "additions": 47,
+          "deletions": 0,
+          "changes": 47
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task4-review-fix.md",
+          "status": "added",
+          "additions": 47,
+          "deletions": 0,
+          "changes": 47
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task4-tests.md",
+          "status": "added",
+          "additions": 38,
+          "deletions": 0,
+          "changes": 38
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task5-analysis.md",
+          "status": "added",
+          "additions": 169,
+          "deletions": 0,
+          "changes": 169
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task5-fix.md",
+          "status": "added",
+          "additions": 55,
+          "deletions": 0,
+          "changes": 55
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task5-impl.md",
+          "status": "added",
+          "additions": 42,
+          "deletions": 0,
+          "changes": 42
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task5-review-fix.md",
+          "status": "added",
+          "additions": 37,
+          "deletions": 0,
+          "changes": 37
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task5-tests.md",
+          "status": "added",
+          "additions": 59,
+          "deletions": 0,
+          "changes": 59
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task6-analysis.md",
+          "status": "added",
+          "additions": 179,
+          "deletions": 0,
+          "changes": 179
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task6-impl.md",
+          "status": "added",
+          "additions": 52,
+          "deletions": 0,
+          "changes": 52
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task6-review-fix.md",
+          "status": "added",
+          "additions": 48,
+          "deletions": 0,
+          "changes": 48
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task7-analysis.md",
+          "status": "added",
+          "additions": 188,
+          "deletions": 0,
+          "changes": 188
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task7-impl.md",
+          "status": "added",
+          "additions": 42,
+          "deletions": 0,
+          "changes": 42
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task7-review-fix.md",
+          "status": "added",
+          "additions": 54,
+          "deletions": 0,
+          "changes": 54
+        },
+        {
+          "path": "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/ledger.md",
+          "status": "added",
+          "additions": 58,
+          "deletions": 0,
+          "changes": 58
+        },
+        {
+          "path": "docs/authorizations/2026-09-21-kolaj-1-uzun-local-semantic-pilot.json",
+          "status": "added",
+          "additions": 20,
+          "deletions": 0,
+          "changes": 20
+        },
+        {
+          "path": "docs/experiments/2026-09-21-local-semantic-real-pilot-report.md",
+          "status": "added",
+          "additions": 43,
+          "deletions": 0,
+          "changes": 43
+        },
+        {
+          "path": "experiments/persistent_local_index/__init__.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "experiments/persistent_local_index/cli.py",
+          "status": "added",
+          "additions": 234,
+          "deletions": 0,
+          "changes": 234
+        },
+        {
+          "path": "experiments/persistent_local_index/embedding.py",
+          "status": "added",
+          "additions": 227,
+          "deletions": 0,
+          "changes": 227
+        },
+        {
+          "path": "experiments/persistent_local_index/indexer.py",
+          "status": "added",
+          "additions": 365,
+          "deletions": 0,
+          "changes": 365
+        },
+        {
+          "path": "experiments/persistent_local_index/local_model.py",
+          "status": "added",
+          "additions": 302,
+          "deletions": 0,
+          "changes": 302
+        },
+        {
+          "path": "experiments/persistent_local_index/media.py",
+          "status": "added",
+          "additions": 202,
+          "deletions": 0,
+          "changes": 202
+        },
+        {
+          "path": "experiments/persistent_local_index/model_space.py",
+          "status": "added",
+          "additions": 359,
+          "deletions": 0,
+          "changes": 359
+        },
+        {
+          "path": "experiments/persistent_local_index/search.py",
+          "status": "added",
+          "additions": 623,
+          "deletions": 0,
+          "changes": 623
+        },
+        {
+          "path": "experiments/persistent_local_index/storage.py",
+          "status": "added",
+          "additions": 549,
+          "deletions": 0,
+          "changes": 549
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/conftest.py",
+          "status": "added",
+          "additions": 189,
+          "deletions": 0,
+          "changes": 189
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/test_cli_e2e.py",
+          "status": "added",
+          "additions": 461,
+          "deletions": 0,
+          "changes": 461
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/test_embedding.py",
+          "status": "added",
+          "additions": 305,
+          "deletions": 0,
+          "changes": 305
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/test_indexer.py",
+          "status": "added",
+          "additions": 275,
+          "deletions": 0,
+          "changes": 275
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/test_local_model.py",
+          "status": "added",
+          "additions": 146,
+          "deletions": 0,
+          "changes": 146
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/test_media_pts.py",
+          "status": "added",
+          "additions": 247,
+          "deletions": 0,
+          "changes": 247
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/test_model_space.py",
+          "status": "added",
+          "additions": 245,
+          "deletions": 0,
+          "changes": 245
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/test_search.py",
+          "status": "added",
+          "additions": 425,
+          "deletions": 0,
+          "changes": 425
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/test_search_materialization.py",
+          "status": "added",
+          "additions": 492,
+          "deletions": 0,
+          "changes": 492
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+          "status": "added",
+          "additions": 515,
+          "deletions": 0,
+          "changes": 515
+        },
+        {
+          "path": "experiments/persistent_local_index/tests/test_storage.py",
+          "status": "added",
+          "additions": 424,
+          "deletions": 0,
+          "changes": 424
+        },
+        {
+          "path": "schemas/vip_fvs/human_decision.json",
+          "status": "added",
+          "additions": 43,
+          "deletions": 0,
+          "changes": 43
+        },
+        {
+          "path": "schemas/vip_fvs/real_preview_receipt.v1.json",
+          "status": "added",
+          "additions": 103,
+          "deletions": 0,
+          "changes": 103
+        },
+        {
+          "path": "schemas/vip_fvs/real_receipt.v1.json",
+          "status": "added",
+          "additions": 28,
+          "deletions": 0,
+          "changes": 28
+        },
+        {
+          "path": "schemas/vip_fvs/review_bundle.json",
+          "status": "added",
+          "additions": 60,
+          "deletions": 0,
+          "changes": 60
+        },
+        {
+          "path": "src/gate0/adapters/siglip_local.py",
+          "status": "added",
+          "additions": 139,
+          "deletions": 0,
+          "changes": 139
+        },
+        {
+          "path": "src/gate0/arms/semantic.py",
+          "status": "modified",
+          "additions": 38,
+          "deletions": 3,
+          "changes": 41
+        },
+        {
+          "path": "src/gate3/AGENTS.md",
+          "status": "added",
+          "additions": 17,
+          "deletions": 0,
+          "changes": 17
+        },
+        {
+          "path": "src/gate3/__init__.py",
+          "status": "added",
+          "additions": 2,
+          "deletions": 0,
+          "changes": 2
+        },
+        {
+          "path": "src/gate3/attestation.py",
+          "status": "added",
+          "additions": 4,
+          "deletions": 0,
+          "changes": 4
+        },
+        {
+          "path": "src/gate3/authority.py",
+          "status": "added",
+          "additions": 287,
+          "deletions": 0,
+          "changes": 287
+        },
+        {
+          "path": "src/gate3/container.py",
+          "status": "added",
+          "additions": 273,
+          "deletions": 0,
+          "changes": 273
+        },
+        {
+          "path": "src/gate3/discriminating.py",
+          "status": "added",
+          "additions": 51,
+          "deletions": 0,
+          "changes": 51
+        },
+        {
+          "path": "src/gate3/editorial.py",
+          "status": "added",
+          "additions": 33,
+          "deletions": 0,
+          "changes": 33
+        },
+        {
+          "path": "src/gate3/evidence.py",
+          "status": "added",
+          "additions": 158,
+          "deletions": 0,
+          "changes": 158
+        },
+        {
+          "path": "src/gate3/fixturegen.py",
+          "status": "added",
+          "additions": 116,
+          "deletions": 0,
+          "changes": 116
+        },
+        {
+          "path": "src/gate3/functional_prototype.py",
+          "status": "added",
+          "additions": 663,
+          "deletions": 0,
+          "changes": 663
+        },
+        {
+          "path": "src/gate3/gate_guard.py",
+          "status": "added",
+          "additions": 18,
+          "deletions": 0,
+          "changes": 18
+        },
+        {
+          "path": "src/gate3/ingress.py",
+          "status": "added",
+          "additions": 166,
+          "deletions": 0,
+          "changes": 166
+        },
+        {
+          "path": "src/gate3/lease.py",
+          "status": "added",
+          "additions": 177,
+          "deletions": 0,
+          "changes": 177
+        },
+        {
+          "path": "src/gate3/mapping.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/ordinal.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/placement.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/plan.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/prerevision.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/presentation.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/pts.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/qc.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/rational.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/receipt.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/refinement.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/refinement_request.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/relations.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/render_adapter.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/runmanifest.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/schema_subset.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/temporal.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/timeline.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/gate3/verify.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/__init__.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/cli.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/coordinator.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/editorial_plan.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/human_decision.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/local_preview.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/local_semantic.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/pilot_authorization.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/pilot_report.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/real_plan.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/real_preview_qc.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/real_preview_receipt.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/real_preview_verifier.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/real_receipt.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/real_source_probe.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/real_source_service.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/refinement_adapter.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/retrieval_adapter.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/review_bundle.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "src/vip_fvs/source_adapter.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/gate3/test_fvs_synthetic.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_closure_blockers.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_editorial_authority.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_local_preview_authority.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_local_semantic_identity.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_provenance_authority.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_real_cli_isolation.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_real_plan_authority.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_temporal_authority.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/fixtures/README.md",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/fixtures/cfr_4s_shape.json",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/fixtures/materialize.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/fixtures/vfr_nonuniform.json",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/helpers.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_cli_acceptance.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_editorial_resume.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_real_preview_cli.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_real_source_prepare.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_vertical_slice.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_coordinator.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_editorial_plan.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_human_decision.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_local_preview.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_local_semantic.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_pilot_authorization.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_pilot_report.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_real_plan.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_real_receipt.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_real_source_probe.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_real_source_service.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_refinement_adapter.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_retrieval_adapter.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_review_bundle.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_source_adapter.py",
+          "status": "added",
+          "additions": 0,
+          "deletions": 0,
+          "changes": 0
+        }
+      ],
+      "unique_changed_path_count": 283,
+      "unique_compare_too_large": null,
+      "product_code_unique_to_branch": true,
+      "product_paths": [
+        "experiments/persistent_local_index/__init__.py",
+        "experiments/persistent_local_index/cli.py",
+        "experiments/persistent_local_index/embedding.py",
+        "experiments/persistent_local_index/indexer.py",
+        "experiments/persistent_local_index/local_model.py",
+        "experiments/persistent_local_index/media.py",
+        "experiments/persistent_local_index/model_space.py",
+        "experiments/persistent_local_index/search.py",
+        "experiments/persistent_local_index/storage.py",
+        "experiments/persistent_local_index/tests/conftest.py",
+        "experiments/persistent_local_index/tests/test_cli_e2e.py",
+        "experiments/persistent_local_index/tests/test_embedding.py",
+        "experiments/persistent_local_index/tests/test_indexer.py",
+        "experiments/persistent_local_index/tests/test_local_model.py",
+        "experiments/persistent_local_index/tests/test_media_pts.py",
+        "experiments/persistent_local_index/tests/test_model_space.py",
+        "experiments/persistent_local_index/tests/test_search.py",
+        "experiments/persistent_local_index/tests/test_search_materialization.py",
+        "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+        "experiments/persistent_local_index/tests/test_storage.py",
+        "schemas/vip_fvs/human_decision.json",
+        "schemas/vip_fvs/real_preview_receipt.v1.json",
+        "schemas/vip_fvs/real_receipt.v1.json",
+        "schemas/vip_fvs/review_bundle.json",
+        "src/gate0/adapters/siglip_local.py",
+        "src/gate0/arms/semantic.py",
+        "src/gate3/AGENTS.md",
+        "src/gate3/__init__.py",
+        "src/gate3/attestation.py",
+        "src/gate3/authority.py",
+        "src/gate3/container.py",
+        "src/gate3/discriminating.py",
+        "src/gate3/editorial.py",
+        "src/gate3/evidence.py",
+        "src/gate3/fixturegen.py",
+        "src/gate3/functional_prototype.py",
+        "src/gate3/gate_guard.py",
+        "src/gate3/ingress.py",
+        "src/gate3/lease.py",
+        "src/gate3/mapping.py",
+        "src/gate3/ordinal.py",
+        "src/gate3/placement.py",
+        "src/gate3/plan.py",
+        "src/gate3/prerevision.py",
+        "src/gate3/presentation.py",
+        "src/gate3/pts.py",
+        "src/gate3/qc.py",
+        "src/gate3/rational.py",
+        "src/gate3/receipt.py",
+        "src/gate3/refinement.py",
+        "src/gate3/refinement_request.py",
+        "src/gate3/relations.py",
+        "src/gate3/render_adapter.py",
+        "src/gate3/runmanifest.py",
+        "src/gate3/schema_subset.py",
+        "src/gate3/temporal.py",
+        "src/gate3/timeline.py",
+        "src/gate3/verify.py",
+        "src/vip_fvs/__init__.py",
+        "src/vip_fvs/cli.py",
+        "src/vip_fvs/coordinator.py",
+        "src/vip_fvs/editorial_plan.py",
+        "src/vip_fvs/human_decision.py",
+        "src/vip_fvs/local_preview.py",
+        "src/vip_fvs/local_semantic.py",
+        "src/vip_fvs/pilot_authorization.py",
+        "src/vip_fvs/pilot_report.py",
+        "src/vip_fvs/real_plan.py",
+        "src/vip_fvs/real_preview_qc.py",
+        "src/vip_fvs/real_preview_receipt.py",
+        "src/vip_fvs/real_preview_verifier.py",
+        "src/vip_fvs/real_receipt.py",
+        "src/vip_fvs/real_source_probe.py",
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/refinement_adapter.py",
+        "src/vip_fvs/retrieval_adapter.py",
+        "src/vip_fvs/review_bundle.py",
+        "src/vip_fvs/source_adapter.py",
+        "tests/gate3/test_fvs_synthetic.py",
+        "tests/vip_fvs/adversarial/test_closure_blockers.py",
+        "tests/vip_fvs/adversarial/test_editorial_authority.py",
+        "tests/vip_fvs/adversarial/test_local_preview_authority.py",
+        "tests/vip_fvs/adversarial/test_local_semantic_identity.py",
+        "tests/vip_fvs/adversarial/test_provenance_authority.py",
+        "tests/vip_fvs/adversarial/test_real_cli_isolation.py",
+        "tests/vip_fvs/adversarial/test_real_plan_authority.py",
+        "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+        "tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py",
+        "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+        "tests/vip_fvs/adversarial/test_temporal_authority.py",
+        "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+        "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py",
+        "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+        "tests/vip_fvs/fixtures/README.md",
+        "tests/vip_fvs/fixtures/cfr_4s_shape.json",
+        "tests/vip_fvs/fixtures/materialize.py",
+        "tests/vip_fvs/fixtures/vfr_nonuniform.json",
+        "tests/vip_fvs/helpers.py",
+        "tests/vip_fvs/integration/test_cli_acceptance.py",
+        "tests/vip_fvs/integration/test_editorial_resume.py",
+        "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+        "tests/vip_fvs/integration/test_real_preview_cli.py",
+        "tests/vip_fvs/integration/test_real_source_prepare.py",
+        "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+        "tests/vip_fvs/integration/test_vertical_slice.py",
+        "tests/vip_fvs/unit/test_coordinator.py",
+        "tests/vip_fvs/unit/test_editorial_plan.py",
+        "tests/vip_fvs/unit/test_human_decision.py",
+        "tests/vip_fvs/unit/test_local_preview.py",
+        "tests/vip_fvs/unit/test_local_semantic.py",
+        "tests/vip_fvs/unit/test_pilot_authorization.py",
+        "tests/vip_fvs/unit/test_pilot_report.py",
+        "tests/vip_fvs/unit/test_real_plan.py",
+        "tests/vip_fvs/unit/test_real_preview_receipt.py",
+        "tests/vip_fvs/unit/test_real_receipt.py",
+        "tests/vip_fvs/unit/test_real_source_probe.py",
+        "tests/vip_fvs/unit/test_real_source_service.py",
+        "tests/vip_fvs/unit/test_refinement_adapter.py",
+        "tests/vip_fvs/unit/test_retrieval_adapter.py",
+        "tests/vip_fvs/unit/test_review_bundle.py",
+        "tests/vip_fvs/unit/test_source_adapter.py"
+      ],
+      "process_policy_unique_to_branch": false,
+      "process_policy_paths": [],
+      "unique_paths_docs_only": false
     },
     {
       "branch_name": "__accidental_unused_branch_do_not_use",
@@ -315,10 +2482,30 @@
       "open_pr": [],
       "open_issue": "NOT_OBSERVED",
       "known_remote_only_or_local_worktree_state": "LOCAL_WORKTREE_STATE=NOT_OBSERVED",
-      "mechanical_status": "PENDING",
+      "mechanical_status": "COMPLETE",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
-      "confidence": "PENDING"
+      "confidence": "PENDING",
+      "head_commit_date": "2026-09-15T20:44:44Z",
+      "head_commit_message": "docs: index real-media and 320k persistent-index evidence",
+      "tree_sha": "009c4d96bc0a12824246c989ba9faba6bbae1935",
+      "main_merge_base_sha": "6d9818b7025ba2dd8f40dc357d195ff8ca7b8b7d",
+      "compare_status": "behind",
+      "head_reachable_from_main": true,
+      "main_reachable_from_head": false,
+      "ahead_of_main_count": 0,
+      "behind_main_count": 69,
+      "unique_commit_count_vs_main": 0,
+      "unique_commit_shas": [],
+      "unique_commit_shas_note": "none",
+      "unique_changed_paths": [],
+      "unique_changed_path_count": 0,
+      "unique_compare_too_large": null,
+      "product_code_unique_to_branch": false,
+      "product_paths": [],
+      "process_policy_unique_to_branch": false,
+      "process_policy_paths": [],
+      "unique_paths_docs_only": false
     },
     {
       "branch_name": "archive/linux-bwrap-pre-macos-pivot-20260913",
@@ -328,10 +2515,40 @@
       "open_pr": [],
       "open_issue": "NOT_OBSERVED",
       "known_remote_only_or_local_worktree_state": "LOCAL_WORKTREE_STATE=NOT_OBSERVED",
-      "mechanical_status": "PENDING",
+      "mechanical_status": "COMPLETE",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
-      "confidence": "PENDING"
+      "confidence": "PENDING",
+      "head_commit_date": "2026-09-13T09:02:42Z",
+      "head_commit_message": "archive Linux bwrap pre-pivot preservation manifest",
+      "tree_sha": "de28820e9a319102318afa4f57f0a4e10e30a5d0",
+      "main_merge_base_sha": "805e1e555185c3bde97e7a2cfe2b8efd31718465",
+      "compare_status": "diverged",
+      "head_reachable_from_main": false,
+      "main_reachable_from_head": false,
+      "ahead_of_main_count": 1,
+      "behind_main_count": 118,
+      "unique_commit_count_vs_main": 1,
+      "unique_commit_shas": [
+        "e29af835563bee9a1ca759a2fbeb7d4f1d62f508"
+      ],
+      "unique_commit_shas_note": "bounded representative list: head only",
+      "unique_changed_paths": [
+        {
+          "path": "docs/preservation/2026-09-13-linux-bwrap-pre-macos-pivot-manifest.md",
+          "status": "added",
+          "additions": 75,
+          "deletions": 0,
+          "changes": 75
+        }
+      ],
+      "unique_changed_path_count": 1,
+      "unique_compare_too_large": null,
+      "product_code_unique_to_branch": false,
+      "product_paths": [],
+      "process_policy_unique_to_branch": false,
+      "process_policy_paths": [],
+      "unique_paths_docs_only": true
     },
     {
       "branch_name": "archive/macos-native-pivot-base-20260913",
@@ -341,10 +2558,40 @@
       "open_pr": [],
       "open_issue": "NOT_OBSERVED",
       "known_remote_only_or_local_worktree_state": "LOCAL_WORKTREE_STATE=NOT_OBSERVED",
-      "mechanical_status": "PENDING",
+      "mechanical_status": "COMPLETE",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
-      "confidence": "PENDING"
+      "confidence": "PENDING",
+      "head_commit_date": "2026-09-13T09:03:08Z",
+      "head_commit_message": "archive native macOS pivot baseline manifest",
+      "tree_sha": "a46beba3a69f3e8105a94eabeaefafde498331bb",
+      "main_merge_base_sha": "805e1e555185c3bde97e7a2cfe2b8efd31718465",
+      "compare_status": "diverged",
+      "head_reachable_from_main": false,
+      "main_reachable_from_head": false,
+      "ahead_of_main_count": 1,
+      "behind_main_count": 118,
+      "unique_commit_count_vs_main": 1,
+      "unique_commit_shas": [
+        "755f5b2776921d02332fce55b2c1562dce982969"
+      ],
+      "unique_commit_shas_note": "bounded representative list: head only",
+      "unique_changed_paths": [
+        {
+          "path": "docs/preservation/2026-09-13-macos-native-pivot-baseline-manifest.md",
+          "status": "added",
+          "additions": 75,
+          "deletions": 0,
+          "changes": 75
+        }
+      ],
+      "unique_changed_path_count": 1,
+      "unique_compare_too_large": null,
+      "product_code_unique_to_branch": false,
+      "product_paths": [],
+      "process_policy_unique_to_branch": false,
+      "process_policy_paths": [],
+      "unique_paths_docs_only": true
     },
     {
       "branch_name": "audit/gate3-cold-code-auditor-v1",
@@ -354,10 +2601,296 @@
       "open_pr": [],
       "open_issue": "NOT_OBSERVED",
       "known_remote_only_or_local_worktree_state": "LOCAL_WORKTREE_STATE=NOT_OBSERVED",
-      "mechanical_status": "PENDING",
+      "mechanical_status": "COMPLETE",
       "semantic_status": "PENDING",
       "recommended_disposition": "PENDING",
-      "confidence": "PENDING"
+      "confidence": "PENDING",
+      "head_commit_date": "2026-09-14T18:16:08Z",
+      "head_commit_message": "audit(gate3-cold): review Master sealed baseline triple",
+      "tree_sha": "0fd97ab515e558ed60641719bc6c44d7ce45a2f2",
+      "main_merge_base_sha": "2d9981c1de62b77df6b095aadbc72439a86356a3",
+      "compare_status": "diverged",
+      "head_reachable_from_main": false,
+      "main_reachable_from_head": false,
+      "ahead_of_main_count": 63,
+      "behind_main_count": 92,
+      "unique_commit_count_vs_main": 63,
+      "unique_commit_shas": [
+        "9eaaef24f0809499c1e9dafd4de57bb4eb6202e4"
+      ],
+      "unique_commit_shas_note": "bounded representative list: head only",
+      "unique_changed_paths": [
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-plan-certification/lanes/lane-a-findings-closure.md",
+          "status": "added",
+          "additions": 122,
+          "deletions": 0,
+          "changes": 122
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-plan-certification/lanes/lane-b-executability-ordering.md",
+          "status": "added",
+          "additions": 143,
+          "deletions": 0,
+          "changes": 143
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-plan-certification/lanes/lane-c-contract-fidelity.md",
+          "status": "added",
+          "additions": 78,
+          "deletions": 0,
+          "changes": 78
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-plan-certification/ledger.md",
+          "status": "added",
+          "additions": 241,
+          "deletions": 0,
+          "changes": 241
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-residual-plan-repair/certification-outcome.md",
+          "status": "added",
+          "additions": 387,
+          "deletions": 0,
+          "changes": 387
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-residual-plan-repair/ledger.md",
+          "status": "added",
+          "additions": 227,
+          "deletions": 0,
+          "changes": 227
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-system-executable-plan-repair/CERTIFICATION_OUTCOME.md",
+          "status": "added",
+          "additions": 151,
+          "deletions": 0,
+          "changes": 151
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-system-executable-plan-repair/EXECUTION_LEDGER.md",
+          "status": "added",
+          "additions": 179,
+          "deletions": 0,
+          "changes": 179
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-system-executable-plan-repair/WORK_ORDER.md",
+          "status": "added",
+          "additions": 275,
+          "deletions": 0,
+          "changes": 275
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/a-temporal-model.md",
+          "status": "added",
+          "additions": 198,
+          "deletions": 0,
+          "changes": 198
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/b-fixture-matrix.md",
+          "status": "added",
+          "additions": 167,
+          "deletions": 0,
+          "changes": 167
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/c-editorial-plan-versioning.md",
+          "status": "added",
+          "additions": 225,
+          "deletions": 0,
+          "changes": 225
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/d-render-qc-boundary.md",
+          "status": "added",
+          "additions": 221,
+          "deletions": 0,
+          "changes": 221
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/f-m2-m3-criteria.md",
+          "status": "added",
+          "additions": 255,
+          "deletions": 0,
+          "changes": 255
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/g-pre-astra-evidence.md",
+          "status": "added",
+          "additions": 231,
+          "deletions": 0,
+          "changes": 231
+        },
+        {
+          "path": "docs/agent-runs/run-20260913-gate3-wp1-architecture/ledger.md",
+          "status": "added",
+          "additions": 744,
+          "deletions": 0,
+          "changes": 744
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-evidence-integrity-closure/CERTIFICATION_OUTCOME.md",
+          "status": "added",
+          "additions": 155,
+          "deletions": 0,
+          "changes": 155
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-evidence-integrity-closure/lanes/cert-a-executability.md",
+          "status": "added",
+          "additions": 313,
+          "deletions": 0,
+          "changes": 313
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-evidence-integrity-closure/lanes/cert-b-adversarial.md",
+          "status": "added",
+          "additions": 328,
+          "deletions": 0,
+          "changes": 328
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-evidence-integrity-closure/lanes/cert-c-schema-structural.md",
+          "status": "added",
+          "additions": 151,
+          "deletions": 0,
+          "changes": 151
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-evidence-integrity-closure/ledger.md",
+          "status": "added",
+          "additions": 426,
+          "deletions": 0,
+          "changes": 426
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-tail-vfr-evidence-closure/B2_REPAIR_SPEC.md",
+          "status": "added",
+          "additions": 280,
+          "deletions": 0,
+          "changes": 280
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-tail-vfr-evidence-closure/CERTIFICATION_OUTCOME.md",
+          "status": "added",
+          "additions": 87,
+          "deletions": 0,
+          "changes": 87
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-tail-vfr-evidence-closure/lanes/cert-a-executability.md",
+          "status": "added",
+          "additions": 261,
+          "deletions": 0,
+          "changes": 261
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-tail-vfr-evidence-closure/lanes/cert-b-adversarial.md",
+          "status": "added",
+          "additions": 231,
+          "deletions": 0,
+          "changes": 231
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-tail-vfr-evidence-closure/lanes/cert-c-contract-structural.md",
+          "status": "added",
+          "additions": 469,
+          "deletions": 0,
+          "changes": 469
+        },
+        {
+          "path": "docs/agent-runs/run-20260914-gate3-tail-vfr-evidence-closure/ledger.md",
+          "status": "added",
+          "additions": 413,
+          "deletions": 0,
+          "changes": 413
+        },
+        {
+          "path": "docs/experiments/gate3-cross-audit/COLD_AUDIT_A.md",
+          "status": "added",
+          "additions": 212,
+          "deletions": 0,
+          "changes": 212
+        },
+        {
+          "path": "docs/experiments/gate3-cross-audit/COLD_AUDIT_B.md",
+          "status": "added",
+          "additions": 336,
+          "deletions": 0,
+          "changes": 336
+        },
+        {
+          "path": "docs/experiments/gate3-cross-audit/COLD_A_VS_B.md",
+          "status": "added",
+          "additions": 316,
+          "deletions": 0,
+          "changes": 316
+        },
+        {
+          "path": "docs/experiments/gate3-cross-audit/COLD_REVIEW_OF_MASTER_AUDIT.md",
+          "status": "added",
+          "additions": 414,
+          "deletions": 0,
+          "changes": 414
+        },
+        {
+          "path": "docs/experiments/gate3-cross-audit/ROLE_ASSIGNMENT.md",
+          "status": "added",
+          "additions": 57,
+          "deletions": 0,
+          "changes": 57
+        },
+        {
+          "path": "docs/gates/gate3/COORDINATOR_STATE.md",
+          "status": "added",
+          "additions": 30,
+          "deletions": 0,
+          "changes": 30
+        },
+        {
+          "path": "docs/gates/gate3/G3_WP1_ARCHITECTURE_PROPOSAL.md",
+          "status": "added",
+          "additions": 991,
+          "deletions": 0,
+          "changes": 991
+        },
+        {
+          "path": "docs/superpowers/plans/2026-09-13-gate3-editing-qc-implementation.md",
+          "status": "added",
+          "additions": 8682,
+          "deletions": 0,
+          "changes": 8682
+        },
+        {
+          "path": "docs/superpowers/specs/2026-09-13-gate3-editing-qc-approved-design.md",
+          "status": "added",
+          "additions": 812,
+          "deletions": 0,
+          "changes": 812
+        },
+        {
+          "path": "docs/superpowers/specs/2026-09-13-gate3-editing-qc-owner-resolutions-addendum.md",
+          "status": "added",
+          "additions": 103,
+          "deletions": 0,
+          "changes": 103
+        }
+      ],
+      "unique_changed_path_count": 37,
+      "unique_compare_too_large": null,
+      "product_code_unique_to_branch": false,
+      "product_paths": [],
+      "process_policy_unique_to_branch": true,
+      "process_policy_paths": [
+        "docs/superpowers/plans/2026-09-13-gate3-editing-qc-implementation.md",
+        "docs/superpowers/specs/2026-09-13-gate3-editing-qc-approved-design.md",
+        "docs/superpowers/specs/2026-09-13-gate3-editing-qc-owner-resolutions-addendum.md"
+      ],
+      "unique_paths_docs_only": true
     },
     {
       "branch_name": "audit/gate3-functional-acceptance-reconciliation-20260915",
