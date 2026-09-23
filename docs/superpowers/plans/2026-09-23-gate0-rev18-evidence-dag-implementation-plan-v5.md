@@ -20812,89 +20812,215 @@ Implementation ownership remains the accepted v3 mapping: P1 Task5; P2 Task5; P3
 
 ### 10.1 FV1 — exact plan-owned collection and exact execution
 
-FV1 parses §7 of this v4 plan and expands exactly 798 expected IDs. It never imports an implementation expected-ID constant.
+The exact expected v5 set is the §7 expansion: **913** unique node IDs, duplicate IDs zero. Execution command is exactly:
 
-1. `pytest --collect-only -q` on the exact 20 new test files; collected set must equal plan set.
-2. Run the exact same files through an in-process pytest recorder.
-3. Executed node-id set must equal the same plan set.
-4. Required counts: passed=798; failed=0; errors=0; skipped=0; xfailed=0; xpassed=0; deselected=0.
-5. Any extra/missing/collected-but-not-run node fails.
+~~~bash
+PYTHONPATH=src "$GATE0_PY" - <<'PY'
+import os
+from pathlib import Path
+import pytest
+from tests.gate0.unit.evidence_dag_interface_manifest import load_plan_contract
+from tests.gate0.unit.evidence_dag_fixtures import ExactOutcomeRecorder
 
-### 10.2 FV2 — per-node historical equivalence
+plan = load_plan_contract(Path(os.environ["G0_REV18_V5_PLAN_PATH"]))
+expected = plan.expand_expected_new_test_node_ids()
+if len(expected) != 913 or len(set(expected)) != 913:
+    raise SystemExit("FV1 inventory mismatch")
+recorder = ExactOutcomeRecorder()
+code = pytest.main(["-q", "-ra", *expected], plugins=[recorder])
+snap = recorder.snapshot()
+outcomes = snap["outcomes"]
+if tuple(snap["pre_deselection_node_ids"]) != tuple(sorted(expected)):
+    raise SystemExit("FV1 collection mismatch")
+if tuple(snap["executed_node_ids"]) != tuple(sorted(expected)):
+    raise SystemExit("FV1 execution mismatch")
+if snap["deselected_node_ids"] or snap["collection_errors"]:
+    raise SystemExit("FV1 deselection/collection error")
+if len(outcomes) != 913 or any(outcomes[n] != "PASSED" for n in expected):
+    raise SystemExit("FV1 terminal outcome mismatch")
+if code != 0:
+    raise SystemExit(code)
+PY
+~~~
 
-Load §4 baseline v2. Run full `tests/gate0` with the same recorder. Require:
-- every baseline collected node remains collected;
-- every baseline node has exactly its baseline outcome, including SKIPPED/XFAILED/XPASSED/DESELECTED;
-- no new historical deselection;
-- current collected set = baseline collected set union exact FV1 plan set;
-- only plan-owned new IDs are additive;
-- collection_errors remains empty;
-- plan-owned exception mapping is exactly empty.
-No aggregate-count substitution is accepted.
+FV1 requires: collected pre-deselection set == exact plan set; executed set == exact plan set; one terminal status per expected node; PASSED=913; FAILED=0; ERROR=0; SKIPPED=0; XFAILED=0; XPASSED=0; DESELECTED=0; collection-errors empty.
 
-### 10.3 FV3 — transitive closed side-effect/effect graph
+### 10.2 FV2 — deterministic historical baseline
 
-Run one stdlib AST scanner over every new Evidence-DAG production module plus `scripts/stage-b-evidence-dag.py`. It parses imports, resolves local repository modules under `src/gate0` and the script, builds function-level local call edges, and propagates effects transitively to fixed point. Any unresolved local target or imported external module outside the closed stdlib/module allowlist fails closed.
+Load `.git/gate0-rev18-prechange-baseline-v3.json`, then rerun full `tests/gate0` with the **same §4.1 recorder**. Compare:
+- exact pre-deselection historical collection;
+- exact historical deselected node set;
+- exact historical executed node set;
+- exact `node_id -> terminal outcome`;
+- collection-errors exact.
 
-Prohibited effect families:
-- process execution: `subprocess` run/Popen/call/check_*/getoutput/getstatusoutput, aliases; `os.system`, `os.popen`, `os.spawn*`, `os.exec*`, `asyncio.create_subprocess_*`, shell execution and equivalent imported process wrappers;
-- network: `socket`, `urllib.request`, `http.client`, `requests`, `aiohttp`, `httpx`, `ftplib`, `smtplib`, `telnetlib`, `websockets`, `paramiko`, `grpc` and any unknown external client module;
-- host traversal: `os.walk`, `os.fwalk`, `os.scandir`, `os.listdir`, `glob.glob`, `glob.iglob`, `Path.glob`, `Path.rglob`, `Path.iterdir` and equivalent recursive/unbounded traversal.
+Current collection may differ from baseline only by the exact §7 913-node additive set. Historical exception mapping is exactly `{}`. The synthetic hook-order regression must produce byte-identical recorder snapshots under both ordinary plugin registration orders because recorder collection is `tryfirst=True`.
 
-Exact positive exceptions:
-- `macos_stage_b_evidence_git._run_git`: process effect, Git argv family only;
-- `macos_stage_b_evidence_boundary._run_stage_b_build_process`: process effect, `/bin/bash` + repository-resolved `scripts/stage-b-build-app.sh` only;
-- `macos_stage_b_evidence_s8._run_codesign_entitlements`: process effect, `/usr/bin/codesign -d --entitlements :-` + private subject only;
-- `macos_stage_b_evidence_runtime._OSBackedCensusFS.list_entries`: `os.scandir` only on the exact already-validated bounded directory argument.
+### 10.3 FV3 — plan-owned transitive effect policy
 
-No network exception exists. No other traversal exception exists.
+~~~json
+{
+  "schema": "G0_REV18_V5_EFFECT_POLICY_V1",
+  "production_roots": [
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_runtime.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_references.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_retention.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_results.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_package.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_gate.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py",
+    "scripts/stage-b-evidence-dag.py"
+  ],
+  "safe_stdlib_or_local_prefixes": [
+    "argparse",
+    "collections",
+    "dataclasses",
+    "enum",
+    "functools",
+    "hashlib",
+    "hmac",
+    "io",
+    "itertools",
+    "json",
+    "math",
+    "os",
+    "pathlib",
+    "plistlib",
+    "re",
+    "shlex",
+    "struct",
+    "subprocess",
+    "sys",
+    "tempfile",
+    "types",
+    "typing",
+    "uuid",
+    "gate0.feasibility",
+    "macos_stage_b_evidence_"
+  ],
+  "forbidden_network_prefixes": [
+    "socket",
+    "ssl",
+    "urllib",
+    "http.client",
+    "requests",
+    "aiohttp",
+    "httpx",
+    "ftplib",
+    "smtplib",
+    "imaplib",
+    "poplib",
+    "telnetlib",
+    "xmlrpc.client",
+    "websockets",
+    "paramiko",
+    "grpc",
+    "boto3"
+  ],
+  "process_surfaces": [
+    "subprocess.*",
+    "os.system",
+    "os.popen",
+    "os.spawn*",
+    "os.exec*",
+    "asyncio.create_subprocess_exec",
+    "asyncio.create_subprocess_shell",
+    "multiprocessing.Process",
+    "multiprocessing.Pool",
+    "multiprocessing.ProcessPool"
+  ],
+  "traversal_apis": [
+    "os.walk",
+    "os.fwalk",
+    "os.scandir",
+    "os.listdir",
+    "glob.glob",
+    "glob.iglob",
+    "Path.glob",
+    "Path.rglob",
+    "Path.iterdir"
+  ],
+  "allowed_process_leaves": [
+    "macos_stage_b_evidence_git._run_git",
+    "macos_stage_b_evidence_boundary._run_stage_b_build_process",
+    "macos_stage_b_evidence_s8._run_codesign_entitlements"
+  ],
+  "allowed_traversal_leaf": "macos_stage_b_evidence_runtime._OSBackedCensusFS.list_entries -> os.scandir",
+  "network_allowlist": [],
+  "local_resolution": "Resolve Import/ImportFrom under src/gate0/feasibility plus scripts/stage-b-evidence-dag.py; normalize direct-import aliases; build function-level local edges; propagate effects to fixed point.",
+  "unresolved_dynamic_local_edge": "FAIL_CLOSED",
+  "unknown_external_import": "FAIL_CLOSED",
+  "shell_true": "FAIL_CLOSED"
+}
+~~~
 
-The scanner follows local wrapper indirection; e.g. new module -> existing repository helper -> `subprocess.run` is a propagated process effect and fails unless that exact whole leaf is one of the three allowed process leaves. `shell=True` always fails. The shell script is separately handled by FV7.
+Scanner algorithm is exact: parse every production root with stdlib AST; normalize `import x as y` and `from x import y as z`; resolve local modules/functions; build function-level local call edges; propagate PROCESS/NETWORK/TRAVERSAL to fixed point. Any `subprocess.*` call is PROCESS, including direct-import aliases. Named `os.system`, `os.popen`, `os.spawn*`, `os.exec*`, `asyncio.create_subprocess_*` and process-creation surfaces under `multiprocessing` are PROCESS. Any import/call rooted in the exact forbidden network table is NETWORK; network allowlist is empty. Exact traversal APIs are TRAVERSAL; only the one named bounded CensusFS leaf may use `os.scandir`. Unknown external import or unresolved/dynamic local call edge => FAIL CLOSED. A local wrapper chain propagates the leaf effect transitively.
 
-### 10.4 FV4 — runtime-claim honesty
+### 10.4 FV4 — corroborated controlled-run honesty
 
-Receipt must state exactly:
-`PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`,
-`GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`,
-and NO for profile-freeze measurement, venv provisioning, dependency install/download, build/sign, Generation B, live Stage B, provider/model activity and protected media. Contradictory runtime claims fail.
+**Pre-receipt** FV4 requires no receipt. It verifies:
+- exact paired §4.2 ledger schema/order and that every controlled implementation/test/verification command is present;
+- every ledger command is in the plan-owned allowed command/effect set;
+- FV3 PASS;
+- FV7 PASS;
+- FV5 PRE equality;
+- exact VCS changed-path state;
+- no prohibited newly generated worktree artifact relative to the pre-Task-1 snapshot.
 
-### 10.5 FV5 — changed-path allowlist
+**Post-receipt** FV4 additionally parses every receipt activity field and requires it to agree with ledger/VCS/artifact/FV3/FV7 evidence. Receipt `NO` cannot override contradictory independent evidence.
 
-Diff from exact future `G0_REV18_IMPLEMENTATION_BASE` to candidate may contain only §11 writer paths. Any additional path fails.
+Scope is exact: FV4 certifies the controlled implementation run and observable repository/worktree/static surfaces. It does not claim omniscience about unobserved external host activity.
+
+### 10.5 FV5 — phase-exact changed paths
+
+Before independent code review and after each accepted remediation, tracked changed paths from `G0_REV18_IMPLEMENTATION_BASE` **must equal** `PRE_RECEIPT_REQUIRED_CHANGED_PATHS` (44 paths). After the receipt commit they **must equal** `POST_RECEIPT_REQUIRED_CHANGED_PATHS` (45 paths). Proper subset and proper superset both fail.
 
 ### 10.6 FV6 — immutable protected surfaces
 
 Require exact blobs:
 - Rev18 spec `21e651503bff6dc2b369ad45923d16a3af8adf1c`;
-- Rev18 ruling `97c8c7e0ebddad715bf1002a44d71720965735d9`;
+- ruling `97c8c7e0ebddad715bf1002a44d71720965735d9`;
 - owner approval `3f6230e8663e4267eddf7cada1608ea5396708b2`;
 - v1 `18ba38319aa67ed0995cb2cc3f8d04937f188dcc`;
 - v2 `e0eae8ea0a34a5f06c6d0d4e9ea11e62dc4ab1f2`;
-- v3 `aa63f52007d1e3d8b80e4c03dc1bdd5cb14468e6`.
+- v3 `aa63f52007d1e3d8b80e4c03dc1bdd5cb14468e6`;
+- v4 `fc5599caeaabe32878e1b56de75207265bad3b59`.
 
-Also require no diff to historical `tests/gate0/conftest.py`, historical code/tests/schemas not explicitly in §11, C² contracts, Rev18 authority files, worker/controller/macOS protected surfaces.
+`tests/gate0/conftest.py`, C² contracts, historical plans and every protected path outside §11 remain unchanged.
 
-### 10.7 FV7 — shell static proof
+### 10.7 FV7 — static shell proof only
 
-Run plan-owned §8.10 parser tests and:
-`bash -n scripts/stage-b-build-app.sh`.
-No shell execution beyond syntax parsing.
+Run:
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_evidence_build_boundary.py -q
+bash -n scripts/stage-b-build-app.sh
+~~~
+No Swift/build/codesign execution.
 
-### 10.8 FV8 — complete plan-owned interface shape
+### 10.8 FV8 — complete machine shape
 
-Extract §§5.1–5.3 from this v4 plan, instantiate `ExpectedEnum`/`ExpectedDataclass`/`ExpectedInterface` records, then use stdlib `inspect`, `dataclasses`, `typing` and `importlib` to require exact:
-callable names; parameter order/names/annotations; return annotations; governed error classification; private/public classification; dataclass field order/types/frozen status; enum values. Missing or extra load-bearing contract fails.
+Extract only §§5.1–5.4 from the exact frozen v5 plan blob. Compare exact runtime enum values/order; dataclass field names/order/types/frozen state; callable parameter names/order/annotations/returns/error/visibility; protocol module/name/classification/method names/order/parameter names/order/annotations/return annotations. Missing, extra or mismatched `CensusFS` method fails.
 
 ### 10.9 Repetition
 
 Run FV1–FV8:
 1. before independent code review;
-2. after every accepted remediation;
-3. after the implementation receipt commit.
+2. after every accepted review remediation;
+3. after Task-16 receipt commit.
 
-No real build/sign/live/provider/profile-freeze activity is part of FV1–FV8.
+The first two phases use PRE/FV4-pre semantics. The final phase uses POST/FV4-post semantics.
 
-## 11. Exclusive writer ownership
+## 11. Exclusive writer ownership and phase-exact changed-path sets
 
 | Task | Exclusive write paths |
 |---|---|
@@ -20915,7 +21041,112 @@ No real build/sign/live/provider/profile-freeze activity is part of FV1–FV8.
 | 15 | scripts/stage-b-build-app.sh; tests/gate0/unit/test_stage_b_evidence_build_boundary.py; .gitignore |
 | 16 | docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md |
 
-tests/gate0/conftest.py is not a write path.
+`tests/gate0/conftest.py` is not a writer path.
+
+`PRE_RECEIPT_REQUIRED_CHANGED_PATHS` = exactly 44 paths:
+
+~~~json
+[
+  ".gitignore",
+  "scripts/stage-b-build-app.sh",
+  "scripts/stage-b-evidence-dag.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_gate.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_package.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_references.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_results.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_retention.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_runtime.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py",
+  "tests/gate0/unit/evidence_dag_adversarial_cases.py",
+  "tests/gate0/unit/evidence_dag_fixtures.py",
+  "tests/gate0/unit/evidence_dag_interface_manifest.py",
+  "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+  "tests/gate0/unit/test_evidence_adversarial.py",
+  "tests/gate0/unit/test_evidence_anchor.py",
+  "tests/gate0/unit/test_evidence_authority.py",
+  "tests/gate0/unit/test_evidence_boundary.py",
+  "tests/gate0/unit/test_evidence_constants.py",
+  "tests/gate0/unit/test_evidence_gate.py",
+  "tests/gate0/unit/test_evidence_git.py",
+  "tests/gate0/unit/test_evidence_macho.py",
+  "tests/gate0/unit/test_evidence_orchestrator.py",
+  "tests/gate0/unit/test_evidence_package.py",
+  "tests/gate0/unit/test_evidence_projection.py",
+  "tests/gate0/unit/test_evidence_references.py",
+  "tests/gate0/unit/test_evidence_results.py",
+  "tests/gate0/unit/test_evidence_retention.py",
+  "tests/gate0/unit/test_evidence_runtime.py",
+  "tests/gate0/unit/test_evidence_s8.py",
+  "tests/gate0/unit/test_evidence_seal.py",
+  "tests/gate0/unit/test_evidence_snapshot.py",
+  "tests/gate0/unit/test_stage_b_evidence_build_boundary.py",
+  "tests/gate0/unit/test_stage_b_evidence_dag_cli.py"
+]
+~~~
+
+`POST_RECEIPT_REQUIRED_CHANGED_PATHS` = exactly 45 paths:
+
+~~~json
+[
+  ".gitignore",
+  "docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md",
+  "scripts/stage-b-build-app.sh",
+  "scripts/stage-b-evidence-dag.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_gate.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_package.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_references.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_results.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_retention.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_runtime.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_s8.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+  "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py",
+  "tests/gate0/unit/evidence_dag_adversarial_cases.py",
+  "tests/gate0/unit/evidence_dag_fixtures.py",
+  "tests/gate0/unit/evidence_dag_interface_manifest.py",
+  "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+  "tests/gate0/unit/test_evidence_adversarial.py",
+  "tests/gate0/unit/test_evidence_anchor.py",
+  "tests/gate0/unit/test_evidence_authority.py",
+  "tests/gate0/unit/test_evidence_boundary.py",
+  "tests/gate0/unit/test_evidence_constants.py",
+  "tests/gate0/unit/test_evidence_gate.py",
+  "tests/gate0/unit/test_evidence_git.py",
+  "tests/gate0/unit/test_evidence_macho.py",
+  "tests/gate0/unit/test_evidence_orchestrator.py",
+  "tests/gate0/unit/test_evidence_package.py",
+  "tests/gate0/unit/test_evidence_projection.py",
+  "tests/gate0/unit/test_evidence_references.py",
+  "tests/gate0/unit/test_evidence_results.py",
+  "tests/gate0/unit/test_evidence_retention.py",
+  "tests/gate0/unit/test_evidence_runtime.py",
+  "tests/gate0/unit/test_evidence_s8.py",
+  "tests/gate0/unit/test_evidence_seal.py",
+  "tests/gate0/unit/test_evidence_snapshot.py",
+  "tests/gate0/unit/test_stage_b_evidence_build_boundary.py",
+  "tests/gate0/unit/test_stage_b_evidence_dag_cli.py"
+]
+~~~
+
+No Task 1–15 writer path is optional. FV5 compares exact set equality at the applicable phase; subset-only validation is forbidden.
 
 ## 12. Implementation tasks
 
