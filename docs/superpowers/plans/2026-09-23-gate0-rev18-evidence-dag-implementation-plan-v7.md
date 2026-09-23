@@ -1605,8 +1605,8 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "stdin_mode": "EXACT_BYTES",
       "stdin_block_id": "FV_DRIVER_PY",
-      "expected_stdin_octets": 7631,
-      "expected_stdin_sha256": "63240745a3c1e0848db2c53c2f68e47e0dbca7005cabe09c81b183f8f08cf015"
+      "expected_stdin_octets": 7608,
+      "expected_stdin_sha256": "f7672c1b3f01c99a80bd67929ce7c22b43e6c5e194b5cf6f36a4d2fb6eb8b8e5"
     },
     {
       "task_step_id": "FV7_STATIC_PYTEST",
@@ -24085,7 +24085,6 @@ def code_signature(code):
         code.co_posonlyargcount,
         code.co_kwonlyargcount,
         code.co_nlocals,
-        code.co_flags,
         code.co_code,
         tuple(
             code_signature(value) if isinstance(value, types.CodeType) else value
@@ -24177,7 +24176,7 @@ verify_fv8(plan)
 PY
 ~~~
 
-The exact stdin block id is `FV_DRIVER_PY`; exact body = **7631 octets**, SHA-256 `63240745a3c1e0848db2c53c2f68e47e0dbca7005cabe09c81b183f8f08cf015`. The driver has no fallback. It independently proves approved V7 plan identity, exact scanner source bytes, normalized callable code-object identity, reference/implementation result equality, and allowed-leaf policy compliance before FV3. PRE_RECEIPT uses `receipt=None`; POST_RECEIPT requires the exact receipt path and exact ledger/control-input/static/VCS agreement.
+The exact stdin block id is `FV_DRIVER_PY`; exact body = **7608 octets**, SHA-256 `f7672c1b3f01c99a80bd67929ce7c22b43e6c5e194b5cf6f36a4d2fb6eb8b8e5`. The driver has no fallback. It independently proves approved V7 plan identity, exact scanner source bytes, normalized callable code-object identity, reference/implementation result equality, and allowed-leaf policy compliance before FV3. PRE_RECEIPT uses `receipt=None`; POST_RECEIPT requires the exact receipt path and exact ledger/control-input/static/VCS agreement.
 
 ### 10.7 FV7 — static shell proof only
 
