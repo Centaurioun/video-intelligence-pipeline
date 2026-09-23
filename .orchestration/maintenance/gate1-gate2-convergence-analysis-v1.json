@@ -635,7 +635,9 @@
       {
         "id": "G2-S1",
         "paths": [
-          "docs/agent-runs/run-20260913-gate2-*/**",
+          "docs/agent-runs/run-20260913-gate2-exec/**",
+          "docs/agent-runs/run-20260913-gate2-wp1/**",
+          "docs/agent-runs/run-20260913-gate2-wp2/**",
           "docs/gates/gate2/**",
           "docs/superpowers/specs/2026-09-13-gate2-reliability-measurement-fault-injection-recovery-design.md",
           "docs/superpowers/plans/2026-09-13-gate2-m2-m3-synthetic-reliability-scaffolding.md"
