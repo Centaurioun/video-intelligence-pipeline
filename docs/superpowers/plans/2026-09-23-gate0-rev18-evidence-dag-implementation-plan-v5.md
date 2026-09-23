@@ -4392,7 +4392,7 @@ This section is normative. No implementation file may redefine expected truth.
     "name": "run_census_cheat_falsifier",
     "parameters": [
       {
-        "name": "case_id",
+        "name": "cheat",
         "annotation": "str"
       }
     ],
@@ -4887,7 +4887,7 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   {
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "run_census_cheat_falsifier",
-    "signature": "run_census_cheat_falsifier(case_id: str) -> bool",
+    "signature": "run_census_cheat_falsifier(cheat: str) -> bool",
     "semantics": "replace one execution stage with named cheat and return comparator result; every defined cheat must be False",
     "governed_error_type": "TestContractError"
   },
