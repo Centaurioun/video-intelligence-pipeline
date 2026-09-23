@@ -1,293 +1,283 @@
-# Remote Durability and Torrent-Style Orchestration Protocol
+# Remote Durability and Rolling-Frontier Orchestration Protocol
 
-**Status:** OWNER_APPROVED — repository-wide execution policy  
-**Approved:** 2026-09-21  
-**Scope:** Codex and DeepSeek repository Goals.  
-**Purpose:** maximize useful milestone progress per owner interaction while keeping all safe, relevant work remotely observable.
+**Status:** CURRENT REPOSITORY PROCESS CONTRACT  
+**Scope:** substantial Codex and DeepSeek repository Goals  
+**Primary authority:** `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
 
-This protocol complements `MAIN_AGENT_SYNC_PROTOCOL.md` and `SUBAGENT_LANE_PROTOCOL.md`.
-When they conflict on ordinary development orchestration, this owner-approved
-protocol controls. It does not authorize protected/archive media, provider/cloud
-activity, model downloads, destructive Git, production export, Gate promotion,
-or silent canonical-main integration.
+This protocol governs remote durability and long-running Goal continuation. It does not authorize protected/archive media, provider/cloud activity, model downloads, destructive Git, production export, Gate promotion, or canonical-main integration.
 
----
+## 1. Goal boundary synchronization
 
-## 1. Goal = milestone, not task
+At Goal start:
 
-A user-facing Goal should normally represent a meaningful product milestone.
+1. identify repository root, root worktree, active execution branch, exact HEAD, dirty state, and relevant remote;
+2. fetch origin non-destructively;
+3. compare canonical main with origin/main;
+4. compare active execution branch with its remote counterpart;
+5. preserve unknown local/remote divergence;
+6. reconcile only through safe fast-forward/push-safe operations;
+7. bind exact Goal base/anchor before child dispatch.
 
-Internal units such as adapters, fixtures, tests, reviews, debugging tasks,
-dependency extraction, provenance checks, and integration work are scheduler
-nodes inside that Goal.
+Do not:
 
-The main orchestrator must not return merely because:
-- one internal task completed;
-- one child finished;
-- one review finished;
-- one integration batch landed;
-- one ordinary bug was found.
+- hard reset;
+- git clean;
+- auto-stash;
+- force push;
+- silently merge/rebase divergence;
+- delete branches/worktrees as a side effect of synchronization.
 
-Continue until the milestone terminal condition or a genuine hard stop.
+## 2. Execution branch is the writable durability surface
 
----
+During an execution Goal, the root's assigned execution branch is the ordinary writable remote-durability surface.
 
-## 2. Two-way remote durability at Goal boundaries
+After each coherent accepted integration batch, when push authority exists:
 
-Every repo-working Goal performs synchronization at both boundaries.
+1. run batch-appropriate focused checks;
+2. fetch origin;
+3. verify fast-forward-safe push;
+4. push only the assigned execution branch;
+5. fetch/compare and verify remote contains the checkpoint.
 
-### Start boundary
+Do not push every child scratch branch by default.
 
-Before substantive work or child dispatch:
+A Goal that later blocks should still preserve all safe accepted work on its execution branch when possible.
 
-1. inspect the primary root, branch/worktree topology, dirty state, local HEADs,
-   and relevant execution branch;
-2. run `git fetch --prune origin`;
-3. compare canonical `main` with `origin/main`;
-4. compare the active execution branch with its remote counterpart;
-5. reconcile only through non-destructive fast-forward/push-safe operations.
+## 3. Canonical main is observational during execution Goals
 
-If the active local execution branch is ahead-only with known authorized commits,
-run required secret/task checks and push it **before new substantive work** so
-previous local progress becomes remotely inspectable.
+Execution Goals observe/fetch/compare canonical main, but do not mutate it merely to satisfy durability.
 
-If the remote execution branch is ahead-only and the local tree can safely
-fast-forward, fast-forward it.
+Canonical-main integration remains a separately authorized owner decision.
 
-If local and remote diverged, do not reset, rebase, force-push, auto-stash, or
-silently merge. Preserve both tips. A safe recovery/preservation branch may be
-created and pushed when necessary to make local-only commits remotely durable,
-but the divergence must then be explicitly reconciled.
+Remote durability of an execution branch does not imply:
 
-### Dirty/uncommitted state
+- main integration;
+- Gate promotion;
+- production readiness;
+- provider/model authority;
+- protected/archive authority.
 
-Do not blindly upload everything.
+## 4. Remote-main advancement during a Goal
 
-- Authorized source, test, fixture, plan, and ledger changes belonging to the
-  active Goal should be classified, committed, and pushed when safe.
-- Generated media, build outputs, caches, virtual environments, large temporary
-  artifacts, and unrelated scratch are not promoted merely for remote symmetry.
-- Credentials, secrets, API keys, private tokens, or sensitive artifacts are
-  never pushed.
-- Unknown dirty state is preserved until attributed.
+If origin/main advances after the Goal base is frozen:
 
-The objective is remote durability of meaningful project work, not indiscriminate
-backup of every filesystem byte.
+- do not silently merge/rebase it into the active execution branch;
+- record the new main SHA;
+- determine whether the Goal's authority/base assumptions are stale;
+- continue only if current authority permits the unchanged Goal base;
+- otherwise park/stop with an explicit stale-authority/base blocker.
 
----
+## 5. Multi-root durability
 
-## 3. During-Goal remote checkpoints
+Multiple roots may checkpoint independently only to their own assigned branches.
 
-Remote durability is continuous, not only terminal.
+Roots must not:
 
-After each coherent integration batch, the main orchestrator should:
+- push sibling branches;
+- move sibling refs;
+- mutate shared portfolio anchor after freeze;
+- administer sibling worktrees without serialized Worktree Admin authority.
 
-1. integrate accepted child commits into the active execution branch;
-2. run the batch-appropriate focused checks;
-3. fetch origin again;
-4. push the execution branch by normal fast-forward-safe push;
-5. verify the remote branch now contains that checkpoint.
+Cross-root communication uses Git SHAs and durable machine state, not hidden chat.
 
-A Goal that later blocks should still leave every safe integrated batch remotely
-durable.
+## 6. Portfolio anchor
 
-**BLOCKED is not a reason to leave valuable implementation only on the local
-machine.**
+A substantial multi-root portfolio may use an immutable non-main anchor branch/commit containing only compact execution metadata.
 
-Do not push every child scratch branch by default. Child commits become remotely
-visible through the integrated execution branch, keeping GitHub useful without
-creating dozens of disposable remote branches.
+After root creation:
 
----
+- anchor is frozen;
+- roots branch from the anchor or from an explicitly declared dependency base;
+- anchor is not used as a rolling integration branch;
+- only a later convergence/integration phase combines root outputs.
 
-## 4. End boundary
+## 7. Codex model policy
 
-Before the main orchestrator begins its final user response:
+Requested Codex family:
 
-1. retire or mark terminal every completed child;
-2. integrate every accepted safe result;
-3. persist the compact milestone/blocker ledger required by the Goal;
-4. run task-specific verification plus secret checks;
-5. fetch origin;
-6. push the active execution branch;
-7. fetch again and verify:
-   `local_execution_HEAD == origin/execution_branch_HEAD`;
-8. separately verify canonical `main` against `origin/main` and report whether
-   it remained unchanged.
+`LUNA`
 
-A successful Goal must not return with safe authorized implementation stranded
-only locally.
+Requested reasoning:
 
-A blocked Goal should also perform the same safe execution-branch push before
-returning. If push itself is impossible or unsafe, report
-`SYNC_BLOCKED_<reason>` and preserve all local work.
+`medium`
 
-Canonical `main` is **not automatically merged** merely because the execution
-branch is synchronized. Main integration remains a separately authorized
-release/integration decision.
+At Goal start:
 
----
+- resolve one currently supported concrete Luna model;
+- freeze that model for the Goal;
+- explicitly set model/reasoning for eligible child spawns;
+- verify effective values where runtime metadata supports it.
 
-## 5. Torrent-style decomposition
+Do not silently switch concrete Luna generations mid-Goal.
 
-The main orchestrator treats a milestone as a dependency DAG.
+## 8. DeepSeek model policy
 
-At the start of a substantial Goal:
+DeepSeek follows the current verified DeepSeek controller profile.
 
-1. decompose the milestone into many narrowly owned candidate shards;
-2. identify dependency edges and shared-contract boundaries;
-3. activate every genuinely ready, non-overlapping shard;
-4. continuously refill the frontier as children finish.
+Do not apply Codex LUNA rules to DeepSeek.
 
-For a broad milestone, first seek roughly **20–40 candidate shards** where the
-work naturally supports that decomposition.
+Executor switching does not change Git authority, evidence classes, source restrictions, or resource leases.
 
-Active concurrency should be the highest safe level supported by the runtime,
-machine, repository ownership boundaries, and dependency graph.
+## 9. Rolling frontier
 
-Typical broad-milestone target:
-- 12–24 active useful children when available;
-- 24–40 when the work truly contains that many independent ownership surfaces
-  and the runtime can sustain them safely;
-- fewer when dependencies, shared files, CPU/disk pressure, or test resources
-  make more concurrency counterproductive.
+A substantial Goal is a dependency DAG.
 
-Do not manufacture duplicate agents, duplicate reviews, or overlapping writers
-merely to reach a number.
+The root continuously:
 
----
+- discovers READY nodes;
+- allocates non-overlapping ownership;
+- dispatches all useful dependency-safe work;
+- receives compact handoffs;
+- checks stale-base/ownership state;
+- integrates or parks results;
+- closes terminal children;
+- immediately refills safe capacity.
 
-## 6. Main-agent role
+Do not wait for artificial waves.
 
-The main agent is primarily:
+## 10. Concurrency
+
+Use highest useful safe concurrency supported by:
+
+- dependency graph;
+- branch/path/contract ownership;
+- harness limits;
+- machine/runtime capacity;
+- current resource policy.
+
+Do not manufacture duplicate workers merely to reach a number.
+
+Logical agent concurrency never expands heavy local model/FFmpeg authority.
+
+## 11. Root role
+
+Root is primarily:
 
 - scheduler;
 - dispatcher;
 - dependency/frontier manager;
-- adjudicator;
-- commit integrator;
-- remote checkpoint owner;
+- milestone-branch integrator;
+- incident adjudicator;
+- remote-checkpoint owner;
 - verifier.
 
-Substantive coding, focused analysis, fixture creation, regression investigation,
-adversarial checking, documentation extraction, and review should be delegated
-whenever a clean ownership boundary exists.
+Delegate substantive work whenever clean ownership exists.
 
-If integration itself is complex, a dedicated **integration-validation child**
-may assemble/test the proposed merge set in an isolated worktree and return a
-commit/range plus evidence. The main agent remains the sole authority that
-accepts and integrates that result into the active execution branch.
+## 12. Durable child memory
 
-The main should not spend long stretches doing work that a child could own while
-ready frontier slots sit unused.
+Child detail remains repository-backed.
 
----
+Code/tests live in commits.
 
-## 7. Child ownership and memory
+Scheduler/problem state is compact and machine-readable.
 
-Every child receives:
+Parent handoff remains small.
 
-- a narrow scope;
-- exact base SHA;
-- explicit model/reasoning;
-- exclusive writable paths or a read-only question;
-- compact report contract;
-- no nested delegation unless separately authorized.
+Terminal children close; do not preserve knowledge by keeping sessions active.
 
-For Codex, main and children use GPT-5.6 Luna / Medium unless explicitly
-overridden by the owner.
+## 13. Failure remediation
 
-Children use clean context where supported.
+Intermediate failure is not automatically a user-return boundary.
 
-Detailed child work remains file-backed. Code/tests live in commits. The parent
-receives compact pointers rather than full reports/diffs/logs.
+Use:
 
-A terminal child:
-- is verified;
-- leaves the active frontier immediately;
-- is closed if the runtime exposes `close_agent`;
-- otherwise is marked `TERMINAL_INACTIVE` and never reused.
+1. evidence preservation;
+2. systematic root-cause investigation;
+3. RED regression when applicable;
+4. smallest justified repair;
+5. GREEN verification;
+6. Problem-record update.
 
----
+Default budget:
 
-## 8. Rolling frontier
+three evidence-supported failed remediation generations for the same load-bearing Problem/root-cause family.
 
-There are no artificial serial waves.
+Do not reset the budget by renaming a failed hypothesis.
 
-Whenever a child finishes:
+Malformed commands/patches that never exercised the intended repair do not consume a generation.
 
-1. verify its result;
-2. integrate/adjudicate if ready;
-3. update dependency state;
-4. dispatch newly unblocked work immediately;
-5. fill any remaining safe capacity with other ready shards.
+After exhaustion:
 
-Do not wait for all siblings in a wave if one completed dependency already
-unlocks useful work.
+- preserve full Problem state;
+- park affected descendants;
+- continue independent READY work;
+- return only if no useful frontier remains or another hard boundary applies.
 
-When genuinely idle, use long event waits rather than short polling.
-
----
-
-## 9. Review and remediation
-
-Parallelism is for useful independent work, not endless review churn.
+## 14. No ordinary review/certification treadmill
 
 Ordinary development uses:
-- TDD for behavior changes;
-- systematic debugging for unexpected failures;
-- focused code review;
-- targeted adversarial/regression lanes;
-- one broad milestone review.
 
-Blocking classes:
-- `BLOCKING_FUNCTIONAL`
-- `BLOCKING_HARD_BOUNDARY`
+- BUILD;
+- ENABLE;
+- REPAIR;
+- TDD;
+- systematic-debugging;
+- deterministic/static/test verification.
 
-Non-blocking classes:
-- `DEFERRED_HARDENING`
-- `NIT`
+Do not allocate ordinary Goal capacity to reviewer/certifier swarms or repeated review-remediation-certification generations.
 
-Non-blocking findings do not stop frontier progress.
+Formal review/certification is a later owner-directed epoch.
 
-Three root-cause-confirmed failed fixes in the same load-bearing area trigger
-architecture reconsideration instead of a fourth guess.
+## 15. Goal terminal synchronization
 
----
+Before Goal response:
 
-## 10. Owner interruption policy
+1. terminalize/close completed children;
+2. integrate every accepted safe result into the execution branch;
+3. persist compact Goal/Problem/handoff state;
+4. run task-specific verification and secret/path checks;
+5. fetch origin;
+6. push execution branch non-force if authorized and safe;
+7. fetch/compare and require local execution head == remote execution head when observable;
+8. separately observe canonical main / origin/main and report whether main changed.
 
-Return to the owner only when:
+Blocked Goals follow the same durability rule for safe accepted work.
 
-- the milestone terminal condition is reached;
-- a protected/archive-media, provider/cloud, model-download, production-export,
-  Gate-promotion, or other explicit authorization boundary is reached;
-- an irreversible/destructive action is required;
-- three failed root-cause-confirmed fixes reveal an architectural blocker;
-- no dependency-safe path remains;
-- remote durability itself is blocked and safe work cannot be pushed.
+If push is impossible/unsafe, preserve local work and report an explicit sync blocker.
 
-Do not ask the owner to continue after routine internal tasks.
+## 16. Owner-return boundaries
 
----
+Continue autonomously through:
 
-## 11. Executor neutrality
+- ordinary child completion;
+- ordinary test failure;
+- ordinary bug;
+- one repair failure;
+- newly opened dependency-safe work.
 
-Codex and DeepSeek consume the same GitHub-backed task packets and repository
-authority.
+Return for:
 
-Executor-specific launchers may differ, but both follow:
+- milestone terminal condition;
+- authorization boundary;
+- destructive/irreversible requirement;
+- external credential/user interaction prerequisite;
+- three-generation technical exhaustion that leaves no useful path;
+- genuine architecture/product decision above current authority;
+- remote durability failure that prevents safe preservation.
 
-```
-start sync
--> dependency DAG
--> high safe parallelism
--> child commits + compact handoffs
--> rolling integration
--> remote checkpoint pushes
--> final verification
--> final remote sync
--> compact terminal envelope
-```
+## 17. Fresh-session recovery
 
-This keeps executor switching from changing the project's working model.
+Recover from:
+
+- AGENTS/current reading order;
+- current project handoff;
+- exact portfolio manifest/anchor;
+- Goal/root branch identity;
+- durable Goal/lane handoffs;
+- relevant Problem records;
+- exact local/remote SHAs;
+- resolved model identity/resource leases.
+
+Do not ask terminal children to restate their work.
+
+## 18. Main rule
+
+No execution Goal merges canonical main.
+
+No convergence-analysis Goal merges canonical main.
+
+No remediation Goal merges canonical main automatically.
+
+No integration Goal merges canonical main automatically.
+
+Only explicit owner authorization for the exact integrated state permits canonical-main integration.
