@@ -306,7 +306,7 @@ If main advanced or integration is not mechanically safe, preserve the candidate
 
 Spec coverage: execution-first transition, Luna Medium, hierarchy/fallback, rolling frontier/stale-base protection, machine state, Problem Catalog direction, worktree administration, separate root/heavy budgets, semantic convergence inputs, main isolation, fresh-session handoff, historical preservation, and branch-hygiene separation are all mapped.
 
-Placeholder scan: no TBD/TODO or unspecified implementation step remains.
+Placeholder scan: no unresolved placeholder marker or unspecified implementation step remains.
 
 Interface consistency: throughput-first protocol is primary current execution contract; all other current policy surfaces point to it rather than define competing orchestration.
 
