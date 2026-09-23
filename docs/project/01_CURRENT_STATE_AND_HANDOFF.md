@@ -1,5 +1,95 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
+## 0. 2026-09-24 Execution Portfolio Current-State Override
+
+This section is the current day-to-day development handoff and supersedes older routine orchestration/review/certification instructions below where they conflict. Older Gate states, SHAs, audits, and evidence remain historical/current scientific evidence as labeled; this override changes process orchestration, not Gate maturity or scientific evidence.
+
+### Current execution epoch
+
+The project is now governed for ordinary repository development by the **execution-first Execution Portfolio** model.
+
+Current process reading order:
+
+1. `AGENTS.md`
+2. this current handoff
+3. `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+4. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
+5. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+6. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+7. `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+8. `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
+
+### Execution policy
+
+- Code/tests/working capabilities are prioritized over intermediate review/certification.
+- Formal review/certification is deferred to a later owner-directed epoch.
+- TDD, systematic-debugging, regression/integration tests, deterministic checks, and verification-before-completion remain required where applicable.
+- Large independent milestones may use multiple isolated root Codex/DeepSeek branches/worktrees when the Execution Portfolio DAG permits.
+- Each root owns only its assigned execution branch and never merges canonical main.
+- Preferred delegation is Root -> Area Lead -> Worker when nested delegation is positively supported; otherwise flatten to Root -> Workers.
+- Use maximum useful safe concurrency; no fixed agent quota and no fabricated work.
+- Finished children close and capacity is recycled.
+- Problems use bounded remediation and durable Problem records; blocked descendants may park while independent work continues.
+- Actual cross-root overlap is analyzed before integration.
+- Canonical-main integration remains an explicit owner decision.
+
+### Current Codex model policy
+
+Codex requests model family `LUNA` with reasoning `medium`.
+
+At each Goal start, resolve one actually supported concrete Luna model, freeze it for that Goal, and record requested/resolved/effective identity where supported.
+
+Do not silently switch model generation within one Goal.
+
+Historical records naming older concrete Luna model identifiers remain truthful historical provenance.
+
+### Current resources
+
+Current resource policy:
+
+`docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+
+Important distinction:
+
+- logical root/child writer concurrency is adaptive and dependency-safe;
+- worktree administration is serialized;
+- heavy local execution remains max 1 without new accepted measurement/authority;
+- FFmpeg/model-heavy execution remains max 1 without new accepted measurement/authority;
+- canonical-main integration is a separate single-owner/owner-authorized operation.
+
+### Authority boundaries unchanged
+
+This process transition does **not** authorize:
+
+- protected/archive-media execution;
+- provider/cloud activity;
+- model download/change outside current verified runtime availability;
+- production render/export;
+- Gate promotion;
+- destructive Git cleanup;
+- branch deletion/hygiene;
+- silent canonical-main integration.
+
+Canonical evidence classes and exact temporal rules are unchanged.
+
+### Immediate pre-Codex sequence
+
+No product Codex Goal has started merely because this policy exists.
+
+The remaining preparation sequence is:
+
+1. verify this canonical policy promotion;
+2. separately perform the owner-directed repository branch-hygiene/reduction task;
+3. run Goal 0 non-destructive local/remote repository convergence/bootstrap;
+4. inspect the then-current executable code frontier;
+5. build the Execution Portfolio DAG and first parallel milestone Goals;
+6. only then start the substantive Codex execution portfolio.
+
+The historical four-Gate controller topology below is not the mandatory current filesystem/execution topology for new product work.
+
+---
+
+
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/DeepSeek Harness/Codex sessions  
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
 **Last reconciled:** 2026-09-22  
