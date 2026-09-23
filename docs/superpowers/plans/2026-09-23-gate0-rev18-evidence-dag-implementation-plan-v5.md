@@ -4081,19 +4081,6 @@ This section is normative. No implementation file may redefine expected truth.
   },
   {
     "module": "tests.gate0.unit.evidence_dag_fixtures",
-    "name": "census_case",
-    "parameters": [
-      {
-        "name": "case_id",
-        "annotation": "str"
-      }
-    ],
-    "return_annotation": "StableCensusExecutableCase",
-    "governed_error_type": "TestContractError",
-    "visibility": "TEST_SUPPORT"
-  },
-  {
-    "module": "tests.gate0.unit.evidence_dag_fixtures",
     "name": "execute_handle_forgery_case",
     "parameters": [
       {
@@ -4354,6 +4341,190 @@ This section is normative. No implementation file may redefine expected truth.
       }
     ],
     "return_annotation": "EffectScanResult",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "census_construction",
+    "parameters": [
+      {
+        "name": "case_id",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "StableCensusConstructionSpec",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "census_expectation",
+    "parameters": [
+      {
+        "name": "case_id",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "StableCensusExpectation",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "expectation_for_subaction",
+    "parameters": [
+      {
+        "name": "expectation",
+        "annotation": "StableCensusExpectation"
+      },
+      {
+        "name": "subaction_id",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "StableCensusExpectation",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "run_census_cheat_falsifier",
+    "parameters": [
+      {
+        "name": "case_id",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
+    "name": "oracle_expectation_for",
+    "parameters": [
+      {
+        "name": "surface_id",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "OracleInspectionExpectation",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
+    "name": "positive_falsifier_for",
+    "parameters": [
+      {
+        "name": "mechanism",
+        "annotation": "OracleInspectionMechanism"
+      }
+    ],
+    "return_annotation": "tuple[OracleInspectionRequest, SyntheticSourceTree]",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
+    "name": "inspect_oracle_request_against_tree",
+    "parameters": [
+      {
+        "name": "request",
+        "annotation": "OracleInspectionRequest"
+      },
+      {
+        "name": "tree",
+        "annotation": "SyntheticSourceTree"
+      }
+    ],
+    "return_annotation": "OracleInspectionObservation",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
+    "name": "observation_has_forbidden_match",
+    "parameters": [
+      {
+        "name": "observation",
+        "annotation": "OracleInspectionObservation"
+      }
+    ],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_oracle_manifest",
+    "name": "oracle_echo_inspector_falsifier",
+    "parameters": [],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
+    "name": "run_stage_replacement_falsifier",
+    "parameters": [
+      {
+        "name": "stage",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "plan_family_rule",
+    "parameters": [
+      {
+        "name": "family",
+        "annotation": "ShellCommandFamily"
+      }
+    ],
+    "return_annotation": "ShellCommandFamilyRule",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "derived_family_sinks",
+    "parameters": [
+      {
+        "name": "contract",
+        "annotation": "ShellContract"
+      },
+      {
+        "name": "family",
+        "annotation": "ShellCommandFamily"
+      }
+    ],
+    "return_annotation": "tuple[tuple[int, ShellSinkKind], ...]",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "PlanContractFixture.protocol",
+    "parameters": [
+      {
+        "name": "name",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "ExpectedProtocol",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "ExactOutcomeRecorder.snapshot",
+    "parameters": [],
+    "return_annotation": "dict[str, object]",
     "governed_error_type": "TestContractError",
     "visibility": "TEST_SUPPORT"
   }
@@ -5027,6 +5198,13 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
     "signature": "derived_family_sinks(contract: ShellContract, family: ShellCommandFamily) -> tuple[tuple[int, ShellSinkKind], ...]",
     "semantics": "return sinks mechanically derived by parser for exact family",
     "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "ExactOutcomeRecorder",
+    "signature": "ExactOutcomeRecorder()",
+    "semantics": "exact §4.1 pytest plugin; tryfirst collection snapshot; single terminal outcome; ERROR distinct from FAILED",
+    "governed_error_type": "RuntimeError"
   }
 ]
 ~~~
