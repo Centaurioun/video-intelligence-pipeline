@@ -1,0 +1,24 @@
+{
+  "run_id": "run-20260921-real-preview-diagnostic-portfolio-v1",
+  "objective": "Investigate the REAL non-production preview failure and preserve an independently challenged diagnostic portfolio; do not apply the authoritative fix.",
+  "common_base_sha": "a4ca08817dc8c5df07d43166cf6248f746abd681",
+  "canonical_main_sha": "aed09ca6404c20609d6d14bd11e46e8392254fb9",
+  "portfolio_branch": "diagnostic/real-preview-failure-portfolio-v1",
+  "real_media_accessed": false,
+  "authoritative_product_fix_applied": false,
+  "initial_lanes": 6,
+  "followup_lanes": 0,
+  "lane_cap": 10,
+  "status": "READY_FOR_OWNER_REVIEW",
+  "synthesis_complete": true,
+  "cold_challenge_complete": true,
+  "causal_wording_correction_integrated": true,
+  "portfolio_artifacts": {
+    "synthesis": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/synthesis/diagnostic-synthesis.md",
+    "candidate_matrix": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/synthesis/candidate-matrix.md",
+    "contradictions": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/synthesis/contradictions.md",
+    "unresolved_questions": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/synthesis/unresolved-questions.md",
+    "six_cycle_review": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/controller/six-cycle-convergence-review.md",
+    "cold_challenge": "docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/controller/cold-synthesis-challenge.md"
+  }
+}
