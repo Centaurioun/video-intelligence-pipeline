@@ -307,11 +307,11 @@ Every controlled command emits two canonical JSON events: START then END. Exact 
 - `task_step_id`: exact Task/step token;
 - `exit_status`: null for START, exact integer for END.
 
-START/END for one command must agree byte-for-byte on argv/cwd/environment/task_step_id. The initialization operation is command_sequence 1 and records its own START/END pair; no later command may bypass the ledger wrapper.
+START/END for one command must agree byte-for-byte on argv/cwd/environment/task_step_id. Ledger file creation itself is controller metadata initialization, not a plan command; the first subsequently executed plan-controlled command is command_sequence 1 and every later plan-controlled command must use the ledger wrapper.
 
 Every plan-controlled implementation/test/verification command must appear. Allowed command effects are only: `"$GATE0_PY" -m pytest ...`; exact plan verification Python here-docs; `git add`; `git commit`; read-only `git status,diff,rev-parse,ls-files,cat-file,hash-object,show`; and `bash -n scripts/stage-b-build-app.sh`. Any pip/Homebrew/venv/build/swift/codesign/provider/network/protected-media command in the ledger fails FV4.
 
-Before Task 1 the controller also snapshots `git status --porcelain=v1 -z --untracked-files=all`. Later FV4 rejects newly generated paths matching: `.venv/**`, `.venv-gate0/**`, `venv/**`, `.stage-b-build/**`, `**/.build/**`, `profile-freeze/**`, `provider-output/**`, `protected-media/**`, `media/**`, `models/**`, `renders/**`, `output/**`, `outputs/**`.
+Before Task 1 the controller also stores the exact bytes of `git status --porcelain=v1 -z --untracked-files=all` at untracked `.git/gate0-rev18-pre-task1-worktree-v1.bin`. Later FV4 rejects newly generated paths matching: `.venv/**`, `.venv-gate0/**`, `venv/**`, `.stage-b-build/**`, `**/.build/**`, `profile-freeze/**`, `provider-output/**`, `protected-media/**`, `media/**`, `models/**`, `renders/**`, `output/**`, `outputs/**`.
 
 FV4 is deliberately bounded: it certifies the controlled authorized implementation run plus observable repository/worktree/static evidence; it does not claim omniscience about unobserved external host activity.
 
@@ -4625,6 +4625,108 @@ This section is normative. No implementation file may redefine expected truth.
     "return_annotation": "bool",
     "governed_error_type": "TestContractError",
     "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "verify_fv2",
+    "parameters": [
+      {
+        "name": "plan_path",
+        "annotation": "Path"
+      },
+      {
+        "name": "baseline_path",
+        "annotation": "Path"
+      }
+    ],
+    "return_annotation": "None",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "verify_fv3",
+    "parameters": [
+      {
+        "name": "plan_path",
+        "annotation": "Path"
+      }
+    ],
+    "return_annotation": "None",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "verify_fv4",
+    "parameters": [
+      {
+        "name": "plan_path",
+        "annotation": "Path"
+      },
+      {
+        "name": "ledger_path",
+        "annotation": "Path"
+      },
+      {
+        "name": "before_snapshot_path",
+        "annotation": "Path"
+      },
+      {
+        "name": "phase",
+        "annotation": "str"
+      },
+      {
+        "name": "receipt_path",
+        "annotation": "Path | None"
+      }
+    ],
+    "return_annotation": "None",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "verify_fv5",
+    "parameters": [
+      {
+        "name": "base_sha",
+        "annotation": "str"
+      },
+      {
+        "name": "phase",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "None",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "verify_fv6",
+    "parameters": [
+      {
+        "name": "repository_root",
+        "annotation": "Path"
+      }
+    ],
+    "return_annotation": "None",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "verify_fv8",
+    "parameters": [
+      {
+        "name": "plan_path",
+        "annotation": "Path"
+      }
+    ],
+    "return_annotation": "None",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
   }
 ]
 ~~~
@@ -5344,6 +5446,48 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
     "name": "prohibited_generated_artifact_present",
     "signature": "prohibited_generated_artifact_present(before: tuple[str, ...], after: tuple[str, ...]) -> bool",
     "semantics": "compare snapshots against exact §4 prohibited generated-path patterns",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "name": "verify_fv2",
+    "signature": "verify_fv2(plan_path: Path, baseline_path: Path) -> None",
+    "semantics": "run full historical suite with ExactOutcomeRecorder and enforce exact §10.2 baseline/additive-set law",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "name": "verify_fv3",
+    "signature": "verify_fv3(plan_path: Path) -> None",
+    "semantics": "load exact plan-owned effect policy, scan exact production roots, fail on any unauthorized/unresolved/unknown effect",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "name": "verify_fv4",
+    "signature": "verify_fv4(plan_path: Path, ledger_path: Path, before_snapshot_path: Path, phase: str, receipt_path: Path | None) -> None",
+    "semantics": "validate ledger plus FV3/FV7/VCS/artifact corroboration; PRE forbids receipt dependency, POST requires receipt agreement",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "name": "verify_fv5",
+    "signature": "verify_fv5(base_sha: str, phase: str) -> None",
+    "semantics": "obtain tracked git diff path set from base..HEAD and require exact PRE or POST equality",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "name": "verify_fv6",
+    "signature": "verify_fv6(repository_root: Path) -> None",
+    "semantics": "verify exact protected blobs and zero protected-path diff",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "name": "verify_fv8",
+    "signature": "verify_fv8(plan_path: Path) -> None",
+    "semantics": "extract §§5.1–5.4 and compare exact implemented enum/dataclass/protocol/callable shapes",
     "governed_error_type": "TestContractError"
   }
 ]
@@ -21317,6 +21461,40 @@ Require exact blobs:
 
 `tests/gate0/conftest.py`, C² contracts, historical plans and every protected path outside §11 remain unchanged.
 
+### 10.6.1 Exact FV2/FV3/FV4/FV5/FV6/FV8 driver
+
+Run exactly:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" - <<'PY'
+import os
+from pathlib import Path
+from tests.gate0.unit.evidence_dag_interface_manifest import (
+    verify_fv2, verify_fv3, verify_fv4, verify_fv5, verify_fv6, verify_fv8,
+)
+
+plan = Path(os.environ["G0_REV18_V5_PLAN_PATH"])
+base = os.environ["G0_REV18_IMPLEMENTATION_BASE"]
+phase = os.environ["G0_REV18_VERIFY_PHASE"]
+if phase not in {"PRE_RECEIPT", "POST_RECEIPT"}:
+    raise SystemExit("invalid verification phase")
+
+baseline = Path(".git/gate0-rev18-prechange-baseline-v3.json")
+ledger = Path(".git/gate0-rev18-controlled-run-ledger-v1.jsonl")
+before = Path(".git/gate0-rev18-pre-task1-worktree-v1.bin")
+receipt = Path("docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md") if phase == "POST_RECEIPT" else None
+
+verify_fv2(plan, baseline)
+verify_fv3(plan)
+verify_fv4(plan, ledger, before, phase, receipt)
+verify_fv5(base, phase)
+verify_fv6(Path(".").resolve())
+verify_fv8(plan)
+PY
+~~~
+
+The driver has no fallback path. In PRE_RECEIPT, `receipt` is exactly `None`; `verify_fv4` must fail if it attempts receipt access. In POST_RECEIPT, the exact receipt path must exist and agree with independent evidence.
+
 ### 10.7 FV7 — static shell proof only
 
 Run:
@@ -22521,7 +22699,7 @@ export G0_REV18_IMPLEMENTATION_BASE="<explicit-authorized-base-sha>"
 export G0_REV18_VERIFY_PHASE=PRE_RECEIPT
 ~~~
 
-Then execute FV1–FV8 exactly as frozen in §10; FV1 uses the exact §10.1 Python command, FV7 uses its exact pytest + `bash -n` commands, and FV2/FV3/FV4/FV5/FV6/FV8 use the plan-owned verifier functions defined in Task-1 test support against the frozen §10 contracts. PRE_RECEIPT FV4 must not read or require a receipt.
+Then execute FV1–FV8 exactly as frozen in §10: §10.1 command for FV1; §10.6.1 exact driver for FV2/FV3/FV4/FV5/FV6/FV8; §10.7 exact pytest + `bash -n` for FV7. PRE_RECEIPT FV4 receives `receipt_path=None` and must not access a receipt.
 
 After all PRE checks pass:
 1. request independent code review on that exact implementation candidate;
