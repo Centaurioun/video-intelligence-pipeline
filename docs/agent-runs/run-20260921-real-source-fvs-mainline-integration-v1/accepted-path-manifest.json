@@ -1,0 +1,16 @@
+{
+  "strategy": "bounded accepted-tree/hybrid reconciliation",
+  "base": "aed09ca6404c20609d6d14bd11e46e8392254fb9",
+  "candidate": "2c4f4cae49c24e25485bbf4e76974c12c12b0d87",
+  "accepted": [
+    {"path": "src/vip_fvs/", "source": "remediation/real-preview-autonomous-v1@29d79d0c", "equivalence": "load-bearing product surface"},
+    {"path": "src/gate3/", "source": "accepted implementation ancestry", "equivalence": "dependency surface"},
+    {"path": "experiments/persistent_local_index/", "source": "accepted implementation ancestry", "equivalence": "dependency surface"},
+    {"path": "schemas/vip_fvs/", "source": "verified remediation surface", "equivalence": "schema-equivalent"},
+    {"path": "tests/vip_fvs/", "source": "verified remediation surface", "equivalence": "test-equivalent with bounded fixture updates"},
+    {"path": "AGENTS.md", "source": "policy commit 5565e14", "equivalence": "semantic reconciliation with current-main governance"},
+    {"path": "docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md", "source": "policy commit 5565e14", "equivalence": "section-level semantic reconciliation"},
+    {"path": "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md", "source": "policy commit 5565e14", "equivalence": "section-level semantic reconciliation"}
+  ],
+  "excluded": ["real preview media", "source media", "model weights", "caches", "credentials", "unselected experimental code"]
+}

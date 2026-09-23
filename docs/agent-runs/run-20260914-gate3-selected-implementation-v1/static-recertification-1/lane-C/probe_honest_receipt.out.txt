@@ -1,8 +1,0 @@
-claimable: True blocked_by: None
-evidence_errors: []
-attestation_id: att_8aae1264366b9a57
-verifier_entry_point_id: gate3.verify.run_verification
-named_input_digest==container_source: True
-claimed_subject_ref==refinement_id: True
-verifier_subject_refs: ['ref_410496c2f5f4461c']
-discriminating_vfr_verified: True
