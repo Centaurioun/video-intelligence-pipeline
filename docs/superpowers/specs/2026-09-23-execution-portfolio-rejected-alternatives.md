@@ -607,7 +607,161 @@ The execution-first policy does not widen these boundaries.
 
 ---
 
-## 37. Why this alternatives register exists
+## 37. Starting execution before canonical process-policy transition
+
+**Current disposition:** REJECTED.
+
+**Reason:**
+
+Current main still contains process rules that conflict with the refined execution portfolio. Starting Codex before reconciling them would make fresh-agent behavior ambiguous.
+
+**Selected alternative:**
+
+One bounded owner-approved main-promotion step first.
+
+---
+
+## 38. One global Problem Catalog JSONL shared by every parallel root
+
+**Current disposition:** REJECTED.
+
+**Reason:**
+
+Parallel appends on independent branches manufacture avoidable merge conflicts and turn troubleshooting memory into a shared-writer hotspot.
+
+**Selected alternative:**
+
+Shard durable Problem records by portfolio/Goal/problem identity; generate indexes later if useful.
+
+---
+
+## 39. Concurrent unsynchronized Git worktree/ref administration by multiple roots
+
+**Current disposition:** REJECTED.
+
+**Reason:**
+
+Substantive branches can be independent while their linked-worktree metadata and shared refs still live in one Git common directory.
+
+**Selected alternative:**
+
+A short-lived Portfolio Bootstrap/Worktree Admin plus serialized topology-changing operations.
+
+---
+
+## 40. Accepting stale child commits without checking their original base
+
+**Current disposition:** REJECTED.
+
+**Reason:**
+
+Rolling-frontier execution advances the parent while children run. A path-disjoint-looking commit may still encode stale public-interface assumptions.
+
+**Selected alternative:**
+
+Bind BASE_SHA in every handoff and perform stale-base/path/contract checks before integration.
+
+---
+
+## 41. Changing the concrete Luna generation silently within one Goal
+
+**Current disposition:** REJECTED.
+
+**Reason:**
+
+It weakens reproducibility and makes agent behavior/model provenance ambiguous.
+
+**Selected alternative:**
+
+Resolve LUNA + medium to one supported concrete model at Goal start and freeze that resolution for the Goal unless an explicit Goal-level transition is recorded.
+
+---
+
+## 42. Mandatory Context Curator for every Goal
+
+**Current disposition:** REJECTED.
+
+**Reason:**
+
+A curator is valuable for broad high-concurrency Goals but unnecessary overhead for smaller ones.
+
+**Selected alternative:**
+
+Use it adaptively when it materially reduces root-context load.
+
+---
+
+## 43. Treating a clean Git merge as proof of semantic compatibility
+
+**Current disposition:** REJECTED.
+
+**Reason:**
+
+Branches can cleanly merge while disagreeing on API signatures, schema meaning, config semantics, temporal domains, dependency expectations, or migration order.
+
+**Selected alternative:**
+
+Convergence consumes terminal milestone handoffs and builds a semantic-conflict matrix before integration.
+
+---
+
+## 44. Launching four root writers merely because four slots exist
+
+**Current disposition:** REJECTED.
+
+**Reason:**
+
+Root concurrency must respect actual independent milestones, shared-contract risk, host capacity, and canonical resource policy.
+
+**Selected alternative:**
+
+Separate root-writer budget from heavy-resource budget and choose the highest useful safe root concurrency after policy promotion.
+
+---
+
+## 45. Committing every scheduler event and transient slot assignment
+
+**Current disposition:** REJECTED.
+
+**Reason:**
+
+That would recreate documentation/telemetry churn and inflate merge surfaces.
+
+**Selected alternative:**
+
+Keep ephemeral scheduler state local/reconstructable; commit only durable authority, terminal handoff, problem, shared-surface, and recovery state.
+
+---
+
+## 46. Letting a safety/integrity-critical problem hide behind NON_BLOCKING
+
+**Current disposition:** REJECTED.
+
+**Reason:**
+
+Severity and frontier impact are separate, but scheduler labels cannot downgrade source-preservation, evidence/temporal correctness, authorization/security, or data-integrity failures.
+
+**Selected alternative:**
+
+Such problems fail closed for the affected capability and constrain GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS.
+
+---
+
+## 47. Using writing-plans' generic execution handoff unchanged after approval
+
+**Current disposition:** REJECTED WHEN IT CONFLICTS WITH OWNER POLICY.
+
+**Reason:**
+
+The generic skill may recommend task-level reviewer gates or execution modes that reintroduce the review treadmill.
+
+**Selected alternative:**
+
+Use writing-plans for implementation detail after approval, but bind the produced plan to the owner-approved Execution Portfolio execution method.
+
+---
+
+## 48. Why this alternatives register exists
 
 This file preserves intentional choices so future sessions do not accidentally recreate discarded process patterns simply because the original discussion context is gone.
 
