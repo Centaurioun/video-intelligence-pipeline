@@ -24244,7 +24244,7 @@ Every behavior task uses test-driven development. No task may skip its RED obser
 
 Dependencies: none.
 
-Concrete RED content includes the preserved v5 contract tests plus these v6 blocker tests:
+Concrete RED content includes every preserved V6 Task-1 test plus the V7 narrow-remediation falsifiers below. The accepted recorder/stdin tests are not deleted or weakened:
 
 ~~~python
 def test_recorder_strict_xpass_pytest_8_3_3_actual_case(tmp_path):
@@ -24323,14 +24323,14 @@ def test_command_manifest_stdin_digests_recompute_from_plan_blocks(
 def test_command_ledger_same_argv_exact_stdin_passes(evidence_dag_plan_contract):
     allowed = evidence_dag_plan_contract.allowed_command("FV1_EXACT_TEST_SET")
     start, end = exact_ledger_pair_for(allowed)
-    assert validate_command_event_pair(start, end, allowed) is True
+    assert validate_command_event_pair(start, end, allowed, start.control_inputs) is True
 
 def test_command_ledger_one_byte_changed_stdin_fails(evidence_dag_plan_contract):
     allowed = evidence_dag_plan_contract.allowed_command("FV1_EXACT_TEST_SET")
     start, end = exact_ledger_pair_for(allowed)
     changed = dataclasses.replace(end, stdin_sha256="0" * 64)
     with pytest.raises(TestContractError):
-        validate_command_event_pair(start, changed, allowed)
+        validate_command_event_pair(start, changed, allowed, start.control_inputs)
 
 def test_command_ledger_same_argv_different_python_program_fails(evidence_dag_plan_contract):
     allowed = evidence_dag_plan_contract.allowed_command("FV1_EXACT_TEST_SET")
@@ -24341,29 +24341,294 @@ def test_command_ledger_same_argv_different_python_program_fails(evidence_dag_pl
         stdin_octets=len(b"raise SystemExit(0)\n"),
     )
     with pytest.raises(TestContractError):
-        validate_command_event_pair(start, changed, allowed)
+        validate_command_event_pair(start, changed, allowed, start.control_inputs)
 
 def test_command_ledger_exact_stdin_mismatched_octet_count_fails(evidence_dag_plan_contract):
     allowed = evidence_dag_plan_contract.allowed_command("FV1_EXACT_TEST_SET")
     start, end = exact_ledger_pair_for(allowed)
     changed = dataclasses.replace(end, stdin_octets=end.stdin_octets + 1)
     with pytest.raises(TestContractError):
-        validate_command_event_pair(start, changed, allowed)
+        validate_command_event_pair(start, changed, allowed, start.control_inputs)
 
 def test_command_ledger_start_end_stdin_mismatch_fails(evidence_dag_plan_contract):
     allowed = evidence_dag_plan_contract.allowed_command("FV1_EXACT_TEST_SET")
     start, end = exact_ledger_pair_for(allowed)
     changed = dataclasses.replace(end, stdin_sha256="f" * 64)
     with pytest.raises(TestContractError):
-        validate_command_event_pair(start, changed, allowed)
+        validate_command_event_pair(start, changed, allowed, start.control_inputs)
 
 def test_command_ledger_none_with_nonzero_stdin_fails(evidence_dag_plan_contract):
     allowed = evidence_dag_plan_contract.allowed_command("T01_RED")
     start, end = exact_ledger_pair_for(allowed)
     changed = dataclasses.replace(start, stdin_octets=1)
     with pytest.raises(TestContractError):
-        validate_command_event_pair(changed, end, allowed)
+        validate_command_event_pair(changed, end, allowed, end.control_inputs)
 ~~~
+
+
+V7-01, V7-02 and V7-03 add these exact singleton RED tests, all owned by `tests/gate0/unit/test_evidence_constants.py` and listed literally in §7:
+
+~~~python
+AUTH_BASE = "1" * 40
+AUTH_PLAN_BLOB = "2" * 40
+CANONICAL_V7_PLAN = (
+    "docs/superpowers/plans/"
+    "2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md"
+)
+
+def _mutate_control_input(
+    events: tuple[CommandLedgerEvent, ...],
+    task_step_id: str,
+    key: str,
+    value: str,
+) -> tuple[CommandLedgerEvent, ...]:
+    changed = []
+    for event in events:
+        if event.task_step_id != task_step_id:
+            changed.append(event)
+            continue
+        changed.append(
+            dataclasses.replace(
+                event,
+                control_inputs=tuple(
+                    (name, value if name == key else current)
+                    for name, current in event.control_inputs
+                ),
+            )
+        )
+    return tuple(changed)
+
+def test_command_ledger_same_argv_stdin_different_implementation_base_fails(
+    evidence_dag_plan_contract,
+):
+    events = exact_controlled_run_ledger_for(
+        evidence_dag_plan_contract, "PRE_RECEIPT", AUTH_BASE, AUTH_PLAN_BLOB
+    )
+    changed = _mutate_control_input(
+        events, "PRETASK_BASELINE_CAPTURE", "G0_REV18_IMPLEMENTATION_BASE", "3" * 40
+    )
+    with pytest.raises(TestContractError):
+        validate_controlled_run_ledger(
+            changed, "PRE_RECEIPT", AUTH_BASE, AUTH_PLAN_BLOB
+        )
+
+def test_command_ledger_same_argv_stdin_different_plan_path_fails(
+    evidence_dag_plan_contract,
+):
+    events = exact_controlled_run_ledger_for(
+        evidence_dag_plan_contract, "PRE_RECEIPT", AUTH_BASE, AUTH_PLAN_BLOB
+    )
+    changed = _mutate_control_input(
+        events,
+        "FV1_EXACT_TEST_SET",
+        "G0_REV18_V7_PLAN_PATH",
+        "docs/superpowers/plans/not-the-approved-v7.md",
+    )
+    with pytest.raises(TestContractError):
+        validate_controlled_run_ledger(
+            changed, "PRE_RECEIPT", AUTH_BASE, AUTH_PLAN_BLOB
+        )
+
+def test_approved_plan_identity_wrong_bytes_at_canonical_path_fails(tmp_path):
+    plan_path = tmp_path / CANONICAL_V7_PLAN
+    plan_path.parent.mkdir(parents=True)
+    plan_path.write_bytes(b"unapproved plan bytes\n")
+    with pytest.raises(TestContractError):
+        verify_approved_plan_identity(tmp_path, plan_path, AUTH_PLAN_BLOB)
+
+def test_command_ledger_pre_post_phase_mutation_fails(evidence_dag_plan_contract):
+    events = exact_controlled_run_ledger_for(
+        evidence_dag_plan_contract, "PRE_RECEIPT", AUTH_BASE, AUTH_PLAN_BLOB
+    )
+    changed = _mutate_control_input(
+        events,
+        "FV2_FV3_FV4_FV5_FV6_FV8_DRIVER",
+        "G0_REV18_VERIFY_PHASE",
+        "POST_RECEIPT",
+    )
+    with pytest.raises(TestContractError):
+        validate_controlled_run_ledger(
+            changed, "PRE_RECEIPT", AUTH_BASE, AUTH_PLAN_BLOB
+        )
+
+def test_command_ledger_start_end_control_input_mismatch_fails(
+    evidence_dag_plan_contract,
+):
+    allowed = evidence_dag_plan_contract.allowed_command("FV1_EXACT_TEST_SET")
+    exact = (
+        ("G0_REV18_V7_PLAN_PATH", CANONICAL_V7_PLAN),
+        ("G0_REV18_APPROVED_PLAN_BLOB", AUTH_PLAN_BLOB),
+    )
+    start, end = exact_ledger_pair_for(allowed, exact)
+    changed_end = dataclasses.replace(
+        end,
+        control_inputs=(
+            ("G0_REV18_V7_PLAN_PATH", CANONICAL_V7_PLAN),
+            ("G0_REV18_APPROVED_PLAN_BLOB", "3" * 40),
+        ),
+    )
+    with pytest.raises(TestContractError):
+        validate_command_event_pair(start, changed_end, allowed, exact)
+
+def test_command_ledger_missing_required_control_input_fails(
+    evidence_dag_plan_contract,
+):
+    allowed = evidence_dag_plan_contract.allowed_command("FV1_EXACT_TEST_SET")
+    exact = (
+        ("G0_REV18_V7_PLAN_PATH", CANONICAL_V7_PLAN),
+        ("G0_REV18_APPROVED_PLAN_BLOB", AUTH_PLAN_BLOB),
+    )
+    start, end = exact_ledger_pair_for(allowed, exact)
+    missing = exact[:1]
+    with pytest.raises(TestContractError):
+        validate_command_event_pair(
+            dataclasses.replace(start, control_inputs=missing),
+            dataclasses.replace(end, control_inputs=missing),
+            allowed,
+            exact,
+        )
+
+def test_command_ledger_extra_control_input_fails(evidence_dag_plan_contract):
+    allowed = evidence_dag_plan_contract.allowed_command("FV1_EXACT_TEST_SET")
+    exact = (
+        ("G0_REV18_V7_PLAN_PATH", CANONICAL_V7_PLAN),
+        ("G0_REV18_APPROVED_PLAN_BLOB", AUTH_PLAN_BLOB),
+    )
+    start, end = exact_ledger_pair_for(allowed, exact)
+    extra = exact + (("UNAUTHORIZED_CONTROL_INPUT", "x"),)
+    with pytest.raises(TestContractError):
+        validate_command_event_pair(
+            dataclasses.replace(start, control_inputs=extra),
+            dataclasses.replace(end, control_inputs=extra),
+            allowed,
+            exact,
+        )
+
+def test_path_walk_is_fail_closed():
+    result = scan_synthetic_effect_source(
+        "from pathlib import Path\ndef f(p):\n    return Path(p).walk()\n"
+    )
+    assert any(x.kind is EffectKind.EFFECT_UNKNOWN for x in result.findings)
+
+def test_path_unlisted_callable_is_fail_closed():
+    result = scan_synthetic_effect_source(
+        "from pathlib import Path\ndef f(p):\n    return Path(p).exists()\n"
+    )
+    assert any(x.kind is EffectKind.EFFECT_UNKNOWN for x in result.findings)
+
+def test_path_harmless_callable_requires_exact_allowlist_membership(
+    evidence_dag_plan_contract,
+):
+    policy = evidence_dag_plan_contract.effect_policy()
+    assert policy.path_harmless_call_allowlist == (
+        "Path.as_posix",
+        "Path.is_absolute",
+        "Path.joinpath",
+        "Path.relative_to",
+        "Path.with_name",
+        "Path.with_suffix",
+    )
+    good = scan_synthetic_effect_source(
+        "from pathlib import Path\ndef f(p):\n    return Path(p).as_posix()\n"
+    )
+    bad = scan_synthetic_effect_source(
+        "from pathlib import Path\ndef f(p):\n    return Path(p).exists()\n"
+    )
+    assert not good.findings
+    assert any(x.kind is EffectKind.EFFECT_UNKNOWN for x in bad.findings)
+
+def test_path_listed_traversal_outside_census_leaf_fails():
+    result = scan_synthetic_effect_source(
+        "from pathlib import Path\ndef f(p):\n    return tuple(Path(p).rglob('*'))\n"
+    )
+    assert any(x.kind is EffectKind.TRAVERSAL for x in result.findings)
+
+def test_path_traversal_propagates_through_local_wrapper():
+    result = scan_synthetic_effect_source(
+        "from pathlib import Path\n"
+        "def inner(p):\n    return Path(p).walk()\n"
+        "def outer(p):\n    return inner(p)\n"
+    )
+    assert ("synthetic", "synthetic") not in result.resolved_local_edges
+    assert any(caller.endswith(".outer") and callee.endswith(".inner")
+               for caller, callee in result.resolved_local_edges)
+    assert any(x.kind is EffectKind.EFFECT_UNKNOWN for x in result.findings)
+
+def test_path_alias_import_has_same_classification():
+    direct = scan_synthetic_effect_source(
+        "from pathlib import Path\ndef f(p):\n    return Path(p).walk()\n"
+    )
+    alias = scan_synthetic_effect_source(
+        "import pathlib as pl\ndef f(p):\n    return pl.Path(p).walk()\n"
+    )
+    direct_kinds = tuple(sorted(x.kind.value for x in direct.findings))
+    alias_kinds = tuple(sorted(x.kind.value for x in alias.findings))
+    assert direct_kinds == alias_kinds == ("EFFECT_UNKNOWN",)
+
+def test_effect_scanner_source_contract_exact_region_is_required(tmp_path):
+    plan_path = Path(CANONICAL_V7_PLAN)
+    source = load_plan_contract(plan_path).effect_scanner_source_contract_bytes()
+    scanner = write_scanner_contract_fixture(tmp_path, source)
+    verify_effect_scanner_source_contract(plan_path, scanner)
+
+def test_effect_scanner_source_contract_rejects_extra_safe_symbol(tmp_path):
+    plan_path = Path(CANONICAL_V7_PLAN)
+    source = load_plan_contract(plan_path).effect_scanner_source_contract_bytes()
+    bad = source.replace(
+        b'if symbol.startswith("Path."):\n',
+        b'if symbol == "Path.hidden_safe":\n            return None\n'
+        b'        if symbol.startswith("Path."):\n',
+        1,
+    )
+    scanner = write_scanner_contract_fixture(tmp_path, bad)
+    with pytest.raises(TestContractError):
+        verify_effect_scanner_source_contract(plan_path, scanner)
+
+def test_effect_scanner_source_contract_rejects_renamed_or_extra_safe_list(tmp_path):
+    plan_path = Path(CANONICAL_V7_PLAN)
+    source = load_plan_contract(plan_path).effect_scanner_source_contract_bytes()
+    bad = source.replace(
+        b"policy.path_harmless_call_allowlist",
+        b"EXTRA_PATH_SAFE_LIST",
+        1,
+    )
+    scanner = write_scanner_contract_fixture(tmp_path, bad)
+    with pytest.raises(TestContractError):
+        verify_effect_scanner_source_contract(plan_path, scanner)
+
+def test_effect_scanner_source_contract_rejects_hidden_special_case_branch(tmp_path):
+    plan_path = Path(CANONICAL_V7_PLAN)
+    source = load_plan_contract(plan_path).effect_scanner_source_contract_bytes()
+    bad = source.replace(
+        b"def classify(symbol: str, *, shell_true: bool) -> EffectKind | None:\n",
+        b"def classify(symbol: str, *, shell_true: bool) -> EffectKind | None:\n"
+        b'        if symbol.endswith(".secret_exception"):\n'
+        b"            return None\n",
+        1,
+    )
+    scanner = write_scanner_contract_fixture(tmp_path, bad)
+    with pytest.raises(TestContractError):
+        verify_effect_scanner_source_contract(plan_path, scanner)
+
+def test_effect_scanner_source_contract_rejects_widening_when_symbol_absent_from_roots(
+    tmp_path,
+):
+    plan_path = Path(CANONICAL_V7_PLAN)
+    contract = load_plan_contract(plan_path)
+    source = contract.effect_scanner_source_contract_bytes()
+    assert b"Path.hidden_safe" not in source
+    bad = source.replace(
+        b'if symbol.startswith("Path."):\n',
+        b'if symbol == "Path.hidden_safe":\n            return None\n'
+        b'        if symbol.startswith("Path."):\n',
+        1,
+    )
+    scanner = write_scanner_contract_fixture(tmp_path, bad)
+    with pytest.raises(TestContractError):
+        verify_effect_scanner_source_contract(plan_path, scanner)
+~~~
+
+The final V7 inventory therefore adds exactly 18 singleton nodes: seven V7-01 control-input/plan-identity falsifiers, six V7-02 Path namespace falsifiers, and five V7-03 scanner-source-conformance falsifiers.
 
 The preserved recorder family is exact: `ORDINARY_PASS`, `ORDINARY_ASSERTION_FAILURE`, `SETUP_ERROR`, `TEARDOWN_ERROR`, `COLLECTION_ERROR`, `ORDINARY_SKIP`, `EXPECTED_XFAIL`, `NONSTRICT_XPASS`, `DESELECTED`; duplicate terminal rejection is a separate singleton. `exercise_recorder_case` drives synthetic reports for those non-strict cases only. Strict XPASS is never faked by that helper; the test above executes real pytest 8.3.3.
 
@@ -24375,16 +24640,16 @@ RED command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_constants.py -q
 ~~~
 
-Expected RED reason: constants/test-support modules and the v6 recorder/effect-policy/stdin-manifest contracts do not exist at the authorized implementation base.
+Expected RED reason: the exact V6 implementation base has none of the V7 control-input fields/authorization binding, Path namespace-complete policy fields, approved-plan identity helper, or plan-owned scanner source-conformance contract. The preserved V6 tests remain RED there for their original missing implementation surfaces.
 
 Minimal implementation:
 - implement every §5 enum/dataclass/test-support type and the exact §4.1 recorder;
-- implement plan parser methods `enum_values`, `protocol`, `expand_expected_new_test_node_ids`, `unbound_fixture_references`, `effect_policy_mapping`, `effect_policy`, `allowed_commands`, `allowed_command`, `stdin_block_bytes`, and exact stdin-block extraction;
+- implement plan parser methods `enum_values`, `protocol`, `expand_expected_new_test_node_ids`, `unbound_fixture_references`, `effect_policy_mapping`, `effect_policy`, `allowed_commands`, `allowed_command`, `stdin_block_bytes`, `effect_scanner_source_contract_bytes`, and exact block extraction;
 - implement §6 helpers with lazy imports for production modules owned by later tasks;
-- implement only the §10.3 machine policy; no scanner-authored fallback/safe list;
-- implement §4.2 event-pair/manifest validation, including exact stdin count/digest;
+- implement only the §10.3 machine policy and place the exact §10.3.1 scanner source bytes between the required markers; no scanner-authored fallback/safe list;
+- implement §4.2 event-pair/manifest validation, including exact stdin count/digest plus exact required-control key/value binding and capture-before-child-execution;
 - implement ledger/path/artifact validators from §§4/10/11;
-- parse the frozen v6 plan as expected truth; do not import an implementation-authored expected inventory;
+- parse only the externally blob-approved canonical V7 plan as expected truth; do not import an implementation-authored expected inventory;
 - keep `tests/gate0/conftest.py` unchanged.
 
 GREEN command:
@@ -24393,7 +24658,7 @@ GREEN command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_constants.py -q
 ~~~
 
-Expected GREEN result: all Task-1 nodes pass, strict and non-strict XPASS are distinct under pytest 8.3.3, FV3 rejects missing policy fields/default-deny escapes, stdin mutations fail, and the exact v6 test inventory expands with duplicate count zero.
+Expected GREEN result: all Task-1 nodes pass; accepted V6 recorder/stdin tests remain green; V7-01 rejects every base/path/blob/phase/control mismatch; V7-02 rejects unlisted Path calls and propagates wrapper/alias effects; V7-03 rejects every implementation-only scanner widening; the exact V7 inventory expands to 960 unique nodes with duplicate count zero.
 
 Exact commit:
 
