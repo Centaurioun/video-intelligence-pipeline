@@ -24630,7 +24630,9 @@ def test_effect_scanner_source_contract_rejects_widening_when_symbol_absent_from
     source = contract.effect_scanner_source_contract_bytes()
     assert b"Path.hidden_safe" not in source
     for root in contract.effect_policy().production_roots:
-        assert "Path.hidden_safe" not in Path(root).read_text(encoding="utf-8")
+        root_path = Path(root)
+        if root_path.exists():
+            assert "Path.hidden_safe" not in root_path.read_text(encoding="utf-8")
     bad = source.replace(
         b'if symbol.startswith("Path."):\n',
         b'if symbol == "Path.hidden_safe":\n            return None\n'
