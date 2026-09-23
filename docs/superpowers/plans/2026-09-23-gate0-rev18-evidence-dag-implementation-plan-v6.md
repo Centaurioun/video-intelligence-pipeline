@@ -6285,6 +6285,44 @@ This section is normative. No implementation file may redefine expected truth.
     "return_annotation": "AdversarialFixture",
     "governed_error_type": "TestContractError",
     "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "exact_ledger_pair_for",
+    "parameters": [
+      {
+        "name": "allowed",
+        "annotation": "AllowedControlledCommand"
+      }
+    ],
+    "return_annotation": "tuple[CommandLedgerEvent, CommandLedgerEvent]",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "write_effect_policy_variant",
+    "parameters": [
+      {
+        "name": "tmp_path",
+        "annotation": "Path"
+      },
+      {
+        "name": "contract",
+        "annotation": "PlanContractFixture"
+      },
+      {
+        "name": "mode",
+        "annotation": "str"
+      },
+      {
+        "name": "field",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "Path",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
   }
 ]
 ~~~
@@ -7109,6 +7147,20 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
     "name": "insert_source_form_into_neutral_fixture",
     "signature": "insert_source_form_into_neutral_fixture(source_form: SyntheticForbiddenSourceForm) -> AdversarialFixture",
     "semantics": "materialize exact registry bytes into a neutral synthetic fixture for property falsifier only",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "exact_ledger_pair_for",
+    "signature": "exact_ledger_pair_for(allowed: AllowedControlledCommand) -> tuple[CommandLedgerEvent, CommandLedgerEvent]",
+    "semantics": "construct one exact START/END pair from the allowed record; EXACT_BYTES copies its exact count/digest and NONE uses 0/null; only event/command sequence and END exit_status differ as prescribed",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "write_effect_policy_variant",
+    "signature": "write_effect_policy_variant(tmp_path: Path, contract: PlanContractFixture, mode: str, field: str) -> Path",
+    "semantics": "write a temporary plan clone whose sole mutation is DELETE of the named effect-policy key or RENAME of that key to field+'_RENAMED'; no production/repository file is written",
     "governed_error_type": "TestContractError"
   }
 ]
@@ -23229,6 +23281,8 @@ There is exactly one normative effect-policy truth. The serialized object below 
 
 `effect_policy_from_mapping` rejects any missing, extra or renamed field before FV3 scans a source file. FV8 also compares the exact `EffectPolicy` field names/order/types. The meta-test deletes `shell_true_policy`, then separately renames `local_module_call_resolution_policy`, and requires FV3 policy loading to fail in both cases.
 
+The required symbolic name `OS_HARMLESS_CALL_ALLOWLIST` is exactly the runtime projection of the single policy field `os_harmless_call_allowlist`; its frozen value is `()`. `ASYNCIO_HARMLESS_CALL_ALLOWLIST` is analogously the projection of `asyncio_harmless_call_allowlist` and is also `()`. These are not independent constants: FV8 requires each projection to equal its source policy field exactly.
+
 Scanner classification is mechanically derived from the policy fields, with no scanner-author discretion:
 
 1. normalize imports and aliases;
@@ -23508,16 +23562,18 @@ def test_effect_policy_serialized_fields_equal_effectpolicy_dataclass_fields(
     assert tuple(mapping) == tuple(EffectPolicy.__dataclass_fields__)
     assert effect_policy_from_mapping(mapping) == evidence_dag_plan_contract.effect_policy()
 
-def test_fv3_refuses_missing_or_renamed_effect_policy_field(evidence_dag_plan_contract):
-    mapping = dict(evidence_dag_plan_contract.effect_policy_mapping())
-    missing = dict(mapping)
-    missing.pop("shell_true_policy")
-    with pytest.raises(TestContractError):
-        effect_policy_from_mapping(missing)
-    renamed = dict(mapping)
-    renamed["local_resolution"] = renamed.pop("local_module_call_resolution_policy")
-    with pytest.raises(TestContractError):
-        effect_policy_from_mapping(renamed)
+def test_fv3_refuses_missing_or_renamed_effect_policy_field(
+    tmp_path, evidence_dag_plan_contract
+):
+    for mode, field in (
+        ("DELETE", "shell_true_policy"),
+        ("RENAME", "local_module_call_resolution_policy"),
+    ):
+        bad_plan = write_effect_policy_variant(
+            tmp_path, evidence_dag_plan_contract, mode, field
+        )
+        with pytest.raises(TestContractError):
+            verify_fv3(bad_plan)
 
 def test_effect_scanner_subprocess_alias_is_process():
     result = scan_synthetic_effect_source(
@@ -23535,6 +23591,26 @@ def test_effect_scanner_unlisted_os_callable_fails_closed():
     result = scan_synthetic_effect_source("import os\ndef f():\n    return os.getpid()\n")
     assert result.has_effect(EffectKind.EFFECT_UNKNOWN)
     assert result.failed_closed is True
+
+def test_allowed_command_manifest_is_exact_and_unique(evidence_dag_plan_contract):
+    records = evidence_dag_plan_contract.allowed_commands()
+    assert len(records) == 70
+    assert len({x.task_step_id for x in records}) == 70
+    assert tuple(
+        x.stdin_block_id for x in records if x.stdin_mode is StdinMode.EXACT_BYTES
+    ) == ("PRETASK_BASELINE_PY", "FV1_PY", "FV_DRIVER_PY")
+
+def test_command_manifest_stdin_digests_recompute_from_plan_blocks(
+    evidence_dag_plan_contract,
+):
+    for allowed in evidence_dag_plan_contract.allowed_commands():
+        if allowed.stdin_mode is StdinMode.NONE:
+            assert allowed.expected_stdin_octets == 0
+            assert allowed.expected_stdin_sha256 is None
+            continue
+        body = evidence_dag_plan_contract.stdin_block_bytes(allowed.stdin_block_id)
+        assert len(body) == allowed.expected_stdin_octets
+        assert hashlib.sha256(body).hexdigest() == allowed.expected_stdin_sha256
 
 def test_command_ledger_same_argv_exact_stdin_passes(evidence_dag_plan_contract):
     allowed = evidence_dag_plan_contract.allowed_command("FV1_EXACT_TEST_SET")
@@ -23595,7 +23671,7 @@ Expected RED reason: constants/test-support modules and the v6 recorder/effect-p
 
 Minimal implementation:
 - implement every §5 enum/dataclass/test-support type and the exact §4.1 recorder;
-- implement plan parser methods `enum_values`, `protocol`, `expand_expected_new_test_node_ids`, `unbound_fixture_references`, `effect_policy_mapping`, `effect_policy`, `allowed_command`, and exact stdin-block extraction;
+- implement plan parser methods `enum_values`, `protocol`, `expand_expected_new_test_node_ids`, `unbound_fixture_references`, `effect_policy_mapping`, `effect_policy`, `allowed_commands`, `allowed_command`, `stdin_block_bytes`, and exact stdin-block extraction;
 - implement §6 helpers with lazy imports for production modules owned by later tasks;
 - implement only the §10.3 machine policy; no scanner-authored fallback/safe list;
 - implement §4.2 event-pair/manifest validation, including exact stdin count/digest;
