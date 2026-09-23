@@ -2591,7 +2591,23 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 6,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260921-real-source-fvs-acceptance/MAX_PARALLEL_FRESH_CODEX_BOOTSTRAP.md",
+        "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/TASK_PACKET.md",
+        "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/TASK_PACKET_V2_RESIDUAL.md",
+        "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/TASK_PACKET_V3_PREPARE_PLAN_AUTHORITY.md",
+        "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/TASK_PACKET_V4_AUTH_EVIDENCE.md",
+        "docs/agent-runs/run-20260921-real-source-fvs-compliance-remediation/TASK_PACKET_V5_SEMANTIC_IDENTITY.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "control/real-source-fvs-integration-v1",
@@ -2622,7 +2638,18 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 1,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/TASK_PACKET.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "controller/gate0/portfolio-v1",
@@ -2677,7 +2704,63 @@
         "scripts/verify-stage-b-sandbox.py",
         "src/gate0/adapters/ffmpeg_native.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        "AGENTS.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation-planning/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-wave3-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-wave3-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-wave3-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-a-normative-semantics-versioning.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-b-target-safety.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-c-attribution-stage-fidelity.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-d-v2-contract-acceptance-matrix.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-e-adversarial-shared-contract.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+        "schemas/gate0/stage-b-app-sandbox-receipt.v3.schema.json",
+        "scripts/gate0-macos-stage-a.py",
+        "scripts/run-stage-b-feasibility.sh",
+        "scripts/stage-b-build-app.sh",
+        "scripts/stage-b-discover-host.py",
+        "scripts/stage-b-loopback-sentinel.py",
+        "scripts/stage-b-render-entitlements.py",
+        "scripts/stage-b-signed-controller.py",
+        "scripts/target-safety-validate.py",
+        "scripts/verify-stage-b-sandbox.py",
+        "src/gate0/adapters/ffmpeg_native.py",
+        "src/gate0/adapters/siglip_local.py",
+        "src/gate0/feasibility/__init__.py",
+        "src/gate0/feasibility/macos_stage_a.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "AGENTS.md",
+        "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md",
+        "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "controller/gate1/portfolio-v1",
@@ -2732,7 +2815,53 @@
         "schemas/gate1/synthetic_receipt.json",
         "scripts/verify-gate1.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 69,
+      "unique_changed_path_sample": [
+        ".gitignore",
+        "docs/gates/gate1/COORDINATOR_STATE.md",
+        "docs/gates/gate1/synthetic-readiness-receipt.md",
+        "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding-v2.md",
+        "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding.md",
+        "docs/superpowers/plans/2026-09-13-gate1-synthetic-m2-m3-scaffolding.md",
+        "docs/superpowers/specs/2026-09-13-gate1-representation-capability-benchmark-design.md",
+        "requirements/gate1.lock",
+        "schemas/gate1/benchmark_report.json",
+        "schemas/gate1/capability_descriptor.json",
+        "schemas/gate1/comparison_contract.json",
+        "schemas/gate1/embedding_result.json",
+        "schemas/gate1/failure_ledger.json",
+        "schemas/gate1/judgment.json",
+        "schemas/gate1/policy_decision.json"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate1/benchmark_report.json",
+        "schemas/gate1/capability_descriptor.json",
+        "schemas/gate1/comparison_contract.json",
+        "schemas/gate1/embedding_result.json",
+        "schemas/gate1/failure_ledger.json",
+        "schemas/gate1/judgment.json",
+        "schemas/gate1/policy_decision.json",
+        "schemas/gate1/ranked_candidate.json",
+        "schemas/gate1/registry.json",
+        "schemas/gate1/run_manifest.json",
+        "schemas/gate1/synthetic_receipt.json",
+        "scripts/verify-gate1.py",
+        "src/gate1/__init__.py",
+        "src/gate1/adapters/__init__.py",
+        "src/gate1/adapters/embedding.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding-v2.md",
+        "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding.md",
+        "docs/superpowers/plans/2026-09-13-gate1-synthetic-m2-m3-scaffolding.md",
+        "docs/superpowers/specs/2026-09-13-gate1-representation-capability-benchmark-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "controller/gate2/portfolio-v1",
@@ -2787,7 +2916,51 @@
         "src/gate2/evidence.py",
         "src/gate2/experiments.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 96,
+      "unique_changed_path_sample": [
+        "config/gate2/default.json",
+        "config/gate2/egress-attestation.json",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/final-verification.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-04.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-05.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-06.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-07.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-08.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-09.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-10.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-11.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-12.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-13.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-14.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-15.txt"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate2/disposition.json",
+        "schemas/gate2/measurement.json",
+        "schemas/gate2/preregistration.json",
+        "scripts/verify-gate2.sh",
+        "scripts/verify-workspace.sh",
+        "src/gate2/__init__.py",
+        "src/gate2/branch_closure.py",
+        "src/gate2/cli.py",
+        "src/gate2/decision.py",
+        "src/gate2/discrimination.py",
+        "src/gate2/evidence.py",
+        "src/gate2/experiments.py",
+        "src/gate2/faults.py",
+        "src/gate2/maturity.py",
+        "src/gate2/measure.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-13-gate2-m2-m3-synthetic-reliability-scaffolding.md",
+        "docs/superpowers/specs/2026-09-13-gate2-reliability-measurement-fault-injection-recovery-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "controller/gate3/portfolio-v1",
@@ -2833,7 +3006,43 @@
         "src/gate3/AGENTS.md",
         "tests/gate3/AGENTS.md"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 40,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260913-gate3-plan-certification/lanes/lane-a-findings-closure.md",
+        "docs/agent-runs/run-20260913-gate3-plan-certification/lanes/lane-b-executability-ordering.md",
+        "docs/agent-runs/run-20260913-gate3-plan-certification/lanes/lane-c-contract-fidelity.md",
+        "docs/agent-runs/run-20260913-gate3-plan-certification/ledger.md",
+        "docs/agent-runs/run-20260913-gate3-residual-plan-repair/certification-outcome.md",
+        "docs/agent-runs/run-20260913-gate3-residual-plan-repair/ledger.md",
+        "docs/agent-runs/run-20260913-gate3-system-executable-plan-repair/CERTIFICATION_OUTCOME.md",
+        "docs/agent-runs/run-20260913-gate3-system-executable-plan-repair/EXECUTION_LEDGER.md",
+        "docs/agent-runs/run-20260913-gate3-system-executable-plan-repair/WORK_ORDER.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/a-temporal-model.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/b-fixture-matrix.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/c-editorial-plan-versioning.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/d-render-qc-boundary.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/f-m2-m3-criteria.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/g-pre-astra-evidence.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate3/AGENTS.md",
+        "src/gate3/AGENTS.md",
+        "tests/gate3/AGENTS.md"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-13-gate3-editing-qc-implementation.md",
+        "docs/superpowers/plans/2026-09-14-gate3-selected-candidate-implementation.md",
+        "docs/superpowers/plans/2026-09-14-gate3-selected-candidate-runtime-certification.md",
+        "docs/superpowers/specs/2026-09-13-gate3-editing-qc-approved-design.md",
+        "docs/superpowers/specs/2026-09-13-gate3-editing-qc-owner-resolutions-addendum.md",
+        "docs/superpowers/specs/2026-09-14-gate3-selected-candidate-orchestration-design.md"
+      ],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "dependabot/npm_and_yarn/reference-pack/recurser/source/frontend/npm_and_yarn-29cc12f3e6",
@@ -2872,7 +3081,18 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 1,
+      "unique_changed_path_sample": [
+        "reference-pack/recurser/source/frontend/package.json"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "design/four-gate-portfolio-orchestration-20260913",
@@ -2914,7 +3134,39 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 25,
+      "unique_changed_path_sample": [
+        "docs/audits/2026-09-13-four-gate-bootstrap-authority-final-check.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-branch-note-2.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-branching-note.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-current-head.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-end-of-planning.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-final-noop-marker.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-gate.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-implementation-not-started.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-no-local-execution.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-plan-durable.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-plan-final.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-plan-lineage.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-plan-readiness.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-plan-self-review.md",
+        "docs/audits/2026-09-13-four-gate-bootstrap-planning-ref-intent.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-13-four-gate-portfolio-bootstrap-activation-readme.md",
+        "docs/superpowers/plans/2026-09-13-four-gate-portfolio-bootstrap-plan-approval.md",
+        "docs/superpowers/plans/2026-09-13-four-gate-portfolio-bootstrap-plan.md",
+        "docs/superpowers/plans/README-four-gate-bootstrap-authority.md",
+        "docs/superpowers/specs/2026-09-13-four-gate-portfolio-orchestration-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-four-gate-portfolio-orchestration-design.md"
+      ],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "design/native-macos-gate0-execution-20260913-main",
@@ -3003,7 +3255,20 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 1,
+      "unique_changed_path_sample": [
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md"
+      ],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "diagnostic/python314-compat-spike-20260913",
@@ -3049,7 +3314,41 @@
         "tests/gate0/integration/test_ffmpeg_native_pts.py",
         "tests/gate0/unit/test_ffmpeg_native.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 18,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/ffmpeg-review.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/ffmpeg.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/runtime-profile.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/runtime.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/siglip.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/ledger.md",
+        "docs/audits/2026-09-13-macos-stage-a-verification.md",
+        "docs/diagnostics/2026-09-13-python314-native-compatibility-spike.md",
+        "docs/gate0/macos-stage-a-feasibility-receipt.md",
+        "docs/gate0/macos-stage-a-runtime-receipt.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "requirements/gate0-macos-stage-a.in"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "src/gate0/adapters/ffmpeg_native.py",
+        "tests/gate0/integration/test_ffmpeg_native_pts.py",
+        "tests/gate0/unit/test_ffmpeg_native.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "diagnostic/real-preview-failure-portfolio-v1",
@@ -3104,7 +3403,48 @@
         "experiments/persistent_local_index/tests/test_cli_e2e.py",
         "experiments/persistent_local_index/tests/test_embedding.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/TASK_PACKET.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/A.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/B.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/C.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/D.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/E.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/F.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/G.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/H.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/I.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/J.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/K.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/L.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/M.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/N.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "experiments/persistent_local_index/__init__.py",
+        "experiments/persistent_local_index/cli.py",
+        "experiments/persistent_local_index/embedding.py",
+        "experiments/persistent_local_index/indexer.py",
+        "experiments/persistent_local_index/local_model.py",
+        "experiments/persistent_local_index/media.py",
+        "experiments/persistent_local_index/model_space.py",
+        "experiments/persistent_local_index/search.py",
+        "experiments/persistent_local_index/storage.py",
+        "experiments/persistent_local_index/tests/conftest.py",
+        "experiments/persistent_local_index/tests/test_cli_e2e.py",
+        "experiments/persistent_local_index/tests/test_embedding.py",
+        "experiments/persistent_local_index/tests/test_indexer.py",
+        "experiments/persistent_local_index/tests/test_local_model.py",
+        "experiments/persistent_local_index/tests/test_media_pts.py"
+      ],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "diagnostic/stage-b-provider-probe-observability-20260913",
@@ -3159,7 +3499,55 @@
         "src/gate0/adapters/siglip_local.py",
         "src/gate0/feasibility/__init__.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 106,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/ffmpeg-remediation.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/post-remediation-cert-authority.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/post-remediation-cert-interfaces.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/post-remediation-cert-runtime.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/runtime-lock.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/runtime-profile.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/siglip.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/ledger.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/post-remediation-certification-closure-ledger.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/ffmpeg-review.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/ffmpeg.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/runtime-profile.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/runtime.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/siglip.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+        "scripts/gate0-macos-stage-a.py",
+        "scripts/run-stage-b-feasibility.sh",
+        "scripts/stage-b-build-app.sh",
+        "scripts/stage-b-discover-host.py",
+        "scripts/stage-b-loopback-sentinel.py",
+        "scripts/stage-b-render-entitlements.py",
+        "scripts/stage-b-signed-controller.py",
+        "scripts/verify-stage-b-sandbox.py",
+        "src/gate0/adapters/ffmpeg_native.py",
+        "src/gate0/adapters/siglip_local.py",
+        "src/gate0/feasibility/__init__.py",
+        "src/gate0/feasibility/macos_stage_a.py",
+        "src/gate0/feasibility/macos_stage_b_contract.py",
+        "src/gate0/feasibility/macos_stage_b_network.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "diagnostic/stage-b-signing-identity-root-cause-20260913",
@@ -3214,7 +3602,55 @@
         "src/gate0/feasibility/__init__.py",
         "src/gate0/feasibility/macos_stage_a.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 78,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/ffmpeg-remediation.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/post-remediation-cert-authority.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/post-remediation-cert-interfaces.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/post-remediation-cert-runtime.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/runtime-lock.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/runtime-profile.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/siglip.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/ledger.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/post-remediation-certification-closure-ledger.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/ffmpeg-review.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/ffmpeg.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/runtime-profile.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/runtime.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/siglip.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+        "scripts/gate0-macos-stage-a.py",
+        "scripts/run-stage-b-feasibility.sh",
+        "scripts/stage-b-build-app.sh",
+        "scripts/stage-b-discover-host.py",
+        "scripts/stage-b-loopback-sentinel.py",
+        "scripts/stage-b-render-entitlements.py",
+        "scripts/verify-stage-b-sandbox.py",
+        "src/gate0/adapters/ffmpeg_native.py",
+        "src/gate0/adapters/siglip_local.py",
+        "src/gate0/feasibility/__init__.py",
+        "src/gate0/feasibility/macos_stage_a.py",
+        "src/gate0/feasibility/macos_stage_b_contract.py",
+        "src/gate0/feasibility/macos_stage_b_network.py",
+        "src/gate0/feasibility/macos_stage_b_worker.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "docs/attempt4-reconciliation-v1",
@@ -3372,7 +3808,32 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        ".gitignore",
+        "docs/agent-runs/run-20260913-gate3-plan-certification/lanes/lane-a-findings-closure.md",
+        "docs/agent-runs/run-20260913-gate3-plan-certification/lanes/lane-b-executability-ordering.md",
+        "docs/agent-runs/run-20260913-gate3-plan-certification/lanes/lane-c-contract-fidelity.md",
+        "docs/agent-runs/run-20260913-gate3-plan-certification/ledger.md",
+        "docs/agent-runs/run-20260913-gate3-residual-plan-repair/certification-outcome.md",
+        "docs/agent-runs/run-20260913-gate3-residual-plan-repair/ledger.md",
+        "docs/agent-runs/run-20260913-gate3-system-executable-plan-repair/CERTIFICATION_OUTCOME.md",
+        "docs/agent-runs/run-20260913-gate3-system-executable-plan-repair/EXECUTION_LEDGER.md",
+        "docs/agent-runs/run-20260913-gate3-system-executable-plan-repair/WORK_ORDER.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/a-temporal-model.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/b-fixture-matrix.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/c-editorial-plan-versioning.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/d-render-qc-boundary.md",
+        "docs/agent-runs/run-20260913-gate3-wp1-architecture/lanes/f-m2-m3-criteria.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "experiment/gate3-builder-a-reuse-v1",
