@@ -385,13 +385,19 @@ class VerifierOwnedSealedDestination:
 class VerifierOwnedSigningIdentity:
     value: str
 
+@dataclass(frozen=True)
 class N4ASealCapability:
-    # opaque single-use production capability; no public scalar constructor
-    ...
+    _generation_identity: str
+    _shared_consumption_state: object
+    _transient_application_state: object
+    _factory_guard: object
 
+@dataclass(frozen=True)
 class N4ATransientApplication:
-    # opaque generation-scoped handle; no public path accessor or public scalar constructor
-    ...
+    _generation_identity: str
+    _subject_path: Path
+    _lifecycle_state: object
+    _factory_guard: object
 
 @dataclass(frozen=True)
 class N4AProductionResult:
@@ -461,6 +467,167 @@ N4A_PRIVATE_SUBJECT
 with shell=False and capture_output=True. A non-zero result, wrong generation, consumed/stale/forged handle, or subject substitution raises SIGNED_BYTES_NOT_VERIFIER_DERIVED. On success, the function returns stdout bytes exactly, with no decoding, plist reserialization, trimming, newline addition or normalization. Unit tests instrument only this fixed private leaf inside the test process and never execute real codesign.
 
 Commit B is never accepted by this API and is never the codesign subject.
+
+### 5.8 Remaining load-bearing cross-task signatures
+
+Git plumbing owned by Task 4:
+
+~~~python
+def read_blob_at(commit_sha: str, repository_path: str) -> bytes
+def blob_id_at(commit_sha: str, repository_path: str) -> str
+def object_type(object_id: str) -> Literal["commit", "tree", "blob"]
+def commit_parent(commit_sha: str) -> str
+def commit_tree(commit_sha: str) -> str
+def strict_ancestor(ancestor_commit: str, descendant_commit: str) -> bool
+def reachable_committed_generation_identities(
+    evaluation_commit: str,
+) -> tuple[str, ...]
+def additive_mdrt_paths(base_commit: str, head_commit: str) -> tuple[str, ...]
+~~~
+
+Mach-O / runtime objects used across Tasks 2, 3 and 6:
+
+~~~python
+@dataclass(frozen=True)
+class ParsedMachO:
+    selected_slice_offset: int
+    selected_slice_length: int
+    header: object
+    load_commands: tuple[object, ...]
+    dependency_edges: tuple[str, ...]
+
+@dataclass(frozen=True)
+class StableCensusResult:
+    namespace_a: tuple[object, ...]
+    namespace_b: tuple[object, ...]
+    census_a_native_images: tuple[tuple[str, bytes], ...]
+    native_manifest_rows: tuple[object, ...]
+    native_manifest_bytes: bytes
+    native_manifest_sha256: str
+    native_member_count: int
+
+def canonicalize_path_v1(path: PurePath, *, fs: CensusFS) -> CanonicalizationResult
+def capture_stable_census(base_root: PurePath, venv_root: PurePath, *, fs: CensusFS) -> StableCensusResult
+def serialize_native_manifest(result: StableCensusResult) -> bytes
+~~~
+
+The fs parameter is the filesystem observation boundary, not a parser/oracle selector. Production supplies the fixed OS-backed adapter; synthetic tests supply the deterministic fake.
+
+Snapshot boundary owned by Task 6:
+
+~~~python
+@dataclass(frozen=True)
+class FrozenSnapshotSet:
+    s1: FrozenArtifact
+    s2: FrozenArtifact
+    s3: FrozenArtifact
+    s4: FrozenArtifact
+    dependency_inventory: tuple[object, ...]
+
+def derive_frozen_snapshots(
+    verifier_inputs: VerifierSnapshotInputs,
+    producer_inputs: ProducerSnapshotInputs,
+) -> FrozenSnapshotSet
+
+def render_s2_from_s1(s1_bytes: bytes) -> bytes
+~~~
+
+Seal boundary owned by Task 9:
+
+~~~python
+@dataclass(frozen=True)
+class SealResult:
+    commit_sha: str
+    tree_sha: str
+    parent_s7_commit_sha: str
+    projection_members: tuple[tuple[str, str], ...]
+    identity_json_sha256: str
+
+def seal_n4b(
+    s7: S7AnchorCreateResult,
+    capability: N4ASealCapability,
+) -> SealResult
+~~~
+
+seal_n4b accepts no signed-image path, app path, bundle path, projection object or caller-provided signed bytes. The fresh capability carries the verifier-private transient application state from the immediately preceding N4a invocation. Pure projection helpers may accept synthetic byte trees inside tests, but the production N4b entry point cannot be retargeted.
+
+S8/policy boundary owned by Task 10:
+
+~~~python
+@dataclass(frozen=True)
+class S8Capture:
+    exact_bytes: bytes
+    sha256: str
+    parsed_policy: object
+
+def capture_and_evaluate_s8(
+    application: N4ATransientApplication,
+    exact_s1: FrozenArtifact,
+    seal: SealResult,
+) -> S8Capture
+~~~
+
+capture_and_evaluate_s8 calls extract_s8_from_n4a_application exactly once and derives expected policy only from exact_s1 plus frozen renderer/schema semantics.
+
+Result/package boundary owned by Task 12:
+
+~~~python
+@dataclass(frozen=True)
+class ResultArtifacts:
+    s11_bytes: bytes
+    s12_bytes: bytes
+    s10_bytes: bytes
+
+@dataclass(frozen=True)
+class PackageResult:
+    s13_commit_sha: str
+    parent_s9_commit_sha: str
+
+def build_result_artifacts(
+    inputs: S11Inputs,
+    tier1_result: Tier1GateResult,
+    reproducibility_inputs: object,
+    seal: SealResult,
+    s8: S8Capture,
+) -> ResultArtifacts
+
+def create_s13_package(
+    s9_commit_sha: str,
+    result_artifacts: ResultArtifacts,
+    s8: S8Capture,
+) -> PackageResult
+~~~
+
+### 5.9 Test-only helper contract
+
+All non-production names used in task snippets are owned explicitly; no test helper is an implementation interface.
+
+tests/gate0/conftest.py appends fixtures/factories with these callable shapes:
+
+~~~python
+def chain_fs(hops: int, *, host_limit: int | None = None) -> SyntheticCensusFS
+def cycle_fs() -> SyntheticCensusFS
+def tmp_git_repo() -> TmpGitRepo
+def frozen_artifacts() -> tuple[FrozenArtifact, FrozenArtifact, FrozenArtifact, FrozenArtifact]
+def snapshot_fixture() -> SnapshotFixture
+def frozen_s1() -> FrozenArtifact
+def frozen_s2() -> FrozenArtifact
+def verifier_destination() -> VerifierOwnedSealedDestination
+def verifier_identity() -> VerifierOwnedSigningIdentity
+def n4a_transient_application() -> N4ATransientApplication
+def forged_application() -> object
+def commit_b_reference() -> object
+def reference_fixture(reference_class: ReferenceClass) -> tuple[EvidenceReference, ReferenceResolutionContext, str]
+def retention_fixture() -> RetentionFixture
+def s11_inputs() -> S11Inputs
+def result_builder() -> ResultBuilder
+def retained_row21_fixture() -> RetainedRow21Fixture
+~~~
+
+Task-local helpers are defined in the test file before first use:
+- Task 2: make_thin_arm64, build_minimal_command_fixture, exercise_command_fixture;
+- Task 5: mutate_lower_hex;
+- Task 13: normative-matrix parser, row-id assignment and executor mapping.
 
 ## 6. P2 generation identity — exact implementation contract
 
@@ -1115,10 +1282,11 @@ def test_ordinal_is_one_plus_distinct_reachable_committed_identities(tmp_git_rep
     controller = tmp_git_repo.commit_s10_generation_ids(["g1", "g1", "g2"])
     assert derive_authority_tuple(controller).generation_ordinal == 3
 
-def test_reusing_committed_identity_fails(tmp_git_repo):
-    controller, reused = tmp_git_repo.controller_with_reusable_identity()
+def test_committed_identity_reuse_is_rejected():
+    candidate = "a" * 64
+    committed = ("b" * 64, candidate)
     with pytest.raises(EvidenceDagError) as exc:
-        derive_generation_identity_for_new_generation(controller, forced_test_collision=reused)
+        authority._reject_committed_identity_reuse(candidate, committed)
     assert exc.value.code is EvidenceFailureCode.GENERATION_IDENTITY_COLLISION
 ~~~
 
@@ -1270,7 +1438,7 @@ git commit -m "feat(gate0): add exact S7 anchor"
 
 ~~~python
 def test_n4a_primitive_has_exactly_five_retained_fields():
-    assert fields(N4ABoundaryPrimitive) == (
+    assert tuple(f.name for f in fields(N4ABoundaryPrimitive)) == (
         "format",
         "renderer_input_sha256",
         "renderer_input_octets",
@@ -1288,7 +1456,7 @@ def test_build_adapter_passes_only_verifier_owned_s2_destination_and_identity(
         observed["cwd"] = cwd
         observed["env"] = dict(env)
         verifier_destination.materialize_fake_application()
-        return ProcessResult(returncode=0, stdout=b"", stderr=b"")
+        return subprocess.CompletedProcess(argv, 0, stdout=b"", stderr=b"")
 
     monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
     result = measure_and_handoff_n4a(
@@ -1350,12 +1518,11 @@ Task 7 is mandatory because P5a requires parent(B) = S7.
 
 ~~~python
 def test_s9_parent_is_exact_s7_and_projection_is_additive(
-    tmp_git_repo, s7_anchor, n4a_result, synthetic_signed_image
+    tmp_git_repo, s7_anchor, n4a_result_with_synthetic_application
 ):
     b = seal_n4b(
         s7=s7_anchor,
-        capability=n4a_result.seal_capability,
-        signed_image=synthetic_signed_image,
+        capability=n4a_result_with_synthetic_application.seal_capability,
     )
     assert commit_parent(b.commit_sha) == s7_anchor.commit_sha
     assert projection_paths(b) == EXPECTED_PROJECTION_PATHS
@@ -1416,7 +1583,12 @@ def test_n5_positive_subject_binding_and_exact_s8_bytes(
 
     def fake_leaf(application):
         seen.append(application)
-        return ProcessResult(returncode=0, stdout=exact, stderr=b"diagnostic")
+        return subprocess.CompletedProcess(
+            args=["/usr/bin/codesign", "-d", "--entitlements", ":-"],
+            returncode=0,
+            stdout=exact,
+            stderr=b"diagnostic",
+        )
 
     monkeypatch.setattr(s8mod, "_run_codesign_entitlements", fake_leaf)
     observed = extract_s8_from_n4a_application(n4a_transient_application)
@@ -1638,6 +1810,9 @@ def test_tier1_has_exact_row_kinds_and_count():
     assert TIER1_ROW_DEFINITIONS[20].predicate_ids == ()
 
 def test_tier1_row21_retained_evidence_reverification_only(retained_row21_fixture, monkeypatch):
+    def forbidden_call(*args, **kwargs):
+        raise AssertionError("row 21 must be repository-only")
+
     monkeypatch.setattr(retained_row21_fixture, "host_dependency_observer", forbidden_call)
     monkeypatch.setattr(retained_row21_fixture, "codesign_leaf", forbidden_call)
     result = evaluate_row21_retained_reverification(retained_row21_fixture.subject)
@@ -2054,7 +2229,7 @@ paths = sorted(Path("src/gate0/feasibility").glob("macos_stage_b_evidence_*.py")
 paths += [Path("scripts/stage-b-evidence-dag.py")]
 for path in paths:
     text = path.read_text(encoding="utf-8")
-    for marker in ("TODO", "TBD", "FIXME", "XXX"):
+    for marker in ("TO" + "DO", "T" + "BD", "FIX" + "ME", "X" + "XX"):
         if marker in text:
             raise SystemExit(f"placeholder marker {marker} in {path}")
 
@@ -2254,7 +2429,7 @@ Independent plan review must mechanically falsify, not merely read, the followin
 9. writer ownership is exclusive;
 10. every load-bearing cross-task interface has exact type/signature and failure representation;
 11. every behavior task has exact RED and GREEN command closure;
-12. no TODO/TBD/FIXME/XXX marker or unresolved interface placeholder remains;
+12. no unresolved work-marker or unresolved interface placeholder remains;
 13. P2 contains the exact four tuple members, fixed applicable-plan path and ordinal rule;
 14. native-manifest serialization contains no newline/separator;
 15. production M1R classifier accepts bytes only and no parser selector;
