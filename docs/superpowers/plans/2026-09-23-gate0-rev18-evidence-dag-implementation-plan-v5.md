@@ -5503,9 +5503,9 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
     "tests/gate0/unit/test_evidence_adversarial.py::test_normal_return_with_wrong_observed_detail_fails",
     "tests/gate0/unit/test_evidence_constants.py::test_all_concrete_plan_snippets_bind_fixture_names",
     "tests/gate0/unit/test_evidence_anchor.py::test_verified_context_and_s7_share_exact_tmp_repo_lineage",
-    "tests/gate0/unit/test_evidence_anchor.py::test_repository_root_discovery_leaf_is_private_zero_argument",
+    "tests/gate0/unit/test_evidence_git.py::test_repository_root_discovery_leaf_is_private_zero_argument",
     "tests/gate0/unit/test_evidence_anchor.py::test_tmp_repo_monkeypatch_is_test_only_nonretained",
-    "tests/gate0/unit/test_evidence_constants.py::test_censusfs_protocol_is_fv8_machine_truth",
+    "tests/gate0/unit/test_evidence_constants.py::test_censusfs_expected_protocol_record_is_exact",
     "tests/gate0/unit/test_evidence_constants.py::test_protocol_missing_extra_or_mismatch_fails_fv8",
     "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_unknown_simple_command_rejected",
     "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_unknown_path_option_rejected",
@@ -5537,7 +5537,9 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
     "tests/gate0/unit/test_evidence_runtime.py::test_census19_combined_or_synthesized_mutation_cannot_satisfy_row",
     "tests/gate0/unit/test_evidence_boundary.py::test_oracle_inspector_cannot_echo_expectation",
     "tests/gate0/unit/test_evidence_adversarial.py::test_all_316_construction_specs_have_concrete_action_semantics",
-    "tests/gate0/unit/test_evidence_adversarial.py::test_construction_pipeline_has_no_expectation_access"
+    "tests/gate0/unit/test_evidence_adversarial.py::test_construction_pipeline_has_no_expectation_access",
+    "tests/gate0/unit/test_evidence_runtime.py::test_censusfs_protocol_is_fv8_machine_truth",
+    "tests/gate0/unit/test_evidence_git.py::test_verified_context_uses_real_verifier_at_exact_s7_commit"
   ],
   "param_families": [
     {
@@ -5887,7 +5889,7 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
       ]
     },
     {
-      "prefix": "tests/gate0/unit/test_evidence_boundary.py::test_oracle_inspection_record",
+      "prefix": "tests/gate0/unit/test_evidence_boundary.py::test_oracle_request_is_observed_then_compared",
       "ids": [
         "A01",
         "A02",
@@ -6404,7 +6406,7 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
 
 Expansion law: start with every singleton literal; for each parameter family append `[` + each listed id + `]` to the exact prefix; sort the resulting list; require pre-deduplication cardinality == set cardinality.
 
-The v5 grammar expands to exactly **914** node IDs. Duplicate node IDs = 0. Implementation may not add, remove or rename an Evidence-DAG test node without a later approved plan successor.
+The v5 grammar expands to exactly **916** node IDs. Duplicate node IDs = 0. Implementation may not add, remove or rename an Evidence-DAG test node without a later approved plan successor.
 
 ## 8. Load-bearing algorithm/test closure
 
@@ -21129,7 +21131,7 @@ Implementation ownership remains the accepted v3 mapping: P1 Task5; P2 Task5; P3
 
 ### 10.1 FV1 — exact plan-owned collection and exact execution
 
-The exact expected v5 set is the §7 expansion: **914** unique node IDs, duplicate IDs zero. Execution command is exactly:
+The exact expected v5 set is the §7 expansion: **916** unique node IDs, duplicate IDs zero. Execution command is exactly:
 
 ~~~bash
 PYTHONPATH=src "$GATE0_PY" - <<'PY'
@@ -21141,7 +21143,7 @@ from tests.gate0.unit.evidence_dag_fixtures import ExactOutcomeRecorder
 
 plan = load_plan_contract(Path(os.environ["G0_REV18_V5_PLAN_PATH"]))
 expected = plan.expand_expected_new_test_node_ids()
-if len(expected) != 914 or len(set(expected)) != 914:
+if len(expected) != 916 or len(set(expected)) != 916:
     raise SystemExit("FV1 inventory mismatch")
 recorder = ExactOutcomeRecorder()
 code = pytest.main(["-q", "-ra", *expected], plugins=[recorder])
@@ -21153,14 +21155,14 @@ if tuple(snap["executed_node_ids"]) != tuple(sorted(expected)):
     raise SystemExit("FV1 execution mismatch")
 if snap["deselected_node_ids"] or snap["collection_errors"]:
     raise SystemExit("FV1 deselection/collection error")
-if len(outcomes) != 914 or any(outcomes[n] != "PASSED" for n in expected):
+if len(outcomes) != 916 or any(outcomes[n] != "PASSED" for n in expected):
     raise SystemExit("FV1 terminal outcome mismatch")
 if code != 0:
     raise SystemExit(code)
 PY
 ~~~
 
-FV1 requires: collected pre-deselection set == exact plan set; executed set == exact plan set; one terminal status per expected node; PASSED=914; FAILED=0; ERROR=0; SKIPPED=0; XFAILED=0; XPASSED=0; DESELECTED=0; collection-errors empty.
+FV1 requires: collected pre-deselection set == exact plan set; executed set == exact plan set; one terminal status per expected node; PASSED=916; FAILED=0; ERROR=0; SKIPPED=0; XFAILED=0; XPASSED=0; DESELECTED=0; collection-errors empty.
 
 ### 10.2 FV2 — deterministic historical baseline
 
@@ -21171,7 +21173,7 @@ Load `.git/gate0-rev18-prechange-baseline-v3.json`, then rerun full `tests/gate0
 - exact `node_id -> terminal outcome`;
 - collection-errors exact.
 
-Current collection may differ from baseline only by the exact §7 914-node additive set. Historical exception mapping is exactly `{}`. The synthetic hook-order regression must produce byte-identical recorder snapshots under both ordinary plugin registration orders because recorder collection is `tryfirst=True`.
+Current collection may differ from baseline only by the exact §7 916-node additive set. Historical exception mapping is exactly `{}`. The synthetic hook-order regression must produce byte-identical recorder snapshots under both ordinary plugin registration orders because recorder collection is `tryfirst=True`.
 
 ### 10.3 FV3 — plan-owned transitive effect policy
 
@@ -21522,7 +21524,7 @@ def test_effect_scanner_unresolved_dynamic_local_edge_fails_closed():
     assert result.failed_closed is True
 ~~~
 
-Additional RED nodes implement the exact §7 names for recorder double-terminal rejection, hook-order independence, effect process/network/traversal classification, unknown external import failure, command-ledger schema/coverage/forbidden-command rejection, FV4 artifact/receipt contradiction cases, FV5 PRE/POST/missing/extra cases, helper-owner uniqueness, protocol synthetic mismatch falsifiers and exact 914-node inventory expansion. Their helper contracts are in §§5–6; no unnamed helper is permitted.
+Additional RED nodes implement the exact §7 names for recorder double-terminal rejection, hook-order independence, effect process/network/traversal classification, unknown external import failure, command-ledger schema/coverage/forbidden-command rejection, FV4 artifact/receipt contradiction cases, FV5 PRE/POST/missing/extra cases, helper-owner uniqueness, protocol synthetic mismatch falsifiers and exact 916-node inventory expansion. Their helper contracts are in §§5–6; no unnamed helper is permitted.
 
 RED command:
 
@@ -21547,7 +21549,7 @@ GREEN command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_constants.py -q
 ~~~
 
-Expected GREEN result: all Task-1 nodes pass and the plan-owned inventory expands to exactly 914 unique IDs.
+Expected GREEN result: all Task-1 nodes pass and the plan-owned inventory expands to exactly 916 unique IDs.
 
 Exact commit:
 
