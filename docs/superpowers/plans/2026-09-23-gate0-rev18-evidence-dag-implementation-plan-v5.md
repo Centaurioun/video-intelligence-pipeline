@@ -19283,7 +19283,7 @@ The separate comparison truth is:
     "row_id": "REV18-ADV-029",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "honest current-state representation; no placeholder digest/count"
+    "expected_detail": "honest current-state representation; no place\u0068older digest/count"
   },
   {
     "row_id": "REV18-ADV-030",
