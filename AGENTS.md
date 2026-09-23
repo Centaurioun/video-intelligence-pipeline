@@ -84,9 +84,7 @@
 26. Child completion is not acceptance. The parent verifies the referenced commit/state, checks stale-base and ownership conditions, then records an explicit disposition before integration.
 27. After durable handoff/disposition, explicitly close/terminate the child when supported. If explicit closure is unavailable, mark it terminal/inactive and never reuse it for new work.
 28. Child worktrees/branches may be removed only after required state is durable and the candidate is dispositioned. Milestone execution branches, not canonical main, are the ordinary remote durability surface during execution Goals; canonical-main integration requires separate explicit owner authority.
-29. Preferred delegation depth is `Root Orchestrator -> Area Lead -> Worker` when the runtime positively supports compliant nested delegation. Workers do not spawn another generation by default. If nested delegation is unavailable or unverifiable, flatten to `Root -> Workers` rather than blocking the Goal. A subagent may not spawn grandchildren
-    unless the governing task explicitly permits it and the same executor-specific model/reasoning policy,
-    isolation, persistence, compact-handoff, and closure rules can be enforced.
+29. Preferred delegation depth is `Root Orchestrator -> Area Lead -> Worker` when the runtime positively supports compliant nested delegation. Workers do not spawn another generation by default. If nested delegation is unavailable or unverifiable, flatten to `Root -> Workers` rather than blocking the Goal.
 30. Treat the repository as durable memory across context compaction or fresh
     sessions. Recover orchestrated work from `AGENTS.md`, the governing issue,
     `docs/agent-runs/` ledger/memos, git SHAs, and current contracts rather than
@@ -102,59 +100,17 @@
     reset, clean, force-push, or silently merge/rebase divergence. No child may be
     spawned until the exact synchronized base SHA or an explicit sync blocker is
     recorded.
-33. Before any end-of-turn push, fetch again to detect remote advancement, run
-    required verifier/secret/task checks, commit only authorized current-turn
-    tracked changes, and require a fast-forward-safe non-force push. After push,
-    fetch/compare again and require local `HEAD == origin/main`, then run the
-    pushed-state verifier when applicable.
-34. A read-only repo turn still performs final fetch/compare; it creates no
-    artificial commit. If safely behind-only, fast-forward before ending. Never
-    auto-add or delete pre-existing untracked files merely to make the trees look
-    identical.
-35. A repo-working main-agent turn ends either `SYNCED` with fresh local/remote SHA
-    equality evidence, or `SYNC_BLOCKED_<reason>` with all work preserved and the
-    blocker reported. Do not claim push/sync success from stale observation.
-36. Subagent lane branches remain local by default and are excluded from the
-    canonical sync requirement. Accepted child work becomes remotely durable only
-    after main-agent integration into `main` and successful end-of-turn canonical
-    synchronization.
-37. **Parallel-first orchestration is the repository default.** Before doing
-    substantial review, research, planning, remediation analysis, or implementation
-    decomposition serially, the main agent MUST partition the work into genuinely
-    independent lanes and spawn all useful independent lanes in the same wave.
-    Serialization is reserved for true dependency edges, canonical integration,
-    and final certification.
-38. Use the highest safe concurrency supported by the current harness and task.
-    For broad review/research, target roughly 8–16 useful concurrent executor-policy-compliant
-    lanes and use up to 24 when that many non-overlapping scopes genuinely exist.
-    Narrow tasks may use fewer. Do not create duplicate reviewers merely to reach
-    a number; each lane must have a distinct question, evidence surface, or
-    ownership boundary.
-39. Prefer the convergence pattern **parallel discovery → union/deduplication of
-    findings → one main-agent remediation/integration pass → deterministic/static
-    checks → parallel certification**. Do not default to the slow serial pattern
-    reviewer → patch → new reviewer → patch. All reviewers in one wave must start
-    from the same frozen SHA so their findings can be merged coherently.
-40. For certification after remediation, default to 3 independent executor-policy-compliant
-    certifier lanes in parallel from the same frozen SHA. The main agent resolves
-    the union of justified blockers once. If all certifiers pass or only
-    non-blocking comments remain, proceed to closeout. If blockers remain, use at
-    most one additional remediation/certification generation unless the user
-    explicitly authorizes more.
-41. Multi-agent convergence is bounded. The default maximum is two remediation
-    generations per task after the first discovery wave. If material blockers
-    still remain, stop with the task's `*_NEEDS_WORK` verdict rather than entering
-    an unbounded perfection loop. A later task may address the residual blockers
-    directly.
-42. Close children aggressively. As soon as a child's committed memo/handoff is
-    verified and dispositioned, explicitly terminate/close it and clean its
-    worktree when safe. Do not leave completed child instances active while the
-    main agent performs unrelated integration work.
-43. Use deterministic/static tooling before spending another reviewer wave.
-    Mechanically detectable issues such as undefined symbols, duplicate owners,
-    missing paths, schema-count mismatches, placeholder text, task/test matrix
-    inconsistencies, and invalid references should be checked and fixed by the
-    main agent before spawning certification lanes.
+33. Before any execution-branch push, fetch again to detect remote advancement, run required verifier/secret/task checks, commit only authorized Goal work, and require a fast-forward-safe non-force push.
+34. A read-only repo turn performs final fetch/compare and creates no artificial commit. Never auto-add/delete unknown filesystem state merely to make trees look identical.
+35. A repo-working Goal reports execution-branch synchronization separately from canonical-main observation. Do not claim push/sync success from stale evidence.
+36. Accepted child work becomes remotely durable through the owning milestone execution branch when authorized; ordinary execution does not require canonical-main integration.
+37. **Execution-first parallel orchestration is the repository default.** Partition genuinely independent READY work and dispatch as much useful dependency-safe capacity as the harness, ownership graph, and resource policy safely allow.
+38. Concurrency is adaptive, not a quota. Do not leave useful READY work idle, but never manufacture duplicate tasks or overlapping writers merely to occupy slots.
+39. Use continuous rolling-frontier scheduling: child finishes -> verify scheduler/integration facts -> disposition/integrate safely -> close -> unlock dependencies -> refill capacity immediately.
+40. Ordinary development does **not** use reviewer/certifier swarms or repeated review-remediation-certification loops. BUILD / ENABLE / REPAIR consume normal execution capacity; formal review/certification is deferred to a later owner-directed epoch.
+41. Unexpected failures enter systematic-debugging and bounded remediation. Default maximum is three evidence-supported failed repair generations for the same load-bearing Problem/root-cause family; after exhaustion, preserve the Problem, park affected descendants, and continue independent READY work.
+42. Before completion claims, use deterministic/static/test verification appropriate to the milestone. Verification is not certification.
+43. Mechanically detectable issues such as undefined symbols, duplicate owners, invalid references, schema/artifact inconsistencies, stale bases, and path/contract ownership conflicts should be checked before spending additional agent capacity.
 
 51. For milestone Goals, follow the bounded autonomous failure-remediation loop
     in `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`:
