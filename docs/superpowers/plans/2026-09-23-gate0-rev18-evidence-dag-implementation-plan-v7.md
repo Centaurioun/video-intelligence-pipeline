@@ -1606,7 +1606,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       "stdin_mode": "EXACT_BYTES",
       "stdin_block_id": "FV_DRIVER_PY",
       "expected_stdin_octets": 4357,
-      "expected_stdin_sha256": "b95d5b3db74fd726e8cad769721454cde87a70e365fe293a0a9da9220d5adfad"
+      "expected_stdin_sha256": "c01d5d66aa27da7081376d197973040c98f9e0210c1bb82559214d2ad4b1a829"
     },
     {
       "task_step_id": "FV7_STATIC_PYTEST",
@@ -23584,7 +23584,7 @@ V7 closes V6R2-F02 with an exact source-region contract. Task 1 must place exact
 
 `# BEGIN G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1` → exact bytes below → `# END G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1`.
 
-The block is exactly **14237 UTF-8 octets** with SHA-256 `58963cd766d26d2bcf25e95be9ed330d5d6cadd8b4f7cd6e27b344aabedaaf64`.
+The block is exactly **14929 UTF-8 octets** with SHA-256 `80eab8c6915a5c8d292416710e3f84327697b77d34eb2434125b622624b966a8`.
 
 <!-- BEGIN EFFECT_SCANNER_SOURCE_CONTRACT_PY -->
 ~~~python
@@ -23776,11 +23776,19 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 function_nodes[f"{module_name}.{node.name}"] = (path_text, node)
+            elif isinstance(node, ast.ClassDef):
+                for member in node.body:
+                    if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        function_nodes[
+                            f"{module_name}.{node.name}.{member.name}"
+                        ] = (path_text, member)
 
     local_function_names = set(function_nodes)
 
     for function_key, (path_text, fn) in function_nodes.items():
         module_name = function_key.split(".", 1)[0]
+        function_name = function_key.split(".", 1)[1]
+        owner_key = function_key.rsplit(".", 1)[0]
         aliases = dict(module_aliases[module_name])
         path_bindings: set[str] = set()
 
@@ -23847,7 +23855,7 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
                     EffectScanFinding(
                         kind=EffectKind.EFFECT_UNKNOWN,
                         module=module_name,
-                        function=fn.name,
+                        function=function_name,
                         symbol="<dynamic-call>",
                         line=node.lineno,
                     )
@@ -23859,6 +23867,10 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
                 local_target = symbol
             elif "." not in symbol:
                 candidate = f"{module_name}.{symbol}"
+                if candidate in local_function_names:
+                    local_target = candidate
+            elif symbol.startswith("self.") or symbol.startswith("cls."):
+                candidate = f"{owner_key}.{symbol.split('.', 1)[1]}"
                 if candidate in local_function_names:
                     local_target = candidate
             if local_target is not None:
@@ -23877,7 +23889,7 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
                     EffectScanFinding(
                         kind=kind,
                         module=module_name,
-                        function=fn.name,
+                        function=function_name,
                         symbol=symbol,
                         line=node.lineno,
                     )
@@ -23991,7 +24003,7 @@ PLAN_BEGIN = "<!-- BEGIN EFFECT_SCANNER_SOURCE_CONTRACT_PY -->\n"
 PLAN_END = "<!-- END EFFECT_SCANNER_SOURCE_CONTRACT_PY -->\n"
 IMPL_BEGIN = "# BEGIN G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1\n"
 IMPL_END = "# END G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1\n"
-EXPECTED_SCANNER_SHA256 = "58963cd766d26d2bcf25e95be9ed330d5d6cadd8b4f7cd6e27b344aabedaaf64"
+EXPECTED_SCANNER_SHA256 = "80eab8c6915a5c8d292416710e3f84327697b77d34eb2434125b622624b966a8"
 
 plan_text = os.environ["G0_REV18_V7_PLAN_PATH"]
 approved_blob = os.environ["G0_REV18_APPROVED_PLAN_BLOB"]
@@ -24078,7 +24090,7 @@ verify_fv8(plan)
 PY
 ~~~
 
-The exact stdin block id is `FV_DRIVER_PY`; exact body = **4357 octets**, SHA-256 `b95d5b3db74fd726e8cad769721454cde87a70e365fe293a0a9da9220d5adfad`. The driver has no fallback. It independently proves approved V7 plan identity and scanner-source conformance before FV3. PRE_RECEIPT uses `receipt=None`; POST_RECEIPT requires the exact receipt path and exact ledger/control-input/static/VCS agreement.
+The exact stdin block id is `FV_DRIVER_PY`; exact body = **4357 octets**, SHA-256 `c01d5d66aa27da7081376d197973040c98f9e0210c1bb82559214d2ad4b1a829`. The driver has no fallback. It independently proves approved V7 plan identity and scanner-source conformance before FV3. PRE_RECEIPT uses `receipt=None`; POST_RECEIPT requires the exact receipt path and exact ledger/control-input/static/VCS agreement.
 
 ### 10.7 FV7 — static shell proof only
 
