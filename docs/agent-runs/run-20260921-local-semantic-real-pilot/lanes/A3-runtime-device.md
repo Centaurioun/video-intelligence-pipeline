@@ -40,4 +40,3 @@ Both executables responded successfully to `-hide_banner -version`. No decode or
 ## Lane verdict
 
 `RUNTIME_DEVICE_PARTIAL`: Python and FFmpeg are present and identified, but the active interpreter lacks the real semantic runtime dependencies (`torch`, Pillow, and pytest). MPS capability is `NOT_OBSERVED`. This lane provides no authorization to install dependencies or load a model; a later pilot setup step must resolve the dependency/runtime environment before real local-semantic execution.
-

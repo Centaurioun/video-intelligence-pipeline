@@ -2,11 +2,68 @@
 
 **Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
 **Update frequency:** only after material orchestration/design changes  
-**Last refreshed:** 2026-09-15  
+**Last refreshed:** 2026-09-22  
 **Execution authority:** none created by this document; current explicit user authorization controls  
-**Latest reconciliation:** `docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md`  
-**Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
-**Ref snapshot:** dated 2026-09-15; re-fetch the Gate controller refs before treating any SHA below as current.
+**Latest reconciliation:** `docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md`  
+**Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`
+
+---
+
+## 0. 2026-09-24 Execution Portfolio / Next-Plan Override
+
+This section supersedes older routine orchestration/topology instructions below where they conflict. Older Gate-specific topology/state remains historical context and scientific evidence as labeled.
+
+### Current orchestration
+
+The preferred working model is now the **execution-first Execution Portfolio**.
+
+Governing process protocols:
+
+- `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+- `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
+- `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+- `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+- `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+- `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
+
+Execution principles:
+
+- Goals are milestone-sized.
+- Multiple independent milestone roots may execute concurrently in isolated linked worktrees.
+- Root agents are scheduler/dependency/integration controllers for their own milestone branch, not default inline workers.
+- Substantive work is delegated aggressively when clean ownership exists.
+- Preferred hierarchy is Root -> Area Lead -> Worker; flatten when nested delegation is unavailable.
+- Rolling-frontier scheduling refills capacity continuously.
+- Intermediate reviewer/certifier swarms are not the ordinary development loop.
+- TDD, debugging, tests, deterministic verification, and evidence discipline remain.
+- Roots never merge canonical main.
+- Actual overlap/semantic conflicts are analyzed before later integration.
+- Final review/certification is a later owner-directed epoch.
+
+### Current resource policy
+
+Current resource authority:
+
+`docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+
+Logical root/child concurrency is adaptive. Heavy local model/FFmpeg execution remains separately serialized or explicitly leased, with max 1 without new accepted measurement.
+
+### Current executable product evidence
+
+The accepted real-source FVS / bounded non-production preview evidence and historical Gate evidence below remain intact. This process override does not upgrade any Gate, evidence class, production status, provider/model authority, or protected/archive-media authority.
+
+### Immediate next sequence
+
+Before substantive Codex execution:
+
+1. complete/verify canonical process-policy promotion;
+2. run the separate branch-hygiene task;
+3. run Goal 0 non-destructive local/remote convergence/bootstrap;
+4. derive the current Execution Portfolio DAG from actual code/dependencies;
+5. launch only genuinely independent root milestone Goals.
+
+Do not reuse the old one-root/four-permanent-Gate-worktree topology as a mandatory current execution structure merely because it remains documented historically below.
+
 
 ---
 

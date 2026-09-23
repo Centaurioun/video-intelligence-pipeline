@@ -73,7 +73,7 @@ def _probe(source: Path, run_dir: Path) -> RealSourceProbeBinding:
         selected_stream_index=0,
         timebase_num=1,
         timebase_den=1000,
-        ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "pts_ticks": [40, 80]},
+        ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0, "pts_ticks": [40, 80]},
         probe_digest="a" * 64,
         probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),

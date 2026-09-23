@@ -55,7 +55,7 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
         selected_stream_index=0,
         timebase_num=1,
         timebase_den=1000,
-        ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "pts_ticks": [40, 80]},
+            ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0, "pts_ticks": [40, 80]},
         probe_digest="b" * 64,
         probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
@@ -123,7 +123,7 @@ def test_prepare_real_source_fails_closed_on_retrieval_error(tmp_path: Path, mon
     probe = RealSourceProbeBinding(
         source_path=source, source_revision_id="rev-generated-1", source_sha256=digest,
         source_byte_count=source.stat().st_size, selected_stream_index=0, timebase_num=1,
-        timebase_den=1000, ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "pts_ticks": [40, 80]},
+        timebase_den=1000, ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0, "pts_ticks": [40, 80]},
         probe_digest="c" * 64, probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         raw_probe_artifact_ref=str(run_dir / "probe-raw.json"), canonical_probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         policy_identity="policy-real-source-test",

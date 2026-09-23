@@ -1,10 +1,10 @@
 # Lane Q1 — Frozen real-media query analysis
 
-**Run:** `run-20260921-local-semantic-real-pilot`  
-**Lane:** `Q1-analysis`  
-**Base SHA:** `9758d681a70b12cfd751370481c1aeaf365c4a2e`  
-**Effective model/reasoning:** `gpt-5.6-luna` / `medium` (Luna Medium)  
-**Frozen query:** `two young women taking a selfie inside a shopping mall`  
+**Run:** `run-20260921-local-semantic-real-pilot`
+**Lane:** `Q1-analysis`
+**Base SHA:** `9758d681a70b12cfd751370481c1aeaf365c4a2e`
+**Effective model/reasoning:** `gpt-5.6-luna` / `medium` (Luna Medium)
+**Frozen query:** `two young women taking a selfie inside a shopping mall`
 **Approximate anchor:** `3.0 s` (post-hoc evaluation anchor, not an edit boundary)
 
 ## Frozen Top-5 interpretation

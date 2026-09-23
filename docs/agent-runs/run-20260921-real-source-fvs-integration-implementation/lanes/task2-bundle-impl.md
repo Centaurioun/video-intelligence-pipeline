@@ -38,4 +38,3 @@ No HumanDecision, plan, service, media, provider, model, or network behavior was
 - changed paths: `src/vip_fvs/review_bundle.py`, this memo
 - verdict: `CANDIDATE_READY`
 - blockers: none
-

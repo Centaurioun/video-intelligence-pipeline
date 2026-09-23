@@ -35,6 +35,16 @@ def _is_sha256(value: Any) -> bool:
     return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
 
 
+def _timebase(value: Any) -> tuple[int, int]:
+    if not isinstance(value, Mapping) or set(value) != {"num", "den"}:
+        raise ValueError("TIMEBASE_INVALID")
+    num, den = value["num"], value["den"]
+    if (isinstance(num, bool) or not isinstance(num, int) or num <= 0
+            or isinstance(den, bool) or not isinstance(den, int) or den <= 0):
+        raise ValueError("TIMEBASE_INVALID")
+    return num, den
+
+
 def _authority_from_plan(plan_artifacts: Any, authorization: Any) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     """Return the pinned refinement and authorization preimage without producer observations."""
     if plan_artifacts is None or authorization is None:
@@ -95,6 +105,8 @@ def _evidence_facts(path: Path, expected_digest: str, selected_stream: int | Non
             return int(value.strip())
         return None
     if isinstance(payload.get("pts_ticks"), list):
+        if selected_stream is not None and payload.get("stream_index") != selected_stream:
+            raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
         values.extend(v for v in (as_tick(item) for item in payload["pts_ticks"]) if v is not None)
     for key, fields in (("frames", ("best_effort_timestamp", "pts", "pkt_pts")), ("packets", ("pts",))):
         rows = payload.get(key, [])
@@ -102,8 +114,13 @@ def _evidence_facts(path: Path, expected_digest: str, selected_stream: int | Non
             for item in rows:
                 if not isinstance(item, Mapping):
                     continue
-                if selected_stream is not None and item.get("stream_index") is not None and item.get("stream_index") != selected_stream:
-                    continue
+                if selected_stream is not None:
+                    if "stream_index" not in item:
+                        if any(as_tick(item.get(field)) is not None for field in fields):
+                            raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
+                        continue
+                    if item.get("stream_index") != selected_stream:
+                        continue
                 for field in fields:
                     value = item.get(field)
                     tick = as_tick(value)
@@ -181,7 +198,7 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
                    authorization: Any | None = None,
                    source_evidence_path: str | Path | None = None,
                    source_probe_runner: Any | None = None,
-                   strict_artifact_digests: bool = False) -> PreviewVerification:
+                   strict_artifact_digests: bool = True) -> PreviewVerification:
     """Re-read and verify one preview; raise a stable refusal on any mismatch."""
     if not isinstance(artifact, PreviewArtifact):
         raise ValueError("ARTIFACT_TYPE_INVALID")
@@ -213,16 +230,17 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
             # The producer artifact is untrusted: once sealed authority is
             # available, malformed, missing, and substituted digests all fail
             # closed rather than being treated as legacy placeholders.
-            if (strict_artifact_digests or _is_sha256(actual)) and actual != auth_values[name]:
+            if actual != auth_values[name]:
                 raise ValueError(reason)
         if artifact.source_revision_id != refinement.get("source_revision_id"):
             raise ValueError("SOURCE_REVISION_MISMATCH")
         interval = refinement.get("source_pts_interval", {})
         tb = refinement.get("timebase", {})
+        tb_num, tb_den = _timebase(tb)
         stream = refinement.get("selected_stream_index")
         if (artifact.source_start_pts, artifact.source_end_pts) != (interval.get("start"), interval.get("end")):
             raise ValueError("PTS_INTERVAL_MISMATCH")
-        if (artifact.source_timebase_num, artifact.source_timebase_den) != (tb.get("num"), tb.get("den")):
+        if (artifact.source_timebase_num, artifact.source_timebase_den) != (tb_num, tb_den):
             raise ValueError("TIMEBASE_MISMATCH")
         if not isinstance(source_evidence_path, (str, Path)):
             source_evidence_path = refinement.get("source_probe_artifact_ref") or refinement.get("evidence_artifact_ref")
@@ -233,7 +251,7 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
             raise ValueError("SOURCE_DIGEST_MISMATCH")
         if evidence.get("stream_index") is not None and evidence.get("stream_index") != stream:
             raise ValueError("STREAM_MISMATCH")
-        if evidence.get("media_timescale") is not None and evidence.get("media_timescale") != tb.get("den"):
+        if evidence.get("media_timescale") is not None and evidence.get("media_timescale") != tb_den:
             raise ValueError("TIMEBASE_MISMATCH")
         source_probe_runner = source_probe_runner or probe_runner
         if source_probe_runner is None:
@@ -243,7 +261,7 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
             raise ValueError("STREAM_MISMATCH")
         if artifact.selected_stream_index != measured_stream:
             raise ValueError("PRODUCER_STREAM_MISMATCH")
-        if measured_timebase != f"{tb.get('num')}/{tb.get('den')}" :
+        if measured_timebase != f"{tb_num}/{tb_den}" :
             raise ValueError("TIMEBASE_MISMATCH")
         start, end = interval.get("start"), interval.get("end")
         if start not in independent_pts:

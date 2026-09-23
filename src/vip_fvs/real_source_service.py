@@ -153,18 +153,20 @@ def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     for key in ("pts_ticks", "frames", "packets"):
         candidate = payload.get(key) if isinstance(payload, Mapping) else None
         if key == "pts_ticks" and isinstance(candidate, (list, tuple)):
-            values.extend(candidate)
+            if payload.get("stream_index") == probe.selected_stream_index:
+                values.extend(candidate)
         elif key in ("frames", "packets") and isinstance(candidate, list):
             for item in candidate:
                 if not isinstance(item, Mapping):
                     continue
                 stream_index = item.get("stream_index")
-                if stream_index is not None:
-                    try:
-                        if int(stream_index) != probe.selected_stream_index:
-                            continue
-                    except (TypeError, ValueError):
+                if stream_index is None:
+                    continue
+                try:
+                    if int(stream_index) != probe.selected_stream_index:
                         continue
+                except (TypeError, ValueError):
+                    continue
                 # Frames prefer best_effort_timestamp, which is ffprobe's
                 # presentation-order timestamp; packets use pts.  The other
                 # explicit presentation aliases are retained for injected

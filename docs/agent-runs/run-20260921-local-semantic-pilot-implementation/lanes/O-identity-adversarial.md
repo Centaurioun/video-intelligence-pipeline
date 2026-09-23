@@ -39,4 +39,3 @@ Added adversarial tests covering:
 
 `NEEDS_PRODUCTION_FIX` — tests are complete and expose the missing identity
 binding; no production change was authorized in this lane.
-

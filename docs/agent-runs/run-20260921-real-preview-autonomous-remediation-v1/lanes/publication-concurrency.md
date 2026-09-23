@@ -99,4 +99,3 @@ authoritative final path.
 No canonical source/test files were changed. Detailed findings are synthetic
 or source-inspection evidence only; real/protected preview behavior is
 `NOT_OBSERVED`.
-

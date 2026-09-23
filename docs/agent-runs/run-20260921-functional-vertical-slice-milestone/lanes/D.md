@@ -1,9 +1,9 @@
 # Lane D — Gate-3 dependency closure
 
-**Run:** `run-20260921-functional-vertical-slice-milestone`  
-**Lane:** `D`  
-**Executor:** Codex / GPT-5.6 Luna / Medium (effective settings requested by the lane contract)  
-**Base:** `c3c7420dd14004451ef6d827369ad72176065972`  
+**Run:** `run-20260921-functional-vertical-slice-milestone`
+**Lane:** `D`
+**Executor:** Codex / GPT-5.6 Luna / Medium (effective settings requested by the lane contract)
+**Base:** `c3c7420dd14004451ef6d827369ad72176065972`
 **Branch:** `agent/run-20260921-functional-vertical-slice-milestone/lane-d-gate3`
 
 ## Scope and disposition
@@ -36,4 +36,3 @@ tree under `external/` was changed.
 The commit containing this closure is the lane head reported in the compact handoff.
 The canonical integrator must independently verify the commit and run the FVS-focused
 Gate-3 regression subset once the integration environment provides pytest.
-

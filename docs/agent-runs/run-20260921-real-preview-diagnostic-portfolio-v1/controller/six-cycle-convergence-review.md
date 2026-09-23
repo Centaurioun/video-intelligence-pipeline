@@ -1,7 +1,7 @@
 # Controller six-cycle convergence review
 
-Run: `run-20260921-real-preview-diagnostic-portfolio-v1`  
-Controller branch: `diagnostic/real-preview-failure-portfolio-v1`  
+Run: `run-20260921-real-preview-diagnostic-portfolio-v1`
+Controller branch: `diagnostic/real-preview-failure-portfolio-v1`
 Common base: `a4ca08817dc8c5df07d43166cf6248f746abd681`
 
 This is one compact review after the six-lane discovery wave and synthesis. It

@@ -68,4 +68,3 @@ The plan's pinned evidence digest remains the original Gate-3 refinement digest,
 1. Before accepting a refinement, recompute and require `gate3.authority.assert_evidence_digest(gate3.authority.RECORD_KIND_REFINEMENT, record)` to return the declared digest. Do not rely on equality with the bundle summary alone.
 2. Establish one authority for source PTS evidence. Either bind the probe bytes/content into the Gate-3 refinement evidence projection and cross-check the source-probe digest/pointer, or remove the duplicate probe selection path and consume only the digest-verified refinement artifact. A bare pointer equality check is insufficient.
 3. Add adversarial tests that mutate an evidence-projection field while preserving the declared digest, and that substitute an alternate source-probe artifact while preserving the refinement digest. Both must fail closed before plan construction.
-

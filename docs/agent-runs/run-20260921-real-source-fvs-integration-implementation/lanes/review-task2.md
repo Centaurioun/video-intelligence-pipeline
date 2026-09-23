@@ -37,4 +37,3 @@ The reviewed API has no decision mutator and `create()`/`from_record()` require 
 ## Verdict
 
 **REQUEST CHANGES / BLOCKED** until runtime schema validation and no-clobber concurrent publication are addressed and covered by focused regression tests. The existing 15-test focused suite is green, but it does not exercise either blocker.
-

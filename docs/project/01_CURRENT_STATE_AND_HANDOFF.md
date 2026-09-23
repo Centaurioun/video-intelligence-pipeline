@@ -1,10 +1,100 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
+## 0. 2026-09-24 Execution Portfolio Current-State Override
+
+This section is the current day-to-day development handoff and supersedes older routine orchestration/review/certification instructions below where they conflict. Older Gate states, SHAs, audits, and evidence remain historical/current scientific evidence as labeled; this override changes process orchestration, not Gate maturity or scientific evidence.
+
+### Current execution epoch
+
+The project is now governed for ordinary repository development by the **execution-first Execution Portfolio** model.
+
+Current process reading order:
+
+1. `AGENTS.md`
+2. this current handoff
+3. `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+4. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
+5. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+6. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+7. `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+8. `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
+
+### Execution policy
+
+- Code/tests/working capabilities are prioritized over intermediate review/certification.
+- Formal review/certification is deferred to a later owner-directed epoch.
+- TDD, systematic-debugging, regression/integration tests, deterministic checks, and verification-before-completion remain required where applicable.
+- Large independent milestones may use multiple isolated root Codex/DeepSeek branches/worktrees when the Execution Portfolio DAG permits.
+- Each root owns only its assigned execution branch and never merges canonical main.
+- Preferred delegation is Root -> Area Lead -> Worker when nested delegation is positively supported; otherwise flatten to Root -> Workers.
+- Use maximum useful safe concurrency; no fixed agent quota and no fabricated work.
+- Finished children close and capacity is recycled.
+- Problems use bounded remediation and durable Problem records; blocked descendants may park while independent work continues.
+- Actual cross-root overlap is analyzed before integration.
+- Canonical-main integration remains an explicit owner decision.
+
+### Current Codex model policy
+
+Codex requests model family `LUNA` with reasoning `medium`.
+
+At each Goal start, resolve one actually supported concrete Luna model, freeze it for that Goal, and record requested/resolved/effective identity where supported.
+
+Do not silently switch model generation within one Goal.
+
+Historical records naming older concrete Luna model identifiers remain truthful historical provenance.
+
+### Current resources
+
+Current resource policy:
+
+`docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+
+Important distinction:
+
+- logical root/child writer concurrency is adaptive and dependency-safe;
+- worktree administration is serialized;
+- heavy local execution remains max 1 without new accepted measurement/authority;
+- FFmpeg/model-heavy execution remains max 1 without new accepted measurement/authority;
+- canonical-main integration is a separate single-owner/owner-authorized operation.
+
+### Authority boundaries unchanged
+
+This process transition does **not** authorize:
+
+- protected/archive-media execution;
+- provider/cloud activity;
+- model download/change outside current verified runtime availability;
+- production render/export;
+- Gate promotion;
+- destructive Git cleanup;
+- branch deletion/hygiene;
+- silent canonical-main integration.
+
+Canonical evidence classes and exact temporal rules are unchanged.
+
+### Immediate pre-Codex sequence
+
+No product Codex Goal has started merely because this policy exists.
+
+The remaining preparation sequence is:
+
+1. verify this canonical policy promotion;
+2. separately perform the owner-directed repository branch-hygiene/reduction task;
+3. run Goal 0 non-destructive local/remote repository convergence/bootstrap;
+4. inspect the then-current executable code frontier;
+5. build the Execution Portfolio DAG and first parallel milestone Goals;
+6. only then start the substantive Codex execution portfolio.
+
+The historical four-Gate controller topology below is not the mandatory current filesystem/execution topology for new product work.
+
+---
+
+
 **Document role:** canonical repository-level mutable handoff for fresh ChatGPT/DeepSeek Harness/Codex sessions  
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
-**Last reconciled:** 2026-09-15  
-**Canonical anchor before this reconciliation refresh:** `main@bcdffb5cdd70abe65b4e53034b0fed623e98d6b1`  
-**Latest reconciliation:** `docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md`  
+**Last reconciled:** 2026-09-22  
+**Canonical anchor after this reconciliation refresh:** `main` at the final fetched HEAD  
+**Latest reconciliation:** `docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md`  
 **Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
 **Reconciliation snapshot (remote Gate refs, 2026-09-15; Gate-0/1/2 refs below are unchanged from the 2026-09-13 snapshot, Gate 3 was re-fetched):**
 
@@ -25,6 +115,161 @@
 **Four-Gate bootstrap branch:** `portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`  
 **DeepSeek executor amendment:** `docs/superpowers/specs/2026-09-13-deepseek-harness-four-gate-executor-amendment.md`  
 **Technical authority:** explicit current user authorization and verified governing repository evidence override this summary.
+
+---
+
+## 0. 2026-09-21 Superseding Current-State Overlay
+
+This section supersedes older operational/topology/frontier statements below where they conflict. Historical Gate records remain preserved for provenance.
+
+### Functional vertical slice
+
+Remote execution branch:
+
+`integration/functional-vertical-slice-v1@48d8889e2bc36f808128250bc67e794ff49b43f3`
+
+Last substantive FVS code commit before final review/docs:
+
+`221b5a96a4e81e2360281e9c6d5c5b003db85364`
+
+Independent reconciliation:
+
+`docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md`
+
+Reconciled disposition:
+
+`FVS_MILESTONE_FUNCTIONAL`
+
+Verified bounded evidence at final review:
+
+- FVS: 42 passed;
+- Gate-0: 179 passed;
+- persistent-index focused closure: 138 passed / 10 skipped;
+- Gate-3 synthetic FVS: 1 passed;
+- fresh-process CFR/VFR CLI acceptance: 2 passed;
+- final whole-branch review: no unresolved load-bearing blocker.
+
+The remotely durable development chain now connects:
+
+`Gate-0 inventory/source identity -> persistent semantic retrieval -> ranked candidate -> source-native measured PTS refinement -> explicit editorial decision -> versioned edit plan -> synthetic render -> verifier/QC -> digest-bound receipt`.
+
+This is local/synthetic development evidence only. It is not Gate promotion, real model validation, protected/archive-media validation, production render/export, or archive-scale readiness.
+
+### Active workspace / executor model
+
+The primary active project root is:
+
+`/Users/yusuf/Repos/video-intelligence-pipeline`
+
+Historical Gate worktrees are evidence/integration sources, not the default place to start new work. Do not retire them destructively until their dirty/unique state has been preserved and the relevant executable assets are integrated.
+
+Repository-wide execution policy is now:
+
+- `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+- `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+- `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+
+User-facing Goals are milestone-sized. Main agents act primarily as schedulers/integrators/verifiers; dependency-safe work is decomposed into many isolated child lanes with compact file-backed handoffs. Active execution branches are synchronized to origin at Goal start, coherent integration checkpoints, and Goal end. Routine formal certification is not the default.
+
+### Local semantic implementation + real pilot
+
+Implementation readiness branch:
+
+`integration/local-semantic-pilot-v1@ca3e1785b8a590f0952bf1760260be5f9eeb0866`
+
+Exact one-file real-pilot branch:
+
+`experiment/local-semantic-real-pilot-v1@b1784038e3f5a3e648ce5c8d5470c41fd286e2a9`
+
+Independent reconciliation:
+
+`docs/audits/2026-09-21-local-semantic-real-pilot-completion-reconciliation.md`
+
+Reconciled real-pilot disposition:
+
+`LOCAL_SEMANTIC_REAL_PILOT_PASS`
+
+Fresh bounded evidence on the exact authorized developer-local source:
+
+- frozen local SigLIP model: verified and used on Apple MPS;
+- source SHA unchanged before/after;
+- persistent index: 59 rows at 4.5 s sampling, 52.55 s wall time;
+- two equivalent seven-query invocations: byte-identical;
+- frozen anchor-retrieval rubric: 7 STRONG / 0 USEFUL / 0 WEAK / 0 MISS;
+- source-native deterministic refinement: 7/7 Top-1 candidates binding-eligible;
+- semantic timestamps remained non-binding candidate evidence.
+
+This is a one-file local pilot. It is not Gate-1 winner evidence, archive-wide quality evidence, production readiness, or Gate promotion.
+
+The pilot exposed bounded real-world parser/runtime defects. Tested fixes are remotely durable on the experiment branch at `0a1c1a0218643b05d6c3652d1d08ac6d201d7094` in:
+
+- `src/gate3/container.py`;
+- `experiments/persistent_local_index/local_model.py`.
+
+Future real-source continuation must not silently restart from the pre-pilot implementation tip and lose these fixes.
+
+### Current global frontier
+
+The old Gate-by-Gate Stage-B-plan frontier is no longer the project's primary day-to-day execution path.
+
+The next recommended product design target is **Real-Source FVS Integration**:
+
+`authorized developer-local media -> real local semantic retrieval -> source-native measured refinement -> explicit editorial decision -> versioned plan -> non-production render/QC -> receipt`
+
+The next design must preserve:
+- source immutability;
+- semantic candidate non-binding status;
+- exact measured PTS/timebase authority;
+- no production export without separate authorization;
+- no protected/archive-media expansion without separate authorization;
+- no Gate-1 winner or Gate-2 promotion claim.
+
+### Still NOT_OBSERVED / not authorized
+
+- protected/archive-media execution;
+- production render/export on real media;
+- Gate promotion;
+- archive-wide semantic quality;
+- archive-scale end-to-end reliability;
+- OS/process-level egress denial.
+
+Provider/cloud activity was not observed in the pilot and model download did not occur; do not upgrade this to OS-level egress proof.
+
+## 0A. 2026-09-22 Real-Source FVS Mainline Integration Overlay
+
+The bounded local-real preview milestone is now represented by the accepted
+implementation, remediation evidence, and policy surface integrated from the
+verified remediation lineage. Its disposition is:
+
+`REAL_SOURCE_FVS_LOCAL_NON_PRODUCTION_PREVIEW_PASS`
+
+The terminal bounded attempt is the v4 authorization and receipt lineage in
+`docs/agent-runs/run-20260921-real-preview-autonomous-remediation-v1/`.
+The checked-in evidence records a developer-local source SHA, stream 0,
+timebase `1/600`, and measured source interval `[35110,35120)`; the output
+records one video stream, matching timebase, and a measured 10-tick duration.
+These are `MEASURED` technical facts. Semantic timestamps remain candidate
+evidence and are not binding edit boundaries.
+
+Independent verifier, technical QC, and authoritative receipt revalidation are
+recorded as `PASS` for the v4 attempt. Focused `tests/vip_fvs` evidence is 254
+passed; the broader remediation ledger records Gate-0 179 passed, persistent
+index 179 passed/10 skipped, and the documented generic workspace-verifier
+baseline exclusions. These counts are evidence records, not a claim that every
+suite was rerun during this reconciliation.
+
+The human editorial `ACCEPT` belongs to the preceding acceptance record and is
+not inferred from the technical preview. Visual/audio observation remains
+`NOT_OBSERVED`. `production_eligible=false`, `export_eligible=false`, no
+production/export execution occurred, and provider/network/model activity is
+`NO_OBSERVED` only—not OS-level egress proof.
+
+The failed v2 attempt and diagnostic portfolio remain preserved as historical
+failure/root-cause evidence; they do not define current status. Protected or
+archive-wide execution, Gate promotion, archive-scale quality, and production
+readiness remain `NOT_OBSERVED` and unauthorized.
+
+
 
 ---
 

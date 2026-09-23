@@ -58,4 +58,3 @@ No certification blockers found after the authorized Task 7 remediation.
 Non-blocking receipt follow-ups already recorded by prior lanes (for example,
 richer external-tool version metadata and bounded output-capture policy) do not
 invalidate this Gate-0 implementation disposition.
-

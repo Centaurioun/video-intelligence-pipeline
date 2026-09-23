@@ -178,4 +178,3 @@ FFmpeg build), not owner-source or production claims.
 - The parent implementation lane should own the exclusive source fix and new
   adapter-bound integration test paths listed above, then rerun this memo's
   focused command plus the new generated CFR/VFR tests.
-

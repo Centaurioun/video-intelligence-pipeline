@@ -60,4 +60,3 @@ evidence artifact, not a new run here. No regression blocker was observed.
 candidate_files_changed=NONE (canonical source/test files untouched)
 verdict=PASS — fixture-only Gate-3/pilot regression baseline is green; no real-media or model claim.
 blockers=NONE
-

@@ -1,9 +1,9 @@
 # Lane A7 — Historical baseline freeze
 
-**Run:** `run-20260921-local-semantic-real-pilot`  
-**Lane:** `A7-historical-baseline`  
-**Base SHA:** `c74a5206bb234b4168a4058d081a7d7bc6d827cf`  
-**Effective model/reasoning:** `gpt-5.6-luna` / `medium` (Luna Medium)  
+**Run:** `run-20260921-local-semantic-real-pilot`
+**Lane:** `A7-historical-baseline`
+**Base SHA:** `c74a5206bb234b4168a4058d081a7d7bc6d827cf`
+**Effective model/reasoning:** `gpt-5.6-luna` / `medium` (Luna Medium)
 **Scope:** extractive freeze from preserved experiment reports; no reinterpretation.
 
 ## Frozen seven-query set and rough anchors

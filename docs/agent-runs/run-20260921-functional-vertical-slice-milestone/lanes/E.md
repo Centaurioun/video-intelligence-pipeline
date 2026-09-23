@@ -52,4 +52,3 @@ CHANGED_PATHS=src/vip_fvs/refinement_adapter.py; tests/vip_fvs/unit/test_refinem
 TESTS=3 focused adapter tests passed; py_compile and diff-check passed
 BLOCKERS=none
 DEFERRED=integrated Gate-3 regression subset pending Lane D closure
-

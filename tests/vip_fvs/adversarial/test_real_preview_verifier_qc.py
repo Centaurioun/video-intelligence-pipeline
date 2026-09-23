@@ -165,11 +165,21 @@ def _authority(tmp_path: Path, source: Path, *, pts=(100, 137, 191), revision="r
     return plan, auth, evidence_path
 
 
+def _sealed_artifact(source: Path, output: Path, plan, auth, *, attempt="producer-attempt", **changes):
+    """Build a producer artifact whose untouched authority fields are sealed-valid."""
+    return replace(_artifact(source, output, attempt=attempt),
+                   plan_digest=plan.plan_digest,
+                   placement_digest=plan.placement_digest,
+                   mapping_digest=plan.mapping_digest,
+                   authorization_digest=auth.record_digest,
+                   **changes)
+
+
 def test_verifier_rederives_source_authority_from_sealed_plan_and_evidence(tmp_path: Path):
     source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
     source.write_bytes(b"source"); output.write_bytes(b"preview")
-    artifact = _artifact(source, output, attempt="producer-attempt")
     plan, auth, evidence_path = _authority(tmp_path, source)
+    artifact = _sealed_artifact(source, output, plan, auth, attempt="producer-attempt")
     with pytest.raises(ValueError, match="SOURCE_REVISION_MISMATCH"):
         verify_preview(artifact, source_path=source, attempt_id="attempt-1",
                        plan_artifacts=plan, authorization=auth,
@@ -193,7 +203,7 @@ def test_verifier_binds_artifact_digests_to_sealed_authority(
     source.write_bytes(b"source"); output.write_bytes(b"preview")
     plan, auth, evidence_path = _authority(tmp_path, source)
     artifact = replace(
-        _artifact(source, output, attempt="producer-attempt"),
+        _sealed_artifact(source, output, plan, auth, attempt="producer-attempt"),
         source_revision_id="rev-sealed", selected_stream_index=2,
         source_timebase_num=1, source_timebase_den=1000,
         source_start_pts=100, source_end_pts=137,
@@ -216,7 +226,7 @@ def test_verifier_rejects_malformed_authority_digests(tmp_path: Path, bad_value)
     source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
     source.write_bytes(b"source"); output.write_bytes(b"preview")
     plan, auth, evidence_path = _authority(tmp_path, source)
-    artifact = replace(_artifact(source, output, attempt="producer-attempt"),
+    artifact = replace(_sealed_artifact(source, output, plan, auth, attempt="producer-attempt"),
                        source_revision_id="rev-sealed", selected_stream_index=2,
                        source_timebase_num=1, source_timebase_den=1000,
                        source_start_pts=100, source_end_pts=137,
@@ -230,12 +240,75 @@ def test_verifier_rejects_malformed_authority_digests(tmp_path: Path, bad_value)
                            returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
 
 
+@pytest.mark.parametrize("field", ["plan_digest", "placement_digest", "mapping_digest", "authorization_digest"])
+def test_verifier_requires_sealed_authority_digests_by_default(tmp_path: Path, field: str):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    artifact = replace(
+        _sealed_artifact(source, output, plan, auth, attempt="producer-attempt"),
+        source_revision_id="rev-sealed", selected_stream_index=2,
+        source_timebase_num=1, source_timebase_den=1000,
+        source_start_pts=100, source_end_pts=137,
+        **{field: ""},
+    )
+    with pytest.raises(ValueError, match=field.upper().replace("_", "_") + "_MISMATCH"):
+        verify_preview(
+            artifact, source_path=source, attempt_id="attempt-1",
+            plan_artifacts=plan, authorization=auth,
+            source_evidence_path=evidence_path,
+            source_probe_runner=lambda *a, **k: SimpleNamespace(
+                returncode=0,
+                stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}',
+            ),
+        )
+
+
+def test_verifier_rejects_malformed_sealed_timebase(tmp_path: Path):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    plan.plan.pinned_refinements["ref-1"]["timebase"] = {"num": 1, "den": "1000"}
+    artifact = replace(_sealed_artifact(source, output, plan, auth, attempt="producer-attempt"),
+                       source_revision_id="rev-sealed", selected_stream_index=2,
+                       source_timebase_num=1, source_timebase_den=1000,
+                       source_start_pts=100, source_end_pts=137)
+    with pytest.raises(ValueError, match="TIMEBASE_INVALID"):
+        verify_preview(artifact, source_path=source, attempt_id="attempt-1",
+                       plan_artifacts=plan, authorization=auth,
+                       source_evidence_path=evidence_path,
+                       source_probe_runner=lambda *a, **k: SimpleNamespace(
+                           returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
+
+
+def test_verifier_rejects_pts_rows_without_stream_scope(tmp_path: Path):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source"); output.write_bytes(b"preview")
+    plan, auth, evidence_path = _authority(tmp_path, source)
+    evidence_path.write_text(json.dumps({
+        "source_bytes_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "stream_index": 2, "media_timescale": 1000,
+        "frames": [{"best_effort_timestamp": 100}, {"best_effort_timestamp": 137}],
+    }, sort_keys=True, separators=(",", ":")) + "\n")
+    plan.plan.pinned_refinements["ref-1"]["evidence_digest"] = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+    artifact = replace(_sealed_artifact(source, output, plan, auth, attempt="producer-attempt"),
+                       source_revision_id="rev-sealed", selected_stream_index=2,
+                       source_timebase_num=1, source_timebase_den=1000,
+                       source_start_pts=100, source_end_pts=137)
+    with pytest.raises(ValueError, match="SOURCE_PTS_EVIDENCE_INVALID"):
+        verify_preview(artifact, source_path=source, attempt_id="attempt-1",
+                       plan_artifacts=plan, authorization=auth,
+                       source_evidence_path=evidence_path,
+                       source_probe_runner=lambda *a, **k: SimpleNamespace(
+                           returncode=0, stdout=b'{"streams":[{"index":2,"codec_type":"video","time_base":"1/1000"}]}'))
+
+
 def test_verifier_rejects_producer_pts_when_pinned_sparse_evidence_disagrees(tmp_path: Path):
     source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
     source.write_bytes(b"source"); output.write_bytes(b"preview")
     artifact = _artifact(source, output, attempt="producer-attempt")
     plan, auth, evidence_path = _authority(tmp_path, source)
-    artifact = replace(artifact, source_revision_id="rev-sealed", selected_stream_index=2, source_start_pts=100, source_end_pts=137,
+    artifact = replace(_sealed_artifact(source, output, plan, auth, attempt="producer-attempt"), source_revision_id="rev-sealed", selected_stream_index=2, source_start_pts=100, source_end_pts=137,
                        measured_source_pts=(100, 101, 102))
     with pytest.raises(ValueError, match="PTS_NOT_MEASURED"):
         verify_preview(artifact, source_path=source, attempt_id="attempt-1",
@@ -253,7 +326,7 @@ def test_verifier_accepts_sparse_vfr_next_pts_without_integer_adjacency(tmp_path
     probe_digest = hashlib.sha256(probe.read_bytes()).hexdigest()
     ffmpeg_digest = hashlib.sha256(ffmpeg.read_bytes()).hexdigest()
     auth.ffprobe_tool_digest = probe_digest; auth.ffmpeg_tool_digest = ffmpeg_digest
-    artifact = replace(_artifact(source, output, attempt="producer-attempt"), source_revision_id="rev-sealed",
+    artifact = replace(_sealed_artifact(source, output, plan, auth, attempt="producer-attempt"), source_revision_id="rev-sealed",
                        selected_stream_index=2, source_timebase_num=1, source_timebase_den=1000,
                        source_start_pts=100, source_end_pts=137,
                        ffprobe_tool={"path": str(probe), "sha256": probe_digest},
@@ -277,7 +350,7 @@ def test_verifier_refuses_stream_tail_without_explicit_tail_support(tmp_path: Pa
     probe.write_bytes(b"probe"); ffmpeg.write_bytes(b"ffmpeg")
     probe_digest = hashlib.sha256(probe.read_bytes()).hexdigest(); ffmpeg_digest = hashlib.sha256(ffmpeg.read_bytes()).hexdigest()
     auth.ffprobe_tool_digest = probe_digest; auth.ffmpeg_tool_digest = ffmpeg_digest
-    artifact = replace(_artifact(source, output, attempt="producer-attempt"), source_revision_id="rev-sealed",
+    artifact = replace(_sealed_artifact(source, output, plan, auth, attempt="producer-attempt"), source_revision_id="rev-sealed",
                        selected_stream_index=2, source_start_pts=191, source_end_pts=200,
                        ffprobe_tool={"path": str(probe), "sha256": probe_digest},
                        ffmpeg_tool={"path": str(ffmpeg), "sha256": ffmpeg_digest})
@@ -291,9 +364,9 @@ def test_verifier_refuses_stream_tail_without_explicit_tail_support(tmp_path: Pa
 def test_verifier_rejects_tampered_pinned_evidence_digest(tmp_path: Path):
     source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
     source.write_bytes(b"source"); output.write_bytes(b"preview")
-    artifact = replace(_artifact(source, output, attempt="producer-attempt"), source_revision_id="rev-sealed",
-                       selected_stream_index=2, source_start_pts=100, source_end_pts=137)
     plan, auth, evidence_path = _authority(tmp_path, source)
+    artifact = replace(_sealed_artifact(source, output, plan, auth, attempt="producer-attempt"), source_revision_id="rev-sealed",
+                       selected_stream_index=2, source_start_pts=100, source_end_pts=137)
     evidence_path.write_text(evidence_path.read_text().replace("137", "138"))
     with pytest.raises(ValueError, match="EVIDENCE_DIGEST_MISMATCH"):
         verify_preview(artifact, source_path=source, attempt_id="attempt-1",

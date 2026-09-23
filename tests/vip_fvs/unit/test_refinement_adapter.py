@@ -90,4 +90,3 @@ def test_nonuniform_pts_are_used_verbatim_never_nominal_fps(tmp_path, monkeypatc
     )
     assert calls["table"].ticks == (0, 779, 2048, 3072)
     assert calls["requested"] != (19, 51)
-

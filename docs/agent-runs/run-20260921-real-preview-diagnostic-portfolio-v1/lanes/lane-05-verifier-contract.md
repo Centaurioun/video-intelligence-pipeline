@@ -12,8 +12,8 @@ write_mode=REVIEW_ONLY
 allowed_write_paths=docs/agent-runs/run-20260921-real-preview-diagnostic-portfolio-v1/lanes/lane-05-verifier-contract.md
 ```
 
-Run/lane: `run-20260921-real-preview-diagnostic-portfolio-v1/lane-05`  
-Intended effective model/reasoning: `gpt-5.6-luna / medium` (Codex child policy).  
+Run/lane: `run-20260921-real-preview-diagnostic-portfolio-v1/lane-05`
+Intended effective model/reasoning: `gpt-5.6-luna / medium` (Codex child policy).
 Scope: post-render verifier, Technical QC, receipt coupling, and authorization digest binding. No real source, provider, model, cloud, network, or production execution was attempted.
 
 ## Files and evidence inspected
@@ -83,5 +83,5 @@ No production fix or tests were changed. No real media was opened, no provider/m
 
 Final verdict: `NEEDS_WORK` for downstream verifier/receipt contract. The V2 render failure is correctly fail-closed, but a future successful render must not be accepted until artifact-to-authorization digest binding and authoritative receipt revalidation are closed.
 
-Base SHA: `a4ca08817dc8c5df07d43166cf6248f746abd681`  
+Base SHA: `a4ca08817dc8c5df07d43166cf6248f746abd681`
 Candidate head before memo commit: `a4ca08817dc8c5df07d43166cf6248f746abd681`

@@ -57,4 +57,3 @@ fail-closed outcome and the selected-stream/timebase forwarding contract.
 COMPLETE — adversarial temporal tests are added and syntactically validated;
 runtime pytest execution remains NOT_OBSERVED until the repository test runtime
 is available.
-

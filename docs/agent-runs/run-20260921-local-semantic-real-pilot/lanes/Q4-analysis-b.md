@@ -1,10 +1,10 @@
 # Lane Q4 — frozen real-media query analysis (replacement B)
 
-**Run:** `run-20260921-local-semantic-real-pilot`  
-**Lane:** `Q4-analysis-b`  
-**Base SHA:** `9758d681a70b12cfd751370481c1aeaf365c4a2e`  
-**Effective model/reasoning:** `gpt-5.6-luna` / `medium` (Luna Medium)  
-**Frozen query:** `a male dance instructor leading a group dance rehearsal`  
+**Run:** `run-20260921-local-semantic-real-pilot`
+**Lane:** `Q4-analysis-b`
+**Base SHA:** `9758d681a70b12cfd751370481c1aeaf365c4a2e`
+**Effective model/reasoning:** `gpt-5.6-luna` / `medium` (Luna Medium)
+**Frozen query:** `a male dance instructor leading a group dance rehearsal`
 **Approximate anchor:** `157.0 s` (post-hoc evaluation anchor; not an edit boundary)
 
 ## Supplied result

@@ -54,31 +54,35 @@ def _file_sha256(path: str | os.PathLike[str]) -> str:
     return digest.hexdigest()
 
 
-def _success_artifact_boundary(value: Mapping[str, Any]) -> None:
+def _success_artifact_boundary(value: Mapping[str, Any], *, authorized_output_root: str | os.PathLike[str] | None = None) -> None:
     """Revalidate every success artifact and keep it in one output directory."""
     preview = value["preview"]
-    output = Path(preview["output_ref"]).resolve()
-    verifier = Path(value["verifier"]["artifact_ref"]).resolve()
-    qc = Path(value["technical_qc"]["artifact_ref"]).resolve()
-    # Legacy in-memory unit fixtures use symbolic relative refs.  The
-    # authoritative CLI always emits absolute refs, which receive full
-    # filesystem revalidation here.
-    authoritative_output = Path(preview["output_ref"]).is_absolute()
-    if authoritative_output and not output.is_file():
+    output_ref = Path(preview["output_ref"])
+    verifier_ref = Path(value["verifier"]["artifact_ref"])
+    qc_ref = Path(value["technical_qc"]["artifact_ref"])
+    if not output_ref.is_absolute():
+        raise ValueError("SUCCEEDED preview output_ref must be absolute")
+    if not verifier_ref.is_absolute() or not qc_ref.is_absolute():
+        raise ValueError("SUCCEEDED preview attestation refs must be absolute")
+    output = output_ref.resolve()
+    verifier = verifier_ref.resolve()
+    qc = qc_ref.resolve()
+    if not output.is_file():
         raise ValueError(f"SUCCEEDED preview output missing: {output}")
     if not verifier.is_file() or not qc.is_file():
         raise ValueError("SUCCEEDED preview attestation artifact missing")
-    if authoritative_output:
-        root = verifier.parent
-        for name, path in (("output", output), ("verifier", verifier), ("technical_qc", qc)):
-            try:
-                path.relative_to(root)
-            except ValueError as exc:
-                raise ValueError(f"SUCCEEDED preview {name} outside authorized artifact root") from exc
-        actual_bytes = output.stat().st_size
-        actual_sha = _file_sha256(output)
-        if actual_bytes != preview["output_byte_count"] or actual_sha != preview["output_sha256"]:
-            raise ValueError("SUCCEEDED preview output digest or byte-count mismatch")
+    if authorized_output_root is None:
+        raise ValueError("SUCCEEDED preview authorized_output_root is required")
+    root = Path(authorized_output_root).resolve()
+    for name, path in (("output", output), ("verifier", verifier), ("technical_qc", qc)):
+        try:
+            path.relative_to(root)
+        except ValueError as exc:
+            raise ValueError(f"SUCCEEDED preview {name} outside authorized output root") from exc
+    actual_bytes = output.stat().st_size
+    actual_sha = _file_sha256(output)
+    if actual_bytes != preview["output_byte_count"] or actual_sha != preview["output_sha256"]:
+        raise ValueError("SUCCEEDED preview output digest or byte-count mismatch")
     for name in ("verifier", "technical_qc"):
         artifact = Path(value[name]["artifact_ref"])
         if _file_sha256(artifact) != value[name]["digest"]:
@@ -101,7 +105,7 @@ class RealPreviewReceipt:
         self.record, self.record_digest = record, record_digest
 
     @classmethod
-    def create(cls, record: Mapping[str, Any]) -> "RealPreviewReceipt":
+    def create(cls, record: Mapping[str, Any], *, authorized_output_root: str | os.PathLike[str] | None = None) -> "RealPreviewReceipt":
         value = dict(record)
         if set(value) != _FIELDS:
             raise ValueError("real preview receipt fields mismatch")
@@ -139,15 +143,17 @@ class RealPreviewReceipt:
             if not isinstance(value[container][name], int) or isinstance(value[container][name], bool) or value[container][name] < 0:
                 raise ValueError(f"{container}.{name} must be a non-negative integer")
         _required_map(value["source"]["timebase"], {"num", "den"}, "source.timebase")
-        if value["source"]["timebase"]["num"] < 1 or value["source"]["timebase"]["den"] < 1:
-            raise ValueError("timebase must be positive")
+        num, den = value["source"]["timebase"]["num"], value["source"]["timebase"]["den"]
+        if (isinstance(num, bool) or not isinstance(num, int) or num < 1
+                or isinstance(den, bool) or not isinstance(den, int) or den < 1):
+            raise ValueError("timebase must be positive integers")
         if value["status"] == "SUCCEEDED":
             if value["verifier"]["status"] != "PASS" or value["technical_qc"]["status"] != "PASS":
                 raise ValueError("SUCCEEDED preview receipt requires verifier and technical QC PASS")
             if (value["verifier"]["attempt_id"] != value["attempt_id"]
                     or value["technical_qc"]["attempt_id"] != value["attempt_id"]):
                 raise ValueError("SUCCEEDED preview receipt attempt identity mismatch")
-            _success_artifact_boundary(value)
+            _success_artifact_boundary(value, authorized_output_root=authorized_output_root)
         _scan(value)
         return cls(value, receipt_digest(value))
 
@@ -155,13 +161,14 @@ class RealPreviewReceipt:
         return {**self.record, "record_digest": self.record_digest}
 
 
-def save_real_preview_receipt(receipt: RealPreviewReceipt, path: str | os.PathLike[str]) -> Path:
+def save_real_preview_receipt(receipt: RealPreviewReceipt, path: str | os.PathLike[str], *, authorized_output_root: str | os.PathLike[str] | None = None) -> Path:
     if not isinstance(receipt, RealPreviewReceipt):
         raise TypeError("receipt must be RealPreviewReceipt")
     target = Path(path); target.parent.mkdir(parents=True, exist_ok=True)
+    root = authorized_output_root if authorized_output_root is not None else target.parent
     data = _canonical(receipt.to_record()) + b"\n"
     if target.exists():
-        if load_real_preview_receipt(target).record_digest != receipt.record_digest:
+        if load_real_preview_receipt(target, authorized_output_root=root).record_digest != receipt.record_digest:
             raise ValueError("sealed preview receipt differs")
         return target
     fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
@@ -170,7 +177,7 @@ def save_real_preview_receipt(receipt: RealPreviewReceipt, path: str | os.PathLi
     try:
         os.link(temporary, target)
     except FileExistsError:
-        if load_real_preview_receipt(target).record_digest != receipt.record_digest:
+        if load_real_preview_receipt(target, authorized_output_root=root).record_digest != receipt.record_digest:
             raise ValueError("sealed preview receipt differs")
     finally:
         try: os.unlink(temporary)
@@ -178,13 +185,13 @@ def save_real_preview_receipt(receipt: RealPreviewReceipt, path: str | os.PathLi
     return target
 
 
-def load_real_preview_receipt(path: str | os.PathLike[str]) -> RealPreviewReceipt:
+def load_real_preview_receipt(path: str | os.PathLike[str], *, authorized_output_root: str | os.PathLike[str] | None = None) -> RealPreviewReceipt:
     raw = Path(path).read_bytes()
     if not raw.endswith(b"\n"):
         raise ValueError("preview receipt is not canonical sealed JSON")
     record = json.loads(raw[:-1].decode("utf-8"))
     supplied = record.pop("record_digest", None)
-    receipt = RealPreviewReceipt.create(record)
+    receipt = RealPreviewReceipt.create(record, authorized_output_root=authorized_output_root)
     if supplied != receipt.record_digest or _canonical({**record, "record_digest": supplied}) + b"\n" != raw:
         raise ValueError("preview receipt digest or canonical encoding mismatch")
     return receipt
@@ -286,7 +293,7 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
         "production_eligible": False, "export_eligible": False,
         "NOT_OBSERVED": ["VISUALLY_OBSERVED", "AUDIO_OBSERVED", "provider/cloud inference", "production/export authority"],
     }
-    return RealPreviewReceipt.create(record)
+    return RealPreviewReceipt.create(record, authorized_output_root=authorization.output_root)
 
 
 __all__ = ["RealPreviewReceipt", "receipt_digest", "save_real_preview_receipt", "load_real_preview_receipt", "build_real_preview_receipt"]

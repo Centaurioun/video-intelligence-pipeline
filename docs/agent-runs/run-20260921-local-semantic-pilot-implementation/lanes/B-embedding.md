@@ -12,8 +12,8 @@ write_mode=CANDIDATE_WRITE
 allowed_write_paths=experiments/persistent_local_index/embedding.py,docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/B-embedding.md
 ```
 
-Run/lane: `run-20260921-local-semantic-pilot-implementation/B-embedding`  
-Effective model/reasoning: `gpt-5.6-luna/medium`  
+Run/lane: `run-20260921-local-semantic-pilot-implementation/B-embedding`
+Effective model/reasoning: `gpt-5.6-luna/medium`
 
 ## Scope and evidence
 

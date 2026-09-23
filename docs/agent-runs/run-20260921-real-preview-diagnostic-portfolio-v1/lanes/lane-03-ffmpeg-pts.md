@@ -138,4 +138,3 @@ For one-frame outputs, duration follows the retained frame/timing context rather
 ## Final verdict
 
 `MEASURED`: the approved corrected command shape produces a one-frame H.264 MP4 for a valid synthetic PTS interval, normalizes output PTS to zero with `setpts`, preserves irregular VFR spacing with `fps_mode=passthrough`, and exposes a critical empty-selection hazard: FFmpeg can successfully emit a parseable header-only MP4 with zero streams. Any real-preview verifier must reject that state based on measured stream/frame evidence. Real-media behavior remains `NOT_OBSERVED`.
-

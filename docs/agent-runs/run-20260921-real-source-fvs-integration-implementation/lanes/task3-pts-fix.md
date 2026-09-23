@@ -1,14 +1,14 @@
 # Task 3 residual PTS-measurement fix
 
-run_id=run-20260921-real-source-fvs-integration-implementation  
-lane_id=task3-pts-fix  
-task=Extend the measured real-source ffprobe boundary with observed frame/packet PTS required by source-native refinement.  
-effective_model=gpt-5.6-luna  
-reasoning=medium  
-repository_root=/Users/yusuf/Repos/video-intelligence-pipeline  
-worktree_path=/Users/yusuf/.codex/worktrees/real-fvs-task3-pts-fix  
-base_sha=f5976c9e  
-write_mode=CANDIDATE_WRITE  
+run_id=run-20260921-real-source-fvs-integration-implementation
+lane_id=task3-pts-fix
+task=Extend the measured real-source ffprobe boundary with observed frame/packet PTS required by source-native refinement.
+effective_model=gpt-5.6-luna
+reasoning=medium
+repository_root=/Users/yusuf/Repos/video-intelligence-pipeline
+worktree_path=/Users/yusuf/.codex/worktrees/real-fvs-task3-pts-fix
+base_sha=f5976c9e
+write_mode=CANDIDATE_WRITE
 allowed_write_paths=src/vip_fvs/real_source_probe.py,src/vip_fvs/real_source_service.py,tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py,tests/vip_fvs/unit/test_real_source_service.py,docs/agent-runs/run-20260921-real-source-fvs-integration-implementation/lanes/task3-pts-fix.md
 
 ## Change
@@ -44,8 +44,8 @@ passed
 
 ## Handoff
 
-status=COMPLETE  
-head_sha=b72bdb034f6538bb10778aca6878e30713d1db16  
-verdict=READY_FOR_MAIN_REVIEW  
-blockers=none  
+status=COMPLETE
+head_sha=b72bdb034f6538bb10778aca6878e30713d1db16
+verdict=READY_FOR_MAIN_REVIEW
+blockers=none
 details_persisted=YES

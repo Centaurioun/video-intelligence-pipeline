@@ -75,7 +75,8 @@ def _preview_real(args: Any) -> dict[str, Any]:
                                          plan_ref=str(plan_path), verifier_ref=str(verifier_path),
                                          technical_qc_ref=str(qc_path))
     receipt_path = save_real_preview_receipt(receipt, Path(args.receipt_path).resolve()
-                                             if args.receipt_path else output_root / "preview-receipt.json")
+                                             if args.receipt_path else output_root / "preview-receipt.json",
+                                             authorized_output_root=output_root)
     status = "PASS" if receipt.record["status"] == "SUCCEEDED" else "FAIL"
     return {"scope": receipt.record["scope"], "status": status, "receipt_path": str(receipt_path),
             "receipt_digest": receipt.record_digest, "preview_path": str(artifact.output_path),

@@ -65,4 +65,3 @@ The A7 historical baseline records Q5 Top-1 at `175.550 s`, rank `Top-1`, classi
 ## Verdict
 
 `PASS_Q5_STRONG__HISTORICAL_TOP1_REPRODUCED__NO_EDIT_BOUNDARY_CLAIM`
-
