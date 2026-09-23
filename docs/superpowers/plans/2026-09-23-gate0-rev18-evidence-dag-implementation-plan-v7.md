@@ -1675,7 +1675,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
 }
 ~~~
 
-For EXACT_BYTES records, `expected_stdin_octets` and `expected_stdin_sha256` above were computed from the exact frozen v6 code-block body referenced by `stdin_block_id`. FV4 recomputes them from the plan bytes; implementation code never authors these values.
+For EXACT_BYTES records, `expected_stdin_octets` and `expected_stdin_sha256` above are computed from the exact frozen V7 code-block body referenced by `stdin_block_id`. FV4 recomputes them from the externally blob-approved V7 plan bytes; implementation code never authors these values.
 
 ## 5. Complete plan-owned enum / dataclass / callable / protocol contract
 
@@ -6984,14 +6984,14 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "evidence_dag_plan_contract",
     "signature": "evidence_dag_plan_contract() -> PlanContractFixture",
-    "semantics": "load exact frozen v6 plan and expose machine manifests",
+    "semantics": "load exact externally blob-approved frozen V7 plan and expose machine manifests",
     "governed_error_type": "TestContractError"
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
     "name": "load_plan_contract",
     "signature": "load_plan_contract(plan_path: Path) -> PlanContractFixture",
-    "semantics": "extract v5 §§5–11 machine blocks; no implementation fallback",
+    "semantics": "extract exact V7 machine blocks and source contracts; no implementation fallback",
     "governed_error_type": "TestContractError"
   },
   {
@@ -8505,7 +8505,7 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
 
 Expansion law: start with every singleton literal; for each parameter family append `[` + each listed id + `]` to the exact prefix; sort the resulting list; require pre-deduplication cardinality == set cardinality.
 
-The v6 grammar expands mechanically to exactly **942** node IDs: 200 singleton nodes plus 24 parameter families expanding to 742 parameterized nodes. Unique node IDs = 942; duplicate node IDs = 0. Implementation may not add, remove or rename an Evidence-DAG test node without a later approved plan successor.
+The V7 grammar expands mechanically to exactly **960** node IDs: 218 singleton nodes plus 24 parameter families expanding to 742 parameterized nodes. Unique node IDs = 960; duplicate node IDs = 0. Implementation may not add, remove or rename an Evidence-DAG test node without a later approved plan successor.
 
 ## 8. Load-bearing algorithm/test closure
 
@@ -24091,7 +24091,7 @@ No Swift/build/codesign execution.
 
 ### 10.8 FV8 — complete machine shape
 
-Extract only §§5.1–5.4 from the exact frozen v6 plan blob. Compare exact runtime enum values/order; dataclass field names/order/types/frozen state; callable parameter names/order/annotations/returns/error/visibility; protocol module/name/classification/method names/order/parameter names/order/annotations/return annotations. Missing, extra or mismatched `CensusFS`, `EffectPolicy`, `CommandLedgerEvent`, `AllowedControlledCommand`, or `SyntheticForbiddenSourceForm` shape fails. FV8 also requires V7 Path-policy fields, `control_inputs`, `required_control_keys`, and every V7 callable signature exactly.
+Extract only §§5.1–5.4 from the exact externally blob-approved frozen V7 plan. Compare exact runtime enum values/order; dataclass field names/order/types/frozen state; callable parameter names/order/annotations/returns/error/visibility; protocol module/name/classification/method names/order/parameter names/order/annotations/return annotations. Missing, extra or mismatched `CensusFS`, `EffectPolicy`, `CommandLedgerEvent`, `AllowedControlledCommand`, or `SyntheticForbiddenSourceForm` shape fails. FV8 also requires V7 Path-policy fields, `control_inputs`, `required_control_keys`, and every V7 callable signature exactly.
 
 ### 10.9 Repetition
 
@@ -25500,7 +25500,7 @@ Expected RED reason: gate/adversarial modules, the 316 construction manifest and
 Minimal implementation:
 - table-driven Tier-1 01–21 with row-19 conjunction and P23 self-excluding closure;
 - row 21 repository-only retained evidence path;
-- load exact §8.9 construction/expectation manifests and exact 13-record source-form registry from the frozen v6 plan;
+- load exact §8.9 construction/expectation manifests and exact unchanged 13-record source-form registry from the frozen V7 plan;
 - builders are neutral; action interpreter applies `FixtureMutationOp` records exactly in listed order;
 - `INSERT_SOURCE_FORM` performs exact unique registry lookup, materializes exact UTF-8 bytes, runs the registry observer and refuses unknown/duplicate ids;
 - row160 uses only `CALLABLE_MEASURER_PARAMETER`; its specialized observer proves the callable `measurer` parameter AST property before the governing call;
@@ -25637,23 +25637,39 @@ git commit -m "refactor(gate0): bind static Stage-B build boundary"
 
 **File:** `docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md`
 
-Dependencies: Tasks 14,15. This task exists for a later explicitly authorized implementation run only.
+Dependencies: Tasks 14,15. This task exists only for a later explicitly authorized implementation run.
 
-Verification environment must set:
+Before any Task-1 implementation command, the future controller MUST possess two literal values supplied by the later explicit implementation authorization / owner approval:
+
+- `AUTHORIZED_IMPLEMENTATION_BASE_SHA` — exact lowercase 40-hex authorized implementation base;
+- `AUTHORIZED_V7_PLAN_BLOB` — exact lowercase 40-hex Git blob of the independently approved V7 plan.
+
+The controller must not discover, infer, substitute, or self-author either value. Fail closed before implementation if either is absent or malformed.
+
+Exact future setup:
 
 ~~~bash
-export G0_REV18_V7_PLAN_PATH=docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v6.md
-export G0_REV18_IMPLEMENTATION_BASE="<explicit-authorized-base-sha>"
+: "${AUTHORIZED_IMPLEMENTATION_BASE_SHA:?explicit authorization must supply AUTHORIZED_IMPLEMENTATION_BASE_SHA}"
+: "${AUTHORIZED_V7_PLAN_BLOB:?explicit authorization must supply AUTHORIZED_V7_PLAN_BLOB}"
+case "$AUTHORIZED_IMPLEMENTATION_BASE_SHA" in (*[!0-9a-f]*|'') exit 64;; esac
+case "$AUTHORIZED_V7_PLAN_BLOB" in (*[!0-9a-f]*|'') exit 64;; esac
+test "${#AUTHORIZED_IMPLEMENTATION_BASE_SHA}" -eq 40
+test "${#AUTHORIZED_V7_PLAN_BLOB}" -eq 40
+export G0_REV18_V7_PLAN_PATH=docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md
+export G0_REV18_APPROVED_PLAN_BLOB="$AUTHORIZED_V7_PLAN_BLOB"
+export G0_REV18_IMPLEMENTATION_BASE="$AUTHORIZED_IMPLEMENTATION_BASE_SHA"
 export G0_REV18_VERIFY_PHASE=PRE_RECEIPT
 ~~~
 
-Then execute FV1–FV8 exactly as frozen in §10: §10.1 command for FV1; §10.6.1 exact driver for FV2/FV3/FV4/FV5/FV6/FV8; §10.7 exact pytest + `bash -n` for FV7. PRE_RECEIPT FV4 receives `receipt_path=None` and must not access a receipt.
+For each direct controlled command, capture all `required_control_keys` **before START**, emit those exact captured values in `CommandLedgerEvent.control_inputs`, and pass those same captured values into the child environment. Environment rereads after START are forbidden for required control inputs.
 
-After all PRE checks pass:
+Then execute FV1–FV8 exactly as frozen in §10: §10.1 FV1; §10.6.1 FV2/FV3/FV4/FV5/FV6/FV8; §10.7 static FV7. PRE_RECEIPT FV4 receives `receipt_path=None` and may not access a receipt.
+
+After every PRE check passes:
 1. request independent code review on that exact implementation candidate;
-2. consume review using `receiving-code-review`; unexpected failures route to `systematic-debugging`;
-3. after each accepted remediation rerun FV1–FV8 with `G0_REV18_VERIFY_PHASE=PRE_RECEIPT`;
-4. write the receipt with exact candidate SHA, baseline digest, FV1–FV8 results, reviewer identity/disposition, exact PRE path set and all activity fields;
+2. consume review with `receiving-code-review`; unexpected failures route to `systematic-debugging`;
+3. after each accepted remediation rerun FV1–FV8 with exact PRE control inputs;
+4. write the receipt with candidate SHA, baseline digest, FV1–FV8 results, reviewer identity/disposition, exact PRE path set, authorization-provided implementation base, authorization-provided approved V7 plan blob, and all activity fields;
 5. commit only the receipt:
 
 ~~~bash
@@ -25661,9 +25677,9 @@ git add docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementatio
 git commit -m "docs(gate0): record Revision-18 implementation verification"
 ~~~
 
-6. set `G0_REV18_VERIFY_PHASE=POST_RECEIPT` and rerun FV1–FV8. FV4 now requires receipt activity fields to agree with independent ledger/artifact/static/VCS checks; FV5 requires exact POST set.
+6. set `G0_REV18_VERIFY_PHASE=POST_RECEIPT`; capture the POST value before START; rerun FV1–FV8. FV4 requires POST receipt/control-input/stdin/artifact/static/VCS agreement and FV5 exact POST changed-path equality.
 
-Expected GREEN result: every FV passes in every required phase without provisioning, dependency installation, build/sign execution, profile-freeze measurement, Generation B, live Stage B, provider/model activity or protected media.
+Expected GREEN result: every FV passes in each required phase without provisioning, dependency installation, build/sign execution, profile-freeze measurement, Generation B, live Stage B, provider/model activity, protected media, or any authorization widening.
 
 ## 13. Task graph and acyclicity
 
@@ -25687,72 +25703,125 @@ Exact dependencies:
 
 Topological order 1..16 is valid; every edge points backward in that order. §11 writer paths remain pairwise disjoint and `tests/gate0/conftest.py` is absent from the write set. Rolling-frontier parallelism is allowed only after all declared predecessors complete and only for disjoint writers.
 
-## 14. Six-Cycle refinement before freeze
+## 14. Improved Six-Cycle self-refinement before freeze
 
-### Cycle 1 — FACTUAL
+### Cycle 1 — Authority / Facts
 
-Re-resolve exact v5 base/plan blob, moderator convergence and reviewer memo blobs, Revision-18 spec/ruling/final-owner blobs, and current NOT_OBSERVED/Generation-B-blocked state. Confirm v6 branch ancestry begins exactly at `66bdb5dac8a7e1fbe1fbb7560c419763d4149a7d` and v1-v5 are unchanged.
+Verify and record as VERIFIED/PENDING/NOT_OBSERVED/BLOCKED:
 
-### Cycle 2 — CONSISTENCY
+- exact V6 predecessor subject `290f09b6363d963ce5b2b8cb699100f3a1ad78ba` and plan blob `8f324fe3951b307b4f634346cff37552d2ef38d8`;
+- moderator convergence `f7fb6ecc60ea0b135f7bde87c301f2f47309060f` / `b49b59c505382a27eaadb4918d96fe49c72166a1`;
+- moderator intake and all three reviewer memo blobs;
+- Revision-18 spec/ruling/final-owner blobs;
+- exact branch ancestry from the V6 review subject;
+- current authorization/evidence state, with implementation and restricted runtime activity still unauthorized.
 
-Cross-check V6-01 through V6-04 against §§4–13 while preserving every V5R-1 PASS closure and V5-06/V5-09/V5-10/V5-11. Recheck Tier-1 rows 01–21, P1–P25 ownership, exact five-field N4a primitive, P20 two-key closed set, Mach-O 8/54/43, 32-hop precedence, one-argument M1R, RR18-2-N01 and row-21 no-reobservation.
+### Cycle 2 — Internal Consistency
 
-### Cycle 3 — CONTRACT
+Search final V7 bytes for:
 
-Mechanically validate unique enum/dataclass/protocol/callable/helper records; `EffectPolicy` fields exactly equal serialized policy keys/order; command-ledger schema has stdin fields; allowed-command ids are unique; every EXACT_BYTES digest/count recomputes from the exact referenced v6 block; source-form registry used-id set equals registry-id set and contains 13 unique records; CensusFS remains exact.
+- stale active V6 plan-path variables or V6 execution instructions;
+- stale 942/200 inventory claims outside historical V6 facts;
+- contradictory selected-environment/control-input descriptions;
+- duplicated effect-policy truth;
+- inconsistent PRE/POST phase semantics;
+- stale stdin/scanner hashes or octet counts;
+- stale task dependencies/writer ownership;
+- machine-type/serialized-object/prose mismatches.
 
-### Cycle 4 — EXECUTABILITY / TDD
+Historical V1–V6 identities and the intentionally unchanged V6 source-form registry schema remain historical evidence, not active V7 execution truth.
 
-Verify Tasks 1–15 each retain exact files, dependencies, concrete RED code, exact RED command/reason, exact minimal implementation, exact GREEN command/result and exact git add/commit. Expand §7 mechanically to singleton=200, parameter families=24, parameterized nodes=742, total=942, unique=942, duplicates=0. Parse every concrete pytest snippet for bound fixtures/locals.
+### Cycle 3 — Mechanical Contract Closure
 
-### Cycle 5 — SECURITY / PROVENANCE
+Mechanically prove:
 
-Attempt to falsify strict XPASS detection with ordinary assertion text; delete/rename one effect-policy field; inject `os.posix_spawn`, `os.fork`, subprocess alias, local wrapper, network import, unknown external import, traversal escape and `shell=True`; mutate exact stdin under identical argv; substitute row160 source form and re-hash action state; delete callable `measurer` parameter; ensure the property observer, not symbolic value, catches both. Recheck exact-instance handles, temp-Git/S7/context lineage, census/oracle expectation separation and all 316 mutation programs.
+- every behavior-defining verifier input actually consumed by PRETASK/FV1/FV_DRIVER is bound in exact `control_inputs`;
+- required control values are captured before START and the same captured values are passed to the child;
+- canonical V7 path plus external approved-plan Git blob prevents canonical-looking path → alternate bytes;
+- START/END and FV4 bind implementation base, approved plan identity and exact phase;
+- Path namespace classification is machine-carried and single-valued;
+- `EffectPolicy` type fields == serialized object keys/order exactly;
+- the sole policy remains the only safe-behavior truth;
+- the plan-owned scanner source region is independently byte/digest/AST-conformance checked before FV3;
+- no undefined helper or implementation discretion remains in V7-01/V7-02/V7-03.
 
-### Cycle 6 — HANDOFF / CONVERGENCE
+### Cycle 4 — Executability / TDD / Adversarial Falsification
 
-Mechanically verify DAG acyclic; duplicate writer paths zero; freshly recomputed PRE set=44 and POST set=45; protected v1-v5/Rev18/ruling/owner authority immutable; FV4 PRE/POST distinct; placeholder scan clean; no architecture widening; no implementation/runtime activity. Stop at independent plan review.
+Verify each Task 1–15 RED → minimal GREEN → regression → exact git-add → exact commit sequence and mechanically expand §7. Attempt at minimum:
+
+- plan-path retarget;
+- canonical path with wrong approved plan bytes;
+- wrong implementation base;
+- PRE/POST phase mutation;
+- same argv/stdin with changed control input;
+- START/END control mismatch;
+- missing required control input;
+- extra unauthorized control input;
+- `Path.walk`;
+- another unlisted `Path.*` callable;
+- exact harmless Path allowlist member;
+- listed traversal outside exact CensusFS leaf;
+- local wrapper and alias/import Path traversal;
+- extra scanner-only safe symbol;
+- renamed/extra scanner safe-list constant;
+- hidden scanner special-case branch;
+- scanner-body widening when widened symbol is absent from production roots;
+- preserved stale-handle, no-op, expectation-echo and source-form falsifiers.
+
+### Cycle 5 — Security / Evidence / Provenance / No Widening
+
+Verify no V7 change authorizes profile-freeze measurement, venv provisioning, dependency download/install, host inspection, process/network/provider activity, build/sign, Generation B, live Stage B, protected media, runtime-policy approval or Gate promotion.
+
+Keep exactly:
+
+`PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`
+
+`GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`
+
+### Cycle 6 — Convergence / Minimal Next Action
+
+Deduplicate findings and repair only V7-01/V7-02/V7-03 plus directly necessary inventory/hash/manifest/prose updates. Recompute test inventory, controlled-command manifest, exact stdin bodies, PRE/POST writer sets, task graph/cycle status and duplicate writers. If no material plan issue remains, create the author verification memo, commit the substantive candidate, and only then create a metadata-only freeze record for targeted independent V7 review.
 
 ## 15. Plan-review acceptance checklist
 
-Independent review must attempt to falsify all of:
+Independent targeted V7 review must attempt to falsify:
 
-1. v1-v5 historical plans are unchanged and v6 descends exactly from the failed-v5 review subject;
-2. Revision-18 spec/ruling/final-owner blobs remain exact;
-3. V6-01 through V6-04 are closed without architecture widening;
-4. pytest is pinned exactly 8.3.3 and real strict XPASS is classified XPASSED only by failed call + absent wasxfail + string longrepr exact-prefix law;
-5. non-strict XPASS, XFAIL, ordinary failure, setup error, teardown error, skip, pass and duplicate-terminal rejection are distinct;
-6. `EffectPolicy` dataclass field names/order exactly equal the sole serialized policy keys/order;
-7. missing/renamed effect-policy fields prevent FV3 from running;
-8. `os.posix_spawn`, `os.fork`, `os.system`, subprocess alias/local wrapper, network import, unknown external import, traversal escape and `shell=True` fail closed as frozen;
-9. local effects propagate transitively with no scanner-author safe-call widening;
-10. every direct controlled command matches exactly one allowed-command record;
-11. NONE stdin is exactly 0/null and EXACT_BYTES stdin count/SHA-256 is recomputed from frozen v6 block bytes;
-12. same argv + changed stdin, different Python body, mismatched count, START/END mismatch and NONE+nonzero stdin all fail;
-13. receipt cannot override stdin contradiction;
-14. all 13 used source-form ids appear exactly once in the closed registry and no exact id `UNKNOWN` remains;
-15. row160 keeps id `REV18-ADV-160`, normative hash `6b5133644514246d1d83ec6a1fd8edf88e0c5c2a354a93b24fb2e35afc1a688d`, expected outcome/detail unchanged, and action id `CALLABLE_MEASURER_PARAMETER`;
-16. row160 exact source bytes create `production_boundary(..., measurer: Callable[...])` and the AST property observer proves the parameter/call before governing behavior;
-17. wrong row160 form or source lacking callable `measurer` fails even if symbolic action state is otherwise well-formed;
-18. all 316 adversarial constructions remain expectation-separated and execute their governing behavior;
-19. stable-census and oracle expectation separation remain intact;
-20. one TmpGitRepo/S7/VerifiedRepositoryContext/AnchoredS1 lineage remains intact;
-21. CensusFS protocol, shell sink classifier, exact-instance handles, empty-origin environment, M1R, RR18-2-N01, serialization, 32-hop, Mach-O 8/54/43, five-field N4a, P20 and row21 remain intact;
-22. §7 expands to singleton=200, families=24, parameterized=742, total=942, unique=942, duplicates=0;
-23. FV1 collected set == executed set == exact 942 and every terminal outcome is PASSED;
-24. FV2 uses the same corrected recorder and exact historical per-node/deselection/additive-set law;
-25. FV3 uses only the one machine-carried policy;
-26. FV4 binds argv and exact stdin plus VCS/artifact/FV3/FV7 corroboration;
-27. FV5 PRE/POST equality remains freshly verified at 44/45 paths;
-28. FV6 protects Revision-18 plus v1-v5;
-29. FV7 is static pytest + `bash -n` only;
-30. FV8 includes the new stdin/effect/source-form machine shapes;
-31. task graph is acyclic; rolling frontier is dependency-safe; duplicate writer paths=0;
-32. Tasks 1–15 are TDD-complete with no undefined helper/fixture;
-33. placeholder scan is clean;
-34. `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`;
-35. `GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`;
-36. no implementation, profile freeze, venv provisioning, dependency install/download, build/sign, Generation B, live Stage B, provider/model or protected-media activity occurred during plan authoring.
+1. V7 descends exactly from V6 review subject `290f09b6363d963ce5b2b8cb699100f3a1ad78ba`; V1–V6 are immutable.
+2. Moderator convergence, Revision-18 spec/ruling/final-owner blobs are exact.
+3. Command manifest has exactly 70 unique task-step records and exactly three EXACT_BYTES commands.
+4. PRETASK_BASELINE_PY remains V6-exact: 3741 octets / `988f93f310ff698872539012a0f60cc2516a4dc82a380fda425832170ef9d9b5`.
+5. FV1_PY and FV_DRIVER_PY octet/digest values recompute from the final V7 bytes.
+6. `CommandLedgerEvent.control_inputs` and `AllowedControlledCommand.required_control_keys` are exact machine fields.
+7. identical argv/stdin + changed implementation base rejects.
+8. identical argv/stdin + changed plan path rejects.
+9. canonical V7 path + unapproved bytes rejects against external approved V7 Git blob.
+10. PRE↔POST phase mutation rejects.
+11. START/END control-input mismatch rejects.
+12. missing required or extra unauthorized control input rejects.
+13. required control inputs are capture-before-START and same captured values are passed to child.
+14. FV1/shared driver independently prove approved V7 plan identity before consuming plan truth.
+15. `EffectPolicy` type names/order exactly equal sole serialized policy keys/order.
+16. os/asyncio harmless allowlists remain empty; multiprocessing/security-unlisted/shell/network/default-deny fields remain exact.
+17. Path harmless allowlist is exact, policy-carried and pure lexical only.
+18. `Path.walk` and another unlisted Path callable become EFFECT_UNKNOWN/fail-closed.
+19. exact listed Path traversal outside CensusFS leaf becomes TRAVERSAL/fail-closed.
+20. alias/import/local-wrapper Path effects classify/propagate identically.
+21. scanner source block count/digest recompute from final V7 plan.
+22. FV_DRIVER independently rejects extra safe symbol, renamed/extra safe-list constant, hidden branch and any scanner-body widening before production-root contents matter.
+23. scanner-source conformance never calls the implementation classifier as its oracle.
+24. pytest 8.3.3 strict/non-strict XPASS, XFAIL, FAILED, ERROR, SKIPPED, duplicate-terminal and V5-06 baseline semantics remain unchanged.
+25. exact 13-entry source-form registry, used-id equality, row160 source/hash/outcome and expectation separation remain unchanged.
+26. VerifiedRepositoryContext, AnchoredS1, exact-instance handles, empty-origin environment, M1R, RR18-2-N01, native serialization, 32-hop precedence, Mach-O 8/54/43, five-field N4a, P20 and row21 remain intact.
+27. §7 expands to singleton=218, parameter families=24, parameterized=742, total=960, unique=960, duplicates=0.
+28. FV1 exact collected set == executed set == all 960 plan-owned nodes and all terminal outcomes are PASSED.
+29. FV2 uses the same corrected recorder and exact historical/additive-set law.
+30. PRE/POST writer sets remain exact 44/45 paths; receipt is sole POST-only path.
+31. task graph is acyclic and duplicate writer paths=0.
+32. Tasks 1–15 are TDD-complete and contain no undefined helper/fixture.
+33. placeholder scan is clean.
+34. `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`.
+35. `GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`.
+36. no implementation or restricted runtime activity occurred during V7 authoring.
 
 ## 16. Planning-turn terminal state
 
@@ -25782,7 +25851,7 @@ Independent review must attempt to falsify all of:
 
 `INDEPENDENT_CERTIFICATION_CLAIMED=NO`
 
-Author-side v6 remediation may stop only at:
+Author-side V7 remediation may stop only at:
 
 `READY_FOR_INDEPENDENT_PLAN_REVIEW`
 
