@@ -7884,7 +7884,7 @@ Normative rows come only from spec blob `21e651503bff6dc2b369ad45923d16a3af8adf1
 {
   "SET_SCALAR": "Set the exact named synthetic-fixture scalar field to value.",
   "SET_BYTES_HEX": "Decode even-length hexadecimal value to bytes and replace the exact named byte field.",
-  "SET_PATH": "Set the exact named PurePath field to the literal value; angle-bracket tokens are fixture-owned literal placeholders, never host discovery.",
+  "SET_PATH": "Set the exact named PurePath field to the literal value; angle-bracket tokens are fixture-owned literal symbols, never host discovery.",
   "SET_SEQUENCE": "Split value on | and replace the exact named ordered sequence.",
   "ADD_ENTRY": "Add exactly one named entry to the exact fixture collection; duplicate add fails test construction.",
   "REMOVE_ENTRY": "Remove exactly one named entry from the exact fixture collection; absent remove fails test construction.",
@@ -22742,83 +22742,88 @@ Topological order 1..16 is valid; every edge points backward in that order. §11
 ## 14. Six-Cycle refinement before freeze
 
 ### Cycle 1 — FACTUAL
-Re-resolve v1/v2/v3 blobs, v3 review subject, moderator/reviewer blobs, Rev18 spec/ruling, owner approval and current NOT_OBSERVED state. Confirm branch base is exactly `753a98f...`.
+Re-resolve v1/v2/v3/v4 blobs, exact failed-v4 review subject `3eda880caf261569c5bb2cad385ec0b9cda481a2`, moderator/reviewer blobs, Rev18 spec/ruling, final owner approval and current NOT_OBSERVED state. Confirm v5 branch ancestry begins exactly at the failed-v4 review subject and that v1/v2/v3/v4 are unchanged.
 
 ### Cycle 2 — CONSISTENCY
-Cross-check V4-01..V4-13/V4-N01 against §§5–13; verify Tier-1 row ordering, P1–P25 ownership, five-field primitive, P20 two-mode set and no v3 accepted closure regression.
+Cross-check V5-01 through V5-12 against §§4–13; preserve Tier-1 row order 01–21, P1–P25 ownership, exact five-field N4a retained primitive, P20 exact two-key set, Mach-O 8/54/43, 32-hop precedence, one-argument M1R, RR18-2-N01 0/1/2/3 and every moderator-preserved closure.
 
 ### Cycle 3 — CONTRACT
-Mechanically validate uniqueness/completeness of §5 enum/dataclass/callable records and §6 one-owner helpers; reject bare load-bearing object/untyped dictionaries; validate all callables have parameter names/types/return/error classification.
+Mechanically validate unique enum/dataclass/protocol/callable records, §6 one-owner helpers, exact CensusFS method order/signatures, expectation-free construction/request types, separate expectations, shell family table, recorder schema, effect-policy manifest, ledger schema and phase-path sets. Reject missing/extra load-bearing interface records.
 
 ### Cycle 4 — EXECUTABILITY / TDD
-Verify Tasks 1–15 each contain exact files, dependencies, concrete RED content, exact RED command/reason, minimal implementation, exact GREEN command/result and exact git add/commit. Expand §7 expected node set and prove no duplicate ID.
+Verify Tasks 1–15 each contain exact files, dependencies, concrete RED content, exact RED command/reason, minimal implementation, exact GREEN command/result and exact git add/commit. Expand §7 to exactly 916 unique node IDs. Parse every concrete test snippet and require every pytest fixture reference to be either an explicit function parameter or an exact local binding.
 
 ### Cycle 5 — SECURITY / PROVENANCE
-Falsify equal-value S1, copied/reconstructed contexts/handles, raw-root substitution, stale/replay lifecycle, shell aliases, transitive wrapper effects, 21 census traces, all 30 oracle records and 316 external-observation mappings.
+Attempt to falsify: one TmpGitRepo/S7/context lineage; equal-value/copied/reconstructed handles; production raw-root selection; shell alternate sinks; transitive local wrapper effects; unresolved/dynamic effect edges; census expectation echo and no-op mutation; oracle expectation echo and reachability underbinding; all 316 mutation programs, pre-call read-back invariants and construction-stage expectation isolation.
 
 ### Cycle 6 — HANDOFF / CONVERGENCE
-Verify graph acyclic, duplicate writer paths zero, v1/v2/v3/Rev18/owner immutable, FV1/FV2/FV3/FV8 plan-owned, activity remains NO/NOT_OBSERVED, and stop at independent plan review rather than implementation.
+Mechanically verify DAG acyclic, duplicate writer paths zero, PRE set exactly 44, POST set exactly 45, protected authority immutable, FV4 PRE/POST semantics distinct, unresolved work markers zero, no architecture widening and no implementation/runtime activity. Stop at independent plan review, not implementation.
 
 ## 15. Plan-review acceptance checklist
 
 Independent review must attempt to falsify all of:
-1. v1 unchanged;
-2. v2 unchanged;
-3. v3 unchanged;
-4. Rev18 spec/ruling unchanged;
-5. owner approval unchanged;
-6. V4-01..V4-13 closed;
-7. V4-N01 closed;
-8. helper names have exactly one owner;
-9. all load-bearing types/callables exact;
-10. shell alias/data-flow closes S2/identity/destination sinks;
-11. §7 exact plan-owned new-test inventory is independent of implementation;
-12. FV1 proves exact collected == executed == plan set with zero non-pass states;
-13. FV2 compares per-node historical outcomes;
-14. FV3 propagates local wrapper effects transitively;
-15. FV8 covers every load-bearing interface including private security leaves;
-16. AnchoredS1Handle rejects equal-value substitution and copies;
-17. every opaque handle validates exact registered instance identity;
-18. VerifiedRepositoryContext replaces raw-root authority;
-19. all 21 census cases are behavior/trace bound;
-20. all 30 oracle records concretely bind path/mechanism/forbidden/result;
-21. all 316 rows have deterministic builder/action/callable/probe mapping and independent observation;
-22. task graph acyclic;
-23. duplicate writer paths = 0;
-24. Tasks 1–15 TDD-complete;
-25. baseline remains NOT_OBSERVED;
-26. no implementation/runtime activity occurred in plan authoring.
+
+1. v1/v2/v3/v4 historical plans are unchanged;
+2. Rev18 spec/ruling/final owner blobs remain exact;
+3. V5-01 through V5-12 are each closed without architecture widening;
+4. every concrete snippet fixture reference is explicitly bound;
+5. production repository root remains a fixed private zero-argument leaf with no production selector;
+6. TmpGitRepo -> exact S7 commit -> real VerifiedRepositoryContext -> AnchoredS1/build-context is one authority lineage;
+7. CensusFS is exact FV8 protocol truth with no missing/extra/mismatched method;
+8. shell parser derives the complete sink set from the exact seven command subfamilies and fails closed on unknown commands/options/redirection/path argv;
+9. pytest recorder has one terminal outcome and distinct ERROR semantics;
+10. historical collection snapshot is pre-deselection and hook-order deterministic;
+11. FV3 policy/scanner is fully plan-owned, transitive and fail-closed;
+12. FV4 PRE works without receipt and POST receipt cannot override contradictory ledger/artifact/static/VCS evidence;
+13. FV5 exact path equality is PRE=44 and POST=45;
+14. stable-census execution receives no expectation and CENSUS-19 independently executes INSERT/REMOVE/RENAME/KIND_CHANGE on fresh fixtures;
+15. oracle inspector receives no expectation, B03/B09/B10/B11 use reachability graph, and every mechanism family has a positive falsifier;
+16. all 316 adversarial construction records have unique exact normative SHA-256, closed action kind, concrete FixtureMutationOp tuple, governing callable, probe and pre-call direct read-back invariant;
+17. builders/actions/mutation observers/governing executor/result probe cannot access AdversarialExpectation;
+18. stage-replacement and independent field-mutation anti-cheat tests fail as required;
+19. §7 expands to exactly 916 unique node IDs with duplicate count zero;
+20. FV1 proves exact collected == executed == 916 expected nodes and all are PASSED;
+21. FV2 compares pre-deselection collection, deselection and per-node historical outcomes exactly;
+22. FV3 scans exact production roots and propagates local effects to fixed point;
+23. FV7 is static pytest + bash -n only;
+24. FV8 covers enums, dataclasses, protocols and callables from plan-owned truth;
+25. Tier-1 rows 01–21, P1–P25, row-21 retained-only/no-reobservation and all preserved architecture surfaces remain intact;
+26. task graph is acyclic and duplicate writer paths = 0;
+27. Tasks 1–15 are TDD-complete;
+28. `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`;
+29. `GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`;
+30. no implementation, profile freeze, venv provisioning, dependency install, build/sign, Generation B, live Stage B, provider/model or protected-media activity occurred during plan authoring.
 
 ## 16. Planning-turn terminal state
 
-PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED
+`PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`
 
-GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE
+`GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`
 
-IMPLEMENTATION_AUTHORIZED=NO
+`IMPLEMENTATION_AUTHORIZED=NO`
 
-IMPLEMENTATION_EXECUTED=NO
+`IMPLEMENTATION_EXECUTED=NO`
 
-PROFILE_FREEZE_MEASUREMENT_EXECUTED=NO
+`PROFILE_FREEZE_MEASUREMENT_EXECUTED=NO`
 
-VENV_PROVISIONING_EXECUTED=NO
+`VENV_PROVISIONING_EXECUTED=NO`
 
-DEPENDENCY_INSTALL_EXECUTED=NO
+`DEPENDENCY_INSTALL_EXECUTED=NO`
 
-BUILD_SIGN_EXECUTED=NO
+`BUILD_SIGN_EXECUTED=NO`
 
-GENERATION_B_EXECUTED=NO
+`GENERATION_B_EXECUTED=NO`
 
-LIVE_STAGE_B_EXECUTED=NO
+`LIVE_STAGE_B_EXECUTED=NO`
 
-PROVIDER_MODEL_ACTIVITY=NO
+`PROVIDER_MODEL_ACTIVITY=NO`
 
-PROTECTED_MEDIA_TOUCHED=NO
+`PROTECTED_MEDIA_TOUCHED=NO`
 
-INDEPENDENT_CERTIFICATION_CLAIMED=NO
+`INDEPENDENT_CERTIFICATION_CLAIMED=NO`
 
-Author-side v4 remediation completion may stop only at:
+Author-side v5 remediation completion may stop only at:
 
-READY_FOR_INDEPENDENT_PLAN_REVIEW
+`READY_FOR_INDEPENDENT_PLAN_REVIEW`
 
-Independent review and later owner authorization remain separate acts.
+Independent review and any later implementation authorization remain separate acts.
