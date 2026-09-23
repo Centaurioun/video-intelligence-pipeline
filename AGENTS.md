@@ -69,25 +69,7 @@
     with an explicit note over indiscriminate copying.
 20. Before a push, run the workspace verifier and secret audit; never use
     force-push to make the repository fit a plan.
-21. Repository-wide subagent model policy is **executor-specific** and every
-    accepted lane MUST expose a **VERIFIED EFFECTIVE** model plus reasoning level.
-    For **Codex**, every child MUST use `gpt-5.6-luna` with reasoning effort
-    `medium` ("Luna Medium"). For **DeepSeek Harness**, the parent/coordinator
-    uses `deepseek-flash` with reasoning effort `high`; child lanes use
-    task-proportional reasoning: `off` only for deterministic/mechanical
-    collection or verification, `low` as the default for bounded straightforward
-    analysis/review/implementation, and `high` for architecture, systematic
-    debugging, security/adversarial work, evidence reconciliation, synthesis,
-    certification, or otherwise complex implementation/review. DeepSeek
-    `max` is prohibited by default and requires explicit owner authorization.
-    The parent MUST declare the intended model/reasoning in every spawn contract
-    and verify the effective values from supported runtime/config/metadata before
-    accepting the lane. If an `off`/`low` DeepSeek lane encounters materially
-    harder reasoning than assigned, it MUST stop with `ESCALATION_REQUIRED`;
-    the parent may respawn that scope as a **fresh** `high` lane. Do not silently
-    self-escalate a running lane. If effective model/reasoning cannot be verified,
-    record the blocker and do not accept that child. A later direct user
-    instruction may explicitly override this repository-wide model policy.
+21. Repository-wide executor/model policy is **executor-specific** and current orchestration is governed by `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`. For **Codex**, request model family `LUNA` with reasoning `medium`; at Goal start resolve one currently supported concrete Luna model, freeze that resolution for the Goal, set model and reasoning explicitly on eligible child spawns, and verify effective values when supported. Do not silently switch Luna generations inside a Goal or fall back to another family. For **DeepSeek Harness**, retain the currently verified DeepSeek parent/child reasoning policy in the current controller profile until the owner explicitly changes it. Historical records naming older concrete models remain historical provenance.
 22. For substantial multi-agent work, follow
     `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`. The main agent is the sole
     canonical integrator. Every child uses an isolated branch/worktree lane and
@@ -97,29 +79,12 @@
     their unique lane memo/supporting artifacts; candidate-write lanes may edit
     only an exclusive path set assigned by the main agent. Concurrent child
     writers may not own the same path.
-24. Persist detailed child work under
-    `docs/agent-runs/<run_id>/lanes/<lane_id>.md` (plus explicitly assigned lane
-    artifacts) and commit it before handoff. The shared
-    `docs/agent-runs/<run_id>/ledger.md` is main-agent-owned. Do not use chat as
-    the only durable record.
-25. Child-to-main handoffs must be compact pointers: status, lane/branch, base and
-    head SHAs, memo path/commit, short changed-path list, verdict, and blockers.
-    Do not paste full lane memos, full diffs, long logs, or complete child analysis
-    into the main context; retrieve persisted detail on demand.
-26. Child completion is not acceptance. The main agent verifies the referenced
-    memo/commit and records an explicit `INTEGRATED`, `REJECTED`, or `PARKED`
-    disposition before cleanup. Preserve lane evidence even when candidate edits
-    are rejected.
-27. After durable handoff/disposition, explicitly close/terminate the child when
-    the harness provides such an operation. If explicit closure is unavailable,
-    record it as closed/completed-inactive and never reuse that child for new
-    work. Historical UI visibility does not imply an active child.
-28. Remove a child's worktree only after evidence is preserved. Delete its local
-    branch only after its candidate disposition and required lane evidence are
-    durable. Do not push remote per-agent branches by default; canonical main
-    integration is the normal remote durability surface unless the user directs
-    otherwise.
-29. Default to no nested child delegation. A subagent may not spawn grandchildren
+24. Persist only the durable execution state needed for recovery/integration. Code/tests live in commits; scheduler state and Problem records use compact machine-readable artifacts as governed by the throughput and lane protocols. Do not require a narrative Markdown memo from every child and do not use chat as the only durable record.
+25. Child-to-parent handoffs are compact pointers containing exact base/head SHAs, changed paths, contract/shared-surface deltas, test entrypoints, open Problem IDs, blocker state, and a durable state path. Do not paste full diffs, long logs, or complete child analysis into the parent context.
+26. Child completion is not acceptance. The parent verifies the referenced commit/state, checks stale-base and ownership conditions, then records an explicit disposition before integration.
+27. After durable handoff/disposition, explicitly close/terminate the child when supported. If explicit closure is unavailable, mark it terminal/inactive and never reuse it for new work.
+28. Child worktrees/branches may be removed only after required state is durable and the candidate is dispositioned. Milestone execution branches, not canonical main, are the ordinary remote durability surface during execution Goals; canonical-main integration requires separate explicit owner authority.
+29. Preferred delegation depth is `Root Orchestrator -> Area Lead -> Worker` when the runtime positively supports compliant nested delegation. Workers do not spawn another generation by default. If nested delegation is unavailable or unverifiable, flatten to `Root -> Workers` rather than blocking the Goal. A subagent may not spawn grandchildren
     unless the governing task explicitly permits it and the same executor-specific model/reasoning policy,
     isolation, persistence, compact-handoff, and closure rules can be enforced.
 30. Treat the repository as durable memory across context compaction or fresh
