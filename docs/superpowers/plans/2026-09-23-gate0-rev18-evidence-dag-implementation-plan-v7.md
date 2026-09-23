@@ -1606,7 +1606,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       "stdin_mode": "EXACT_BYTES",
       "stdin_block_id": "FV_DRIVER_PY",
       "expected_stdin_octets": 4357,
-      "expected_stdin_sha256": "4e7092fb8678db10dfacdd411140cb2bc5e0190cb5b7ac1b2d511fd71687fd4c"
+      "expected_stdin_sha256": "0e85be87b03de20c3304776fc337352033f77735e4301b1e2c694781107466cb"
     },
     {
       "task_step_id": "FV7_STATIC_PYTEST",
@@ -23374,21 +23374,38 @@ Implementation ownership remains the accepted v3 mapping: P1 Task5; P2 Task5; P3
 
 ### 10.1 FV1 — exact plan-owned collection and exact execution
 
-The exact expected v6 set is the §7 expansion: **942** unique node IDs, duplicate IDs zero. Execution command is exactly:
+The exact expected V7 set is the §7 expansion: **960** unique node IDs, duplicate IDs zero. Execution command is exactly:
 
 ~~~bash
 PYTHONPATH=src "$GATE0_PY" - <<'PY'
+import hashlib
 import os
+import re
 from pathlib import Path
 import pytest
 from tests.gate0.unit.evidence_dag_interface_manifest import load_plan_contract
 from tests.gate0.unit.evidence_dag_fixtures import ExactOutcomeRecorder
 
+CANONICAL_PLAN = "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md"
+plan_text = os.environ["G0_REV18_V7_PLAN_PATH"]
+approved_blob = os.environ["G0_REV18_APPROVED_PLAN_BLOB"]
+if plan_text != CANONICAL_PLAN:
+    raise SystemExit("noncanonical V7 plan path")
+if re.fullmatch(r"[0-9a-f]{40}", approved_blob) is None:
+    raise SystemExit("invalid approved V7 plan blob")
+plan_path = Path(plan_text)
+plan_bytes = plan_path.read_bytes()
+actual_blob = hashlib.sha1(
+    b"blob " + str(len(plan_bytes)).encode("ascii") + b"\0" + plan_bytes
+).hexdigest()
+if actual_blob != approved_blob:
+    raise SystemExit("approved V7 plan blob mismatch")
+
 if pytest.__version__ != "8.3.3":
     raise SystemExit("pinned pytest 8.3.3 required")
-plan = load_plan_contract(Path(os.environ["G0_REV18_V7_PLAN_PATH"]))
+plan = load_plan_contract(plan_path)
 expected = plan.expand_expected_new_test_node_ids()
-if len(expected) != 942 or len(set(expected)) != 942:
+if len(expected) != 960 or len(set(expected)) != 960:
     raise SystemExit("FV1 inventory mismatch")
 recorder = ExactOutcomeRecorder()
 code = pytest.main(["-q", "-ra", *expected], plugins=[recorder])
@@ -23400,14 +23417,14 @@ if tuple(snap["executed_node_ids"]) != tuple(sorted(expected)):
     raise SystemExit("FV1 execution mismatch")
 if snap["deselected_node_ids"] or snap["collection_errors"]:
     raise SystemExit("FV1 deselection/collection error")
-if len(outcomes) != 942 or any(outcomes[n] != "PASSED" for n in expected):
+if len(outcomes) != 960 or any(outcomes[n] != "PASSED" for n in expected):
     raise SystemExit("FV1 terminal outcome mismatch")
 if code != 0:
     raise SystemExit(code)
 PY
 ~~~
 
-The exact stdin block id is `FV1_PY`; bytes are the here-doc body including its final LF and excluding delimiter lines. FV1 requires: collected pre-deselection set == exact plan set; executed set == exact plan set; one terminal status per expected node; PASSED=942; FAILED=0; ERROR=0; SKIPPED=0; XFAILED=0; XPASSED=0; DESELECTED=0; collection-errors empty. The same corrected pytest-8.3.3 recorder from §4.1 is mandatory.
+The exact stdin block id is `FV1_PY`; bytes are the here-doc body including its final LF and excluding delimiter lines. Exact V7 body = **1847 octets**, SHA-256 `c2d804325b95e79abbcba08a2523888e6822125ca69e41aacbeb6cb64e3e217a`. FV1 proves canonical V7 path + externally approved Git-blob identity before reading plan truth, then requires collected set == executed set == exact 960, one terminal status per node, all 960 PASSED, zero failure/error/skip/xfail/xpass/deselection and no collection error.
 
 ### 10.2 FV2 — deterministic historical baseline
 
@@ -23418,7 +23435,7 @@ Load `.git/gate0-rev18-prechange-baseline-v4.json`, then rerun full `tests/gate0
 - exact `node_id -> terminal outcome`;
 - collection-errors exact.
 
-Current collection may differ from baseline only by the exact §7 942-node additive set. FV2 uses the corrected §4.1 pytest-8.3.3 recorder, so strict/non-strict XPASS classification cannot diverge between FV1 and FV2. Historical exception mapping is exactly `{}`. The synthetic hook-order regression must produce byte-identical recorder snapshots under both ordinary plugin registration orders because recorder collection is `tryfirst=True`.
+Current collection may differ from baseline only by the exact §7 960-node additive set. FV2 uses the corrected §4.1 pytest-8.3.3 recorder, so strict/non-strict XPASS classification cannot diverge between FV1 and FV2. Historical exception mapping is exactly `{}`. The synthetic hook-order regression must produce byte-identical recorder snapshots under both ordinary plugin registration orders because recorder collection is `tryfirst=True`.
 
 ### 10.3 FV3 — one plan-owned machine effect policy
 
@@ -23934,17 +23951,93 @@ Run exactly:
 
 ~~~bash
 PYTHONPATH=src "$GATE0_PY" - <<'PY'
+import ast
+import hashlib
 import os
+import re
 from pathlib import Path
 from tests.gate0.unit.evidence_dag_interface_manifest import (
     verify_fv2, verify_fv3, verify_fv4, verify_fv5, verify_fv6, verify_fv8,
 )
 
-plan = Path(os.environ["G0_REV18_V7_PLAN_PATH"])
+CANONICAL_PLAN = "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md"
+SCANNER_PATH = Path("tests/gate0/unit/evidence_dag_fixtures.py")
+PLAN_BEGIN = "<!-- BEGIN EFFECT_SCANNER_SOURCE_CONTRACT_PY -->\n"
+PLAN_END = "<!-- END EFFECT_SCANNER_SOURCE_CONTRACT_PY -->\n"
+IMPL_BEGIN = "# BEGIN G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1\n"
+IMPL_END = "# END G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1\n"
+EXPECTED_SCANNER_SHA256 = "8896c1822ec1a5a627c178bd7aae7a6d609bf0ac6b490f0614671a6cf8dd43ed"
+
+plan_text = os.environ["G0_REV18_V7_PLAN_PATH"]
+approved_blob = os.environ["G0_REV18_APPROVED_PLAN_BLOB"]
 base = os.environ["G0_REV18_IMPLEMENTATION_BASE"]
 phase = os.environ["G0_REV18_VERIFY_PHASE"]
+if plan_text != CANONICAL_PLAN:
+    raise SystemExit("noncanonical V7 plan path")
+if re.fullmatch(r"[0-9a-f]{40}", approved_blob) is None:
+    raise SystemExit("invalid approved V7 plan blob")
+if re.fullmatch(r"[0-9a-f]{40}", base) is None:
+    raise SystemExit("invalid implementation base")
 if phase not in {"PRE_RECEIPT", "POST_RECEIPT"}:
     raise SystemExit("invalid verification phase")
+
+plan = Path(plan_text)
+plan_bytes = plan.read_bytes()
+actual_blob = hashlib.sha1(
+    b"blob " + str(len(plan_bytes)).encode("ascii") + b"\0" + plan_bytes
+).hexdigest()
+if actual_blob != approved_blob:
+    raise SystemExit("approved V7 plan blob mismatch")
+
+plan_source = plan_bytes.decode("utf-8")
+if plan_source.count(PLAN_BEGIN) != 1 or plan_source.count(PLAN_END) != 1:
+    raise SystemExit("scanner plan block marker mismatch")
+plan_region = plan_source.split(PLAN_BEGIN, 1)[1].split(PLAN_END, 1)[0]
+if not plan_region.startswith("~~~python\n") or not plan_region.endswith("~~~\n"):
+    raise SystemExit("scanner plan block fence mismatch")
+scanner_contract = plan_region[len("~~~python\n"):-len("~~~\n")].encode("utf-8")
+if hashlib.sha256(scanner_contract).hexdigest() != EXPECTED_SCANNER_SHA256:
+    raise SystemExit("scanner plan block digest mismatch")
+
+impl_source = SCANNER_PATH.read_text(encoding="utf-8")
+if impl_source.count(IMPL_BEGIN) != 1 or impl_source.count(IMPL_END) != 1:
+    raise SystemExit("scanner implementation marker mismatch")
+impl_region = impl_source.split(IMPL_BEGIN, 1)[1].split(IMPL_END, 1)[0].encode("utf-8")
+if impl_region != scanner_contract:
+    raise SystemExit("scanner implementation source mismatch")
+
+tree = ast.parse(impl_source, filename=str(SCANNER_PATH))
+defs = [
+    node for node in tree.body
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    and node.name == "scan_production_effects"
+]
+if len(defs) != 1:
+    raise SystemExit("scanner definition count mismatch")
+for node in tree.body:
+    if node is defs[0]:
+        continue
+    rebound = False
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        rebound = node.name == "scan_production_effects"
+    elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        rebound = any(
+            isinstance(target, ast.Name) and target.id == "scan_production_effects"
+            for target in targets
+        )
+    elif isinstance(node, ast.Import):
+        rebound = any(
+            (alias.asname or alias.name.split(".", 1)[0]) == "scan_production_effects"
+            for alias in node.names
+        )
+    elif isinstance(node, ast.ImportFrom):
+        rebound = any(
+            (alias.asname or alias.name) == "scan_production_effects"
+            for alias in node.names
+        )
+    if rebound:
+        raise SystemExit("scanner top-level rebind")
 
 baseline = Path(".git/gate0-rev18-prechange-baseline-v4.json")
 ledger = Path(".git/gate0-rev18-controlled-run-ledger-v3.jsonl")
@@ -23953,14 +24046,14 @@ receipt = Path("docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/imple
 
 verify_fv2(plan, baseline)
 verify_fv3(plan)
-verify_fv4(plan, ledger, before, phase, receipt)
+verify_fv4(plan, ledger, before, phase, receipt, base, approved_blob)
 verify_fv5(base, phase)
 verify_fv6(Path(".").resolve())
 verify_fv8(plan)
 PY
 ~~~
 
-The exact stdin block id is `FV_DRIVER_PY`; bytes are the here-doc body including its final LF and excluding delimiter lines. The driver has no fallback path. In PRE_RECEIPT, `receipt` is exactly `None`; `verify_fv4` must fail if it attempts receipt access. In POST_RECEIPT, the exact receipt path must exist and agree with independent ledger/stdin/artifact/static/VCS evidence.
+The exact stdin block id is `FV_DRIVER_PY`; exact body = **4357 octets**, SHA-256 `0e85be87b03de20c3304776fc337352033f77735e4301b1e2c694781107466cb`. The driver has no fallback. It independently proves approved V7 plan identity and scanner-source conformance before FV3. PRE_RECEIPT uses `receipt=None`; POST_RECEIPT requires the exact receipt path and exact ledger/control-input/static/VCS agreement.
 
 ### 10.7 FV7 — static shell proof only
 
@@ -23973,7 +24066,7 @@ No Swift/build/codesign execution.
 
 ### 10.8 FV8 — complete machine shape
 
-Extract only §§5.1–5.4 from the exact frozen v6 plan blob. Compare exact runtime enum values/order; dataclass field names/order/types/frozen state; callable parameter names/order/annotations/returns/error/visibility; protocol module/name/classification/method names/order/parameter names/order/annotations/return annotations. Missing, extra or mismatched `CensusFS`, `EffectPolicy`, `CommandLedgerEvent`, `AllowedControlledCommand`, or `SyntheticForbiddenSourceForm` shape fails.
+Extract only §§5.1–5.4 from the exact frozen v6 plan blob. Compare exact runtime enum values/order; dataclass field names/order/types/frozen state; callable parameter names/order/annotations/returns/error/visibility; protocol module/name/classification/method names/order/parameter names/order/annotations/return annotations. Missing, extra or mismatched `CensusFS`, `EffectPolicy`, `CommandLedgerEvent`, `AllowedControlledCommand`, or `SyntheticForbiddenSourceForm` shape fails. FV8 also requires V7 Path-policy fields, `control_inputs`, `required_control_keys`, and every V7 callable signature exactly.
 
 ### 10.9 Repetition
 
