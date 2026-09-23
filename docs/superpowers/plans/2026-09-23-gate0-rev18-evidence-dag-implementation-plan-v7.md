@@ -1606,7 +1606,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       "stdin_mode": "EXACT_BYTES",
       "stdin_block_id": "FV_DRIVER_PY",
       "expected_stdin_octets": 4357,
-      "expected_stdin_sha256": "0e85be87b03de20c3304776fc337352033f77735e4301b1e2c694781107466cb"
+      "expected_stdin_sha256": "b95d5b3db74fd726e8cad769721454cde87a70e365fe293a0a9da9220d5adfad"
     },
     {
       "task_step_id": "FV7_STATIC_PYTEST",
@@ -24078,7 +24078,7 @@ verify_fv8(plan)
 PY
 ~~~
 
-The exact stdin block id is `FV_DRIVER_PY`; exact body = **4357 octets**, SHA-256 `0e85be87b03de20c3304776fc337352033f77735e4301b1e2c694781107466cb`. The driver has no fallback. It independently proves approved V7 plan identity and scanner-source conformance before FV3. PRE_RECEIPT uses `receipt=None`; POST_RECEIPT requires the exact receipt path and exact ledger/control-input/static/VCS agreement.
+The exact stdin block id is `FV_DRIVER_PY`; exact body = **4357 octets**, SHA-256 `b95d5b3db74fd726e8cad769721454cde87a70e365fe293a0a9da9220d5adfad`. The driver has no fallback. It independently proves approved V7 plan identity and scanner-source conformance before FV3. PRE_RECEIPT uses `receipt=None`; POST_RECEIPT requires the exact receipt path and exact ledger/control-input/static/VCS agreement.
 
 ### 10.7 FV7 — static shell proof only
 
@@ -24123,7 +24123,7 @@ The first two phases use PRE/FV4-pre semantics. The final phase uses POST/FV4-po
 | 15 | scripts/stage-b-build-app.sh; tests/gate0/unit/test_stage_b_evidence_build_boundary.py; .gitignore |
 | 16 | docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md |
 
-`tests/gate0/conftest.py` is not a writer path. V6 adds tests only inside the already-owned Task-1 and Task-13 test/support files and adds no implementation writer path. Re-expanding the final writer table gives 44 unique Task-1..15 paths and 45 unique Task-1..16 paths, duplicate writer paths zero; therefore the exact v5 PRE=44 and POST=45 path lists remain valid after fresh v6 recomputation.
+`tests/gate0/conftest.py` is not a writer path. V7 adds its 18 remediation tests/helpers only inside the already-owned Task-1 test/support surfaces and adds no implementation writer path; the accepted Task-13 source-form surfaces are unchanged. Re-expanding the final writer table gives 44 unique Task-1..15 paths and 45 unique Task-1..16 paths, duplicate writer paths zero; therefore the exact PRE=44 and POST=45 path lists remain valid after fresh V7 recomputation.
 
 `PRE_RECEIPT_REQUIRED_CHANGED_PATHS` = exactly 44 paths:
 
@@ -24617,6 +24617,8 @@ def test_effect_scanner_source_contract_rejects_widening_when_symbol_absent_from
     contract = load_plan_contract(plan_path)
     source = contract.effect_scanner_source_contract_bytes()
     assert b"Path.hidden_safe" not in source
+    for root in contract.effect_policy().production_roots:
+        assert "Path.hidden_safe" not in Path(root).read_text(encoding="utf-8")
     bad = source.replace(
         b'if symbol.startswith("Path."):\n',
         b'if symbol == "Path.hidden_safe":\n            return None\n'
