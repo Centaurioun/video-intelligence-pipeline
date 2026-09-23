@@ -1997,7 +1997,8 @@ This section is normative. No implementation file may redefine expected truth.
 
 ### 5.2 Dataclass/type manifest
 
-~~~json[
+~~~json
+[
   {
     "module": "macos_stage_b_evidence_constants",
     "name": "EvidenceDagError",
@@ -4368,7 +4369,7 @@ This section is normative. No implementation file may redefine expected truth.
     "fields": [
       {
         "name": "schema",
-        "type": "Literal['G0_REV18_V6_EFFECT_POLICY_V1']"
+        "type": "Literal['G0_REV18_V7_EFFECT_POLICY_V1']"
       },
       {
         "name": "production_roots",
@@ -4397,6 +4398,22 @@ This section is normative. No implementation file may redefine expected truth.
       {
         "name": "asyncio_harmless_call_allowlist",
         "type": "tuple[str, ...]"
+      },
+      {
+        "name": "path_harmless_call_allowlist",
+        "type": "tuple[str, ...]"
+      },
+      {
+        "name": "path_constructor_policy",
+        "type": "Literal['CONSTRUCTION_ONLY_NO_EFFECT']"
+      },
+      {
+        "name": "path_binding_resolution_policy",
+        "type": "str"
+      },
+      {
+        "name": "path_unlisted_callable_policy",
+        "type": "Literal['EFFECT_UNKNOWN_FAIL_CLOSED']"
       },
       {
         "name": "multiprocessing_policy",
@@ -4485,7 +4502,7 @@ This section is normative. No implementation file may redefine expected truth.
     "fields": [
       {
         "name": "schema",
-        "type": "Literal['gate0-rev18-controlled-run-ledger.v2']"
+        "type": "Literal['gate0-rev18-controlled-run-ledger.v3']"
       },
       {
         "name": "event_sequence",
@@ -4509,6 +4526,10 @@ This section is normative. No implementation file may redefine expected truth.
       },
       {
         "name": "environment",
+        "type": "tuple[tuple[str, str], ...]"
+      },
+      {
+        "name": "control_inputs",
         "type": "tuple[tuple[str, str], ...]"
       },
       {
@@ -4609,6 +4630,10 @@ This section is normative. No implementation file may redefine expected truth.
         "type": "str"
       },
       {
+        "name": "required_control_keys",
+        "type": "tuple[str, ...]"
+      },
+      {
         "name": "stdin_mode",
         "type": "StdinMode"
       },
@@ -4671,7 +4696,8 @@ This section is normative. No implementation file may redefine expected truth.
 
 ### 5.3 Callable manifest
 
-~~~json[
+~~~json
+[
   {
     "module": "macos_stage_b_evidence_runtime",
     "name": "canonicalize_path_v1",
@@ -6102,6 +6128,14 @@ This section is normative. No implementation file may redefine expected truth.
       {
         "name": "phase",
         "annotation": "str"
+      },
+      {
+        "name": "implementation_base_sha",
+        "annotation": "str"
+      },
+      {
+        "name": "approved_plan_blob_sha",
+        "annotation": "str"
       }
     ],
     "return_annotation": "bool",
@@ -6195,6 +6229,14 @@ This section is normative. No implementation file may redefine expected truth.
       {
         "name": "receipt_path",
         "annotation": "Path | None"
+      },
+      {
+        "name": "implementation_base_sha",
+        "annotation": "str"
+      },
+      {
+        "name": "approved_plan_blob_sha",
+        "annotation": "str"
       }
     ],
     "return_annotation": "None",
@@ -6272,6 +6314,10 @@ This section is normative. No implementation file may redefine expected truth.
       {
         "name": "allowed",
         "annotation": "AllowedControlledCommand"
+      },
+      {
+        "name": "expected_control_inputs",
+        "annotation": "tuple[tuple[str, str], ...]"
       }
     ],
     "return_annotation": "bool",
@@ -6371,6 +6417,10 @@ This section is normative. No implementation file may redefine expected truth.
       {
         "name": "allowed",
         "annotation": "AllowedControlledCommand"
+      },
+      {
+        "name": "control_inputs",
+        "annotation": "tuple[tuple[str, str], ...] | None"
       }
     ],
     "return_annotation": "tuple[CommandLedgerEvent, CommandLedgerEvent]",
@@ -6396,6 +6446,86 @@ This section is normative. No implementation file may redefine expected truth.
       {
         "name": "field",
         "annotation": "str"
+      }
+    ],
+    "return_annotation": "Path",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "verify_approved_plan_identity",
+    "parameters": [
+      {
+        "name": "repository_root",
+        "annotation": "Path"
+      },
+      {
+        "name": "plan_path",
+        "annotation": "Path"
+      },
+      {
+        "name": "approved_plan_blob_sha",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "None",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "verify_effect_scanner_source_contract",
+    "parameters": [
+      {
+        "name": "plan_path",
+        "annotation": "Path"
+      },
+      {
+        "name": "scanner_path",
+        "annotation": "Path"
+      }
+    ],
+    "return_annotation": "None",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "exact_controlled_run_ledger_for",
+    "parameters": [
+      {
+        "name": "contract",
+        "annotation": "PlanContractFixture"
+      },
+      {
+        "name": "phase",
+        "annotation": "str"
+      },
+      {
+        "name": "implementation_base_sha",
+        "annotation": "str"
+      },
+      {
+        "name": "approved_plan_blob_sha",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "tuple[CommandLedgerEvent, ...]",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "write_scanner_contract_fixture",
+    "parameters": [
+      {
+        "name": "tmp_path",
+        "annotation": "Path"
+      },
+      {
+        "name": "source",
+        "annotation": "bytes"
       }
     ],
     "return_annotation": "Path",
@@ -6526,7 +6656,8 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
 
 `tests/gate0/conftest.py` remains byte-unchanged. Every new pytest fixture starts `evidence_dag_`. Every helper has exactly one owner.
 
-~~~json[
+~~~json
+[
   {
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "evidence_dag_authority",
@@ -7049,7 +7180,7 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "scan_production_effects",
     "signature": "scan_production_effects(policy: EffectPolicy) -> EffectScanResult",
-    "semantics": "exact v6 AST/import/local-call transitive scanner",
+    "semantics": "exact §10.3.1 plan-owned source region; all effect decisions read only EffectPolicy fields; no implementation-only safe rule",
     "governed_error_type": "TestContractError"
   },
   {
@@ -7104,8 +7235,8 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   {
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "validate_controlled_run_ledger",
-    "signature": "validate_controlled_run_ledger(events: tuple[CommandLedgerEvent, ...], phase: str) -> bool",
-    "semantics": "validate exact schema/order/pairs/allowed-command set and phase rules",
+    "signature": "validate_controlled_run_ledger(events: tuple[CommandLedgerEvent, ...], phase: str, implementation_base_sha: str, approved_plan_blob_sha: str) -> bool",
+    "semantics": "validate exact schema/order/pairs/allowed-command set plus authorized base/blob, canonical V7 plan path and exact PRE/POST phase",
     "governed_error_type": "TestContractError"
   },
   {
@@ -7174,8 +7305,8 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   {
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "validate_command_event_pair",
-    "signature": "validate_command_event_pair(start: CommandLedgerEvent, end: CommandLedgerEvent, allowed: AllowedControlledCommand) -> bool",
-    "semantics": "bind exact argv/cwd/env/stdin metadata; same argv with different stdin is unequal",
+    "signature": "validate_command_event_pair(start: CommandLedgerEvent, end: CommandLedgerEvent, allowed: AllowedControlledCommand, expected_control_inputs: tuple[tuple[str, str], ...]) -> bool",
+    "semantics": "bind exact argv/cwd/env/control-input/stdin metadata; required control keys and externally expected values are exact",
     "governed_error_type": "TestContractError"
   },
   {
@@ -7230,8 +7361,8 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   {
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "exact_ledger_pair_for",
-    "signature": "exact_ledger_pair_for(allowed: AllowedControlledCommand) -> tuple[CommandLedgerEvent, CommandLedgerEvent]",
-    "semantics": "construct one exact START/END pair from the allowed record; EXACT_BYTES copies its exact count/digest and NONE uses 0/null; only event/command sequence and END exit_status differ as prescribed",
+    "signature": "exact_ledger_pair_for(allowed: AllowedControlledCommand, control_inputs: tuple[tuple[str, str], ...] | None = None) -> tuple[CommandLedgerEvent, CommandLedgerEvent]",
+    "semantics": "construct exact START/END pair with identical control inputs; default values are deterministic test-only values for required keys",
     "governed_error_type": "TestContractError"
   },
   {
@@ -7239,6 +7370,34 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
     "name": "write_effect_policy_variant",
     "signature": "write_effect_policy_variant(tmp_path: Path, contract: PlanContractFixture, mode: str, field: str) -> Path",
     "semantics": "write a temporary plan clone whose sole mutation is DELETE of the named effect-policy key or RENAME of that key to field+'_RENAMED'; no production/repository file is written",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "name": "verify_approved_plan_identity",
+    "signature": "verify_approved_plan_identity(repository_root: Path, plan_path: Path, approved_plan_blob_sha: str) -> None",
+    "semantics": "require canonical V7 repository-relative path and actual Git blob identity of its bytes equal external approved-plan blob",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "name": "verify_effect_scanner_source_contract",
+    "signature": "verify_effect_scanner_source_contract(plan_path: Path, scanner_path: Path) -> None",
+    "semantics": "extract §10.3.1 source bytes/digest from approved plan and require exact implementation marker region, one scan_production_effects definition and no rebind",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "exact_controlled_run_ledger_for",
+    "signature": "exact_controlled_run_ledger_for(contract: PlanContractFixture, phase: str, implementation_base_sha: str, approved_plan_blob_sha: str) -> tuple[CommandLedgerEvent, ...]",
+    "semantics": "construct all 70 exact ordered START/END pairs with exact per-record control-input key sets and values",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "write_scanner_contract_fixture",
+    "signature": "write_scanner_contract_fixture(tmp_path: Path, source: bytes) -> Path",
+    "semantics": "write a temporary module wrapping supplied source bytes in exact V7 scanner markers; no repository/production mutation",
     "governed_error_type": "TestContractError"
   }
 ]
@@ -7254,8 +7413,9 @@ The verified-context fixture monkeypatches only `macos_stage_b_evidence_git._dis
 
 FV1 does not import an implementation-authored expected set. The exact plan-owned expansion grammar is:
 
-~~~json{
-  "schema": "G0_REV18_V6_EXPECTED_NEW_TEST_NODE_IDS_V1",
+~~~json
+{
+  "schema": "G0_REV18_V7_EXPECTED_NEW_TEST_NODE_IDS_V1",
   "singletons": [
     "tests/gate0/unit/test_evidence_constants.py::test_rev18_closed_enum_and_failure_sets",
     "tests/gate0/unit/test_evidence_constants.py::test_fixture_prefix_and_historical_name_are_disjoint",
@@ -7456,7 +7616,25 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
     "tests/gate0/unit/test_evidence_adversarial.py::test_row160_source_without_callable_measurer_parameter_fails",
     "tests/gate0/unit/test_evidence_adversarial.py::test_row160_callable_measurer_parameter_is_mechanically_observed",
     "tests/gate0/unit/test_evidence_adversarial.py::test_all_13_used_source_form_ids_resolve_exactly_once",
-    "tests/gate0/unit/test_evidence_adversarial.py::test_no_unknown_source_form_id_remains"
+    "tests/gate0/unit/test_evidence_adversarial.py::test_no_unknown_source_form_id_remains",
+    "tests/gate0/unit/test_evidence_constants.py::test_command_ledger_same_argv_stdin_different_implementation_base_fails",
+    "tests/gate0/unit/test_evidence_constants.py::test_command_ledger_same_argv_stdin_different_plan_path_fails",
+    "tests/gate0/unit/test_evidence_constants.py::test_approved_plan_identity_wrong_bytes_at_canonical_path_fails",
+    "tests/gate0/unit/test_evidence_constants.py::test_command_ledger_pre_post_phase_mutation_fails",
+    "tests/gate0/unit/test_evidence_constants.py::test_command_ledger_start_end_control_input_mismatch_fails",
+    "tests/gate0/unit/test_evidence_constants.py::test_command_ledger_missing_required_control_input_fails",
+    "tests/gate0/unit/test_evidence_constants.py::test_command_ledger_extra_control_input_fails",
+    "tests/gate0/unit/test_evidence_constants.py::test_path_walk_is_fail_closed",
+    "tests/gate0/unit/test_evidence_constants.py::test_path_unlisted_callable_is_fail_closed",
+    "tests/gate0/unit/test_evidence_constants.py::test_path_harmless_callable_requires_exact_allowlist_membership",
+    "tests/gate0/unit/test_evidence_constants.py::test_path_listed_traversal_outside_census_leaf_fails",
+    "tests/gate0/unit/test_evidence_constants.py::test_path_traversal_propagates_through_local_wrapper",
+    "tests/gate0/unit/test_evidence_constants.py::test_path_alias_import_has_same_classification",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_scanner_source_contract_exact_region_is_required",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_scanner_source_contract_rejects_extra_safe_symbol",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_scanner_source_contract_rejects_renamed_or_extra_safe_list",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_scanner_source_contract_rejects_hidden_special_case_branch",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_scanner_source_contract_rejects_widening_when_symbol_absent_from_roots"
   ],
   "param_families": [
     {
@@ -23248,7 +23426,7 @@ There is exactly one normative effect-policy truth. The serialized object below 
 
 ~~~json
 {
-  "schema": "G0_REV18_V6_EFFECT_POLICY_V1",
+  "schema": "G0_REV18_V7_EFFECT_POLICY_V1",
   "production_roots": [
     "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
     "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
