@@ -21469,56 +21469,60 @@ No Task 1–15 writer path is optional. FV5 compares exact set equality at the a
 
 Every behavior task uses test-driven development. No task may skip its RED observation.
 
-### Task 1 — shared contracts, fixtures and static manifests
+### Task 1 — shared contracts, fixtures, recorder/scanner support and plan-owned manifests
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_constants.py`
 - Test: `tests/gate0/unit/test_evidence_constants.py`
-- Test: `tests/gate0/unit/evidence_dag_fixtures.py`
-- Test: `tests/gate0/unit/evidence_dag_interface_manifest.py`
+- Test support: `tests/gate0/unit/evidence_dag_fixtures.py`
+- Test support: `tests/gate0/unit/evidence_dag_interface_manifest.py`
 
 Dependencies: none.
 
 Concrete RED content:
 
 ~~~python
-def test_rev18_closed_enum_and_failure_sets():
-    assert tuple(x.value for x in EvidenceFailureCode)==evidence_dag_plan_contract.enum_values("EvidenceFailureCode")
-    assert tuple(x.value for x in NativeCandidateClassification)==(
-        "NON_NATIVE","UNSUPPORTED_MACHO_CANDIDATE","NATIVE_MEMBER",
+def test_rev18_closed_enum_and_failure_sets(evidence_dag_plan_contract):
+    assert tuple(x.value for x in EvidenceFailureCode) == evidence_dag_plan_contract.enum_values("EvidenceFailureCode")
+    assert tuple(x.value for x in NativeCandidateClassification) == (
+        "NON_NATIVE", "UNSUPPORTED_MACHO_CANDIDATE", "NATIVE_MEMBER",
     )
-    assert tuple(x.value for x in ReferenceClass)==(
-        "PATH_REFERENCE","FILE_BLOB_REFERENCE",
-        "COMMIT_OBJECT_REFERENCE","AUTHORITY_DESIGN_RECORD_REFERENCE",
-    )
-    assert tuple(x.value for x in RetentionMode)==(
-        "RETAINED_OBJECT","RETAINED_SEAL_TIME_MEASUREMENT_ONLY",
+    assert tuple(x.value for x in RetentionMode) == (
+        "RETAINED_OBJECT", "RETAINED_SEAL_TIME_MEASUREMENT_ONLY",
     )
 
-def test_fixture_prefix_and_historical_name_are_disjoint():
-    names=tuple(sorted(
-        name for name,value in vars(fixtures).items()
-        if getattr(value,"_pytestfixturefunction",None) is not None
-    ))
-    assert names
-    assert all(x.startswith("evidence_dag_") for x in names)
-    assert "verifier_identity" not in names
+def test_all_concrete_plan_snippets_bind_fixture_names(evidence_dag_plan_contract):
+    assert evidence_dag_plan_contract.unbound_fixture_references() == ()
 
-def test_plan_owned_interface_manifest_is_unique_and_complete(evidence_dag_plan_contract):
-    assert evidence_dag_plan_contract.interfaces
-    assert len({(x.module,x.name) for x in evidence_dag_plan_contract.interfaces})==len(evidence_dag_plan_contract.interfaces)
-    assert evidence_dag_plan_contract.enums
-    assert evidence_dag_plan_contract.dataclasses
+def test_censusfs_expected_protocol_record_is_exact(evidence_dag_plan_contract):
+    p = evidence_dag_plan_contract.protocol("CensusFS")
+    assert tuple(m.name for m in p.methods) == (
+        "list_entries", "lstat_kind", "readlink_bytes", "read_file_bytes", "path_exists",
+    )
 
-def test_helper_owner_manifest_has_one_owner_per_name(evidence_dag_plan_contract):
-    names=[x.name for x in evidence_dag_plan_contract.helpers]
-    assert len(names)==len(set(names))
+@pytest.mark.parametrize(
+    ("case_id", "expected"),
+    [
+        ("PASSED", HistoricalOutcome.PASSED),
+        ("FAILED", HistoricalOutcome.FAILED),
+        ("ERROR_SETUP", HistoricalOutcome.ERROR),
+        ("ERROR_TEARDOWN", HistoricalOutcome.ERROR),
+        ("ERROR_COLLECTION", HistoricalOutcome.ERROR),
+        ("SKIPPED", HistoricalOutcome.SKIPPED),
+        ("XFAILED", HistoricalOutcome.XFAILED),
+        ("XPASSED", HistoricalOutcome.XPASSED),
+        ("DESELECTED", HistoricalOutcome.DESELECTED),
+    ],
+)
+def test_recorder_terminal_outcome_model(case_id, expected):
+    assert exercise_recorder_case(case_id) is expected
 
-def test_plan_owned_test_inventory_expands_without_duplicates(evidence_dag_plan_contract):
-    ids=evidence_dag_plan_contract.expand_expected_new_test_node_ids()
-    assert len(ids)==798
-    assert len(ids)==len(set(ids))
+def test_effect_scanner_unresolved_dynamic_local_edge_fails_closed():
+    result = scan_synthetic_effect_source("def f(name): return globals()[name]()")
+    assert result.failed_closed is True
 ~~~
+
+Additional RED nodes implement the exact §7 names for recorder double-terminal rejection, hook-order independence, effect process/network/traversal classification, unknown external import failure, command-ledger schema/coverage/forbidden-command rejection, FV4 artifact/receipt contradiction cases, FV5 PRE/POST/missing/extra cases, helper-owner uniqueness, protocol synthetic mismatch falsifiers and exact 914-node inventory expansion. Their helper contracts are in §§5–6; no unnamed helper is permitted.
 
 RED command:
 
@@ -21526,16 +21530,16 @@ RED command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_constants.py -q
 ~~~
 
-Expected RED reason: import failure because macos_stage_b_evidence_constants and the new test-owned helper/manifest modules do not exist.
+Expected RED reason: constants and test-support modules do not exist.
 
 Minimal implementation:
-
-- create every §5 enum/dataclass/type;
-- copy literal Revision-18 8/54/43 tables and constants into the shared module;
-- create evidence_dag_fixtures.py as the sole owner of every generic helper/fixture in §6 using local imports where later production modules are not yet available;
-- create an implementation-side mirror of the exact §5 shapes only for RED unit checks; it is never FV8 authority;
-- tests parse this frozen v4 plan for the exact §6 helper manifest and §7 expected-node grammar; implementation does not author those truths;
-- do not edit tests/gate0/conftest.py.
+- implement every §5 enum/dataclass/test-support type plus the exact §4 recorder;
+- implement plan parser methods `enum_values`, `protocol`, `expand_expected_new_test_node_ids`, and `unbound_fixture_references`;
+- implement §6 helpers using lazy imports for production modules owned by later tasks;
+- implement the exact §10.3 scanner algorithm and synthetic scanner harness;
+- implement ledger/path/artifact validators from §§4/10/11;
+- parse the frozen v5 plan as the expected oracle; no implementation-authored expected inventory;
+- keep `tests/gate0/conftest.py` unchanged.
 
 GREEN command:
 
@@ -21543,7 +21547,7 @@ GREEN command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_constants.py -q
 ~~~
 
-Expected GREEN result: all Task-1 tests pass.
+Expected GREEN result: all Task-1 nodes pass and the plan-owned inventory expands to exactly 914 unique IDs.
 
 Exact commit:
 
@@ -21626,7 +21630,7 @@ git add src/gate0/feasibility/macos_stage_b_evidence_macho.py tests/gate0/unit/t
 git commit -m "feat(gate0): add closed Mach-O parser"
 ~~~
 
-### Task 3 — M1R wrapper, path resolver, stable census and native manifest
+### Task 3 — M1R wrapper, path resolver, expectation-free stable census and native manifest
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_runtime.py`
@@ -21637,27 +21641,31 @@ Dependencies: Tasks 1,2.
 Concrete RED content:
 
 ~~~python
-@pytest.mark.parametrize("payload",[b"",b"x",b"xy",b"xyz"],ids=["0","1","2","3"])
-def test_rr18_2_n01_short_bytes_never_enter_parser(monkeypatch,payload):
-    calls=0
-    def forbidden(data:bytes):
-        nonlocal calls
-        calls+=1
-        raise AssertionError
-    monkeypatch.setattr(runtime,"MACHO_NATIVE_CONTAINER_PARSE_V1",forbidden)
-    assert runtime.M1R_NATIVE_CANDIDATE_CLASSIFIER_V1(payload) is NativeCandidateClassification.NON_NATIVE
-    assert calls==0
+def test_censusfs_protocol_is_fv8_machine_truth(evidence_dag_plan_contract):
+    assert exact_protocol_shape(CensusFS) == evidence_dag_plan_contract.protocol("CensusFS")
 
-def test_competing_hop_limit_precedes_repeat():
-    fs=competing_hop_cycle_fs()
-    result=canonicalize_path_v1(fs.start,fs=fs)
-    assert result.family is CanonicalizationTerminalFamily.CANONICALIZATION_FAILURE
-    assert result.reason is CanonicalizationFailureReason.CANONICALIZATION_FAILURE_HOP_LIMIT
-    assert result.symlink_hops==32
-    assert fs.expansion_count==32
+@pytest.mark.parametrize("subaction", ["INSERT", "REMOVE", "RENAME", "KIND_CHANGE"])
+def test_census19_each_mutation_independently_fails(subaction):
+    spec = census_construction("CENSUS-19")
+    assert not any(name.startswith("expected") for name in spec.__dataclass_fields__)
+    one = dataclasses.replace(spec, subaction_ids=(subaction,))
+    observations = execute_stable_census_construction(one)
+    assert len(observations) == 1
+    assert observations[0].subaction_id == subaction
+    assert observations[0].governing_call_count == 1
+    assert observations[0].mutation_observed is True
+    expected = expectation_for_subaction(census_expectation("CENSUS-19"), subaction)
+    assert compare_stable_census(observations, expected)
+
+@pytest.mark.parametrize(
+    "cheat",
+    ["NO_OP_EXECUTOR", "SYNTHESIZED_TRACE", "NO_GOVERNING_CALL", "NO_MUTATION"],
+)
+def test_census_executor_cheat_is_detected(cheat):
+    assert run_census_cheat_falsifier(cheat) is False
 ~~~
 
-The same RED file executes every §8.2 resolver case and every one of the immutable 21 §8.3 descriptors by exact test name through execute_stable_census_case; trace and result must both match. Native serialization nodes assert exact bytes, no terminal separator/newline, duplicate refusal, traversal-order invariance and all three overflow surfaces.
+The same file retains the frozen resolver/native RED families: 31/32/33 hop law and repeat precedence; RR18-2-N01 exact 0/1/2/3 with native-parser count zero; both roots exhaustive; lstat-before-follow; zero directory-symlink traversal; independent A/B enumeration; classifier identity; Census-A native byte ownership; non-native/native transitions; native digest/retarget failures; transient-state nonserialization; exact native-manifest serialization and all overflow negatives.
 
 RED command:
 
@@ -21665,19 +21673,14 @@ RED command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_runtime.py -q
 ~~~
 
-Expected RED reason: runtime evidence module import failure.
+Expected RED reason: runtime module and split census execution support do not exist.
 
 Minimal implementation:
-
-- production classifier has one bytes parameter only;
-- listed supported magic invokes only fixed MACHO_NATIVE_CONTAINER_PARSE_V1;
-- implement project-owned 32-hop resolver with exact precedence;
-- exhaustive lstat-first two-root Census A/B;
-- same classifier in both passes;
-- Census-A first native bytes own parsing/digest/materialization;
-- exact namespace equality/classification/native-digest stability;
-- no census/path/raw-link state serialized durably;
-- exact native-manifest serialization.
+- implement M1R one-argument classifier and exact path/native rules;
+- implement `CensusFS` with exactly the §5.4 five-method protocol;
+- `_OSBackedCensusFS.list_entries` is the sole bounded traversal leaf and uses `os.scandir` only on its already-validated directory;
+- implement §8.3 construction execution without any expectation parameter;
+- CENSUS-19 constructs four fresh fixtures and invokes real `capture_stable_census` four times.
 
 GREEN command:
 
@@ -21685,16 +21688,16 @@ GREEN command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_runtime.py -q
 ~~~
 
-Expected GREEN result: all Task-3 tests pass, including four RR18-2-N01 nodes and 21 named stable-census cases.
+Expected GREEN result: all Task-3 nodes pass; no census executor can satisfy a row by echoing expectations.
 
 Exact commit:
 
 ~~~bash
 git add src/gate0/feasibility/macos_stage_b_evidence_runtime.py tests/gate0/unit/test_evidence_runtime.py
-git commit -m "feat(gate0): add M1R stable runtime closure"
+git commit -m "feat(gate0): add stable native census"
 ~~~
 
-### Task 4 — bounded Git object plumbing
+### Task 4 — bounded Git object plumbing and fixed repository-root discovery
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_git.py`
@@ -21706,22 +21709,27 @@ Concrete RED content:
 
 ~~~python
 def test_blob_read_uses_committed_object_not_worktree(evidence_dag_tmp_git_repo):
-    commit=evidence_dag_tmp_git_repo.commit_file("x.txt",b"committed")
-    evidence_dag_tmp_git_repo.write_worktree("x.txt",b"mutated")
-    assert read_blob_at(commit,"x.txt")==b"committed"
+    commit = evidence_dag_tmp_git_repo.commit_file("x.txt", b"committed")
+    evidence_dag_tmp_git_repo.write_worktree("x.txt", b"mutated")
+    assert read_blob_at(commit, "x.txt") == b"committed"
 
-def test_generation_identity_enumeration_is_distinct(evidence_dag_tmp_git_repo):
-    head=evidence_dag_tmp_git_repo.commit_s10_generation_ids(("g1","g1","g2"))
-    assert reachable_committed_generation_identities(head)==("g1","g2")
+def test_repository_root_discovery_leaf_is_private_zero_argument():
+    assert tuple(inspect.signature(gitmod._discover_repository_root_from_module_location).parameters) == ()
+    assert tuple(inspect.signature(verify_repository_context).parameters) == (
+        "authority", "evaluation_commit",
+    )
 
-def test_verified_repository_context_has_no_raw_root_selector():
-    assert tuple(inspect.signature(verify_repository_context).parameters)==("authority","evaluation_commit")
-
-def test_verified_repository_context_copy_is_rejected(evidence_dag_verified_repository_context):
-    forged=copy.copy(evidence_dag_verified_repository_context)
-    with pytest.raises(EvidenceDagError):
-        gitmod._validate_verified_repository_context(forged)
+def test_verified_context_uses_real_verifier_at_exact_s7_commit(
+    evidence_dag_tmp_git_repo,
+    evidence_dag_s7_anchor,
+    evidence_dag_verified_repository_context,
+):
+    ctx = evidence_dag_verified_repository_context
+    assert ctx.canonical_root == evidence_dag_tmp_git_repo.root
+    assert ctx.evaluation_commit == evidence_dag_s7_anchor.commit_sha
 ~~~
+
+The existing exact-instance copy/manual-reconstruction/alternate-clean-root/symlink-root/root-replacement negatives remain.
 
 RED command:
 
@@ -21729,9 +21737,14 @@ RED command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_git.py -q
 ~~~
 
-Expected RED reason: Git evidence module import failure.
+Expected RED reason: Git evidence module is absent.
 
-Minimal implementation: exact §5 Git signatures; one private _run_git leaf; argv arrays; shell=False; capture_output=True; object type/ancestry/additive-diff/reachable-generation semantics derive from exit status and exact machine-readable output, not localized human text. Implement verify_repository_context with module-derived root, bounded Git validation, root device/inode checkpoints and exact-instance registry. Add RED nodes for alternate clean root, shallow/deep copy, manual reconstruction, symlink root and root replacement; every invalid context fails before downstream Git/filesystem/process leaf.
+Minimal implementation:
+- one private `_run_git` process leaf;
+- one private zero-argument `_discover_repository_root_from_module_location` leaf;
+- `verify_repository_context` always calls that leaf and offers no production root selector;
+- bounded Git object/type/ancestry/additivity/generation checks and exact-instance registration;
+- test-process monkeypatch may replace only the private leaf; production API/signature is unchanged.
 
 GREEN command:
 
@@ -21739,7 +21752,7 @@ GREEN command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_git.py -q
 ~~~
 
-Expected GREEN result: all Task-4 tests pass.
+Expected GREEN result: all Task-4 nodes pass.
 
 Exact commit:
 
@@ -21880,7 +21893,7 @@ git add src/gate0/feasibility/macos_stage_b_evidence_snapshot.py tests/gate0/uni
 git commit -m "feat(gate0): add verifier frozen snapshots"
 ~~~
 
-### Task 7 — S7 exact anchor
+### Task 7 — S7 exact anchor and one-repository authority lineage
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_anchor.py`
@@ -21892,23 +21905,27 @@ Concrete RED content:
 
 ~~~python
 def test_s7_exact_set_parent_and_reread(evidence_dag_s7_anchor):
-    assert len(evidence_dag_s7_anchor.anchored)==4
-    assert {x.repository_path for x in evidence_dag_s7_anchor.anchored}=={
-        "S1.json","S2.plist","S3.json","S4.json",
+    assert len(evidence_dag_s7_anchor.anchored) == 4
+    assert {x.repository_path for x in evidence_dag_s7_anchor.anchored} == {
+        "S1.json", "S2.plist", "S3.json", "S4.json",
     }
 
-@pytest.mark.parametrize("mutation",["missing","extra","changed","wrong_parent"])
-def test_anchor_mutations_fail(mutation):
-    result=anchor_mutation_fixture(mutation)
-    assert result.passed is False
-
-def test_anchored_s1_is_constructed_from_exact_s7_blob(
-    evidence_dag_verified_repository_context,evidence_dag_s7_anchor
+def test_verified_context_and_s7_share_exact_tmp_repo_lineage(
+    evidence_dag_tmp_git_repo,
+    evidence_dag_s7_anchor,
+    evidence_dag_verified_repository_context,
+    evidence_dag_anchored_s1,
 ):
-    handle=resolve_anchored_s1(evidence_dag_verified_repository_context,evidence_dag_s7_anchor)
-    assert handle.s1_blob_id==blob_id_at(evidence_dag_s7_anchor.commit_sha,"S1.json")
-    assert handle.frozen_s1.data==read_blob_at(evidence_dag_s7_anchor.commit_sha,"S1.json")
+    assert evidence_dag_verified_repository_context.canonical_root == evidence_dag_tmp_git_repo.root
+    assert evidence_dag_verified_repository_context.evaluation_commit == evidence_dag_s7_anchor.commit_sha
+    assert evidence_dag_anchored_s1.repository_context is evidence_dag_verified_repository_context
+
+@pytest.mark.parametrize("mutation", ["missing", "extra", "changed", "wrong_parent"])
+def test_anchor_mutations_fail(mutation):
+    assert anchor_mutation_fixture(mutation).passed is False
 ~~~
+
+`evidence_dag_s7_anchor` is a test-support commit constructed directly in the same `TmpGitRepo`; it does not require the production Task-7 anchor writer. The verified-context fixture then patches only the fixed private root-discovery leaf and invokes the real Task-4 verifier at that exact S7 commit. No cwd/global seam exists.
 
 RED command:
 
@@ -21916,9 +21933,9 @@ RED command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_anchor.py -q
 ~~~
 
-Expected RED reason: anchor module import failure.
+Expected RED reason: anchor resolution module is absent.
 
-Minimal implementation: exact S7 parent and closed S1/S2/S3/S4 set; each artifact role exactly once; re-read committed objects before success; wrong parent/role/missing/extra/changed fail. Implement resolve_anchored_s1 only from a registered VerifiedRepositoryContext + verified S7: read exact S1 bytes/blob from Git, construct FrozenArtifact internally, register exact AnchoredS1Handle instance, and reject equal-value caller S1/copy/reconstruction before boundary use.
+Minimal implementation: exact S7 closed set/parent/reread plus `resolve_anchored_s1` only from the registered context and verified S7; read exact S1 Git blob, construct FrozenArtifact internally, register exact AnchoredS1Handle, reject equal-value/copy/reconstruction before boundary use.
 
 GREEN command:
 
@@ -21926,7 +21943,7 @@ GREEN command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_anchor.py -q
 ~~~
 
-Expected GREEN result: all Task-7 tests pass.
+Expected GREEN result: all Task-7 nodes pass on the single temp-repository/S7/context lineage.
 
 Exact commit:
 
@@ -21935,12 +21952,12 @@ git add src/gate0/feasibility/macos_stage_b_evidence_anchor.py tests/gate0/unit/
 git commit -m "feat(gate0): add exact S7 anchor"
 ~~~
 
-### Task 8 — N4a origin boundary, opaque handles, path/env safety and A/B/C oracle proof
+### Task 8 — N4a origin boundary, opaque handles, path/env safety and expectation-free oracle proof
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_boundary.py`
 - Test: `tests/gate0/unit/test_evidence_boundary.py`
-- Test: `tests/gate0/unit/evidence_dag_oracle_manifest.py`
+- Test support: `tests/gate0/unit/evidence_dag_oracle_manifest.py`
 
 Dependencies: Tasks 1,4,5,6,7.
 
@@ -21948,62 +21965,31 @@ Concrete RED content:
 
 ~~~python
 def test_n4a_retained_primitive_exactly_five_fields():
-    assert tuple(f.name for f in fields(N4ABoundaryPrimitive))==(
-        "format","renderer_input_sha256","renderer_input_octets",
-        "signer_entitlements_sha256","signer_entitlements_octets",
+    assert tuple(f.name for f in fields(N4ABoundaryPrimitive)) == (
+        "format", "renderer_input_sha256", "renderer_input_octets",
+        "signer_entitlements_sha256", "signer_entitlements_octets",
     )
 
-def test_same_s1_renderer_s2_signer_object_chain(monkeypatch,evidence_dag_anchored_s1,
-                                                 evidence_dag_frozen_s2,evidence_dag_build_context):
-    seen={}
-    real_render=boundary.render_s2_from_s1
-    def render(s1):
-        seen["renderer_s1"]=s1
-        produced=real_render(s1)
-        seen["produced_s2"]=produced
-        return produced
-    def leaf(s2,build_context,private_s2_file,env):
-        seen["signer_s2"]=s2
-        seen["env"]=dict(env)
-        build_context.sealed_destination.application_path.mkdir(parents=True)
-        return subprocess.CompletedProcess(("/bin/bash","scripts/stage-b-build-app.sh"),0,b"",b"")
-    monkeypatch.setattr(boundary,"render_s2_from_s1",render)
-    monkeypatch.setattr(boundary,"_run_stage_b_build_process",leaf)
-    result=measure_and_handoff_n4a(
-        evidence_dag_anchored_s1,evidence_dag_frozen_s2,evidence_dag_build_context
-    )
-    assert seen["renderer_s1"] is evidence_dag_anchored_s1.frozen_s1
-    assert seen["signer_s2"] is seen["produced_s2"]
-    assert result.renderer_output_s2 is seen["produced_s2"]
+@pytest.mark.parametrize("request", ORACLE_INSPECTION_REQUESTS, ids=lambda x: x.surface_id)
+def test_oracle_request_is_observed_then_compared(request):
+    assert "expected" not in request.__dataclass_fields__
+    observation = inspect_oracle_request(request)
+    assert compare_oracle_observation(observation, oracle_expectation_for(request.surface_id))
 
-@pytest.mark.parametrize("case",HANDLE_FORGERY_CASES,ids=lambda c:c.case_id)
-def test_registered_handle_forgery_fails_before_leaf(case):
-    with pytest.raises(EvidenceDagError):
-        execute_handle_forgery_case(case)
+@pytest.mark.parametrize(
+    "mechanism",
+    sorted({x.mechanism for x in ORACLE_INSPECTION_REQUESTS}, key=lambda x: x.value),
+)
+def test_oracle_mechanism_positive_falsifier(mechanism):
+    request, tree = positive_falsifier_for(mechanism)
+    observation = inspect_oracle_request_against_tree(request, tree)
+    assert observation_has_forbidden_match(observation)
 
-@pytest.mark.parametrize("record",ORACLE_INSPECTION_RECORDS,ids=lambda r:r.surface_id)
-def test_oracle_inspection_record(record):
-    assert inspect_oracle_record(record) is record.expected
+def test_oracle_inspector_cannot_echo_expectation():
+    assert oracle_echo_inspector_falsifier() is False
 ~~~
 
-Required negative groups:
-
-- raw/value-only S1 is not accepted by N4a at all;
-- equal-value caller-created FrozenArtifact cannot substitute for the registered AnchoredS1Handle;
-- wrong S2 role;
-- every §7 handle-kind × mutation-kind exact-instance provenance node;
-- renderer-produced S2 differs from anchored S2;
-- unrelated/equal-value caller S2 cannot replace renderer output;
-- exact-type hand-constructed sealed destination, signing identity and build context with invalid guard;
-- wrong-generation/stale/copied capability before N4b;
-- hostile inherited environment values absent from exact leaf env;
-- scratch-root symlink;
-- private-S2 symlink replacement;
-- destination symlink;
-- path escape;
-- replacement between verification/use synthetic checkpoints;
-- every A01–A07, B01–B16 and C01–C07 oracle-inspection manifest record;
-- explicit measurer parameter, setter and registry attacks.
+Retain all v4 exact-instance handle forgery/replay negatives, renderer-S2 continuity, empty-origin exact seven-variable env, private-S2/destination replacement checks, raw destination/signing seed prohibition and exact five-field N4a primitive.
 
 RED command:
 
@@ -22011,19 +21997,14 @@ RED command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_boundary.py -q
 ~~~
 
-Expected RED reason: boundary module import failure.
+Expected RED reason: boundary/oracle modules are absent.
 
 Minimal implementation:
-
-- module-private exact-instance registries for repository context, anchored S1, destination, signing identity, build context, seal capability and transient application; copied guards/tokens alone are insufficient;
-- build-context factory accepts only registered VerifiedRepositoryContext + verified S7 and derives signing identity/destination internally;
-- exact registered anchored-S1 -> renderer -> produced-S2 -> signer object continuity;
-- fixed private measurement and process leaves;
-- environment originates from empty mapping and adds only the seven §8.5 variables;
-- generation-bound path invariants and explicit replacement checks;
-- no raw producer/caller destination or app path;
-- no post-return branch on test/oracle/measurer identity;
-- oracle inspection executable manifest.
+- frozen exact-instance N4a boundary and context/handle provenance;
+- §8.7 request-only inspector plus separate comparator;
+- B03/B09/B10/B11 use call/import/reachability graph;
+- every mechanism family has a positive falsifier;
+- inspector never receives expectation.
 
 GREEN command:
 
@@ -22031,7 +22012,7 @@ GREEN command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_boundary.py -q
 ~~~
 
-Expected GREEN result: all Task-8 tests pass; no Swift or codesign process executes.
+Expected GREEN result: all Task-8 nodes pass; no Swift/build/codesign process executes.
 
 Exact commit:
 
@@ -22039,7 +22020,6 @@ Exact commit:
 git add src/gate0/feasibility/macos_stage_b_evidence_boundary.py tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/evidence_dag_oracle_manifest.py
 git commit -m "feat(gate0): add N4a verifier boundary"
 ~~~
-
 
 ### Task 9 — privacy projection and S9 seal
 
@@ -22326,13 +22306,13 @@ git add src/gate0/feasibility/macos_stage_b_evidence_results.py src/gate0/feasib
 git commit -m "feat(gate0): add result and package artifacts"
 ~~~
 
-### Task 13 — 21-row Tier-1 gate, production-call-site row 21 and 316 behavior descriptors
+### Task 13 — 21-row Tier-1 gate, row-21 retained re-verification and 316 concrete mutation programs
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_gate.py`
 - Test: `tests/gate0/unit/test_evidence_gate.py`
 - Test: `tests/gate0/unit/test_evidence_adversarial.py`
-- Test: `tests/gate0/unit/evidence_dag_adversarial_cases.py`
+- Test support: `tests/gate0/unit/evidence_dag_adversarial_cases.py`
 
 Dependencies: Tasks 1 through 12.
 
@@ -22340,49 +22320,48 @@ Concrete RED content:
 
 ~~~python
 def test_tier1_shape_is_exact():
-    assert len(TIER1_ROW_DEFINITIONS)==21
+    assert len(TIER1_ROW_DEFINITIONS) == 21
     assert all(x.kind is Tier1RowKind.CAPABILITY for x in TIER1_ROW_DEFINITIONS[:18])
     assert TIER1_ROW_DEFINITIONS[18].kind is Tier1RowKind.AGGREGATE
     assert TIER1_ROW_DEFINITIONS[19].kind is Tier1RowKind.CLOSURE
     assert TIER1_ROW_DEFINITIONS[20].kind is Tier1RowKind.REVERIFICATION
-    assert TIER1_ROW_DEFINITIONS[20].predicate_ids==()
 
-def test_tier1_row21_retained_evidence_reverification_only(
-    monkeypatch,evidence_dag_retained_row21
-):
-    calls=0
-    def forbidden(*args,**kwargs):
-        nonlocal calls
-        calls+=1
-        raise AssertionError("row21 forbidden production call site invoked")
-    monkeypatch.setattr(snapshot,"_derive_dependency_inventory_from_host",forbidden)
-    monkeypatch.setattr(runtime,"capture_stable_census",forbidden)
-    monkeypatch.setattr(snapshot,"_read_host_native_image",forbidden)
-    monkeypatch.setattr(boundary,"invoke_stage_b_build_app",forbidden)
-    monkeypatch.setattr(s8mod,"_run_codesign_entitlements",forbidden)
-    result=evaluate_row21_retained_reverification(evidence_dag_retained_row21.inputs)
-    assert result.passed is True
-    assert calls==0
-~~~
-
-316-row RED:
-
-~~~python
 @pytest.mark.parametrize(
-    "normative_row",NORMATIVE_ADVERSARIAL_ROWS,ids=lambda row:row.row_id
+    "normative_row", NORMATIVE_ADVERSARIAL_ROWS, ids=lambda row: row.row_id
 )
 def test_every_rev18_adversarial_row_executes_governing_behavior(normative_row):
-    descriptor=descriptor_for(normative_row)
-    observation=execute_descriptor(descriptor)
-    assert observation.governing_callable_id==descriptor.governing_callable_id
-    assert observation.probe_id==descriptor.observation_probe_id
-    assert observation.observed_kind is descriptor.expected_kind
-    assert observation.observed_failure_code is descriptor.expected_failure_code
+    construction = construction_for(normative_row)
+    expectation = expectation_for(construction.row_id)
+    assert not any(name.startswith("expected") for name in construction.__dataclass_fields__)
+
+    fixture = build_adversarial_fixture(construction.builder_id)
+    fixture = apply_adversarial_action(
+        construction.action_kind, construction.action_args, fixture
+    )
+    assert observe_post_mutation(fixture, construction.post_mutation_invariant)
+
+    probe = install_observation_probe(
+        construction.probe_id, construction.governing_callable_id
+    )
+    request = AdversarialExecutionRequest(
+        construction.row_id,
+        construction.action_kind,
+        construction.action_args,
+        construction.governing_callable_id,
+        construction.probe_id,
+    )
+    observation = invoke_governing_adversarial_callable(request, fixture, probe)
+    assert compare_adversarial_observation(observation, expectation)
+
+@pytest.mark.parametrize(
+    "stage",
+    ["BUILDER", "ACTION", "MUTATION_OBSERVER", "GOVERNING_CALL_EXECUTOR", "RESULT_PROBE"],
+)
+def test_pipeline_stage_replacement_is_detected(stage):
+    assert run_stage_replacement_falsifier(stage) is False
 ~~~
 
-Mapping/meta-tests are exactly the §7 plan-owned nodes. They require 316 normative rows/descriptors and exact ids/hashes; the executor request contains no expected fields; no-op, unconditional PASS, expectation echo, never-reach-governing-callable, and normal-return-with-wrong-observed-detail replacements fail; changing builder/action/callable/probe/expected-result one at a time fails. The plan-owned §8.9 mapping, not an implementation registry, chooses every identity.
-
-Also implement every named Tier-1 row from §9, row 19 phase-aware conjunction over rows 1–18 and row 20 P23 self-excluding predicate coverage.
+The row-21 test retains exact patch/count-zero checks for the five forbidden production call sites. Additional §7 meta-tests mutate `builder_id`, `action_kind`, `action_args`, `callable_id`, `probe_id`, `post_mutation_invariant`, and `expected_result` independently. The manifest validator requires exactly 316 ids, 316 normative hashes, closed opcode/action membership, nonempty concrete mutation program, governing callable/probe identity and pre-call state read-back. No construction-stage helper accepts `AdversarialExpectation`.
 
 RED command:
 
@@ -22390,9 +22369,15 @@ RED command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_gate.py tests/gate0/unit/test_evidence_adversarial.py -q
 ~~~
 
-Expected RED reason: gate/adversarial imports fail.
+Expected RED reason: gate/adversarial modules and concrete construction manifest are absent.
 
-Minimal implementation: table-driven 21-row evaluators; row 21 repository-only path; immutable spec parser bound to exact spec blob; descriptor registry must equal the deterministic §8.9 mapping; builder/action receive no expectations; executor receives AdversarialExecutionRequest only; independent probe records actual governing-callable/static-inspection effects; no family-sampling or expectation echo.
+Minimal implementation:
+- table-driven Tier-1 01–21 with row-19 conjunction and P23 self-excluding closure;
+- row 21 repository-only retained evidence path;
+- load exact §8.9 construction/expectation manifests from frozen plan;
+- builders are neutral; action interpreter applies `FixtureMutationOp` records exactly in listed order;
+- mutation observer directly reads touched fixture targets before the real governing call;
+- no implementation code translates normative case text into mutation semantics.
 
 GREEN command:
 
@@ -22400,7 +22385,7 @@ GREEN command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_gate.py tests/gate0/unit/test_evidence_adversarial.py -q
 ~~~
 
-Expected GREEN result: all Task-13 tests pass and exactly 316 adversarial parameter identities execute.
+Expected GREEN result: all Task-13 nodes pass and exactly 316 normative row identities execute real governing behavior after independently verified mutation.
 
 Exact commit:
 
@@ -22459,7 +22444,7 @@ git add src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py scripts/sta
 git commit -m "feat(gate0): add evidence DAG orchestration"
 ~~~
 
-### Task 15 — static shell boundary and unconditional scratch ignore
+### Task 15 — closed static shell boundary and unconditional scratch ignore
 
 **Files:**
 - Modify/Create: `scripts/stage-b-build-app.sh`
@@ -22473,42 +22458,26 @@ No test executes the shell script, Swift or codesign.
 Concrete RED content:
 
 ~~~python
-def test_shell_contract_exact(evidence_dag_script_text):
-    contract=parse_stage_b_shell_contract(evidence_dag_script_text)
-    assert set(contract.required_nonempty_variables)=={
-        "GATE0_STAGE_B_FROZEN_S2",
-        "GATE0_STAGE_B_SEALED_DESTINATION",
-        "STAGE_B_SIGN_IDENTITY",
-    }
-    assert contract.required_nonempty_variables==(
-        "GATE0_STAGE_B_FROZEN_S2",
-        "GATE0_STAGE_B_SEALED_DESTINATION",
-        "STAGE_B_SIGN_IDENTITY",
-    )
-    assert contract_source_reaches_sink(contract,"GATE0_STAGE_B_FROZEN_S2",ShellSinkKind.CODESIGN_ENTITLEMENTS)
-    assert contract_source_reaches_sink(contract,"STAGE_B_SIGN_IDENTITY",ShellSinkKind.CODESIGN_IDENTITY)
-    assert contract_source_reaches_sink(contract,"GATE0_STAGE_B_SEALED_DESTINATION",ShellSinkKind.CODESIGN_SUBJECT)
-    assert contract_source_reaches_sink(contract,"GATE0_STAGE_B_SEALED_DESTINATION",ShellSinkKind.BUILD_DESTINATION)
+@pytest.mark.parametrize("family", list(ShellCommandFamily))
+def test_shell_family_derives_complete_sinks(family, evidence_dag_script_text):
+    contract = parse_stage_b_shell_contract(evidence_dag_script_text)
+    assert derived_family_sinks(contract, family) == plan_family_rule(family).sink_positions
 
-def test_shell_forbidden_fallbacks_absent(evidence_dag_script_text):
-    contract=parse_stage_b_shell_contract(evidence_dag_script_text)
-    assert set(contract.referenced_variables).isdisjoint({
-        "STAGE_B_DISCOVERY","STAGE_B_ENTITLEMENTS",
-        "STAGE_B_OUTPUT_ROOT","STAGE_B_BUILD_ROOT",
-    })
+def test_shell_alternate_output_command_rejected(evidence_dag_script_text):
+    injected = evidence_dag_script_text + "\n/bin/install -m 755 source /tmp/alternate-output\n"
+    with pytest.raises(ShellContractError):
+        parse_stage_b_shell_contract(injected)
+
+def test_shell_extra_destination_argv_rejected(evidence_dag_script_text):
+    injected = evidence_dag_script_text.replace(
+        '/bin/cp -- "$PRODUCT" "$APP/Contents/MacOS/StageBSandboxRunner"',
+        '/bin/cp -- "$PRODUCT" "$APP/Contents/MacOS/StageBSandboxRunner" "$APP/extra"',
+    )
+    with pytest.raises(ShellContractError):
+        parse_stage_b_shell_contract(injected)
 ~~~
 
-Additional RED nodes:
-
-- each required variable has an explicit non-empty guard;
-- frozen-S2 variable is actual codesign entitlement argument;
-- sealed destination is actual build/copy destination and codesign subject;
-- signing identity is actual codesign identity;
-- discovery/render commands absent;
-- no codesign entitlement extraction in shell;
-- no designated-requirement scratch emission;
-- no alternate output/app path;
-- .stage-b-build/ exists exactly in root .gitignore.
+Additional RED nodes require unknown command, unknown path-bearing option, unsupported redirection and unclassified path-bearing argv to fail.
 
 RED command:
 
@@ -22516,20 +22485,9 @@ RED command:
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_evidence_build_boundary.py -q
 ~~~
 
-Expected RED reason: the frozen-base shell re-runs discovery/rendering, uses historical fallback variables, does its own N5-style extraction/requirement capture and lacks the new exact static contract.
+Expected RED reason: frozen-base shell contains discovery/render/output fallbacks, extra extraction/redirection and no closed sink classifier.
 
-Minimal implementation:
-
-- require only the three verifier variables above via exact `: "${VAR:?non-empty required}"` guards;
-- use only §8.10 grammar; unsupported syntax fails the static parser;
-- remove historical discovery/render/output fallback inputs and old BUILD_ROOT/PRODUCT aliases;
-- set APP directly from GATE0_STAGE_B_SEALED_DESTINATION and derive BIN_PATH beneath APP;
-- use frozen S2 as actual codesign entitlements file;
-- use sealed destination lineage as every build/final/copy destination and codesign subject;
-- use verifier signing identity as actual sign identity;
-- keep build/sign/verify commands but do not perform N5 extraction in shell;
-- use absolute system executable paths where practical;
-- add exactly .stage-b-build/ to root .gitignore.
+Minimal implementation: make `scripts/stage-b-build-app.sh` byte-for-byte the final §8.10 script; add exactly `.stage-b-build/` to root `.gitignore`. Parser accepts only the §8.10 shape and derives all sinks itself.
 
 GREEN commands:
 
@@ -22538,7 +22496,7 @@ PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_evidence_buil
 bash -n scripts/stage-b-build-app.sh
 ~~~
 
-Expected GREEN result: static unit test passes and bash -n exits zero; no build/sign process executes.
+Expected GREEN result: static tests pass and `bash -n` exits zero; no Swift/build/codesign process executes.
 
 Exact commit:
 
@@ -22547,34 +22505,37 @@ git add scripts/stage-b-build-app.sh tests/gate0/unit/test_stage_b_evidence_buil
 git commit -m "refactor(gate0): bind static Stage-B build boundary"
 ~~~
 
-### Task 16 — full verification, independent code review and implementation receipt
+### Task 16 — repeatable FV1–FV8, independent code review and implementation receipt
 
 **File:** `docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md`
 
-**Dependencies:** Tasks 14,15.
+Dependencies: Tasks 14,15. This task exists for a later explicitly authorized implementation run only.
 
-This task runs only under a later explicit implementation authorization.
+Verification environment must set:
 
-- [ ] **Step 1 — FV1:** parse §7 from the exact approved v4 plan blob, expand the exact 798-node set, compare collect-only set, then run with recorder and require executed set equality + passed=798 + failed/errors/skipped/xfailed/xpassed/deselected all zero.
-- [ ] **Step 2 — FV2:** compare full current Gate-0 collection/outcome map to `.git/gate0-rev18-prechange-baseline-v2.json` node-by-node and permit only exact plan-owned additive IDs.
-- [ ] **Step 3 — FV3:** run §10.3 transitive local call/effect scanner and exact positive allowlist.
-- [ ] **Step 4 — FV4:** verify NOT_OBSERVED/activity-honesty receipt fields.
-- [ ] **Step 5 — FV5:** verify exact §11 changed-path allowlist.
-- [ ] **Step 6 — FV6:** verify protected immutable blobs/paths including v1/v2/v3 and historical conftest.
-- [ ] **Step 7 — FV7:** run shell plan parser tests and `bash -n scripts/stage-b-build-app.sh` only.
-- [ ] **Step 8 — FV8:** parse plan-owned §§5.1–5.3 and compare exact runtime interface shape.
-- [ ] **Step 9 — independent code review:** request review on exact candidate; consume feedback with receiving-code-review; unexpected failures route through systematic-debugging; no architecture widening.
-- [ ] **Step 10 — receipt:** record exact candidate SHA, baseline digest, FV1–FV8 results, review identity/disposition, changed paths and activity-honesty fields.
+~~~bash
+export G0_REV18_V5_PLAN_PATH=docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v5.md
+export G0_REV18_IMPLEMENTATION_BASE="<explicit-authorized-base-sha>"
+export G0_REV18_VERIFY_PHASE=PRE_RECEIPT
+~~~
 
-Exact receipt commit:
+Then execute FV1–FV8 exactly as frozen in §10; FV1 uses the exact §10.1 Python command, FV7 uses its exact pytest + `bash -n` commands, and FV2/FV3/FV4/FV5/FV6/FV8 use the plan-owned verifier functions defined in Task-1 test support against the frozen §10 contracts. PRE_RECEIPT FV4 must not read or require a receipt.
+
+After all PRE checks pass:
+1. request independent code review on that exact implementation candidate;
+2. consume review using `receiving-code-review`; unexpected failures route to `systematic-debugging`;
+3. after each accepted remediation rerun FV1–FV8 with `G0_REV18_VERIFY_PHASE=PRE_RECEIPT`;
+4. write the receipt with exact candidate SHA, baseline digest, FV1–FV8 results, reviewer identity/disposition, exact PRE path set and all activity fields;
+5. commit only the receipt:
+
 ~~~bash
 git add docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md
 git commit -m "docs(gate0): record Revision-18 implementation verification"
 ~~~
 
-- [ ] **Step 11 — repeat:** rerun FV1–FV8 after the receipt commit.
+6. set `G0_REV18_VERIFY_PHASE=POST_RECEIPT` and rerun FV1–FV8. FV4 now requires receipt activity fields to agree with independent ledger/artifact/static/VCS checks; FV5 requires exact POST set.
 
-Expected GREEN result: FV1–FV8 all pass without dependency installation, real build/sign, profile-freeze measurement, Generation B, live Stage B, provider/model activity or protected media.
+Expected GREEN result: every FV passes in every required phase without provisioning, dependency installation, build/sign execution, profile-freeze measurement, Generation B, live Stage B, provider/model activity or protected media.
 
 ## 13. Task graph and acyclicity
 
