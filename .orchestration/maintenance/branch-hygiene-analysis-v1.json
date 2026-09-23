@@ -7511,7 +7511,56 @@
         "src/gate0/feasibility/__init__.py",
         "src/gate0/feasibility/macos_stage_a.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 86,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/ffmpeg-remediation.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/post-remediation-cert-authority.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/post-remediation-cert-interfaces.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/post-remediation-cert-runtime.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/runtime-lock.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/runtime-profile.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/lanes/siglip.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/ledger.md",
+        "docs/agent-runs/run-20260913-macos-stage-a-py314-continuation/post-remediation-certification-closure-ledger.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/ffmpeg-review.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/ffmpeg.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/runtime-profile.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/runtime.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/lanes/siglip.md",
+        "docs/agent-runs/run-20260913-macos-stage-a/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+        "scripts/gate0-macos-stage-a.py",
+        "scripts/run-stage-b-feasibility.sh",
+        "scripts/stage-b-build-app.sh",
+        "scripts/stage-b-discover-host.py",
+        "scripts/stage-b-loopback-sentinel.py",
+        "scripts/stage-b-render-entitlements.py",
+        "scripts/verify-stage-b-sandbox.py",
+        "src/gate0/adapters/ffmpeg_native.py",
+        "src/gate0/adapters/siglip_local.py",
+        "src/gate0/feasibility/__init__.py",
+        "src/gate0/feasibility/macos_stage_a.py",
+        "src/gate0/feasibility/macos_stage_b_contract.py",
+        "src/gate0/feasibility/macos_stage_b_network.py",
+        "src/gate0/feasibility/macos_stage_b_worker.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-13-macos-stage-b-evidence-closure.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "planning/native-macos-gate0-execution-20260913",
@@ -7547,7 +7596,30 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 6,
+      "unique_changed_path_sample": [
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md"
+      ],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "planning/persistent-local-semantic-index-v1",
@@ -7579,7 +7651,22 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 2,
+      "unique_changed_path_sample": [
+        "docs/superpowers/plans/2026-09-15-persistent-local-semantic-index-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-15-persistent-local-semantic-index-design.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-15-persistent-local-semantic-index-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-15-persistent-local-semantic-index-design.md"
+      ],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "planning/real-source-fvs-integration-implementation-plan-v1",
@@ -7613,7 +7700,24 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 4,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260921-real-source-fvs-integration-design/TASK_PACKET.md",
+        "docs/agent-runs/run-20260921-real-source-fvs-integration-plan/TASK_PACKET.md",
+        "docs/superpowers/plans/2026-09-21-real-source-fvs-integration-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-21-real-source-fvs-integration-design.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-21-real-source-fvs-integration-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-21-real-source-fvs-integration-design.md"
+      ],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "planning/real-source-fvs-integration-v1",
@@ -7645,7 +7749,21 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 2,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260921-real-source-fvs-integration-design/TASK_PACKET.md",
+        "docs/superpowers/specs/2026-09-21-real-source-fvs-integration-design.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/specs/2026-09-21-real-source-fvs-integration-design.md"
+      ],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "planning/superpowers-orchestration-v2",
@@ -7687,7 +7805,41 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 65,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260913-gate0-host-model-resolution/lanes/compatibility_matrix.md",
+        "docs/agent-runs/run-20260913-gate0-host-model-resolution/lanes/critical_path.md",
+        "docs/agent-runs/run-20260913-gate0-host-model-resolution/lanes/host_contract.md",
+        "docs/agent-runs/run-20260913-gate0-host-model-resolution/lanes/model_envelope.md",
+        "docs/agent-runs/run-20260913-gate0-host-model-resolution/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-model-host-research/lanes/alternatives.md",
+        "docs/agent-runs/run-20260913-gate0-model-host-research/lanes/clip_siglip.md",
+        "docs/agent-runs/run-20260913-gate0-model-host-research/lanes/gate0_seam.md",
+        "docs/agent-runs/run-20260913-gate0-model-host-research/lanes/hf_offline.md",
+        "docs/agent-runs/run-20260913-gate0-model-host-research/lanes/host_envelopes.md",
+        "docs/agent-runs/run-20260913-gate0-model-host-research/lanes/licenses_runtime.md",
+        "docs/agent-runs/run-20260913-gate0-model-host-research/lanes/openclip_eva.md",
+        "docs/agent-runs/run-20260913-gate0-model-host-research/lanes/reproducibility.md",
+        "docs/agent-runs/run-20260913-gate0-model-host-research/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-preflight-correction/lanes/canonical-impl.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/superpowers/plans/2026-09-12-gate0-residual-closure-amendment-1-launcher-evidence-binding.md",
+        "docs/superpowers/plans/2026-09-12-gate0-residual-synthetic-certification-closure.md",
+        "docs/superpowers/plans/2026-09-13-gate0-launcher-evidence-certification-closure.md",
+        "docs/superpowers/plans/2026-09-13-gate0-real-diagnostic-activation-readiness.md",
+        "docs/superpowers/plans/2026-09-13-pilot-1-activation.md",
+        "docs/superpowers/plans/2026-09-13-pilot-1-concurrency-reproducibility-closure.md",
+        "docs/superpowers/specs/2026-09-12-hierarchical-orchestration-design-v2.md",
+        "docs/superpowers/specs/2026-09-12-hierarchical-orchestration-design.md"
+      ],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "portfolio/bootstrap-v1",
@@ -7723,7 +7875,30 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 6,
+      "unique_changed_path_sample": [
+        "docs/portfolio/portfolio-v1/authority.yaml",
+        "docs/portfolio/portfolio-v1/bootstrap-certification.md",
+        "docs/portfolio/portfolio-v1/bootstrap-receipt.md",
+        "docs/portfolio/portfolio-v1/resource-policy.yaml",
+        "docs/portfolio/portfolio-v1/shared-contracts.yaml",
+        "docs/portfolio/portfolio-v1/worktrees.yaml"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/portfolio/portfolio-v1/authority.yaml",
+        "docs/portfolio/portfolio-v1/bootstrap-certification.md",
+        "docs/portfolio/portfolio-v1/bootstrap-receipt.md",
+        "docs/portfolio/portfolio-v1/resource-policy.yaml",
+        "docs/portfolio/portfolio-v1/shared-contracts.yaml",
+        "docs/portfolio/portfolio-v1/worktrees.yaml"
+      ],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "reconcile/post-stage-a-pass-20260913",
@@ -7756,7 +7931,23 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 3,
+      "unique_changed_path_sample": [
+        "docs/audits/2026-09-13-post-stage-a-pass-reconciliation.md",
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "reconciliation/post-four-gate-bootstrap-20260913",
@@ -7840,7 +8031,52 @@
         "experiments/persistent_local_index/tests/test_cli_e2e.py",
         "experiments/persistent_local_index/tests/test_embedding.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        "AGENTS.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/TASK_PACKET.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/A.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/B.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/C.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/D.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/E.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/F.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/G.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/H.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/I.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/J.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/K.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/L.md",
+        "docs/agent-runs/run-20260921-functional-vertical-slice-milestone/lanes/M.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "experiments/persistent_local_index/__init__.py",
+        "experiments/persistent_local_index/cli.py",
+        "experiments/persistent_local_index/embedding.py",
+        "experiments/persistent_local_index/indexer.py",
+        "experiments/persistent_local_index/local_model.py",
+        "experiments/persistent_local_index/media.py",
+        "experiments/persistent_local_index/model_space.py",
+        "experiments/persistent_local_index/search.py",
+        "experiments/persistent_local_index/storage.py",
+        "experiments/persistent_local_index/tests/conftest.py",
+        "experiments/persistent_local_index/tests/test_cli_e2e.py",
+        "experiments/persistent_local_index/tests/test_embedding.py",
+        "experiments/persistent_local_index/tests/test_indexer.py",
+        "experiments/persistent_local_index/tests/test_local_model.py",
+        "experiments/persistent_local_index/tests/test_media_pts.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "AGENTS.md",
+        "docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "research/macos-native-transition-chatgpt-20260913",
@@ -7872,7 +8108,19 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 2,
+      "unique_changed_path_sample": [
+        "docs/audits/2026-09-13-chatgpt-native-macos-six-cycle-ledger.md",
+        "docs/research/macos/2026-09-13-chatgpt-native-macos-transition-research.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "research/macos-native-transition-codex-20260913",
@@ -7913,7 +8161,28 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 11,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260913-macos-native-transition-codex/lanes/adversarial.md",
+        "docs/agent-runs/run-20260913-macos-native-transition-codex/lanes/apple-security.md",
+        "docs/agent-runs/run-20260913-macos-native-transition-codex/lanes/authority.md",
+        "docs/agent-runs/run-20260913-macos-native-transition-codex/lanes/linux-inventory.md",
+        "docs/agent-runs/run-20260913-macos-native-transition-codex/lanes/migration.md",
+        "docs/agent-runs/run-20260913-macos-native-transition-codex/lanes/official-sources.md",
+        "docs/agent-runs/run-20260913-macos-native-transition-codex/lanes/resource-model.md",
+        "docs/agent-runs/run-20260913-macos-native-transition-codex/lanes/runtime.md",
+        "docs/agent-runs/run-20260913-macos-native-transition-codex/ledger.md",
+        "docs/audits/2026-09-13-codex-native-macos-six-cycle-ledger.md",
+        "docs/research/macos/2026-09-13-codex-native-macos-transition-research.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "review/chatgpt-a-c-e-v1",
@@ -7950,7 +8219,24 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 7,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/lane-a-cold-review.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/lane-c-cold-review.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/lane-e-cold-review.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/lane-e-targeted-rereview.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/r1-contradictions.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/r1-overview.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/r1-remediation-requests.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "review/chatgpt-b-d-v1",
@@ -7986,7 +8272,23 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 6,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/lane-b-cold-review.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/lane-b-targeted-rereview.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/lane-d-cold-review.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/r2-contradictions.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/r2-overview.md",
+        "docs/agent-runs/run-20260922-chatgpt-first-remaining-work-execution-v1/reviews/r2-remediation-requests.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "review/chatgpt-f-synthesis-v1",
@@ -8023,7 +8325,24 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 7,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-review-v1/critical-path-review.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-review-v1/executor-classification-review.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-review-v1/f-cold-review.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-review-v1/f-targeted-rereview.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-review-v1/node-register-validation.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-review-v1/remediation-requests.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-review-v1/summary.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "review/gate0-n4a-retention-architecture-v1",
