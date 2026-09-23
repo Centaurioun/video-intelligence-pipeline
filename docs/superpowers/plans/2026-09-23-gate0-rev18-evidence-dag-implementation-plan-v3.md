@@ -882,3 +882,491 @@ def evidence_dag_repo_root()->Path
 ~~~
 
 RetainedRow21Fixture contains repository-retained subjects only; no host path or transient application path.
+
+
+## 8. Load-bearing algorithm/test closure
+
+### 8.1 P2 generation identity — exact H and complete negative closure
+
+Preserve the v2 H byte encoding exactly:
+
+~~~text
+ASCII G0_GENERATION_IDENTITY_V1
+one NUL octet
+u16be(len(base_controller_commit ASCII bytes))
+base_controller_commit lowercase ASCII bytes
+u16be(len(applicable_spec_blob ASCII bytes))
+applicable_spec_blob lowercase ASCII bytes
+u16be(len(applicable_plan_blob ASCII bytes))
+applicable_plan_blob lowercase ASCII bytes
+u64be(generation_ordinal)
+~~~
+
+Generation identity is the lowercase 64-character SHA-256 hex digest of those exact bytes.
+
+Every repository identity is verifier-derived and must be non-empty, lowercase, ASCII hexadecimal and exact Git object-id width used by this repository: 40 hex characters for commit ids and blob ids. The encoded length must fit u16.
+
+generation_ordinal must be int but not bool and satisfy 1 <= generation_ordinal <= 2**64 - 1.
+
+Every malformed precondition fails before the hash primitive is reached with EvidenceDagError(code=GENERATION_IDENTITY_COLLISION, ...). No generation identity is returned.
+
+Exact negative family:
+
+- repository identity empty;
+- repository identity uppercase;
+- repository identity non-hex;
+- repository identity wrong length;
+- synthetic repository identity whose encoded length exceeds u16;
+- ordinal 0;
+- ordinal -1;
+- ordinal non-integer string "1";
+- ordinal 2**64;
+- ordinal 2**64 + 1.
+
+Tests monkeypatch the module-private _sha256_generation_identity_payload(payload:bytes)->str to a forbidden callable and require call count zero for every invalid case.
+
+Independent four-input mutation tests remain mandatory for base_controller_commit, applicable_spec_blob, applicable_plan_blob and generation_ordinal.
+
+Committed identity reuse remains independently rejected by comparing the candidate against distinct generation identities read from reachable committed S10 manifests.
+
+### 8.2 Exact hop-limit / cycle precedence
+
+Each PATH_CANONICALIZATION_V1 invocation begins with:
+
+symlink_hops = 0
+
+visited_symlink_pathnames = empty set
+
+Immediately before expansion of an observed symlink:
+
+1. if symlink_hops == 32, return family CANONICALIZATION_FAILURE with reason CANONICALIZATION_FAILURE_HOP_LIMIT and do not expand;
+2. otherwise increment symlink_hops exactly once;
+3. then evaluate repeated pathname;
+4. if pathname was already visited, return SYMLINK_CYCLE;
+5. otherwise record pathname and continue.
+
+Required executable cases:
+
+- chain_fs(31) succeeds with expansion_count 31;
+- chain_fs(32) succeeds with expansion_count 32;
+- chain_fs(33) stops before expansion 33, reason hop-limit, expansion_count 32;
+- competing_hop_cycle_fs has symlink_hops already 32 and the next observed pathname is also already visited and is a symlink; expected hop-limit, not cycle, expansion_count remains 32;
+- repeated pathname at hop 5 returns SYMLINK_CYCLE;
+- stricter synthetic host primitive limit maps fail-closed without redefining project constant 32;
+- looser host primitive never permits expansion 33.
+
+### 8.3 Complete stable-census executable matrix
+
+Task 3 implements exactly these named deterministic cases:
+
+| # | Test name | Expected result |
+|---|---|---|
+| 1 | test_census_both_roots_fully_enumerated | PASS |
+| 2 | test_census_lstat_classifies_before_link_follow | PASS |
+| 3 | test_census_recurses_only_real_directories | PASS |
+| 4 | test_census_directory_symlink_fails_without_traversal | DEPENDENCY_INVENTORY_DERIVATION_INVALID |
+| 5 | test_census_file_symlink_retains_exact_raw_target_bytes | PASS |
+| 6 | test_census_file_symlink_records_exact_canonical_target | PASS |
+| 7 | test_census_resolved_target_owns_scope | PASS |
+| 8 | test_census_namespace_row_grammar_exact | PASS |
+| 9 | test_census_b_independently_reenumerates | PASS |
+| 10 | test_census_a_b_namespace_sets_must_match_exactly | DEPENDENCY_INVENTORY_DERIVATION_INVALID |
+| 11 | test_census_a_b_use_same_classifier | PASS |
+| 12 | test_census_native_digest_stability_required | DEPENDENCY_INVENTORY_DERIVATION_INVALID on mutation |
+| 13 | test_census_a_bytes_drive_parse_digest_and_materialization | PASS with first-read identity |
+| 14 | test_census_non_native_content_only_mutation_may_pass | PASS |
+| 15 | test_census_non_native_to_native_transition_fails | DEPENDENCY_INVENTORY_DERIVATION_INVALID |
+| 16 | test_census_native_to_non_native_transition_fails | DEPENDENCY_INVENTORY_DERIVATION_INVALID |
+| 17 | test_census_native_byte_mutation_fails | DEPENDENCY_INVENTORY_DERIVATION_INVALID |
+| 18 | test_census_symlink_retarget_fails | DEPENDENCY_INVENTORY_DERIVATION_INVALID |
+| 19 | test_census_insert_remove_rename_kind_mutations_fail | each named mutation fails with DEPENDENCY_INVENTORY_DERIVATION_INVALID |
+| 20 | test_census_transient_state_is_not_serialized | PASS; census/path/raw-link state absent from durable manifest |
+| 21 | test_census_success_does_not_claim_atomic_historical_snapshot | PASS; result contains no atomic-snapshot claim |
+
+This matrix is executable test data, not prose-only coverage.
+
+### 8.4 Native-manifest serialization
+
+Preserve exact canonical serialization:
+
+1. UTF-8 bytes of PYTHON_NATIVE_RUNTIME_CLOSURE_V1;
+2. one NUL octet;
+3. unsigned 64-bit big-endian member count;
+4. for each sorted row: unsigned 16-bit big-endian scope-tag byte length; scope bytes; unsigned 32-bit big-endian path byte length; path bytes; 32 raw SHA-256 digest bytes.
+
+Sort by scope-tag UTF-8 bytes, exact canonical relative-path UTF-8 bytes, then lowercase digest ASCII bytes.
+
+Duplicate canonical row after target de-duplication fails.
+
+No separator or newline follows the final 32 raw digest bytes.
+
+Tests cover member-count overflow, scope-length overflow, path-length overflow, duplicate rows and traversal-order invariance.
+
+### 8.5 Exact S1 to renderer to S2 to signer chain
+
+measure_and_handoff_n4a owns this exact chain:
+
+1. require s1.role == S1;
+2. require anchored_s2.role == S2;
+3. measure the exact s1 object;
+4. hand that same object identity to render_s2_from_s1;
+5. receive one renderer-produced FrozenArtifact with role S2;
+6. require renderer-produced S2 bytes equal anchored S2 bytes;
+7. measure that same renderer-produced S2 object;
+8. hand that same renderer-produced S2 object to invoke_stage_b_build_app;
+9. create the retained five-field primitive only from those two governed measurement returns;
+10. return renderer-produced S2 in N4AProductionResult so tests can assert object continuity.
+
+Reject before process leaf invocation:
+
+- wrong FrozenArtifact role;
+- equal-value but unauthorized S1 object substitution where the governed caller must supply the exact anchored S1;
+- renderer-produced S2 differing from anchored S2;
+- independently supplied unrelated S2;
+- equal-value caller-created S2 attempting to replace renderer output.
+
+#### Deterministic build environment
+
+invoke_stage_b_build_app begins with exactly:
+
+~~~python
+env: dict[str,str] = {}
+~~~
+
+It then adds only:
+
+- GATE0_STAGE_B_FROZEN_S2 = verifier-created private frozen-S2 file;
+- GATE0_STAGE_B_SEALED_DESTINATION = verifier-owned sealed application destination;
+- STAGE_B_SIGN_IDENTITY = verifier-owned signing identity;
+- HOME = verifier-owned scratch_root/home;
+- TMPDIR = verifier-owned scratch_root/tmp;
+- XDG_CACHE_HOME = verifier-owned scratch_root/cache;
+- PATH = /usr/bin:/bin:/usr/sbin:/sbin.
+
+No inherited variable survives. In particular absent are BASH_ENV, ENV, PYTHONPATH, every DYLD_ prefix, arbitrary caller PATH, Stage-B discovery/render/output variables and caller config.
+
+Tests inject hostile inherited values and inspect the exact environment handed to _run_stage_b_build_process.
+
+#### Path / symlink origin safety
+
+The verifier factory derives:
+
+- generation scratch root = repository_root/.stage-b-build/generation_identity;
+- private S2 file = scratch_root/frozen-s2.entitlements;
+- sealed destination = scratch_root/StageBSandboxRunner.app.
+
+Required invariants:
+
+- exact generation-bound expected root;
+- verifier-exclusive creation; pre-existing generation root fails;
+- no symlink at .stage-b-build, generation component, private-S2 path or destination;
+- path-component-bound membership under the verified scratch root;
+- private S2 created exclusive/no-follow and re-read byte-exact before leaf use;
+- destination absent before build;
+- post-build lstat/re-resolution still identifies the same governed destination under the same root;
+- synthetic replacement/retarget between explicit verification/use checkpoints fails closed.
+
+Tests include scratch-root symlink, private-S2 symlink replacement, destination symlink, path escape and replacement between checkpoints.
+
+The implementation claims detection at the explicit checkpoints only. It does not claim stronger operating-system-wide race freedom.
+
+### 8.6 N5 exact-type negative handle closure
+
+Positive API remains one argument:
+
+~~~python
+def extract_s8_from_n4a_application(application:N4ATransientApplication)->bytes
+~~~
+
+Before _run_codesign_entitlements, validate exact type, verifier provenance guard, active generation, lifecycle freshness, unconsumed state and exact private subject path.
+
+Exact-type negative fixtures:
+
+- wrong generation;
+- stale lifecycle;
+- already consumed;
+- replayed shallow/deep copy sharing consumed lifecycle;
+- exact-type hand construction without lawful factory guard;
+- exact-type object with substituted private subject;
+- exact-type object whose subject encodes commit-B path.
+
+Every case raises SIGNED_BYTES_NOT_VERIFIER_DERIVED and asserts leaf invocation count zero.
+
+Wrong Python type is an additional API-shape test only; it is not the forgery proof.
+
+### 8.7 Mechanical N4a oracle A/B/C inspection
+
+Task 8 creates tests/gate0/unit/evidence_dag_oracle_manifest.py:
+
+~~~python
+class OracleInspectionDomain(str,Enum):
+    A="A"
+    B="B"
+    C="C"
+
+@dataclass(frozen=True)
+class OracleInspectionCase:
+    domain:OracleInspectionDomain
+    surface_id:str
+    production_paths:tuple[str,...]
+    mechanism:Literal["AST_SIGNATURE","AST_ASSIGNMENT","AST_CALL","TEXT_SCHEMA","IMPORT_GRAPH","PACKAGE_MANIFEST","IMPORT_RESOLUTION"]
+    forbidden_form:str
+    expected:Literal["ABSENT","IMPORT_FAILS"]
+~~~
+
+Exactly one inspection record exists for every Revision-18 named surface.
+
+A — configuration/data:
+A01 CLI; A02 environment; A03 artifact/schema; A04 runtime policy; A05 producer fields; A06 build/runtime-adapter configuration; A07 feature/config switches.
+
+B — programmatic interfaces:
+B01 signatures; B02 constructors; B03 callable/dependency-injection parameters; B04 setters; B05 mutators; B06 factories; B07 registries; B08 plugin/provider maps; B09 callbacks/hooks; B10 strategies; B11 public/internal production measurer/helper APIs; B12 module-loader/import hooks; B13 production-accessible mutable helper globals; B14 callable-bearing generic configuration; B15 dynamic dispatch; B16 equivalent selector-bearing call/assignment forms.
+
+C — production package/import:
+C01 production source roots; C02 package/install manifests; C03 dependency manifests/distributions; C04 ordinary production sys.path; C05 module-search resolution; C06 ordinary production import failure; C07 re-export/alias graph.
+
+Programmatic inspection examines signatures, constructors, setters/mutators, factories, registries, callbacks/hooks, strategies, globals, loader hooks, dynamic dispatch and callable-bearing configs.
+
+Package/import inspection checks source roots, install/package manifests, dependency manifests, import resolution and re-export/alias graph.
+
+Explicit attacks include measurer= parameter, setter hook and registry insertion.
+
+The test-only oracle module must not appear in ordinary production import closure; ordinary production import must fail.
+
+### 8.8 Tier-1 row 21 — actual production call-site instrumentation
+
+Exact production call sites that would perform forbidden re-observation or execution:
+
+- host dependency observation: macos_stage_b_evidence_snapshot._derive_dependency_inventory_from_host(verifier_inputs:VerifierSnapshotInputs)->tuple[DependencyInventoryEntry,...]
+- stable-census observation: macos_stage_b_evidence_runtime.capture_stable_census(...)->StableCensusResult
+- host native-image re-read: macos_stage_b_evidence_snapshot._read_host_native_image(path:Path)->bytes
+- live build boundary: macos_stage_b_evidence_boundary.invoke_stage_b_build_app(...)->N4ATransientApplication
+- N5 codesign extraction: macos_stage_b_evidence_s8._run_codesign_entitlements(application:N4ATransientApplication)->subprocess.CompletedProcess[bytes]
+
+Row-21 production evaluator:
+
+~~~python
+def evaluate_row21_retained_reverification(retained:RetainedRow21Fixture)->Tier1RowResult
+~~~
+
+Dedicated test monkeypatches those exact module attributes to one forbidden callable that increments a counter, then invokes the real retained-evidence evaluator.
+
+Require:
+
+1. forbidden invocation count zero;
+2. exact retained B subject loaded;
+3. exact S8 read from S13;
+4. exact S1 read from B parent S7;
+5. expected policy reconstructed only from retained S1 and frozen semantics;
+6. P7 rerun;
+7. P8 rerun including parsed S8 == parsed retained embedded entitlement payload;
+8. retained event-time S11 RESULT provenance record loaded and asserted as a record, not primitive event evidence;
+9. historical B1 not used as gate;
+10. B never used as codesign subject;
+11. no claim of historical N5 re-observation.
+
+### 8.9 316-row behavior-executing projection
+
+Task 13 creates tests/gate0/unit/evidence_dag_adversarial_cases.py:
+
+~~~python
+class AdversarialExpectedKind(str,Enum):
+    PASS="PASS"
+    FAILURE="FAILURE"
+
+@dataclass(frozen=True)
+class AdversarialExecutableCase:
+    row_id:str
+    normalized_domain:str
+    domain_sha256:str
+    normalized_case:str
+    case_sha256:str
+    normalized_required_outcome:str
+    outcome_sha256:str
+    executor_id:str
+    fixture_builder_id:str
+    mutation_action_id:str
+    expected_kind:AdversarialExpectedKind
+    expected_failure_code:EvidenceFailureCode|None
+
+@dataclass(frozen=True)
+class AdversarialExecutionObservation:
+    executor_id:str
+    fixture_builder_id:str
+    mutation_action_id:str
+    observed_kind:AdversarialExpectedKind
+    observed_failure_code:EvidenceFailureCode|None
+~~~
+
+Normalization:
+
+- decode escaped Markdown pipe;
+- strip leading/trailing ASCII spaces/tabs;
+- collapse internal ASCII spaces/tabs to one ASCII space;
+- preserve all other Unicode code points;
+- hash normalized UTF-8 bytes with SHA-256.
+
+Every frozen normative row REV18-ADV-001 through REV18-ADV-316 maps to exactly one descriptor.
+
+Executable algorithm:
+
+1. load exact frozen normative row from spec blob 21e651503bff6dc2b369ad45923d16a3af8adf1c;
+2. recompute normalized text and hashes;
+3. resolve exactly one descriptor;
+4. resolve named fixture builder;
+5. build specified fixture;
+6. resolve/apply named mutation/action;
+7. resolve named executor and invoke governing production callable;
+8. observe real success or real governed failure;
+9. compare exact expected kind/failure outcome.
+
+Forbidden:
+
+- empty fixture/action/outcome id;
+- no-op action;
+- unconditional PASS;
+- executor that checks only row text/count;
+- generic executor ignoring mutation/action;
+- catch-all success.
+
+Shared executors are lawful only when row-specific builder/action parameters cause the distinct normative behavior.
+
+Meta-tests require each executor to consume fixture_builder_id, mutation_action_id and expected outcome. Changing an action id must change behavior or fail descriptor validation; silently ignoring it fails.
+
+### 8.10 Static shell contract
+
+Task 15 owns test-only:
+
+~~~python
+@dataclass(frozen=True)
+class ShellCommand:
+    argv_tokens:tuple[str,...]
+
+@dataclass(frozen=True)
+class ShellContract:
+    required_nonempty_variables:tuple[str,...]
+    commands:tuple[ShellCommand,...]
+    referenced_variables:tuple[str,...]
+
+def parse_stage_b_shell_contract(text:str)->ShellContract
+~~~
+
+Parser joins backslash continuations, ignores blank/comment lines, recognizes [[ -n "$VAR" ]] guards, tokenizes simple governed command lines with shlex, records variable references and rejects unsupported shell constructs in governed build/codesign/copy lines rather than guessing.
+
+Static assertions:
+
+- GATE0_STAGE_B_FROZEN_S2, GATE0_STAGE_B_SEALED_DESTINATION and STAGE_B_SIGN_IDENTITY each checked non-empty;
+- frozen-S2 variable is actual codesign --entitlements argument;
+- sealed destination is only app build/copy destination and codesign subject;
+- signing identity is actual codesign --sign identity;
+- historical fallback variables absent from referenced-variable set;
+- discovery/render scripts absent from command set;
+- no shell N5 extraction;
+- no alternate output path.
+
+Task 15 additionally runs bash -n and never executes the shell script.
+
+## 9. Predicate and Tier-1 ownership
+
+### 9.1 P1–P25 implementation/test owners
+
+| Predicate | Implementation owner | Executable test |
+|---|---|---|
+| P1 | Task 5 | test_tier1_row01_authority_echo_coherence |
+| P2 | Task 5 | test_tier1_row03_generation_identity_tuple_and_reuse plus §8.1 negatives |
+| P3a/P3b | Tasks 6,8,13 | test_tier1_row02_phase_aware_s1_binding |
+| P4 | Tasks 8,13 | test_tier1_row04_phase_aware_s2_signer_binding |
+| P5a/P5b | Tasks 9,12 | test_tier1_row05_n4a_n4b_continuity_and_oracle_isolation |
+| P6 | Task 10 | test_tier1_row06_n5_subject_is_exact_n4a_transient_application |
+| P7/P8 | Task 10 | test_tier1_row07_exact_s8_and_type_strict_policy and row 21 |
+| P9 | Task 12 | test_tier1_row08_s11_policy_result_record |
+| P10 | Task 10 | test_tier1_row09_entitlement_key_closure |
+| P11 | Task 9 | test_tier1_row10_signing_identity_drift |
+| P12/P13 | Task 9 | test_tier1_row11_projection_elision_and_privacy |
+| P14/P15 | Task 12 | test_tier1_row12_reproducibility_and_nonvacuity |
+| P16/P17 | Tasks 11,12 | test_tier1_row13_result_order_and_design_record |
+| P18a/P18b/P18c | Tasks 7,12 | test_tier1_row14_anchor_bytes_immutability_digests |
+| P19 | Task 11 | test_tier1_row15_p19_four_reference_arms |
+| P20/P21 | Tasks 11,12 | test_tier1_row16_p20_p21_retention_and_additivity |
+| P24 | Task 6 | test_tier1_row17_c2_envelope_acceptance |
+| P25 | Tasks 2,3,6,13 | test_tier1_row18_p25_and_all_316_adversarial_rows |
+| P22 | Task 13 | test_tier1_row19_phase_aware_p22_conjunction |
+| P23 | Task 13 | test_tier1_row20_p23_self_excluding_coverage |
+| Row 21 | Task 13 | test_tier1_row21_retained_evidence_reverification_only |
+
+Every Revision-18 predicate has implementation and executable test ownership.
+
+### 9.2 Exact Tier-1 names
+
+Rows 1 through 21 use exactly the test names in §9.1 in row order. Row 21 names no predicate id and remains outside P22.
+
+## 10. Final verification model
+
+### 10.1 FV1 exact new-suite collection and zero unexpected skips
+
+Task 1 EXPECTED_NEW_TEST_NODE_IDS is the plan-owned exact node-id inventory.
+
+FV1:
+
+1. run pytest --collect-only -q over every new Evidence-DAG test file;
+2. extract exact node ids;
+3. require exact sorted equality with EXPECTED_NEW_TEST_NODE_IDS;
+4. run same files with -q -ra;
+5. parse terminal summary;
+6. require exit 0, failed=0, skipped=0, xfailed=0, xpassed=0.
+
+Pytest exit code alone is insufficient.
+
+### 10.2 FV2 baseline regression equivalence
+
+Recreate current collection/result with the same parser as §4.
+
+Require:
+
+- baseline historical node ids are all present unchanged;
+- current full node ids equal baseline ids union exact EXPECTED_NEW_TEST_NODE_IDS;
+- no historical node disappears;
+- no node outside the additive set appears;
+- historical skipped/deselected/xfailed/xpassed equal baseline;
+- historical failed stays zero;
+- total passed equals baseline passed plus number of expected new nodes.
+
+Historical test disappearance, extra deselection or skip behavior drift fails.
+
+### 10.3 FV3 closed side-effect/import/call-site allowlist
+
+AST inspection applies only to production Evidence-DAG modules and scripts/stage-b-evidence-dag.py.
+
+Exact allowed process-launch leaves:
+
+- macos_stage_b_evidence_git.py::_run_git — Git only;
+- macos_stage_b_evidence_boundary.py::_run_stage_b_build_process — /bin/bash plus repository-resolved scripts/stage-b-build-app.sh only;
+- macos_stage_b_evidence_s8.py::_run_codesign_entitlements — /usr/bin/codesign -d --entitlements :- plus private subject only.
+
+Everything else is denied.
+
+Scanner resolves direct and aliased imports/calls and rejects subprocess launches outside those leaves, shell=True, os.system, os.popen, os.spawn families, os.exec families, socket/network calls, HTTP/client imports, pip/Homebrew install argv and host-wide traversal APIs outside the declared bounded filesystem adapter.
+
+Shell is inspected separately by §8.10.
+
+### 10.4 FV4 runtime-claim honesty
+
+Receipt must retain PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED and GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE and must state NO for profile-freeze measurement, venv provisioning, dependency install, build/sign, Generation B, live Stage B, provider/model activity and protected media.
+
+### 10.5 FV5 changed-path allowlist
+
+Only Task 1–16 write paths in §11 are permitted relative to implementation base.
+
+### 10.6 FV6 protected surfaces
+
+Require exact Revision-18 spec/ruling/owner blobs, exact historical v1/v2 plan blobs, exact approved v3 blob and no diff to protected C²/Stage-B contracts, historical conftest, historical tests/schemas, worker/controller or macos/stage_b.
+
+### 10.7 FV7 shell syntax
+
+bash -n scripts/stage-b-build-app.sh returns zero. No build/sign execution occurs.
+
+### 10.8 FV8 complete interface shape
+
+Import evidence_dag_interface_manifest.py and compare function names, parameter names/order/annotation strings, return annotations, dataclass fields/order/types, dataclass frozen status, enum exact values, EvidenceDagError, N4a five fields, M1R signature, P19/P20, Tier-1, Git, snapshots, opaque handles, seal, S8, result and package.
+
+Any missing, extra or mismatch fails.
