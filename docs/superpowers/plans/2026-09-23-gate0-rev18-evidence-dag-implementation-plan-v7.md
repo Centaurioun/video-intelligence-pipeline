@@ -5559,6 +5559,14 @@ This section is normative. No implementation file may redefine expected truth.
     "visibility": "TEST_SUPPORT"
   },
   {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "PlanContractFixture.effect_scanner_source_contract_bytes",
+    "parameters": [],
+    "return_annotation": "bytes",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
     "module": "tests.gate0.unit.evidence_dag_fixtures",
     "name": "TmpGitRepo.commit_file",
     "parameters": [
