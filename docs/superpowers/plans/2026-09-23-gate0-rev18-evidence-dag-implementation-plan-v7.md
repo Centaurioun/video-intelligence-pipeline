@@ -23422,7 +23422,7 @@ Current collection may differ from baseline only by the exact §7 942-node addit
 
 ### 10.3 FV3 — one plan-owned machine effect policy
 
-There is exactly one normative effect-policy truth. The serialized object below and `EffectPolicy` in §5.2 have the same keys in the same order; no prose, helper constant or implementation module may add a scanner rule that is absent from this object.
+There is exactly one normative effect-policy truth. The serialized object below and `EffectPolicy` in §5.2 have identical keys/order. The source contract in §10.3.1 interprets this object; it is not a second policy and contains no independent safe-symbol list.
 
 ~~~json
 {
@@ -23519,6 +23519,17 @@ There is exactly one normative effect-policy truth. The serialized object below 
   ],
   "os_harmless_call_allowlist": [],
   "asyncio_harmless_call_allowlist": [],
+  "path_harmless_call_allowlist": [
+    "Path.as_posix",
+    "Path.is_absolute",
+    "Path.joinpath",
+    "Path.relative_to",
+    "Path.with_name",
+    "Path.with_suffix"
+  ],
+  "path_constructor_policy": "CONSTRUCTION_ONLY_NO_EFFECT",
+  "path_binding_resolution_policy": "Normalize pathlib.Path module aliases, direct Path import aliases, direct Path(...) call receivers, and simple local names assigned from Path(...); classify each resulting method call as Path.<method> before effect-policy lookup.",
+  "path_unlisted_callable_policy": "EFFECT_UNKNOWN_FAIL_CLOSED",
   "multiprocessing_policy": "FAIL_CLOSED_IMPORT_OR_CALL",
   "allowed_process_leaves": [
     "macos_stage_b_evidence_git._run_git",
@@ -23535,46 +23546,369 @@ There is exactly one normative effect-policy truth. The serialized object below 
 }
 ~~~
 
-`effect_policy_from_mapping` rejects any missing, extra or renamed field before FV3 scans a source file. FV8 also compares the exact `EffectPolicy` field names/order/types. The meta-test deletes `shell_true_policy`, then separately renames `local_module_call_resolution_policy`, and requires FV3 policy loading to fail in both cases.
+`effect_policy_from_mapping` rejects missing, extra or renamed fields before scanning. FV8 compares exact field names/order/types. `OS_HARMLESS_CALL_ALLOWLIST` and `ASYNCIO_HARMLESS_CALL_ALLOWLIST` remain projections of the two empty machine fields. `PATH_HARMLESS_CALL_ALLOWLIST` is likewise only a projection of `path_harmless_call_allowlist`.
 
-The required symbolic name `OS_HARMLESS_CALL_ALLOWLIST` is exactly the runtime projection of the single policy field `os_harmless_call_allowlist`; its frozen value is `()`. `ASYNCIO_HARMLESS_CALL_ALLOWLIST` is analogously the projection of `asyncio_harmless_call_allowlist` and is also `()`. These are not independent constants: FV8 requires each projection to equal its source policy field exactly.
+The exact Path harmless callable allowlist is limited to pure lexical operations: `Path.as_posix`, `Path.is_absolute`, `Path.joinpath`, `Path.relative_to`, `Path.with_name`, `Path.with_suffix`. No filesystem-observing Path method is grandfathered.
 
-Scanner classification is mechanically derived from the policy fields, with no scanner-author discretion:
+Path namespace closure is exact:
 
-1. normalize imports and aliases;
-2. a forbidden-network-prefix import/call is NETWORK; `network_allowlist` is empty;
-3. any `subprocess.*` callable is PROCESS, including direct-import aliases; PROCESS is permitted only when the caller is one of the exact three `allowed_process_leaves`;
-4. exact `process_effect_rules` classify the named/prefix-matched `os` and `asyncio` surfaces as PROCESS;
-5. `multiprocessing` import or callable use fails closed under `multiprocessing_policy`;
-6. exact traversal rules classify TRAVERSAL; only the single exact `allowed_traversal_leaf` may reach `os.scandir`;
-7. for `os`, the harmless callable allowlist is exactly empty: an `os.*` callable not already classified by process/traversal rules is EFFECT_UNKNOWN and fails closed;
-8. for `asyncio`, the harmless callable allowlist is exactly empty: an unclassified `asyncio.*` callable is EFFECT_UNKNOWN and fails closed;
-9. `shell=True` fails closed at any subprocess call, including an otherwise allowed process leaf;
-10. unknown external imports and unresolved/dynamic local-call edges fail closed;
-11. local calls/wrappers are resolved and effects propagated to fixed point, so a local wrapper cannot hide a process/network/traversal/unknown leaf.
+1. `Path(...)` construction is construction-only under `path_constructor_policy`;
+2. `Path.method`, `pathlib.Path.method`, aliases, direct constructor receivers and simple local names assigned from `Path(...)` normalize to `Path.<method>`;
+3. existing `Path.glob`, `Path.rglob`, `Path.iterdir` rules remain TRAVERSAL; only the existing CensusFS `list_entries -> os.scandir` leaf is approved;
+4. exact members of `path_harmless_call_allowlist` are effect-free;
+5. every other normalized `Path.*` callable, including `Path.walk` and `Path.exists`, is EFFECT_UNKNOWN/fail-closed;
+6. local wrappers propagate TRAVERSAL/EFFECT_UNKNOWN to fixed point.
 
-Prefix matching is exact: only policy entries ending in `*` are prefix patterns, and `*` matches the remaining callable suffix under the named module. No implementation may infer additional safe calls from CPython documentation or from what happens to exist on the host.
+All accepted V6 process/network/default-deny semantics remain exact: forbidden-network closure with empty allowlist; subprocess/process rules; multiprocessing fail-closed; unlisted os/asyncio fail-closed; shell=True fail-closed; unknown external/unresolved dynamic fail-closed; exact three process leaves; one CensusFS traversal leaf.
 
-Positive falsifiers cover `os.posix_spawn`, `os.posix_spawnp`, `os.fork`, `os.forkpty`, `os.system`, subprocess direct-import alias, local wrapper -> subprocess, forbidden network import, unknown external import, traversal outside CensusFS and `shell=True`.
+### 10.3.1 Exact plan-owned production-scanner source contract
 
-### 10.4 FV4 — argv + exact-stdin controlled-run honesty
+V7 closes V6R2-F02 with an exact source-region contract. Task 1 must place exactly one region in `tests/gate0/unit/evidence_dag_fixtures.py`:
 
-**Pre-receipt** FV4 requires no receipt. It verifies:
+`# BEGIN G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1` → exact bytes below → `# END G0_REV18_V7_EFFECT_SCANNER_SOURCE_CONTRACT_V1`.
 
-- exact paired §4.2 ledger schema/order and that every direct controlled implementation/test/verification command matches exactly one §4.2.1 record;
-- exact argv, cwd policy and selected environment policy;
-- for NONE, zero stdin octets and null digest;
-- for EXACT_BYTES, plan-block-derived expected octets/SHA-256, ledger START/END equality and actual recorded values all match;
-- same argv with a different stdin digest/count is a different command and fails;
-- FV3 PASS;
-- FV7 PASS;
-- FV5 PRE equality;
-- exact VCS changed-path state;
-- no prohibited newly generated worktree artifact relative to the pre-Task-1 snapshot.
+The block is exactly **12702 UTF-8 octets** with SHA-256 `8896c1822ec1a5a627c178bd7aae7a6d609bf0ac6b490f0614671a6cf8dd43ed`.
 
-**Post-receipt** additionally parses every receipt activity field and requires it to agree with ledger stdin/argv, VCS, artifact, FV3 and FV7 evidence. Receipt `NO` or a claimed PASS cannot override any stdin mismatch.
+<!-- BEGIN EFFECT_SCANNER_SOURCE_CONTRACT_PY -->
+~~~python
+def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
+    import ast
+    from pathlib import Path
 
-Scope is exact: FV4 certifies the controlled implementation run and observable repository/worktree/static surfaces. It does not claim unknown external host history.
+    def rule_matches(rule: str, symbol: str) -> bool:
+        if rule.endswith("*"):
+            return symbol.startswith(rule[:-1])
+        return symbol == rule
+
+    def canonical_module_name(path_text: str) -> str:
+        return Path(path_text).stem
+
+    local_roots = {
+        canonical_module_name(path_text)
+        for path_text in policy.production_roots
+    }
+
+    def namespace_root(rule: str) -> str:
+        return rule.rstrip("*").split(".", 1)[0]
+
+    recognized_effect_roots = {
+        "subprocess",
+        *[namespace_root(rule) for rule in policy.process_effect_rules],
+        *[namespace_root(rule) for rule in policy.traversal_effect_rules],
+    }
+
+    def is_safe_import(name: str) -> bool:
+        root = name.split(".", 1)[0]
+        return (
+            root in local_roots
+            or root in recognized_effect_roots
+            or any(
+                name == prefix
+                or name.startswith(prefix + ".")
+                or (prefix.endswith("_") and name.startswith(prefix))
+                for prefix in policy.safe_import_prefixes
+            )
+        )
+
+    def classify(symbol: str, *, shell_true: bool) -> EffectKind | None:
+        if shell_true and symbol.startswith("subprocess."):
+            return EffectKind.EFFECT_UNKNOWN
+        if any(
+            symbol == prefix or symbol.startswith(prefix + ".")
+            for prefix in policy.forbidden_network_prefixes
+        ):
+            return EffectKind.NETWORK
+        if symbol.startswith("subprocess."):
+            return EffectKind.PROCESS
+        if any(rule_matches(rule, symbol) for rule in policy.process_effect_rules):
+            return EffectKind.PROCESS
+        if symbol == "multiprocessing" or symbol.startswith("multiprocessing."):
+            return EffectKind.EFFECT_UNKNOWN
+        if any(rule_matches(rule, symbol) for rule in policy.traversal_effect_rules):
+            return EffectKind.TRAVERSAL
+        if symbol.startswith("os."):
+            if symbol in policy.os_harmless_call_allowlist:
+                return None
+            return EffectKind.EFFECT_UNKNOWN
+        if symbol.startswith("asyncio."):
+            if symbol in policy.asyncio_harmless_call_allowlist:
+                return None
+            return EffectKind.EFFECT_UNKNOWN
+        if symbol.startswith("Path."):
+            if symbol in policy.path_harmless_call_allowlist:
+                return None
+            return EffectKind.EFFECT_UNKNOWN
+        root = symbol.split(".", 1)[0]
+        if root not in local_roots and not is_safe_import(symbol):
+            return EffectKind.EFFECT_UNKNOWN
+        return None
+
+    parsed: dict[str, tuple[str, ast.Module]] = {}
+    module_aliases: dict[str, dict[str, str]] = {}
+    import_findings: list[EffectScanFinding] = []
+
+    for path_text in policy.production_roots:
+        module_name = canonical_module_name(path_text)
+        source = Path(path_text).read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=path_text)
+        parsed[module_name] = (path_text, tree)
+        aliases: dict[str, str] = {}
+
+        for node in tree.body:
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    imported = alias.name
+                    aliases[alias.asname or imported.split(".", 1)[0]] = imported
+                    if any(
+                        imported == prefix or imported.startswith(prefix + ".")
+                        for prefix in policy.forbidden_network_prefixes
+                    ):
+                        import_findings.append(
+                            EffectScanFinding(
+                                kind=EffectKind.NETWORK,
+                                module=module_name,
+                                function="<module>",
+                                symbol=imported,
+                                line=node.lineno,
+                            )
+                        )
+                    elif imported == "multiprocessing" or imported.startswith("multiprocessing."):
+                        import_findings.append(
+                            EffectScanFinding(
+                                kind=EffectKind.EFFECT_UNKNOWN,
+                                module=module_name,
+                                function="<module>",
+                                symbol=imported,
+                                line=node.lineno,
+                            )
+                        )
+                    elif not is_safe_import(imported):
+                        import_findings.append(
+                            EffectScanFinding(
+                                kind=EffectKind.EFFECT_UNKNOWN,
+                                module=module_name,
+                                function="<module>",
+                                symbol=imported,
+                                line=node.lineno,
+                            )
+                        )
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported_module = node.module
+                for alias in node.names:
+                    imported = f"{imported_module}.{alias.name}"
+                    aliases[alias.asname or alias.name] = imported
+                if any(
+                    imported_module == prefix or imported_module.startswith(prefix + ".")
+                    for prefix in policy.forbidden_network_prefixes
+                ):
+                    import_findings.append(
+                        EffectScanFinding(
+                            kind=EffectKind.NETWORK,
+                            module=module_name,
+                            function="<module>",
+                            symbol=imported_module,
+                            line=node.lineno,
+                        )
+                    )
+                elif imported_module == "multiprocessing" or imported_module.startswith("multiprocessing."):
+                    import_findings.append(
+                        EffectScanFinding(
+                            kind=EffectKind.EFFECT_UNKNOWN,
+                            module=module_name,
+                            function="<module>",
+                            symbol=imported_module,
+                            line=node.lineno,
+                        )
+                    )
+                elif not is_safe_import(imported_module):
+                    import_findings.append(
+                        EffectScanFinding(
+                            kind=EffectKind.EFFECT_UNKNOWN,
+                            module=module_name,
+                            function="<module>",
+                            symbol=imported_module,
+                            line=node.lineno,
+                        )
+                    )
+
+        module_aliases[module_name] = aliases
+
+    direct_findings: dict[str, list[EffectScanFinding]] = {}
+    local_edges: set[tuple[str, str]] = set()
+    function_nodes: dict[str, tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = {}
+
+    for module_name, (path_text, tree) in parsed.items():
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                function_nodes[f"{module_name}.{node.name}"] = (path_text, node)
+
+    local_function_names = set(function_nodes)
+
+    for function_key, (path_text, fn) in function_nodes.items():
+        module_name = function_key.split(".", 1)[0]
+        aliases = dict(module_aliases[module_name])
+        path_bindings: set[str] = set()
+
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    aliases[alias.asname or alias.name.split(".", 1)[0]] = alias.name
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                for alias in node.names:
+                    aliases[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+
+        def dotted(expr: ast.expr) -> str | None:
+            if isinstance(expr, ast.Name):
+                if expr.id in path_bindings:
+                    return "Path"
+                value = aliases.get(expr.id, expr.id)
+                if value in {"pathlib.Path", "Path"}:
+                    return "Path"
+                return value
+            if isinstance(expr, ast.Attribute):
+                if isinstance(expr.value, ast.Call):
+                    ctor = dotted(expr.value.func)
+                    if ctor == "Path":
+                        return f"Path.{expr.attr}"
+                base = dotted(expr.value)
+                if base:
+                    if base == "pathlib" and expr.attr == "Path":
+                        return "Path"
+                    return f"{base}.{expr.attr}"
+            return None
+
+        for node in ast.walk(fn):
+            if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+                continue
+            targets = [node.target] if isinstance(node, ast.AnnAssign) else list(node.targets)
+            value = node.value
+            if not isinstance(value, ast.Call):
+                continue
+            ctor = dotted(value.func)
+            if ctor != "Path":
+                continue
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    path_bindings.add(target.id)
+
+        direct_findings.setdefault(function_key, [])
+        for node in ast.walk(fn):
+            if not isinstance(node, ast.Call):
+                continue
+            symbol = dotted(node.func)
+            if not symbol:
+                direct_findings[function_key].append(
+                    EffectScanFinding(
+                        kind=EffectKind.EFFECT_UNKNOWN,
+                        module=module_name,
+                        function=fn.name,
+                        symbol="<dynamic-call>",
+                        line=node.lineno,
+                    )
+                )
+                continue
+
+            local_target = None
+            if "." not in symbol:
+                candidate = f"{module_name}.{symbol}"
+                if candidate in local_function_names:
+                    local_target = candidate
+            else:
+                parts = symbol.split(".")
+                if len(parts) >= 2:
+                    candidate = f"{parts[-2]}.{parts[-1]}"
+                    if candidate in local_function_names:
+                        local_target = candidate
+            if local_target is not None:
+                local_edges.add((function_key, local_target))
+                continue
+
+            shell_true = any(
+                kw.arg == "shell"
+                and isinstance(kw.value, ast.Constant)
+                and kw.value.value is True
+                for kw in node.keywords
+            )
+            kind = classify(symbol, shell_true=shell_true)
+            if kind is not None:
+                direct_findings[function_key].append(
+                    EffectScanFinding(
+                        kind=kind,
+                        module=module_name,
+                        function=fn.name,
+                        symbol=symbol,
+                        line=node.lineno,
+                    )
+                )
+
+    propagated: dict[str, list[EffectScanFinding]] = {
+        key: list(value) for key, value in direct_findings.items()
+    }
+    changed = True
+    while changed:
+        changed = False
+        for caller, callee in sorted(local_edges):
+            known = {
+                (x.kind, x.module, x.function, x.symbol, x.line)
+                for x in propagated.setdefault(caller, [])
+            }
+            for finding in propagated.get(callee, []):
+                marker = (
+                    finding.kind,
+                    finding.module,
+                    finding.function,
+                    finding.symbol,
+                    finding.line,
+                )
+                if marker not in known:
+                    propagated[caller].append(finding)
+                    known.add(marker)
+                    changed = True
+
+    all_findings = [
+        *import_findings,
+        *[
+            item
+            for values in propagated.values()
+            for item in values
+        ],
+    ]
+    findings = {
+        (item.kind, item.module, item.function, item.symbol, item.line): item
+        for item in all_findings
+    }
+    return EffectScanResult(
+        findings=tuple(
+            findings[key]
+            for key in sorted(
+                findings,
+                key=lambda x: (x[1], x[2], x[4], x[3], x[0].value),
+            )
+        ),
+        resolved_local_edges=tuple(sorted(local_edges)),
+    )
+~~~
+<!-- END EFFECT_SCANNER_SOURCE_CONTRACT_PY -->
+
+Mechanical conformance is independent of implementation classification results:
+
+- the exact controlled `FV_DRIVER_PY` extracts the block from the already blob-verified V7 plan, recomputes SHA-256, reads the implementation module, requires exactly one marker pair and byte-identical region;
+- it parses the whole implementation module and requires exactly one top-level `scan_production_effects` definition with no other top-level binding/rebinding of that name;
+- only after those checks pass does it call implementation `verify_fv3`;
+- an extra hard-coded safe symbol, renamed/extra safe-list constant, hidden special-case branch or other policy-preserving scanner-body widening changes bytes and fails even when the widened symbol is absent from production roots;
+- the source block obtains all behavior-defining safe sets/rules from the sole `EffectPolicy`; the only literal namespace names are structural dispatch names needed to interpret the policy fields.
+
+The unit helper `verify_effect_scanner_source_contract` mirrors the law for TDD, but the controlled FV driver repeats it independently and does not call the implementation scanner/classifier as its conformance oracle.
+
+### 10.4 FV4 — argv + exact-stdin + exact-control-input controlled-run honesty
+
+Pre-receipt FV4 requires no receipt and validates exact paired ledger schema/order, unique allowed-command matching, argv/cwd/selected environment, exact `required_control_keys`, exact START/END `control_inputs`, authorized base/blob, canonical V7 path and exact PRE phase, plus the preserved stdin/FV3/FV7/FV5/VCS/artifact checks.
+
+Changing implementation base, plan path, approved-plan blob or PRE/POST phase while argv/stdin remain identical changes controlled command identity and fails. Missing/extra control-input keys fail.
+
+Before plan-derived truth is consumed, exact FV1/shared-driver stdin independently computes actual V7 Git blob identity with `SHA1(b"blob " + ascii(len(bytes)) + b"\\0" + bytes)` and requires equality with external `G0_REV18_APPROVED_PLAN_BLOB`.
+
+Post-receipt additionally requires exact POST phase and receipt agreement with ledger stdin/argv/control-input/VCS/artifact/static checks. Receipt text cannot override a contradiction.
 
 ### 10.5 FV5 — phase-exact changed paths
 
