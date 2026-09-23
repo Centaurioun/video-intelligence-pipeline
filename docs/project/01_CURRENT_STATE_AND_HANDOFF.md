@@ -41,7 +41,7 @@ At each Goal start, resolve one actually supported concrete Luna model, freeze i
 
 Do not silently switch model generation within one Goal.
 
-Historical records naming `gpt-5.6-luna` remain truthful historical provenance.
+Historical records naming older concrete Luna model identifiers remain truthful historical provenance.
 
 ### Current resources
 
