@@ -1,228 +1,606 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
-**Document role:** canonical repository-level mutable handoff for fresh ChatGPT/Codex sessions  
+## 0. 2026-09-24 Execution Portfolio Current-State Override
+
+This section is the current day-to-day development handoff and supersedes older routine orchestration/review/certification instructions below where they conflict. Older Gate states, SHAs, audits, and evidence remain historical/current scientific evidence as labeled; this override changes process orchestration, not Gate maturity or scientific evidence.
+
+### Current execution epoch
+
+The project is now governed for ordinary repository development by the **execution-first Execution Portfolio** model.
+
+Current process reading order:
+
+1. `AGENTS.md`
+2. this current handoff
+3. `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+4. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
+5. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+6. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+7. `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+8. `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
+
+### Execution policy
+
+- Code/tests/working capabilities are prioritized over intermediate review/certification.
+- Formal review/certification is deferred to a later owner-directed epoch.
+- TDD, systematic-debugging, regression/integration tests, deterministic checks, and verification-before-completion remain required where applicable.
+- Large independent milestones may use multiple isolated root Codex/DeepSeek branches/worktrees when the Execution Portfolio DAG permits.
+- Each root owns only its assigned execution branch and never merges canonical main.
+- Preferred delegation is Root -> Area Lead -> Worker when nested delegation is positively supported; otherwise flatten to Root -> Workers.
+- Use maximum useful safe concurrency; no fixed agent quota and no fabricated work.
+- Finished children close and capacity is recycled.
+- Problems use bounded remediation and durable Problem records; blocked descendants may park while independent work continues.
+- Actual cross-root overlap is analyzed before integration.
+- Canonical-main integration remains an explicit owner decision.
+
+### Current Codex model policy
+
+Codex requests model family `LUNA` with reasoning `medium`.
+
+At each Goal start, resolve one actually supported concrete Luna model, freeze it for that Goal, and record requested/resolved/effective identity where supported.
+
+Do not silently switch model generation within one Goal.
+
+Historical records naming older concrete Luna model identifiers remain truthful historical provenance.
+
+### Current resources
+
+Current resource policy:
+
+`docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+
+Important distinction:
+
+- logical root/child writer concurrency is adaptive and dependency-safe;
+- worktree administration is serialized;
+- heavy local execution remains max 1 without new accepted measurement/authority;
+- FFmpeg/model-heavy execution remains max 1 without new accepted measurement/authority;
+- canonical-main integration is a separate single-owner/owner-authorized operation.
+
+### Authority boundaries unchanged
+
+This process transition does **not** authorize:
+
+- protected/archive-media execution;
+- provider/cloud activity;
+- model download/change outside current verified runtime availability;
+- production render/export;
+- Gate promotion;
+- destructive Git cleanup;
+- branch deletion/hygiene;
+- silent canonical-main integration.
+
+Canonical evidence classes and exact temporal rules are unchanged.
+
+### Immediate pre-Codex sequence
+
+No product Codex Goal has started merely because this policy exists.
+
+The remaining preparation sequence is:
+
+1. verify this canonical policy promotion;
+2. separately perform the owner-directed repository branch-hygiene/reduction task;
+3. run Goal 0 non-destructive local/remote repository convergence/bootstrap;
+4. inspect the then-current executable code frontier;
+5. build the Execution Portfolio DAG and first parallel milestone Goals;
+6. only then start the substantive Codex execution portfolio.
+
+The historical four-Gate controller topology below is not the mandatory current filesystem/execution topology for new product work.
+
+---
+
+
+**Document role:** canonical repository-level mutable handoff for fresh ChatGPT/DeepSeek Harness/Codex sessions  
 **Update ownership:** independent reconciliation agent; see `STATE_MAINTENANCE_PROTOCOL.md`  
-**Last reconciled:** 2026-09-13  
-**Canonical anchor before this reconciliation refresh:** `main@354d42033014e0dbebbf68b06630a53b811131e8`  
-**Approved native-macOS design:** `design/native-macos-gate0-execution-20260913@09df2c82e860dbe9f6137471fe98b523b43026c8`  
-**Stage-A certification branch:** `certification/macos-stage-a-py314-post-remediation-20260913@95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`  
-**Latest Stage-B evidence closure:** `implementation/macos-stage-b-evidence-closure-20260913@95ab12cd3d969a4b192ff6787f870dfe4b260eb8`  
-**Latest reconciliation:** `docs/audits/2026-09-13-post-stage-b-evidence-closure-needs-work-reconciliation.md`  
+**Last reconciled:** 2026-09-22  
+**Canonical anchor after this reconciliation refresh:** `main` at the final fetched HEAD  
+**Latest reconciliation:** `docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md`  
+**Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
+**Reconciliation snapshot (remote Gate refs, 2026-09-15; Gate-0/1/2 refs below are unchanged from the 2026-09-13 snapshot, Gate 3 was re-fetched):**
+
+- Gate 0: `controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
+- Gate 1: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
+- Gate 2: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
+- Gate 3: `controller/gate3/portfolio-v1@af60ab8d42c481dbbd2ecb141f3d130ab16accc1`
+
+**Gate-3 accepted functional code SHA:** `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`  
+**Gate-3 accepted evidence head (docs-only over the code SHA):** `dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`  
+**Gate-3 corrected docs preservation tip:** `d02186627ddb48113b79ddd97022dfc5062200bf`  
+**Gate-3 independent acceptance audit:** `audit/gate3-functional-acceptance-reconciliation-20260915@8f4b6afb6f0f4d4d605ca7354f00320edd732f60`  
+**Gate-3 preserved remote authority / plan refs:** `experiment/gate3-authority-protocol-v1@edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`, `planning/gate3-authority-protocol-v1@c926195b19edea00171f1824299dbb9d4cbdde02`  
+**Gate-3 functional disposition:** `GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`  
+**Gate-3 historical static-security disposition (unchanged):** `AUTHORITY_PROTOCOL_STATIC_CERTIFICATION_BLOCKED`  
+**Gate-3 deferred hardening (unchanged):** `DEFERRED_BY_OWNER_FOR_PROTOTYPE_COMPLETION`  
+
+**Four-Gate bootstrap branch:** `portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`  
+**DeepSeek executor amendment:** `docs/superpowers/specs/2026-09-13-deepseek-harness-four-gate-executor-amendment.md`  
 **Technical authority:** explicit current user authorization and verified governing repository evidence override this summary.
 
 ---
 
-## 1. Current State
+## 0. 2026-09-21 Superseding Current-State Overlay
 
-Gate-0 synthetic implementation:
+This section supersedes older operational/topology/frontier statements below where they conflict. Historical Gate records remain preserved for provenance.
 
-`GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_COMPLETE`
+### Functional vertical slice
 
-Gate-0 maturity:
+Remote execution branch:
 
-`M3_SYNTHETIC_READY`
+`integration/functional-vertical-slice-v1@48d8889e2bc36f808128250bc67e794ff49b43f3`
 
-Primary platform direction:
+Last substantive FVS code commit before final review/docs:
 
-`NATIVE_APPLE_SILICON_MACOS`
+`221b5a96a4e81e2360281e9c6d5c5b003db85364`
 
-Linux/bwrap status:
+Independent reconciliation:
 
-`FROZEN_DORMANT_BACKEND`
+`docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md`
 
-Stage A:
+Reconciled disposition:
 
-`STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_CERTIFIED_PASS`
+`FVS_MILESTONE_FUNCTIONAL`
 
-Stage-A certified substantive candidate:
+Verified bounded evidence at final review:
 
-`8bbb1288ce2670bb2ad757f5e3e7d9b96b295428`
+- FVS: 42 passed;
+- Gate-0: 179 passed;
+- persistent-index focused closure: 138 passed / 10 skipped;
+- Gate-3 synthetic FVS: 1 passed;
+- fresh-process CFR/VFR CLI acceptance: 2 passed;
+- final whole-branch review: no unresolved load-bearing blocker.
 
-Stage-A certification closeout:
+The remotely durable development chain now connects:
 
-`95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`
+`Gate-0 inventory/source identity -> persistent semantic retrieval -> ranked candidate -> source-native measured PTS refinement -> explicit editorial decision -> versioned edit plan -> synthetic render -> verifier/QC -> digest-bound receipt`.
 
-Stage B current terminal state:
+This is local/synthetic development evidence only. It is not Gate promotion, real model validation, protected/archive-media validation, production render/export, or archive-scale readiness.
 
-`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`
+### Active workspace / executor model
 
-Latest Stage-B closeout:
+The primary active project root is:
 
-`implementation/macos-stage-b-evidence-closure-20260913@95ab12cd3d969a4b192ff6787f870dfe4b260eb8`
+`/Users/yusuf/Repos/video-intelligence-pipeline`
 
-Stage-B `CERTIFIED_CANDIDATE_SHA`:
+Historical Gate worktrees are evidence/integration sources, not the default place to start new work. Do not retire them destructively until their dirty/unique state has been preserved and the relevant executable assets are integrated.
 
-`NOT_CREATED`
+Repository-wide execution policy is now:
 
-Issue #17:
+- `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+- `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+- `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
 
-`INACTIVE`
+User-facing Goals are milestone-sized. Main agents act primarily as schedulers/integrators/verifiers; dependency-safe work is decomposed into many isolated child lanes with compact file-backed handoffs. Active execution branches are synchronized to origin at Goal start, coherent integration checkpoints, and Goal end. Routine formal certification is not the default.
 
-No Gate promotion has occurred. Stage-B NEEDS_WORK is an execution-boundary evidence/observability state, not Gate-0 retrieval-quality evidence.
+### Local semantic implementation + real pilot
+
+Implementation readiness branch:
+
+`integration/local-semantic-pilot-v1@ca3e1785b8a590f0952bf1760260be5f9eeb0866`
+
+Exact one-file real-pilot branch:
+
+`experiment/local-semantic-real-pilot-v1@b1784038e3f5a3e648ce5c8d5470c41fd286e2a9`
+
+Independent reconciliation:
+
+`docs/audits/2026-09-21-local-semantic-real-pilot-completion-reconciliation.md`
+
+Reconciled real-pilot disposition:
+
+`LOCAL_SEMANTIC_REAL_PILOT_PASS`
+
+Fresh bounded evidence on the exact authorized developer-local source:
+
+- frozen local SigLIP model: verified and used on Apple MPS;
+- source SHA unchanged before/after;
+- persistent index: 59 rows at 4.5 s sampling, 52.55 s wall time;
+- two equivalent seven-query invocations: byte-identical;
+- frozen anchor-retrieval rubric: 7 STRONG / 0 USEFUL / 0 WEAK / 0 MISS;
+- source-native deterministic refinement: 7/7 Top-1 candidates binding-eligible;
+- semantic timestamps remained non-binding candidate evidence.
+
+This is a one-file local pilot. It is not Gate-1 winner evidence, archive-wide quality evidence, production readiness, or Gate promotion.
+
+The pilot exposed bounded real-world parser/runtime defects. Tested fixes are remotely durable on the experiment branch at `0a1c1a0218643b05d6c3652d1d08ac6d201d7094` in:
+
+- `src/gate3/container.py`;
+- `experiments/persistent_local_index/local_model.py`.
+
+Future real-source continuation must not silently restart from the pre-pilot implementation tip and lose these fixes.
+
+### Current global frontier
+
+The old Gate-by-Gate Stage-B-plan frontier is no longer the project's primary day-to-day execution path.
+
+The next recommended product design target is **Real-Source FVS Integration**:
+
+`authorized developer-local media -> real local semantic retrieval -> source-native measured refinement -> explicit editorial decision -> versioned plan -> non-production render/QC -> receipt`
+
+The next design must preserve:
+- source immutability;
+- semantic candidate non-binding status;
+- exact measured PTS/timebase authority;
+- no production export without separate authorization;
+- no protected/archive-media expansion without separate authorization;
+- no Gate-1 winner or Gate-2 promotion claim.
+
+### Still NOT_OBSERVED / not authorized
+
+- protected/archive-media execution;
+- production render/export on real media;
+- Gate promotion;
+- archive-wide semantic quality;
+- archive-scale end-to-end reliability;
+- OS/process-level egress denial.
+
+Provider/cloud activity was not observed in the pilot and model download did not occur; do not upgrade this to OS-level egress proof.
+
+## 0A. 2026-09-22 Real-Source FVS Mainline Integration Overlay
+
+The bounded local-real preview milestone is now represented by the accepted
+implementation, remediation evidence, and policy surface integrated from the
+verified remediation lineage. Its disposition is:
+
+`REAL_SOURCE_FVS_LOCAL_NON_PRODUCTION_PREVIEW_PASS`
+
+The terminal bounded attempt is the v4 authorization and receipt lineage in
+`docs/agent-runs/run-20260921-real-preview-autonomous-remediation-v1/`.
+The checked-in evidence records a developer-local source SHA, stream 0,
+timebase `1/600`, and measured source interval `[35110,35120)`; the output
+records one video stream, matching timebase, and a measured 10-tick duration.
+These are `MEASURED` technical facts. Semantic timestamps remain candidate
+evidence and are not binding edit boundaries.
+
+Independent verifier, technical QC, and authoritative receipt revalidation are
+recorded as `PASS` for the v4 attempt. Focused `tests/vip_fvs` evidence is 254
+passed; the broader remediation ledger records Gate-0 179 passed, persistent
+index 179 passed/10 skipped, and the documented generic workspace-verifier
+baseline exclusions. These counts are evidence records, not a claim that every
+suite was rerun during this reconciliation.
+
+The human editorial `ACCEPT` belongs to the preceding acceptance record and is
+not inferred from the technical preview. Visual/audio observation remains
+`NOT_OBSERVED`. `production_eligible=false`, `export_eligible=false`, no
+production/export execution occurred, and provider/network/model activity is
+`NO_OBSERVED` only—not OS-level egress proof.
+
+The failed v2 attempt and diagnostic portfolio remain preserved as historical
+failure/root-cause evidence; they do not define current status. Protected or
+archive-wide execution, Gate promotion, archive-scale quality, and production
+readiness remain `NOT_OBSERVED` and unauthorized.
+
+
 
 ---
 
-## 2. Preserved Authority
+## 1. Current Global State
 
-Linux/bwrap dormant preservation:
+**Material event reconciled by this refresh:** the Gate-3 local synthetic functional prototype epoch completed and was independently accepted (`GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`) at accepted functional code SHA `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab` / accepted evidence head `dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`, with the historical static-security disposition and the owner's deferred-hardening marker preserved unchanged. Gate-3 development is now `STOPPED_AT_OWNER_FUNCTIONAL_FINISH_LINE`; Gate-3 maturity remains `M1_CONTRACTED`. (The previous refresh recorded the Gate-2 `M1_CONTRACTED` → `M3_SYNTHETIC_READY` transition and the recovery of Gate 1's already-material `M3_SYNTHETIC_READY` state.)
 
-`archive/linux-bwrap-pre-macos-pivot-20260913@e29af835563bee9a1ca759a2fbeb7d4f1d62f508`
+Gate-0 synthetic implementation: `GATE0_T00_T11_SYNTHETIC_IMPLEMENTATION_COMPLETE`.
 
-Native-macOS pre-pivot recovery baseline:
+Gate-0 maturity: `M3_SYNTHETIC_READY`.
 
-`archive/macos-native-pivot-base-20260913@755f5b2776921d02332fce55b2c1562dce982969`
+Primary platform: `NATIVE_APPLE_SILICON_MACOS`.
 
-Historical first Stage-A blocked attempt:
+Linux/bwrap: `FROZEN_DORMANT_BACKEND`.
 
-`implementation/macos-stage-a-20260913@5cf695b47ba03f96984ac955950d57c012b9cef6`
+Stage A: `STAGE_A_NATIVE_MACOS_CPU_FEASIBILITY_CERTIFIED_PASS`.
 
-Historical first Stage-B blocked attempt:
+Stage-A certified candidate: `8bbb1288ce2670bb2ad757f5e3e7d9b96b295428`.
 
-`implementation/macos-stage-b-app-sandbox-feasibility-20260913@a8e012a67cbe8484d955bdf4bfd921233453f2df`
+Stage-A certification closeout: `95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`.
 
-Historical signed Stage-B continuation:
+Stage B: `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`.
 
-`implementation/macos-stage-b-signed-continuation-20260913@5920844bcb1a32c774c8d12ae9cc439821c1e80a`
+Stage-B Gate-0 evidence state: `STAGE_B_C2_IMPLEMENTATION_PLAN_REVISION_AWAITING_OWNER_APPROVAL`. No Stage-B `CERTIFIED_CANDIDATE_SHA` exists.
 
-Signing diagnostic:
+Provider-probe diagnostic: `STAGE_B_PROVIDER_PROBE_DIAGNOSTIC_ARCHITECTURE_REVIEW_REQUIRED`.
 
-`diagnostic/stage-b-signing-identity-root-cause-20260913@68c0683ac127ec5bf87cf2c1e1bb73612f803855`
+Gate-0 execution base: `865c55c30147eb5320a80b70344f6201f98332f8` (see the Gate-1 caveat in §4: this base is never acceptable as a real Gate-1 prerequisite).
 
-Do not rewrite, move, rebase, repurpose, or merge new development into preservation/historical refs.
+Issue #17: `INACTIVE`.
 
----
-
-## 3. Stage-A Certified Runtime / Scientific Evidence
-
-Stage A remains fully certified at:
-
-`CERTIFIED_CANDIDATE_SHA = 8bbb1288ce2670bb2ad757f5e3e7d9b96b295428`
-
-`CLOSEOUT_HEAD_SHA = 95cb7c0458c4acbc1f4c71819db07e1e20aec7c7`
-
-`REMOTE_DURABILITY = PASS`
-
-Frozen Stage-A reference remains CPython `3.14.7` native arm64, CPU-only local SigLIP `google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed`, weights SHA-256 `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`, Transformers `5.17.0`, FFmpeg/ffprobe `9.0.1`, source-native time base `1/1000`, PTS `[0, 200, 400, 600]`, and no nominal-FPS frame inference.
+No Gate promotion has occurred.
 
 ---
 
-## 4. Measured Stage-B Positive Evidence
+## 2. Four-Gate Portfolio Topology
 
-The latest signed evidence-closure run preserves and extends the measured native App Sandbox subclaims:
+Portfolio state: `FOUR_GATE_PORTFOLIO_TOPOLOGY_ACTIVE_BOOTSTRAP_CERTIFIED`.
 
-- Apple Development signing identity revalidated and strict signed-bundle verification PASS;
-- signed arm64 runner executable SHA-256 `b6d280671a9152f83ad98ffe585261f5ea474bbfe97b736a51abe64ef43a414d`;
-- `com.apple.security.app-sandbox=true`;
-- no network client/server/inherit entitlements;
-- inherited Python child execution observed inside the App Sandbox boundary;
-- CPython `3.14.7` arm64 runtime and certified dependency identity preserved;
-- frozen SigLIP revision/weights preserved and CPU-only finite representations retained;
-- FFmpeg/ffprobe `9.0.1` and source-native PTS `[0, 200, 400, 600]`, time base `1/1000` preserved;
-- filesystem ALLOW and OS-denial evidence recorded;
-- lifecycle normal completion observed: exit `0`, termination `completed`, graceful, not forced, `postCleanupAlive=false`;
-- remote TCP: `APP_SANDBOX / DENIED / 0 bytes`;
-- loopback TCP: `APP_SANDBOX / DENIED / 0 bytes`;
-- DNS/UDP: `APP_SANDBOX / DENIED / 0 bytes`;
-- proxy-shaped: `APP_SANDBOX / DENIED / 0 bytes`;
-- provider-shaped: zero transmitted bytes, but boundary/outcome remain `NOT_OBSERVED` because the attempt terminated with ordinary DNS/name-resolution error `errno=8` rather than direct App Sandbox denial evidence.
+Persistent local topology remains exactly:
 
-These measured positive subclaims remain valid and should be reused rather than reimplemented.
+- `/Users/yusuf/Repos/video-intelligence-pipeline` — admin/canonical/reconciliation only;
+- `/Users/yusuf/Repos/video-intelligence-pipeline-gate0`;
+- `/Users/yusuf/Repos/video-intelligence-pipeline-gate1`;
+- `/Users/yusuf/Repos/video-intelligence-pipeline-gate2`;
+- `/Users/yusuf/Repos/video-intelligence-pipeline-gate3`.
 
----
+Seven temporary bootstrap/certification worktrees were reported safely removed after evidence durability checks. GitHub cannot directly observe the local filesystem; the durable remote refs/evidence remain preserved.
 
-## 5. Exact Current Stage-B Blocker
+Bootstrap evidence:
 
-The evidence-closure branch correctly returns:
-
-`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK`
-
-The current blocker is now narrow:
-
-`PROVIDER_SHAPED_PROBE_EVIDENCE_PATH_MASKED_BY_NAME_RESOLUTION`
-
-The provider-shaped probe calls TCP connect on hostname `api.openai.com:443`. Unlike the fixed numeric remote-TCP probe, the hostname path requires name resolution before transport connect evidence can be observed. The signed run terminated at ordinary DNS/name-resolution error `errno=8`, so the implementation correctly refused to relabel that result as `APP_SANDBOX / DENIED`.
-
-This is an evidence-observability defect. It is not evidence that provider/cloud egress succeeded and not evidence that App Sandbox failed. No provider-shaped application payload was transmitted.
-
-Because the fail-closed receipt requires all five network probes to carry acceptable denial evidence, receipt 1 cannot become complete PASS evidence and the second-run receipt/repeatability comparison cannot validly complete. No Stage-B certification candidate exists.
-
-Detailed reconciliation:
-
-`docs/audits/2026-09-13-post-stage-b-evidence-closure-needs-work-reconciliation.md`
+- branch: `portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`;
+- certified candidate: `6ee94b394a7975ea75aad50d2763318ede43eb40`;
+- recorded closeout head: `21c131b7459bb0ad28a483abd9a39cf4a706712f`;
+- `REMOTE_DURABILITY=PASS`.
 
 ---
 
-## 6. Immediate Next Action
+## 3. Active Executor Architecture
 
-Do **not** weaken the receipt/verifier contract and do not start another broad Stage-B remediation blindly.
+Portfolio governance is executor-agnostic. The preferred active Gate controller is:
 
-Run one narrow provider-shaped network-evidence diagnostic using the existing signed App Sandbox runner and synthetic sentinel-only traffic.
+`DEEPSEEK_HARNESS`
 
-The diagnostic must:
+Codex remains permitted for admin synchronization, fallback/recovery, or separately authorized verification. Codex and DeepSeek Harness must never be simultaneous writers on the same Gate controller branch/worktree.
 
-1. reproduce the current hostname-based provider attempt under the signed sandbox and a controlled unsandboxed comparison;
-2. separate name-resolution observation from transport-connect observation;
-3. investigate attributable macOS OS/sandbox diagnostics for the provider-shaped attempt;
-4. evaluate a deterministic provider-intent transport probe that does not depend on live DNS and sends no provider credentials, archive/model/user content, or application payload;
-5. preserve direct evidence versus architectural inference explicitly;
-6. recommend one minimal evidence method, or return to architecture review if the current per-probe OS-denial requirement is not meaningfully satisfiable.
+Current executor authority:
 
-Only after that diagnostic identifies a defensible evidence method should a bounded Stage-B continuation rerun two identical signed executions, schema-complete receipts, repeatability, verifier and fresh certification.
+- spec: `docs/superpowers/specs/2026-09-13-deepseek-harness-four-gate-executor-amendment.md`;
+- controller profile: `docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md`;
+- resource policy: `docs/portfolio/portfolio-v1/resource-policy-v2.yaml`;
+- activation plan: `docs/superpowers/plans/2026-09-13-deepseek-harness-four-gate-activation.md`.
+
+Harness capability assumptions must be positively verified per Gate session. A durable Goal is one completion objective, not a scheduler by itself; autonomous repeated rounds require the goal-round continuation capability. Subagent delegation must also be observed as available before it is relied upon.
+
+The root Harness agent is primarily controller/scheduler/integrator/verifier. Independent bounded work should be delegated to separate-context children when useful. Child prompts must be self-contained. Writer children require exclusive path ownership or isolated temporary child worktrees; the parent/controller owns integration.
+
+Durable Goal semantics are current-frontier, not unconditional Gate completion. Allowed frontier outcomes:
+
+- `GOAL_COMPLETE_CURRENT_FRONTIER`
+- `GOAL_PARKED_UPSTREAM_DEPENDENCY`
+- `GOAL_BLOCKED_AUTHORIZATION`
+- `GOAL_BLOCKED_TECHNICAL`
+- `GOAL_NEEDS_ARCHITECTURE_REVIEW`
 
 ---
 
-## 7. Current Authorization Boundary
+## 4. Gate Controller Refs / States
+
+Refs below are the dated reconciliation snapshot from the header unless a Gate is explicitly labelled
+`MOVING`. Each ref is the freshly re-fetched remote head, not a locally cached tracking ref.
+
+### Gate 0 — Diagnostic Retrieval
+
+Controller:
+
+`controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
+
+Maturity remains `M3_SYNTHETIC_READY`. Stage-B disposition remains
+`STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`; no Stage-B certified
+candidate exists.
+
+Current substantive frontier: owner review/approval of the revised (revision 2) C² implementation plan
+before Implementation Phase A. Phase A (Tasks 1–8) is unauthorized pending that approval; Task 9's live
+signed App-Sandbox hostname probe requires separate explicit owner authorization. No plan task has been
+executed. A plan revision is not implementation completion.
+
+### Gate 1 — Representation / Capability Benchmark
+
+Controller:
+
+`controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
+
+Maturity: `M3_SYNTHETIC_READY` (recovered here from durable Gate-local evidence; the previous
+`M1_CONTRACTED` entry was stale).
+
+Certified synthetic candidate: `2db80cdc666ef28e00e078db53d107b00a2bd41c`.
+
+Readiness receipt: `docs/gates/gate1/synthetic-readiness-receipt.md`.
+
+Real benchmark, model, provider and winner evidence: `NOT_OBSERVED`. The recorded synthetic fixture result
+(Arm A `Hit@1 = 0.5`, Arm B `Hit@1 = 1.0`) is test-fixture evidence only.
+
+Frontier: `PARKED_UPSTREAM_DEPENDENCY` — real Gate-1 execution awaits an exact validity-bearing Gate-0
+terminal milestone/receipt SHA. The Gate-0 continuation base `865c55c30147eb5320a80b70344f6201f98332f8`
+is never acceptable as that prerequisite. No model/provider winner may be selected without measured
+evidence. No real benchmark is authorized by this refresh.
+
+### Gate 2 — Reliability / Scale
+
+Controller:
+
+`controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
+
+Maturity: `M3_SYNTHETIC_READY`.
+
+Certified candidate: `88bff2e1be00bf3717a48c00a3529cabce3d16b5` — the revision that produced the verified
+M2/M3 evidence and that the receipts cite.
+
+Gate-local M3 closeout / state reconciliation: `2ff37268d032af7287fc1f685e0e76f5b7654d2d`
+(documentation-only; the pre-reconciliation closeout head was `ffe06da2cc1b26ea9f77125b108ed88312d352f4`).
+No verification is claimed to have run at any SHA after the certified candidate; the certification remains
+valid for later heads only because every post-candidate commit is documentation-only.
+
+Verified at the certified candidate (Gate-local `MEASURED`, `MATCHED` by the independent reconciliation):
+
+- M2 criteria 9/9 and M3 criteria 8/8 derive true;
+- 233 Gate-2 tests pass and `scripts/verify-gate2.sh` exits `0`;
+- the `M4` request is refused with exit `2`.
+
+Reliability/scale deficit: `NOT_OBSERVED`.
+
+Mechanism justified: `NONE` (nine mechanism rows, zero adoption).
+
+M4: `NOT AUTHORIZED / NOT READY`.
+
+Execution authorization: `EXECUTED AND EXHAUSTED` at the certified `M3` frontier; it authorizes no further
+Gate-2 implementation. Any further Gate-2 implementation requires new explicit owner authorization at an
+exact candidate identity.
+
+Frontier: `PARKED_UPSTREAM_DEPENDENCY`.
+
+Primary blockers for real Gate-2 outcome work:
+
+- `DEP-1` — `PARKED_UPSTREAM_GATE0`: an executable honest Gate-0 serial baseline with its own accepted receipt;
+- `DEP-5` — exact authorized real Gate-2 workload;
+- `DEP-6` — frozen real upstream dependency set;
+- `DEP-9` — accepted real runtime/sandbox identity;
+
+together with the existing Gate-0 remediation dependencies `DEP-2`, `DEP-3`, `DEP-4`, `DEP-10`
+(`PARKED_GATE0_REMEDIATION`) and the real-outcome bound `DEP-7` (`PARKED_FOR_REAL_OUTCOME_PROTOCOL`), all
+parked as recorded in Gate-local state. `DEP-8` remains `RESOLVED` only for the synthetic Gate-2 artifact
+surface.
+
+`M3_SYNTHETIC_READY` does **not** mean real pipeline reliability, archive-scale readiness, production
+readiness, a measured reliability/scale deficit, justification of any infrastructure mechanism, or `M4`
+readiness.
+
+Queued Gate-2 hardening `C-1`…`C-10` remains `QUEUED_NON_BLOCKING_HARDENING`: non-blocking, unexecuted, and
+**not** authorized merely by this reconciliation. Acting on it now would stale the certified candidate and
+require a newly authorized recertification cycle, which does not exist.
+
+### Gate 3 — Editing / QC
+
+Controller:
+
+`controller/gate3/portfolio-v1@af60ab8d42c481dbbd2ecb141f3d130ab16accc1`
+
+Maturity remains `M1_CONTRACTED`. Protected-media editing/export, real-media validation and production QC
+remain `NOT_OBSERVED` and unauthorized. A **Gate-3 local synthetic functional prototype implementation now
+exists** on an isolated functional worktree/branch and is independently accepted; the earlier statement
+that "no Gate-3 implementation exists" is superseded.
+
+Accepted functional epoch:
+
+- accepted functional code SHA: `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`;
+- accepted evidence head (docs-only over the code SHA): `dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`;
+- base / frozen candidate: `d36765212ecb34e0aa7565998b47969a2253d67e`;
+- functional branch: `experiment/gate3-functional-prototype-v1` (worktree
+  `/Users/yusuf/Repos/video-intelligence-pipeline-functional-v1`), remotely preserved at
+  `d02186627ddb48113b79ddd97022dfc5062200bf`;
+- functional disposition: `GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`;
+- independent acceptance audit: `audit/gate3-functional-acceptance-reconciliation-20260915@8f4b6afb6f0f4d4d605ca7354f00320edd732f60`;
+- corrected docs preservation tip: `d02186627ddb48113b79ddd97022dfc5062200bf`;
+- preserved remote authority / plan refs: `experiment/gate3-authority-protocol-v1@edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`,
+  `planning/gate3-authority-protocol-v1@c926195b19edea00171f1824299dbb9d4cbdde02`.
+
+Historical static-security disposition is unchanged: `AUTHORITY_PROTOCOL_STATIC_CERTIFICATION_BLOCKED`.
+Deferred hardening remains `DEFERRED_BY_OWNER_FOR_PROTOTYPE_COMPLETION` and is not repaired here.
+
+Maturity ruling: `M1_CONTRACTED` remains the current authorized maturity; `M3_SYNTHETIC_READY` is
+`EVIDENCE_SUPPORTED` by the authoritative receipt but is **not self-promoted** — `M3_PROMOTION =
+OWNER_RULING_PENDING`.
+
+Current substantive frontier: `FUNCTIONAL_PROTOTYPE_COMPLETE — PARKED FOR OWNER PORTFOLIO DIRECTION`.
+Gate-3 functional development is `STOPPED_AT_OWNER_FUNCTIONAL_FINISH_LINE`. No further Gate-3
+audit/repair campaign is authorized; the next movement requires new explicit owner direction. The prior
+plan-remediation frontier after the `G3_PLAN_NEEDS_WORK` plan certification (frozen SHA
+`7d39003b87b908704b3da5422f01761850c809ac`, plan blob `c2f9d937a2cdbd7375871f02c88b3cb3c8e52608`) is
+historical, not current; `G3_PLAN_EXECUTION_SHA` remains deliberately `NOT BOUND`. A plan verdict is not a
+Gate promotion and is not treated as one.
+
+Non-claims: production `NOT_CLAIMED`; protected/archive media `NOT_AUTHORIZED` / `NOT_OBSERVED`;
+real-media validation `NOT_OBSERVED`; provider/cloud/model `NOT_AUTHORIZED` / `NOT_EXECUTED`; Gate
+promotion `NOT_AUTHORIZED`. Known non-blocking functional limitations `F-1`–`F-5` and `F-7` are recorded
+in `docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md` (`F-6` was a
+documentation-only defect corrected by the docs-only handoff tip `d021866…`). None blocks end-to-end local
+synthetic operation at the accepted SHA from the repository root.
+
+### Common Gate-local invariants
+
+Each Gate-local `COORDINATOR_STATE.md` declares `DEEPSEEK_HARNESS` as preferred active executor and Codex as
+admin/fallback/non-co-writer. Each binds `docs/architecture/CANONICAL_CONTRACTS.md` blob
+`c0b665d70b311dd98b7ff9f4f564b2d5750ed17b` and states that the branch may not widen its Gate, alter shared
+contracts unilaterally, promote another Gate, or merge directly to canonical `main`.
+
+---
+
+## 5. Portfolio-v1 Resource / Dependency Rules
+
+Current resource policy: `docs/portfolio/portfolio-v1/resource-policy-v2.yaml`.
+
+- four logical Gate controllers;
+- at most two simultaneous candidate-writer Gate controllers;
+- at most one heavy local model/FFmpeg/runtime execution lease without new accepted measurement;
+- canonical integration budget = one;
+- Git worktree administration serialized;
+- one active writer controller per Gate branch;
+- shared-contract bindings immutable during the current epoch unless separately reconciled;
+- cross-Gate dependencies bind exact milestone/receipt SHAs, never symbolic `latest` state.
+
+Reasoning/research subagents may scale adaptively when genuinely independent and resource-light. Subagent count does not expand heavy local execution authority.
+
+---
+
+## 6. Gate-0 Stage-B Evidence That Remains Valid
+
+Measured positive evidence remains reusable:
+
+- Apple Development signing/App Sandbox identity;
+- inherited Python child boundary;
+- CPython `3.14.7` arm64 runtime/model/tool identity;
+- filesystem allow/deny evidence;
+- lifecycle completion/no-orphan evidence;
+- remote TCP App Sandbox denial / zero bytes;
+- loopback TCP App Sandbox denial / zero bytes;
+- DNS/UDP App Sandbox denial / zero bytes;
+- proxy-shaped App Sandbox denial / zero bytes;
+- provider-shaped zero application bytes, while direct per-probe denial remains `NOT_OBSERVED`.
+
+The provider-probe diagnostic concluded that name-resolution/support-path failure masks a provider-specific transport result and that an explicit architecture/evidence-semantics decision is required before changing the PASS contract.
+
+The diagnostic scope incident—one accidental provider TCP connection with no application payload or credentials—remains part of the durable record and grants no future provider-transport authority.
+
+---
+
+## 7. Preserved Authority / Prohibited Scope
+
+Preserved refs include:
+
+- `archive/linux-bwrap-pre-macos-pivot-20260913@e29af835563bee9a1ca759a2fbeb7d4f1d62f508`;
+- `archive/macos-native-pivot-base-20260913@755f5b2776921d02332fce55b2c1562dce982969`;
+- historical Stage-A/Stage-B attempts and diagnostics already recorded in prior reconciliation documents.
 
 Still prohibited without separate explicit authority:
 
 - protected/archive media;
-- held-out/scored Gate-0;
+- held-out/scored Gate-0 execution;
 - Issue #17 activation;
 - Gate promotion;
 - MPS/CUDA;
-- provider/cloud inference;
+- provider/cloud inference or provider transport beyond separately authorized harmless diagnostics;
 - model download/change;
-- Stage-C/production work;
 - Linux preservation mutation;
 - Network Extension/system filtering;
 - broad entitlement widening merely to force PASS;
+- Gate-3 real-media / protected-media validation;
+- further Gate-3 audit, repair, or functional-scope expansion without new explicit owner direction;
+- Gate-2 hardening `C-1`…`C-10`;
 - destructive cleanup;
 - force push, hard reset, `git clean`, reflog destruction;
-- private-key export or Apple-account/certificate mutation.
+- direct Gate-controller writes to canonical `main`.
 
-Synthetic network denial diagnostics may use only fixed harmless sentinel behavior and must not carry archive/model/user data or provider credentials.
+The executor transition itself authorizes none of those actions.
 
 ---
 
-## 8. Important `NOT_OBSERVED` Facts
+## 8. Exact Immediate Next Action — Per-Gate Frontiers
 
-Still not established:
+Each Gate's frontier is independent. Do not run a single serial portfolio workflow.
 
-- provider-shaped direct OS/App-Sandbox denial evidence;
-- schema-complete Stage-B PASS receipt pair;
-- same-signed-app Stage-B repeatability PASS;
-- final Stage-B verifier PASS;
-- Stage-B certified candidate;
-- protected/archive-media behavior;
-- scored Gate-0 retrieval outcome;
-- Issue #17 execution;
-- archive-scale/production behavior.
+- **Gate 0:** owner review/approval decision on the revised C² implementation plan before Implementation
+  Phase A. Separately, a later explicit authorization would be required for Task 9's live signed probe. Do
+  not start Phase A.
+- **Gate 1:** remain `PARKED_UPSTREAM_DEPENDENCY`. The next enabling event is an exact validity-bearing
+  Gate-0 terminal milestone/receipt SHA; then new authorization for real benchmark execution. Do not run a
+  real benchmark and do not select a winner.
+- **Gate 2:** remain `PARKED_UPSTREAM_DEPENDENCY` at `M3_SYNTHETIC_READY`. Enabling events are `DEP-1`,
+  `DEP-5`, `DEP-6` and `DEP-9` above; then new authorization for an exact real workload. Do not measure
+  real reliability/scale, adopt infrastructure, or implement `C-1`…`C-10`.
+- **Gate 3:** hold at `FUNCTIONAL_PROTOTYPE_COMPLETE — PARKED FOR OWNER PORTFOLIO DIRECTION` /
+  `STOPPED_AT_OWNER_FUNCTIONAL_FINISH_LINE`. The local synthetic functional prototype is independently
+  accepted at `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab` (evidence head `dadbcfc4…`). Do not start a
+  further Gate-3 audit/repair campaign, do not expand Gate-3 functional scope, do not promote `M3`, and do
+  not touch protected/real media. The next movement requires new explicit owner direction.
+
+This reconciliation started no Gate implementation; the Gate-3 local synthetic functional prototype it
+records was produced earlier under a separate, separately authorized epoch.
 
 ---
 
 ## 9. Fresh-Session Rule
 
-Read, in order:
-
-1. `AGENTS.md`;
-2. `docs/INDEX.md`;
-3. `docs/project/00_PROJECT_CHARTER.md`;
-4. this file;
-5. `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`;
-6. `docs/project/STATE_MAINTENANCE_PROTOCOL.md`;
-7. approved native-macOS design;
-8. Stage-A certification evidence;
-9. `docs/audits/2026-09-13-post-stage-b-evidence-closure-needs-work-reconciliation.md`;
-10. latest Stage-B closeout `implementation/macos-stage-b-evidence-closure-20260913@95ab12cd3d969a4b192ff6787f870dfe4b260eb8`.
-
-Verify mutable/current claims against GitHub before acting.
+Repository evidence wins over chat memory and uploaded project copies. Fresh agents must read canonical project authority, the DeepSeek executor amendment/profile/policy, and their exact Gate-local `COORDINATOR_STATE.md`, then re-verify mutable SHAs before acting. The refs in §4 are a dated reconciliation snapshot; re-fetch before treating any of them as current.
