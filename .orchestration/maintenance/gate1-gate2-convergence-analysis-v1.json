@@ -1,0 +1,1024 @@
+{
+  "analysis_version": "1.0",
+  "repository": "Centaurioun/video-intelligence-pipeline",
+  "canonical_main": "01378575dddf4ac3bb84716db55599126daf7861",
+  "analysis_branch": "planning/gate1-gate2-convergence-analysis-v1",
+  "scope": "Read-only Gate-1/Gate-2 code convergence and future-disposition analysis. No disposition executed.",
+  "invariants": {
+    "gate_definitions": {
+      "gate0": "Diagnostic retrieval: bounded local semantic visual retrieval versus transparent metadata baseline.",
+      "gate1": "Representation / capability benchmark: determine which representation, modality, model, provider, or retrieval capability merits broader study.",
+      "gate2": "Reliability / scale: adopt scale/restart/recovery/indexing/queueing/caching/persistence/scheduling mechanisms only when justified by measured workload/failure evidence.",
+      "gate3": "Editing / QC: deterministically refine eligible candidates into attributable edit decisions, edit plans, renders, and QC evidence."
+    },
+    "temporal": [
+      "semantic/provider/model timestamps are candidate evidence only",
+      "exact temporal work requires source-native PTS/timebase/frame evidence",
+      "never infer VFR frame identity as seconds multiplied by nominal FPS",
+      "source media is immutable unless separately authorized"
+    ],
+    "evidence_classes": [
+      "MEASURED",
+      "MATCHED",
+      "VISUALLY_OBSERVED",
+      "AUDIO_OBSERVED",
+      "EDITORIAL_INFERENCE"
+    ],
+    "not_observed": "Availability/state marker only; not an evidence class.",
+    "restricted_activity_not_performed": [
+      "provider/cloud/model activity",
+      "model download",
+      "protected/archive media",
+      "production execution",
+      "Gate promotion",
+      "product implementation",
+      "main mutation",
+      "controller-branch mutation",
+      "merge/cherry-pick/rebase",
+      "branch deletion",
+      "tag/preservation-ref creation",
+      "force push"
+    ]
+  },
+  "authority_sources": [
+    {
+      "path": "AGENTS.md",
+      "blob": "7b54f2d728db026cc579b5e94248a507b54944cd",
+      "role": "current repository instructions"
+    },
+    {
+      "path": "docs/project/00_PROJECT_CHARTER.md",
+      "blob": "fd024bb7e05312f33a467f9eea8154401c1f2f5d",
+      "role": "stable Gate/invariant orientation"
+    },
+    {
+      "path": "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+      "blob": "7d2b6c033ddbde3cdc926198236ba943801d3d3a",
+      "role": "current mutable state; execution-first override"
+    },
+    {
+      "path": "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md",
+      "blob": "43e0ef76dc3cb158597a78da767e5f62f2e8ff00",
+      "role": "current orchestration handoff"
+    },
+    {
+      "path": "docs/portfolio/portfolio-v1/resource-policy-v3.yaml",
+      "blob": "2066aadefe668f94020e4b4d96faeea78241304e",
+      "role": "current execution resource policy"
+    },
+    {
+      "path": "docs/architecture/CANONICAL_CONTRACTS.md",
+      "blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "role": "canonical data/evidence/representation concepts"
+    },
+    {
+      "path": "docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md",
+      "blob": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+      "role": "canonical reconciliation of Gate-1 and Gate-2 M3 synthetic maturity"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md",
+      "blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
+      "role": "current Gate-0 Revision-18 authority"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md",
+      "blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "role": "current approved Gate-0 Revision-18 implementation plan"
+    }
+  ],
+  "gate1": {
+    "branch": "controller/gate1/portfolio-v1",
+    "frozen_head": "fdb39ea358cbf8690321df2790696669818d91d6",
+    "merge_base": "2d9981c1de62b77df6b095aadbc72439a86356a3",
+    "ahead": 20,
+    "behind": 93,
+    "unique_commits": [],
+    "unique_paths": {
+      "count": 69,
+      "paths": [
+        ".gitignore",
+        "docs/gates/gate1/COORDINATOR_STATE.md",
+        "docs/gates/gate1/synthetic-readiness-receipt.md",
+        "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding-v2.md",
+        "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding.md",
+        "docs/superpowers/plans/2026-09-13-gate1-synthetic-m2-m3-scaffolding.md",
+        "docs/superpowers/specs/2026-09-13-gate1-representation-capability-benchmark-design.md",
+        "requirements/gate1.lock",
+        "schemas/gate1/benchmark_report.json",
+        "schemas/gate1/capability_descriptor.json",
+        "schemas/gate1/comparison_contract.json",
+        "schemas/gate1/embedding_result.json",
+        "schemas/gate1/failure_ledger.json",
+        "schemas/gate1/judgment.json",
+        "schemas/gate1/policy_decision.json",
+        "schemas/gate1/ranked_candidate.json",
+        "schemas/gate1/registry.json",
+        "schemas/gate1/run_manifest.json",
+        "schemas/gate1/synthetic_receipt.json",
+        "scripts/verify-gate1.py",
+        "src/gate1/__init__.py",
+        "src/gate1/adapters/__init__.py",
+        "src/gate1/adapters/embedding.py",
+        "src/gate1/artifacts.py",
+        "src/gate1/canonical_json.py",
+        "src/gate1/contracts/__init__.py",
+        "src/gate1/contracts/types.py",
+        "src/gate1/contracts/validator.py",
+        "src/gate1/evaluation.py",
+        "src/gate1/ranking.py",
+        "src/gate1/synthetic.py",
+        "src/gate1/verify.py",
+        "tests/gate1/fixtures/README.md",
+        "tests/gate1/fixtures/positive/expected/benchmark_report.json",
+        "tests/gate1/fixtures/positive/expected/capability_descriptors.jsonl",
+        "tests/gate1/fixtures/positive/expected/comparison_contract.json",
+        "tests/gate1/fixtures/positive/expected/embedding_results.jsonl",
+        "tests/gate1/fixtures/positive/expected/failure_ledger.json",
+        "tests/gate1/fixtures/positive/expected/judgments.jsonl",
+        "tests/gate1/fixtures/positive/expected/policy_decisions.jsonl",
+        "tests/gate1/fixtures/positive/expected/ranked_candidates.jsonl",
+        "tests/gate1/fixtures/positive/expected/run_manifest.json",
+        "tests/gate1/fixtures/positive/expected/synthetic_receipt.json",
+        "tests/gate1/fixtures/positive/input/capability_descriptors.jsonl",
+        "tests/gate1/fixtures/positive/input/comparison_contract.json",
+        "tests/gate1/fixtures/positive/input/judgments.jsonl",
+        "tests/gate1/fixtures/positive/input/policy_decisions.jsonl",
+        "tests/gate1/fixtures/positive/input/run_manifest.json",
+        "tests/gate1/fixtures/positive/input/vectors.json",
+        "tests/gate1/fixtures/positive/produced/benchmark_report.json",
+        "tests/gate1/fixtures/positive/produced/capability_descriptors.jsonl",
+        "tests/gate1/fixtures/positive/produced/comparison_contract.json",
+        "tests/gate1/fixtures/positive/produced/embedding_results.jsonl",
+        "tests/gate1/fixtures/positive/produced/failure_ledger.json",
+        "tests/gate1/fixtures/positive/produced/judgments.jsonl",
+        "tests/gate1/fixtures/positive/produced/policy_decisions.jsonl",
+        "tests/gate1/fixtures/positive/produced/ranked_candidates.jsonl",
+        "tests/gate1/fixtures/positive/produced/run_manifest.json",
+        "tests/gate1/fixtures/positive/produced/synthetic_receipt.json",
+        "tests/gate1/integration/test_determinism_rebuildability.py",
+        "tests/gate1/integration/test_end_to_end_synthetic.py",
+        "tests/gate1/integration/test_invalid_synthetic_cases.py",
+        "tests/gate1/integration/test_valid_synthetic_cases.py",
+        "tests/gate1/unit/test_artifact_verifier.py",
+        "tests/gate1/unit/test_canonical_json.py",
+        "tests/gate1/unit/test_contract_validator.py",
+        "tests/gate1/unit/test_embedding_ranking.py",
+        "tests/gate1/unit/test_evaluation_reporting.py",
+        "tests/gate1/unit/test_schemas.py"
+      ]
+    },
+    "authority_sources": [
+      {
+        "path": "docs/superpowers/specs/2026-09-13-gate1-representation-capability-benchmark-design.md",
+        "commit": "d39fad8412b904d7d79cad8e15688bd4b348991f"
+      },
+      {
+        "path": "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding-v2.md",
+        "commit": "6071ff37028a7bf8e79fce39f77db4edb380cd6b"
+      },
+      {
+        "path": "docs/gates/gate1/synthetic-readiness-receipt.md",
+        "blob": "f1613ec922be7a96a81fcb079f500dd65a9bbbb9"
+      },
+      {
+        "path": "docs/gates/gate1/COORDINATOR_STATE.md",
+        "blob": "7281a39f7b308c0d3b94a90eb248de3303acca4"
+      }
+    ],
+    "current_state": {
+      "maturity": "M3_SYNTHETIC_READY",
+      "certified_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+      "real_benchmark": "NOT_OBSERVED",
+      "real_model_provider_evidence": "NOT_OBSERVED",
+      "winner": "NOT_OBSERVED",
+      "frontier": "PARKED_UPSTREAM_DEPENDENCY",
+      "current_main_reconciliation": "Maturity/history is already canonicalized; implementation namespace is not."
+    },
+    "capabilities": [
+      {
+        "capability": "capability descriptors + common benchmark envelope + per-operation payload separation",
+        "status": "CURRENTLY_REQUIRED",
+        "note": "Still the right Gate-1 contract direction; must bind current canonical contracts and current prerequisite semantics."
+      },
+      {
+        "capability": "one-axis controlled comparison, pinned controls, source-disjointness, policy eligibility, label firewall",
+        "status": "CURRENTLY_REQUIRED",
+        "note": "Useful benchmark validity semantics absent as a dedicated Gate-1 layer on main."
+      },
+      {
+        "capability": "deterministic synthetic fixture benchmark and query_macro_hit_at_k_delta metric",
+        "status": "HISTORICAL_ONLY",
+        "note": "Valid protocol-test evidence, not a future real benchmark default metric or winner."
+      },
+      {
+        "capability": "visual embedding representation benchmarking",
+        "status": "FUTURE_OPTION",
+        "note": "A future Gate-1 comparison may study local visual representations after prerequisites are bound."
+      },
+      {
+        "capability": "multimodal/text-image/video-reference retrieval, transcript/audio modalities, fusion/routing",
+        "status": "FUTURE_OPTION",
+        "note": "Not implemented by this branch; requires a separately frozen research question and contracts."
+      },
+      {
+        "capability": "provider/cloud benchmark arms",
+        "status": "PREMATURE",
+        "note": "No current provider/cloud authorization; branch intentionally contains no provider SDK/network path."
+      },
+      {
+        "capability": "persistent vector service as Gate-1 architecture",
+        "status": "SUPERSEDED",
+        "note": "Branch design itself rejected this; persistence/service adoption belongs to evidence-driven Gate 2."
+      }
+    ],
+    "surfaces": [
+      {
+        "id": "G1-S1",
+        "paths": [
+          "docs/gates/gate1/**",
+          "docs/superpowers/specs/2026-09-13-gate1-representation-capability-benchmark-design.md",
+          "docs/superpowers/plans/2026-09-13-gate1-*.md"
+        ],
+        "observations": [
+          "Records approved B-prime design, synthetic plans, M3 synthetic readiness and non-claims.",
+          "Current main already reconciles M3_SYNTHETIC_READY and parked real outcome."
+        ],
+        "main_equivalents": [
+          "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+          "docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md"
+        ],
+        "primary_disposition": "HISTORICAL_IMPLEMENTATION_ONLY",
+        "confidence": "HIGH",
+        "future_action": "Preserve as provenance; do not re-promote old controller topology or certification workflow as current execution policy."
+      },
+      {
+        "id": "G1-S2",
+        "paths": [
+          "src/gate1/canonical_json.py"
+        ],
+        "symbols": [
+          "canonical_text",
+          "canonical_bytes",
+          "canonical_jsonl",
+          "sha256_digest"
+        ],
+        "main_equivalents": [
+          "src/gate0/canonical_json.py"
+        ],
+        "primary_disposition": "SUPERSEDED_BY_MAIN",
+        "confidence": "HIGH",
+        "future_action": "Use current shared/canonical serialization semantics rather than carrying a Gate-1 duplicate."
+      },
+      {
+        "id": "G1-S3",
+        "paths": [
+          "src/gate1/ranking.py"
+        ],
+        "symbols": [
+          "rank_arm",
+          "exact cosine",
+          "stable total ordering"
+        ],
+        "main_equivalents": [
+          "src/gate0/ranking.py",
+          "experiments/persistent_local_index/search.py"
+        ],
+        "primary_disposition": "SUPERSEDED_BY_MAIN",
+        "confidence": "HIGH",
+        "future_action": "Reuse/adapt the current canonical/local exact-ranking primitives; do not create a second ranking engine solely for Gate 1."
+      },
+      {
+        "id": "G1-S4",
+        "paths": [
+          "schemas/gate1/**",
+          "src/gate1/contracts/**"
+        ],
+        "symbols": [
+          "ComparisonContract",
+          "CapabilityDescriptor",
+          "PolicyDecision",
+          "BenchmarkEnvelope",
+          "validate_comparison"
+        ],
+        "observations": [
+          "Canonical contract blob pin c0b665d7 still matches main.",
+          "Real-mode eligibility is stale: the verifier rejects the old continuation SHA but otherwise accepts an arbitrary 40-hex Gate-0 SHA rather than proving current validity-bearing eligibility."
+        ],
+        "main_equivalents": [
+          "docs/architecture/CANONICAL_CONTRACTS.md",
+          "src/gate0/contracts/**",
+          "schemas/gate0/**"
+        ],
+        "primary_disposition": "REIMPLEMENT_AGAINST_CURRENT_ARCHITECTURE",
+        "confidence": "HIGH",
+        "future_action": "Keep comparison/descriptors/envelope semantics, but project them onto current canonical contracts, current Gate-0 Revision-18 lineage and a positive eligibility predicate."
+      },
+      {
+        "id": "G1-S5",
+        "paths": [
+          "src/gate1/evaluation.py"
+        ],
+        "symbols": [
+          "evaluate_comparison",
+          "validity/outcome separation",
+          "coverage/failure accounting"
+        ],
+        "observations": [
+          "The synthetic query_macro_hit_at_k_delta is fixture-specific and not a frozen real Gate-1 metric."
+        ],
+        "main_equivalents": [
+          "Gate-0 metrics/evaluation provide lower-level patterns but no equivalent Gate-1 comparison-question layer."
+        ],
+        "primary_disposition": "REIMPLEMENT_AGAINST_CURRENT_ARCHITECTURE",
+        "confidence": "HIGH",
+        "future_action": "Retain outcome/validity separation and explicit omissions; define future metrics per preregistered Gate-1 question."
+      },
+      {
+        "id": "G1-S6",
+        "paths": [
+          "src/gate1/artifacts.py",
+          "src/gate1/verify.py",
+          "scripts/verify-gate1.py"
+        ],
+        "symbols": [
+          "closed artifact set",
+          "digest/reference closure",
+          "synthetic evidence firewall",
+          "independent recomputation"
+        ],
+        "observations": [
+          "Useful fail-closed verifier concepts; exact ten-artifact closure and authority pins belong to the old synthetic protocol."
+        ],
+        "primary_disposition": "REIMPLEMENT_AGAINST_CURRENT_ARCHITECTURE",
+        "confidence": "HIGH",
+        "future_action": "Build a smaller current verifier around the future Gate-1 contract instead of importing the old closed artifact namespace wholesale."
+      },
+      {
+        "id": "G1-S7",
+        "paths": [
+          "src/gate1/adapters/**",
+          "src/gate1/synthetic.py",
+          "src/gate1/__init__.py",
+          "tests/gate1/**"
+        ],
+        "symbols": [
+          "FakeEmbeddingAdapter",
+          "run_synthetic_fixture",
+          "synthetic valid/invalid/determinism matrices"
+        ],
+        "observations": [
+          "No provider/model/network execution exists; 247-test M3 synthetic result is historical accepted evidence.",
+          "Main now has real local representation/ranking primitives not present when this synthetic harness was created."
+        ],
+        "primary_disposition": "HISTORICAL_IMPLEMENTATION_ONLY",
+        "confidence": "HIGH",
+        "future_action": "Preserve the test corpus and port only still-relevant adversarial cases into a newly reimplemented Gate-1 contract."
+      },
+      {
+        "id": "G1-S8",
+        "paths": [
+          "requirements/gate1.lock"
+        ],
+        "observations": [
+          "pytest-only synthetic environment lock; not a runtime/model/provider dependency."
+        ],
+        "primary_disposition": "HISTORICAL_IMPLEMENTATION_ONLY",
+        "confidence": "HIGH",
+        "future_action": "Do not make this historical test lock a current product dependency."
+      },
+      {
+        "id": "G1-S9",
+        "paths": [
+          ".gitignore"
+        ],
+        "observations": [
+          "Only branch-specific .gate1-bootstrap ignore lines are unique."
+        ],
+        "primary_disposition": "REMOVE_FROM_FUTURE_PRODUCT_SCOPE",
+        "confidence": "HIGH",
+        "future_action": "No current product need for controller-era bootstrap workspace ignore."
+      }
+    ],
+    "dispositions": {
+      "INTEGRATE_AS_IS_CANDIDATE": [],
+      "INTEGRATE_PARTIAL_CANDIDATE": [],
+      "REIMPLEMENT_AGAINST_CURRENT_ARCHITECTURE": [
+        "G1-S4",
+        "G1-S5",
+        "G1-S6"
+      ],
+      "DEFER_UNTIL_GATE_PREREQUISITE": [
+        "real Gate-1 execution",
+        "provider/cloud arms",
+        "future multimodal/audio/video-reference/fusion arms"
+      ],
+      "HISTORICAL_IMPLEMENTATION_ONLY": [
+        "G1-S1",
+        "G1-S7",
+        "G1-S8"
+      ],
+      "SUPERSEDED_BY_MAIN": [
+        "G1-S2",
+        "G1-S3"
+      ],
+      "REMOVE_FROM_FUTURE_PRODUCT_SCOPE": [
+        "G1-S9"
+      ],
+      "UNKNOWN_NEEDS_INVESTIGATION": []
+    },
+    "dependencies": [
+      {
+        "dependency": "validity-bearing upstream Gate-0 result/receipt for any real Gate-1 execution",
+        "state": "FUTURE_DEPENDENCY",
+        "note": "Old continuation SHA 865c55... is explicitly invalid as the prerequisite; current Rev18 implementation/outcome is not inferred from authority promotion alone."
+      },
+      {
+        "dependency": "provider/model authorization for non-local arms",
+        "state": "FUTURE_DEPENDENCY"
+      }
+    ],
+    "blockers": [
+      "No real Gate-1 benchmark question/result is currently authorized or observed.",
+      "No Gate-1 model/provider winner is observed.",
+      "Old real-mode eligibility check is not strong enough for current authority."
+    ],
+    "branch_cleanup_status": "BLOCK_CLEANUP_UNTIL_DISPOSITION_EXECUTED"
+  },
+  "gate2": {
+    "branch": "controller/gate2/portfolio-v1",
+    "frozen_head": "2ff37268d032af7287fc1f685e0e76f5b7654d2d",
+    "merge_base": "2d9981c1de62b77df6b095aadbc72439a86356a3",
+    "ahead": 32,
+    "behind": 93,
+    "unique_commits": [],
+    "unique_paths": {
+      "count": 96,
+      "paths": [
+        "config/gate2/default.json",
+        "config/gate2/egress-attestation.json",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/final-verification.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-04.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-05.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-06.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-07.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-08.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-09.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-10.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-11.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-12.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-13.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-14.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-15.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/evidence/task-16.txt",
+        "docs/agent-runs/run-20260913-gate2-exec/lanes/BATCH-1-REVIEW.md",
+        "docs/agent-runs/run-20260913-gate2-exec/lanes/BATCH-2-REVIEW.md",
+        "docs/agent-runs/run-20260913-gate2-exec/lanes/DELIVERED-PLAN-SANITY.md",
+        "docs/agent-runs/run-20260913-gate2-exec/lanes/FINAL-FIX-REREVIEW.md",
+        "docs/agent-runs/run-20260913-gate2-exec/lanes/FINAL-WHOLE-BRANCH-REVIEW.md",
+        "docs/agent-runs/run-20260913-gate2-exec/lanes/FIX-CLOSURE-REVIEW.md",
+        "docs/agent-runs/run-20260913-gate2-exec/ledger.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/A-contract-idempotency-facts.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/B-fault-recovery-semantics.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/C-capacity-measurement-protocol.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/CERT-1-contract-consistency.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/CERT-2-evidence-falsifiability.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/CERT-3-adversarial-falsification.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/CERT2-A-blocker-closure.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/CERT2-B-blocker-closure.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/CERT2-C-regression-hunt.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/CERT3-A-closure-check.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/CERT3-B-regression-rehunt.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/D-evidence-to-mechanism-decision-rules.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/lanes/E-mechanism-selection-red-team.md",
+        "docs/agent-runs/run-20260913-gate2-wp1/ledger.md",
+        "docs/agent-runs/run-20260913-gate2-wp2/lanes/PLAN-COVERAGE.md",
+        "docs/agent-runs/run-20260913-gate2-wp2/lanes/PLAN-YAGNI.md",
+        "docs/agent-runs/run-20260913-gate2-wp2/ledger.md",
+        "docs/gates/gate2/COORDINATOR_STATE.md",
+        "docs/gates/gate2/receipts/m2-scaffolded-receipt.md",
+        "docs/gates/gate2/receipts/m3-closeout-state-reconciliation.md",
+        "docs/gates/gate2/receipts/m3-synthetic-ready-receipt.md",
+        "docs/gates/gate2/receipts/metaguard-certifier-confirmation.md",
+        "docs/gates/gate2/receipts/scope-receipt.md",
+        "docs/superpowers/plans/2026-09-13-gate2-m2-m3-synthetic-reliability-scaffolding.md",
+        "docs/superpowers/specs/2026-09-13-gate2-reliability-measurement-fault-injection-recovery-design.md",
+        "requirements/gate2.lock",
+        "schemas/gate2/disposition.json",
+        "schemas/gate2/measurement.json",
+        "schemas/gate2/preregistration.json",
+        "scripts/verify-gate2.sh",
+        "scripts/verify-workspace.sh",
+        "src/gate2/__init__.py",
+        "src/gate2/branch_closure.py",
+        "src/gate2/cli.py",
+        "src/gate2/decision.py",
+        "src/gate2/discrimination.py",
+        "src/gate2/evidence.py",
+        "src/gate2/experiments.py",
+        "src/gate2/faults.py",
+        "src/gate2/maturity.py",
+        "src/gate2/measure.py",
+        "src/gate2/metaguard.py",
+        "src/gate2/model.py",
+        "src/gate2/protocol.py",
+        "src/gate2/runner.py",
+        "src/gate2/schema.py",
+        "src/gate2/verify.py",
+        "src/gate2/workload.py",
+        "tests/gate2/__init__.py",
+        "tests/gate2/fixtures/protocol/child_network.json",
+        "tests/gate2/fixtures/protocol/mechanism_preselect.json",
+        "tests/gate2/fixtures/protocol/missing_digest.json",
+        "tests/gate2/fixtures/protocol/placeholder.json",
+        "tests/gate2/fixtures/protocol/stale_contract.json",
+        "tests/gate2/fixtures/protocol/valid.json",
+        "tests/gate2/integration/__init__.py",
+        "tests/gate2/integration/test_evidence_and_cli.py",
+        "tests/gate2/integration/test_fault_coverage.py",
+        "tests/gate2/integration/test_protocol_fixtures.py",
+        "tests/gate2/integration/test_runner.py",
+        "tests/gate2/unit/__init__.py",
+        "tests/gate2/unit/test_decision.py",
+        "tests/gate2/unit/test_discrimination.py",
+        "tests/gate2/unit/test_experiments.py",
+        "tests/gate2/unit/test_faults.py",
+        "tests/gate2/unit/test_maturity.py",
+        "tests/gate2/unit/test_measure.py",
+        "tests/gate2/unit/test_metaguard.py",
+        "tests/gate2/unit/test_model.py",
+        "tests/gate2/unit/test_package.py",
+        "tests/gate2/unit/test_protocol.py",
+        "tests/gate2/unit/test_schema.py",
+        "tests/gate2/unit/test_workload.py"
+      ]
+    },
+    "authority_sources": [
+      {
+        "path": "docs/superpowers/specs/2026-09-13-gate2-reliability-measurement-fault-injection-recovery-design.md",
+        "blob": "0fee9ae94c1640e665edd98ac11305838fd099ec"
+      },
+      {
+        "path": "docs/superpowers/plans/2026-09-13-gate2-m2-m3-synthetic-reliability-scaffolding.md",
+        "commit": "c576cb688ed2ad97c8e29acfceaff1a52fc9b53a"
+      },
+      {
+        "path": "docs/gates/gate2/COORDINATOR_STATE.md",
+        "role": "Gate-local closeout at frozen head"
+      },
+      {
+        "path": "docs/gates/gate2/receipts/m3-closeout-state-reconciliation.md",
+        "role": "synthetic closeout provenance"
+      }
+    ],
+    "current_state": {
+      "maturity": "M3_SYNTHETIC_READY",
+      "certified_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+      "reliability_scale_deficit": "NOT_OBSERVED",
+      "mechanism_justified": "NONE",
+      "m4": "NOT_AUTHORIZED_NOT_READY",
+      "frontier": "PARKED_UPSTREAM_DEPENDENCY",
+      "current_main_reconciliation": "Maturity/history is already canonicalized; Gate-2 implementation namespace is not."
+    },
+    "current_main_new_evidence_since_branch": {
+      "persistent_local_index": [
+        "experiments/persistent_local_index/storage.py now implements local SQLite lifecycle state, append-only vectors, single-writer locking and crash-tail recovery.",
+        "One explicitly authorized real-video persistent-index smoke exists, but it is not archive-scale reliability evidence or Gate-2 promotion.",
+        "Synthetic 320,000-row target-scale measurement found exact vector arithmetic inexpensive relative to pre-optimization metadata/result materialization.",
+        "Bounded optimization reduced the measured 320k full search path from ~3043.62 ms median to ~47.69 ms; no ANN/vector database is justified merely by the old ~3 s path.",
+        "Archive-wide reliability, long-run restart, production concurrency and distributed writer safety remain unobserved."
+      ],
+      "evidence_refs": [
+        "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-real-media-and-320k-scale-reconciliation.md",
+        "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md",
+        "docs/audits/2026-09-21-local-semantic-real-pilot-completion-reconciliation.md"
+      ]
+    },
+    "mechanisms": [
+      {
+        "mechanism": "local persistent index / SQLite + vector file + crash-tail recovery",
+        "status": "CURRENTLY_REQUIRED",
+        "basis": "Already present as bounded experimental/current-main capability; treat as the baseline to measure, not as proof of Gate-2 promotion."
+      },
+      {
+        "mechanism": "ANN/vector database/vector service",
+        "status": "PREMATURE",
+        "basis": "320k measurement does not justify it; exact search after metadata optimization is ~tens of milliseconds on the measured host."
+      },
+      {
+        "mechanism": "durable queue / Kafka / Redis / worker-pool backpressure infrastructure",
+        "status": "PREMATURE",
+        "basis": "No measured arrival/service-rate or failure-amplification evidence currently justifies adoption."
+      },
+      {
+        "mechanism": "distributed lease / multi-writer coordination",
+        "status": "PREMATURE",
+        "basis": "Current local index is explicitly single-writer; distributed-writer reliability remains unobserved."
+      },
+      {
+        "mechanism": "retry/backoff service",
+        "status": "PREMATURE",
+        "basis": "No current measured recurring transient-failure pattern has licensed a service-level mechanism."
+      },
+      {
+        "mechanism": "cache infrastructure beyond existing rebuildable local projections",
+        "status": "PREMATURE",
+        "basis": "No preregistered repeated-work deficit requiring a new cache mechanism is established."
+      },
+      {
+        "mechanism": "persistent model process/daemon for cold-start UX",
+        "status": "FUTURE_OPTION",
+        "basis": "Attempt-4 reconciliation identifies model/process lifetime as a later UX frontier but explicitly requires a separate architecture/design turn."
+      }
+    ],
+    "surfaces": [
+      {
+        "id": "G2-S1",
+        "paths": [
+          "docs/agent-runs/run-20260913-gate2-*/**",
+          "docs/gates/gate2/**",
+          "docs/superpowers/specs/2026-09-13-gate2-reliability-measurement-fault-injection-recovery-design.md",
+          "docs/superpowers/plans/2026-09-13-gate2-m2-m3-synthetic-reliability-scaffolding.md"
+        ],
+        "observations": [
+          "Preserves M3_SYNTHETIC_READY provenance, 233-test historical evidence, no-deficit/no-mechanism conclusion and parked dependencies.",
+          "Current execution-first policy supersedes controller/review topology, not the historical scientific state."
+        ],
+        "main_equivalents": [
+          "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+          "docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md"
+        ],
+        "primary_disposition": "HISTORICAL_IMPLEMENTATION_ONLY",
+        "confidence": "HIGH",
+        "future_action": "Preserve provenance; do not reintroduce old review/certification topology as ordinary development flow."
+      },
+      {
+        "id": "G2-S2",
+        "paths": [
+          "src/gate2/measure.py",
+          "schemas/gate2/measurement.json"
+        ],
+        "symbols": [
+          "Measurement",
+          "MeasurementSet",
+          "MEASURED/NOT_OBSERVED separation"
+        ],
+        "observations": [
+          "Small, dependency-light evidence primitive; semantics still match canonical evidence discipline."
+        ],
+        "main_equivalents": [
+          "No equivalent generic Gate-2 measurement carrier on main; current reports implement narrower local forms."
+        ],
+        "primary_disposition": "INTEGRATE_PARTIAL_CANDIDATE",
+        "confidence": "HIGH",
+        "future_action": "Later consider porting this bounded primitive/schema after re-binding package ownership and current identity utilities; do not import the whole Gate-2 branch."
+      },
+      {
+        "id": "G2-S3",
+        "paths": [
+          "src/gate2/protocol.py",
+          "schemas/gate2/preregistration.json"
+        ],
+        "symbols": [
+          "ProtocolInputs",
+          "SealedProtocol",
+          "placeholder rejection",
+          "mechanism-preselection rejection",
+          "check_preconditions"
+        ],
+        "observations": [
+          "Preregistration and anti-preselection semantics remain valuable.",
+          "Exact upstream/resource-policy assumptions predate current main and resource-policy v3."
+        ],
+        "primary_disposition": "REIMPLEMENT_AGAINST_CURRENT_ARCHITECTURE",
+        "confidence": "HIGH",
+        "future_action": "Define a current protocol around the actual executable baseline/workload and current policy v3."
+      },
+      {
+        "id": "G2-S4",
+        "paths": [
+          "src/gate2/decision.py",
+          "src/gate2/discrimination.py",
+          "src/gate2/metaguard.py",
+          "schemas/gate2/disposition.json"
+        ],
+        "symbols": [
+          "DeficitClass",
+          "Disposition",
+          "decide",
+          "run_discrimination",
+          "check_clean_negative_reachable"
+        ],
+        "observations": [
+          "Strong anti-preselection structure; every mechanism remains adoption=false until evidence.",
+          "Hard-coded deficit/mechanism mapping must be revalidated against current pipeline and measured persistent-index evidence."
+        ],
+        "primary_disposition": "REIMPLEMENT_AGAINST_CURRENT_ARCHITECTURE",
+        "confidence": "HIGH",
+        "future_action": "Keep clean-negative and evidence-to-mechanism discipline; refreeze mechanism map only in a current preregistered Gate-2 protocol."
+      },
+      {
+        "id": "G2-S5",
+        "paths": [
+          "src/gate2/workload.py",
+          "src/gate2/model.py",
+          "src/gate2/faults.py",
+          "src/gate2/runner.py",
+          "src/gate2/experiments.py"
+        ],
+        "symbols": [
+          "WorkloadSpec",
+          "JobLedger",
+          "recovery_predicates",
+          "FaultClass",
+          "run_synthetic_protocol",
+          "T1-T9"
+        ],
+        "observations": [
+          "Synthetic reliability apparatus is useful as a design/test source.",
+          "It models the 2026-09-13 Gate-0 surface; current main now includes persistent_local_index and FVS surfaces it never modeled."
+        ],
+        "main_equivalents": [
+          "experiments/persistent_local_index/storage.py",
+          "experiments/persistent_local_index/indexer.py",
+          "src/gate0/failure.py",
+          "src/gate0/repeat.py",
+          "src/vip_fvs/**"
+        ],
+        "primary_disposition": "REIMPLEMENT_AGAINST_CURRENT_ARCHITECTURE",
+        "confidence": "HIGH",
+        "future_action": "Build future fault/recovery probes around the current executable baseline instead of reviving the abstract old job/projection model unchanged."
+      },
+      {
+        "id": "G2-S6",
+        "paths": [
+          "src/gate2/evidence.py",
+          "src/gate2/verify.py",
+          "src/gate2/schema.py",
+          "src/gate2/cli.py",
+          "scripts/verify-gate2.sh"
+        ],
+        "symbols": [
+          "collect_evidence",
+          "gate0_surface_digest",
+          "evaluate_bundle",
+          "maturity CLI"
+        ],
+        "observations": [
+          "Verifier structure is useful but frozen to old Gate-0 surface aggregate and old Gate-local evidence topology.",
+          "Current resource policy and executable frontier have moved."
+        ],
+        "primary_disposition": "REIMPLEMENT_AGAINST_CURRENT_ARCHITECTURE",
+        "confidence": "HIGH",
+        "future_action": "Create a current verifier only when a new Gate-2 protocol/workload is authorized; bind exact current inputs rather than old aggregate hashes."
+      },
+      {
+        "id": "G2-S7",
+        "paths": [
+          "src/gate2/branch_closure.py",
+          "src/gate2/maturity.py",
+          "src/gate2/__init__.py",
+          "config/gate2/default.json",
+          "config/gate2/egress-attestation.json",
+          "requirements/gate2.lock"
+        ],
+        "observations": [
+          "Contains old execution-base, Gate-0 aggregate and resource-policy-v2 pins plus the historical synthetic maturity ceiling.",
+          "The no-egress attestation is structural evidence about the old Gate-2 scope, not runtime egress proof."
+        ],
+        "primary_disposition": "HISTORICAL_IMPLEMENTATION_ONLY",
+        "confidence": "HIGH",
+        "future_action": "Use as provenance and design input only; do not make old pins or synthetic maturity machinery current product configuration."
+      },
+      {
+        "id": "G2-S8",
+        "paths": [
+          "tests/gate2/**"
+        ],
+        "observations": [
+          "Synthetic protocol/fault/decision test corpus is valuable evidence for the old certified candidate.",
+          "Current fault surfaces and workload are different enough that tests should be selected/ported, not blindly copied."
+        ],
+        "primary_disposition": "HISTORICAL_IMPLEMENTATION_ONLY",
+        "confidence": "HIGH",
+        "future_action": "Port only still-relevant adversarial cases after a current Gate-2 protocol exists."
+      },
+      {
+        "id": "G2-S9",
+        "paths": [
+          "scripts/verify-workspace.sh"
+        ],
+        "observations": [
+          "Branch delta widens the historical source allowlist for src/gate2; canonical main has its own later verifier/policy history."
+        ],
+        "primary_disposition": "SUPERSEDED_BY_MAIN",
+        "confidence": "HIGH",
+        "future_action": "Never cherry-pick this old workspace-verifier delta."
+      }
+    ],
+    "dispositions": {
+      "INTEGRATE_AS_IS_CANDIDATE": [],
+      "INTEGRATE_PARTIAL_CANDIDATE": [
+        "G2-S2"
+      ],
+      "REIMPLEMENT_AGAINST_CURRENT_ARCHITECTURE": [
+        "G2-S3",
+        "G2-S4",
+        "G2-S5",
+        "G2-S6"
+      ],
+      "DEFER_UNTIL_GATE_PREREQUISITE": [
+        "ANN/vector database/vector service adoption",
+        "durable queue/Redis/Kafka/worker-pool/backpressure adoption",
+        "distributed lease/multi-writer coordination",
+        "retry/backoff service",
+        "new cache infrastructure",
+        "persistent model process/daemon"
+      ],
+      "HISTORICAL_IMPLEMENTATION_ONLY": [
+        "G2-S1",
+        "G2-S7",
+        "G2-S8"
+      ],
+      "SUPERSEDED_BY_MAIN": [
+        "G2-S9"
+      ],
+      "REMOVE_FROM_FUTURE_PRODUCT_SCOPE": [],
+      "UNKNOWN_NEEDS_INVESTIGATION": []
+    },
+    "dependencies": [
+      {
+        "dependency": "current executable real serial baseline",
+        "state": "FUTURE_DEPENDENCY",
+        "note": "Gate-2 must measure the current pipeline, not the 2026-09-13 branch snapshot."
+      },
+      {
+        "dependency": "exact authorized real Gate-2 workload",
+        "state": "FUTURE_DEPENDENCY"
+      },
+      {
+        "dependency": "frozen upstream representation/arm identity if the chosen workload depends on it",
+        "state": "FUTURE_DEPENDENCY"
+      },
+      {
+        "dependency": "current runtime/measurement identity and current policy-v3 constraints",
+        "state": "CURRENT_CANONICAL_DEPENDENCY"
+      }
+    ],
+    "blockers": [
+      "No accepted real Gate-2 outcome protocol/workload is active.",
+      "Reliability/scale deficit remains NOT_OBSERVED; no infrastructure mechanism is currently justified.",
+      "Old Gate-0 aggregate and resource-policy pins are stale relative to current main.",
+      "Current 320k and one-file persistent-index evidence is bounded and cannot be promoted to archive-wide reliability."
+    ],
+    "branch_cleanup_status": "BLOCK_CLEANUP_UNTIL_DISPOSITION_EXECUTED"
+  },
+  "cross_gate_dependencies": [
+    {
+      "dependency": "Gate-2 real workload -> Gate-1 representation/arm choice",
+      "classification": "FUTURE_DEPENDENCY",
+      "evidence": "Gate-2 design P6/DEP-6 requires a frozen upstream dependency set; current main still records no Gate-1 winner.",
+      "code_dependency": "No src/gate2 module imports gate1 and no Gate-1 schema is copied into Gate-2.",
+      "invalid_interpretation": "The current local SigLIP pilot or Gate-1 synthetic fixture must not be silently treated as a frozen Gate-1 winner."
+    },
+    {
+      "dependency": "Gate-2 -> current canonical contracts",
+      "classification": "CURRENT_CANONICAL_DEPENDENCY",
+      "evidence": "Both old controllers pin canonical contract blob c0b665d7..., which still equals current main."
+    },
+    {
+      "dependency": "Gate-2 -> old branch-local Gate-1 implementation",
+      "classification": "STALE_BRANCH_LOCAL_DEPENDENCY",
+      "evidence": "NONE_OBSERVED",
+      "note": "There is no code-level branch-local dependency to preserve merely to keep Gate-2 buildable."
+    }
+  ],
+  "main_equivalents": [
+    {
+      "branch_surface": "Gate-1 canonical JSON",
+      "main_surface": "src/gate0/canonical_json.py",
+      "equivalence": "substantial low-level overlap"
+    },
+    {
+      "branch_surface": "Gate-1 exact cosine ranking",
+      "main_surface": "src/gate0/ranking.py + experiments/persistent_local_index/search.py",
+      "equivalence": "substantial low-level overlap"
+    },
+    {
+      "branch_surface": "Gate-1 representation identity",
+      "main_surface": "src/gate0/arms/semantic.py + docs/architecture/CANONICAL_CONTRACTS.md",
+      "equivalence": "current representation contract exists; Gate-1 comparison descriptor layer does not"
+    },
+    {
+      "branch_surface": "Gate-2 persistence/recovery subject",
+      "main_surface": "experiments/persistent_local_index/storage.py",
+      "equivalence": "current bounded local mechanism exists and should be measured; old Gate-2 branch did not implement an alternative persistence service"
+    },
+    {
+      "branch_surface": "Gate-2 retry/failure subject",
+      "main_surface": "src/gate0/failure.py + src/gate0/repeat.py",
+      "equivalence": "current mechanisms exist; old Gate-2 exact fault assumptions require revalidation"
+    }
+  ],
+  "integration_candidates": [],
+  "partial_integration_candidates": [
+    {
+      "gate": "gate2",
+      "paths": [
+        "src/gate2/measure.py",
+        "schemas/gate2/measurement.json"
+      ],
+      "reason": "small evidence primitive remains compatible in concept; later port only after current package/identity binding"
+    }
+  ],
+  "reimplementation_candidates": [
+    {
+      "gate": "gate1",
+      "capability": "comparison contract/capability descriptor/common envelope + benchmark validity/evaluation/verifier",
+      "surface_ids": [
+        "G1-S4",
+        "G1-S5",
+        "G1-S6"
+      ]
+    },
+    {
+      "gate": "gate2",
+      "capability": "current preregistration + evidence-to-mechanism decision + current fault/recovery/verification apparatus",
+      "surface_ids": [
+        "G2-S3",
+        "G2-S4",
+        "G2-S5",
+        "G2-S6"
+      ]
+    }
+  ],
+  "deferred_candidates": [
+    "all real Gate-1 model/provider/capability execution until exact prerequisites and authorization",
+    "Gate-2 mechanism adoption until a current preregistered workload demonstrates the corresponding deficit"
+  ],
+  "historical_only": [
+    "G1-S1",
+    "G1-S7",
+    "G1-S8",
+    "G2-S1",
+    "G2-S7",
+    "G2-S8"
+  ],
+  "superseded_by_main": [
+    "G1-S2",
+    "G1-S3",
+    "G2-S9"
+  ],
+  "future_scope_removal": [
+    "G1-S9"
+  ],
+  "unknowns": [],
+  "cycles": [
+    {
+      "cycle": 1,
+      "name": "AUTHORITY_SCOPE",
+      "status": "PASS",
+      "finding": "Live main and controller heads frozen; branch existence was not treated as current implementation authority."
+    },
+    {
+      "cycle": 2,
+      "name": "GIT_STRUCTURAL_DELTA",
+      "status": "PASS",
+      "finding": "Both controllers diverge from 2d9981c...; Gate-1 has 20 unique commits/69 paths, Gate-2 32/96."
+    },
+    {
+      "cycle": 3,
+      "name": "SEMANTIC_PRODUCT_RELEVANCE",
+      "status": "PASS",
+      "finding": "Useful benchmark/reliability concepts separated from duplicate/stale implementation and current-main equivalents."
+    },
+    {
+      "cycle": 4,
+      "name": "GATE_CORRECTNESS",
+      "status": "PASS",
+      "finding": "No provider/model authority or Gate promotion inferred; Gate-2 mechanisms remain evidence-gated and current deficit NOT_OBSERVED."
+    },
+    {
+      "cycle": 5,
+      "name": "FUTURE_CONVERGENCE",
+      "status": "PASS",
+      "finding": "Granular port/reimplementation/defer/history dispositions replace blanket whole-branch merge advice."
+    },
+    {
+      "cycle": 6,
+      "name": "DESTRUCTIVE_RISK_SIMPLICITY",
+      "status": "PASS",
+      "finding": "Both controller refs still block cleanup until bounded canonicalization/disposition actions are executed and verified; no destructive action performed."
+    }
+  ],
+  "next_actions": [
+    "Gate 1: design one current benchmark-contract canonicalization package: current capability descriptor/common envelope, positive Gate-0 eligibility binding, question-specific metrics, and a small fail-closed verifier. Reuse current ranking/representation primitives instead of duplicating them.",
+    "Gate 2: port only the bounded measurement primitive if still useful, then design a current preregistered reliability protocol around the actual persistent-index/FVS executable frontier and current resource-policy v3.",
+    "Gate 2: use existing SQLite/vector/crash-tail implementation as a baseline subject; do not introduce ANN, queue, Redis/Kafka, distributed leases, worker pools or new cache infrastructure without the specific measured deficit required by the protocol.",
+    "After those bounded canonicalization actions land and exact historical authority/evidence is durably preserved, rerun branch-equivalence checks before reconsidering either controller branch for retirement."
+  ],
+  "branch_cleanup_implication": {
+    "controller/gate1/portfolio-v1": "BLOCK_CLEANUP_UNTIL_DISPOSITION_EXECUTED",
+    "controller/gate2/portfolio-v1": "BLOCK_CLEANUP_UNTIL_DISPOSITION_EXECUTED"
+  }
+}
