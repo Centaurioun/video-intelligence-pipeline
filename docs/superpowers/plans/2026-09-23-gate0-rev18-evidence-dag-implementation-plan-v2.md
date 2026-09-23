@@ -87,8 +87,9 @@ Synthetic Census/profile fixtures are capability fixtures only. They create no r
 Before Task 1 on a separately authorized isolated implementation worktree:
 
 1. Set G0_REV18_IMPLEMENTATION_BASE to the exact owner-authorized implementation-base commit.
-2. Resolve an already-present Python interpreter as GATE0_PY.
-3. Run:
+2. Set G0_REV18_APPROVED_PLAN_BLOB to the exact independently reviewed and owner-accepted v2 plan blob named by that implementation authorization.
+3. Resolve an already-present Python interpreter as GATE0_PY.
+4. Run:
 
 ~~~bash
 "$GATE0_PY" -m pytest --version
@@ -96,7 +97,7 @@ Before Task 1 on a separately authorized isolated implementation worktree:
 
 Expected: pytest 8.3.3 exactly.
 
-4. Run:
+5. Run:
 
 ~~~bash
 PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
@@ -104,7 +105,7 @@ PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0 -q
 
 Expected: the full pre-change Gate-0 baseline completes without installing anything. Record the exact result/count in the implementation receipt.
 
-5. If either precondition cannot be satisfied with already-present tooling, stop with:
+6. If either precondition cannot be satisfied with already-present tooling, stop with:
 
 GATE0_REV18_IMPLEMENTATION_BLOCKED_LOCAL_TEST_ENV
 
@@ -2001,6 +2002,7 @@ set -euo pipefail
 
 test -n "$GATE0_PY"
 test -n "$G0_REV18_IMPLEMENTATION_BASE"
+test -n "$G0_REV18_APPROVED_PLAN_BLOB"
 git cat-file -e "$G0_REV18_IMPLEMENTATION_BASE^{commit}"
 
 echo "FV1_NEW_EVIDENCE_DAG_SUITE"
@@ -2196,8 +2198,9 @@ PY
 echo "FV6_IMMUTABLE_PROTECTED_SURFACE"
 test "$(git rev-parse HEAD:docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md)" = "21e651503bff6dc2b369ad45923d16a3af8adf1c"
 test "$(git rev-parse HEAD:docs/gates/gate0/rulings/2026-09-23-rr17-final-specification-closure-design-ruling.md)" = "97c8c7e0ebddad715bf1002a44d71720965735d9"
-test "$(git rev-parse HEAD:docs/agent-runs/run-20260923-gate0-rev18-independent-review-v1/owner-approved-final-rev18-design.md)" = "3f6230e8663e4267eddf7cada1608ea5396708b2"
+test "$(git rev-parse 51c18a8f96f54b670ef6c7d8b9c2700828a0c3c1:docs/agent-runs/run-20260923-gate0-rev18-independent-review-v1/owner-approved-final-rev18-design.md)" = "3f6230e8663e4267eddf7cada1608ea5396708b2"
 test "$(git rev-parse HEAD:docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan.md)" = "18ba38319aa67ed0995cb2cc3f8d04937f188dcc"
+test "$(git rev-parse HEAD:docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v2.md)" = "$G0_REV18_APPROVED_PLAN_BLOB"
 git diff --exit-code "$G0_REV18_IMPLEMENTATION_BASE" HEAD -- \
   src/gate0/feasibility/macos_stage_b_contract.py \
   src/gate0/feasibility/macos_stage_b_v3_schema.py \
