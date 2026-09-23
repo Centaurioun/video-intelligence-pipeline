@@ -5023,7 +5023,7 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
 
 ~~~json
 {
-  "schema": "G0_REV18_V4_EXPECTED_NEW_TEST_NODE_IDS_V1",
+  "schema": "G0_REV18_V5_EXPECTED_NEW_TEST_NODE_IDS_V1",
   "singletons": [
     "tests/gate0/unit/test_evidence_constants.py::test_rev18_closed_enum_and_failure_sets",
     "tests/gate0/unit/test_evidence_constants.py::test_fixture_prefix_and_historical_name_are_disjoint",
@@ -5163,7 +5163,44 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
     "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_unsupported_syntax_fails_closed",
     "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_has_no_discovery_renderer_or_n5_extraction",
     "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_gitignore_contains_stage_b_build_exactly_once",
-    "tests/gate0/unit/test_evidence_adversarial.py::test_normal_return_with_wrong_observed_detail_fails"
+    "tests/gate0/unit/test_evidence_adversarial.py::test_normal_return_with_wrong_observed_detail_fails",
+    "tests/gate0/unit/test_evidence_constants.py::test_all_concrete_plan_snippets_bind_fixture_names",
+    "tests/gate0/unit/test_evidence_anchor.py::test_verified_context_and_s7_share_exact_tmp_repo_lineage",
+    "tests/gate0/unit/test_evidence_anchor.py::test_repository_root_discovery_leaf_is_private_zero_argument",
+    "tests/gate0/unit/test_evidence_anchor.py::test_tmp_repo_monkeypatch_is_test_only_nonretained",
+    "tests/gate0/unit/test_evidence_constants.py::test_censusfs_protocol_is_fv8_machine_truth",
+    "tests/gate0/unit/test_evidence_constants.py::test_protocol_missing_extra_or_mismatch_fails_fv8",
+    "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_unknown_simple_command_rejected",
+    "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_unknown_path_option_rejected",
+    "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_unsupported_redirection_rejected",
+    "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_unclassified_path_bearing_argv_rejected",
+    "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_alternate_output_command_rejected",
+    "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_extra_destination_argv_rejected",
+    "tests/gate0/unit/test_evidence_constants.py::test_recorder_rejects_two_terminal_outcomes",
+    "tests/gate0/unit/test_evidence_constants.py::test_fv1_requires_every_expected_node_passed",
+    "tests/gate0/unit/test_evidence_constants.py::test_failed_collection_is_error_semantics",
+    "tests/gate0/unit/test_evidence_constants.py::test_recorder_tryfirst_snapshot_is_registration_order_independent",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_policy_production_roots_are_exact",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_scanner_propagates_local_wrapper_effects",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_scanner_unresolved_dynamic_local_edge_fails_closed",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_scanner_unknown_external_import_fails_closed",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_scanner_only_exact_process_leaves_allowed",
+    "tests/gate0/unit/test_evidence_constants.py::test_effect_scanner_only_bounded_census_traversal_leaf_allowed",
+    "tests/gate0/unit/test_evidence_constants.py::test_command_ledger_schema_is_exact",
+    "tests/gate0/unit/test_evidence_constants.py::test_command_ledger_requires_every_authorized_command",
+    "tests/gate0/unit/test_evidence_constants.py::test_command_ledger_rejects_prohibited_command_effect",
+    "tests/gate0/unit/test_evidence_constants.py::test_fv4_artifact_scan_rejects_prohibited_generated_surfaces",
+    "tests/gate0/unit/test_evidence_constants.py::test_fv4_pre_receipt_does_not_require_receipt",
+    "tests/gate0/unit/test_evidence_constants.py::test_fv4_post_receipt_requires_exact_activity_agreement",
+    "tests/gate0/unit/test_evidence_constants.py::test_fv4_receipt_no_cannot_override_contradiction",
+    "tests/gate0/unit/test_evidence_constants.py::test_fv5_pre_receipt_exact_changed_path_set",
+    "tests/gate0/unit/test_evidence_constants.py::test_fv5_post_receipt_exact_changed_path_set",
+    "tests/gate0/unit/test_evidence_constants.py::test_fv5_missing_required_writer_fails",
+    "tests/gate0/unit/test_evidence_constants.py::test_fv5_extra_changed_path_fails",
+    "tests/gate0/unit/test_evidence_runtime.py::test_census19_combined_or_synthesized_mutation_cannot_satisfy_row",
+    "tests/gate0/unit/test_evidence_boundary.py::test_oracle_inspector_cannot_echo_expectation",
+    "tests/gate0/unit/test_evidence_adversarial.py::test_all_316_construction_specs_have_concrete_action_semantics",
+    "tests/gate0/unit/test_evidence_adversarial.py::test_construction_pipeline_has_no_expectation_access"
   ],
   "param_families": [
     {
@@ -5887,21 +5924,139 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
       ]
     },
     {
-      "prefix": "tests/gate0/unit/test_evidence_adversarial.py::test_executor_replacement_is_detected",
+      "prefix": "tests/gate0/unit/test_stage_b_evidence_build_boundary.py::test_shell_family_derives_complete_sinks",
       "ids": [
-        "NO_OP",
-        "UNCONDITIONAL_PASS",
-        "EXPECTATION_ECHO",
-        "NEVER_REACHES_GOVERNING_CALLABLE"
+        "SWIFT_BUILD",
+        "MKDIR",
+        "CP",
+        "CODESIGN_SIGN",
+        "CODESIGN_VERIFY",
+        "ECHO"
       ]
     },
     {
-      "prefix": "tests/gate0/unit/test_evidence_adversarial.py::test_descriptor_single_field_mutation_fails",
+      "prefix": "tests/gate0/unit/test_evidence_constants.py::test_recorder_terminal_outcome_model",
+      "ids": [
+        "PASSED",
+        "FAILED",
+        "ERROR_SETUP",
+        "ERROR_TEARDOWN",
+        "ERROR_COLLECTION",
+        "SKIPPED",
+        "XFAILED",
+        "XPASSED",
+        "DESELECTED"
+      ]
+    },
+    {
+      "prefix": "tests/gate0/unit/test_evidence_constants.py::test_effect_process_surface_classification",
+      "ids": [
+        "subprocess.run",
+        "subprocess.Popen",
+        "subprocess.call",
+        "subprocess.check_call",
+        "subprocess.check_output",
+        "subprocess.getoutput",
+        "subprocess.getstatusoutput",
+        "os.system",
+        "os.popen",
+        "os.spawnv",
+        "os.execv",
+        "asyncio.create_subprocess_exec",
+        "asyncio.create_subprocess_shell",
+        "multiprocessing.Process"
+      ]
+    },
+    {
+      "prefix": "tests/gate0/unit/test_evidence_constants.py::test_effect_network_prefix_rejected",
+      "ids": [
+        "socket",
+        "ssl",
+        "urllib.request",
+        "http.client",
+        "requests",
+        "aiohttp",
+        "httpx",
+        "ftplib",
+        "smtplib",
+        "imaplib",
+        "poplib",
+        "telnetlib",
+        "xmlrpc.client",
+        "websockets",
+        "paramiko",
+        "grpc",
+        "boto3"
+      ]
+    },
+    {
+      "prefix": "tests/gate0/unit/test_evidence_constants.py::test_effect_traversal_surface_classification",
+      "ids": [
+        "os.walk",
+        "os.fwalk",
+        "os.scandir",
+        "os.listdir",
+        "glob.glob",
+        "glob.iglob",
+        "Path.glob",
+        "Path.rglob",
+        "Path.iterdir"
+      ]
+    },
+    {
+      "prefix": "tests/gate0/unit/test_evidence_runtime.py::test_census19_each_mutation_independently_fails",
+      "ids": [
+        "INSERT",
+        "REMOVE",
+        "RENAME",
+        "KIND_CHANGE"
+      ]
+    },
+    {
+      "prefix": "tests/gate0/unit/test_evidence_runtime.py::test_census_executor_cheat_is_detected",
+      "ids": [
+        "NO_OP_EXECUTOR",
+        "SYNTHESIZED_TRACE",
+        "NO_GOVERNING_CALL",
+        "NO_MUTATION"
+      ]
+    },
+    {
+      "prefix": "tests/gate0/unit/test_evidence_boundary.py::test_oracle_mechanism_positive_falsifier",
+      "ids": [
+        "AST_SIGNATURE",
+        "AST_CALL",
+        "TEXT_SCHEMA",
+        "AST_ASSIGNMENT",
+        "AST_CONSTRUCTOR",
+        "AST_IMPORT",
+        "PATH_ABSENCE",
+        "PACKAGE_MANIFEST",
+        "DEPENDENCY_MANIFEST",
+        "IMPORT_RESOLUTION",
+        "REEXPORT_GRAPH",
+        "CALL_REACHABILITY_GRAPH"
+      ]
+    },
+    {
+      "prefix": "tests/gate0/unit/test_evidence_adversarial.py::test_pipeline_stage_replacement_is_detected",
+      "ids": [
+        "BUILDER",
+        "ACTION",
+        "MUTATION_OBSERVER",
+        "GOVERNING_CALL_EXECUTOR",
+        "RESULT_PROBE"
+      ]
+    },
+    {
+      "prefix": "tests/gate0/unit/test_evidence_adversarial.py::test_construction_or_expectation_field_mutation_fails",
       "ids": [
         "builder_id",
-        "action_id",
+        "action_kind",
+        "action_args",
         "callable_id",
         "probe_id",
+        "post_mutation_invariant",
         "expected_result"
       ]
     }
@@ -5909,11 +6064,9 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
 }
 ~~~
 
-Expansion law: start with every singleton literal; for each parameter family append `[` + each listed id + `]` to its exact prefix; take the sorted set and require cardinality to equal the pre-deduplication cardinality. This frozen v4 grammar expands to exactly **798** node ids.
+Expansion law: start with every singleton literal; for each parameter family append `[` + each listed id + `]` to the exact prefix; sort the resulting list; require pre-deduplication cardinality == set cardinality.
 
-It covers every named unit test in Tasks 1–15, all 21 stable-census tests, all 21 Tier-1 rows, RR18-2-N01 ids 0/1/2/3, all 54 numeric load-command rows, all 43 structural families with exact applicable fourth falsifiers, Header64/FAT families, all 30 oracle records, the full exact-instance handle matrix, and all 316 adversarial rows.
-
-Implementation may not add another Evidence-DAG test node without a later plan revision, because FV1 requires exact set equality.
+The v5 grammar expands to exactly **913** node IDs. Duplicate node IDs = 0. Implementation may not add, remove or rename an Evidence-DAG test node without a later approved plan successor.
 
 ## 8. Load-bearing algorithm/test closure
 
