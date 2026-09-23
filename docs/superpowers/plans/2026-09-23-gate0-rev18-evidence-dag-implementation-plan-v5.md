@@ -4456,7 +4456,7 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
 
 ## 6. Complete one-owner test helper / fixture manifest
 
-`tests/gate0/conftest.py` is historical and remains byte-unchanged. Every new pytest fixture starts `evidence_dag_`. Generic helpers live only in the dedicated Evidence-DAG helper module; Mach-O helpers are no longer ambiguously owned by `test_evidence_macho.py`.
+`tests/gate0/conftest.py` remains byte-unchanged. Every new pytest fixture starts `evidence_dag_`. Every helper has exactly one owner.
 
 ~~~json
 [
@@ -4574,9 +4574,30 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
-    "name": "execute_stable_census_case",
-    "signature": "execute_stable_census_case(case: StableCensusExecutableCase) -> StableCensusObservation",
-    "semantics": "builder -> action -> production census -> independent trace/result capture",
+    "name": "execute_stable_census_construction",
+    "signature": "execute_stable_census_construction(spec: StableCensusConstructionSpec) -> tuple[StableCensusObservation, ...]",
+    "semantics": "fresh fixture per subaction -> action -> real production census -> independent observation; no expectation access",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "compare_stable_census",
+    "signature": "compare_stable_census(observations: tuple[StableCensusObservation, ...], expectation: StableCensusExpectation) -> bool",
+    "semantics": "external comparator only",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "expectation_for_subaction",
+    "signature": "expectation_for_subaction(expectation: StableCensusExpectation, subaction_id: str) -> StableCensusExpectation",
+    "semantics": "return one-subcase comparison truth; never passed to execution",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "run_census_cheat_falsifier",
+    "signature": "run_census_cheat_falsifier(case_id: str) -> bool",
+    "semantics": "replace one execution stage with named cheat and return comparator result; every defined cheat must be False",
     "governed_error_type": "TestContractError"
   },
   {
@@ -4624,8 +4645,8 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   {
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "evidence_dag_verified_repository_context",
-    "signature": "evidence_dag_verified_repository_context(evidence_dag_authority: AuthorityTuple) -> VerifiedRepositoryContext",
-    "semantics": "real verifier factory in isolated test repo; no raw-root constructor",
+    "signature": "evidence_dag_verified_repository_context(evidence_dag_tmp_git_repo: TmpGitRepo, evidence_dag_authority: AuthorityTuple, monkeypatch: pytest.MonkeyPatch) -> VerifiedRepositoryContext",
+    "semantics": "patch only macos_stage_b_evidence_git._discover_repository_root_from_module_location to TmpGitRepo.root, then invoke real verify_repository_context at TmpGitRepo.head_commit",
     "governed_error_type": "TestContractError"
   },
   {
@@ -4735,16 +4756,23 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
-    "name": "descriptor_for",
-    "signature": "descriptor_for(normative_row: NormativeAdversarialRow) -> AdversarialExecutableCase",
-    "semantics": "plan-owned mapping law only; implementation does not choose ids",
+    "name": "construction_for",
+    "signature": "construction_for(normative_row: NormativeAdversarialRow) -> AdversarialConstructionSpec",
+    "semantics": "exact lookup in plan-owned 316 construction records; no expected fields",
     "governed_error_type": "TestContractError"
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
-    "name": "execute_descriptor",
-    "signature": "execute_descriptor(descriptor: AdversarialExecutableCase) -> AdversarialExecutionObservation",
-    "semantics": "executor receives request without expected fields; independent probe records actual production/static effect",
+    "name": "expectation_for",
+    "signature": "expectation_for(row_id: str) -> AdversarialExpectation",
+    "semantics": "exact separate expectation lookup",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
+    "name": "execute_adversarial_construction",
+    "signature": "execute_adversarial_construction(spec: AdversarialConstructionSpec) -> AdversarialExecutionObservation",
+    "semantics": "builder/action/mutation observer/probe/governing call receive construction only",
     "governed_error_type": "TestContractError"
   },
   {
@@ -4758,21 +4786,28 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "evidence_dag_plan_contract",
     "signature": "evidence_dag_plan_contract() -> PlanContractFixture",
-    "semantics": "loads exact frozen v4 plan and exposes parsed plan-owned manifests",
+    "semantics": "load exact frozen v5 plan and expose machine manifests",
     "governed_error_type": "TestContractError"
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
     "name": "load_plan_contract",
     "signature": "load_plan_contract(plan_path: Path) -> PlanContractFixture",
-    "semantics": "extract exact §§5–8 machine blocks; no implementation fallback",
+    "semantics": "extract v5 §§5–11 machine blocks; no implementation fallback",
     "governed_error_type": "TestContractError"
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
-    "name": "census_case",
-    "signature": "census_case(case_id: str) -> StableCensusExecutableCase",
-    "semantics": "lookup exact plan-owned CENSUS-01..21 record",
+    "name": "census_construction",
+    "signature": "census_construction(case_id: str) -> StableCensusConstructionSpec",
+    "semantics": "exact construction lookup for CENSUS-01..21",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "census_expectation",
+    "signature": "census_expectation(case_id: str) -> StableCensusExpectation",
+    "semantics": "separate expectation lookup",
     "governed_error_type": "TestContractError"
   },
   {
@@ -4812,16 +4847,65 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
-    "name": "ORACLE_INSPECTION_RECORDS",
-    "signature": "ORACLE_INSPECTION_RECORDS: tuple[OracleInspectionRecord, ...]",
-    "semantics": "exact 30 plan-owned records parsed from §8.7",
+    "name": "ORACLE_INSPECTION_REQUESTS",
+    "signature": "ORACLE_INSPECTION_REQUESTS: tuple[OracleInspectionRequest, ...]",
+    "semantics": "exact A01–A07/B01–B16/C01–C07 expectation-free requests",
     "governed_error_type": "N/A"
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
-    "name": "inspect_oracle_record",
-    "signature": "inspect_oracle_record(record: OracleInspectionRecord) -> OracleExpectedResult",
-    "semantics": "execute exact plan-owned static inspection",
+    "name": "ORACLE_INSPECTION_EXPECTATIONS",
+    "signature": "ORACLE_INSPECTION_EXPECTATIONS: tuple[OracleInspectionExpectation, ...]",
+    "semantics": "exact separate 30-result comparison truth",
+    "governed_error_type": "N/A"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+    "name": "inspect_oracle_request",
+    "signature": "inspect_oracle_request(request: OracleInspectionRequest) -> OracleInspectionObservation",
+    "semantics": "execute exact mechanism without expectation access",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+    "name": "oracle_expectation_for",
+    "signature": "oracle_expectation_for(surface_id: str) -> OracleInspectionExpectation",
+    "semantics": "exact separate expectation lookup",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+    "name": "compare_oracle_observation",
+    "signature": "compare_oracle_observation(observation: OracleInspectionObservation, expectation: OracleInspectionExpectation) -> bool",
+    "semantics": "external comparator only",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+    "name": "positive_falsifier_for",
+    "signature": "positive_falsifier_for(mechanism: OracleInspectionMechanism) -> tuple[OracleInspectionRequest, SyntheticSourceTree]",
+    "semantics": "one synthetic positive forbidden condition for each mechanism family",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+    "name": "inspect_oracle_request_against_tree",
+    "signature": "inspect_oracle_request_against_tree(request: OracleInspectionRequest, tree: SyntheticSourceTree) -> OracleInspectionObservation",
+    "semantics": "same inspector against synthetic source tree; no expectation",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+    "name": "observation_has_forbidden_match",
+    "signature": "observation_has_forbidden_match(observation: OracleInspectionObservation) -> bool",
+    "semantics": "true only on concrete observed forbidden match/reachability",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+    "name": "oracle_echo_inspector_falsifier",
+    "signature": "oracle_echo_inspector_falsifier() -> bool",
+    "semantics": "replace inspector with constant-ABSENT observation; comparator must return False",
     "governed_error_type": "TestContractError"
   },
   {
@@ -4848,35 +4932,90 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   {
     "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
     "name": "build_adversarial_fixture",
-    "signature": "build_adversarial_fixture(descriptor: AdversarialExecutableCase) -> AdversarialFixture",
-    "semantics": "dispatch exact plan-owned fixture_builder_id; cannot inspect expected fields",
+    "signature": "build_adversarial_fixture(builder_id: str) -> AdversarialFixture",
+    "semantics": "neutral domain fixture with mutation_epoch 0; no expectation/action access",
     "governed_error_type": "TestContractError"
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
     "name": "apply_adversarial_action",
-    "signature": "apply_adversarial_action(descriptor: AdversarialExecutableCase, fixture: AdversarialFixture) -> AdversarialFixture",
-    "semantics": "apply exact plan-owned mutation_action_id; cannot inspect expected fields",
+    "signature": "apply_adversarial_action(action_kind: AdversarialActionKind, action_args: tuple[AdversarialTypedArg, ...], fixture: AdversarialFixture) -> AdversarialFixture",
+    "semantics": "closed typed action only; no expectation access",
     "governed_error_type": "TestContractError"
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
     "name": "install_observation_probe",
-    "signature": "install_observation_probe(descriptor: AdversarialExecutableCase) -> ObservationProbeHandle",
-    "semantics": "activate exact independent probe before governing callable",
+    "signature": "install_observation_probe(probe_id: str, governing_callable_id: str) -> ObservationProbeHandle",
+    "semantics": "probe configuration only; no expected fields",
     "governed_error_type": "TestContractError"
   },
   {
     "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
     "name": "invoke_governing_adversarial_callable",
     "signature": "invoke_governing_adversarial_callable(request: AdversarialExecutionRequest, fixture: AdversarialFixture, probe: ObservationProbeHandle) -> AdversarialExecutionObservation",
-    "semantics": "dispatch exact governing callable with expectation-free request and probe; no expected field access",
+    "semantics": "execute real governing callable/static inspection; request expectation-free",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
+    "name": "observe_post_mutation",
+    "signature": "observe_post_mutation(fixture: AdversarialFixture, invariant: PostMutationInvariant) -> bool",
+    "semantics": "read fixture state directly before governing call; do not trust action receipt",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
+    "name": "compare_adversarial_observation",
+    "signature": "compare_adversarial_observation(observation: AdversarialExecutionObservation, expectation: AdversarialExpectation) -> bool",
+    "semantics": "external comparator only",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
+    "name": "run_stage_replacement_falsifier",
+    "signature": "run_stage_replacement_falsifier(stage: str) -> bool",
+    "semantics": "replace exact named pipeline stage by no-op/echo/wrong behavior; full comparator must return False",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "scan_production_effects",
+    "signature": "scan_production_effects(policy: EffectPolicy) -> EffectScanResult",
+    "semantics": "exact v5 AST/import/local-call transitive scanner",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "SHELL_COMMAND_FAMILY_RULES",
+    "signature": "SHELL_COMMAND_FAMILY_RULES: tuple[ShellCommandFamilyRule, ...]",
+    "semantics": "exact §8.10 command-to-sink rules",
+    "governed_error_type": "N/A"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "plan_family_rule",
+    "signature": "plan_family_rule(family: ShellCommandFamily) -> ShellCommandFamilyRule",
+    "semantics": "exact rule lookup",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "derived_family_sinks",
+    "signature": "derived_family_sinks(contract: ShellContract, family: ShellCommandFamily) -> tuple[tuple[int, ShellSinkKind], ...]",
+    "semantics": "return sinks mechanically derived by parser for exact family",
     "governed_error_type": "TestContractError"
   }
 ]
 ~~~
 
-Every name occurs exactly once in this manifest. A RED snippet may use only a helper/fixture named here or a production callable in §5. Descriptor/oracle modules own only the explicitly listed descriptor functions/collections.
+Fixture lineage is exact:
+
+`evidence_dag_tmp_git_repo`
+→ both `evidence_dag_verified_repository_context` and `evidence_dag_s7_anchor`
+→ `evidence_dag_anchored_s1` / `evidence_dag_build_context`.
+
+The verified-context fixture monkeypatches only `macos_stage_b_evidence_git._discover_repository_root_from_module_location` to return that same `TmpGitRepo.root`, then calls the real production `verify_repository_context` at `TmpGitRepo.head_commit`. No cwd mutation, hidden global repository root, production DI/config/root selector or retained monkeypatch exists.
 
 ## 7. Plan-owned exact new-test inventory
 
