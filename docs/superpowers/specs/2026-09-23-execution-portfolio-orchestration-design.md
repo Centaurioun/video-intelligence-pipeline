@@ -1,6 +1,6 @@
-# Execution Portfolio Orchestration Design v1
+# Execution Portfolio Orchestration Design v2 — Refined Execution-First Portfolio
 
-**Status:** planning/design draft for owner review; no product implementation authority is created by this document  
+**Status:** independently refined planning/design candidate for owner review; no product implementation authority is created by this document  
 **Branch:** planning/execution-portfolio-orchestration-v1  
 **Base:** canonical main at 12e3b199591511f46c9e885008ad69237f462fb7  
 **Purpose:** define the execution-first operating model for completing the remaining Video Intelligence Pipeline product work with multiple parallel Codex/DeepSeek roots, aggressive useful subagent delegation, bounded failure remediation, durable machine-readable execution memory, isolated Git worktrees, and final-only review/certification.
@@ -79,6 +79,29 @@ Until then:
 
 External owner-controlled ChatGPT inspection may occur between Goals, but it is not automatically an execution gate unless the owner says so.
 
+### 2.4 Transition authority — execution MUST NOT start from contradictory canonical policy
+
+This planning branch does not silently override current canonical process contracts.
+
+Current canonical main still contains material rules that conflict with this proposed epoch, including:
+
+- Codex children hard-pinned to `gpt-5.6-luna`;
+- nested delegation disabled by default;
+- mandatory Markdown lane memos under `docs/agent-runs/`;
+- child durability/integration language centered on canonical `main`;
+- default intermediate review/certification waves;
+- a main-sync protocol whose older sections still describe accepted child work flowing directly to `main`;
+- a portfolio resource policy whose writer-controller budget does not yet express the proposed multi-root Codex execution portfolio;
+- repository handoff text that references `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`, which is absent on the reviewed canonical main.
+
+Therefore:
+
+> NO execution Goal may claim this design as governing repository policy until the required process-policy promotion is explicitly approved and committed to canonical main.
+
+The user's current instruction establishes the intended future direction, but this planning branch remains a design candidate. The later main-promotion step must make supersession explicit rather than depending on agents to infer that newer intent cancels older text.
+
+This transition gate prevents two fresh agents from following different valid-looking repository contracts during the same execution epoch.
+
 ---
 
 ## 3. Goal semantics
@@ -114,6 +137,16 @@ Recommended execution-oriented terminal states:
 - GOAL_BLOCKED_ARCHITECTURE_DECISION.
 
 A nonblocking open problem does not prevent GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS.
+
+GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS is valid only when:
+
+- the declared milestone capability is working under its stated acceptance checks;
+- no unresolved problem has `frontier_impact=GOAL_BLOCKER`;
+- no unresolved CRITICAL problem threatens source preservation, evidence/temporal correctness, authorization/security boundaries, data integrity, or the declared capability itself;
+- every deferred problem has a durable problem record and an explicit downstream impact;
+- blocked descendants outside the completed milestone are identified rather than silently forgotten.
+
+A HIGH or CRITICAL label by itself does not automatically define scheduler impact, but safety/integrity-critical defects may not be hidden behind a NON_BLOCKING label.
 
 ---
 
@@ -163,6 +196,32 @@ The actual placement may differ if Git safety or the Codex App requires another 
 
 The .worktrees path must be safely ignored before use if it lives inside the primary working tree.
 
+### 4.2.1 Serialized worktree/ref administration
+
+Parallel roots may share one Git object store, but they must not concurrently administer shared Git topology without coordination.
+
+Before a portfolio wave starts, one short-lived **Portfolio Bootstrap / Worktree Admin** operation should:
+
+- verify the common repository and remote state;
+- allocate unique root IDs, branch names, and worktree paths;
+- create required root branches/worktrees from the exact approved anchor/base;
+- record the assignments in the portfolio manifest;
+- ensure no root worktree points at `main`;
+- release the admin role before substantive root execution begins.
+
+During execution:
+
+- roots may commit and non-force push only their own assigned execution branch;
+- roots must not create/delete/prune sibling root worktrees;
+- roots must not move sibling refs;
+- roots must not rewrite the shared portfolio anchor;
+- `git worktree add/remove/prune` and other topology-changing operations require a serialized WORKTREE_ADMIN lease or equivalent single-owner mechanism;
+- child worktree creation/removal under one root must still respect the repository-wide serialized worktree-administration rule.
+
+This is coordination through durable repository state, not root-to-root chat.
+
+The later implementation plan may choose the simplest reliable lease mechanism available on the host; the design does not require building a distributed lock service.
+
 ### 4.3 No main mutation during portfolio execution
 
 Parallel execution roots do not merge to main.
@@ -191,6 +250,40 @@ When a true dependency requires one block to start from another completed block,
 
 Before starting a multi-root execution wave, create an Execution Portfolio DAG.
 
+### 5.1 Portfolio anchor
+
+Prefer a portfolio-specific anchor rather than letting independent roots infer their own starting state.
+
+A typical portfolio bootstrap may:
+
+1. start from the exact approved canonical/integration base;
+2. create one non-main `execution/portfolio-<id>-anchor` branch;
+3. commit only the compact machine-readable portfolio manifest needed for orchestration;
+4. freeze that anchor SHA;
+5. create independent milestone root branches/worktrees from that anchor.
+
+The anchor is not a merge target and does not authorize product work by itself. Roots do not modify it after freeze.
+
+The manifest should minimally bind:
+
+- portfolio ID;
+- authority/base SHA;
+- anchor SHA;
+- root IDs;
+- root branch/worktree identities;
+- milestone Goal identities;
+- PARALLEL_CLASS;
+- expected write domains;
+- frozen shared-contract references;
+- prohibited scope;
+- heavy-resource constraints;
+- resolved executor/model policy;
+- required terminal handoff artifact per root.
+
+If no portfolio manifest commit is useful for a small execution, the same data may be bound in owner-approved Goal packets; do not create an artifact merely for ceremony.
+
+### 5.2 Per-block record
+
 For every proposed milestone block record:
 
 - milestone identifier;
@@ -208,6 +301,8 @@ For every proposed milestone block record:
 - known problem dependencies.
 
 Only blocks whose dependency relationship permits it should run simultaneously.
+
+Before dispatch, identify **frozen shared-contract surfaces** such as public APIs, schemas, lockfiles, central registries, common config, CLI contracts, and shared provenance/temporal types. Roots may discover that a shared-contract change is necessary, but they must declare it explicitly as a contract delta rather than silently treating their branch-local interpretation as globally authoritative.
 
 The planning goal is not to guarantee zero overlap. The planning goal is:
 
@@ -286,7 +381,7 @@ When a worker finishes:
 
 A finished child is never retained merely to preserve knowledge.
 
-### 6.4 Maximum hierarchy depth
+### 6.4 Maximum hierarchy depth and capability fallback
 
 Default maximum hierarchy:
 
@@ -295,6 +390,38 @@ Root Orchestrator -> Area Lead -> Worker.
 Workers should not spawn another generation by default.
 
 If a worker discovers a need for additional specialization, it returns the need to its Area Lead, which may spawn another worker. This keeps delegation understandable and prevents uncontrolled recursive agent trees.
+
+Nested delegation is a **runtime capability**, not an assumption. At Goal start the root must positively verify whether Area Leads can spawn compliant children with the required model, reasoning, isolation, persistence, and closure controls.
+
+If nested delegation is unavailable or unverifiable:
+
+- do not block the whole Goal merely to preserve the preferred tree;
+- flatten the execution topology to Root -> Workers;
+- optionally retain Area Leads as analysis/scheduling roles whose requested worker tasks are spawned by the root;
+- preserve the same ownership and compact-state semantics.
+
+The three-tier shape is therefore the preferred control topology, not a reason to fabricate unsupported harness behavior.
+
+### 6.5 Stale-base child acceptance
+
+Rolling-frontier execution means the milestone head may advance while a child is working.
+
+Every child handoff must therefore bind its exact `BASE_SHA`.
+
+Before accepting a child commit, the parent compares:
+
+- child base SHA;
+- current milestone head;
+- child changed paths and public-contract deltas;
+- changes integrated into the milestone since the child base.
+
+Disposition:
+
+- **base current:** normal acceptance checks;
+- **base stale, disjoint implementation and contract surfaces:** integrate through a safe non-destructive method and verify focused/regression tests;
+- **base stale with overlapping paths, shared contracts, migrations, or semantic assumptions:** do not blindly cherry-pick/rebase. Park the candidate, inspect the conflict, and spawn a fresh reconciliation/repair worker from the current milestone head when needed.
+
+A child may not hide staleness by rewriting its reported base. Stale-base detection is part of normal rolling-frontier scheduling.
 
 ---
 
@@ -313,9 +440,12 @@ At runtime the root must:
 
 1. inspect the actual spawn/model allowlist exposed by the current Codex harness;
 2. resolve the currently available Luna-family model identifier;
-3. explicitly set both model and reasoning effort on every spawn;
-4. verify the effective child model/reasoning through supported runtime metadata when possible;
-5. record requested family, resolved model, effective model, and effective reasoning.
+3. freeze one concrete `LUNA_MEDIUM_RESOLUTION` for that Goal;
+4. explicitly set both the resolved model and medium reasoning effort on every eligible spawn;
+5. verify the effective child model/reasoning through supported runtime metadata when possible;
+6. record requested family, resolved model, effective model, and effective reasoning.
+
+Do not silently change the concrete Luna generation halfway through a Goal. If the resolved model becomes unavailable, stop new spawns, preserve current work, and either re-resolve through an explicit Goal-level transition or obtain owner direction.
 
 No silent fallback to a non-Luna family should be accepted when the Goal requires Luna Medium.
 
@@ -384,9 +514,15 @@ A compact handoff should contain fields such as:
 - TEST_ENTRYPOINTS;
 - OPEN_PROBLEM_IDS;
 - BLOCKER;
-- STATE_PATH.
+- STATE_PATH;
+- CONSUMED_CONTRACT_REFS;
+- PRODUCED_CONTRACT_DELTAS;
+- UNPLANNED_SHARED_SURFACES;
+- ASSUMPTION_CHANGES.
 
 Detailed recoverable information belongs in Git/code/tests or machine-readable execution state.
+
+A terminal root milestone also emits one compact `milestone-handoff.json` (or equivalent schema-bound artifact) containing the same cross-root integration fields plus exact test entrypoints and open Problem IDs. This is an integration input, not a narrative review memo.
 
 ### 8.4 Context Curator
 
@@ -447,11 +583,26 @@ Operating loop:
 
 This is continuous rolling-frontier scheduling.
 
-### 9.3 Heavy resource constraints remain separate
+### 9.3 Slot saturation and backpressure
+
+When all usable child slots are occupied:
+
+- do not terminate productive children merely to satisfy a new task;
+- keep newly READY work in the scheduler queue;
+- prioritize critical-path unblocks over lower-value optional work when a slot opens;
+- use long/event-driven waits rather than tight polling when the harness supports it;
+- let the root perform only nondelegable scheduling/integration/verification work while waiting;
+- immediately refill a slot after a terminal child is verified and closed.
+
+The system optimizes useful throughput, not simultaneous-agent count.
+
+### 9.4 Heavy resource constraints remain separate
 
 Large logical agent counts do not create permission for unlimited heavy model, FFmpeg, GPU/MPS, media, or external-resource execution.
 
 Resource leases remain governed by actual measured capacity and current authority.
+
+Root-writer concurrency and heavy-resource concurrency are different budgets. A later canonical resource-policy update must express them separately so that four lightweight isolated root writers do not accidentally imply four concurrent heavy model/FFmpeg jobs.
 
 ---
 
@@ -468,23 +619,45 @@ Normal execution should not generate:
 - per-agent Markdown essays;
 - redundant status documents.
 
-### 10.2 Machine-oriented state
+### 10.2 Machine-oriented state: ephemeral vs durable
 
-Where execution state must survive agent closure or context compaction, prefer a compact machine-readable surface such as:
+Do not force all scheduler telemetry into Git.
+
+Use two state classes:
+
+**Ephemeral scheduler state**
+- active queues;
+- transient slot assignments;
+- polling/wait state;
+- disposable runtime diagnostics.
+- may remain local/gitignored and may be reconstructed.
+
+**Durable execution state**
+- exact portfolio/Goal identity and authority;
+- accepted root/lane heads;
+- terminal handoffs;
+- open/resolved Problem records needed by later work;
+- unplanned shared surfaces and contract deltas;
+- terminal blocker/Goal disposition;
+- evidence required to reconstruct after session loss.
+- must be committed on the owning execution/convergence branch before the relevant agent is closed.
+
+Prefer compact machine-readable paths such as:
 
     .orchestration/
-      runs/<goal-id>/
-        state.jsonl
-        areas/
-        lanes/
-        incidents/
-        convergence/
+      portfolios/<portfolio-id>/manifest.json
+      goals/<goal-id>/handoff.json
+      goals/<goal-id>/lanes/<lane-id>.json
+      problems/<goal-id>/<problem-id>.json
+      convergence/<portfolio-id>/...
 
-The exact path and schema may be finalized in the later implementation plan.
+Avoid one global append-only JSONL file shared by all parallel roots; it would manufacture merge conflicts. Shard durable records by portfolio/Goal/problem identity and generate indexes later if useful.
+
+The exact schema may be finalized in the later implementation plan.
 
 These files are scheduler/execution memory, not product architecture documentation.
 
-They may remain execution-branch-local unless a later integration decision determines that a subset should become durable project history.
+They may remain execution-branch-local until convergence determines which durable records must travel with the integrated execution history.
 
 ### 10.3 Git remains the primary engineering memory
 
@@ -541,7 +714,28 @@ Frontier impact describes scheduler effect.
 
 A HIGH/NON_BLOCKING issue and a MEDIUM/GOAL_BLOCKER issue are both possible.
 
-### 11.3 Recommended fields
+### 11.3 Problem record state and identity
+
+Each Problem receives a stable unique ID within its Goal/portfolio namespace and a status such as:
+
+- OPEN;
+- INVESTIGATING;
+- REPAIRING;
+- RESOLVED;
+- DEFERRED;
+- SUPERSEDED.
+
+Root-cause state should be explicit, for example:
+
+- UNKNOWN;
+- HYPOTHESIZED;
+- EVIDENCE_SUPPORTED;
+- CONFIRMED_FOR_CURRENT_REPAIR;
+- DISPROVEN.
+
+Do not call a root cause confirmed merely because one agent proposed it.
+
+### 11.4 Recommended fields
 
 Each problem record should contain enough structured data to answer:
 
@@ -571,7 +765,7 @@ Each problem record should contain enough structured data to answer:
 - blocked descendants/dependencies;
 - next action.
 
-### 11.4 Resolved problems are retained
+### 11.5 Resolved problems are retained
 
 Do not delete a resolved problem.
 
@@ -618,9 +812,21 @@ Logs, source inspection, or multiple diagnostic commands supporting the same hyp
 
 Default maximum:
 
-three root-cause-confirmed failed remediation generations for the same load-bearing problem.
+three evidence-supported failed remediation generations for the same load-bearing problem/root-cause family.
 
-Do not guess a fourth fix merely because agents remain available.
+A generation counts only when it contains:
+
+- an evidence-supported root-cause hypothesis or repair target;
+- a concrete behavior-changing repair;
+- an observed verification result.
+
+A typo, invalid command, broken test harness, or mechanically malformed patch that never exercised the intended repair does not consume a remediation generation; it is attempt noise and should still be recorded when useful.
+
+Do not reset the three-generation budget by merely renaming the same hypothesis. A genuinely new root-cause family may begin a new bounded budget only when new evidence materially changes the diagnosis and the Problem record captures that transition.
+
+Authorization, source-preservation, evidence-integrity, or destructive-safety failures bypass ordinary retry optimism: they fail closed and cannot be retried into a wider scope.
+
+Do not guess a fourth repair merely because agents remain available.
 
 After exhaustion:
 
@@ -669,6 +875,14 @@ This keeps maintenance event-driven rather than bureaucratic.
 
 Each parallel root gets an expected write domain.
 
+Ownership is tracked at three levels where applicable:
+
+- **exclusive implementation paths** — expected to be written by only one active root;
+- **shared-contract surfaces** — public API/schema/config/lockfile/registry surfaces that multiple roots may consume and must treat as frozen assumptions unless a delta is declared;
+- **generated/derived surfaces** — outputs that should not become coordination primitives.
+
+A root that must alter a shared-contract surface records both `UNPLANNED_SHARED_SURFACE` and a structured `PRODUCED_CONTRACT_DELTA`, including known consumers and compatibility impact.
+
 However, real implementation may reveal a necessary shared surface that planning did not predict.
 
 The root should not automatically stop merely because it must touch a shared interface.
@@ -715,9 +929,9 @@ These correspond conceptually to the owner's illustrative E/F/G/H model, but the
 
 Use a fresh root Codex when the portfolio is large enough to benefit from a clean context.
 
-This root receives the exact completed branch heads.
+This root receives the exact completed branch heads and terminal milestone handoffs.
 
-Its job is read-mostly analysis, not merge.
+Its job is read-mostly analysis of product branches, not merge. It may write only its own convergence-state branch/artifacts.
 
 It may use many subagents to inspect:
 
@@ -731,11 +945,22 @@ It may use many subagents to inspect:
 - test/fixture contract interactions;
 - problem-catalog interactions;
 - migration/order constraints;
-- likely integration ordering.
+- likely integration ordering;
+- consumed-contract reference vs produced-contract delta mismatches;
+- exported symbol/signature changes;
+- schema compatibility and migration ordering;
+- dependency/lockfile conflicts;
+- CLI/config behavior conflicts;
+- test-fixture assumptions;
+- temporal/provenance/evidence-domain semantics;
+- unresolved Problem interactions;
+- cases where Git reports no textual conflict but two branches encode incompatible assumptions.
+
+A practical semantic-conflict matrix should be derived from each root's changed paths, public interfaces, consumed contracts, produced deltas, shared surfaces, dependency changes, migrations, tests, and open Problems.
 
 It records the findings on its own convergence branch/state surface.
 
-It does not merge A/B/C/D merely because analysis is complete.
+It does not merge milestone branches merely because analysis is complete.
 
 ### 14.3 Phase 2 — Resolution Design
 
@@ -769,6 +994,8 @@ Use the same execution-first rules:
 ### 14.5 Phase 4 — Integration
 
 Only after actual overlaps and required remediations are understood should an integration root combine the milestone branches in dependency-safe order.
+
+The order is derived from the actual dependency/shared-contract graph, not alphabetical branch order or completion time.
 
 The integration root:
 
@@ -815,6 +1042,8 @@ This prevents hidden context coupling and makes later reconciliation reproducibl
 ## 16. Remote/local bootstrap before execution
 
 Before the first major execution portfolio begins, run a dedicated repository convergence Goal.
+
+Goal 0 must reconcile repository state without also becoming the branch-hygiene campaign. Fetching/pruning remote-tracking refs is allowed as ordinary non-destructive Git synchronization; deleting historical project branches is not.
 
 Its purpose is to make the local execution environment and remote repository state mutually understood without destructive synchronization.
 
@@ -868,6 +1097,11 @@ Use Superpowers by trigger, not as a checklist.
 
 ### Completion assertions
 - verification-before-completion.
+
+### Later planning
+- writing-plans only after this architecture and the canonical policy transition are owner-approved.
+
+When writing-plans is later used, repository/owner instructions override its generic execution handoff where that handoff would reintroduce per-task reviewer gates. The implementation plan must point to the approved Execution Portfolio execution method rather than silently selecting an incompatible default.
 
 ### Explicitly deferred during ordinary execution
 - requesting-code-review;
@@ -954,59 +1188,176 @@ Return to the owner for:
 
 ---
 
-## 21. Six-Cycle iterative refinement applied to this design
 
-### Cycle 1 — Authority and purpose
+## 21. Canonical policy transition required before execution
 
-Gap considered:
-parallelism could accidentally widen execution authority or recreate the old review/certification treadmill.
+The refined design exposes a real transition problem: current main contains mutually incompatible process rules. Execution must not begin while fresh agents can legitimately choose either the old or new behavior.
 
-Refinement:
-separated code-completion work from review/certification; preserved all existing protected/provider/production/destructive boundaries; made final review a later owner-directed phase.
+### REQUIRED_BEFORE_EXECUTION
 
-### Cycle 2 — Throughput and decomposition
+The later controlled main-promotion task should reconcile at least:
 
-Gap considered:
-one long-lived root with many children still creates a single context and scheduling bottleneck.
+- `AGENTS.md` — remove generation-specific Codex child pinning, establish the approved LUNA/medium resolution rule, replace intermediate certification defaults for this epoch, permit bounded nested delegation when runtime capability is verified, and point to the execution-portfolio policy;
+- `docs/INDEX.md` — make the governing execution-policy reading order unambiguous;
+- `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md` — create the currently referenced-but-missing canonical execution policy from the owner-approved refined design;
+- `docs/architecture/SUBAGENT_LANE_PROTOCOL.md` — transition from mandatory Markdown lane memos/main-centric durability to compact machine state, execution-branch integration, optional verified nested delegation, stale-base handling, and final-only review semantics for this epoch;
+- `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md` — remove the remaining generation-specific model pin and ordinary-development review requirements, add multi-root branch isolation, portfolio anchor/worktree administration, and execution-first completion semantics;
+- `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md` — remove the older implication that accepted child work is normally integrated/pushed to canonical main during every turn; preserve main synchronization/observation while making execution-branch durability primary during portfolio Goals;
+- `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` — record the new current execution epoch and next action after policy promotion so fresh sessions do not restart old Gate/review frontiers;
+- `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` — replace the missing-protocol reference with the now-real policy and reconcile the older one-root/four-Gate topology text with the approved execution portfolio;
+- `docs/portfolio/portfolio-v1/resource-policy-v2.yaml` — distinguish root-writer concurrency from heavy-resource concurrency and remove ambiguity that would incorrectly treat the historical two-controller Gate budget as the permanent limit for independent lightweight Codex milestone roots.
 
-Refinement:
-added portfolio-level parallel roots plus child-level rolling-frontier concurrency. Large independent milestone blocks may execute simultaneously in isolated worktrees.
+### RECOMMENDED_BEFORE_EXECUTION
 
-### Cycle 3 — Context-window pressure
+- `docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md` — align its Gate-centric role/model text with the common execution-portfolio architecture before DeepSeek is used as an execution root. It becomes REQUIRED before the first DeepSeek execution under this model.
 
-Gap considered:
-many worker results and debugging histories could refill root contexts despite subagent delegation.
+### DEFER_UNTIL_AFTER_FIRST_EXECUTION
 
-Refinement:
-clean child contexts, self-contained task packets, compact handoffs, Context Curator, machine-readable execution state, aggressive child closure, and fresh-root convergence phases.
+- optional optimizations to machine-state schemas/indexes that are not needed for Goal 0 or the first portfolio;
+- any additional concurrency tuning that should be based on measured contention/throughput rather than speculation;
+- final review/certification policy for the completed product epoch.
 
-### Cycle 4 — Failure and learning
+### HISTORICAL_ONLY / DO_NOT_TOUCH
 
-Gap considered:
-automatic debugging can become infinite; simply abandoning failures loses engineering knowledge.
+Do not rewrite:
 
-Refinement:
-introduced the Problem Catalog, independent severity/frontier-impact dimensions, retained resolved solutions, explicit not-attempted approaches, incident cells, and a three-generation remediation ceiling.
+- historical audits/reviews/certification records;
+- old lane memos and historical agent-run evidence;
+- historical model provenance showing `gpt-5.6-luna` where that was actually used;
+- frozen Gate designs/specifications merely to modernize orchestration wording;
+- `docs/project/00_PROJECT_CHARTER.md` unless durable mission/evidence/Gate invariants themselves change.
 
-### Cycle 5 — Parallel branch convergence
+### Promotion discipline
 
-Gap considered:
-planning cannot predict every file/interface overlap, and Git textual conflicts do not capture semantic conflicts.
+The main-promotion task should be one bounded process-policy change with its own exact diff and verification. It must not merge product implementation branches or perform the 177-branch cleanup.
 
-Refinement:
-allowed isolated unplanned shared-surface changes with explicit recording; prohibited cross-root repair; introduced analysis-before-merge convergence and optional fresh roots for analysis, resolution design, remediation, and integration.
-
-### Cycle 6 — Complexity/YAGNI
-
-Gap considered:
-the orchestration system itself could become another project and reintroduce documentation overhead.
-
-Refinement:
-limited hierarchy to three tiers, avoided fixed agent quotas, preferred simple JSON/JSONL execution state, deferred exact schema implementation, prohibited routine Markdown review/audit output, and made convergence phases collapsible when trivial.
+After promotion, fresh agents should have one unambiguous current execution policy.
 
 ---
 
-## 22. Design invariants
+## 22. Fresh-session recovery contract
+
+A fresh root must be able to recover without old chat context.
+
+Minimum recovery chain:
+
+1. canonical `AGENTS.md` and execution-policy reading order;
+2. current project handoff;
+3. exact portfolio manifest/anchor SHA;
+4. assigned Goal packet and root branch/worktree identity;
+5. durable Goal/lane handoff state;
+6. Problem records relevant to the Goal;
+7. exact Git heads and remote durability state;
+8. current resolved model identity and resource leases.
+
+No active agent identity is inferred from UI history alone.
+
+If durable state and Git disagree, Git plus the higher repository/owner authority wins and the discrepancy is recorded before new work.
+
+---
+
+## 23. Future branch-hygiene prerequisites — separate task only
+
+The later branch-reduction task should classify branches from evidence, never from age/name alone.
+
+For each local/remote branch, collect where observable:
+
+- branch head SHA;
+- local vs remote presence;
+- active worktree attachment;
+- open PR/issue relationship;
+- whether head is reachable from current main or an accepted integration/preservation ref;
+- count/list of commits unique to the branch relative to appropriate current refs;
+- references from current authority/handoff/spec/plan/run evidence;
+- historical/audit/recovery significance;
+- supersession/replacement relation;
+- whether a preservation tag/ref is needed before deletion;
+- whether dirty/uncommitted work exists in an attached worktree;
+- whether branch deletion would orphan evidence needed for current/future work.
+
+Candidate dispositions for that later task may include:
+
+- KEEP_ACTIVE;
+- KEEP_AUTHORITY_OR_EVIDENCE;
+- PRESERVE_THEN_DELETE_CANDIDATE;
+- DELETE_CANDIDATE;
+- UNKNOWN_NEEDS_INVESTIGATION.
+
+No deletion occurs in the current design-refinement task.
+
+---
+
+## 24. Six-Cycle iterative refinement applied to this design
+
+### Cycle 1 — Authority / scope / owner intent
+
+Material gap found:
+the proposed execution-first policy contradicted several still-canonical main rules. Treating the planning branch as if it silently superseded them would let fresh agents choose incompatible behaviors.
+
+Refinement:
+added an explicit no-execution-before-policy-promotion gate, retained all protected/provider/model-download/production/destructive boundaries, and kept verification distinct from review.
+
+Regression check:
+the design creates no implementation authority and still requires explicit owner decisions for restricted runtime scope and main integration.
+
+### Cycle 2 — Internal consistency / repository alignment
+
+Material gaps found:
+`THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md` is referenced by current handoff text but absent; current main also retains generation-specific Luna pinning, Markdown lane memos, main-centric integration language, disabled nested delegation, and certification defaults.
+
+Refinement:
+defined the exact canonical policy-transition surface and a version-agnostic per-Goal Luna resolution freeze.
+
+Regression check:
+historical audits/model provenance remain untouched; only current process-policy files are candidates for later promotion.
+
+### Cycle 3 — Throughput / context / subagent architecture
+
+Material gaps found:
+multi-root linked worktrees can still race on shared worktree/ref administration; rolling children can return from stale bases; nested delegation may not be supported by every harness; slot saturation behavior was unspecified.
+
+Refinement:
+added Portfolio Bootstrap/Worktree Admin serialization, portfolio anchor/manifest, stale-base acceptance rules, nested-delegation flattening fallback, explicit backpressure behavior, and separate root-writer vs heavy-resource budgets.
+
+Regression check:
+no fixed agent quota was introduced and useful concurrency remains adaptive.
+
+### Cycle 4 — Failure / Problem Catalog / autonomous repair
+
+Material gaps found:
+one global JSONL would create artificial cross-root merge conflicts; problem state/root-cause confidence were underspecified; the three-generation budget could be gamed or consumed by malformed attempts; completion-with-deferred-problems lacked safety criteria.
+
+Refinement:
+sharded Problem records by Goal/problem ID, separated ephemeral from durable state, added explicit Problem/root-cause states, tightened remediation-generation accounting, and constrained GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS.
+
+Regression check:
+resolved knowledge is retained without forcing narrative Markdown or an always-growing shared file.
+
+### Cycle 5 — Cross-root convergence / integration / main hygiene
+
+Material gaps found:
+changed-path comparison alone cannot find semantic contract conflicts; integration ordering was underspecified; current main does not yet provide one coherent process policy.
+
+Refinement:
+added consumed-contract/produced-delta handoffs, semantic-conflict matrices, dependency-derived integration order, read-mostly convergence analysis, explicit main-promotion classifications, and future branch-hygiene prerequisites.
+
+Regression check:
+parallel roots still remain isolated and no automatic main merge was introduced.
+
+### Cycle 6 — Simplicity / YAGNI / executability / recovery
+
+Material gap found:
+adding portfolio coordination could itself become a bureaucracy.
+
+Refinement:
+kept the curator optional, kept three tiers as a preferred maximum with a flattening fallback, used one compact portfolio manifest plus sharded durable state, left exact schemas/locking mechanisms to the later implementation plan, and defined a minimal fresh-session recovery chain.
+
+Regression check:
+the design adds only controls that prevent concrete context, Git, concurrency, recovery, or integration failure modes; it does not require new review/certification documents.
+
+---
+
+## 25. Design invariants
 
 The following should be treated as load-bearing for the later implementation plan:
 
@@ -1031,25 +1382,38 @@ The following should be treated as load-bearing for the later implementation pla
 19. later integration occurs on an isolated branch, not main;
 20. main integration is an explicit owner decision;
 21. Codex child policy is version-agnostic Luna family + medium reasoning resolved against the actual runtime allowlist;
-22. final review/certification is a later separate epoch.
+22. final review/certification is a later separate epoch;
+23. execution does not begin until contradictory canonical process policy is reconciled on main;
+24. one portfolio anchor/manifest binds parallel-root identities and assumptions when useful;
+25. Git worktree/ref administration is serialized even when substantive roots run concurrently;
+26. every child handoff binds its exact base and stale candidates are checked before integration;
+27. shared-contract deltas are explicit rather than silently assumed;
+28. durable Problem state is sharded to avoid manufactured cross-root conflicts;
+29. one concrete Luna/medium resolution is frozen per Goal;
+30. GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS cannot hide unresolved Goal blockers or critical safety/integrity defects;
+31. every completed root emits a compact integration-oriented milestone handoff;
+32. fresh sessions reconstruct from canonical policy + manifest + Git + durable state, not chat history.
 
 ---
 
-## 23. Next design step
+## 26. Next design step
 
 This document is intentionally a design/specification, not the executable portfolio plan.
 
-After owner review and iterative refinement, the next planning stage should:
+After owner approval of this refined design:
 
-1. verify the then-current repository state;
-2. define Goal 0 repository convergence in exact operational terms;
-3. inventory remaining executable capability gaps;
-4. produce the Execution Portfolio DAG;
-5. identify the first set of truly parallel milestone roots;
-6. assign exact expected ownership domains;
-7. identify hard/soft dependencies;
-8. define completion tests/capability outcomes;
-9. prepare the owner-facing Codex Goal packets;
-10. leave convergence-phase Goal details adaptive until real branch heads exist.
+1. perform one bounded canonical-main process-policy promotion using the classifications in §21;
+2. independently verify that fresh-session authority is coherent and the missing throughput protocol now exists;
+3. perform the later separate branch-hygiene task only after its own owner-approved prompt/plan;
+4. define Goal 0 repository convergence in exact operational terms;
+5. verify the then-current repository state after Goal 0;
+6. inventory remaining executable capability gaps;
+7. produce the Execution Portfolio DAG and optional portfolio anchor manifest;
+8. identify the first set of truly parallel milestone roots;
+9. assign exact expected ownership/shared-contract domains;
+10. identify hard/soft dependencies and heavy-resource constraints;
+11. define completion tests/capability outcomes;
+12. prepare the owner-facing Codex Goal packets;
+13. leave convergence-phase Goal details adaptive until real branch heads exist.
 
 No Codex execution should be started from this document alone.
