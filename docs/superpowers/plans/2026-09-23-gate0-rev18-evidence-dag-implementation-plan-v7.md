@@ -1,10 +1,10 @@
-# Gate-0 Revision-18 Evidence-DAG Implementation Plan v6 — V5 Review Remediation Successor
+# Gate-0 Revision-18 Evidence-DAG Implementation Plan v7 — V6 Review Remediation Successor
 
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:subagent-driven-development or superpowers:executing-plans only after a later explicit implementation authorization. This document is a plan, not execution authority. Steps use checkbox syntax when executed later.
 
-**Goal:** implement the final owner-approved Gate-0 Revision-18 Recovery Evidence-DAG and Tier-1 synthetic enforcement surface without widening Revision 18, while closing the four remaining validated v5 plan-review blockers and preserving the current NOT_OBSERVED runtime-evidence state.
+**Goal:** implement the final owner-approved Gate-0 Revision-18 Recovery Evidence-DAG and Tier-1 synthetic enforcement surface without widening Revision 18, while closing exactly the three accepted V6-review blockers V7-01, V7-02 and V7-03 and preserving all independently accepted V6 closures.
 
-**Architecture:** frozen. Option-A + A2R + M1R remain final; C² is unchanged and `C2_AMENDMENT_REQUIRED=NO`. V6 adds only plan-owned mechanical closure required by the accepted v5 review convergence; Revision-18 architecture is unchanged.
+**Architecture:** frozen. Option-A + A2R + M1R remain final; C² is unchanged and `C2_AMENDMENT_REQUIRED=NO`. V7 changes only implementation-plan mechanical contracts for controlled verifier inputs, Path namespace default-deny, and independent scanner-policy conformance. Revision-18 architecture is unchanged.
 
 **Tech Stack:** CPython standard library; existing Gate-0 helpers; pytest 8.3.3; bounded Git CLI object plumbing; existing Stage-B shell build boundary. No new dependency.
 
@@ -17,22 +17,19 @@
 - `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`;
 - `GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`;
 - exact five-field N4a retained primitive; no new retained field/node/evidence class;
-- semantic/provider timestamps are irrelevant to this plan and cannot become exact edit authority;
 - `tests/gate0/conftest.py` remains byte-unchanged.
 
 ## Review Focus
 
-1. exact-instance provenance: equal-value/copy/reconstruction must fail before any filesystem/process leaf;
-2. plan-owned verification: implementation cannot author its own expected test/interface/census/oracle/adversarial truth;
-3. static shell data-flow: aliases must still prove S2/signing/destination source-to-sink binding;
-4. transitive side effects: local wrapper indirection must not hide process/network/host traversal;
-5. historical equivalence: every pre-change Gate-0 node keeps its exact per-node outcome.
+1. controlled verifier identity: every command-consumed base/plan/phase input must be machine-bound, START/END-equal and independently checked against later explicit authorization;
+2. Path namespace default deny: only explicitly policy-carried harmless Path calls may be safe; every other normalized Path callable is EFFECT_UNKNOWN unless already classified as traversal;
+3. scanner-policy conformance: the production scanner source region is plan-owned exact bytes and independently checked by the controlled verifier before FV3;
+4. exact-instance provenance and retained V6 authority/expectation separation must not regress;
+5. row160/source-form, pytest-recorder, exact-stdin and historical-equivalence closures must remain compatible except where V7 directly changes a controlled verifier body.
 
 ---
 
-
-
-## 1. Frozen authority, v6 successor identity and non-regression line
+## 1. Frozen authority, v7 successor identity and non-regression line
 
 ### 1.1 Plan lineage
 
@@ -40,12 +37,13 @@
 - failed v2 plan blob: `e0eae8ea0a34a5f06c6d0d4e9ea11e62dc4ab1f2`
 - failed v3 plan blob: `aa63f52007d1e3d8b80e4c03dc1bdd5cb14468e6`
 - failed v4 plan blob: `fc5599caeaabe32878e1b56de75207265bad3b59`
-- failed v5 review subject / v6 base: `66bdb5dac8a7e1fbe1fbb7560c419763d4149a7d`
 - failed v5 plan blob: `7df69992b520def485eb4a1cda6b7f0fe8982fdd`
-- v6 branch: `planning/gate0-rev18-implementation-plan-v6`
-- v6 path: `docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v6.md`
+- failed v6 review subject / exact v7 base: `290f09b6363d963ce5b2b8cb699100f3a1ad78ba`
+- failed v6 plan blob: `8f324fe3951b307b4f634346cff37552d2ef38d8`
+- v7 branch: `planning/gate0-rev18-implementation-plan-v7`
+- v7 path: `docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md`
 
-V1 through v5 remain immutable historical review evidence. V6 is a new successor and does not edit any prior plan.
+V1 through V6 remain immutable historical review evidence. V7 is a new successor and does not edit any prior plan.
 
 ### 1.2 Final approved Revision-18 authority
 
@@ -55,82 +53,67 @@ V1 through v5 remain immutable historical review evidence. V6 is a new successor
 - final owner approval commit: `51c18a8f96f54b670ef6c7d8b9c2700828a0c3c1`
 - final owner approval blob: `3f6230e8663e4267eddf7cada1608ea5396708b2`
 
-Preserved exactly:
+Preserved owner-level design tokens:
 
-`G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`
+- `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`
+- `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`
+- `G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1`
 
-`G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`
+`C2_AMENDMENT_REQUIRED=NO`.
 
-`G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1`
+### 1.3 Binding V6-review convergence
 
-`C2_AMENDMENT_REQUIRED=NO`
+- moderator convergence: `f7fb6ecc60ea0b135f7bde87c301f2f47309060f` / blob `b49b59c505382a27eaadb4918d96fe49c72166a1`;
+- moderator intake: `3b7fc3157419e3c34d69c8b6553c842b594c9b39` / blob `e9819950d80532641617083ae729956295539280`;
+- V6R-1: `3fc599180c10ca1edc3227cb3365fa3e0d92d20b` / blob `67155dd74664d4fbc6233a4e0c978b09a242e815` / accepted `V6R1-F01`;
+- V6R-2: `1e3f1cc9fc39d3ed131b090c57e81550104f2a3d` / blob `151d433117ae6e6ee4ed05f0e6b35840e575cd8c` / accepted `V6R2-F01,V6R2-F02`;
+- V6R-3: `9d1bf908f55931d0fc1d5a6c1e9e68b804af86d9` / blob `6c8b3562e3589eb97fe4d91c3509ddc994a7b9f8` / PASS.
 
-### 1.3 Binding v5-review convergence
+The moderator accepted exactly three unique material plan blockers and `ARCHITECTURE_DECISION_REQUIRED=NO`.
 
-Moderator convergence commit/blob:
+### 1.4 Preserved V6 closures
 
-`35fcf85b8a3c4858b6613d2d2ab6516de2e61a90` /
-`50cdb498c1646e7d6a4a0d09a64f031345534c17`.
+V7 preserves without redesign:
 
-Source reviewer memos:
-
-- V5R-1 PASS: commit `3d741691a8a1c7575c69b1b65e3138d6a7e9aa33`, blob `e5c523a33b73f8b5478ecd424ea34094faebac9b`
-- V5R-2: commit `a92110f1d24f5afffb36e0618c58ebd74513d8dc`, blob `e8c194ead65461cbd7ce64380b4a95e79b2b1cbc`
-- V5R-3: commit `0057c04cfa893686b33ce2ff475ee7614a7ca3e5`, blob `13f28f68877ae841691943a5ea0e691c1e03c2dd`
-
-The moderator validated exactly four unique material plan blockers, zero nonblocking findings and zero architecture-decision findings. All four are `PLAN_REMEDIATION_WITHIN_APPROVED_REV18`.
-
-### 1.4 Preserved v5 closures
-
-V6 preserves without redesign:
-
-- V5-01 fixture binding;
-- V5-02 one TmpGitRepo -> exact S7 -> real VerifiedRepositoryContext -> AnchoredS1/build-context lineage;
-- V5-03 CensusFS exact FV8 protocol truth;
-- V5-04 closed seven-family shell sink classifier;
-- V5-06 hook-order-independent historical baseline;
-- V5-09 PRE/POST exact changed-path equality;
-- V5-10 stable-census expectation separation;
-- V5-11 oracle expectation separation;
-- VerifiedRepositoryContext provenance;
-- AnchoredS1 provenance;
-- exact-instance opaque handles;
-- deterministic empty-origin build environment;
-- M1R one-argument classifier;
-- RR18-2-N01 0/1/2/3;
-- exact native serialization;
-- exact 32-hop precedence;
-- Mach-O 8/54/43;
-- exact five-field N4a primitive;
-- P20 closed two-key set;
-- row-21 retained-only/no-reobservation;
-- capability/event honesty;
-- `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`;
-- `GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`;
-- acyclic task graph, safe rolling frontier, duplicate writer paths zero and Tasks 1-15 TDD structure.
+- exact pytest 8.3.3 recorder semantics, strict/non-strict XPASS distinction, XFAIL/FAILED/ERROR/SKIPPED and duplicate-terminal rejection;
+- V5-06 hook-order-independent historical baseline and one recorder shared by baseline/FV1/FV2;
+- V6-03 `NONE | EXACT_BYTES`, capture-before-execution, same captured bytes to child, START/END stdin equality, exact argv/cwd/sequencing/manifest uniqueness and altered-stdin rejection;
+- one machine `EffectPolicy`, empty os/asyncio harmless allowlists, multiprocessing fail-closed, empty network allowlist, exact three process leaves, shell-true fail-closed, unknown-external/unresolved-dynamic fail-closed and local-wrapper propagation;
+- V6R-3 exact 13-entry source-form registry, used-id equality, `CALLABLE_MEASURER_PARAMETER`, row160 normative hash `6b5133644514246d1d83ec6a1fd8edf88e0c5c2a354a93b24fb2e35afc1a688d`, STATIC_REJECT / `row 5 negative scan fails`, expectation separation and anti-echo;
+- VerifiedRepositoryContext, AnchoredS1, exact-instance handles, deterministic empty-origin environment, M1R one-argument classifier, RR18-2-N01 0/1/2/3, exact native serialization, 32-hop precedence, Mach-O 8/54/43, five-field N4a, P20 closed set, row21 retained-only/no-reobservation, capability/event honesty;
+- source-form architecture and all 316 construction/expectation records unchanged.
 
 ## 2. Current evidence and authorization state
 
-These values are invariants of this plan and ordinary synthetic implementation/testing:
+`PYTHON_NATIVE_CLOSURE_BASELINE = NOT_OBSERVED`
 
-PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED
+`GENERATION_B_ELIGIBILITY = BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`
 
-GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE
+`IMPLEMENTATION_AUTHORIZED = NO`
 
-This plan does not authorize or claim profile-freeze measurement, owner baseline pinning, venv creation, host dependency/runtime scanning as evidence, otool or /usr/bin/file execution, Homebrew/pip activity, dependency installation/download, real build/sign execution, Generation B, live Stage B, provider/model activity, network egress, protected/archive media, runtime-policy approval or Gate promotion.
+`PROFILE_FREEZE_MEASUREMENT_AUTHORIZED = NO`
 
-Synthetic filesystem, runtime-profile, signed-image and repository fixtures are capability fixtures only.
+`BUILD_SIGN_AUTHORIZED = NO`
 
-## 3. V6 remediation closure map
+`GENERATION_B_AUTHORIZED = NO`
 
-| Finding | Binding v6 closure |
+`LIVE_STAGE_B_AUTHORIZED = NO`
+
+`PROVIDER_MODEL_ACTIVITY_AUTHORIZED = NO`
+
+`PROTECTED_MEDIA_AUTHORIZED = NO`
+
+No activity prohibited by the owner prompt is authorized by this plan.
+
+## 3. V7 remediation closure map
+
+| Accepted finding | Binding V7 closure |
 |---|---|
-| V6-01 / V5R2-F01 | §§4.1/7/10 + Task 1 freeze pytest-8.3.3-aware non-strict XPASS, strict XPASS, XFAIL, ordinary failure/error/skip/pass and duplicate-terminal semantics; the strict case runs a real nested pytest case |
-| V6-02 / V5R2-F02 | §§5/7/10 + Task 1 make `EffectPolicy` and the serialized policy exactly field-equivalent; security-relevant calls are positive-rule/default-deny with transitive local effects and no scanner-author widening |
-| V6-03 / V5R2-F03 | §§4.2/7/10 + Task 1 bind every controlled command to argv plus stdin mode/count/SHA-256 and an exact plan-owned command manifest; FV4 rejects altered stdin under identical argv |
-| V6-04 / V5R3-F01 | §§5/7/8.9 + Task 13 replace row-160 `UNKNOWN` by `CALLABLE_MEASURER_PARAMETER` and freeze the complete 13-entry source-form registry with exact bytes/properties/observers |
+| V7-01 / V6R1-F01 | §§4.2/4.2.1/7/10.1/10.4/10.6.1 + Task 1 bind exact command-consumed control inputs in `CommandLedgerEvent.control_inputs`; externally authorized implementation-base SHA and approved V7 plan Git-blob identity are values, canonical V7 plan path is exact, phase is closed PRE/POST; START/END and FV4 require exact equality; FV1/shared driver independently verify canonical path + approved V7 blob before reading plan truth |
+| V7-02 / V6R2-F01 | §§5.2/7/10.3 + Task 1 add machine-carried `path_harmless_call_allowlist`, exact Path binding normalization and `path_unlisted_callable_policy=EFFECT_UNKNOWN_FAIL_CLOSED`; the sole traversal leaf remains exact CensusFS `list_entries -> os.scandir` |
+| V7-03 / V6R2-F02 | §§7/10.3.1/10.6.1 + Task 1 freeze exact plan-owned `scan_production_effects` source bytes; the controlled FV driver independently compares implementation source bytes/digest and rejects scanner-only widening even when the widened symbol is absent from production roots |
 
-No closure changes the Revision-18 DAG, owner decisions, evidence vocabulary, P19/P20 semantics, C², the five-field retained primitive, or runtime authority.
+No closure changes Revision-18 architecture or runtime authority.
 
 ## 4. Future implementation-run preconditions, exact pytest recorder and controlled-run ledger
 
@@ -442,28 +425,24 @@ Baseline fields remain exactly: `schema`, `base_sha`, `pre_deselection_node_ids`
 
 ### 4.2 Controller-owned command ledger
 
-Before Task 1, the implementation controller initializes untracked `.git/gate0-rev18-controlled-run-ledger-v2.jsonl`. This verification metadata is not Gate evidence and creates no evidence class.
+Before Task 1, the implementation controller initializes untracked `.git/gate0-rev18-controlled-run-ledger-v3.jsonl`. This verification metadata is not Gate evidence and creates no evidence class.
 
-Every direct controller-spawned plan command emits two canonical JSON events: START then END. Exact fields are the frozen `CommandLedgerEvent` fields in §5.2. `stdin_mode` is the closed enum `NONE | EXACT_BYTES`.
+Every direct controller-spawned plan command emits START then END. V7 retains exact argv/cwd/selected-environment/stdin binding and adds one separate exact machine field: `control_inputs`.
 
-Rules:
+- START/END agree byte-for-byte on argv, cwd, environment, control_inputs, task_step_id, stdin_mode, stdin_octets and stdin_sha256.
+- NONE remains exactly 0/null. EXACT_BYTES remains capture-before-execution, identical child bytes, identical START/END metadata.
+- `control_inputs` is an ordered tuple of exact `(key,value)` pairs. Its key sequence must equal `AllowedControlledCommand.required_control_keys` exactly. Missing, extra or reordered keys fail.
+- `G0_REV18_IMPLEMENTATION_BASE` must equal the exact later authorization-provided lowercase 40-hex implementation-base SHA.
+- `G0_REV18_V7_PLAN_PATH` must equal exactly `docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md`.
+- `G0_REV18_APPROVED_PLAN_BLOB` must equal the exact later authorization-provided lowercase 40-hex Git blob of the approved V7 plan; path text without matching bytes is insufficient.
+- `G0_REV18_VERIFY_PHASE` is exactly `PRE_RECEIPT | POST_RECEIPT` and must equal FV4's requested phase.
+- all commands not listed with required control keys must carry an empty control_inputs tuple; extra authority-like environment or control fields do not widen identity.
 
-- NONE: `stdin_octets=0`, `stdin_sha256=null`; any nonzero count or digest fails.
-- EXACT_BYTES: before child execution the controller extracts/captures the exact plan block bytes, computes exact octet count and SHA-256, emits START, passes **those same captured bytes** as child stdin, then emits END with identical stdin metadata.
-- START/END must agree byte-for-byte on argv, cwd, selected environment, task_step_id, stdin_mode, stdin_octets and stdin_sha256.
-- END alone carries the exact integer exit status; START carries null.
-- `event_sequence` is strictly increasing from 1 with no gaps; `command_sequence` is strictly increasing per command.
-- argv token `${GATE0_PY}` is not a wildcard: the validator substitutes the exact value recorded under selected environment key `GATE0_PY` and compares the resulting argv tuple exactly.
-- `EXACT_REPOSITORY_ROOT` means normalized cwd must equal the verified repository root.
-- shell expansion, globbing, alternate interpreters, extra argv, missing argv and extra environment-policy keys do not widen a manifest record.
-
-For an EXACT_BYTES record, the manifest digest/count below is mechanically derived from the exact v6 here-doc body identified by `stdin_block_id`. FV4 reparses the v6 plan, extracts those bytes under the same law, recomputes count/SHA-256, and requires exact equality with the manifest **before** inspecting ledger events. Thus a plan code-block change without the corresponding mechanically derived manifest change fails FV4.
-
-The exact selected environment policy is:
+The ordinary selected environment remains exactly:
 
 ~~~json
 {
-  "schema": "G0_REV18_V6_SELECTED_ENV_POLICY_V1",
+  "schema": "G0_REV18_V7_SELECTED_ENV_POLICY_V1",
   "selected_keys": [
     "GATE0_PY",
     "PYTHONPATH",
@@ -480,21 +459,40 @@ The exact selected environment policy is:
 }
 ~~~
 
-The exact allowed controlled-command manifest is §4.2.1 below; its three EXACT_BYTES records bind PRETASK_BASELINE_PY, FV1_PY and FV_DRIVER_PY.
+Behavior-defining verifier authority is separately machine-carried:
 
-The pre-Task-1 worktree snapshot command is the exact manifest record `PRETASK_WORKTREE_SNAPSHOT`; its stdout bytes are stored untracked at `.git/gate0-rev18-pre-task1-worktree-v1.bin`. Later FV4 rejects newly generated paths matching: `.venv/**`, `.venv-gate0/**`, `venv/**`, `.stage-b-build/**`, `**/.build/**`, `profile-freeze/**`, `provider-output/**`, `protected-media/**`, `media/**`, `models/**`, `renders/**`, `output/**`, `outputs/**`.
+~~~json
+{
+  "schema": "G0_REV18_V7_CONTROL_INPUT_POLICY_V1",
+  "canonical_v7_plan_path": "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md",
+  "fields": [
+    {"name": "G0_REV18_IMPLEMENTATION_BASE", "value_rule": "EXACT_LATER_AUTHORIZATION_LOWER_HEX_40"},
+    {"name": "G0_REV18_V7_PLAN_PATH", "value_rule": "EXACT_CANONICAL_V7_REPOSITORY_RELATIVE_PATH"},
+    {"name": "G0_REV18_APPROVED_PLAN_BLOB", "value_rule": "EXACT_LATER_AUTHORIZATION_V7_GIT_BLOB_LOWER_HEX_40"},
+    {"name": "G0_REV18_VERIFY_PHASE", "value_rule": "EXACT_ONE_OF_PRE_RECEIPT_POST_RECEIPT"}
+  ],
+  "task_step_required_keys": {
+    "PRETASK_BASELINE_CAPTURE": ["G0_REV18_IMPLEMENTATION_BASE"],
+    "FV1_EXACT_TEST_SET": ["G0_REV18_V7_PLAN_PATH", "G0_REV18_APPROVED_PLAN_BLOB"],
+    "FV2_FV3_FV4_FV5_FV6_FV8_DRIVER": ["G0_REV18_V7_PLAN_PATH", "G0_REV18_APPROVED_PLAN_BLOB", "G0_REV18_IMPLEMENTATION_BASE", "G0_REV18_VERIFY_PHASE"]
+  },
+  "all_other_task_steps_required_keys": []
+}
+~~~
 
-The direct controller-command ledger is scoped to direct plan commands. Verifier-owned Git subprocess leaves invoked *inside* production/test helpers remain separately bounded by FV3's exact process-leaf policy and FV5/VCS corroboration; they are not silently promoted to additional controller command shapes.
+A later explicit implementation authorization is incomplete and MUST stop before Task 1 unless it supplies both `AUTHORIZED_IMPLEMENTATION_BASE_SHA` and `AUTHORIZED_V7_PLAN_BLOB`. No implementation helper may invent/discover them.
 
-FV4 remains deliberately bounded: it certifies the controlled authorized implementation run plus observable repository/worktree/static evidence; it does not claim unknown external host history.
+FV4 recomputes each EXACT_BYTES body from the approved V7 plan. PRETASK_BASELINE_PY is unchanged from V6. FV1_PY and FV_DRIVER_PY change only for V7-01/V7-03 and receive freshly recomputed exact octet/digest values.
 
-### 4.2.1 Exact allowed controlled-command manifest
+The pre-Task-1 snapshot and prohibited-generated-path rules, direct-command scope, exact command/event sequencing and bounded no-host-history claim remain V6-exact.
+
+### 4.2.1 Exact allowed controlled-command manifest### 4.2.1 Exact allowed controlled-command manifest
 
 The following manifest is the sole direct-controller command allowlist. A ledger event pair not matching exactly one record fails FV4. A manifest record may be used more than once only when the plan explicitly repeats that verification step after review remediation; each occurrence still receives a new `command_sequence`.
 
 ~~~json
 {
-  "schema": "G0_REV18_V6_ALLOWED_CONTROLLED_COMMANDS_V1",
+  "schema": "G0_REV18_V7_ALLOWED_CONTROLLED_COMMANDS_V1",
   "records": [
     {
       "task_step_id": "ENV_PYTEST_VERSION_CHECK",
@@ -506,6 +504,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -522,6 +521,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -535,6 +535,9 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [
+        "G0_REV18_IMPLEMENTATION_BASE"
+      ],
       "stdin_mode": "EXACT_BYTES",
       "stdin_block_id": "PRETASK_BASELINE_PY",
       "expected_stdin_octets": 3741,
@@ -551,6 +554,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -567,6 +571,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -584,6 +589,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -599,6 +605,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -615,6 +622,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -631,6 +639,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -646,6 +655,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -661,6 +671,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -677,6 +688,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -693,6 +705,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -708,6 +721,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -723,6 +737,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -739,6 +754,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -755,6 +771,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -770,6 +787,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -785,6 +803,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -801,6 +820,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -817,6 +837,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -832,6 +853,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -847,6 +869,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -863,6 +886,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -879,6 +903,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -894,6 +919,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -909,6 +935,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -925,6 +952,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -941,6 +969,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -956,6 +985,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -971,6 +1001,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -987,6 +1018,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1003,6 +1035,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1019,6 +1052,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1034,6 +1068,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1051,6 +1086,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1068,6 +1104,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1085,6 +1122,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1100,6 +1138,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1116,6 +1155,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1132,6 +1172,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1147,6 +1188,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1162,6 +1204,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1179,6 +1222,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1196,6 +1240,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1213,6 +1258,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1228,6 +1274,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1245,6 +1292,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1262,6 +1310,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1279,6 +1328,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1294,6 +1344,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1311,6 +1362,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1328,6 +1380,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1345,6 +1398,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1360,6 +1414,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1377,6 +1432,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1394,6 +1450,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1411,6 +1468,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1426,6 +1484,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1442,6 +1501,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1458,6 +1518,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1472,6 +1533,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1488,6 +1550,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1503,6 +1566,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1516,10 +1580,14 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [
+        "G0_REV18_V7_PLAN_PATH",
+        "G0_REV18_APPROVED_PLAN_BLOB"
+      ],
       "stdin_mode": "EXACT_BYTES",
       "stdin_block_id": "FV1_PY",
-      "expected_stdin_octets": 1183,
-      "expected_stdin_sha256": "71c2dc7755156b008b639c9805bc3487c4958bd9be66e0d049265055d031f39b"
+      "expected_stdin_octets": 1847,
+      "expected_stdin_sha256": "c2d804325b95e79abbcba08a2523888e6822125ca69e41aacbeb6cb64e3e217a"
     },
     {
       "task_step_id": "FV2_FV3_FV4_FV5_FV6_FV8_DRIVER",
@@ -1529,10 +1597,16 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [
+        "G0_REV18_V7_PLAN_PATH",
+        "G0_REV18_APPROVED_PLAN_BLOB",
+        "G0_REV18_IMPLEMENTATION_BASE",
+        "G0_REV18_VERIFY_PHASE"
+      ],
       "stdin_mode": "EXACT_BYTES",
       "stdin_block_id": "FV_DRIVER_PY",
-      "expected_stdin_octets": 916,
-      "expected_stdin_sha256": "e95cac418661c273caab9157bdf17d51f8e9a952f386122dd47bcad25edd69d4"
+      "expected_stdin_octets": 4357,
+      "expected_stdin_sha256": "4e7092fb8678db10dfacdd411140cb2bc5e0190cb5b7ac1b2d511fd71687fd4c"
     },
     {
       "task_step_id": "FV7_STATIC_PYTEST",
@@ -1545,6 +1619,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "PYTHONPATH_SRC_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1559,6 +1634,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1573,6 +1649,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -1588,6 +1665,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "cwd_policy": "EXACT_REPOSITORY_ROOT",
       "selected_environment_policy": "CONTROLLER_SELECTED_ENV_EXACT",
+      "required_control_keys": [],
       "stdin_mode": "NONE",
       "stdin_block_id": null,
       "expected_stdin_octets": 0,
@@ -23130,7 +23208,7 @@ from tests.gate0.unit.evidence_dag_fixtures import ExactOutcomeRecorder
 
 if pytest.__version__ != "8.3.3":
     raise SystemExit("pinned pytest 8.3.3 required")
-plan = load_plan_contract(Path(os.environ["G0_REV18_V6_PLAN_PATH"]))
+plan = load_plan_contract(Path(os.environ["G0_REV18_V7_PLAN_PATH"]))
 expected = plan.expand_expected_new_test_node_ids()
 if len(expected) != 942 or len(set(expected)) != 942:
     raise SystemExit("FV1 inventory mismatch")
@@ -23350,14 +23428,14 @@ from tests.gate0.unit.evidence_dag_interface_manifest import (
     verify_fv2, verify_fv3, verify_fv4, verify_fv5, verify_fv6, verify_fv8,
 )
 
-plan = Path(os.environ["G0_REV18_V6_PLAN_PATH"])
+plan = Path(os.environ["G0_REV18_V7_PLAN_PATH"])
 base = os.environ["G0_REV18_IMPLEMENTATION_BASE"]
 phase = os.environ["G0_REV18_VERIFY_PHASE"]
 if phase not in {"PRE_RECEIPT", "POST_RECEIPT"}:
     raise SystemExit("invalid verification phase")
 
 baseline = Path(".git/gate0-rev18-prechange-baseline-v4.json")
-ledger = Path(".git/gate0-rev18-controlled-run-ledger-v2.jsonl")
+ledger = Path(".git/gate0-rev18-controlled-run-ledger-v3.jsonl")
 before = Path(".git/gate0-rev18-pre-task1-worktree-v1.bin")
 receipt = Path("docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md") if phase == "POST_RECEIPT" else None
 
@@ -24669,7 +24747,7 @@ Dependencies: Tasks 14,15. This task exists for a later explicitly authorized im
 Verification environment must set:
 
 ~~~bash
-export G0_REV18_V6_PLAN_PATH=docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v6.md
+export G0_REV18_V7_PLAN_PATH=docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v6.md
 export G0_REV18_IMPLEMENTATION_BASE="<explicit-authorized-base-sha>"
 export G0_REV18_VERIFY_PHASE=PRE_RECEIPT
 ~~~
