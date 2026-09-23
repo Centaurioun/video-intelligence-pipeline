@@ -23955,12 +23955,16 @@ def scan_production_effects(policy: EffectPolicy) -> EffectScanResult:
 Mechanical conformance is independent of implementation classification results:
 
 - the exact controlled `FV_DRIVER_PY` extracts the block from the already blob-verified V7 plan, recomputes SHA-256, reads the implementation module, requires exactly one marker pair and byte-identical region;
-- it parses the whole implementation module and requires exactly one top-level `scan_production_effects` definition with no other top-level binding/rebinding of that name;
-- only after those checks pass does it call implementation `verify_fv3`;
-- an extra hard-coded safe symbol, renamed/extra safe-list constant, hidden special-case branch or other policy-preserving scanner-body widening changes bytes and fails even when the widened symbol is absent from production roots;
-- the source block obtains all behavior-defining safe sets/rules from the sole `EffectPolicy`; the only literal namespace names are structural dispatch names needed to interpret the policy fields.
+- it parses the whole implementation module and requires exactly one top-level `scan_production_effects` definition with no other direct top-level binding/rebinding of that name;
+- it independently compiles the **plan-owned scanner bytes** as a reference callable, normalizes both reference and implementation code objects while excluding filename/line-table noise, and requires exact bytecode/constant/name/variable/freevar/cellvar identity;
+- it rejects implementation defaults/kwdefaults/closures not present in the plan-owned callable;
+- it independently parses the sole effect-policy JSON from the already approved plan bytes, executes both the plan-owned reference scanner and implementation scanner over that same policy/current production-root source set, and requires exact result equality;
+- it then independently rejects every reference finding except PROCESS at one of the exact three policy leaves or TRAVERSAL at the exact one CensusFS leaf; NETWORK and EFFECT_UNKNOWN always fail;
+- only after those independent checks pass does it call implementation `verify_fv3`;
+- an extra hard-coded safe symbol, renamed/extra safe-list constant, hidden special-case branch, dynamic callable-code replacement or other policy-preserving scanner-body widening cannot be certified merely because the widened symbol is absent from production roots;
+- the source block obtains all behavior-defining safe sets/rules from the sole `EffectPolicy`; literal namespace names in the executable grammar only dispatch policy fields and do not create an independent safe allowance.
 
-The unit helper `verify_effect_scanner_source_contract` mirrors the law for TDD, but the controlled FV driver repeats it independently and does not call the implementation scanner/classifier as its conformance oracle.
+The unit helper `verify_effect_scanner_source_contract` mirrors the byte/AST law for TDD, but the controlled FV driver is the final independent oracle and never calls the implementation classifier to decide what reference behavior should be.
 
 ### 10.4 FV4 — argv + exact-stdin + exact-control-input controlled-run honesty
 
