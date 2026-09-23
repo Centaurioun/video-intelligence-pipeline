@@ -1605,8 +1605,8 @@ The following manifest is the sole direct-controller command allowlist. A ledger
       ],
       "stdin_mode": "EXACT_BYTES",
       "stdin_block_id": "FV_DRIVER_PY",
-      "expected_stdin_octets": 4357,
-      "expected_stdin_sha256": "c01d5d66aa27da7081376d197973040c98f9e0210c1bb82559214d2ad4b1a829"
+      "expected_stdin_octets": 7631,
+      "expected_stdin_sha256": "63240745a3c1e0848db2c53c2f68e47e0dbca7005cabe09c81b183f8f08cf015"
     },
     {
       "task_step_id": "FV7_STATIC_PYTEST",
@@ -23990,9 +23990,12 @@ Run exactly:
 PYTHONPATH=src "$GATE0_PY" - <<'PY'
 import ast
 import hashlib
+import json
 import os
 import re
+import types
 from pathlib import Path
+import tests.gate0.unit.evidence_dag_fixtures as fixturemod
 from tests.gate0.unit.evidence_dag_interface_manifest import (
     verify_fv2, verify_fv3, verify_fv4, verify_fv5, verify_fv6, verify_fv8,
 )
@@ -24076,6 +24079,90 @@ for node in tree.body:
     if rebound:
         raise SystemExit("scanner top-level rebind")
 
+def code_signature(code):
+    return (
+        code.co_argcount,
+        code.co_posonlyargcount,
+        code.co_kwonlyargcount,
+        code.co_nlocals,
+        code.co_flags,
+        code.co_code,
+        tuple(
+            code_signature(value) if isinstance(value, types.CodeType) else value
+            for value in code.co_consts
+        ),
+        code.co_names,
+        code.co_varnames,
+        code.co_freevars,
+        code.co_cellvars,
+    )
+
+reference_namespace = {
+    "EffectPolicy": fixturemod.EffectPolicy,
+    "EffectKind": fixturemod.EffectKind,
+    "EffectScanFinding": fixturemod.EffectScanFinding,
+    "EffectScanResult": fixturemod.EffectScanResult,
+}
+exec(
+    compile(scanner_contract.decode("utf-8"), "<approved-v7-scanner>", "exec"),
+    reference_namespace,
+)
+reference_scanner = reference_namespace["scan_production_effects"]
+implementation_scanner = fixturemod.scan_production_effects
+if code_signature(implementation_scanner.__code__) != code_signature(reference_scanner.__code__):
+    raise SystemExit("scanner callable code mismatch")
+if implementation_scanner.__defaults__ is not None or implementation_scanner.__kwdefaults__ is not None:
+    raise SystemExit("scanner callable defaults mismatch")
+if implementation_scanner.__closure__ is not None:
+    raise SystemExit("scanner callable closure mismatch")
+
+policy_heading = "### 10.3 FV3 — one plan-owned machine effect policy\n"
+policy_tail = plan_source.split(policy_heading, 1)[1]
+policy_text = policy_tail.split("~~~json\n", 1)[1].split("\n~~~", 1)[0]
+policy_mapping = json.loads(policy_text)
+if policy_mapping["schema"] != "G0_REV18_V7_EFFECT_POLICY_V1":
+    raise SystemExit("effect policy schema mismatch")
+policy = types.SimpleNamespace(
+    **{
+        key: tuple(value) if isinstance(value, list) else value
+        for key, value in policy_mapping.items()
+    }
+)
+reference_result = reference_scanner(policy)
+implementation_result = implementation_scanner(policy)
+
+def result_signature(result):
+    return (
+        tuple(
+            (
+                finding.kind.value,
+                finding.module,
+                finding.function,
+                finding.symbol,
+                finding.line,
+            )
+            for finding in result.findings
+        ),
+        tuple(result.resolved_local_edges),
+    )
+
+if result_signature(implementation_result) != result_signature(reference_result):
+    raise SystemExit("scanner implementation/reference behavior mismatch")
+
+allowed_process = set(policy_mapping["allowed_process_leaves"])
+allowed_traversal = policy_mapping["allowed_traversal_leaf"]
+for finding in reference_result.findings:
+    leaf = f"{finding.module}.{finding.function}"
+    if finding.kind.value in {"NETWORK", "EFFECT_UNKNOWN"}:
+        raise SystemExit(f"forbidden production effect:{finding.kind.value}:{leaf}:{finding.symbol}")
+    if finding.kind.value == "PROCESS" and leaf not in allowed_process:
+        raise SystemExit(f"unapproved process leaf:{leaf}")
+    if (
+        finding.kind.value == "TRAVERSAL"
+        and f"{leaf} -> {finding.symbol}" != allowed_traversal
+    ):
+        raise SystemExit(f"unapproved traversal leaf:{leaf}:{finding.symbol}")
+
 baseline = Path(".git/gate0-rev18-prechange-baseline-v4.json")
 ledger = Path(".git/gate0-rev18-controlled-run-ledger-v3.jsonl")
 before = Path(".git/gate0-rev18-pre-task1-worktree-v1.bin")
@@ -24090,7 +24177,7 @@ verify_fv8(plan)
 PY
 ~~~
 
-The exact stdin block id is `FV_DRIVER_PY`; exact body = **4357 octets**, SHA-256 `c01d5d66aa27da7081376d197973040c98f9e0210c1bb82559214d2ad4b1a829`. The driver has no fallback. It independently proves approved V7 plan identity and scanner-source conformance before FV3. PRE_RECEIPT uses `receipt=None`; POST_RECEIPT requires the exact receipt path and exact ledger/control-input/static/VCS agreement.
+The exact stdin block id is `FV_DRIVER_PY`; exact body = **7631 octets**, SHA-256 `63240745a3c1e0848db2c53c2f68e47e0dbca7005cabe09c81b183f8f08cf015`. The driver has no fallback. It independently proves approved V7 plan identity, exact scanner source bytes, normalized callable code-object identity, reference/implementation result equality, and allowed-leaf policy compliance before FV3. PRE_RECEIPT uses `receipt=None`; POST_RECEIPT requires the exact receipt path and exact ledger/control-input/static/VCS agreement.
 
 ### 10.7 FV7 — static shell proof only
 
