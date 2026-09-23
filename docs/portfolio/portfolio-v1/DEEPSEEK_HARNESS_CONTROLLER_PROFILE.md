@@ -1,80 +1,196 @@
-# Portfolio-v1 DeepSeek Harness Controller Profile
+# DeepSeek Harness Controller Profile — Execution Portfolio v1
 
-**Status:** ACTIVE PREFERRED EXECUTOR PROFILE
+**Status:** CURRENT DEEPSEEK EXECUTOR PROFILE  
+**Scope:** DeepSeek Harness used as an Execution Portfolio root/controller.  
+**Common orchestration authority:** `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`  
+**Current resource authority:** `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
 
-This file defines the runtime/controller behavior expected when a Gate is driven by DeepSeek Harness. It supplements, but never overrides, canonical project authority, Gate-local coordinator state, shared contracts, or resource limits.
+Historical Gate-specific DeepSeek controller branches, evidence, and `resource-policy-v2.yaml` remain historical provenance. This profile does not rewrite their past model or resource settings.
 
-## Required preflight
+## 1. Model and reasoning policy
 
-A Gate root session must verify before substantive work:
+DeepSeek retains the currently verified executor-specific policy unless the owner explicitly replaces it.
 
-- correct Gate worktree path and controller branch;
-- current `origin/main` and Gate branch heads;
-- Gate-local `COORDINATOR_STATE.md`;
-- current canonical handoff and state-maintenance protocol;
-- exact shared-contract bindings and cross-Gate dependency SHAs;
-- availability of durable Goal controls;
-- availability of goal-round continuation if autonomous continuation is intended;
-- availability of at least one subagent delegation backend/tool if subagent execution is intended.
+Current policy:
 
-If capability verification fails, stop with `GOAL_BLOCKED_TECHNICAL` or a more specific Gate-local capability blocker.
+- parent/root: `deepseek-flash` with reasoning `high`;
+- child `off`: deterministic/mechanical collection or verification only;
+- child `low`: default for bounded straightforward implementation/analysis;
+- child `high`: architecture, systematic debugging, security/adversarial work, evidence reconciliation, synthesis, complex implementation;
+- child `max`: prohibited by default and requires explicit owner authorization.
 
-## Root agent role
+A child assigned `off` or `low` that discovers materially harder reasoning must stop with `ESCALATION_REQUIRED`; the parent may respawn that scope as a fresh `high` child.
 
-The root agent is controller/scheduler/integrator/verifier. Keep its live context deliberately bounded and prefer repository evidence over conversation history.
+Do not silently self-escalate.
 
-Continuously maintain a rolling READY frontier:
+Do not inherit Codex LUNA policy.
 
-`verify authority -> discover READY work -> bind exact dependencies -> allocate ownership -> delegate -> collect -> verify -> integrate -> persist -> refill`
+## 2. Required root preflight
 
-Never manufacture duplicate work to keep children busy.
+Before substantive work:
 
-## Durable Goal template
+- verify correct repository/worktree/branch;
+- fetch/compare current origin/main;
+- verify assigned execution branch/remote state;
+- bind exact Goal/portfolio base or anchor SHA;
+- read current project handoff;
+- read throughput, lane, durability, sync, and resource-v3 policies;
+- verify subagent backend if delegation is intended;
+- verify nested child delegation separately if Area Leads are expected to spawn Workers;
+- verify current model/reasoning identities through supported runtime metadata when possible;
+- verify heavy-resource lease state before heavy execution.
 
-Use one durable Goal per Gate root session with semantics equivalent to:
+Failure to verify a preferred capability does not automatically block the Goal when the policy defines a safe fallback.
 
-> Advance this Gate to the highest scientifically defensible and currently authorized dependency-safe maturity state. Execute all genuine READY reversible work, using independent subagents where useful. Preserve exact authority/dependency SHAs and evidence classes. When no READY work remains, terminate as current-frontier complete or park/block on the exact dependency, authorization, architecture, or technical condition rather than inventing work or weakening the Gate.
+## 3. Root role
 
-Allowed frontier outcomes:
+The root is primarily:
 
-- `GOAL_COMPLETE_CURRENT_FRONTIER`
-- `GOAL_PARKED_UPSTREAM_DEPENDENCY`
-- `GOAL_BLOCKED_AUTHORIZATION`
-- `GOAL_BLOCKED_TECHNICAL`
-- `GOAL_NEEDS_ARCHITECTURE_REVIEW`
+`CONTROLLER -> SCHEDULER -> DEPENDENCY MANAGER -> MILESTONE-BRANCH INTEGRATOR -> VERIFIER`
 
-## Subagent operating rules
+Keep root live context bounded.
 
-- Use separate-context children for genuine independent work.
-- Child prompts must be complete and self-contained.
-- Prefer one-shot children for bounded work; use continuable children only when later adjacent follow-up is genuinely needed.
-- Read-only children may share the Gate worktree.
-- Writer children require exclusive path ownership or isolated temporary child branch/worktree.
-- Parent/controller integrates accepted child work.
-- Completed child sessions should not remain active merely for context retention; durable repository artifacts are the memory.
-- Temporary writer worktrees must be safely removed after integration and remote durability verification.
+Delegate substantive work whenever clean ownership exists.
 
-## Executor exclusivity
+Use repository/Git state rather than conversation history as durable memory.
 
-One active writer controller per Gate branch.
+## 4. Goal semantics
 
-Preferred active executor: `DEEPSEEK_HARNESS`.
+One root handles one milestone Goal at a time.
 
-Codex is allowed for admin synchronization, fallback/recovery, or separately authorized verification. Codex must not write a Gate controller branch while a Harness writer controller is active on that branch, and Harness must not take over while Codex has an active writer task without an explicit handoff.
+Goal means useful product milestone, not a micro-task.
 
-## Resource limits
+Continue through:
 
-DeepSeek Harness subagent availability does not expand portfolio-v1 heavy-resource authority.
+- ordinary child completion;
+- ordinary test failure;
+- ordinary repair attempts;
+- newly opened READY work.
 
-- max candidate-writer Gate controllers: 2
-- heavy local model/FFmpeg/runtime lease: 1
-- canonical integration lanes: 1
-- Git worktree administration: serialized
+Return only at the terminal conditions defined by the throughput/durability protocols.
 
-Research/review subagents may scale adaptively when genuinely independent and resource-light.
+## 5. Delegation
 
-## Evidence discipline
+Preferred topology:
 
-Subagent reports are candidate evidence until independently verified against repository/runtime artifacts. Never promote child assertions merely because multiple children agree.
+`Root -> Area Lead -> Worker`
 
-The canonical evidence classes remain `MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`, and `EDITORIAL_INFERENCE`. `NOT_OBSERVED` remains an availability/state marker.
+only when compliant nested delegation is positively supported.
+
+Otherwise flatten to:
+
+`Root -> Workers`
+
+Child task packets are self-contained and bind:
+
+- Goal/lane ID;
+- exact BASE_SHA;
+- task;
+- read/write scope;
+- model/reasoning;
+- tests;
+- contract refs;
+- Problem IDs;
+- durable state path.
+
+## 6. Writer isolation
+
+One active writer controller per exact branch.
+
+Writer children require:
+
+- exclusive path ownership; or
+- isolated child branch/worktree.
+
+A DeepSeek root never writes another active root's branch.
+
+DeepSeek and Codex may both participate in a portfolio only on separately assigned branches/worktrees.
+
+No executor takeover of an active writer branch without explicit durable handoff.
+
+## 7. Rolling frontier
+
+Continuously:
+
+`verify authority -> discover READY -> allocate ownership -> delegate -> collect -> stale-base/contract check -> integrate/park -> persist -> close -> refill`
+
+Do not manufacture duplicate work.
+
+Do not leave useful READY capacity idle while the root performs delegable work.
+
+## 8. Durable state
+
+Code/tests live in commits.
+
+Scheduler/problem state is compact and machine-readable.
+
+Terminal children return compact handoffs.
+
+Long per-child Markdown essays are not required for ordinary execution.
+
+Historical lane memos remain historical evidence.
+
+## 9. Failure handling
+
+Use systematic-debugging.
+
+Behavior changes use TDD where applicable.
+
+Default maximum:
+
+three evidence-supported failed repair generations for the same load-bearing Problem/root-cause family.
+
+After exhaustion:
+
+- persist Problem state;
+- park affected descendants;
+- continue independent READY work;
+- return only if the remaining Goal is actually blocked.
+
+## 10. Resource limits
+
+DeepSeek child count does not expand heavy-resource authority.
+
+Current resource-v3 policy distinguishes:
+
+- adaptive logical root/child writers;
+- serialized worktree administration;
+- heavy local execution lease;
+- FFmpeg/model-heavy lease;
+- canonical-main integration budget.
+
+Without new accepted measurement/authority:
+
+- heavy local execution max concurrent = 1;
+- FFmpeg/model-heavy execution max concurrent = 1;
+- canonical-main integration max concurrent = 1.
+
+## 11. Review/certification epoch
+
+Ordinary execution does not allocate reviewer/certifier swarms.
+
+Formal review/certification is deferred to the later owner-directed final epoch.
+
+Verification, tests, systematic-debugging, and evidence discipline remain mandatory.
+
+## 12. Evidence discipline
+
+Subagent assertions are candidate state until checked against repository/runtime artifacts needed for the claimed fact.
+
+Canonical evidence classes remain:
+
+- MEASURED;
+- MATCHED;
+- VISUALLY_OBSERVED;
+- AUDIO_OBSERVED;
+- EDITORIAL_INFERENCE.
+
+`NOT_OBSERVED` remains an availability/state marker.
+
+Do not upgrade evidence strength silently.
+
+## 13. Main boundary
+
+DeepSeek execution roots never merge canonical main.
+
+Canonical-main integration requires explicit owner authorization for the exact integrated state.
