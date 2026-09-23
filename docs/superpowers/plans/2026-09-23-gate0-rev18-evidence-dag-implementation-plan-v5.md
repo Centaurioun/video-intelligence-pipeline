@@ -579,7 +579,8 @@ This section is normative. No implementation file may redefine expected truth.
     "values": [
       "SWIFT_BUILD",
       "MKDIR",
-      "CP",
+      "CP_INFO",
+      "CP_PRODUCT",
       "CODESIGN_SIGN",
       "CODESIGN_VERIFY",
       "ECHO"
@@ -5042,8 +5043,7 @@ The verified-context fixture monkeypatches only `macos_stage_b_evidence_git._dis
 
 FV1 does not import an implementation-authored expected set. The exact plan-owned expansion grammar is:
 
-~~~json
-{
+~~~json{
   "schema": "G0_REV18_V5_EXPECTED_NEW_TEST_NODE_IDS_V1",
   "singletons": [
     "tests/gate0/unit/test_evidence_constants.py::test_rev18_closed_enum_and_failure_sets",
@@ -5949,7 +5949,8 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
       "ids": [
         "SWIFT_BUILD",
         "MKDIR",
-        "CP",
+        "CP_INFO",
+        "CP_PRODUCT",
         "CODESIGN_SIGN",
         "CODESIGN_VERIFY",
         "ECHO"
@@ -6087,7 +6088,7 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
 
 Expansion law: start with every singleton literal; for each parameter family append `[` + each listed id + `]` to the exact prefix; sort the resulting list; require pre-deduplication cardinality == set cardinality.
 
-The v5 grammar expands to exactly **913** node IDs. Duplicate node IDs = 0. Implementation may not add, remove or rename an Evidence-DAG test node without a later approved plan successor.
+The v5 grammar expands to exactly **914** node IDs. Duplicate node IDs = 0. Implementation may not add, remove or rename an Evidence-DAG test node without a later approved plan successor.
 
 ## 8. Load-bearing algorithm/test closure
 
@@ -20812,7 +20813,7 @@ Implementation ownership remains the accepted v3 mapping: P1 Task5; P2 Task5; P3
 
 ### 10.1 FV1 — exact plan-owned collection and exact execution
 
-The exact expected v5 set is the §7 expansion: **913** unique node IDs, duplicate IDs zero. Execution command is exactly:
+The exact expected v5 set is the §7 expansion: **914** unique node IDs, duplicate IDs zero. Execution command is exactly:
 
 ~~~bash
 PYTHONPATH=src "$GATE0_PY" - <<'PY'
@@ -20824,7 +20825,7 @@ from tests.gate0.unit.evidence_dag_fixtures import ExactOutcomeRecorder
 
 plan = load_plan_contract(Path(os.environ["G0_REV18_V5_PLAN_PATH"]))
 expected = plan.expand_expected_new_test_node_ids()
-if len(expected) != 913 or len(set(expected)) != 913:
+if len(expected) != 914 or len(set(expected)) != 914:
     raise SystemExit("FV1 inventory mismatch")
 recorder = ExactOutcomeRecorder()
 code = pytest.main(["-q", "-ra", *expected], plugins=[recorder])
@@ -20836,14 +20837,14 @@ if tuple(snap["executed_node_ids"]) != tuple(sorted(expected)):
     raise SystemExit("FV1 execution mismatch")
 if snap["deselected_node_ids"] or snap["collection_errors"]:
     raise SystemExit("FV1 deselection/collection error")
-if len(outcomes) != 913 or any(outcomes[n] != "PASSED" for n in expected):
+if len(outcomes) != 914 or any(outcomes[n] != "PASSED" for n in expected):
     raise SystemExit("FV1 terminal outcome mismatch")
 if code != 0:
     raise SystemExit(code)
 PY
 ~~~
 
-FV1 requires: collected pre-deselection set == exact plan set; executed set == exact plan set; one terminal status per expected node; PASSED=913; FAILED=0; ERROR=0; SKIPPED=0; XFAILED=0; XPASSED=0; DESELECTED=0; collection-errors empty.
+FV1 requires: collected pre-deselection set == exact plan set; executed set == exact plan set; one terminal status per expected node; PASSED=914; FAILED=0; ERROR=0; SKIPPED=0; XFAILED=0; XPASSED=0; DESELECTED=0; collection-errors empty.
 
 ### 10.2 FV2 — deterministic historical baseline
 
@@ -20854,7 +20855,7 @@ Load `.git/gate0-rev18-prechange-baseline-v3.json`, then rerun full `tests/gate0
 - exact `node_id -> terminal outcome`;
 - collection-errors exact.
 
-Current collection may differ from baseline only by the exact §7 913-node additive set. Historical exception mapping is exactly `{}`. The synthetic hook-order regression must produce byte-identical recorder snapshots under both ordinary plugin registration orders because recorder collection is `tryfirst=True`.
+Current collection may differ from baseline only by the exact §7 914-node additive set. Historical exception mapping is exactly `{}`. The synthetic hook-order regression must produce byte-identical recorder snapshots under both ordinary plugin registration orders because recorder collection is `tryfirst=True`.
 
 ### 10.3 FV3 — plan-owned transitive effect policy
 
