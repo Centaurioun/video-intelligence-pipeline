@@ -1564,7 +1564,62 @@
         "scripts/verify-stage-b-sandbox.py",
         "src/gate0/adapters/ffmpeg_native.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        "AGENTS.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation-planning/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-wave3-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-wave3-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-wave3-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-a-normative-semantics-versioning.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-b-target-safety.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-c-attribution-stage-fidelity.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-d-v2-contract-acceptance-matrix.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-e-adversarial-shared-contract.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+        "schemas/gate0/stage-b-app-sandbox-receipt.v3.schema.json",
+        "scripts/gate0-macos-stage-a.py",
+        "scripts/run-stage-b-feasibility.sh",
+        "scripts/stage-b-build-app.sh",
+        "scripts/stage-b-discover-host.py",
+        "scripts/stage-b-loopback-sentinel.py",
+        "scripts/stage-b-render-entitlements.py",
+        "scripts/stage-b-signed-controller.py",
+        "scripts/target-safety-validate.py",
+        "scripts/verify-stage-b-sandbox.py",
+        "src/gate0/adapters/ffmpeg_native.py",
+        "src/gate0/adapters/siglip_local.py",
+        "src/gate0/feasibility/__init__.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "AGENTS.md",
+        "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md",
+        "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "chatgpt/gate0-rev13-a2r-remediation-v1",
@@ -1619,7 +1674,60 @@
         "scripts/verify-stage-b-sandbox.py",
         "src/gate0/adapters/ffmpeg_native.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        "AGENTS.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation-planning/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-wave3-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-wave3-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-wave3-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-a-normative-semantics-versioning.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-b-target-safety.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-c-attribution-stage-fidelity.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-d-v2-contract-acceptance-matrix.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-e-adversarial-shared-contract.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+        "schemas/gate0/stage-b-app-sandbox-receipt.v3.schema.json",
+        "scripts/gate0-macos-stage-a.py",
+        "scripts/run-stage-b-feasibility.sh",
+        "scripts/stage-b-build-app.sh",
+        "scripts/stage-b-discover-host.py",
+        "scripts/stage-b-loopback-sentinel.py",
+        "scripts/stage-b-render-entitlements.py",
+        "scripts/stage-b-signed-controller.py",
+        "scripts/target-safety-validate.py",
+        "scripts/verify-stage-b-sandbox.py",
+        "src/gate0/adapters/ffmpeg_native.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "AGENTS.md",
+        "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md",
+        "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "chatgpt/gate0-rev14-m1r-remediation-v1",
@@ -1671,7 +1779,57 @@
         "scripts/stage-b-render-entitlements.py",
         "scripts/stage-b-signed-controller.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        "AGENTS.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation-planning/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-wave3-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-wave3-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-wave3-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-a-normative-semantics-versioning.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-b-target-safety.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-c-attribution-stage-fidelity.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-d-v2-contract-acceptance-matrix.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-e-adversarial-shared-contract.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+        "schemas/gate0/stage-b-app-sandbox-receipt.v3.schema.json",
+        "scripts/gate0-macos-stage-a.py",
+        "scripts/run-stage-b-feasibility.sh",
+        "scripts/stage-b-build-app.sh",
+        "scripts/stage-b-discover-host.py",
+        "scripts/stage-b-loopback-sentinel.py",
+        "scripts/stage-b-render-entitlements.py",
+        "scripts/stage-b-signed-controller.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "AGENTS.md",
+        "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md",
+        "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "chatgpt/gate0-rev15-spec-closure-v1",
@@ -1721,7 +1879,55 @@
         "scripts/stage-b-discover-host.py",
         "scripts/stage-b-loopback-sentinel.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        "AGENTS.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation-planning/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-wave3-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-wave3-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-wave3-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-a-normative-semantics-versioning.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-b-target-safety.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-c-attribution-stage-fidelity.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-d-v2-contract-acceptance-matrix.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-e-adversarial-shared-contract.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+        "schemas/gate0/stage-b-app-sandbox-receipt.v3.schema.json",
+        "scripts/gate0-macos-stage-a.py",
+        "scripts/run-stage-b-feasibility.sh",
+        "scripts/stage-b-build-app.sh",
+        "scripts/stage-b-discover-host.py",
+        "scripts/stage-b-loopback-sentinel.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "AGENTS.md",
+        "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md",
+        "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "chatgpt/gate0-rev16-pre-review-mechanical-correction-v1",
@@ -1769,7 +1975,53 @@
         "scripts/run-stage-b-feasibility.sh",
         "scripts/stage-b-build-app.sh"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        "AGENTS.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation-planning/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-wave3-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-wave3-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-wave3-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-a-normative-semantics-versioning.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-b-target-safety.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-c-attribution-stage-fidelity.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-d-v2-contract-acceptance-matrix.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-e-adversarial-shared-contract.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+        "schemas/gate0/stage-b-app-sandbox-receipt.v3.schema.json",
+        "scripts/gate0-macos-stage-a.py",
+        "scripts/run-stage-b-feasibility.sh",
+        "scripts/stage-b-build-app.sh"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "AGENTS.md",
+        "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md",
+        "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "chatgpt/gate0-rev17-review-remediation-v1",
@@ -1815,7 +2067,51 @@
         "schemas/gate0/stage-b-app-sandbox-receipt.v3.schema.json",
         "scripts/gate0-macos-stage-a.py"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        "AGENTS.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation-planning/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-wave3-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-wave3-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-wave3-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-a-normative-semantics-versioning.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-b-target-safety.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-c-attribution-stage-fidelity.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-d-v2-contract-acceptance-matrix.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-e-adversarial-shared-contract.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+        "schemas/gate0/stage-b-app-sandbox-receipt.v3.schema.json",
+        "scripts/gate0-macos-stage-a.py"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "AGENTS.md",
+        "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md",
+        "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "chatgpt/gate0-rev18-final-spec-closure-v1",
@@ -1859,7 +2155,49 @@
       "product_surface_sample_vs_main": [
         "schemas/gate0/stage-b-app-sandbox-receipt.schema.json"
       ],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 300,
+      "unique_changed_path_sample": [
+        "AGENTS.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation-planning/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-a-wave3-f1-adversarial.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-b-wave3-regression.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/lanes/certifier-c-wave3-phase-a.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-implementation/ledger.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-a-normative-semantics-versioning.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-b-target-safety.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-c-attribution-stage-fidelity.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-d-v2-contract-acceptance-matrix.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/lanes/lane-e-adversarial-shared-contract.md",
+        "docs/agent-runs/run-20260913-gate0-stage-b-c2-specification/ledger.md"
+      ],
+      "unique_product_surface": true,
+      "unique_product_path_sample": [
+        "schemas/gate0/stage-b-app-sandbox-receipt.schema.json"
+      ],
+      "unique_process_policy_surface": true,
+      "unique_process_policy_path_sample": [
+        "AGENTS.md",
+        "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "docs/superpowers/plans/2026-09-13-gate0-stage-b-c2-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility-audit-amendment.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-gate0-stage-a-feasibility.md",
+        "docs/superpowers/plans/2026-09-13-native-macos-stage-a-python314-continuation-amendment.md",
+        "docs/superpowers/plans/2026-09-14-gate0-stage-b-c2-v3-implementation-plan.md",
+        "docs/superpowers/plans/2026-09-20-gate0-recovery-evidence-dag-implementation-plan.md",
+        "docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design.md",
+        "docs/superpowers/specs/2026-09-13-native-macos-stage-a-python314-runtime-amendment.md",
+        "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md"
+      ],
+      "unique_docs_only": false,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "chatgpt/gate1-prep-v1",
@@ -1899,7 +2237,27 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 10,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/benchmark-readiness-audit.md",
+        "docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/codex-residual.md",
+        "docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/current-state.md",
+        "docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/evidence-templates.md",
+        "docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/manifest.md",
+        "docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/metric-contract.md",
+        "docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/node-register.md",
+        "docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/owner-decisions.md",
+        "docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/portable-verification.md",
+        "docs/agent-runs/run-20260922-chatgpt-b-gate1-v1/summary.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "chatgpt/gate2-prep-v1",
@@ -1936,7 +2294,24 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 7,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260922-chatgpt-c-gate2-v1/codex-residual.md",
+        "docs/agent-runs/run-20260922-chatgpt-c-gate2-v1/current-state.md",
+        "docs/agent-runs/run-20260922-chatgpt-c-gate2-v1/measurement-contract-audit.md",
+        "docs/agent-runs/run-20260922-chatgpt-c-gate2-v1/owner-decisions.md",
+        "docs/agent-runs/run-20260922-chatgpt-c-gate2-v1/portable-verification.md",
+        "docs/agent-runs/run-20260922-chatgpt-c-gate2-v1/real-workload-preregistration-candidate.md",
+        "docs/agent-runs/run-20260922-chatgpt-c-gate2-v1/summary.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "chatgpt/gate3-prep-v1",
@@ -1973,7 +2348,24 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 7,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260922-chatgpt-d-gate3-v1/codex-residual.md",
+        "docs/agent-runs/run-20260922-chatgpt-d-gate3-v1/current-state.md",
+        "docs/agent-runs/run-20260922-chatgpt-d-gate3-v1/fvs-gate3-crosswalk.md",
+        "docs/agent-runs/run-20260922-chatgpt-d-gate3-v1/owner-decisions.md",
+        "docs/agent-runs/run-20260922-chatgpt-d-gate3-v1/portable-verification.md",
+        "docs/agent-runs/run-20260922-chatgpt-d-gate3-v1/residual-reassessment.md",
+        "docs/agent-runs/run-20260922-chatgpt-d-gate3-v1/summary.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "chatgpt/portfolio-synthesis-v1",
@@ -2015,7 +2407,29 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 12,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/accepted-content-map.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/codex-residual-goal-queue.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/contradictions.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/input-manifest.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/node-register.json",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/owner-decision-queue.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/owner-summary.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/parked-rejected-map.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/proposed-integration-order.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/r3-bounded-correction.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/remaining-work-dag.md",
+        "docs/agent-runs/run-20260922-chatgpt-f-synthesis-v1/six-cycle-review.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "control/fvs-closure-v1",
@@ -2046,7 +2460,18 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 1,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260921-fvs-closure-v1/TASK_PACKET.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "control/local-semantic-pilot-implementation-v1",
@@ -2077,7 +2502,18 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 1,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/TASK_PACKET.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "control/local-semantic-real-pilot-v1",
@@ -2108,7 +2544,18 @@
       ],
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
-      "compare_too_large": null
+      "compare_too_large": null,
+      "unique_changed_path_count": 1,
+      "unique_changed_path_sample": [
+        "docs/agent-runs/run-20260921-local-semantic-real-pilot/TASK_PACKET.md"
+      ],
+      "unique_product_surface": false,
+      "unique_product_path_sample": [],
+      "unique_process_policy_surface": false,
+      "unique_process_policy_path_sample": [],
+      "unique_docs_only": true,
+      "unique_compare_too_large": null,
+      "unique_surface_status": "COMPLETE"
     },
     {
       "branch_name": "control/real-source-fvs-compliance-remediation-v1",
