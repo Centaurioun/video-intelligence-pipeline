@@ -2931,6 +2931,10 @@ This section is normative. No implementation file may redefine expected truth.
         "type": "str"
       },
       {
+        "name": "classification",
+        "type": "Literal['PROTOCOL']"
+      },
+      {
         "name": "methods",
         "type": "tuple[ExpectedProtocolMethod, ...]"
       },
@@ -4741,8 +4745,7 @@ This section is normative. No implementation file may redefine expected truth.
 
 ### 5.4 Protocol manifest
 
-~~~json
-[
+~~~json[
   {
     "module": "macos_stage_b_evidence_runtime",
     "name": "CensusFS",
@@ -4798,7 +4801,8 @@ This section is normative. No implementation file may redefine expected truth.
         ],
         "return_annotation": "bool"
       }
-    ]
+    ],
+    "classification": "PROTOCOL"
   }
 ]
 ~~~
@@ -5033,7 +5037,7 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "evidence_dag_s7_anchor",
     "signature": "evidence_dag_s7_anchor(evidence_dag_tmp_git_repo: TmpGitRepo, evidence_dag_frozen_s1: FrozenArtifact, evidence_dag_frozen_s2: FrozenArtifact) -> S7AnchorCreateResult",
-    "semantics": "exact S1/S2/S3/S4 anchor",
+    "semantics": "test-support-only exact S1/S2/S3/S4 commit created directly inside evidence_dag_tmp_git_repo; it does not call or require the production Task-7 anchor module",
     "governed_error_type": "TestContractError"
   },
   {
