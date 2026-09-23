@@ -2954,12 +2954,20 @@ This section is normative. No implementation file may redefine expected truth.
         "type": "tuple[str, ...]"
       },
       {
+        "name": "context",
+        "type": "str"
+      },
+      {
         "name": "argv_shape",
         "type": "tuple[str, ...]"
       },
       {
+        "name": "allowed_options",
+        "type": "tuple[str, ...]"
+      },
+      {
         "name": "source_positions",
-        "type": "tuple[int, ...]"
+        "type": "tuple[tuple[int, str], ...]"
       },
       {
         "name": "sink_positions",
@@ -21028,15 +21036,14 @@ PRODUCT="$BIN_PATH/stage-b-sandbox-runner"
 
 The parser supports only: the exact shebang and `set` line above; the three exact non-empty guards; the three exact assignments APP/BIN_PATH/PRODUCT where BIN_PATH is the **only** permitted command substitution and its inner command must be SWIFT_BUILD; and the simple command families below. No redirection, pipeline, background operator, function, loop, conditional, eval/exec/source, glob, heredoc, process substitution, arithmetic expansion or additional command substitution is permitted.
 
-~~~json
-[
+~~~json[
   {
     "family": "SWIFT_BUILD",
     "executables": [
       "/usr/bin/swift"
     ],
     "context": "only as BIN_PATH command-substitution assignment",
-    "argv": [
+    "argv_shape": [
       "build",
       "-c",
       "release",
@@ -21052,19 +21059,19 @@ The parser supports only: the exact shebang and `set` line above; the three exac
       "--scratch-path <path>",
       "--show-bin-path"
     ],
-    "sources": [
-      {
-        "position": 6,
-        "kind": "SEALED_DESTINATION_DERIVED"
-      }
+    "source_positions": [
+      [
+        6,
+        "SEALED_DESTINATION_DERIVED"
+      ]
     ],
-    "sinks": [
-      {
-        "position": 6,
-        "kind": "BUILD_DESTINATION"
-      }
+    "sink_positions": [
+      [
+        6,
+        "BUILD_DESTINATION"
+      ]
     ],
-    "aliases_may_feed_sink": true
+    "aliases_may_feed_sinks": true
   },
   {
     "family": "MKDIR",
@@ -21072,21 +21079,21 @@ The parser supports only: the exact shebang and `set` line above; the three exac
       "/bin/mkdir"
     ],
     "context": "simple command",
-    "argv": [
+    "argv_shape": [
       "-p",
       "$APP/Contents/MacOS"
     ],
     "allowed_options": [
       "-p"
     ],
-    "sources": [],
-    "sinks": [
-      {
-        "position": 1,
-        "kind": "DIRECTORY_DESTINATION"
-      }
+    "source_positions": [],
+    "sink_positions": [
+      [
+        1,
+        "DIRECTORY_DESTINATION"
+      ]
     ],
-    "aliases_may_feed_sink": true
+    "aliases_may_feed_sinks": true
   },
   {
     "family": "CP_INFO",
@@ -21094,7 +21101,7 @@ The parser supports only: the exact shebang and `set` line above; the three exac
       "/bin/cp"
     ],
     "context": "simple command",
-    "argv": [
+    "argv_shape": [
       "--",
       "macos/stage_b/Info.plist",
       "$APP/Contents/Info.plist"
@@ -21102,19 +21109,19 @@ The parser supports only: the exact shebang and `set` line above; the three exac
     "allowed_options": [
       "--"
     ],
-    "sources": [
-      {
-        "position": 1,
-        "kind": "SOURCE_LITERAL"
-      }
+    "source_positions": [
+      [
+        1,
+        "SOURCE_LITERAL"
+      ]
     ],
-    "sinks": [
-      {
-        "position": 2,
-        "kind": "COPY_DESTINATION"
-      }
+    "sink_positions": [
+      [
+        2,
+        "COPY_DESTINATION"
+      ]
     ],
-    "aliases_may_feed_sink": true
+    "aliases_may_feed_sinks": true
   },
   {
     "family": "CP_PRODUCT",
@@ -21122,7 +21129,7 @@ The parser supports only: the exact shebang and `set` line above; the three exac
       "/bin/cp"
     ],
     "context": "simple command",
-    "argv": [
+    "argv_shape": [
       "--",
       "$PRODUCT",
       "$APP/Contents/MacOS/StageBSandboxRunner"
@@ -21130,19 +21137,19 @@ The parser supports only: the exact shebang and `set` line above; the three exac
     "allowed_options": [
       "--"
     ],
-    "sources": [
-      {
-        "position": 1,
-        "kind": "BUILD_PRODUCT_SOURCE"
-      }
+    "source_positions": [
+      [
+        1,
+        "BUILD_PRODUCT_SOURCE"
+      ]
     ],
-    "sinks": [
-      {
-        "position": 2,
-        "kind": "COPY_DESTINATION"
-      }
+    "sink_positions": [
+      [
+        2,
+        "COPY_DESTINATION"
+      ]
     ],
-    "aliases_may_feed_sink": true
+    "aliases_may_feed_sinks": true
   },
   {
     "family": "CODESIGN_SIGN",
@@ -21150,7 +21157,7 @@ The parser supports only: the exact shebang and `set` line above; the three exac
       "/usr/bin/codesign"
     ],
     "context": "simple command",
-    "argv": [
+    "argv_shape": [
       "--force",
       "--sign",
       "$STAGE_B_SIGN_IDENTITY",
@@ -21166,22 +21173,22 @@ The parser supports only: the exact shebang and `set` line above; the three exac
       "--entitlements <path>",
       "--identifier <exact literal>"
     ],
-    "sources": [],
-    "sinks": [
-      {
-        "position": 2,
-        "kind": "CODESIGN_IDENTITY"
-      },
-      {
-        "position": 4,
-        "kind": "CODESIGN_ENTITLEMENTS"
-      },
-      {
-        "position": 7,
-        "kind": "CODESIGN_SUBJECT"
-      }
+    "source_positions": [],
+    "sink_positions": [
+      [
+        2,
+        "CODESIGN_IDENTITY"
+      ],
+      [
+        4,
+        "CODESIGN_ENTITLEMENTS"
+      ],
+      [
+        7,
+        "CODESIGN_SUBJECT"
+      ]
     ],
-    "aliases_may_feed_sink": true
+    "aliases_may_feed_sinks": true
   },
   {
     "family": "CODESIGN_VERIFY",
@@ -21189,7 +21196,7 @@ The parser supports only: the exact shebang and `set` line above; the three exac
       "/usr/bin/codesign"
     ],
     "context": "simple command",
-    "argv": [
+    "argv_shape": [
       "--verify",
       "--strict",
       "--verbose=4",
@@ -21200,14 +21207,14 @@ The parser supports only: the exact shebang and `set` line above; the three exac
       "--strict",
       "--verbose=4"
     ],
-    "sources": [],
-    "sinks": [
-      {
-        "position": 3,
-        "kind": "CODESIGN_SUBJECT"
-      }
+    "source_positions": [],
+    "sink_positions": [
+      [
+        3,
+        "CODESIGN_SUBJECT"
+      ]
     ],
-    "aliases_may_feed_sink": true
+    "aliases_may_feed_sinks": true
   },
   {
     "family": "ECHO",
@@ -21215,18 +21222,18 @@ The parser supports only: the exact shebang and `set` line above; the three exac
       "/bin/echo"
     ],
     "context": "final simple command only",
-    "argv": [
+    "argv_shape": [
       "$APP"
     ],
     "allowed_options": [],
-    "sources": [],
-    "sinks": [
-      {
-        "position": 0,
-        "kind": "STDOUT_REPORTED_PATH"
-      }
+    "source_positions": [],
+    "sink_positions": [
+      [
+        0,
+        "STDOUT_REPORTED_PATH"
+      ]
     ],
-    "aliases_may_feed_sink": true
+    "aliases_may_feed_sinks": true
   }
 ]
 ~~~
