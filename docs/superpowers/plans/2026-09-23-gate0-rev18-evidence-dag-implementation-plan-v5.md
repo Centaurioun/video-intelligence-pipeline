@@ -7884,7 +7884,7 @@ Count must remain zero while exact retained B/S8/S1/S11 are loaded, expected pol
 
 ### 8.9 Exact 316-row concrete mutation manifest
 
-Normative rows come only from spec blob `21e651503bff6dc2b369ad45923d16a3af8adf1c`, exact table order. Row hash input is UTF-8 `trimmed_domain + NUL + trimmed_case_cell + NUL + trimmed_required_outcome_cell`, preserving inline Markdown in each trimmed cell.
+Normative rows come only from spec blob `21e651503bff6dc2b369ad45923d16a3af8adf1c`, exact table order. Row hash input is UTF-8 `trimmed_domain + NUL + trimmed_case_cell + NUL + trimmed_required_outcome_cell`, preserving inline Markdown in each trimmed cell. `post_mutation_invariant.expected_state_sha256` is SHA-256 of UTF-8 canonical JSON of the exact `action_args` array, where arrays preserve order, object keys are lexicographically sorted, strings use JSON escaping, and separators are exactly `,` and `:` with no insignificant whitespace; Python reference form is `json.dumps(action_args, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 
 `FixtureMutationOp` opcode semantics are exact:
 
@@ -8449,7 +8449,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "64985833a47e21e898919bfd66f49d6e64c8a3f4af385691e3f8f8366c3bca22",
+      "expected_state_sha256": "f368bf34f3e492291964bef460d1d04c0f5ec32cf7e13080a85dc5207e1ada72",
       "required_targets": [
         "fixture.baseline",
         "m1r.interpreter.path"
@@ -8480,7 +8480,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a0aca3bae0c163b52955d7aeea3a5efca3ec7ae151b659ed9820b27e87c0fa46",
+      "expected_state_sha256": "3f0fb798638173c234a41ab366da82aebeee9466a454ac20bb4f6887e47c494a",
       "required_targets": [
         "fixture.baseline",
         "m1r.interpreter.path"
@@ -8511,7 +8511,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "d67dc20827626ff61c9e6e03398f6de950719c90f6aea75325d03744b08c78aa",
+      "expected_state_sha256": "85915f7176e603cfb213f05fe1a0b1bad7fc3ffdb4340f07da08c3bb1dc42509",
       "required_targets": [
         "fixture.baseline",
         "m1r.interpreter.identity_mutations"
@@ -8566,7 +8566,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "e21b6df1a560fa3c2c5f5e7a62f6b9bea4a9ea2a53cab3a2433600269272935f",
+      "expected_state_sha256": "b5a17596f32a9b5ee9986d90a8f00a454dfa9c26e61eb92e666499a9cbb941b5",
       "required_targets": [
         "fixture.baseline",
         "m1r.entrypoint.target",
@@ -8601,7 +8601,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "edaaf92331c66852986f2c62b5a06c666deb6b22b9f4a6021563178ac667264f",
+      "expected_state_sha256": "ee2da4a883c89ddac4d51ce848cc12797af6f9b9fdb7f6539db2dce840999ac6",
       "required_targets": [
         "fixture.baseline",
         "m1r.venv.root"
@@ -8632,7 +8632,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ae9b558e416aefa45583782e89743c01dff7efeeea2dc110273a197e8626c369",
+      "expected_state_sha256": "44ff73f03dad5b115e425b1f1898422c07cbb8eab4c4992a17ac2bef0cd00f74",
       "required_targets": [
         "fixture.baseline",
         "m1r.entrypoint.target"
@@ -8663,7 +8663,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "76198cd3d0358fa0ad0dc374fd9288a7a77931f5181cf290aea5988d590ceea2",
+      "expected_state_sha256": "bfbb0569f26be8a3bb6ca79f02f0f1c47083e572d5467d95cbd702a0a2c80378",
       "required_targets": [
         "fixture.baseline",
         "m1r.lock.binding"
@@ -8694,7 +8694,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "17df2c17771a1d9d637c5c3a39ef7ac980492f05d536c2922564ab7b033313ca",
+      "expected_state_sha256": "1aa3a841a06ae12d5d77db72bd579a1802777eb1e6a9e5f249d252d0cd74b542",
       "required_targets": [
         "fixture.baseline",
         "m1r.scan_root.descendant"
@@ -8725,7 +8725,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "753aa1f0fcf6915d40eb6316de7804db04a675f486a51dc45d2b6a653d21c73d",
+      "expected_state_sha256": "e5b76cd1c01c31ed675257d325441f8c8d1e95683df82e87a1fe4065437d8a57",
       "required_targets": [
         "fixture.baseline",
         "m1r.native.filename"
@@ -8762,7 +8762,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "1fca6e7843c385a59267421e6547e605c2a646f0db36130f608176b2075a46d6",
+      "expected_state_sha256": "b5c68eb432165564d5b6884465aa46494792bbd8ddd918c98d94fa2f65420649",
       "required_targets": [
         "fixture.baseline",
         "m1r.candidate.bytes",
@@ -8794,7 +8794,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "4fc7372148288263d79b4376da7dda25be48571f85cf36361abce9cf83b5fc03",
+      "expected_state_sha256": "03c50723f210e14a31fc82a9574373f72ff0f707f7a5403b7d452ca1b3f2f49b",
       "required_targets": [
         "fixture.baseline",
         "m1r.native_members"
@@ -8825,7 +8825,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "21df4de7bb9d7ec8ad21d816effb4b754166740a2973bceaa4f7a30804a2cc11",
+      "expected_state_sha256": "5b6c58f5f98dbbd076d119f4178f9b7f617dbaaf6f287500f4e0673db7835c81",
       "required_targets": [
         "fixture.baseline",
         "m1r.native_members"
@@ -8856,7 +8856,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "195114f848de8615604233d9b26d609ec2ab3a252c277619eaf58f694a8c2d66",
+      "expected_state_sha256": "a68e6d13fc3cd16299fe1b5fe0847e3fd4113a355618e0f7a23a1a87102e970a",
       "required_targets": [
         "fixture.baseline",
         "m1r.native_members.BASELINE_NATIVE"
@@ -8887,7 +8887,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "e551ef69a1123e56c85b6e965a0215721cd55d279222139b6b431465dfef6760",
+      "expected_state_sha256": "f3a3772dd014e5431d87b735a5d9c59db262b8ef8b1c4dab1d2dc3d3f0f8ec0f",
       "required_targets": [
         "fixture.baseline",
         "m1r.serializer.duplicate_row"
@@ -8918,7 +8918,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f5c4c3915b058e698426ad7c58c7471df1737afbab6ccf55561fb917e32d671f",
+      "expected_state_sha256": "176d22bd57c1250f1a946ca56d75456979f3fcb1b01bde79af327f6dd9d68c4e",
       "required_targets": [
         "fixture.baseline",
         "m1r.enumeration.order"
@@ -8949,7 +8949,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "3921bbc5b212d4af10b279e4686f4a9f15c5df6bcbf67ee46b95e7bcf8c20da5",
+      "expected_state_sha256": "1e59cfcd537377461d12a6af82fe73b4d8db920f64fab878290141286befbeb2",
       "required_targets": [
         "fixture.baseline",
         "m1r.non_native_bytes_mutated"
@@ -8980,7 +8980,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "eb5fac6d6ed97fc782e2dd24991edffa5898cda700e754fc2bcbf7d158534a41",
+      "expected_state_sha256": "5ccb185acc7abb49c45225405c04d2004bc3e448355997f38ea0ddca8fb35b1f",
       "required_targets": [
         "fixture.baseline",
         "m1r.baseline.state"
@@ -9017,7 +9017,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7fa0e3a06036c54f401af1bc02bffea958bc1dba04f6d825f980127dd9b39111",
+      "expected_state_sha256": "702109d1c04a8abbb72f712c8e810edeeaa868c9034a0570172354ec51c7cdb2",
       "required_targets": [
         "ffmpeg.ffmpeg.path",
         "ffmpeg.ffprobe.path",
@@ -9061,7 +9061,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "265ab964c30be28ffa158a92130990f635ce871a416d143d66c94113f0eec836",
+      "expected_state_sha256": "06ac820ffc6540211031b2c69ccb3269b5b101bddc5c185c5f57a61ddb9e9c83",
       "required_targets": [
         "ffmpeg.ffmpeg.path",
         "ffmpeg.ffprobe.path",
@@ -9105,7 +9105,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "1b9d761fa5c90ac89c3ec1c6dcb561174a74c8b073f03bd76bbad9951673d6e9",
+      "expected_state_sha256": "324fadef8e8249c561ce0e41113d42cdaa3bf0f75474bfd15a0a83f594b471cd",
       "required_targets": [
         "ffmpeg.ffmpeg.path",
         "ffmpeg.ffprobe.path",
@@ -9149,7 +9149,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "c1667393d321e7478e7da00d2f66d1d0e52c0f6330479cc730ed1dde659fbab5",
+      "expected_state_sha256": "d16842f2c4f99e534746aaf984a74e86377439433cf95acc3e62f5b1bb4d4c18",
       "required_targets": [
         "ffmpeg.ffmpeg.path",
         "ffmpeg.ffprobe.path",
@@ -9188,7 +9188,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7fa0e3a06036c54f401af1bc02bffea958bc1dba04f6d825f980127dd9b39111",
+      "expected_state_sha256": "702109d1c04a8abbb72f712c8e810edeeaa868c9034a0570172354ec51c7cdb2",
       "required_targets": [
         "ffmpeg.ffmpeg.path",
         "ffmpeg.ffprobe.path",
@@ -9232,7 +9232,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7ff4411cca1aca7a5b65278cd38f9ccf8edf044207e30962da95963e52f1eab8",
+      "expected_state_sha256": "45c312f79200b800073e4ef1f79c33796040e2978dac4a8903ff02ef2bd5b1e6",
       "required_targets": [
         "ffmpeg.ffmpeg.path",
         "ffmpeg.ffprobe.path",
@@ -9271,7 +9271,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "1c809eaaf38da53bc045a3ec228fd99d5fa6ebe4fa87e31fb7c53f5b99539fb6",
+      "expected_state_sha256": "e211c4fe58c1e170a26ff42aa60f1a309f06c46235c1cd328934737fda789e23",
       "required_targets": [
         "fixture.baseline",
         "s4.keys",
@@ -9303,7 +9303,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "dd1738f1fb3775c93211eb40989751fae55b9b5ca2bdc7c730bdd9b582268bfe",
+      "expected_state_sha256": "b62496e84acbe62e21e803c63bccafdd847c71a8be8be9c3f0355933f2540063",
       "required_targets": [
         "fixture.baseline",
         "s4.mutation.family"
@@ -9334,7 +9334,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "c130b6d3c3bc437ec237dc0624311cd944c40d25d910bd71ebb00675f31c0126",
+      "expected_state_sha256": "9f6ef0b5584577a671184adb7e35ad96750d3b4006bd93f5242faa65ad827525",
       "required_targets": [
         "fixture.baseline",
         "s4.keys"
@@ -9365,7 +9365,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8378d5923040ec9d4cf46e665a4ab1db4b07a2cfa020fb802609d7de7940adc3",
+      "expected_state_sha256": "22be58b9554e3c4abeb9ba3956ad8bdf0d2762741a157548d811716680ae8bac",
       "required_targets": [
         "fixture.baseline",
         "s4.mutation.family"
@@ -9396,7 +9396,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "4953002bfdf63514826c3b1b4bc4fd9db01dc79b2f39d1c1bbb17608a6fb3515",
+      "expected_state_sha256": "6a58bcc5f7812dc91536f66178c528e2dc4fb6df9000a67ea638454d08c9587b",
       "required_targets": [
         "fixture.baseline",
         "s4.echo.truth_binding"
@@ -9427,7 +9427,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "54891c8ba377fd0baab86c5d5c8ee42c62e422db6670764f66cc5d4bcdecaec2",
+      "expected_state_sha256": "67aa28f4674adc4c00d87552e61b3506e2b1927e9cb12cd83e82396acfe071cc",
       "required_targets": [
         "fixture.baseline",
         "s4.state"
@@ -9464,7 +9464,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "045731e636aac2f31fbd6f5908955a436f51257ab5d3ba4e93402d19ba0693de",
+      "expected_state_sha256": "01b1d30a81aa2c6792a35fd5f8a24ce56b7dad3607170a4f5872bc5a1c118da4",
       "required_targets": [
         "fixture.baseline",
         "s4.digest_count.invalid_values",
@@ -9496,7 +9496,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_classifier",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b98c511d6bb286f999d7f0491eaa05a3345799e292b2ad4f2386c4f57b51566d",
+      "expected_state_sha256": "13db7d8e2ef858756e682f48060b3772cc6e8b6ee35cd1edb5ab4491fb937502",
       "required_targets": [
         "fixture.baseline",
         "m1r.wrapper.input"
@@ -9527,7 +9527,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_classifier",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9b3ea4c615fd723a3f35103129b302bf42ad37076839269d82a4d11a8c9ed60c",
+      "expected_state_sha256": "10bf0294ee80d268189c2ec85911c99bdc04dec83938e8f147c498aca418e803",
       "required_targets": [
         "fixture.baseline",
         "m1r.wrapper.input"
@@ -9558,7 +9558,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_classifier",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "4a4bd2e819c8153dc57d113e7e6554e468717dc9ff7a1568f20200eeaf447568",
+      "expected_state_sha256": "2b36da84d971484503a70e2acec74cf020704c753a09c001712f150c7eea7f27",
       "required_targets": [
         "fixture.baseline",
         "m1r.wrapper.input"
@@ -9589,7 +9589,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_classifier",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "e73ce6aadd98fcbe30a14a8132ecb4c0a1af1ec70a4a65fe6699f289ba9deb27",
+      "expected_state_sha256": "33245987d364de136206a90a6240891305091687a795aa1baf24e1ac3ce5edbe",
       "required_targets": [
         "fixture.baseline",
         "m1r.wrapper.input"
@@ -9620,7 +9620,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_classifier",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "68a71edbc4a26ab73e4b3b06e3f506d04257d030f9a66b06e2df841cf02efb3b",
+      "expected_state_sha256": "8758b52638f9623284b05397708a60c8fa5dd34d1875fd8baa19a5bcee9ee1f0",
       "required_targets": [
         "fixture.baseline",
         "m1r.wrapper.input"
@@ -9651,7 +9651,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_classifier",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ca1cfa02337a2055c31e7d7b768a36ce575d1fb3dc5b1e4b33728cd3315fbddf",
+      "expected_state_sha256": "d346b29c5500e684a18da3b31addd507c43c39f58cfa7ffac3525b33f5aae46b",
       "required_targets": [
         "fixture.baseline",
         "m1r.wrapper.input"
@@ -9682,7 +9682,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_classifier",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "26c643b462a1c5ecaae90f67fec557615be822e53489cc7e0630340f0e6f584a",
+      "expected_state_sha256": "cf3bb0cda15796536a260fab95f242d516e7ef31876509238e62d15b8759bc54",
       "required_targets": [
         "fixture.baseline",
         "m1r.wrapper.input"
@@ -9713,7 +9713,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_classifier",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "909c65179976e6458ab7ca13fe71fe62c8ead3fb8ad15d3ff4f7e8a56f093fd5",
+      "expected_state_sha256": "2e0bbf0692aca18f7bd10701cb217d354426dd163922f417fe989f503d927e7b",
       "required_targets": [
         "fixture.baseline",
         "m1r.wrapper.input"
@@ -9744,7 +9744,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_classifier",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a340b9e59f8a82f0eb1b55840384cbf91c11a240dc4c89a74df5b411a6cb2588",
+      "expected_state_sha256": "c11a0a2848089251f9f475027b32cc8b2dddf2d7287f1a78fc0930f2e00b8a0e",
       "required_targets": [
         "fixture.baseline",
         "m1r.wrapper.input"
@@ -9781,7 +9781,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_classifier",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ab81cf9796f958d845e3723501866fbd7f8e11a4ca0a0b367616e0ac01c0a340",
+      "expected_state_sha256": "a94092f3611f9f74ed98c87f396e3cbb8a0fc0ab8e7fe0c474cf06e62c69bd6c",
       "required_targets": [
         "fixture.baseline",
         "m1r.wrapper.fixture",
@@ -9813,7 +9813,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "48d5c06aa01125b7c2ee69940c9848aa86eeb6df69be2333b96ad4023cdd0178",
+      "expected_state_sha256": "c8d614e05f00d97dd87b6a459f810bd22dc7526a12054a30320b0f52e6ddfe0e",
       "required_targets": [
         "fixture.baseline",
         "macho.container.magic"
@@ -9844,7 +9844,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "38e91153e2795002d84123036b2bd48fe01a13e184b1d35ea8d157772c96a0bb",
+      "expected_state_sha256": "488e86b73e66bbcd135699bcfcb7e595cb9fa000d63e4e112f0ffcc2423a64a6",
       "required_targets": [
         "fixture.baseline",
         "macho.container.magic"
@@ -9875,7 +9875,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "5983ba86acc1576ed0d2d6ccddbfe1a603f06b493842094803b6f737d47ea0e6",
+      "expected_state_sha256": "dd03a09103c802d283f3063fb90b7716cd947ea7e13062730f6c259c34a6e326",
       "required_targets": [
         "fixture.baseline",
         "macho.container.grammar"
@@ -9906,7 +9906,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ffe37da676806482f02e7efff883db725e6348cf08428bc763e2c765560c2f9e",
+      "expected_state_sha256": "0732f6ab7822fba6a4e218aba31c36888d987ac8ed89db332df64bd8454146e1",
       "required_targets": [
         "fixture.baseline",
         "macho.container.grammar"
@@ -9937,7 +9937,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7e8234c6c42f69e660a286552c976bc7412d03801479ccfd13de495fde1669a3",
+      "expected_state_sha256": "33136316f0d60530e25491cf47ea62d3304d921b489d9a0eb815d2f158711125",
       "required_targets": [
         "fixture.baseline",
         "macho.container.magic"
@@ -9968,7 +9968,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9f7f0648a39ab6188c8665fd703c36ee6161a78a95ff6084438dfd9a3d7aa2d8",
+      "expected_state_sha256": "74f88ef566d9628c3d1386b8b99bb90a18f52249cda0a93f6dc1e57dfe6e151a",
       "required_targets": [
         "fixture.baseline",
         "macho.container.kind"
@@ -9999,7 +9999,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "336b8f4966626421ac5146df36cfc82c252586b2c1bc08bcdbb7e3488e124b69",
+      "expected_state_sha256": "8468d86fe163acc2e41e143232468789fb55330821a4975757e5296ffcbf1410",
       "required_targets": [
         "fixture.baseline",
         "macho.container.kind"
@@ -10030,7 +10030,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8ee308e3ce2e3bccf9e1d0b0751765d21a9de5b590bb075957c25982e5fb536e",
+      "expected_state_sha256": "dc9a50a12d873673e2f74eb8285c73cf3885dc7eb2b38d4c670c2663dd536b15",
       "required_targets": [
         "fixture.baseline",
         "macho.container.kind"
@@ -10061,7 +10061,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f03caba872e54bc1faecdf7f9e0b4b41591dd98bcf4695d8861c0d4605f1dc4b",
+      "expected_state_sha256": "9878ac8c2e47b34303b03f05d9e2d5866ad3cf123405db1eb2591742e93deebe",
       "required_targets": [
         "fixture.baseline",
         "macho.container.magic"
@@ -10092,7 +10092,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f3e3255773f39b98f3d649d15665d37fb8ccc4d108afdb96fa208020a4c341bd",
+      "expected_state_sha256": "6b057718d2d2e3c1d8557041d077db3113bb09b48b06743e460912a677b816df",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.table_truncated"
@@ -10123,7 +10123,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a7684d8f179618485a1cc9da38c89d48dd49af74c7e6b67ae56c4cbcf1989d03",
+      "expected_state_sha256": "fe6aef7714d56709f355a9b078b0fcfe5fc8f192e71efb498ebf6b984739b173",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.nfat_arch"
@@ -10154,7 +10154,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "cdb56a5f5d91a8c254ae5169ee595e9801e4f9f847282b64444acaa54510adac",
+      "expected_state_sha256": "d5096c7c6ab1f44b98d7b6432f53cbe9ae6f630db36b0a95042c228e1eb087de",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.offset_size_overflow"
@@ -10185,7 +10185,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "00db4478c2612e566d362c32b973f30f916a95b8703ae06939f591eb94d2ddf3",
+      "expected_state_sha256": "bcc986e02eeed9ea18f6c9e4b39b54f7757386519f26e3d2453fe1357891ff9d",
       "required_targets": [
         "fixture.baseline",
         "macho.slice.out_of_bounds"
@@ -10216,7 +10216,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8fad3fe49ca2423890fab81b6f26687cbe9f795467667e51091d49e9820428c9",
+      "expected_state_sha256": "fd31b48bc300b748ac624076f23068929909a718d77d756b4bc87b9962d84eef",
       "required_targets": [
         "fixture.baseline",
         "macho.slice.overlap"
@@ -10247,7 +10247,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f3859a41c5fe7d7e7d883e7144ab5f5f6a25003cf079a3b0008bfcf6257edb34",
+      "expected_state_sha256": "fc51fad151a3d87d71edc8b4bdb3827cfcb3f2f10a6933b4e60f648adcb13ff4",
       "required_targets": [
         "fixture.baseline",
         "macho.slice.alignment"
@@ -10278,7 +10278,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "d20547537d3f02ee6aaa82002bef6d297bff9f79d05dc9fa67a8daec05df0cd8",
+      "expected_state_sha256": "00091bcff61ebfd23116551d3a36851a997f3921dc0e45dbec3b0571ee3f6400",
       "required_targets": [
         "fixture.baseline",
         "macho.cpu.subtype"
@@ -10309,7 +10309,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "75dcb0060b7aa54d60888ac89abefbd5d08fa378c7a7b747f595415e7ced7aaf",
+      "expected_state_sha256": "2f32435bedb68ba205162fd526044743ac1bac3e3508df9624c04e382a6b9f71",
       "required_targets": [
         "fixture.baseline",
         "macho.cpu.subtype"
@@ -10340,7 +10340,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f470ba98b5122d488297e6676caff034c000db5720b0bfc763be0046fdbb0592",
+      "expected_state_sha256": "77c24c1a165951d868f03d808f7618f7571d4125e3991d5e1e1a74a3e3aa9cc6",
       "required_targets": [
         "fixture.baseline",
         "macho.cpu.subtype"
@@ -10371,7 +10371,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "60ff772c41e86dd64bd5431478135dd0108cadcaafda8c828e6679d207b66efe",
+      "expected_state_sha256": "ee144822d3e514f149b4f0ef7398b4f8aabd6e3b184aa5adf7c3c66d374cdf8c",
       "required_targets": [
         "fixture.baseline",
         "macho.cpu.subtype"
@@ -10408,7 +10408,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "500cb2362074a6e76cd18c66356ee0b5502390805d18d5d5c05ce5b6cf0cc208",
+      "expected_state_sha256": "80303f427c6e29a2d0da86e7fd9f864ef7d45ea60c9a641035d2f6b7dc953ab3",
       "required_targets": [
         "fixture.baseline",
         "macho.container.kind",
@@ -10440,7 +10440,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "d5777307c3c71be7aba066063ccd523e3c95d8bda81bff3104ffea3d982faa44",
+      "expected_state_sha256": "20f08e3d566009bef1fe3744ebdab0f26e11f089956ca6b0df90a6e97de22209",
       "required_targets": [
         "fixture.baseline",
         "macho.arm64_slice_count"
@@ -10471,7 +10471,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "83c2c11563a37732f3bfc2da805cffce49b0c25440bb4540f453ad7246315227",
+      "expected_state_sha256": "aef88daf871b99b29e591659497d774188826e43ac3262f1ca31d128d0147562",
       "required_targets": [
         "fixture.baseline",
         "macho.arm64_slice_count"
@@ -10508,7 +10508,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b62a1588b8f962a9c80dfb5f1e399ab018d103e417571bd9b7a9679b2a148edb",
+      "expected_state_sha256": "dd1a29046df2370714bbb8b4fc3efb1fefbed5338a091199e3850049a22ec8db",
       "required_targets": [
         "fixture.baseline",
         "macho.container.kind",
@@ -10540,7 +10540,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9d67cde62872b008e46c99734919d8bfc3b931cb36f4658073e920ec548367f7",
+      "expected_state_sha256": "c9c8a99bb97fe8470c46133e0f74a8257d09baef837d7cbe439e104c27ff8884",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command_region"
@@ -10571,7 +10571,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2ee4ec53b4d05a5ea758e7ddc6009254e8b5a29732c9fcf832ba6f505f4e83c2",
+      "expected_state_sha256": "42edf8c9fe8b6bc9c954b6e73d455566d211c4e46869d5e0a3f9766e5ed242bf",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10602,7 +10602,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "45f149fa832492b0557a090853bfb9f0928c1aaf5977f7343b8366c633e2f1d7",
+      "expected_state_sha256": "3ab18c62724baff962b286daf147793cdc4fdb97bf784166eb8f3ce63e7877a8",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10633,7 +10633,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a9080ce196d8c64adbc10bdb0dce70881f74d227e39ff808e45333390a96f7a9",
+      "expected_state_sha256": "579e673808aca64cbdeb1b382528a7c45812bb61d2d839f0dbcb196ff6401d96",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10664,7 +10664,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7795adf25dad08414b10cceb07b92890caab86beb85562783dc66ee62c5e4510",
+      "expected_state_sha256": "4d67682358a9a17b8105a4dc9a8602543d3343d0aa8023da5a3743cdc614ed02",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10695,7 +10695,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "e6737460152941354856879a5d773509b25c9c6b84780651a43f5feb80af0fdd",
+      "expected_state_sha256": "8481d91be762aa59c28bdf9a8d9f1ed53f2a04d4477734a2553c1d206792504a",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10726,7 +10726,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0fb82a55ae1e023c0cc2b47e9ece150af20badaf4dc138d7e730599341d62452",
+      "expected_state_sha256": "67726e55bee81e61c527998773635df99e6d725b5817e874a143311ce80d985d",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10757,7 +10757,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0be839c4bc5c5d0fe9b5a1b7d8298ad6b5b1c224d26c3238f027c41dfb26ac03",
+      "expected_state_sha256": "d25a9ab887a5c60cb6199111bc8ca46bad5371397b234ef4d73d21bdd0f8528f",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10788,7 +10788,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b8d9e9bdf503bba39c208fe4ddcea1e342f890850d5c4bb70dab2eeeb7a3f21a",
+      "expected_state_sha256": "7b7041c42db461101c9b930c6b1f4c48a34eda683882d59b329bb19098db1348",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10819,7 +10819,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "359e1703a87ad8666be0c14e34b218aab18d6a636075a739e44b88812d668722",
+      "expected_state_sha256": "8bccfb81d9a80744578d84741199ebbdafe1dab4c922c97a587d1e853dff0923",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10850,7 +10850,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "76dc215397d420ee1952935fcc005da06278151fbd1d78bc19ad250edaa2ddbd",
+      "expected_state_sha256": "746689cf268f755516e3b9b7427e077d3a29930d1a0d3a4890cd69387abdf15a",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10881,7 +10881,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "c332f471765923a522a1bad45d64be3cbbf4c3ce3189d8e3619c3e65ef546e69",
+      "expected_state_sha256": "51a979f56a8cad874b1ecf2e369646bb49b54fdb6877529a16c9e08466e8dfa6",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10912,7 +10912,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "50d439a410fc7ad7b1510637598f9a3b759234167fdf3776be9ddd8d2b6c499e",
+      "expected_state_sha256": "c822257770e6be88afb52875c17a924e06d2f01dbf1f9478ee96ba93177b9649",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10943,7 +10943,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0ed9bf5fa60843ab20e867666414c27e29fda4a3907f56fb5af6669fccc129d3",
+      "expected_state_sha256": "122597eacdee55cc0bc50764826ebb6bb0f4bedd99ebc6b4be2a31ee857e9c3e",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -10974,7 +10974,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "02004694067e2f8018c6876e011c3dbd7237f41544e9a70c70ae55cc15db5c3a",
+      "expected_state_sha256": "178abab89efe970a13e62de7045fc7c7b074e61df1c72a0fa3390facea3860a7",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11005,7 +11005,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6023f82eed9d67d942874cc15e66cd5f202a075dbd0f576797b1baa4fe4eb432",
+      "expected_state_sha256": "a6f892a4e647a1a834c54d4cde52f68b3aa47fcc4137e7e51a06a77a2997be4b",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11036,7 +11036,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8f267c337ac5b1c4c6310c9a061ca4ac2ebb86320bc2f786a7e40f0b45f5ed7b",
+      "expected_state_sha256": "6fdde88c3ed1bddf4d16fbc508aea2691197f6784b8ec3e05dc53e7a26d0856d",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11067,7 +11067,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "536750294757de3ae100dc3ce2ec90fa5c681c0587bf6ad282ad9ad27e5669f3",
+      "expected_state_sha256": "e128e4fb119553725c40bb568584e06357cdbcec83303b8a406870173a872155",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11098,7 +11098,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "38fee3bb9bd6b6dad10c69c3bf3f7f98f8e83241868ac3290b9d1014c6b38d8e",
+      "expected_state_sha256": "68e504b3dc10d7bf729057af6fd062af56adb723d29c9ebcb49814a56d85ca87",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11129,7 +11129,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "d05b6c600597b49188561eb80f05ff3c27cf1d7ced270bd34cab9987df5d314d",
+      "expected_state_sha256": "ec265e3f9cf73ffbf25278b9691fd4de2c23bb87a83247a3f7e341c035ab715b",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11160,7 +11160,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6e1770ebbae7d162f00ed5ea162dc4a4603457d1ef86de5a53e7290cc416fc0f",
+      "expected_state_sha256": "aaa9b08aa68e87ee435ffc7b98f5c1a509b199fe63c1b2c0df5c0bb1d527f8de",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11191,7 +11191,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "4271e2fdcb429e909be5bdd2c4ca58f14d1cf25f00e6353098913ba553f48142",
+      "expected_state_sha256": "8e3b06ba1a778871ee180346dcfebffff9b2ecca9f9cc0a9c409e364389a2bbf",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11222,7 +11222,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "faccaf33b65082f8e68927e08b08be6829b9d40d9d650e43e541931a98804a15",
+      "expected_state_sha256": "95333ae03286b09039d678663062f4f168bfbaec9b81ac8cab8326c4ae6f3605",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11253,7 +11253,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8b43a104913bc34a43babb44bbdb172c02c9e82dd60e2141d386b5a183467fb6",
+      "expected_state_sha256": "e2a38a79cda25416b4a45a0b4568c8fa54dd14215c07a5f52fd2b64b33c28656",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11284,7 +11284,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ecc8d5bb0567297f31b5dd2892c830903e1ce9a7e7d555d5492191102e12e056",
+      "expected_state_sha256": "a6020be993b2f3c56ebfd1fc6b11b8c3701cd7d65826abfb58b49ecceb2ae6f7",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11315,7 +11315,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9d2143404f9941d07fffb7d3247dcf834282eccc467a60dc35c8488ec93f46b4",
+      "expected_state_sha256": "18e57aca309d2c7a54b4a30318b5f863fa8eb3a25f1b4141a936fc122ea2f5e6",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11346,7 +11346,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "018a510c14872f65484eedb46b6713c5073a1f629184bc3bc6f277fbcacbed9f",
+      "expected_state_sha256": "48ecc5de1e0d604c5fea957ded36b2c3b6532e4c06690de7a1f41c0e15589199",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11377,7 +11377,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "db963ff4521e74329e42a64ae47f154aaac464a631d66e65acf36d5b9279f278",
+      "expected_state_sha256": "4425fb1bd9766cb2e6b354e3ec835385ce995fd55e241e440f3885f2de5863fe",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11408,7 +11408,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "531f72c647663b4c934e21e75739ebe95a7e9b8dace160f2546c2c4ec0aa0f66",
+      "expected_state_sha256": "dd6c8389498ed7205edb0d5232c8c479c44cf749e282a52e62424024bac93cc9",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11439,7 +11439,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "4a8fba7face5949027f77a3858889b96c8062b1bb9dc60cd5ad5dd40a296ff1c",
+      "expected_state_sha256": "9be808426cdea0a0fb8344f85c0db29666d7218aa92e8a8b586377be5872bee7",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11470,7 +11470,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "46db8ff75eb81066057578cde5b98c33409f70c2085fab3dc4d971f33682eb94",
+      "expected_state_sha256": "58921df66dfd191a9331e95769f18d021e34cecc17b2dde4663a2dff545cff55",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11501,7 +11501,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b4ac01ccd067e34ed27cb0915ec11aca91f4a1d12903457fce9396c7093507f0",
+      "expected_state_sha256": "2bc2322a19879ab906785dab1edf9b3c084c4c48f7bce9d57da6e79b073021d7",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11532,7 +11532,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "c3498210aac705b779b45215af28728b255e03dc3c1f9a4542755061c7560f88",
+      "expected_state_sha256": "ac754be28a05bfcf4a88d9625427d9e1409a8540de64fc202137eb46f745b047",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11563,7 +11563,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a0eeab8f6bff0484151464624084e2d5f03b1f332db2360950a652403f9a2277",
+      "expected_state_sha256": "0e6417fab52d0b6beedf91f7706cb1cd0dd099db12e2ab9158b95e17cf8fd0ee",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11594,7 +11594,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "3867fe319ad226764956cacc9874507e84b97ce189bf154cd0819e09c90b6ade",
+      "expected_state_sha256": "6ebd5bfef6f4a7ef49abb8c09681ac1134731f60bd4a92438ab9fa43e19d18c3",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11625,7 +11625,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "bfaca7ef511c2a178578f37d88ba7795534274310da748d26d811119e161d9f5",
+      "expected_state_sha256": "7f178126eab7d00c2c69bfa97986809462a567f65aa31aa9db6cda96f0c90cf6",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11656,7 +11656,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9102e2267fd70ce62147f55ac44642b7f509a96e45a7a219ff4591d8a6d62bd7",
+      "expected_state_sha256": "630a71added83f2127893136c40cabbef9e3aeba64f4758fd7de58186c227a6b",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11687,7 +11687,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "1781bc591d95b73b1818c018f94f82d7aff12e87f3e286f6d9fb89f96c2fb313",
+      "expected_state_sha256": "fcf6487dae15c6d80499e5c7c3a51f616263d5a082ec3174cf2fe7693575cb96",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11718,7 +11718,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ff14e070a15a66159bb06e86e029948458fd7ec2cf3da446607743c26b106c4b",
+      "expected_state_sha256": "21996f8c12bead2bfdf864ad383880b42d0aab0f29504e8bf9c751ea4ab79ed0",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11749,7 +11749,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "eaf4eaa9d12b6539cbbd0d8e33a22e04fcb42044431268dac8827a47ba19ab54",
+      "expected_state_sha256": "fdfd5c2f98ddc55bd4ff65eb79665d061d4dc215360c17a36300853761012611",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11780,7 +11780,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b51ac27e03ba9021050aed42e2504d384a013f522e146ffc4fc266230869b2b1",
+      "expected_state_sha256": "f827476167ff1f6ce73762fa2ee00677afd6dc809e19b88c3fcbbbc4125ff222",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11811,7 +11811,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "09b9463932ffb8212cd935ec4b48d9e7d69662455f9a3512edebf66f1d447fba",
+      "expected_state_sha256": "53df71357d90542e4e9495da7dbca45d27d50c1bde7d35c17e5545c05991eb3f",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11842,7 +11842,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "cce7a63d1035303bcfe2d67b7d234645d6fabdbb76e23dbcfdfe9d5788b0efec",
+      "expected_state_sha256": "4a2eea6cd6cffd80391f00949fb011ac8fae21ecfd3bd7146dbfb6a0fcc27bef",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11873,7 +11873,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "361d57ae6628c817ac1c6fdd339217ecf371f1a917386cbdfaa9ba59b659bad2",
+      "expected_state_sha256": "e93247a3ed52d35c0b430240c6af2a82915c4fface203499d26324e35e3ccd60",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11904,7 +11904,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b0807a38068770dab39e57933053116018cfd5303ef6fd69066d10918f75518c",
+      "expected_state_sha256": "a89d3dc73577445619c9a04e2d04779383df7bee57d4b16b3e84c954d7801eb0",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11935,7 +11935,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a1e535526fe58c2a17690259f44bc3b739916bd39a62c5cc378ee79ee929a2c4",
+      "expected_state_sha256": "ff32deccab19aa2430d46597692c818fefe6e746010f64e4e745e45453f402ec",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11966,7 +11966,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "38713b20a40dee78979a3687f581528f625a6740c7b13a3fa14c052bc9860613",
+      "expected_state_sha256": "17e89e39b4f8329177c862a86685859f0b597f8b91eb1a22e82357e0accfd264",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -11997,7 +11997,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "c9626138752675410d08368c6acb1a77197937c7d2a381fe0133ba2fd825e094",
+      "expected_state_sha256": "9896db17b177c8e78e12ab567a67f92b4b72eef33d3198c1b81224a02ef041e5",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12028,7 +12028,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "e991a21d8067a1f01342b9158afb1af3437273e1b513b5f74d92806465cd5b12",
+      "expected_state_sha256": "1fa2af037321fdc2a6d259fc6fdaebfcbe0e2633e8027832d51e9d938df81abe",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12059,7 +12059,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f45fa19fac80db2e6375c6b10f2ed54386bdaa6ebeef7ea21dc5fa1685bff754",
+      "expected_state_sha256": "4e1732d18405542dc4978a0cd4f209a24b090908be86c74a69c8529ac0da9743",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12090,7 +12090,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "d0ea150d9ecf1be523744d1f61017164e1013741101002bb5218694eaf84a19c",
+      "expected_state_sha256": "39c76fc064c611b01888dec4d8c73c8d2ade97f6d5d8844888a9545576436898",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12121,7 +12121,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f5b940a9cbb9c38cbf2ea697f5e27057659ddc0f1bf1ae82bb68644fc7a9dfb1",
+      "expected_state_sha256": "aaa6917be3a30f80044679f26162b78502be5c6e5869ba724fe279ef1f64ee2d",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12152,7 +12152,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2727cdc2bef44c205a25adc697ee36ee3548b2006446e81ef2ade85f9c65106c",
+      "expected_state_sha256": "383266e9129104a16cc10e014799281668b98a04516ccd51bcaf6210830b0653",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12183,7 +12183,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "3cd811bdbaa268e2b7564034e481426a2071aed0d179280741fb7dfdb8d6e7b7",
+      "expected_state_sha256": "3eb56cd147697540906db9d725a146acf06bc08159d95e81cab9d83da35adc92",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12214,7 +12214,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "15139ff20ff0cdd3947857b205601fc1489022b0dd55393da7c3d354720390bc",
+      "expected_state_sha256": "e70bd26b3386a59a0c5a2aa416c396dc0c09ced9af06426e47865428bc3d726b",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12245,7 +12245,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "1fc614ec93e93db707c82f9c5b6317e76ed1106240e354f3432641f900897d61",
+      "expected_state_sha256": "4de2b5c8e8411fe8b0ccff43a9cc7420aea553aa3cd5904ceca32b00d8bf9943",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12276,7 +12276,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "cef91e122441ac2241643e54fd91645daf49ce3eeb4539622df89c9ab9abbe5b",
+      "expected_state_sha256": "dc7c63bb9ebd3e59e8f4e146d5fa363d9424f57b7cf23dfdee7f3d705c05931b",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12307,7 +12307,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7cb302ac32bedbc761849766a150f247c521df04cd3c24e358b2f470916f8589",
+      "expected_state_sha256": "51de252a3ace40923a4c23fe72add38eecc04f6486da5de330b266c30bd4a64d",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd"
@@ -12338,7 +12338,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ec917560a592fda5e9ef94da49bb42ab67678007b35478396c629e7ec0eea84e",
+      "expected_state_sha256": "d308e6be71b1694b50ad1bedc9719c2a899af6a34c055af2af82e123f1c050b2",
       "required_targets": [
         "fixture.baseline",
         "graph.edges"
@@ -12369,7 +12369,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ede3a1d91a0b68ddba70764c1d1a7cd1b3ed8ff8f3547da36c1d8420b8c354d1",
+      "expected_state_sha256": "9ffbd5e23229df4fca7db804eba3b4d7e290970bb35208d6d86d357df7e90e81",
       "required_targets": [
         "fixture.baseline",
         "graph.edges"
@@ -12400,7 +12400,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6f4368a10f8b234392668e154fe31ebb2c3f9a39e24cd835afab98e81564ed50",
+      "expected_state_sha256": "81dca6bd91849b9095e484f1605d43c4a290a71886e7d3e4cd4d042bafe9c99c",
       "required_targets": [
         "fixture.baseline",
         "graph.edges"
@@ -12431,7 +12431,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a0a6e86169139f2d4d0c87bce953563bf67818cacc8c29844fe5d3783105cc93",
+      "expected_state_sha256": "d60246fad1ddc1c96b4703f105a37a738ae07e1fb9e8bc08a578037ce1974fb6",
       "required_targets": [
         "fixture.baseline",
         "graph.edge"
@@ -12462,7 +12462,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f5c7613ed91d2aca1f5797af92dc00514c090f7243c801d7ae36c22678b733dc",
+      "expected_state_sha256": "502b84280087102596ed74ee0e52c669fd1e5106069fad361a35afb46594816e",
       "required_targets": [
         "fixture.baseline",
         "graph.edge"
@@ -12493,7 +12493,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "d0a9a806f533dc736ff9d67e056027a3bc56e68b520b86c917720c5d04cfd21e",
+      "expected_state_sha256": "8f2972a0543c8f5d809ba12ad4702262e9a15bbdf6e7ef18e6a798d64119aea5",
       "required_targets": [
         "fixture.baseline",
         "graph.edge"
@@ -12524,7 +12524,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8359f0fbccc8cc3bde5d2f22eaad12e95e9ce68692830c649baf493548471d5e",
+      "expected_state_sha256": "212379aff29ece5033fa936becf2e49b622ab95ccdbd192452c0b687dfb0889f",
       "required_targets": [
         "fixture.baseline",
         "graph.edge"
@@ -12555,7 +12555,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2d477fe811fb854997a21c4557543788e1edfa5d1f4ab5df4b0e4da34aece509",
+      "expected_state_sha256": "a3ed67b486c2a15ca79d934d4b045ec351698e49643424cc748b2aa88401869f",
       "required_targets": [
         "fixture.baseline",
         "graph.edge"
@@ -12586,7 +12586,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9707b75fb59885fe75936ef4bbf3920f544a287967516ffba748a6211ad34366",
+      "expected_state_sha256": "7fe6458fd9d7e7e60abee1d09f230e99e51e16b314e2b7ef362fac030a8e94d9",
       "required_targets": [
         "fixture.baseline",
         "graph.context.seeds"
@@ -12617,7 +12617,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a6df05c1063750f3d5bb740e80719207dbeefda9feda368b7c5aab89472a1013",
+      "expected_state_sha256": "e946fbc0a741a9246b042cba49fc9d4cfe75f37a456f713840cfcd664d97a708",
       "required_targets": [
         "fixture.baseline",
         "graph.edge"
@@ -12648,7 +12648,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "702236d16ebbceb57aab15d0f64ebb65dcf2378127980d3c61ec48b4b9c805b8",
+      "expected_state_sha256": "6b06831af437d6423946face909a6fc6613e53225bd3f4d95bd0fc1da253dd31",
       "required_targets": [
         "fixture.baseline",
         "graph.context.install_name"
@@ -12679,7 +12679,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "e6985e60e77376455dbcf0d65562e92ffa43deaeb50d91ae4b6f4cc4c5766795",
+      "expected_state_sha256": "efcb7e38b1f03c877ae8de400f4284c50955de84767d033f05ccd8f806024a00",
       "required_targets": [
         "fixture.baseline",
         "graph.edges"
@@ -12710,7 +12710,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ac923e5bcdaf95b5dcd2ace29c9ba527f62972ba13298e2c4538f25213e27677",
+      "expected_state_sha256": "8571203ed689e99902093b32f5bf4dde76c53ce6497a45a572736054e726a5f3",
       "required_targets": [
         "fixture.baseline",
         "graph.edge"
@@ -12741,7 +12741,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "bb85a356ff811ad1f5a5f1b4bfea9ea03a50bbdc0bb6127e884793be50800db8",
+      "expected_state_sha256": "b3a274343d4b57618a31b79fdfccfeb108ff204427b54ea033cddb01675723b2",
       "required_targets": [
         "fixture.baseline",
         "graph.enumeration.order"
@@ -12772,7 +12772,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7ad9c00696456481684074ba590275c65d24a721a6910cdf09e6b82bc3c3150a",
+      "expected_state_sha256": "e73f6dc4dd113db611b3df87d216293ee790a83ceaf3211f9af8ef40dfa1139b",
       "required_targets": [
         "fixture.baseline",
         "source.read_sequence"
@@ -12803,7 +12803,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "313146a502ec4bc2faf88004d8b860ed3ca3b2c9309a54df63e79e01ff5cf42c",
+      "expected_state_sha256": "4cbc5abac036ac28803aae8152a1e0f33805de75503634a2afd3b91974d33a3c",
       "required_targets": [
         "fixture.baseline",
         "source.read_sequence"
@@ -12834,7 +12834,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8a8ce9b5ad0e08fca77b7ec76e182f17d6dbfe50d8b67b2f2a865990caf25a94",
+      "expected_state_sha256": "e4f298cea84f680981d0ac951bc0b7574687c883fe503dd51a17611bb5764ec0",
       "required_targets": [
         "fixture.baseline",
         "source.read_sequence"
@@ -12865,7 +12865,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "d6d205c0d6715ebf5f38a52ed32cb2fc2c0b09c1b1e2c5bb892282dffa8f7bbb",
+      "expected_state_sha256": "b7ab5f6a904b27617cd515ec8d4042c5083d70dedf35cca7d754bcc107ec8910",
       "required_targets": [
         "domain.membership",
         "fixture.baseline"
@@ -12896,7 +12896,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0fb0dca51103f6ad316b67e2170f6af7d246c26f2136906e161666b129ad2d54",
+      "expected_state_sha256": "dfb1e8fa51d5567bae141758012a52d294a34a28af3b48dca449c3fa3fcac797",
       "required_targets": [
         "domain.membership",
         "fixture.baseline"
@@ -12927,7 +12927,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "76e40f12910d94713ac47ad1bd37b76ae27ec86dee49dff58edcad7b6e688c10",
+      "expected_state_sha256": "825ebb3d379de87913ab2f401908e499342b26580a0068e0f8aba57ecbe933b2",
       "required_targets": [
         "domain.membership",
         "fixture.baseline"
@@ -12958,7 +12958,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7b70dc07928a0382097d99a4a6152de309bf30a8339b2e2c7d4fd0db6456428e",
+      "expected_state_sha256": "64aafbfd27feb3a3311e873ec723999ea3362c0dc5aa3f6174ed5ceec6f5f5b5",
       "required_targets": [
         "domain.membership",
         "fixture.baseline"
@@ -12989,7 +12989,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "33b3fc3c02b82b263e5908f8ede00aa765d737522ab275998283835d3c1c1615",
+      "expected_state_sha256": "69a06e81a66365db93c111196cfe10c0447d691a9e2a2e86e2a34282e349400b",
       "required_targets": [
         "domain.membership",
         "fixture.baseline"
@@ -13020,7 +13020,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "935be9e840dd85e4c596e9251958d362a5fcf4b842b9e2eabee10f1069102d6c",
+      "expected_state_sha256": "fac297ce8a2be90ec8c585f86683f434baaaff9c758227a6dea2d5ccc87032e9",
       "required_targets": [
         "domain.permission_from_host_scan",
         "fixture.baseline"
@@ -13051,7 +13051,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "76e4ed2c953871f03f134f92a8499a0e4ad14306d7ac389bc5a24319aaae3dc1",
+      "expected_state_sha256": "a5eebc7fc64f9443d08a6dd2018bc03be4ce1b09896e07272d82b994a7b5b140",
       "required_targets": [
         "domain.canonical_target",
         "fixture.baseline"
@@ -13082,7 +13082,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "3fdbe4d64a1a8f44445f5a45ca9366ae31b4c697f667b5541fb169f2aac9b8a5",
+      "expected_state_sha256": "2415f2742a1ac16cdcb63affeb7090b6bd3e89f840b4f555fb9a5ecaa94502fb",
       "required_targets": [
         "fixture.baseline",
         "optional_seeds.registry"
@@ -13113,7 +13113,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0a50a22b2a0ed666c4fbbd08c768ed68f654db07b50336503355a689420d48cd",
+      "expected_state_sha256": "21e0b359379f3a69393d7f4d33b54312b54fb6f3046d32af8cffd50f54706f40",
       "required_targets": [
         "fixture.baseline",
         "optional_seeds.registry"
@@ -13144,7 +13144,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "af1b492d41aba68337eda915e9eefdcbac9612b9f2c1ac5556f2ab358d52cf6f",
+      "expected_state_sha256": "8ff71302686a9af7c73f60d309f0185ec01dfeb9fc7bf65c37926ef8695e1d59",
       "required_targets": [
         "fixture.baseline",
         "optional_seeds.names"
@@ -13175,7 +13175,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8f7929c066ee0d807739d886f7c68aa3a57f56670319533505f5f1fdb848d559",
+      "expected_state_sha256": "2297aeb47a6e78adcbe46fee0a27b17ce0bd8e1eab54ad1b08a5acfbd86ef981",
       "required_targets": [
         "fixture.baseline",
         "optional_seeds.resolution"
@@ -13206,7 +13206,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8f7c27cbd0c9611364628b9f85a601e6ecea70aae1265d31a08b308836db158b",
+      "expected_state_sha256": "92b3771b4c14b034a65816b9350c6f3f3abfaa58bb4c56251fd522f2e67b2710",
       "required_targets": [
         "fixture.baseline",
         "optional_seeds.resolution"
@@ -13237,7 +13237,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "5ea8f500c3f15d310ea61e9534a86076757a0f952cacb4cd1a0aa95e01bf5aba",
+      "expected_state_sha256": "bd8effdfac3b560d289135a628163ffe84af0c544f45adfa95051c6e92825f86",
       "required_targets": [
         "fixture.baseline",
         "optional_seeds.resolution"
@@ -13268,7 +13268,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a5e6d597c986d0fc46327674cd0e1778203dd6ae9583652fde94535714eb377d",
+      "expected_state_sha256": "b5e216622f8f999a15a0bd85764e01a6170790c7903183f1e7923e7b84cab733",
       "required_targets": [
         "fixture.baseline",
         "inventory.indices"
@@ -13299,7 +13299,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "223c0b06af112ff2a767c5d05a5aa150146fb00b10f34cda04e4bad03f3cf5ed",
+      "expected_state_sha256": "0890677de02afaa6bd718e7c4c31f1e5f1392026f7b666434526c303d32c0139",
       "required_targets": [
         "fixture.baseline",
         "inventory.indices"
@@ -13330,7 +13330,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9b4d32e139eee57412c3ddfa5e713c85fcc2b25eedf1ef84ab9facaf3c51c821",
+      "expected_state_sha256": "e3225bc7476813580229c503461cb8c011cb70336bf4dbd4055141a6659ec2b3",
       "required_targets": [
         "fixture.baseline",
         "inventory.order"
@@ -13361,7 +13361,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f5f20b08eb30a89be07402dc641dd90f23cce28e587fbc9223b364d3d68d35a8",
+      "expected_state_sha256": "1a3b4cc0edef452e4ea45f1a4c738b600a903133b0ac7beefdb44e52afb27038",
       "required_targets": [
         "fixture.baseline",
         "inventory.duplicate_identity"
@@ -13392,7 +13392,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "d77a023018102eed1eac763147125099aa2abb2bf22183ce0747eb9a92a8da67",
+      "expected_state_sha256": "6392bcf1d16884d520427adf8b70f1e575a236a06570fc6372345720a1d88a38",
       "required_targets": [
         "fixture.baseline",
         "inventory.entries"
@@ -13423,7 +13423,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "494e27798edd186e78c29c251da08ab78948bdc7698faa05c58f855251eb0218",
+      "expected_state_sha256": "61201ebec3f0c2dd36ae833811d9b3c12baf4c9de7d92b67a1092fa5c6f9c0fd",
       "required_targets": [
         "fixture.baseline",
         "inventory.family_membership"
@@ -13454,7 +13454,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8af5b048c827bbe28f6546e685f28c1f50c3c73084d86aeaeeccde81e281416d",
+      "expected_state_sha256": "f29ee8ccb13d4aa49afccf81cb50b89308660304f74f88950c48128a81d2a72f",
       "required_targets": [
         "fixture.baseline",
         "inventory.proposal"
@@ -13485,7 +13485,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "31da0b20de1ca770d3d847ca11c023876858597a99a6b024ef2f29fbb13c2d3d",
+      "expected_state_sha256": "0112e3e849bd00e5ec773b5a4f2906d8d9ba6fbb658f6beff80f8aa9747488b8",
       "required_targets": [
         "fixture.baseline",
         "inventory.family"
@@ -13516,7 +13516,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "44eecb1bd5082bedc830b841fd335cf639b67a91e3dce7bacd2bca1bd224642c",
+      "expected_state_sha256": "e0b9ca058e58a1f4b3956f617b4b9b5cb2881f2753adbb12177e56c12ac078c9",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13547,7 +13547,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "fe7c0b290c1dfe6d5bd9a70498e7f7d82c71ca319f7929593d021d50e69b09bf",
+      "expected_state_sha256": "4910bff6eb5f10afd62f58f850736f93cf5fb863f878df8fbcf1f25267c5b283",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13578,7 +13578,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6909254d83471f1fe4ea0d0b8f58046a8733b17e886c8c2bfc616e067a757b0d",
+      "expected_state_sha256": "7c740fb22757c202ff5cdaa1329ead7c2830ff686253c856a518f366d9a79bb0",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13609,7 +13609,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "c1ac2790204e883e32e78ee0bc65583b05a9f4e8ad0e0a86ef578db1433ca0d7",
+      "expected_state_sha256": "8706e541d6d843d85d5adcb2e0acc449c7fd06a7f66a171b31f38b47b4551db1",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13640,7 +13640,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "e124b727644d9ae5b0d71abcd4e621a97336336f1943f8cf1ec41531661067be",
+      "expected_state_sha256": "03b0bf6bcac26e3910f445f11ca8e385c4a2190215ca079d37e481e3dfd42e5b",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13671,7 +13671,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "bb956a4546c52bd930ac242f95056ccd049c808021ae7ed31bdcff15a2ff8600",
+      "expected_state_sha256": "5c5e7a40ca3bd79b17cae71f3648c1faa878e3f184dcfb2c244f9169c60ed852",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13702,7 +13702,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "5bd61024887ef150ca6e1e36d0e3acd72527671b91f94779bcf37414c1e6619e",
+      "expected_state_sha256": "a8a144ba4821158c9c25604d681bc6ab4687be37d48762caa59834e5f4e42692",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13733,7 +13733,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "e1bef6a7376f2963de9ef3499a8501528dbfdcbc65ae59d04debd105c6e3f563",
+      "expected_state_sha256": "82e42282f6a0cbc795b41402e7560834bcc3cd73852002e835adce96d8e949c1",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13764,7 +13764,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "bbe47ab90d1bdfa8d6e1b5e56b16d1f830f5e5eb81c492c6be7278e5fbb96a38",
+      "expected_state_sha256": "61f61f955270bb6b63ac1fffdaea8864fb6f7e22a44b10b99e07ff83ac2d035d",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13795,7 +13795,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "18656c3903ab445ec3bed9c95a52c5be1a8f634679f785e229dccd0df2a718cf",
+      "expected_state_sha256": "2c7258b5cd203f83111aeda5e84a41dfa7c098e11dbb2cbe5e5f731318f79287",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13826,7 +13826,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ae24b59152a5c756e0382f148918b713987556e0cb500854c6e572e171684670",
+      "expected_state_sha256": "89d61281a9b3afe1d8f69378e8e6b6598f7d68e0f889673a6306ba19766ef312",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13857,7 +13857,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "921b2c2203eb1d021e9afb440de5b47c5193cc3069ee4dcf8595f865ba6cc08d",
+      "expected_state_sha256": "4fbc1b2489313740e5f0b3103f38b6077028edfddb5059bc56c0e3d45ca5af2d",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13888,7 +13888,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_oracle_and_boundary",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "fe6a607b057543a2a94088ea03749fed5fb55f0fd417cd1c979feb13186481ce",
+      "expected_state_sha256": "711a195d9b48b86ca252d1772e82335320b05970cd3c24f1cffa6c8936b89a85",
       "required_targets": [
         "fixture.baseline",
         "oracle.surface"
@@ -13925,7 +13925,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "793b695761edd575bef9c8c6cadfb07f537a5a2d1468bcbaecf7ced631750078",
+      "expected_state_sha256": "0b9e3c3b609e0cd64f7c81ae44e6997b98347bd535aacaceb6f78e746d336e0c",
       "required_targets": [
         "fixture.baseline",
         "venv.reservation",
@@ -13957,7 +13957,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "d0c3705350db19ed631ae8368ea4efe31bbadc6c053d6e1fb8d139695455acee",
+      "expected_state_sha256": "b07e0c58587fcef71d78ec59e3928540f93121aa50c4845c79c059528e6a314e",
       "required_targets": [
         "fixture.baseline",
         "venv.root"
@@ -13988,7 +13988,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9ae2caa0fd03fb43090dd074ec22ce408c5f7778cf8708307d99d16469c4de88",
+      "expected_state_sha256": "d85d09678ce3b524188deef26da4221d3a9006af4e0832f47aab725cdfea6ade",
       "required_targets": [
         "fixture.baseline",
         "venv.namespace.preexisting"
@@ -14019,7 +14019,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "fd24688e895e6bac7c64c294e7b474b4e4e4633f74411f17e7e7512f590aedd0",
+      "expected_state_sha256": "7a8526ca5be15290bc60f08643bf4e77591bc56447ea08c41ad3119c57ed657d",
       "required_targets": [
         "fixture.baseline",
         "venv.path_component"
@@ -14050,7 +14050,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "44182f7f57faef0c2ea5b2dc0582484b87edfa29e9ecba9a96964c6dc1aae8df",
+      "expected_state_sha256": "c15b6b9376548bcc4c64676a9803237902ab4a47e3f478eb67dc07cd180d2ba5",
       "required_targets": [
         "fixture.baseline",
         "venv.generation"
@@ -14081,7 +14081,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a12104268c294033a52939dfa2b7cfe1dda7a47c110f2926dff12b322fb3339c",
+      "expected_state_sha256": "17e9f165dc38e150fff3655720df03892e065627a3f70d36c62257757f5f34d3",
       "required_targets": [
         "fixture.baseline",
         "venv.generation"
@@ -14112,7 +14112,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_snapshot_inventory",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "11f2f3412c0691d44a9a6033838a1f0680eef2ba3180787765831a2cc631176e",
+      "expected_state_sha256": "c7b354359d3f384888b9f2536281579729fb96c96c853cb376ec574b4ec2dc88",
       "required_targets": [
         "fixture.baseline",
         "venv.root"
@@ -14143,7 +14143,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "d2225b1b7b4c04213512b61da3a8157b10ed9f6c77d6a9fa31254df97a6b73ad",
+      "expected_state_sha256": "5e72ddcb6e74d41af938f43649c7674fe3f9f3f0eb518bce165883dbbe1f0c1f",
       "required_targets": [
         "census.tree",
         "fixture.baseline"
@@ -14174,7 +14174,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "69daf94a9f0a5e9a70d0e18889a806e2580af832ce5c368f570697cd2fa6ce2d",
+      "expected_state_sha256": "cbcbc12d6b935cdedd35ae72c66a8132fa9e29492ff5d5ee96645bc8cbe6acc4",
       "required_targets": [
         "census.tree",
         "fixture.baseline"
@@ -14205,7 +14205,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "42142bebf03f04e3f60e0521ae65c3141470804ee52e282a5c85a1d7de3c0089",
+      "expected_state_sha256": "25cc068b5f4dda49cf54442c4f676096c51161ca5421fc3a089d3a0cbf36beb8",
       "required_targets": [
         "census.tree",
         "fixture.baseline"
@@ -14236,7 +14236,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6a761fe1ad0ebabb4bb75ac539dd799f90ffae3681ebb34e2469af6e83f656f9",
+      "expected_state_sha256": "eebaa720e254f0877b0a9a1e10929357b3ee52ee91e399dc8eab5a3676a53eeb",
       "required_targets": [
         "census.tree",
         "fixture.baseline"
@@ -14267,7 +14267,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a1afb3d8199d11a926687c5337794768a3d149310e6aac4e368489a29b2504be",
+      "expected_state_sha256": "4159e6ce67f81403755b2d11d17deeb941de86145d835ff306f61fd1351074a6",
       "required_targets": [
         "census.enumerator.mode",
         "fixture.baseline"
@@ -14298,7 +14298,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0613209942130fb274eb6b8aaf73747c23eee8544d8d717d88a739b4d855f32b",
+      "expected_state_sha256": "da12e48f599e504d080b0d0afa0d8513016e1176e6771e4d36d4f11a294af1c6",
       "required_targets": [
         "census.tree.unsupported",
         "fixture.baseline"
@@ -14329,7 +14329,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "51eca5aa93c70ef66b108b8ae46e78cf3ce188154e0144f47b3d6d507ba083e6",
+      "expected_state_sha256": "ab723dc58ed495ec8c9871406fa1a32a7dac753a65fdf0c75815003d688710ff",
       "required_targets": [
         "census.link",
         "fixture.baseline"
@@ -14360,7 +14360,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ef43381fea332bf1fb653d56f3f62afc002bd19caec2cbaa05cb8cbbe86e5788",
+      "expected_state_sha256": "6e26d38e74276c96a58c41cf35572bbc7238dba335ad4bb78a12e6a18585cf51",
       "required_targets": [
         "census.link",
         "fixture.baseline"
@@ -14391,7 +14391,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "55ec45d597c79b2629b12e578e3b4af6a3c61604064c55a777dff7ff79110c52",
+      "expected_state_sha256": "5d0ca39977ea939b8424a81b38d623573895b96d582f8718775c0cf5d3c0d4c0",
       "required_targets": [
         "census.link",
         "fixture.baseline"
@@ -14422,7 +14422,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "3920b626018b0db9f2f555015d6d3197d98d866965775f9e45a86bed68db86b2",
+      "expected_state_sha256": "ec2db6a85390576ee14f4ce8d8d088aadd7d6762afe9f6365cad9027123a9970",
       "required_targets": [
         "census.aliases",
         "fixture.baseline"
@@ -14453,7 +14453,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2602ef26b2896332be9c090815a7835be8bcb48b2a4e606d4e6b5e29e0ecec9e",
+      "expected_state_sha256": "e52fc893be8c8d78a05e4e4e2855add29dbeb0f86e82bbe3d7d314cd8c25ce30",
       "required_targets": [
         "census.root_relation",
         "fixture.baseline"
@@ -14484,7 +14484,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ccfda971fb819971f2ed5d8d2465fe60e6d9a76356d2f0bb4d9c9a732e4c2e98",
+      "expected_state_sha256": "079ea10d75d42e98b27da7578d86e0c0fa7d4c0b908a9b2d8d43fcc318b09438",
       "required_targets": [
         "census.relative_paths",
         "fixture.baseline"
@@ -14515,7 +14515,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "665eaf4fc775d88231ab2c5bce747fdb574f5b56f2d6e945c230a6494b073a8e",
+      "expected_state_sha256": "25f0a758f541454fefc558688e4528a07111ef5d2372e62639b59d51e5597cc2",
       "required_targets": [
         "census.relative_paths",
         "fixture.baseline"
@@ -14546,7 +14546,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "54891c8ba377fd0baab86c5d5c8ee42c62e422db6670764f66cc5d4bcdecaec2",
+      "expected_state_sha256": "67aa28f4674adc4c00d87552e61b3506e2b1927e9cb12cd83e82396acfe071cc",
       "required_targets": [
         "fixture.baseline",
         "s4.state"
@@ -14595,7 +14595,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "998a8467813a6f7ee8be8294e7ccdca385d78d5f0b81551156c545141377a1e6",
+      "expected_state_sha256": "c2b443b63c52a2f4c4d60e857808b115e60c32c74e2d5a2c68d88f856327e856",
       "required_targets": [
         "fixture.baseline",
         "s4.keyset.mode",
@@ -14629,7 +14629,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b7312f1d1b54b18528add51aa79f2f15b3907670e0e68b1d63ae82f8fc704d06",
+      "expected_state_sha256": "d186369fd70d6d86630e832807ef13e08a2343b2b0b4f0e0fcf2ba87dde07c05",
       "required_targets": [
         "fixture.baseline",
         "s4.object.duplicate_member"
@@ -14660,7 +14660,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "28cb5b48810bab9f95a0ae8db1c94c96776f4a4b1921461fd5253e818083488b",
+      "expected_state_sha256": "f44e61d40def5275c562ef56dbb92395e1b51fad9688a4a4ab508a4974edefb3",
       "required_targets": [
         "fixture.baseline",
         "s4.key.naming"
@@ -14691,7 +14691,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "fb80a6511dd2e80858f5865fe0e24b443204bedba7ea7b7d802e8f6e696f91fc",
+      "expected_state_sha256": "18557500b0521459fe379e89bcad935a7588feb11c68ac8ee7a1eeacb9b4404d",
       "required_targets": [
         "fixture.baseline",
         "s4.keys"
@@ -14722,7 +14722,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8378d5923040ec9d4cf46e665a4ab1db4b07a2cfa020fb802609d7de7940adc3",
+      "expected_state_sha256": "22be58b9554e3c4abeb9ba3956ad8bdf0d2762741a157548d811716680ae8bac",
       "required_targets": [
         "fixture.baseline",
         "s4.mutation.family"
@@ -14753,7 +14753,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "4953002bfdf63514826c3b1b4bc4fd9db01dc79b2f39d1c1bbb17608a6fb3515",
+      "expected_state_sha256": "6a58bcc5f7812dc91536f66178c528e2dc4fb6df9000a67ea638454d08c9587b",
       "required_targets": [
         "fixture.baseline",
         "s4.echo.truth_binding"
@@ -14790,7 +14790,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "cc94c77c047a3ef1b3459bcd0eaddb5a92f3472371bf245b8e51ad753834f32d",
+      "expected_state_sha256": "42c2eb7f027e889d38076dab6512c47817bbe80933768702dca1b36542890ae8",
       "required_targets": [
         "fixture.baseline",
         "s4.keys",
@@ -14822,7 +14822,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2ff8c7fa39f4ec4a794b5ce79b12f5781a5f2bfcfa89046bea4021bd400d4cfe",
+      "expected_state_sha256": "f65265381b2356f5c378d3977dd28997dcbc04ead0269bc713075db7b3ef141b",
       "required_targets": [
         "fixture.baseline",
         "s4.keys"
@@ -14853,7 +14853,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "cbd738f4272b1f6a6a22ed8e21d79cf2f49cd2d365c1867f63c044a0cfd96422",
+      "expected_state_sha256": "c9b05e8980d961df01260a6a4336d14da542d33b3d770ee38a70ee0fc98e938b",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.slice"
@@ -14884,7 +14884,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "58d1755d277b23301aefba0afaecabe83dd2ae8932fb93af80df3e8bd05c9877",
+      "expected_state_sha256": "8f2291c9cfbb510bea54ed694581f7bdc88993f1086039240661fbe4102360b8",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.slice.size"
@@ -14915,7 +14915,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8fe7e4a0dfed839a8d2861816b283664d14e676642560da9fed1c3ebfb5ea450",
+      "expected_state_sha256": "c016410d2371e2f54a70c5176cefc9afce49fc1267d34a578ecb1125e9072483",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.nonselected.payload"
@@ -14946,7 +14946,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "5ff87eddb1a1574df91064d780cf6f9e653619072dc6cc94d1628f116d16009a",
+      "expected_state_sha256": "f8e287d483bd538a9b72594fe2448c4c624f6e37b583ed1af63e59dc7a1c08a0",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.slice_ranges"
@@ -14977,7 +14977,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "bcc5b23ec0486d13be313545187dab023d5e950e27514ca185e31476da0a316a",
+      "expected_state_sha256": "44c42ff55b9a7314b0b7a104a1388d913f1a046d5cc57f4c6e9168ddf356f574",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.trailing_bytes"
@@ -15008,7 +15008,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "bf4ffee81a40f036f1ea50ea7695dc40abb4927741cf58442b9a1d17fbfd4a81",
+      "expected_state_sha256": "3884a1e650af0121769a600437189fdabc458ab62a90df701f1b32d4b25debc9",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.arithmetic"
@@ -15039,7 +15039,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f3e3255773f39b98f3d649d15665d37fb8ccc4d108afdb96fa208020a4c341bd",
+      "expected_state_sha256": "6b057718d2d2e3c1d8557041d077db3113bb09b48b06743e460912a677b816df",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.table_truncated"
@@ -15070,7 +15070,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2bffa4ce155d91f3a3b13a203d6b73845db86818ce0a9e41b88371c6229d2d7c",
+      "expected_state_sha256": "4718d767d7f636451cf34193367c597ce6e07111b68a6e14e1433f1000626073",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.slice_end_oob"
@@ -15101,7 +15101,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "dc683492a6723b7e4339c04f70523767a6811a89ec7a96186b00085cf8d2e2d1",
+      "expected_state_sha256": "dbabe50ebf1f65f36a2f717e99b35e83ae627b1451d62fa0531e1801470226e1",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.slice_overlap"
@@ -15132,7 +15132,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6cb8c14119a1dca4354dc57cd1f260cf90dded942fc597a357ee0303a5d324a1",
+      "expected_state_sha256": "4b20172fea654ed6c97cefac02367f46a266a07599561358e6f9761c2f9fb102",
       "required_targets": [
         "fixture.baseline",
         "macho.fat.align"
@@ -15163,7 +15163,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "65674533318212eb13e6eb1448ddc751959786b91884a9d09e6658f64bad37b4",
+      "expected_state_sha256": "02f247232c794ed5c08828fa615a4162798c90e115f74a3a964aa9318d20dc1f",
       "required_targets": [
         "fixture.baseline",
         "macho.fat64.reserved"
@@ -15194,7 +15194,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "211c671382421951db0d93d8c2bd43670a4aa24a22018d0eee3aba6a9913eb4b",
+      "expected_state_sha256": "bdb3e5f686c535882f7f175f91a9daad4977c1a0660d080cc2e59acce53aff5d",
       "required_targets": [
         "fixture.baseline",
         "macho.outer_inner_cpu_match"
@@ -15231,7 +15231,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0a698b15b932764350f2cb764c386a4dec8be0fff610828e9a9b7052b166cbf5",
+      "expected_state_sha256": "82ac22f585d95352bc76ac1821f915f2b24ae286feeda9cffdb2263f4c760ad2",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15269,7 +15269,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "009ac80387a2f4496e6521332f7947a050877c84858b88cee721d09263ed8409",
+      "expected_state_sha256": "87a0f88b8883b87f88cde6bb86b12f31880efc5fa83e9d349b64ec79b2921238",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15307,7 +15307,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "99ea7af2f00feff129663813fe75b1c37ee128259aff4a3ad5e96c6341875cf6",
+      "expected_state_sha256": "6c09e8b2158bf63def1bd0bbd4fe7e32f70cf98addd79fe0279e8e16a6b89a14",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15345,7 +15345,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "942dfa522c33e7bfe4654028e3d9867a00c782535a4fee4d099fdd8045f7041f",
+      "expected_state_sha256": "361e6b21ab8ec6d9617e632f734938bea8683c957efb9db75500f3ec4cc27dae",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15383,7 +15383,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7b51d7ba82efa6593025578d0d2239897411c4733f619f9e42f4521c1fd8cbf5",
+      "expected_state_sha256": "500a8e37cf15f5353e6bfb27e3bcb1a27a736466c7906151e7b4b93a7cde5fee",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15421,7 +15421,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6bde707753cf6f3e1940496579379dd7bfed0f4b53640e57828294bff1c73ad5",
+      "expected_state_sha256": "4d7824f84c1a4c6472c2ee16b3070b8d152e41e6ec19ac40592f97ebe9957a02",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15459,7 +15459,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7c17dd4ec29fbd0be569a7439524ca83fb134ace8667350eedb7dd0811a59033",
+      "expected_state_sha256": "3fb206b3c261cfe20f2f4e606a8187e7ddd7d3cc5495c32aadfe917e8fbc6a7d",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15497,7 +15497,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "1e635fc598c3a0681b27163540bbd51635e07740c3629366c2b51dffba6f7d8a",
+      "expected_state_sha256": "5cca49996e1f8b514f42f4c070501c7b62db6aca56b7c348f325272c7510d393",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15535,7 +15535,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "bd7c88424c219350af75b28dcadd99ec107645dd2828cba383fb34485b1da2bc",
+      "expected_state_sha256": "32163d5aeee7c605c249c911f4a2ceae89537d08e11e5e43aa0365ee8caacd10",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15573,7 +15573,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b91069254525817c808779167d49192598f2601cfa8b1c4f170ef4d99948b975",
+      "expected_state_sha256": "30ecac601a0dee307e55e71e59879a6166260ee7a4f3eec5e43ccf4820ef28aa",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15611,7 +15611,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "cf8449023347a3e82dbd309643cba0720edf6ff61bbca598fa33ed2a35eac608",
+      "expected_state_sha256": "5ddff1ea1922701c0a0213df94e75d95502526439006e3f208aaf2eb834f306b",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15649,7 +15649,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "aa8485dbefdfc91df5580b2238be32df96805e68f78d9fcde1155588c021ac82",
+      "expected_state_sha256": "c21a25d06f91844225e42741c6fa2a4874269ef5a9d31c2e63428ef04e74efec",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15687,7 +15687,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "4b0f4b88c5a357a2b8bb7c6e641eae30094dc429328b51ab24ee828f54fd15dc",
+      "expected_state_sha256": "f907301b40fa5f7e731124c35dcded4f5712cd707fc9cb1fb9c7417a4a280dd6",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15725,7 +15725,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "58084f99b488bd0e8e3d336ae10112e4111df6572599566e3e323ec51a33c3a1",
+      "expected_state_sha256": "d73903af28837a803235077efe5fb61ce1517a02746821554ba729fa6018f683",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15763,7 +15763,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "245a7a389605a86934061b2878447528f3abf36dc2c8f6fde67e03f7c29dc1bb",
+      "expected_state_sha256": "d3de5262de6b279e67f2004b82bdcbeae205f57dd8d1a4eb8f8b656eec5276d6",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15801,7 +15801,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "1bd6832c186d9cb8cb7f673300ab7ef9f9f47a47b3235291037f0151774ddde9",
+      "expected_state_sha256": "96a686fb5132089355312cd635e69ce463efeef290614552a8537211618cdf2e",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15839,7 +15839,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "c9dbebe0163730a328ba88f7770f0daea2cd4b35f43d9d34f24591435162e54e",
+      "expected_state_sha256": "52e8f512b59f47400291ad48fb0d931b70012e2918371a0b524230db2a4c77be",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15877,7 +15877,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "511f9e8295dede57248524def9aea320dddfc549645c1a312921580d59f20d64",
+      "expected_state_sha256": "cf9dc28147e1395400266ca89a98f254660210e2f392e2286bb3242e179e789b",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15915,7 +15915,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a1bc24802e34057fc5a33407772db3c7a4ca53188ff2001cba8c7acc179eb68b",
+      "expected_state_sha256": "05748e2b826fd97083742af35515e673a58f73e2025ea630d257cbee7d5992d6",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15953,7 +15953,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b4191cec1fb9bd3344bffd2a93f211f96cb561a3ed140f1d9ce933771d45b727",
+      "expected_state_sha256": "a93fdbd9220a17eeaabf1b8ee489d0c4b530680a91c70ad729a35a75c29126ca",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -15991,7 +15991,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0c3371db37c770090d4443521a6f4c925b034ea68cd7743b4ed9881053c8a87f",
+      "expected_state_sha256": "ab05916bdcd384e0fc8e8dc6c4914c2aab8f989400368ecafb4275e6b09279f9",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16029,7 +16029,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "cfd230ce87b8e96fa507a356a1e51b2cabc3fe2c2e6b6af65242ff0f39865821",
+      "expected_state_sha256": "b740672d1530dba82ae3e756a60fd8aa69fbfd06f5ddadf0fb71fbf988342267",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16067,7 +16067,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "381d2c73bf22dd61acbf4059743da05447957585b2c02a525e37a00e346a1a20",
+      "expected_state_sha256": "709d8625cfb2f6f997f05d385461d0d44042ebee1be9b7395686e39c3936b3ae",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16105,7 +16105,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "62f9794bd0ef204941689df0a31f0416018557d7dd86174e6e2df7412ae50295",
+      "expected_state_sha256": "3e97404e2e863242c47f215ef50e8ded7ea8a7109368cb5fbbfa485dabf80083",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16143,7 +16143,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b57c5e60b376de232691512f13fb8857a9cb2a9ea22f432aa3a0dbbdec8f17f6",
+      "expected_state_sha256": "c28e0c07bd7dc7d04f53b54dec6e09bd32a45dade0897b5529f4311c16650bd1",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16181,7 +16181,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "e7c8d472461817eccb28289fdfd7f9f393da1d078eb080a80264025e5a8f958d",
+      "expected_state_sha256": "2c2d628322d9bf3033041320ee24a470dc622eb4bc280bb7b9cc70da6ac0ee7d",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16219,7 +16219,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "307adf7279fdaf7242181a44d1964ef29b51006b94fe3d247bd9c970af57a104",
+      "expected_state_sha256": "ee66a1a5855583b80f05372592320e57cc9caeedc8a4986970258c29f6c240c8",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16257,7 +16257,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "121b6588e4038b328fc97ff812efd88eab5b4de3175ed0160baa09919a224fda",
+      "expected_state_sha256": "5b6c7cc9e65bb7a468fe10c0ab0ecd9d7bf3972ee0e4f3a1560d15590132a33f",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16295,7 +16295,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2e76ab07c5a0e9e3bcb712f92ebd130c0fcc99f6260fc3af713558143bc12cba",
+      "expected_state_sha256": "2cd6b341a46c6c1c10bdc3a4192563d0a2890f277433eb288b977de35491baa0",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16333,7 +16333,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "04652226714878392a0df8438667816d1ab4d6ce5eb517aa02439cba287579f6",
+      "expected_state_sha256": "1bb1629f3cc787a6d897498f14cc03c2daec46f1ac0c614c7d81e45de9f53b22",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16371,7 +16371,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "435d0aceb1fc74140efa8291fd06afed07b60b9810d4d92feedbf3a0a4dd8ba1",
+      "expected_state_sha256": "82578b1939d8730bc462e48ecd81c6091ed76b6cdfd223047a4a2b0eddb1ca02",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16409,7 +16409,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b0894b0264a7d24b7302bcbec4bcd93b22537b133dab69b52a675e714c9d09cf",
+      "expected_state_sha256": "3257f84a5ab08ed0726ffc2157c48888e09d52984cc4305a05e09cab4dfccb44",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16447,7 +16447,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "c41f3c27642915ded02eccfa166b9c053067d3e5e72c0a66509e2f653592d086",
+      "expected_state_sha256": "2808a685564767feedfe9fdb6a5357ff880adfb054a3b6eb7b380b2cd6c41209",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16485,7 +16485,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9720ee2c93ce976f83785f0c370f47d333c98f69b1370d118c3f7958d9638c48",
+      "expected_state_sha256": "8452c6abc18eec434348680d2e6353e7b21028314258ffa02b5a3e75dfdaa233",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16523,7 +16523,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "021113ba7e3d3d14acc07ff190a482b36029e28d18db2e62ec0fc9f73c09ab9d",
+      "expected_state_sha256": "96d5de5d057028e33fa60e666afb1dd65b837eb51d14c9006a70ad6761fb19f3",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16561,7 +16561,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "4c8f15a153482486f30db5d734d464884f2a6416cfdd96c99d87e974db43a991",
+      "expected_state_sha256": "22c2bd0dc1a4dafc0ab431a5549cb96cf4e0fbe7ef0fddfd5c239c679ea058f2",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16599,7 +16599,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "57a13a7a042aea69d87e405b9d2f14a714440b01d6e251d8fe19d09039c07ae7",
+      "expected_state_sha256": "54f9944c6b217ee76db17adc0379fd663f3681c7675242ef6e05567655b4b308",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16637,7 +16637,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "4e7bf315ff57ec8b4133f99480b2612ab005b57e3e33e324156b25fb0c052640",
+      "expected_state_sha256": "bb6f8c8a0636035d80ce9f285cfa02050ab5035b5deac7bf32f71ca4d2ddcbb5",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16675,7 +16675,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ab4e86213b411c4cce07b461fbcc888cb76220b8288ec6c39928cb07f2525b88",
+      "expected_state_sha256": "cd4fcdceeda6929c061bc47d1e2797ce6bec2246e15fb58edf67df4ab9ce1651",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16713,7 +16713,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "27874707a69720312cd740bd864f72a5a675080f986a59e42347d7a3f846d227",
+      "expected_state_sha256": "118bba8a1ecd6ab35703bd5fcf51ede05bfe8297cc977e7e6565192a6903e60d",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16751,7 +16751,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f5988a079cd2d8043188c5b77efc56884e77ca4088acc1c03866e6c70539e67e",
+      "expected_state_sha256": "4a2967f24a332f592b059978e0f07fa51b3ed1a9d896501b9ed2a2cf8b60f6da",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16789,7 +16789,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2e97a6c866153b691d10795e9da057136b98955566878cbc7b3112026b32b927",
+      "expected_state_sha256": "fd2b780f21bf79f53537c0d1f20df31079b782fcc78bd1c809cf6fd8c0140902",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16827,7 +16827,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "153abfb7229d5c3843674c0806eb18c3500f55b979028b7b097dd840d14b2f86",
+      "expected_state_sha256": "8ef301d01021054f7af9078a266dcb687427ef9d6414f943bde6c6da08d2becb",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.cmd",
@@ -16859,7 +16859,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9d0f6c65b9530e43e4d259c4ff1ff95f6f4dbf4dbec515b2a6e637bc2d8c2f19",
+      "expected_state_sha256": "8a1a949d47ae06789149af9341c6949f8da26964676e4dc80872d48d46494ae0",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.structural_variants"
@@ -16890,7 +16890,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "83cc059d91c706d0dcc7a15ec46153eae2a052509d77fece34ee9d65e70ab10e",
+      "expected_state_sha256": "fb03f991e8a2e4b1513183da012fc3d7ed37f95015e994bdc4595617a4363cbc",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.structural_variants"
@@ -16921,7 +16921,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "328643fe97f6249dbf01c303669612e7b814c38ab3b99871cb33e965f530b4c1",
+      "expected_state_sha256": "2f02d9053978c5167a4ed1da2db2d50425d0c9ba45c57e4f9c59bc9a2597ad31",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.structural_variants"
@@ -16952,7 +16952,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "328643fe97f6249dbf01c303669612e7b814c38ab3b99871cb33e965f530b4c1",
+      "expected_state_sha256": "2f02d9053978c5167a4ed1da2db2d50425d0c9ba45c57e4f9c59bc9a2597ad31",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.structural_variants"
@@ -16983,7 +16983,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "be7a1251e506b66daf6aea3f96addc472c673b3a9f1dc8f15d897bf4b8752a22",
+      "expected_state_sha256": "6d4cf0eb1c1e9ecc684e5e4f531aa82bad3f7481514f3f07bc6f4d415c35d43a",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.structural_variants"
@@ -17014,7 +17014,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0331c42632f643b5bd032b4e534e1c83b5e9110a28715c2fc3e4c77da86a6b6a",
+      "expected_state_sha256": "84d6cb316dcb2d28579b1cd3713cd4e8f7bf0e648f5f3c95ba3e78c94dd74801",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.structural_variants"
@@ -17045,7 +17045,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "262cfbf6cda66bf1e941197e8bb0710ac6fa635b691059a6e631341d9f80f705",
+      "expected_state_sha256": "1c710d59ef76e27d1fa2a8960389a21d2816acfad5edb485dbb37f4bb27b395d",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.structural_variants"
@@ -17076,7 +17076,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ca62e670aaa00d680183d8ad0f5b901772984a05d6cbb936ae308e4dd2d56964",
+      "expected_state_sha256": "a6f0cc21e91e663ba1266cb224445801bab299fb2c986655817aeab8d11e365b",
       "required_targets": [
         "fixture.baseline",
         "macho.load_command.structural_variants"
@@ -17107,7 +17107,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a4838ff8c1918f7fddbd0c5ae6ab1a6ecf2e9913b3dd84830237f64c2743fe4c",
+      "expected_state_sha256": "77dbf3f4fd259e06479c3b5dcb15ec9c3c9ae473c79682c04ebe2fbbb8655d68",
       "required_targets": [
         "fixture.baseline",
         "resolver.symlinks"
@@ -17138,7 +17138,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "1489ee4e7fc3bea0025e227b2ada736fd58754cb95674e497bf19eb2b170fd25",
+      "expected_state_sha256": "f623df28c6307cff32a02f2ae680108e857ee2edd5394a9ec333152e30798658",
       "required_targets": [
         "fixture.baseline",
         "resolver.symlinks"
@@ -17169,7 +17169,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "436691f67d4b243f51ed0305325609ba4ba83d44889dbb68dfbf242191bfda5c",
+      "expected_state_sha256": "2139ffec635e505c1e3928f566eaeb36a679ecd0b91f4a777c374b096897a649",
       "required_targets": [
         "fixture.baseline",
         "resolver.symlinks"
@@ -17200,7 +17200,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "785d461d05f070d0b49588dae0e332e14d5935cd9baa2e5d129b4ebff210a0df",
+      "expected_state_sha256": "f3e4e9542dd59e9fcc428c00b43b58a7d8ebd35f00156626d59ff4a96e9fa3c0",
       "required_targets": [
         "fixture.baseline",
         "resolver.link"
@@ -17231,7 +17231,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "c1cd35c0c978662d0d272d66897e356ed354fb3c3b2b791954986c0fd633a44b",
+      "expected_state_sha256": "5d4c450e18ec4bac4014c54bc51b7d5589b36d99f81e124161dafe73c5f98c2f",
       "required_targets": [
         "fixture.baseline",
         "resolver.intermediate_component"
@@ -17262,7 +17262,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "65b759f9f888a42b8cdff6d2f279a8ec89dcc7cebf514b8ca1d2592ad7a6620d",
+      "expected_state_sha256": "18a1c7f15bd7270a80de331ca1e27a600adc57e0fc220c51495192251181624f",
       "required_targets": [
         "fixture.baseline",
         "resolver.failure"
@@ -17293,7 +17293,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "3c5858b126f22115abd1873f5fab7b4fc6af8525dfe5e8a8d24c46ed81d36751",
+      "expected_state_sha256": "0b7c2d2758d0b6f6e4f47c51dc0cd54c1f0451523caf64ea3c3e590cda216415",
       "required_targets": [
         "fixture.baseline",
         "resolver.target"
@@ -17324,7 +17324,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "a3d25f87d6429a7daadf43a22fc75e0a178378079b8a44e4f40412fd50a0fb40",
+      "expected_state_sha256": "0b28a673ccff0090345644086ea6f1e8bc0484f8ff0a9f0f0b974a4f9d5c3a06",
       "required_targets": [
         "fixture.baseline",
         "resolver.target"
@@ -17355,7 +17355,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "44711749bd1937dc68c2f0deb91b67d8aa18daec6e1dc06b788b496f783acaae",
+      "expected_state_sha256": "8f3d15c58e5e579f31f9d912c83d28149cf59308a3f839e5077e9eb444ad3d3a",
       "required_targets": [
         "fixture.baseline",
         "resolver.target"
@@ -17386,7 +17386,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "7caeedd39c17bf219d7101cf1a574762a057cebe19b8e22f83c4a8e52b7fd9e5",
+      "expected_state_sha256": "5ca505d0cb5e7071ecd340c0bc93cb1b68e05b7a1be5873774049607ea142b0c",
       "required_targets": [
         "fixture.baseline",
         "resolver.required_expansions"
@@ -17417,7 +17417,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "767467746cabbe7aa94473e8ce095784dbf94f214f585fc3f355a7a9a1ab7943",
+      "expected_state_sha256": "e6c785547d68fc7b7f313c3261e01b2eec08b1b2bc4c6cad1696902322a775de",
       "required_targets": [
         "fixture.baseline",
         "resolver.required_expansions"
@@ -17448,7 +17448,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b61d931d063a3a0b541c18b8fef6926efc1dfbd061aaa4f644cc17d9a617dc40",
+      "expected_state_sha256": "7696936fa3c4ee7177599f6a18e065d37f16636a85bd0a4777283b7adf682c54",
       "required_targets": [
         "fixture.baseline",
         "resolver.required_expansions"
@@ -17479,7 +17479,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "fbd77168f9b04e6d4d64ea49b6104dcea814916ef4c71fc83dcc9d79004ba80d",
+      "expected_state_sha256": "252124240a15302413ba10b2c70d6c963ceb0b56d025d5a9e9363921d9cb9755",
       "required_targets": [
         "fixture.baseline",
         "resolver.mutation"
@@ -17510,7 +17510,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "72e7bafe3ebcf2f407388638ad25e3184189b116ffbdda8eb7ce0325bb0efce4",
+      "expected_state_sha256": "802ee3926e9cfc6a2b2105cda20da6965c40439dce3478644e67968543a0c611",
       "required_targets": [
         "fixture.baseline",
         "resolver.repeat_at_hop"
@@ -17541,7 +17541,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6626ae68d1e7c69d212694466f985723f48b284f25d5048c125fd688df2a14a2",
+      "expected_state_sha256": "dce43b5673c644f57a83a48b6e1c510711c1d81a535a73981a766e4aed1d7558",
       "required_targets": [
         "fixture.baseline",
         "resolver.host_limit"
@@ -17572,7 +17572,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_canonicalization",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "afc67a3ccf8d67fb865d69a097a25556b89244bbd5f183b028209f206e66736a",
+      "expected_state_sha256": "6860c20960753027c842750612b9cf49daa3bf10c6ea3457ff4d73ba0bf61cc5",
       "required_targets": [
         "fixture.baseline",
         "resolver.host_limit"
@@ -17603,7 +17603,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ab60a3aa89c99e9537226d4fbf1942befd194f222e8071215410503395d0b97d",
+      "expected_state_sha256": "b87dbaf4be4ae34d8964774e4693b0bca23852f8d39b18ec5aa03fdfc0dde77e",
       "required_targets": [
         "census.b.namespace",
         "fixture.baseline"
@@ -17634,7 +17634,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0300848b05e80ff0cb642bf6f932e5abf67cd1d35849960faa27c858e8bfb0a3",
+      "expected_state_sha256": "ca1df1615f339c61b36e2232f9885d82dd4f6d888026ca7bbcc847bfc926a733",
       "required_targets": [
         "census.b.namespace",
         "fixture.baseline"
@@ -17665,7 +17665,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "94764c45b4c89b7e55f968a786619a2b067ee06882cf9e316087d23ff47051af",
+      "expected_state_sha256": "8874ab29a30edc4faaa439cdfc4ac2630e8e71c39f94da4f1f424828f0ec36f7",
       "required_targets": [
         "census.b.namespace",
         "fixture.baseline"
@@ -17696,7 +17696,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6c9430a2caa17774fbd3dadd9bde518918c230e70339f0d96b76efc50109d8e4",
+      "expected_state_sha256": "7b9987ee98709d6f09e7ba8a4b1aefe32b97e76e8c112f1636da6f724d5b9c92",
       "required_targets": [
         "census.b.entry",
         "fixture.baseline"
@@ -17727,7 +17727,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "5d226ec26e38a54a9fb998d7aac06b72393771f920a9b55a15553697bd0df78c",
+      "expected_state_sha256": "619199d9eb7f69cbcd7e0b829f155c030bd44d850b5c9c49da91c23b3251c7be",
       "required_targets": [
         "census.b.entry",
         "fixture.baseline"
@@ -17758,7 +17758,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0737de0d729340555a14db9bd4a953fa751ca2052e519452aeaf8d4b66f0a6ef",
+      "expected_state_sha256": "1796f13d1f1711890bf770922a178a53857090ab75d01c582680f567c1a00fdc",
       "required_targets": [
         "census.b.link",
         "fixture.baseline"
@@ -17789,7 +17789,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b18f254d47fc414e0613ae33e49f1d41b67f4a32bd34d4ff85470949298c691c",
+      "expected_state_sha256": "eb57058be6fd68d8bbd874e5b9e521bba2fbaae88d16c3caf104b8b7c040731c",
       "required_targets": [
         "census.b.native_bytes",
         "fixture.baseline"
@@ -17826,7 +17826,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "027c3c1ba45862b14ce5657353f850073be04f9e94a22846ca1e28491ffbdc07",
+      "expected_state_sha256": "6b44e1e07e910e8ca1e81750c17f7bf288a898f9e0b55daa09e65ff15edda34d",
       "required_targets": [
         "census.classification",
         "fixture.baseline"
@@ -17863,7 +17863,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "027c3c1ba45862b14ce5657353f850073be04f9e94a22846ca1e28491ffbdc07",
+      "expected_state_sha256": "6b44e1e07e910e8ca1e81750c17f7bf288a898f9e0b55daa09e65ff15edda34d",
       "required_targets": [
         "census.classification",
         "fixture.baseline"
@@ -17894,7 +17894,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "94764c45b4c89b7e55f968a786619a2b067ee06882cf9e316087d23ff47051af",
+      "expected_state_sha256": "8874ab29a30edc4faaa439cdfc4ac2630e8e71c39f94da4f1f424828f0ec36f7",
       "required_targets": [
         "census.b.namespace",
         "fixture.baseline"
@@ -17925,7 +17925,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2f74ffbdf5ac60ac04bbdca3dbee5688e3d346cee9c20a6cfc1a2351b6ffd79c",
+      "expected_state_sha256": "3ad08cd33e21627f70beb5bb21b253c236c4e9df6f158e823c08268278756ff4",
       "required_targets": [
         "census.classification",
         "fixture.baseline"
@@ -17956,7 +17956,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "42cca251b4ec339b6fc1826046d08cda43b6de0743e773123df36b7de5ec7178",
+      "expected_state_sha256": "4644a7c7cce8e109e586faf007a2f5f6d9836c7104d8b93cf76e3cff7562671c",
       "required_targets": [
         "census.a_b_relation",
         "fixture.baseline"
@@ -17993,7 +17993,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "1c77581d2b8506086c1f9947be29eda5e8ced6666da54f97c4bf8c00f8ff03c5",
+      "expected_state_sha256": "1d1dc257cc3a0dc6d7af05e76a7171a4c3b7f2129f7212786384d79cf8ce5d24",
       "required_targets": [
         "census.b.ordinary_bytes",
         "census.classification",
@@ -18031,7 +18031,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "027c3c1ba45862b14ce5657353f850073be04f9e94a22846ca1e28491ffbdc07",
+      "expected_state_sha256": "6b44e1e07e910e8ca1e81750c17f7bf288a898f9e0b55daa09e65ff15edda34d",
       "required_targets": [
         "census.classification",
         "fixture.baseline"
@@ -18068,7 +18068,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "027c3c1ba45862b14ce5657353f850073be04f9e94a22846ca1e28491ffbdc07",
+      "expected_state_sha256": "6b44e1e07e910e8ca1e81750c17f7bf288a898f9e0b55daa09e65ff15edda34d",
       "required_targets": [
         "census.classification",
         "fixture.baseline"
@@ -18099,7 +18099,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "b18f254d47fc414e0613ae33e49f1d41b67f4a32bd34d4ff85470949298c691c",
+      "expected_state_sha256": "eb57058be6fd68d8bbd874e5b9e521bba2fbaae88d16c3caf104b8b7c040731c",
       "required_targets": [
         "census.b.native_bytes",
         "fixture.baseline"
@@ -18130,7 +18130,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f8382382b3e997c994884f5fc60806c6b307d44abc694007cbb7f0b760be4541",
+      "expected_state_sha256": "22c7c6bbf3b366d78abbf5dae75aa3840e8c448b9adcf58a0e837363c287d45d",
       "required_targets": [
         "census.classification",
         "fixture.baseline"
@@ -18161,7 +18161,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "8344e79059b5f14c4fd4e0e7a1b21487988ddb8d98d737f6bb7629d65cbfbb27",
+      "expected_state_sha256": "5dc73171cf4bd566eb9f84e1499970cea0b01a01e97ffcd6cdc72744100d94ff",
       "required_targets": [
         "census.writer_capability",
         "fixture.baseline"
@@ -18192,7 +18192,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "85f03cf1cff8b7626626fd03992c5d1ce6fab1b8840706bfd7bbeaf69227f126",
+      "expected_state_sha256": "af8f0bc36f36af658dc4dc44d55266c959dd0fda812a0812adbd8c1d1b5371ae",
       "required_targets": [
         "census.verifier_behavior",
         "fixture.baseline"
@@ -18235,7 +18235,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "076e9d08b2603982364cad29695d6840501a118e301ce604fd8b55dc4e8c55b0",
+      "expected_state_sha256": "9d28024f5a53d00c9dd626ff4bba29bce35af1b80f776c24127540d395802c1f",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -18286,7 +18286,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2ecf06c9fa4095f3e495ed7c6f6db0f4fb502572b2c2068c7cadf1dc4f508a5f",
+      "expected_state_sha256": "9fdf90eb8e0a099ded19110044e1b5bedda579088f46624fd83b9a35dddaf85d",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -18338,7 +18338,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "0d6f18f426f90436822026c6868b3682cc1746eb85c0bf6c8df94e2c9f4f80ca",
+      "expected_state_sha256": "215be68ffe7d99d3a6966fe648ea33ae3af0508e1e2b60fbf2beff2eb3194025",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -18383,7 +18383,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "076e9d08b2603982364cad29695d6840501a118e301ce604fd8b55dc4e8c55b0",
+      "expected_state_sha256": "9d28024f5a53d00c9dd626ff4bba29bce35af1b80f776c24127540d395802c1f",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -18434,7 +18434,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "9cc2fbdc8f1b070bc4b80453b7f6865c2086777a860223846aed9224895ef32b",
+      "expected_state_sha256": "4ef1db36763b3b0008b4d9b90c47e335c4ba611df53bd8f28624a6755b8a3d6b",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -18485,7 +18485,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6bb05149ce13ddd5a69dd9b4fd459a369d41f69d342d16bce0a1f532da5ca6a6",
+      "expected_state_sha256": "b94c4cf6bb279ee05a1d3ab961873195f63cbd567d2c0cb83723268fa7a855f4",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -18536,7 +18536,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "1f44c1d0ed6a5564e452b82c545839bc6601bae30768326558ecd131ee326519",
+      "expected_state_sha256": "7630fb127f7f550f4c4d0e64b397835953bfc42ce9f9d09c02227e7f6eaf36d8",
       "required_targets": [
         "fixture.baseline",
         "macho.header.command_region",
@@ -18594,7 +18594,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6265e207ea1942ee734f8338777bf5951035194a1e9b27f98898671c340b2fa8",
+      "expected_state_sha256": "ce1e1f294e4c2d0c4667ca02902e7a5a2f9ccdab7ae9aa481aeb67a22b79687f",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -18653,7 +18653,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "37359d3c5968cceec05ab4f802a36eb84f9bd4dc236bf9441908aed4c1409d31",
+      "expected_state_sha256": "247c75b11ef376332df8668b06a63596e0f2de3fef48c5f8566791479a55ce7c",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -18706,7 +18706,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "175ad02585d8f03babd378ce018ca18738877f37ec90db1c7b64c1a23ee72ba7",
+      "expected_state_sha256": "27e8f144b68d32b35ff8ac3442320177af53d202d53d39ce1acd91b32523037f",
       "required_targets": [
         "fixture.baseline",
         "macho.fake_command.offset",
@@ -18758,7 +18758,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f9c614266d15f297f44a87c05d8c027d8ad123211654e1eeb1999b23bc5beac1",
+      "expected_state_sha256": "9052cd2d6c4e2d52ea0dbb5459e04368964bc3ca0df5630d5281eb1a66cb56c4",
       "required_targets": [
         "fixture.baseline",
         "macho.fake_command.offset",
@@ -18810,7 +18810,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "bd973aec0783b2f92bae9544e7e1a53926e65ff34f75031eb9a8013ba474182f",
+      "expected_state_sha256": "d6ad33e8b0fae0ebfcfb22e6c6860950a2109624ab5320d149a3beaf1a4fe2c3",
       "required_targets": [
         "fixture.baseline",
         "macho.container.kind",
@@ -18862,7 +18862,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "6b9dc00fd33b121106e2b60f996197bd335b692d4a79c33b3dbcd498bb6f78c9",
+      "expected_state_sha256": "0bf41177657e2c8828c786f2400a4682c7ff685ac1bc2db77d9623e72a468617",
       "required_targets": [
         "fixture.baseline",
         "macho.container.kind",
@@ -18914,7 +18914,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "fbebce98ab391e8753187267a94f7c98806d01d9f339070a4555056f37e60e98",
+      "expected_state_sha256": "199015586868bf9ebe140a1aa277335c07497b3af5bd200e93bbf61c9dfc6cd9",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -18966,7 +18966,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "f7b1541938004d0189eb3c81a2a5ccbed5f7ae25a8c778d2f4c1eaf716af30c0",
+      "expected_state_sha256": "e5da0d29983c7d1e7ed0781a6c0e62918f3a969291a6fe11a8a46acdfb66df82",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -19018,7 +19018,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "ca0bc8a967aed3d37550c6e1c1f4e2d91ad3a2f3cced8cf446731417836a709a",
+      "expected_state_sha256": "6fa70397bec74204a635cef865a7db56fb25a1300c0ed4e42ccc599bcc5847e8",
       "required_targets": [
         "fixture.baseline",
         "macho.header.cpusubtype",
@@ -19088,7 +19088,7 @@ The expectation-free construction manifest is:
     "probe_id": "probe_macho_parser",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "2293bc3b9d6a2c49218d539df62c5e39c738d09c2cd30aa8b8a89f139f8de538",
+      "expected_state_sha256": "8ecf5bfed1b11dcf334c8188f545ff14b72bd947fcfab028eb1a9bc3da17ec19",
       "required_targets": [
         "fixture.baseline",
         "macho.external_parser.result",
@@ -19106,1908 +19106,1907 @@ The expectation-free construction manifest is:
 
 The separate comparison truth is:
 
-~~~json
-[
+~~~json[
   {
     "row_id": "REV18-ADV-001",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "derive `PYTHON_BASE_RUNTIME_ROOT_V1`; root check passes, but Generation-B eligibility still blocked while baseline is `NOT_OBSERVED`"
   },
   {
     "row_id": "REV18-ADV-002",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-003",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-004",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "capability fixture passes; fixture baseline is test-only and grants no runtime authority"
   },
   {
     "row_id": "REV18-ADV-005",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-006",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-007",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-008",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "do not traverse; fail P25"
   },
   {
     "row_id": "REV18-ADV-009",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "included by byte/container recognition if otherwise supported"
   },
   {
     "row_id": "REV18-ADV-010",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "not a native-closure member merely by suffix"
   },
   {
     "row_id": "REV18-ADV-011",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "profile token/count/digest mismatch; fail P25"
   },
   {
     "row_id": "REV18-ADV-012",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "profile token/count/digest mismatch; fail P25"
   },
   {
     "row_id": "REV18-ADV-013",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "profile digest mismatch; fail P25"
   },
   {
     "row_id": "REV18-ADV-014",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-015",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "identical sorted serialization and profile digest"
   },
   {
     "row_id": "REV18-ADV-016",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "native-closure profile unchanged; no claim of full software-supply-chain integrity"
   },
   {
     "row_id": "REV18-ADV-017",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE+ineligible"
+    "expected_detail": "Generation B ineligible: `BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`"
   },
   {
     "row_id": "REV18-ADV-018",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "derive one `HOMEBREW_FFMPEG_KEG_ROOT_V1` subject"
   },
   {
     "row_id": "REV18-ADV-019",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-020",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-021",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "locator accepted only after canonical root + identity checks"
   },
   {
     "row_id": "REV18-ADV-022",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25; authority does not update"
   },
   {
     "row_id": "REV18-ADV-023",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-024",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "echo-coherence capability passes; echo grants no authority"
   },
   {
     "row_id": "REV18-ADV-025",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "every omission fails P25"
   },
   {
     "row_id": "REV18-ADV-026",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-027",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "every wrong type fails P25"
   },
   {
     "row_id": "REV18-ADV-028",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-029",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "honest current-state representation; no placeholder digest/count"
   },
   {
     "row_id": "REV18-ADV-030",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-031",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NON_NATIVE"
+    "expected_detail": "`M1R_NATIVE_CANDIDATE_CLASSIFIER_V1` returns exactly `NON_NATIVE`; native parser not invoked"
   },
   {
     "row_id": "REV18-ADV-032",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NON_NATIVE"
+    "expected_detail": "return exactly `NON_NATIVE`; native parser not invoked"
   },
   {
     "row_id": "REV18-ADV-033",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NON_NATIVE"
+    "expected_detail": "return exactly `NON_NATIVE`; native parser not invoked"
   },
   {
     "row_id": "REV18-ADV-034",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NON_NATIVE"
+    "expected_detail": "return exactly `NON_NATIVE`; native parser not invoked"
   },
   {
     "row_id": "REV18-ADV-035",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NON_NATIVE"
+    "expected_detail": "return exactly `NON_NATIVE`; native parser not invoked"
   },
   {
     "row_id": "REV18-ADV-036",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NON_NATIVE"
+    "expected_detail": "return exactly `NON_NATIVE`; native parser not invoked"
   },
   {
     "row_id": "REV18-ADV-037",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "return exactly `UNSUPPORTED_MACHO_CANDIDATE`; fail P25"
   },
   {
     "row_id": "REV18-ADV-038",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "return exactly `UNSUPPORTED_MACHO_CANDIDATE`; fail P25"
   },
   {
     "row_id": "REV18-ADV-039",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "NON_NATIVE"
+    "expected_detail": "native parser is invoked; wrapper returns exactly `UNSUPPORTED_MACHO_CANDIDATE`; fail P25; never `NON_NATIVE`"
   },
   {
     "row_id": "REV18-ADV-040",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NATIVE_MEMBER"
+    "expected_detail": "native parser succeeds; wrapper returns exactly `NATIVE_MEMBER`"
   },
   {
     "row_id": "REV18-ADV-041",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "`MACHO_NATIVE_CONTAINER_PARSE_V1` fails exactly `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-042",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail exactly `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-043",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "parse succeeds under the closed project grammar"
   },
   {
     "row_id": "REV18-ADV-044",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "NON_NATIVE"
+    "expected_detail": "fail closed; parser result cannot be downgraded to ordinary `NON_NATIVE`"
   },
   {
     "row_id": "REV18-ADV-045",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "project result remains `REJECT_UNSUPPORTED`; external parser knowledge cannot widen authority"
   },
   {
     "row_id": "REV18-ADV-046",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "PASS if all remaining structure/commands are valid"
   },
   {
     "row_id": "REV18-ADV-047",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "inspect exactly that arm64 slice; PASS if graph valid"
   },
   {
     "row_id": "REV18-ADV-048",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "inspect exactly that arm64 slice; PASS if graph valid"
   },
   {
     "row_id": "REV18-ADV-049",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-050",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-051",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-052",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-053",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-054",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-055",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-056",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "supported"
   },
   {
     "row_id": "REV18-ADV-057",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "supported"
   },
   {
     "row_id": "REV18-ADV-058",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-059",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-060",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-061",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-062",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25; no preference selection"
   },
   {
     "row_id": "REV18-ADV-063",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-064",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-065",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-066",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-067",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-068",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-069",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-070",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-071",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-072",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-073",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-074",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-075",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-076",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "exactly one governed dependency edge with normal target-resolution law"
   },
   {
     "row_id": "REV18-ADV-077",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-078",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-079",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-080",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-081",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-082",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-083",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-084",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-085",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-086",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-087",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-088",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "exactly one governed dependency edge with normal target-resolution law"
   },
   {
     "row_id": "REV18-ADV-089",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-090",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-091",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-092",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-093",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-094",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-095",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "exactly one governed dependency edge with normal target-resolution law"
   },
   {
     "row_id": "REV18-ADV-096",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "exactly one governed dependency edge with normal target-resolution law"
   },
   {
     "row_id": "REV18-ADV-097",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-098",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-099",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-100",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "exactly one governed dependency edge with normal target-resolution law"
   },
   {
     "row_id": "REV18-ADV-101",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-102",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-103",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-104",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-105",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-106",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-107",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-108",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-109",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-110",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-111",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-112",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-113",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-114",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-115",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-116",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-117",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted with declared non-edge role and zero dependency edge"
   },
   {
     "row_id": "REV18-ADV-118",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-119",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-120",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`"
   },
   {
     "row_id": "REV18-ADV-121",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "REJECT_UNSUPPORTED"
+    "expected_detail": "fail P25 / `REJECT_UNSUPPORTED`; parser knowledge cannot widen policy"
   },
   {
     "row_id": "REV18-ADV-122",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "included exactly once"
   },
   {
     "row_id": "REV18-ADV-123",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "included by fixed-point closure"
   },
   {
     "row_id": "REV18-ADV-124",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "one global identity only after context agreement"
   },
   {
     "row_id": "REV18-ADV-125",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-126",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-127",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "deterministic PASS"
   },
   {
     "row_id": "REV18-ADV-128",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "deterministic PASS under carried originating context"
   },
   {
     "row_id": "REV18-ADV-129",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "deterministic PASS"
   },
   {
     "row_id": "REV18-ADV-130",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "evaluate both state contexts"
   },
   {
     "row_id": "REV18-ADV-131",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "one globally de-duplicated target"
   },
   {
     "row_id": "REV18-ADV-132",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-133",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "fixed-point PASS; no duplicate"
   },
   {
     "row_id": "REV18-ADV-134",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-135",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "byte-identical final inventory/order"
   },
   {
     "row_id": "REV18-ADV-136",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "hash/parse/materialized bytes remain the initial transient image"
   },
   {
     "row_id": "REV18-ADV-137",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "all derive from exactly one transient byte image"
   },
   {
     "row_id": "REV18-ADV-138",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25 / substitution impossible under governed interface"
   },
   {
     "row_id": "REV18-ADV-139",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "Domain P/Python-family admission in capability fixture"
   },
   {
     "row_id": "REV18-ADV-140",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "no Domain-P authority; fail unless separately lawful under Domain H/system"
   },
   {
     "row_id": "REV18-ADV-141",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "Domain H admission"
   },
   {
     "row_id": "REV18-ADV-142",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-143",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-144",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-145",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "observed/classified system; no entitlement role"
   },
   {
     "row_id": "REV18-ADV-146",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "PASS"
   },
   {
     "row_id": "REV18-ADV-147",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-148",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "no authority; registry remains empty"
   },
   {
     "row_id": "REV18-ADV-149",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "resolver fails closed; fixture never becomes production authority"
   },
   {
     "row_id": "REV18-ADV-150",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "resolver fails closed; fixture never becomes production authority"
   },
   {
     "row_id": "REV18-ADV-151",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "ineligible"
+    "expected_detail": "generation ineligible pending owner-approved design revision"
   },
   {
     "row_id": "REV18-ADV-152",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-153",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-154",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-155",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-156",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-157",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "emitted once; Python family precedence"
   },
   {
     "row_id": "REV18-ADV-158",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "proposal grants no authority; verifier derives one family or fails P25"
   },
   {
     "row_id": "REV18-ADV-159",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-160",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-161",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-162",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-163",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-164",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-165",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-166",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-167",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-168",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-169",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-170",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-171",
     "expected_kind": "STATIC_REJECT",
     "expected_failure_code": null,
-    "expected_detail": "ORACLE_STATIC_REJECT"
+    "expected_detail": "row 5 negative scan fails"
   },
   {
     "row_id": "REV18-ADV-172",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "valid test-only isolation"
   },
   {
     "row_id": "REV18-ADV-173",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "locator/binding condition passes; remaining A2R/M1R checks still required"
   },
   {
     "row_id": "REV18-ADV-174",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25; nominated path is non-authoritative"
   },
   {
     "row_id": "REV18-ADV-175",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25 on collision; do not adopt it"
   },
   {
     "row_id": "REV18-ADV-176",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-177",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-178",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-179",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-180",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "it is enumerated and included"
   },
   {
     "row_id": "REV18-ADV-181",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "it is enumerated and included"
   },
   {
     "row_id": "REV18-ADV-182",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "it is enumerated and included"
   },
   {
     "row_id": "REV18-ADV-183",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "byte policy determines membership; it is included if supported"
   },
   {
     "row_id": "REV18-ADV-184",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "capability fails P25; incomplete traversal is non-conforming"
   },
   {
     "row_id": "REV18-ADV-185",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-186",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-187",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-188",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "classify canonical target under `BASE_RUNTIME`; no venv alias row"
   },
   {
     "row_id": "REV18-ADV-189",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "collapse before serialization to one target-owning row"
   },
   {
     "row_id": "REV18-ADV-190",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25 before traversal"
   },
   {
     "row_id": "REV18-ADV-191",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "preserve exact UTF-8 bytes as distinct pathname subjects; no normalization"
   },
   {
     "row_id": "REV18-ADV-192",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "preserve as distinct pathname subjects; no case folding"
   },
   {
     "row_id": "REV18-ADV-193",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "schema coherence passes; digest/count absent"
   },
   {
     "row_id": "REV18-ADV-194",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "schema capability passes only as synthetic fixture; no runtime authority"
   },
   {
     "row_id": "REV18-ADV-195",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25 before schema validation"
   },
   {
     "row_id": "REV18-ADV-196",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-197",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-198",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-199",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-200",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-201",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-202",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-203",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-204",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "outer validation passes; payload is ignored and contributes no edge"
   },
   {
     "row_id": "REV18-ADV-205",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "permitted; gaps ignored"
   },
   {
     "row_id": "REV18-ADV-206",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "permitted; trailing bytes ignored"
   },
   {
     "row_id": "REV18-ADV-207",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "validity follows mathematical integers only; host-width behavior cannot change result"
   },
   {
     "row_id": "REV18-ADV-208",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-209",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-210",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-211",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-212",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-213",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-214",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-215",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-216",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-217",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-218",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-219",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-220",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-221",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `DEPENDENCY_EDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-222",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-223",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-224",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-225",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-226",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-227",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-228",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `DEPENDENCY_EDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-229",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-230",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-231",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-232",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-233",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-234",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-235",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `DEPENDENCY_EDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-236",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `DEPENDENCY_EDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-237",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-238",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-239",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-240",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `DEPENDENCY_EDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-241",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-242",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-243",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-244",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-245",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-246",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-247",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-248",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-249",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-250",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-251",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-252",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-253",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-254",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-255",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-256",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "minimal valid fixture is accepted with policy disposition `SUPPORTED_NONEDGE`; every malformed variant fails P25 before edge extraction"
   },
   {
     "row_id": "REV18-ADV-257",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25; no edge is emitted"
   },
   {
     "row_id": "REV18-ADV-258",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-259",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-260",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-261",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-262",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-263",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-264",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-265",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "SYMLINK_CYCLE"
+    "expected_detail": "resolver result exactly `SYMLINK_CYCLE`; fail P25; terminate without traversal"
   },
   {
     "row_id": "REV18-ADV-266",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "SYMLINK_CYCLE"
+    "expected_detail": "resolver result exactly `SYMLINK_CYCLE`; fail P25; terminate without host retry/ELOOP semantics"
   },
   {
     "row_id": "REV18-ADV-267",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "SYMLINK_CYCLE"
+    "expected_detail": "resolver result exactly `SYMLINK_CYCLE`; fail P25"
   },
   {
     "row_id": "REV18-ADV-268",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "resolver result exactly `DANGLING`; fail P25"
   },
   {
     "row_id": "REV18-ADV-269",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "resolver result exactly `DANGLING`; fail P25"
   },
   {
     "row_id": "REV18-ADV-270",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "resolver result exactly `CANONICALIZATION_FAILURE`; fail P25"
   },
   {
     "row_id": "REV18-ADV-271",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "resolver result exactly `RESOLVED_UNSUPPORTED_OBJECT`; fail P25"
   },
   {
     "row_id": "REV18-ADV-272",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "resolver result exactly `RESOLVED_REGULAR_FILE`; continue only under existing target-owning file-symlink law"
   },
   {
     "row_id": "REV18-ADV-273",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "resolver result exactly `RESOLVED_DIRECTORY`; directory-symlink law fails P25 and never traverses it"
   },
   {
     "row_id": "REV18-ADV-274",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "may continue to ordinary final regular-file classification if all other rules pass; `symlink_hops = 31`"
   },
   {
     "row_id": "REV18-ADV-275",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "may continue to ordinary final regular-file classification if all other rules pass; no 33rd expansion occurs"
   },
   {
     "row_id": "REV18-ADV-276",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "CANONICALIZATION_FAILURE_HOP_LIMIT"
+    "expected_detail": "return exactly `CANONICALIZATION_FAILURE_HOP_LIMIT`; fail P25; do not expand target 33"
   },
   {
     "row_id": "REV18-ADV-277",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "CANONICALIZATION_FAILURE_HOP_LIMIT"
+    "expected_detail": "terminate at the project-owned ceiling with `CANONICALIZATION_FAILURE_HOP_LIMIT`; no claim that external mutation was prevented"
   },
   {
     "row_id": "REV18-ADV-278",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "SYMLINK_CYCLE"
+    "expected_detail": "return exactly `SYMLINK_CYCLE`, not hop-limit failure"
   },
   {
     "row_id": "REV18-ADV-279",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "host limit is not project authority; an earlier host observation failure maps fail-closed through the existing canonicalization-failure family and does not redefine the project constant"
   },
   {
     "row_id": "REV18-ADV-280",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "CANONICALIZATION_FAILURE_HOP_LIMIT"
+    "expected_detail": "project ceiling controls; expansion 33 is forbidden and returns `CANONICALIZATION_FAILURE_HOP_LIMIT`"
   },
   {
     "row_id": "REV18-ADV-281",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "Census A/B namespace sets differ; fail P25"
   },
   {
     "row_id": "REV18-ADV-282",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "Census A/B namespace sets differ; fail P25"
   },
   {
     "row_id": "REV18-ADV-283",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "Census A/B namespace sets differ; fail P25"
   },
   {
     "row_id": "REV18-ADV-284",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "entry-kind/namespace row differs; fail P25"
   },
   {
     "row_id": "REV18-ADV-285",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "entry-kind/namespace row differs; fail P25"
   },
   {
     "row_id": "REV18-ADV-286",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "raw target bytes and/or canonical target identity differs; fail P25"
   },
   {
     "row_id": "REV18-ADV-287",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "Census-B native stability digest differs; fail P25"
   },
   {
     "row_id": "REV18-ADV-288",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "classification transition; fail P25"
   },
   {
     "row_id": "REV18-ADV-289",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "classification transition; fail P25"
   },
   {
     "row_id": "REV18-ADV-290",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "namespace/root-scope rows differ; fail P25"
   },
   {
     "row_id": "REV18-ADV-291",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "allowed by M1R; namespace/classification stability passes; no full-content-integrity claim"
   },
   {
     "row_id": "REV18-ADV-292",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "stable-census capability passes; fixture grants no runtime/profile authority"
   },
   {
     "row_id": "REV18-ADV-293",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "may pass if namespace/classification obligations otherwise hold; ordinary non-native byte equality is not required"
   },
   {
     "row_id": "REV18-ADV-294",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-295",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-296",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-297",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25 immediately"
   },
   {
     "row_id": "REV18-ADV-298",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "project-writer quiescence not established; fail P25 before successful capture"
   },
   {
     "row_id": "REV18-ADV-299",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "verifier-quiescence invariant violated; fail P25"
   },
   {
     "row_id": "REV18-ADV-300",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "`TABLE-MACHO-HEADER64-V1` accepts header; command region begins/ends at 32"
   },
   {
     "row_id": "REV18-ADV-301",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "NON_NATIVE"
+    "expected_detail": "invalid/truncated supported candidate; fail P25; never classify `NON_NATIVE`"
   },
   {
     "row_id": "REV18-ADV-302",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail project header/container policy"
   },
   {
     "row_id": "REV18-ADV-303",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-304",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-305",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25"
   },
   {
     "row_id": "REV18-ADV-306",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "fail P25 without host-integer overflow semantics"
   },
   {
     "row_id": "REV18-ADV-307",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accept empty command region; consumed command count and bytes are both exactly zero"
   },
   {
     "row_id": "REV18-ADV-308",
     "expected_kind": "EVIDENCE_FAILURE",
     "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID",
-    "expected_detail": "P25_FAIL"
+    "expected_detail": "exact command-count/byte-total law cannot both hold; fail P25"
   },
   {
     "row_id": "REV18-ADV-309",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "non-authoritative placement; walker still starts exactly at 32 and malformed project walk fails P25"
   },
   {
     "row_id": "REV18-ADV-310",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "non-authoritative placement; walker still starts exactly at 32 and malformed project walk fails P25"
   },
   {
     "row_id": "REV18-ADV-311",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "header origin is selected-slice-local 0; command walker begins selected-slice-local 32"
   },
   {
     "row_id": "REV18-ADV-312",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "file byte 0 is header origin; command walker begins file byte 32"
   },
   {
     "row_id": "REV18-ADV-313",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted as raw V1 metadata; no independent rejection"
   },
   {
     "row_id": "REV18-ADV-314",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted as raw V1 metadata; no independent rejection"
   },
   {
     "row_id": "REV18-ADV-315",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "accepted as raw V1 metadata; no independent rejection"
   },
   {
     "row_id": "REV18-ADV-316",
     "expected_kind": "PASS",
     "expected_failure_code": null,
-    "expected_detail": "NORMAL_RETURN"
+    "expected_detail": "generic-parser result is non-normative; project result remains determined solely by V1 grammar"
   }
 ]
 ~~~
 
-Implementation code may not parse normative case text to choose a mutation. It receives the already-frozen `AdversarialConstructionSpec`. The builder receives only `builder_id` and returns a neutral fixture. The action receives only `action_kind`, the listed `FixtureMutationOp` tuple and the fixture. Every operation is applied in order under the opcode semantics above. The mutation observer runs **before** the governing callable; it directly reads every touched target and requires the canonical state SHA-256 and required-target set in `post_mutation_invariant`. It never trusts an action receipt. Probe installation receives only `probe_id` and `governing_callable_id`. `AdversarialExecutionRequest` contains no expected kind/code/detail. Only the external comparator receives `AdversarialExpectation`.
+Implementation code may not parse normative case text to choose a mutation. It receives the already-frozen `AdversarialConstructionSpec`. The builder receives only `builder_id` and returns a neutral fixture. The action receives only `action_kind`, the listed `FixtureMutationOp` tuple and the fixture. Every operation is applied in order under the opcode semantics above. The mutation observer runs **before** the governing callable; it directly reads every touched target and requires the canonical state SHA-256 and required-target set in `post_mutation_invariant`. It never trusts an action receipt. Probe installation receives only `probe_id` and `governing_callable_id`. `AdversarialExecutionRequest` contains no expected kind/code/detail. Only the external comparator receives `AdversarialExpectation`. Every `expected_detail` is the exact trimmed `Required outcome` cell from the normative spec row. The probe must derive `observed_detail` solely from actual governing-call return/exception/state and may not read row expectation text; the comparator requires exact `observed_kind`, failure code and `observed_detail == expected_detail`.
 
 Meta-tests independently replace builder, action, mutation observer, governing-call executor and result probe with no-op/echo/wrong-behavior forms; each must fail. Independent mutations of builder_id, action_kind, action_args, callable_id, probe_id, post_mutation_invariant and expected_result must each fail validation or execution. Count/id/hash equality alone cannot pass.
 
