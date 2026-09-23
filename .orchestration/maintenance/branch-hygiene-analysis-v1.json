@@ -351,14 +351,8 @@
       "product_surface_diff_vs_main": false,
       "product_surface_sample_vs_main": [],
       "compare_too_large": null,
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [
         "DO-NOT-USE-placeholder-2",
         "NO-MORE-BRANCHES",
@@ -593,12 +587,8 @@
       "unique_docs_only": true,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -644,12 +634,8 @@
       "unique_docs_only": true,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -796,12 +782,8 @@
       "unique_docs_only": true,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -3121,14 +3103,8 @@
       "unique_docs_only": false,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -3233,14 +3209,8 @@
       "unique_docs_only": false,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -3436,14 +3406,8 @@
       "unique_docs_only": true,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -3576,12 +3540,8 @@
       "unique_docs_only": true,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -4331,12 +4291,8 @@
       "unique_docs_only": false,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -4799,12 +4755,8 @@
       "unique_docs_only": false,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -4914,9 +4866,7 @@
       "unique_docs_only": false,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/INDEX.md"
-      ],
+      "referenced_by_current_authority": [],
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
@@ -5027,9 +4977,7 @@
       "unique_docs_only": false,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/INDEX.md"
-      ],
+      "referenced_by_current_authority": [],
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
@@ -5743,12 +5691,8 @@
       "unique_docs_only": false,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -5848,12 +5792,8 @@
       "unique_docs_only": false,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -6177,21 +6117,17 @@
       "referenced_by_current_authority": [
         "AGENTS.md",
         "docs/INDEX.md",
-        "docs/project/00_PROJECT_CHARTER.md",
         "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md",
         "docs/project/STATE_MAINTENANCE_PROTOCOL.md",
         "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
         "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
         "docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md",
         "docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md",
-        "docs/portfolio/portfolio-v1/resource-policy-v3.yaml",
         "docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md",
         "docs/superpowers/specs/2026-09-23-execution-portfolio-rejected-alternatives.md"
       ],
       "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
       ],
       "content_equivalent_branches": [
         "planning/execution-portfolio-policy-promotion-v1"
@@ -7965,12 +7901,8 @@
       "unique_docs_only": false,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
@@ -8728,14 +8660,8 @@
       "unique_docs_only": true,
       "unique_compare_too_large": null,
       "unique_surface_status": "COMPLETE",
-      "referenced_by_current_authority": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
-      "referenced_by_current_handoff": [
-        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
-        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
-      ],
+      "referenced_by_current_authority": [],
+      "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
       "same_tree_as_other_branch": false
