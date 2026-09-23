@@ -4936,8 +4936,8 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   {
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "evidence_dag_verified_repository_context",
-    "signature": "evidence_dag_verified_repository_context(evidence_dag_tmp_git_repo: TmpGitRepo, evidence_dag_authority: AuthorityTuple, monkeypatch: pytest.MonkeyPatch) -> VerifiedRepositoryContext",
-    "semantics": "patch only macos_stage_b_evidence_git._discover_repository_root_from_module_location to TmpGitRepo.root, then invoke real verify_repository_context at TmpGitRepo.head_commit",
+    "signature": "evidence_dag_verified_repository_context(evidence_dag_tmp_git_repo: TmpGitRepo, evidence_dag_s7_anchor: S7AnchorCreateResult, evidence_dag_authority: AuthorityTuple, monkeypatch: pytest.MonkeyPatch) -> VerifiedRepositoryContext",
+    "semantics": "patch only macos_stage_b_evidence_git._discover_repository_root_from_module_location to TmpGitRepo.root, then invoke real verify_repository_context at evidence_dag_s7_anchor.commit_sha; evaluation commit therefore equals exact S7 commit",
     "governed_error_type": "TestContractError"
   },
   {
@@ -5351,11 +5351,9 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
 
 Fixture lineage is exact:
 
-`evidence_dag_tmp_git_repo`
-→ both `evidence_dag_verified_repository_context` and `evidence_dag_s7_anchor`
-→ `evidence_dag_anchored_s1` / `evidence_dag_build_context`.
+`evidence_dag_tmp_git_repo` → `evidence_dag_s7_anchor` → `evidence_dag_verified_repository_context` → `evidence_dag_anchored_s1` / `evidence_dag_build_context`.
 
-The verified-context fixture monkeypatches only `macos_stage_b_evidence_git._discover_repository_root_from_module_location` to return that same `TmpGitRepo.root`, then calls the real production `verify_repository_context` at `TmpGitRepo.head_commit`. No cwd mutation, hidden global repository root, production DI/config/root selector or retained monkeypatch exists.
+The verified-context fixture monkeypatches only `macos_stage_b_evidence_git._discover_repository_root_from_module_location` to return that same `TmpGitRepo.root`, then calls the real production `verify_repository_context` at the exact `evidence_dag_s7_anchor.commit_sha`. No cwd mutation, hidden global repository root, production DI/config/root selector or retained monkeypatch exists.
 
 ## 7. Plan-owned exact new-test inventory
 
