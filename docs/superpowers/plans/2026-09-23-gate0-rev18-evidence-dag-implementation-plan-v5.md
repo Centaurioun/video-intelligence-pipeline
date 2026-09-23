@@ -321,8 +321,7 @@ This section is normative. No implementation file may redefine expected truth.
 
 ### 5.1 Enum manifest
 
-~~~json
-[
+~~~json[
   {
     "name": "EvidenceFailureCode",
     "values": [
@@ -592,14 +591,34 @@ This section is normative. No implementation file may redefine expected truth.
       "START",
       "END"
     ]
+  },
+  {
+    "name": "FixtureMutationOpcode",
+    "values": [
+      "SET_SCALAR",
+      "SET_BYTES_HEX",
+      "SET_PATH",
+      "SET_SEQUENCE",
+      "ADD_ENTRY",
+      "REMOVE_ENTRY",
+      "RENAME_ENTRY",
+      "SET_ENTRY_KIND",
+      "SET_SYMLINK_TARGET",
+      "ADD_GRAPH_EDGE",
+      "SET_GRAPH_RESOLUTION",
+      "SET_READ_BEHAVIOR",
+      "SET_FLAG",
+      "SET_COUNT",
+      "SET_RANGE",
+      "INSERT_SOURCE_FORM"
+    ]
   }
 ]
 ~~~
 
 ### 5.2 Dataclass/type manifest
 
-~~~json
-[
+~~~json[
   {
     "module": "macos_stage_b_evidence_constants",
     "name": "EvidenceDagError",
@@ -1820,7 +1839,7 @@ This section is normative. No implementation file may redefine expected truth.
       },
       {
         "name": "action_args",
-        "type": "tuple[AdversarialTypedArg, ...]"
+        "type": "tuple[FixtureMutationOp, ...]"
       },
       {
         "name": "governing_callable_id",
@@ -2796,25 +2815,6 @@ This section is normative. No implementation file may redefine expected truth.
   },
   {
     "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
-    "name": "AdversarialTypedArg",
-    "fields": [
-      {
-        "name": "name",
-        "type": "str"
-      },
-      {
-        "name": "value_type",
-        "type": "ActionArgType"
-      },
-      {
-        "name": "value",
-        "type": "str"
-      }
-    ],
-    "frozen": true
-  },
-  {
-    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
     "name": "PostMutationInvariant",
     "fields": [
       {
@@ -2822,12 +2822,12 @@ This section is normative. No implementation file may redefine expected truth.
         "type": "str"
       },
       {
-        "name": "predicate_id",
+        "name": "expected_state_sha256",
         "type": "str"
       },
       {
-        "name": "args",
-        "type": "tuple[AdversarialTypedArg, ...]"
+        "name": "required_targets",
+        "type": "tuple[str, ...]"
       }
     ],
     "frozen": true
@@ -2858,7 +2858,7 @@ This section is normative. No implementation file may redefine expected truth.
       },
       {
         "name": "action_args",
-        "type": "tuple[AdversarialTypedArg, ...]"
+        "type": "tuple[FixtureMutationOp, ...]"
       },
       {
         "name": "governing_callable_id",
@@ -3125,14 +3125,36 @@ This section is normative. No implementation file may redefine expected truth.
       }
     ],
     "frozen": true
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_adversarial_cases",
+    "name": "FixtureMutationOp",
+    "fields": [
+      {
+        "name": "opcode",
+        "type": "FixtureMutationOpcode"
+      },
+      {
+        "name": "target",
+        "type": "str"
+      },
+      {
+        "name": "value",
+        "type": "str"
+      },
+      {
+        "name": "aux",
+        "type": "str | None"
+      }
+    ],
+    "frozen": true
   }
 ]
 ~~~
 
 ### 5.3 Callable manifest
 
-~~~json
-[
+~~~json[
   {
     "module": "macos_stage_b_evidence_runtime",
     "name": "canonicalize_path_v1",
@@ -4238,7 +4260,7 @@ This section is normative. No implementation file may redefine expected truth.
       },
       {
         "name": "action_args",
-        "annotation": "tuple[AdversarialTypedArg, ...]"
+        "annotation": "tuple[FixtureMutationOp, ...]"
       },
       {
         "name": "fixture",
@@ -4458,8 +4480,7 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
 
 `tests/gate0/conftest.py` remains byte-unchanged. Every new pytest fixture starts `evidence_dag_`. Every helper has exactly one owner.
 
-~~~json
-[
+~~~json[
   {
     "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
     "name": "evidence_dag_authority",
@@ -4939,7 +4960,7 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
   {
     "owner": "tests/gate0/unit/evidence_dag_adversarial_cases.py",
     "name": "apply_adversarial_action",
-    "signature": "apply_adversarial_action(action_kind: AdversarialActionKind, action_args: tuple[AdversarialTypedArg, ...], fixture: AdversarialFixture) -> AdversarialFixture",
+    "signature": "apply_adversarial_action(action_kind: AdversarialActionKind, action_args: tuple[FixtureMutationOp, ...], fixture: AdversarialFixture) -> AdversarialFixture",
     "semantics": "closed typed action only; no expectation access",
     "governed_error_type": "TestContractError"
   },
@@ -7932,8 +7953,7 @@ Every action kind uses this closed interpreter contract:
 
 The expectation-free construction manifest is:
 
-~~~json
-[
+~~~json[
   {
     "row_id": "REV18-ADV-001",
     "normative_row_sha256": "9a7db1bcf193c16a8f565e06d49863c61c6866069c4744e47bf8ee8de92af842",
@@ -14077,8 +14097,26 @@ The expectation-free construction manifest is:
       },
       {
         "opcode": "SET_SCALAR",
-        "target": "fixture.case_mode",
-        "value": "55390d4599e7f858",
+        "target": "s4.state",
+        "value": "MEASURED_AND_OWNER_PINNED",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "s4.keyset.mode",
+        "value": "MEASURED_EXACT_WITH_DIGEST_AND_COUNT",
+        "aux": null
+      },
+      {
+        "opcode": "SET_SCALAR",
+        "target": "s4.profile_digest",
+        "value": "FIXTURE_DIGEST",
+        "aux": null
+      },
+      {
+        "opcode": "SET_COUNT",
+        "target": "s4.profile_count",
+        "value": "1",
         "aux": null
       }
     ],
@@ -14086,10 +14124,13 @@ The expectation-free construction manifest is:
     "probe_id": "probe_domain_evaluation",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "45ef1d2ff066ab37339db230d634946e627b5013c7089187e6eda4c79c34689c",
+      "expected_state_sha256": "998a8467813a6f7ee8be8294e7ccdca385d78d5f0b81551156c545141377a1e6",
       "required_targets": [
         "fixture.baseline",
-        "fixture.case_mode"
+        "s4.keyset.mode",
+        "s4.profile_count",
+        "s4.profile_digest",
+        "s4.state"
       ]
     }
   },
@@ -17465,9 +17506,15 @@ The expectation-free construction manifest is:
         "aux": null
       },
       {
-        "opcode": "SET_SCALAR",
-        "target": "fixture.case_mode",
-        "value": "45373caae735e8b1",
+        "opcode": "SET_SEQUENCE",
+        "target": "census.classification",
+        "value": "NON_NATIVE|NON_NATIVE",
+        "aux": null
+      },
+      {
+        "opcode": "SET_BYTES_HEX",
+        "target": "census.b.ordinary_bytes",
+        "value": "A1B2C3D4",
         "aux": null
       }
     ],
@@ -17475,10 +17522,11 @@ The expectation-free construction manifest is:
     "probe_id": "probe_census_trace",
     "post_mutation_invariant": {
       "observer_id": "observe_fixture_program_state",
-      "expected_state_sha256": "4c6a5a0d7f3bbe6691f5355130211c8475936a1fa5d4b940fcb4149aab681a81",
+      "expected_state_sha256": "1c77581d2b8506086c1f9947be29eda5e8ced6666da54f97c4bf8c00f8ff03c5",
       "required_targets": [
-        "fixture.baseline",
-        "fixture.case_mode"
+        "census.b.ordinary_bytes",
+        "census.classification",
+        "fixture.baseline"
       ]
     }
   },
