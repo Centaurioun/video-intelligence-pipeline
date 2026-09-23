@@ -109,7 +109,7 @@ V6 preserves without redesign:
 - `GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`;
 - acyclic task graph, safe rolling frontier, duplicate writer paths zero and Tasks 1-15 TDD structure.
 
-## 2. Current evidence and authorization state## 2. Current evidence and authorization state
+## 2. Current evidence and authorization state
 
 These values are invariants of this plan and ordinary synthetic implementation/testing:
 
@@ -132,7 +132,7 @@ Synthetic filesystem, runtime-profile, signed-image and repository fixtures are 
 
 No closure changes the Revision-18 DAG, owner decisions, evidence vocabulary, P19/P20 semantics, C², the five-field retained primitive, or runtime authority.
 
-## 4. Future implementation-run preconditions, exact pytest recorder and controlled-run ledger## 4. Future implementation-run preconditions, exact pytest recorder and controlled-run ledger
+## 4. Future implementation-run preconditions, exact pytest recorder and controlled-run ledger
 
 A later explicit implementation authorization must identify `G0_REV18_IMPLEMENTATION_BASE`, the exact approved v5 plan blob and an already-present `GATE0_PY`. No provisioning is implied. `"$GATE0_PY" -m pytest --version` must report exactly pytest 8.3.3 or stop at `GATE0_REV18_IMPLEMENTATION_BLOCKED_LOCAL_TEST_ENV`.
 
@@ -1599,7 +1599,7 @@ The following manifest is the sole direct-controller command allowlist. A ledger
 
 For EXACT_BYTES records, `expected_stdin_octets` and `expected_stdin_sha256` above were computed from the exact frozen v6 code-block body referenced by `stdin_block_id`. FV4 recomputes them from the plan bytes; implementation code never authors these values.
 
-## 5. Complete plan-owned enum / dataclass / callable / protocol contract## 5. Complete plan-owned enum / dataclass / callable / protocol contract
+## 5. Complete plan-owned enum / dataclass / callable / protocol contract
 
 This section is normative. No implementation file may redefine expected truth.
 
@@ -8197,7 +8197,7 @@ FV1 does not import an implementation-authored expected set. The exact plan-owne
 
 Expansion law: start with every singleton literal; for each parameter family append `[` + each listed id + `]` to the exact prefix; sort the resulting list; require pre-deduplication cardinality == set cardinality.
 
-The v5 grammar expands to exactly **916** node IDs. Duplicate node IDs = 0. Implementation may not add, remove or rename an Evidence-DAG test node without a later approved plan successor.
+The v6 grammar expands mechanically to exactly **942** node IDs: 200 singleton nodes plus 24 parameter families expanding to 742 parameterized nodes. Unique node IDs = 942; duplicate node IDs = 0. Implementation may not add, remove or rename an Evidence-DAG test node without a later approved plan successor.
 
 ## 8. Load-bearing algorithm/test closure
 
@@ -23101,7 +23101,7 @@ PY
 
 The exact stdin block id is `FV1_PY`; bytes are the here-doc body including its final LF and excluding delimiter lines. FV1 requires: collected pre-deselection set == exact plan set; executed set == exact plan set; one terminal status per expected node; PASSED=942; FAILED=0; ERROR=0; SKIPPED=0; XFAILED=0; XPASSED=0; DESELECTED=0; collection-errors empty. The same corrected pytest-8.3.3 recorder from §4.1 is mandatory.
 
-### 10.2 FV2 — deterministic historical baseline### 10.2 FV2 — deterministic historical baseline
+### 10.2 FV2 — deterministic historical baseline
 
 Load `.git/gate0-rev18-prechange-baseline-v4.json`, then rerun full `tests/gate0` with the **same §4.1 recorder**. Compare:
 - exact pre-deselection historical collection;
@@ -23266,7 +23266,7 @@ Positive falsifiers cover `os.posix_spawn`, `os.posix_spawnp`, `os.fork`, `os.fo
 
 Scope is exact: FV4 certifies the controlled implementation run and observable repository/worktree/static surfaces. It does not claim unknown external host history.
 
-### 10.5 FV5 — phase-exact changed paths### 10.5 FV5 — phase-exact changed paths
+### 10.5 FV5 — phase-exact changed paths
 
 Before independent code review and after each accepted remediation, tracked changed paths from `G0_REV18_IMPLEMENTATION_BASE` **must equal** `PRE_RECEIPT_REQUIRED_CHANGED_PATHS` (44 paths). After the receipt commit they **must equal** `POST_RECEIPT_REQUIRED_CHANGED_PATHS` (45 paths). Proper subset and proper superset both fail.
 
@@ -23318,7 +23318,7 @@ PY
 
 The exact stdin block id is `FV_DRIVER_PY`; bytes are the here-doc body including its final LF and excluding delimiter lines. The driver has no fallback path. In PRE_RECEIPT, `receipt` is exactly `None`; `verify_fv4` must fail if it attempts receipt access. In POST_RECEIPT, the exact receipt path must exist and agree with independent ledger/stdin/artifact/static/VCS evidence.
 
-### 10.7 FV7 — static shell proof only### 10.7 FV7 — static shell proof only
+### 10.7 FV7 — static shell proof only
 
 Run:
 ~~~bash
@@ -23618,7 +23618,7 @@ git add src/gate0/feasibility/macos_stage_b_evidence_constants.py tests/gate0/un
 git commit -m "feat(gate0): add Revision-18 evidence contracts"
 ~~~
 
-### Task 2 — project-owned Mach-O parser and structural fixture families### Task 2 — project-owned Mach-O parser and structural fixture families
+### Task 2 — project-owned Mach-O parser and structural fixture families
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_macho.py`
@@ -24473,7 +24473,7 @@ git add src/gate0/feasibility/macos_stage_b_evidence_gate.py tests/gate0/unit/te
 git commit -m "feat(gate0): add complete Tier-1 gate"
 ~~~
 
-### Task 14 — orchestrator and non-live CLI### Task 14 — orchestrator and non-live CLI
+### Task 14 — orchestrator and non-live CLI
 
 **Files:**
 - Create: `src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py`
@@ -24734,39 +24734,6 @@ Independent review must attempt to falsify all of:
 `INDEPENDENT_CERTIFICATION_CLAIMED=NO`
 
 Author-side v6 remediation may stop only at:
-
-`READY_FOR_INDEPENDENT_PLAN_REVIEW`
-
-Independent review and any later implementation authorization remain separate acts.
-## 16. Planning-turn terminal state
-
-`PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`
-
-`GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`
-
-`IMPLEMENTATION_AUTHORIZED=NO`
-
-`IMPLEMENTATION_EXECUTED=NO`
-
-`PROFILE_FREEZE_MEASUREMENT_EXECUTED=NO`
-
-`VENV_PROVISIONING_EXECUTED=NO`
-
-`DEPENDENCY_INSTALL_EXECUTED=NO`
-
-`BUILD_SIGN_EXECUTED=NO`
-
-`GENERATION_B_EXECUTED=NO`
-
-`LIVE_STAGE_B_EXECUTED=NO`
-
-`PROVIDER_MODEL_ACTIVITY=NO`
-
-`PROTECTED_MEDIA_TOUCHED=NO`
-
-`INDEPENDENT_CERTIFICATION_CLAIMED=NO`
-
-Author-side v6 remediation completion may stop only at:
 
 `READY_FOR_INDEPENDENT_PLAN_REVIEW`
 
