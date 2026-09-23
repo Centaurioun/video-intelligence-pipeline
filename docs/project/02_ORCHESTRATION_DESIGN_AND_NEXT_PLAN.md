@@ -9,92 +9,61 @@
 
 ---
 
-## 0. 2026-09-21 Orchestration / Next-Plan Override
+## 0. 2026-09-24 Execution Portfolio / Next-Plan Override
 
-This section supersedes older routine orchestration/topology instructions below where they conflict; those sections remain as historical context.
+This section supersedes older routine orchestration/topology instructions below where they conflict. Older Gate-specific topology/state remains historical context and scientific evidence as labeled.
 
 ### Current orchestration
 
-The current preferred working model is **one active project root + milestone-sized rolling-frontier execution**:
+The preferred working model is now the **execution-first Execution Portfolio**.
 
-`/Users/yusuf/Repos/video-intelligence-pipeline`
-
-Governing execution protocols:
+Governing process protocols:
 
 - `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+- `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
 - `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
 - `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+- `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+- `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
 
-Codex and DeepSeek consume the same GitHub task packets. A main agent is primarily scheduler / dispatcher / dependency manager / integrator / verifier. Broad milestones should be decomposed into many non-overlapping candidate shards and executed with the highest useful dependency-safe concurrency. Child detail remains file-backed and terminal handoffs are compact.
+Execution principles:
 
-Every repo-working Goal synchronizes both canonical `main` and its active execution branch at the start and end; coherent integration batches are checkpoint-pushed during long Goals. Canonical main is not automatically merged from execution branches.
+- Goals are milestone-sized.
+- Multiple independent milestone roots may execute concurrently in isolated linked worktrees.
+- Root agents are scheduler/dependency/integration controllers for their own milestone branch, not default inline workers.
+- Substantive work is delegated aggressively when clean ownership exists.
+- Preferred hierarchy is Root -> Area Lead -> Worker; flatten when nested delegation is unavailable.
+- Rolling-frontier scheduling refills capacity continuously.
+- Intermediate reviewer/certifier swarms are not the ordinary development loop.
+- TDD, debugging, tests, deterministic verification, and evidence discipline remain.
+- Roots never merge canonical main.
+- Actual overlap/semantic conflicts are analyzed before later integration.
+- Final review/certification is a later owner-directed epoch.
 
-Routine certification/recertification is not the default development loop.
+### Current resource policy
 
-### Current executable product state
+Current resource authority:
 
-Functional vertical slice:
+`docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
 
-`integration/functional-vertical-slice-v1@48d8889e2bc36f808128250bc67e794ff49b43f3`
+Logical root/child concurrency is adaptive. Heavy local model/FFmpeg execution remains separately serialized or explicitly leased, with max 1 without new accepted measurement.
 
-Local semantic implementation readiness:
+### Current executable product evidence
 
-`integration/local-semantic-pilot-v1@ca3e1785b8a590f0952bf1760260be5f9eeb0866`
+The accepted real-source FVS / bounded non-production preview evidence and historical Gate evidence below remain intact. This process override does not upgrade any Gate, evidence class, production status, provider/model authority, or protected/archive-media authority.
 
-Exact real-media pilot evidence:
+### Immediate next sequence
 
-`experiment/local-semantic-real-pilot-v1@b1784038e3f5a3e648ce5c8d5470c41fd286e2a9`
+Before substantive Codex execution:
 
-Reconciled status:
+1. complete/verify canonical process-policy promotion;
+2. run the separate branch-hygiene task;
+3. run Goal 0 non-destructive local/remote convergence/bootstrap;
+4. derive the current Execution Portfolio DAG from actual code/dependencies;
+5. launch only genuinely independent root milestone Goals.
 
-`LOCAL_SEMANTIC_REAL_PILOT_PASS`
+Do not reuse the old one-root/four-permanent-Gate-worktree topology as a mandatory current execution structure merely because it remains documented historically below.
 
-See:
-
-`docs/audits/2026-09-21-local-semantic-real-pilot-completion-reconciliation.md`
-
-The bounded one-file pilot demonstrated real local SigLIP indexing/query plus source-native deterministic refinement while preserving source bytes and semantic/non-binding separation. It does not imply Gate promotion or archive-wide quality.
-
-Pilot-discovered real-source fixes live on the experiment branch at `0a1c1a0218643b05d6c3652d1d08ac6d201d7094`; future implementation must include those fixes rather than restarting from the pre-pilot implementation tip alone.
-
-### Next recommended product milestone
-
-Design **Real-Source FVS Integration**.
-
-Target outcome:
-
-`authorized developer-local media -> real local embedding/search -> ranked candidates -> measured source-native refinement -> explicit editorial decision -> versioned edit plan -> non-production render/QC -> digest-bound receipt`
-
-The first design should minimize new architecture: reuse the proven persistent-index real embedding seam, the tested pilot refinement path, and the existing FVS editorial/render-QC/receipt components. The main missing capability is a concrete real-source FVS service/CLI path that composes those already-proven pieces without treating the synthetic service as real authority.
-
-Hard boundaries remain:
-
-- protected/archive media requires separate explicit current authorization;
-- production render/export requires separate explicit current authorization;
-- provider/cloud/model download remains outside scope unless separately authorized;
-- Gate-1 winner selection is not implied;
-- Gate-2 promotion is not implied;
-- OS-level egress denial remains NOT_OBSERVED.
-
-Do not begin the next implementation from `ca3e1785...` alone if doing so would drop the pilot-discovered parser/model-root fixes; either base on `b1784038...` or integrate `0a1c1a0...` explicitly.
-
-### 2026-09-22 real-source FVS integration disposition
-
-The next-plan frontier has advanced to a bounded local-real, non-production
-preview milestone represented on main by the accepted FVS implementation,
-source-native measured refinement, explicit editorial/plan boundaries,
-authorization-gated preview, independent verifier/QC, digest-bound receipt,
-and the autonomous-remediation policy. The current disposition is
-`REAL_SOURCE_FVS_LOCAL_NON_PRODUCTION_PREVIEW_PASS`.
-
-This does not authorize production render/export, protected/archive expansion,
-Gate promotion, provider/cloud/model activity, or archive-scale quality claims.
-The v4 receipt and diagnostic/failure lineage remain linked in the run records;
-technical preview success does not imply visual/audio observation or an
-editorial decision.
-
-  
-**Ref snapshot:** dated 2026-09-15; re-fetch the Gate controller refs before treating any SHA below as current.
 
 ---
 

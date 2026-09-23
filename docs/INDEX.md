@@ -28,6 +28,19 @@ The latest real-source FVS mainline reconciliation is
 the durable run index at
 `agent-runs/run-20260921-real-source-fvs-mainline-integration-v1/`.
 
+## Current repository-process reading order — Execution Portfolio
+
+For ordinary Codex/DeepSeek repository execution, after the fresh-session project handoff read:
+
+1. [Throughput-first development protocol](architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md)
+2. [Subagent lane protocol](architecture/SUBAGENT_LANE_PROTOCOL.md)
+3. [Remote durability and rolling-frontier orchestration protocol](architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md)
+4. [Main-agent synchronization protocol](architecture/MAIN_AGENT_SYNC_PROTOCOL.md)
+5. [Execution Portfolio resource policy v3](portfolio/portfolio-v1/resource-policy-v3.yaml)
+6. [Execution Portfolio orchestration design](superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md)
+
+This is the current ordinary-development process order. Older Gate/audit/run documents remain evidence and may govern the historical task they document, but they do not reintroduce intermediate review/certification as the default current execution loop.
+
 ## Gate-0 architecture/specification reading order
 
 For a Gate-0 planning, remediation, review, or execution task, continue with:
