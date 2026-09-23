@@ -1,0 +1,115 @@
+# Gate-0 Revision-18 Implementation Plan V7 — Candidate Freeze Record
+
+**Date:** 2026-09-23  
+**Branch:** `planning/gate0-rev18-implementation-plan-v7`
+
+## Frozen independent-review subject
+
+**THE REVIEW SUBJECT IS THE PRE-FREEZE SUBSTANTIVE COMMIT.**
+
+`NEW_REVIEW_SUBJECT_SHA=bd8ddce2eb024d927b2c8715d8545105479ae01c`
+
+The later commit containing this freeze record is metadata-only and **must not** be substituted as the independent-review subject.
+
+## Exact predecessor and authority
+
+`BASE_SHA=290f09b6363d963ce5b2b8cb699100f3a1ad78ba`
+
+`FAILED_V6_PLAN_BLOB=8f324fe3951b307b4f634346cff37552d2ef38d8`
+
+`MODERATOR_CONVERGENCE_COMMIT=f7fb6ecc60ea0b135f7bde87c301f2f47309060f`
+
+`MODERATOR_CONVERGENCE_BLOB=b49b59c505382a27eaadb4918d96fe49c72166a1`
+
+`REV18_SPEC_BLOB=21e651503bff6dc2b369ad45923d16a3af8adf1c`
+
+`REV18_RULING_BLOB=97c8c7e0ebddad715bf1002a44d71720965735d9`
+
+`FINAL_OWNER_APPROVAL_BLOB=3f6230e8663e4267eddf7cada1608ea5396708b2`
+
+## Frozen candidate artifacts
+
+`NEW_PLAN_PATH=docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md`
+
+`NEW_PLAN_BLOB=aad90adfedd616eee25b8302ce4f937130462bd6`
+
+`AUTHOR_VERIFICATION_MEMO_PATH=docs/agent-runs/run-20260923-gate0-rev18-plan-remediation-v7/author-final-verification.md`
+
+`AUTHOR_VERIFICATION_MEMO_BLOB=0d969a3c33e783c664a3db88c4e4ad9968306438`
+
+Relative to the V6 review subject, the frozen substantive candidate changes exactly those two paths. The freeze-record path is intentionally absent from the review subject.
+
+## Author-side mechanical recomputation
+
+`V7_01_STATUS=CLOSED_IN_CANDIDATE`
+
+`V7_02_STATUS=CLOSED_IN_CANDIDATE`
+
+`V7_03_STATUS=CLOSED_IN_CANDIDATE`
+
+`EXPECTED_SINGLETON_COUNT=218`
+
+`EXPECTED_PARAMETER_FAMILY_COUNT=24`
+
+`EXPECTED_PARAMETERIZED_COUNT=742`
+
+`EXPECTED_NEW_TEST_COUNT=960`
+
+`EXPECTED_TEST_DUPLICATES=0`
+
+`CONTROLLED_COMMAND_RECORD_COUNT=70`
+
+`EXACT_BYTES_COMMAND_COUNT=3`
+
+`PRE_RECEIPT_CHANGED_PATH_COUNT=44`
+
+`POST_RECEIPT_CHANGED_PATH_COUNT=45`
+
+`TASK_GRAPH_ACYCLIC=YES`
+
+`DUPLICATE_WRITER_PATHS=NONE`
+
+Exact controlled stdin identities:
+
+- `PRETASK_BASELINE_PY`: 3741 octets / `988f93f310ff698872539012a0f60cc2516a4dc82a380fda425832170ef9d9b5`
+- `FV1_PY`: 1847 octets / `c2d804325b95e79abbcba08a2523888e6822125ca69e41aacbeb6cb64e3e217a`
+- `FV_DRIVER_PY`: 7608 octets / `f7672c1b3f01c99a80bd67929ce7c22b43e6c5e194b5cf6f36a4d2fb6eb8b8e5`
+
+Exact plan-owned scanner source contract:
+
+- 14929 UTF-8 octets
+- SHA-256 `80eab8c6915a5c8d292416710e3f84327697b77d34eb2434125b622624b966a8`
+
+## Authority / activity state at freeze
+
+`PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`
+
+`GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`
+
+`IMPLEMENTATION_AUTHORIZED=NO`
+
+`IMPLEMENTATION_EXECUTED=NO`
+
+`PROFILE_FREEZE_MEASUREMENT_EXECUTED=NO`
+
+`VENV_PROVISIONING_EXECUTED=NO`
+
+`DEPENDENCY_INSTALL_EXECUTED=NO`
+
+`BUILD_SIGN_EXECUTED=NO`
+
+`GENERATION_B_EXECUTED=NO`
+
+`LIVE_STAGE_B_EXECUTED=NO`
+
+`PROVIDER_MODEL_ACTIVITY=NO`
+
+`PROTECTED_MEDIA_TOUCHED=NO`
+
+`INDEPENDENT_CERTIFICATION_CLAIMED=NO`
+
+## Disposition
+
+This record freezes the author candidate for targeted independent V7 plan review only.
+
+`TERMINAL_STATE=READY_FOR_INDEPENDENT_PLAN_REVIEW`
