@@ -1491,7 +1491,12 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [],
+      "likely_successor_branches": [
+        "chatgpt/gate0-rev10-successor-v1"
+      ],
+      "successor_basis": "NAME_SEQUENCE_ONLY_REQUIRES_SEMANTIC_CONFIRMATION"
     },
     {
       "branch_name": "chatgpt/gate0-rev10-successor-v1",
@@ -1607,7 +1612,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "chatgpt/gate0-rev8-remediation-v1"
+      ],
+      "likely_successor_branches": [
+        "chatgpt/gate0-rev11-review-remediation-v1"
+      ],
+      "successor_basis": "NAME_SEQUENCE_ONLY_REQUIRES_SEMANTIC_CONFIRMATION"
     },
     {
       "branch_name": "chatgpt/gate0-rev11-review-remediation-v1",
@@ -1723,7 +1735,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "chatgpt/gate0-rev10-successor-v1"
+      ],
+      "likely_successor_branches": [
+        "chatgpt/gate0-rev12-owner-decision-remediation-v1"
+      ],
+      "successor_basis": "NAME_SEQUENCE_ONLY_REQUIRES_SEMANTIC_CONFIRMATION"
     },
     {
       "branch_name": "chatgpt/gate0-rev12-owner-decision-remediation-v1",
@@ -1838,7 +1857,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "chatgpt/gate0-rev11-review-remediation-v1"
+      ],
+      "likely_successor_branches": [
+        "chatgpt/gate0-rev13-a2r-remediation-v1"
+      ],
+      "successor_basis": "NAME_SEQUENCE_ONLY_REQUIRES_SEMANTIC_CONFIRMATION"
     },
     {
       "branch_name": "chatgpt/gate0-rev13-a2r-remediation-v1",
@@ -1951,7 +1977,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "chatgpt/gate0-rev12-owner-decision-remediation-v1"
+      ],
+      "likely_successor_branches": [
+        "chatgpt/gate0-rev14-m1r-remediation-v1"
+      ],
+      "successor_basis": "NAME_SEQUENCE_ONLY_REQUIRES_SEMANTIC_CONFIRMATION"
     },
     {
       "branch_name": "chatgpt/gate0-rev14-m1r-remediation-v1",
@@ -2058,7 +2091,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "chatgpt/gate0-rev13-a2r-remediation-v1"
+      ],
+      "likely_successor_branches": [
+        "chatgpt/gate0-rev15-spec-closure-v1"
+      ],
+      "successor_basis": "NAME_SEQUENCE_ONLY_REQUIRES_SEMANTIC_CONFIRMATION"
     },
     {
       "branch_name": "chatgpt/gate0-rev15-spec-closure-v1",
@@ -2161,7 +2201,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "chatgpt/gate0-rev14-m1r-remediation-v1"
+      ],
+      "likely_successor_branches": [
+        "chatgpt/gate0-rev16-pre-review-mechanical-correction-v1"
+      ],
+      "successor_basis": "NAME_SEQUENCE_ONLY_REQUIRES_SEMANTIC_CONFIRMATION"
     },
     {
       "branch_name": "chatgpt/gate0-rev16-pre-review-mechanical-correction-v1",
@@ -2260,7 +2307,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "chatgpt/gate0-rev15-spec-closure-v1"
+      ],
+      "likely_successor_branches": [
+        "chatgpt/gate0-rev17-review-remediation-v1"
+      ],
+      "successor_basis": "NAME_SEQUENCE_ONLY_REQUIRES_SEMANTIC_CONFIRMATION"
     },
     {
       "branch_name": "chatgpt/gate0-rev17-review-remediation-v1",
@@ -2355,7 +2409,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "chatgpt/gate0-rev16-pre-review-mechanical-correction-v1"
+      ],
+      "likely_successor_branches": [
+        "chatgpt/gate0-rev18-final-spec-closure-v1"
+      ],
+      "successor_basis": "NAME_SEQUENCE_ONLY_REQUIRES_SEMANTIC_CONFIRMATION"
     },
     {
       "branch_name": "chatgpt/gate0-rev18-final-spec-closure-v1",
@@ -2446,7 +2507,12 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "chatgpt/gate0-rev17-review-remediation-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "NAME_SEQUENCE_ONLY_REQUIRES_SEMANTIC_CONFIRMATION"
     },
     {
       "branch_name": "chatgpt/gate1-prep-v1",
@@ -9359,7 +9425,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [],
+      "likely_successor_branches": [
+        "review/gate0-rev9-r1-authority-scope-v1",
+        "review/gate0-rev9-r2-evidence-semantics-v1",
+        "review/gate0-rev9-r3-privacy-retention-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev8-r1-authority-safety-v1",
@@ -9475,7 +9548,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [],
+      "likely_successor_branches": [
+        "review/gate0-rev9-r1-authority-scope-v1",
+        "review/gate0-rev9-r2-evidence-semantics-v1",
+        "review/gate0-rev9-r3-privacy-retention-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev8-r2-evidence-tier1-v1",
@@ -9591,7 +9671,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [],
+      "likely_successor_branches": [
+        "review/gate0-rev9-r1-authority-scope-v1",
+        "review/gate0-rev9-r2-evidence-semantics-v1",
+        "review/gate0-rev9-r3-privacy-retention-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev8-r3-mechanical-closure-v1",
@@ -9707,7 +9794,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [],
+      "likely_successor_branches": [
+        "review/gate0-rev9-r1-authority-scope-v1",
+        "review/gate0-rev9-r2-evidence-semantics-v1",
+        "review/gate0-rev9-r3-privacy-retention-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev8-r4-privacy-adversarial-v1",
@@ -9823,7 +9917,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [],
+      "likely_successor_branches": [
+        "review/gate0-rev9-r1-authority-scope-v1",
+        "review/gate0-rev9-r2-evidence-semantics-v1",
+        "review/gate0-rev9-r3-privacy-retention-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev9-r1-authority-scope-v1",
@@ -9939,7 +10040,20 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev8-moderator-convergence-v1",
+        "review/gate0-rev8-r1-authority-safety-v1",
+        "review/gate0-rev8-r2-evidence-tier1-v1",
+        "review/gate0-rev8-r3-mechanical-closure-v1",
+        "review/gate0-rev8-r4-privacy-adversarial-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev10-r1-authority-c2-v1",
+        "review/gate0-rev10-r2-measurement-origin-v1",
+        "review/gate0-rev10-r3-policy-privacy-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev9-r2-evidence-semantics-v1",
@@ -10055,7 +10169,20 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev8-moderator-convergence-v1",
+        "review/gate0-rev8-r1-authority-safety-v1",
+        "review/gate0-rev8-r2-evidence-tier1-v1",
+        "review/gate0-rev8-r3-mechanical-closure-v1",
+        "review/gate0-rev8-r4-privacy-adversarial-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev10-r1-authority-c2-v1",
+        "review/gate0-rev10-r2-measurement-origin-v1",
+        "review/gate0-rev10-r3-policy-privacy-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev9-r3-privacy-retention-v1",
@@ -10171,7 +10298,20 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev8-moderator-convergence-v1",
+        "review/gate0-rev8-r1-authority-safety-v1",
+        "review/gate0-rev8-r2-evidence-tier1-v1",
+        "review/gate0-rev8-r3-mechanical-closure-v1",
+        "review/gate0-rev8-r4-privacy-adversarial-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev10-r1-authority-c2-v1",
+        "review/gate0-rev10-r2-measurement-origin-v1",
+        "review/gate0-rev10-r3-policy-privacy-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev10-r1-authority-c2-v1",
@@ -10287,7 +10427,18 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev9-r1-authority-scope-v1",
+        "review/gate0-rev9-r2-evidence-semantics-v1",
+        "review/gate0-rev9-r3-privacy-retention-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev11-r1-authority-c2-v1",
+        "review/gate0-rev11-r2-measurement-origin-v1",
+        "review/gate0-rev11-r3-policy-privacy-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev10-r2-measurement-origin-v1",
@@ -10403,7 +10554,18 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev9-r1-authority-scope-v1",
+        "review/gate0-rev9-r2-evidence-semantics-v1",
+        "review/gate0-rev9-r3-privacy-retention-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev11-r1-authority-c2-v1",
+        "review/gate0-rev11-r2-measurement-origin-v1",
+        "review/gate0-rev11-r3-policy-privacy-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev10-r3-policy-privacy-v1",
@@ -10519,7 +10681,18 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev9-r1-authority-scope-v1",
+        "review/gate0-rev9-r2-evidence-semantics-v1",
+        "review/gate0-rev9-r3-privacy-retention-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev11-r1-authority-c2-v1",
+        "review/gate0-rev11-r2-measurement-origin-v1",
+        "review/gate0-rev11-r3-policy-privacy-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev11-r1-authority-c2-v1",
@@ -10635,7 +10808,18 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev10-r1-authority-c2-v1",
+        "review/gate0-rev10-r2-measurement-origin-v1",
+        "review/gate0-rev10-r3-policy-privacy-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev12-r1-authority-c2-v1",
+        "review/gate0-rev12-r2-measurement-origin-v1",
+        "review/gate0-rev12-r3-dependency-closure-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev11-r2-measurement-origin-v1",
@@ -10751,7 +10935,18 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev10-r1-authority-c2-v1",
+        "review/gate0-rev10-r2-measurement-origin-v1",
+        "review/gate0-rev10-r3-policy-privacy-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev12-r1-authority-c2-v1",
+        "review/gate0-rev12-r2-measurement-origin-v1",
+        "review/gate0-rev12-r3-dependency-closure-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev11-r3-policy-privacy-v1",
@@ -10867,7 +11062,18 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev10-r1-authority-c2-v1",
+        "review/gate0-rev10-r2-measurement-origin-v1",
+        "review/gate0-rev10-r3-policy-privacy-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev12-r1-authority-c2-v1",
+        "review/gate0-rev12-r2-measurement-origin-v1",
+        "review/gate0-rev12-r3-dependency-closure-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev12-r1-authority-c2-v1",
@@ -10982,7 +11188,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev11-r1-authority-c2-v1",
+        "review/gate0-rev11-r2-measurement-origin-v1",
+        "review/gate0-rev11-r3-policy-privacy-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev13-r1-authority-c2-v1",
+        "review/gate0-rev13-r2-oracle-isolation-v1",
+        "review/gate0-rev13-r3-a2r-seed-authority-v1",
+        "review/gate0-rev13-r4-macho-closure-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev12-r2-measurement-origin-v1",
@@ -11097,7 +11315,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev11-r1-authority-c2-v1",
+        "review/gate0-rev11-r2-measurement-origin-v1",
+        "review/gate0-rev11-r3-policy-privacy-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev13-r1-authority-c2-v1",
+        "review/gate0-rev13-r2-oracle-isolation-v1",
+        "review/gate0-rev13-r3-a2r-seed-authority-v1",
+        "review/gate0-rev13-r4-macho-closure-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev12-r3-dependency-closure-v1",
@@ -11212,7 +11442,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev11-r1-authority-c2-v1",
+        "review/gate0-rev11-r2-measurement-origin-v1",
+        "review/gate0-rev11-r3-policy-privacy-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev13-r1-authority-c2-v1",
+        "review/gate0-rev13-r2-oracle-isolation-v1",
+        "review/gate0-rev13-r3-a2r-seed-authority-v1",
+        "review/gate0-rev13-r4-macho-closure-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev13-r1-authority-c2-v1",
@@ -11325,7 +11567,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev12-r1-authority-c2-v1",
+        "review/gate0-rev12-r2-measurement-origin-v1",
+        "review/gate0-rev12-r3-dependency-closure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev14-r1-authority-c2-v1",
+        "review/gate0-rev14-r2-m1r-runtime-v1",
+        "review/gate0-rev14-r3-macho-policy-v1",
+        "review/gate0-rev14-r4-evidence-lifecycle-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev13-r2-oracle-isolation-v1",
@@ -11438,7 +11692,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev12-r1-authority-c2-v1",
+        "review/gate0-rev12-r2-measurement-origin-v1",
+        "review/gate0-rev12-r3-dependency-closure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev14-r1-authority-c2-v1",
+        "review/gate0-rev14-r2-m1r-runtime-v1",
+        "review/gate0-rev14-r3-macho-policy-v1",
+        "review/gate0-rev14-r4-evidence-lifecycle-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev13-r3-a2r-seed-authority-v1",
@@ -11551,7 +11817,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev12-r1-authority-c2-v1",
+        "review/gate0-rev12-r2-measurement-origin-v1",
+        "review/gate0-rev12-r3-dependency-closure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev14-r1-authority-c2-v1",
+        "review/gate0-rev14-r2-m1r-runtime-v1",
+        "review/gate0-rev14-r3-macho-policy-v1",
+        "review/gate0-rev14-r4-evidence-lifecycle-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev13-r4-macho-closure-v1",
@@ -11664,7 +11942,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev12-r1-authority-c2-v1",
+        "review/gate0-rev12-r2-measurement-origin-v1",
+        "review/gate0-rev12-r3-dependency-closure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev14-r1-authority-c2-v1",
+        "review/gate0-rev14-r2-m1r-runtime-v1",
+        "review/gate0-rev14-r3-macho-policy-v1",
+        "review/gate0-rev14-r4-evidence-lifecycle-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev14-r1-authority-c2-v1",
@@ -11771,7 +12061,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev13-r1-authority-c2-v1",
+        "review/gate0-rev13-r2-oracle-isolation-v1",
+        "review/gate0-rev13-r3-a2r-seed-authority-v1",
+        "review/gate0-rev13-r4-macho-closure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev16-r1-authority-c2-v1",
+        "review/gate0-rev16-r2-m1r-runtime-v1",
+        "review/gate0-rev16-r3-macho-structure-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev14-r2-m1r-runtime-v1",
@@ -11878,7 +12180,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev13-r1-authority-c2-v1",
+        "review/gate0-rev13-r2-oracle-isolation-v1",
+        "review/gate0-rev13-r3-a2r-seed-authority-v1",
+        "review/gate0-rev13-r4-macho-closure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev16-r1-authority-c2-v1",
+        "review/gate0-rev16-r2-m1r-runtime-v1",
+        "review/gate0-rev16-r3-macho-structure-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev14-r3-macho-policy-v1",
@@ -11985,7 +12299,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev13-r1-authority-c2-v1",
+        "review/gate0-rev13-r2-oracle-isolation-v1",
+        "review/gate0-rev13-r3-a2r-seed-authority-v1",
+        "review/gate0-rev13-r4-macho-closure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev16-r1-authority-c2-v1",
+        "review/gate0-rev16-r2-m1r-runtime-v1",
+        "review/gate0-rev16-r3-macho-structure-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev14-r4-evidence-lifecycle-v1",
@@ -12092,7 +12418,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev13-r1-authority-c2-v1",
+        "review/gate0-rev13-r2-oracle-isolation-v1",
+        "review/gate0-rev13-r3-a2r-seed-authority-v1",
+        "review/gate0-rev13-r4-macho-closure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev16-r1-authority-c2-v1",
+        "review/gate0-rev16-r2-m1r-runtime-v1",
+        "review/gate0-rev16-r3-macho-structure-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev16-r1-authority-c2-v1",
@@ -12191,7 +12529,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev14-r1-authority-c2-v1",
+        "review/gate0-rev14-r2-m1r-runtime-v1",
+        "review/gate0-rev14-r3-macho-policy-v1",
+        "review/gate0-rev14-r4-evidence-lifecycle-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev16-r2-m1r-runtime-v1",
@@ -12290,7 +12640,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev14-r1-authority-c2-v1",
+        "review/gate0-rev14-r2-m1r-runtime-v1",
+        "review/gate0-rev14-r3-macho-policy-v1",
+        "review/gate0-rev14-r4-evidence-lifecycle-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev16-r3-macho-structure-v1",
@@ -12389,7 +12751,19 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev14-r1-authority-c2-v1",
+        "review/gate0-rev14-r2-m1r-runtime-v1",
+        "review/gate0-rev14-r3-macho-policy-v1",
+        "review/gate0-rev14-r4-evidence-lifecycle-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev17-r1-authority-c2-v1",
@@ -12484,7 +12858,21 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev16-r1-authority-c2-v1",
+        "review/gate0-rev16-r2-m1r-runtime-v1",
+        "review/gate0-rev16-r3-macho-structure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev18-plan-r1-authority-v1",
+        "review/gate0-rev18-plan-r2-executable-v1",
+        "review/gate0-rev18-plan-r3-security-v1",
+        "review/gate0-rev18-plan-v2-r1-authority-v1",
+        "review/gate0-rev18-plan-v2-r2-executable-v1",
+        "review/gate0-rev18-plan-v2-r3-security-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev17-r2-stable-census-v1",
@@ -12579,7 +12967,21 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev16-r1-authority-c2-v1",
+        "review/gate0-rev16-r2-m1r-runtime-v1",
+        "review/gate0-rev16-r3-macho-structure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev18-plan-r1-authority-v1",
+        "review/gate0-rev18-plan-r2-executable-v1",
+        "review/gate0-rev18-plan-r3-security-v1",
+        "review/gate0-rev18-plan-v2-r1-authority-v1",
+        "review/gate0-rev18-plan-v2-r2-executable-v1",
+        "review/gate0-rev18-plan-v2-r3-security-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev17-r3-macho-header-v1",
@@ -12674,7 +13076,21 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev16-r1-authority-c2-v1",
+        "review/gate0-rev16-r2-m1r-runtime-v1",
+        "review/gate0-rev16-r3-macho-structure-v1"
+      ],
+      "likely_successor_branches": [
+        "review/gate0-rev18-plan-r1-authority-v1",
+        "review/gate0-rev18-plan-r2-executable-v1",
+        "review/gate0-rev18-plan-r3-security-v1",
+        "review/gate0-rev18-plan-v2-r1-authority-v1",
+        "review/gate0-rev18-plan-v2-r2-executable-v1",
+        "review/gate0-rev18-plan-v2-r3-security-v1"
+      ],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-r1-authority-v1",
@@ -12762,7 +13178,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-r2-executable-v1",
@@ -12850,7 +13273,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-r3-security-v1",
@@ -12938,7 +13368,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v2-r1-authority-v1",
@@ -13026,7 +13463,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v2-r2-executable-v1",
@@ -13114,7 +13558,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v2-r3-security-v1",
@@ -13202,7 +13653,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v3-r1-authority-v1",
@@ -13290,7 +13748,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v3-r2-executable-v1",
@@ -13378,7 +13843,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v3-r3-security-v1",
@@ -13466,7 +13938,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v4-r1-contracts-v1",
@@ -13554,7 +14033,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v4-r2-verification-v1",
@@ -13642,7 +14128,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v4-r3-security-v1",
@@ -13730,7 +14223,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v5-r1-contracts-v1",
@@ -13818,7 +14318,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v5-r2-verification-v1",
@@ -13906,7 +14413,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v5-r3-security-v1",
@@ -13994,7 +14508,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v6-r1-recorder-stdin-v1",
@@ -14082,7 +14603,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v6-r2-effects-v1",
@@ -14170,7 +14698,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-plan-v6-r3-sourceform-v1",
@@ -14258,7 +14793,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-r1-authority-c2-v1",
@@ -14349,7 +14891,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/gate0-rev18-r2-resolver-classifier-v1",
@@ -14440,7 +14989,14 @@
       "referenced_by_current_handoff": [],
       "content_equivalent_branches": [],
       "same_head_as_other_branch": false,
-      "same_tree_as_other_branch": false
+      "same_tree_as_other_branch": false,
+      "likely_predecessor_branches": [
+        "review/gate0-rev17-r1-authority-c2-v1",
+        "review/gate0-rev17-r2-stable-census-v1",
+        "review/gate0-rev17-r3-macho-header-v1"
+      ],
+      "likely_successor_branches": [],
+      "successor_basis": "REVISION_FAMILY_SEQUENCE_ONLY"
     },
     {
       "branch_name": "review/nw-g0-plan-authority-v1",
