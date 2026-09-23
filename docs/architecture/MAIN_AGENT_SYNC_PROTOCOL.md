@@ -1,117 +1,148 @@
 # Main-Agent Local/Remote Synchronization Protocol
 
-**Status:** repository process contract for Codex main-agent turns  
-**Scope:** canonical repository synchronization only; this document does not authorize product implementation, real-media execution, provider calls, or later gates.
+**Status:** CURRENT REPOSITORY PROCESS CONTRACT  
+**Scope:** canonical-main observation plus active execution-branch synchronization  
+**Primary authority:** `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
 
-## 1. Purpose and sync target
+Synchronization preserves provenance. It never grants permission to overwrite, discard, force-push, or silently integrate unknown work.
 
-For every **repo-working main-agent turn**, the canonical local checkout and `origin/main` must be synchronized at both boundaries: **before substantive work begins** and **before the main agent ends the turn**.
+## 1. Two synchronization surfaces
 
-The synchronization target is the canonical `main` worktree/branch. Subagent lane branches are governed by `SUBAGENT_LANE_PROTOCOL.md` and are local by default; they are not pushed merely to satisfy this protocol.
+Every substantial repo-working Goal observes:
 
-"Synchronize" means safe convergence with provenance preserved. It never means discarding, overwriting, force-pushing, auto-stashing, or silently merging unknown work.
+1. canonical `main` / `origin/main`;
+2. the active execution branch / its remote counterpart.
+
+During ordinary execution, the active execution branch is the writable durability surface.
+
+Canonical main is observational unless the owner explicitly authorizes a dedicated canonical integration/policy-promotion action.
 
 ## 2. Non-destructive rules
 
-The main agent MUST NOT use synchronization as permission to:
+Synchronization never authorizes:
 
-- `git reset --hard`, `git clean`, force-push, or destructive checkout;
-- auto-stash or drop user/pre-existing changes;
-- auto-add untracked files;
-- automatically merge or rebase a diverged `main`;
-- delete subagent branches/worktrees before lane evidence/disposition is durable;
-- push remote per-agent branches unless the user explicitly authorizes that policy.
+- `git reset --hard`;
+- `git clean`;
+- force push;
+- auto-stash/drop;
+- silent merge/rebase of divergence;
+- deletion of unrelated branches/worktrees;
+- automatic canonical-main mutation;
+- indiscriminate staging of unknown filesystem state.
 
-Pre-existing untracked files are preserved. Tracked dirty state must be attributed before any operation that could conflict with it.
+Preserve and attribute pre-existing tracked/untracked state.
 
-## 3. Start-of-turn synchronization gate
+## 3. Start-of-Goal gate
 
-Before reading the task deeply, spawning children, editing canonical files, or making planning/implementation decisions, the main agent must:
+Before substantive work/child dispatch:
 
-1. identify the repository root, current branch, local `HEAD`, and working-tree state;
-2. record pre-existing tracked/untracked changes without modifying them;
-3. run `git fetch --prune origin`;
-4. compare local `main` with `origin/main` using ancestry/ahead-behind information;
-5. converge only when the operation is provably non-destructive.
+1. identify repository/worktree/current branch;
+2. record dirty/untracked state;
+3. fetch origin;
+4. compare local canonical main with origin/main;
+5. compare active execution branch with its remote;
+6. record exact base/anchor SHA;
+7. reconcile only through provably non-destructive operations.
 
-A typical observation sequence is:
+No child dispatch until exact Goal base is recorded or an explicit sync blocker exists.
 
-```bash
-git rev-parse --show-toplevel
-git branch --show-current
-git status --short
-git rev-parse HEAD
-git fetch --prune origin
-git rev-parse origin/main
-git rev-list --left-right --count HEAD...origin/main
-```
+## 4. Canonical-main dispositions
 
-Required disposition:
+For the canonical main worktree where observable:
 
 - **equal:** proceed;
-- **behind-only + compatible working tree:** fast-forward only (`git merge --ff-only origin/main` or equivalent);
-- **ahead-only:** inspect the unpushed commits. Push only when they are known canonical main-agent commits, are within current authority, and required pre-push checks pass; otherwise stop and surface the unsynchronized state;
-- **diverged:** do not auto-merge/rebase. Stop with `SYNC_BLOCKED_DIVERGED` and preserve both sides;
-- **tracked dirty state that makes convergence unsafe:** do not stash/reset. Stop with `SYNC_BLOCKED_DIRTY` after identifying ownership as far as possible;
-- **fetch/network/auth failure:** do not claim synchronization. Record `SYNC_BLOCKED_REMOTE_UNOBSERVED`.
+- **behind-only and safe:** fast-forward local main if needed for observation/bootstrap;
+- **ahead-only:** do not push merely because it is ahead; inspect whether those commits are an explicitly authorized canonical-main action;
+- **diverged:** preserve both tips; do not auto-merge/rebase;
+- **dirty/unsafe:** do not stash/reset; record blocker;
+- **remote unavailable:** do not claim synchronization.
 
-No subagent may be spawned until the main agent has recorded the exact synchronized base SHA or an explicit synchronization blocker.
+Ordinary execution Goals do not create canonical-main commits.
 
-## 4. During-turn remote-race rule
+## 5. Active execution-branch dispositions
 
-A successful start sync does not guarantee the remote remains unchanged. Before any push, the main agent fetches again and checks that the intended push remains a fast-forward from the current `origin/main`.
+For the assigned execution branch:
 
-If remote `main` advanced during the turn, do not overwrite it and do not force-push. Re-evaluate the new commits and reconcile only through a safe, explicit integration step. If that cannot be completed within current authority, persist current work and end with `SYNC_BLOCKED_REMOTE_ADVANCED`.
+- **equal:** proceed;
+- **remote behind / local ahead with known authorized Goal commits:** run checks and non-force push when authorized;
+- **local behind / remote ahead and safe fast-forward:** fast-forward;
+- **diverged:** preserve both tips; no force push or silent rebase;
+- **dirty/unknown:** attribute before mutation.
 
-## 5. End-of-turn synchronization gate
+## 6. Remote-main race during execution
 
-Before the main agent sends its final response for any repo-working turn:
+Before any execution-branch push, fetch origin again.
 
-1. finish or explicitly park active subagent lanes; preserve lane memos and dispositions;
-2. ensure the working tree contains only authorized current-turn changes plus preserved pre-existing user state;
-3. run the repository's required pre-push verifier, secret audit, and task-specific checks;
-4. commit only the authorized tracked changes with a scoped message;
-5. `git fetch --prune origin` again;
-6. confirm the push will be fast-forward and that no unknown remote advancement is being overwritten;
-7. push canonical `main` without force;
-8. fetch/compare again and require local `HEAD == origin/main`;
-9. run the pushed-state verifier (including `bash scripts/verify-workspace.sh --require-pushed` when applicable);
-10. report the final local/remote SHA equality or an explicit synchronization blocker.
+If origin/main advanced:
 
-A **read-only turn** still performs the end boundary fetch/compare. If local `main` is safely behind-only, fast-forward it before ending. If nothing changed and both SHAs are equal, no commit or push is created.
+- record new main SHA;
+- do not overwrite/merge it automatically;
+- determine whether current Goal authority/base is still valid;
+- if not valid, preserve work and park/stop.
 
-## 6. Completion semantics
+## 7. End-of-Goal gate
 
-A repo-working main-agent turn may end in one of two states:
+Before final Goal response:
 
-- `SYNCED`: local canonical `main` and `origin/main` are observed equal after final verification; or
-- `SYNC_BLOCKED_<reason>`: synchronization could not be completed safely. The agent preserves all work/evidence, reports local/remote SHAs when observable, and does not claim a clean completion.
+1. terminalize completed children;
+2. ensure accepted safe work is integrated into active execution branch;
+3. persist compact Goal/Problem state;
+4. run task-specific verification;
+5. fetch origin;
+6. non-force push execution branch when authorized;
+7. fetch/compare and verify execution local/remote equality when observable;
+8. separately compare canonical main with origin/main;
+9. report execution sync state and main observation state.
 
-The main agent must not say "pushed", "synced", "remote updated", or equivalent without fresh post-push/final-boundary evidence.
+A blocked Goal still preserves safe accepted work.
 
-## 7. Relationship to subagent lanes and context durability
+## 8. Canonical-main mutation boundary
 
-Subagents write durable lane evidence on isolated local branches/worktrees and return compact pointer handoffs. Their local branches do not need remote synchronization. The main agent integrates accepted work into canonical `main`; **that integration is what the start/end sync protocol makes durable on the remote**.
+Canonical main mutation requires explicit owner authorization for a task whose purpose/authority includes canonical integration or policy promotion.
 
-This keeps context-efficient agent work and remote durability separate:
+Before such mutation:
 
-`subagent local lane → durable memo/commit → compact handoff → main integration → verified canonical push → local/remote SHA equality`
+- bind exact candidate head;
+- fetch origin/main;
+- verify main has not unexpectedly advanced;
+- use non-destructive integration;
+- never force push;
+- push main only after required checks;
+- fetch again;
+- require post-push local/remote main equality;
+- rerun the pushed-state verifier/invariants.
 
-## 8. Recovery after interruption or compaction
+Passing tests alone do not grant main-merge authority.
 
-After a crash, fresh Codex instance, or context compaction, the next main-agent turn begins with the start-of-turn synchronization gate before trusting prior chat state. Recover task state from the repository, governing issue, run ledger/lane memos, and git SHAs.
+## 9. Relationship to child lanes
 
-If a previous turn ended with `SYNC_BLOCKED_*`, resolve that blocker before new canonical work unless the user's new instruction explicitly changes priorities.
+Child branches/worktrees follow `SUBAGENT_LANE_PROTOCOL.md`.
 
-## 9. Minimal evidence to retain
+Ordinary flow:
 
-For substantial tasks, the run ledger or final task report should capture:
+`child candidate -> compact handoff -> stale-base/ownership check -> milestone execution branch -> verified execution-branch checkpoint`
 
-- start local SHA / observed remote SHA / start sync disposition;
-- pre-existing dirty/untracked state relevant to safety;
-- final commit SHA;
-- post-push local SHA / remote SHA;
-- final sync state (`SYNCED` or blocker);
-- verifier/pushed-state result.
+Not:
 
-This protocol intentionally makes every main-agent repo turn begin and end from a known canonical state without turning synchronization into a destructive automation primitive.
+`child -> automatic canonical main`
+
+Per-child remote branches are not required by default.
+
+## 10. Recovery
+
+After interruption/compaction:
+
+1. fetch current repository state;
+2. read current process authority/handoff;
+3. recover exact portfolio/Goal/root identity;
+4. compare Git heads with durable machine state;
+5. resolve discrepancies in favor of Git plus higher owner/repository authority;
+6. resume from first incomplete dependency-safe node.
+
+Old chat is not authority.
+
+## 11. Branch hygiene
+
+Fetching/pruning remote-tracking refs for synchronization is not the future branch-cleanup task.
+
+Do not delete historical project branches or worktrees under this protocol merely because they are old.

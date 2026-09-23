@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, asdict
 import hashlib
+import json
 import math
 import struct
 from collections import defaultdict
@@ -44,8 +45,34 @@ def _digest(vector: tuple[float, ...]) -> str:
     return hashlib.sha256(struct.pack("<%dd" % len(vector), *vector)).hexdigest()
 
 
-def _representation_id(revision_id: str, window_id: str, attempt: str) -> str:
-    return "representation_" + hashlib.sha256(f"{revision_id}\0{window_id}\0{attempt}".encode()).hexdigest()[:32]
+def _representation_id(
+    revision_id: str,
+    window_id: str,
+    attempt: str,
+    *,
+    model_identity: str,
+    processor_digest: str,
+    preprocessing_digest: str,
+    sampling_manifest_digest: str,
+) -> str:
+    """Return an ID bound to the complete semantic generation identity.
+
+    A representation ID must not alias when its source/window is unchanged but
+    the model, processor, preprocessing, or sampling contract changes.  JSON
+    gives each field an unambiguous boundary while preserving the existing
+    string API and deterministic digest format.
+    """
+    identity = {
+        "revision_id": revision_id,
+        "window_id": window_id,
+        "generation_attempt_id": attempt,
+        "model_identity": model_identity,
+        "processor_digest": processor_digest,
+        "preprocessing_digest": preprocessing_digest,
+        "sampling_manifest_digest": sampling_manifest_digest,
+    }
+    payload = json.dumps(identity, sort_keys=True, separators=(",", ":"))
+    return "representation_" + hashlib.sha256(payload.encode()).hexdigest()[:32]
 
 
 def embed_windows(
@@ -85,7 +112,15 @@ def embed_windows(
             except ValueError as exc:
                 failure = str(exc)
                 break
-        rid = _representation_id(revision_id, window_id, generation_attempt_id)
+        rid = _representation_id(
+            revision_id,
+            window_id,
+            generation_attempt_id,
+            model_identity=model_identity,
+            processor_digest=processor_digest,
+            preprocessing_digest=preprocessing_digest,
+            sampling_manifest_digest=sampling_manifest_digest,
+        )
         common = dict(space_id="semantic_visual", representation_id=rid, revision_id=revision_id,
                       window_id=window_id, sampling_manifest_digest=sampling_manifest_digest,
                       model_identity=model_identity, processor_digest=processor_digest,

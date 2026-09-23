@@ -112,7 +112,7 @@ class LocalSiglipEmbeddingAdapter(EmbeddingAdapter):
             return self._failure("INVALID_PIXELS_INPUT")
         try:
             if kind == "text":
-                inputs = self.processor(text=value, return_tensors="pt")
+                inputs = self.processor(text=value, padding="max_length", return_tensors="pt")
                 with self._inference_mode():
                     output = self.model.get_text_features(**dict(inputs))
             else:
