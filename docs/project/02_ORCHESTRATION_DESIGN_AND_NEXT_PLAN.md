@@ -1,251 +1,314 @@
 # Video Intelligence Pipeline — Orchestration Design & Next Plan
 
-**Document role:** condensed repository-level orientation to the current preferred orchestration design  
+**Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
 **Update frequency:** only after material orchestration/design changes  
-**Execution authority:** none created by this document
+**Last refreshed:** 2026-09-22  
+**Execution authority:** none created by this document; current explicit user authorization controls  
+**Latest reconciliation:** `docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md`  
+**Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`
 
 ---
 
-## 1. Current Preferred Architecture
+## 0. 2026-09-24 Execution Portfolio / Next-Plan Override
 
-The current preferred direction is:
+This section supersedes older routine orchestration/topology instructions below where they conflict. Older Gate-specific topology/state remains historical context and scientific evidence as labeled.
 
-# Hierarchical Continuous Parallelism
+### Current orchestration
 
-The objective is minimum wall-clock time to accepted/certified portfolio milestones while preserving correctness, evidence discipline, Git recoverability, and authorization boundaries.
+The preferred working model is now the **execution-first Execution Portfolio**.
 
-Core concepts:
+Governing process protocols:
 
-- explicit task/Gate decomposition;
-- continuous rolling-frontier scheduling;
-- multiple top-level controllers only for genuinely disjoint scopes;
-- exclusive writer ownership;
-- immutable dependency/candidate bindings;
-- immutable first-pilot shared-contract SHAs;
-- adaptive rather than blindly maximal concurrency;
-- durable Git-backed receipts/ledgers;
-- controlled deferred portfolio integration;
-- whole-state certification before canonical promotion.
+- `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+- `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
+- `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+- `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+- `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+- `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
 
-Optimize accepted milestone throughput, not visible agent count.
+Execution principles:
 
----
+- Goals are milestone-sized.
+- Multiple independent milestone roots may execute concurrently in isolated linked worktrees.
+- Root agents are scheduler/dependency/integration controllers for their own milestone branch, not default inline workers.
+- Substantive work is delegated aggressively when clean ownership exists.
+- Preferred hierarchy is Root -> Area Lead -> Worker; flatten when nested delegation is unavailable.
+- Rolling-frontier scheduling refills capacity continuously.
+- Intermediate reviewer/certifier swarms are not the ordinary development loop.
+- TDD, debugging, tests, deterministic verification, and evidence discipline remain.
+- Roots never merge canonical main.
+- Actual overlap/semantic conflicts are analyzed before later integration.
+- Final review/certification is a later owner-directed epoch.
 
-## 2. Rolling-Frontier Scheduling
+### Current resource policy
 
-Avoid unnecessary coarse waves of:
+Current resource authority:
 
-`spawn whole wave → wait for slowest child → integrate → next wave`
+`docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
 
-Preferred behavior:
+Logical root/child concurrency is adaptive. Heavy local model/FFmpeg execution remains separately serialized or explicitly leased, with max 1 without new accepted measurement.
 
-`completed handoff`
-→ `verify/disposition`
-→ `integrate when dependency-safe`
-→ `recompute READY frontier`
-→ `immediately dispatch newly unblocked useful work`
+### Current executable product evidence
 
-Unrelated older work may continue.
+The accepted real-source FVS / bounded non-production preview evidence and historical Gate evidence below remain intact. This process override does not upgrade any Gate, evidence class, production status, provider/model authority, or protected/archive-media authority.
 
-A barrier exists only for a real dependency, shared-contract freeze, canonical-state requirement, or certification boundary.
+### Immediate next sequence
 
-READY is dependency-materialized, not merely path-nonconflicting. For behavior-changing work, required RED evidence is a hard prerequisite.
+Before substantive Codex execution:
 
----
+1. complete/verify canonical process-policy promotion;
+2. run the separate branch-hygiene task;
+3. run Goal 0 non-destructive local/remote convergence/bootstrap;
+4. derive the current Execution Portfolio DAG from actual code/dependencies;
+5. launch only genuinely independent root milestone Goals.
 
-## 3. Superpowers Routing
+Do not reuse the old one-root/four-permanent-Gate-worktree topology as a mandatory current execution structure merely because it remains documented historically below.
 
-Use Superpowers skills by trigger:
-
-- architecture/interface design → `brainstorming`
-- approved design → `writing-plans`
-- isolated implementation → `using-git-worktrees`
-- genuinely independent packets → `dispatching-parallel-agents`
-- focused/coupled plan execution → `subagent-driven-development` when appropriate
-- behavior change → `test-driven-development`
-- unexpected failure → `systematic-debugging`
-- candidate completion → `requesting-code-review`
-- incoming review feedback → `receiving-code-review`
-- completion claim → `verification-before-completion`
-- skill creation/editing → `writing-skills`
-
-Do not stack every skill into every prompt.
-
-Do not create Gate-specific skills merely to store project rules.
-
-A reusable `rolling-frontier-orchestration` skill remains only a candidate and should be authored only if baseline pressure tests demonstrate repeated failure without it.
 
 ---
 
-## 4. First Multi-Controller Pilot
+## 1. Current Preferred Orchestration
 
-Pilot 1 is a controlled experiment, not the final topology.
+The active orchestration remains **Hierarchical Continuous Parallelism** under one repository/remote, one admin worktree, and four isolated Gate worktrees/controller branches.
 
-Preferred first-pilot shape:
+Approved four-Gate design authority:
+
+`design/four-gate-portfolio-orchestration-20260913@e69832477313c65e5ddd78e611d2eed4f5d78746`
+
+Bootstrap evidence branch:
+
+`portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`
+
+Executor amendment:
+
+`docs/superpowers/specs/2026-09-13-deepseek-harness-four-gate-executor-amendment.md`
+
+Preferred active Gate executor:
+
+`DEEPSEEK_HARNESS`
+
+Governance is executor-agnostic: repository authority, exact Gate/dependency SHAs, evidence classes, resource leases, and Gate scope control behavior. Codex is retained for bounded admin synchronization, fallback/recovery, and separately authorized verification, but must not be a simultaneous writer with Harness on the same Gate branch.
+
+---
+
+## 2. Stable Local Topology
 
 ```text
-immutable PILOT_BASE_SHA
-        │
-   ┌────┴────┐
-   │         │
-Controller A Controller B
-   │         │
-immutable   immutable
-candidate   candidate
-   └────┬────┘
-        │
-portfolio/integration/<run>
-        │
-whole-state verification
-        │
-user promotion gate
-        │
-       main
+/Users/yusuf/Repos/video-intelligence-pipeline          # admin/canonical/reconciliation
+/Users/yusuf/Repos/video-intelligence-pipeline-gate0    # Gate 0
+/Users/yusuf/Repos/video-intelligence-pipeline-gate1    # Gate 1
+/Users/yusuf/Repos/video-intelligence-pipeline-gate2    # Gate 2
+/Users/yusuf/Repos/video-intelligence-pipeline-gate3    # Gate 3
 ```
 
-Controllers do not write canonical `main` directly.
-
-Pilot 1 uses exactly two top-level controllers unless a later approved plan says otherwise.
-
-Long-term north star remains measured expansion toward 3–4 controllers and broader authorized cross-Gate reversible work if accepted-milestone throughput justifies the complexity.
+No executor transition creates additional permanent worktrees. Temporary child writer worktrees are permitted only when a Gate controller needs filesystem isolation, and must be removed safely after integration and remote durability verification.
 
 ---
 
-## 5. Pilot-1 Shared Contracts
+## 3. DeepSeek Harness Controller Pattern
 
-Cross-controller shared contracts are frozen at exact SHAs for Pilot 1.
+Canonical controller profile:
 
-If one must change:
+`docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md`
 
-- persist a change request;
-- park only the affected dependency cone;
-- continue unrelated work;
-- do not silently advance the shared contract in-run;
-- explicitly rebaseline affected work after approval.
+Resource policy:
 
-Mutable contract epochs are a later-phase mechanism only if measured evidence justifies them.
+`docs/portfolio/portfolio-v1/resource-policy-v2.yaml`
 
----
+Activation plan:
 
-## 6. Concurrency Strategy
+`docs/superpowers/plans/2026-09-13-deepseek-harness-four-gate-activation.md`
 
-Do not equate reasoning-agent concurrency with heavy local execution concurrency.
+The root Harness agent is primarily:
 
-Characterize separately:
+`CONTROLLER -> SCHEDULER -> INTEGRATOR -> VERIFIER`
 
-- effective Codex child-thread capacity;
-- aggregate capacity of simultaneous top-level sessions;
-- candidate-writer capacity;
-- pytest/heavy local-process contention;
-- FFmpeg contention;
-- Git/worktree contention;
-- integration throughput;
-- stale/rework rate.
+It should keep its live context deliberately bounded and use durable repository evidence as project memory. Substantial independent work should be delegated to separate-context children when capability preflight passes and delegation is useful.
 
-Do not increase configured limits from 24 to a larger number merely because the value exists.
-
-Possible rollout:
-
-`single-controller canary`
-→ `two-controller pilot`
-→ `measure`
-→ `3-controller expansion if beneficial`
-→ `4-controller expansion if beneficial`
-
-Higher aggregate concurrency is a measured optimization target, not a quota.
+Child prompts must be self-contained and bind exact authority/dependency SHAs. One-shot children are preferred for bounded tasks; continuable children are reserved for genuine ordered follow-up. Read-only children may share a Gate worktree. Writer children require exclusive path ownership or isolated temporary child worktrees. The parent Gate controller owns integration.
 
 ---
 
-## 7. Task Packets
+## 4. Durable Goal Semantics
 
-Future execution work should be defined in durable task packets rather than giant conversational prompts.
+Milestone Goals use the bounded autonomous failure-remediation loop defined in
+the repository-wide remote-durability protocol. Intermediate failures remain
+internal scheduler events: preserve evidence, perform systematic root-cause
+investigation, add RED coverage before behavior changes, review and verify the
+smallest fix, then retry under a fresh digest-bound attempt authorization.
+Standing remediation authority cannot widen source, timing, provider/model,
+production/export, destructive, or Gate-promotion scope. Three confirmed
+failed generations in one load-bearing area trigger architecture
+reconsideration; otherwise the controller continues to the existing hard
+boundary or terminal milestone state.
 
-Packets should bind at least:
+Each Gate root Harness session uses at most one active durable Goal.
 
-- packet ID / Gate / objective / non-objectives;
-- design/plan/authorization state;
-- maturity target;
-- hard/soft dependencies;
-- exact immutable dependency receipts/candidate SHAs at activation;
-- shared-contract bindings;
-- exclusive write paths;
-- dependency paths;
-- resource leases;
-- Superpowers routing;
-- RED expectation and command;
-- GREEN/regression commands;
-- review scopes;
-- forbidden side-effect checks;
-- evidence paths;
-- immutable handoff format;
-- stop verdicts.
+The Goal is NOT “finish the Gate at any cost.” It means:
 
-Role labels do not determine READY priority. Dependency state, TDD legality, critical-path impact, and blocking status do.
+> Advance this Gate to the highest scientifically defensible, currently authorized, dependency-safe maturity state; execute genuine READY work; stop cleanly when the current frontier is exhausted or remaining work is gated.
 
----
+Allowed frontier outcomes:
 
-## 8. Portfolio Integration
+- `GOAL_COMPLETE_CURRENT_FRONTIER`
+- `GOAL_PARKED_UPSTREAM_DEPENDENCY`
+- `GOAL_BLOCKED_AUTHORIZATION`
+- `GOAL_BLOCKED_TECHNICAL`
+- `GOAL_NEEDS_ARCHITECTURE_REVIEW`
 
-For Pilot 1, integration is deferred until bounded controller milestones are produced.
+A parked/blocked state is valid. Do not invent speculative work to keep an autonomous Goal active.
 
-Portfolio Integrator responsibilities include:
-
-- verify exact candidate SHAs and receipts;
-- reconcile against current canonical state if base advanced;
-- integrate only dependency-compatible candidates;
-- run whole-state tests/static/security checks;
-- run bounded certification;
-- produce a certified integration candidate;
-- never silently rebase/merge through semantic conflicts.
-
-Continuous live Portfolio Integration remains deferred unless Pilot 1 shows deferred integration itself is the dominant bottleneck.
+A Goal records durable objective/completion state; it does not itself guarantee repeated scheduling. The controller must verify automatic goal-round continuation capability separately before claiming autonomous continuation. Subagent capability must likewise be positively observed before relying on child delegation.
 
 ---
 
-## 9. Evidence / Closeout Semantics
+## 5. Controller Ownership / Current Refs
 
-Future controller/run closeout should distinguish:
+Current Gate controller refs (2026-09-15 reconciliation snapshot; Gate-0/1/2 unchanged from 2026-09-13):
 
-- `CERTIFIED_CANDIDATE_SHA`;
-- `CLOSEOUT_HEAD_SHA`;
-- `REMOTE_DURABILITY` observation.
+- Gate 0: `controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
+- Gate 1: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
+- Gate 2: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
+- Gate 3: `controller/gate3/portfolio-v1@af60ab8d42c481dbbd2ecb141f3d130ab16accc1`
 
-A bookkeeping commit cannot truthfully self-attest its own final SHA from inside itself.
+Each `COORDINATOR_STATE.md` now declares DeepSeek Harness the preferred active executor and Codex the non-co-writer admin/fallback executor.
 
-READY records should likewise bind exact upstream candidate/receipt evidence rather than retroactively describing blocked work as READY.
-
----
-
-## 10. Current Sequencing Amendment
-
-Known Gate-0 residual synthetic-certification blockers will be closed **before** Pilot 1.
-
-Reason: Pilot 1 should measure multi-controller orchestration rather than confound that experiment with known Gate-0 conformance remediation.
-
-Immediate sequence:
-
-`narrow Gate-0 residual closure`
-→ `fresh COMPLETE synthetic certification`
-→ `Pilot-1 activation plan`
-→ `bootstrap/freeze/backup`
-→ `concurrency characterization`
-→ `exact packets + authorization matrix`
-→ `two-controller Pilot 1`
-→ `measured disposition`
-→ `possible 3–4 controller expansion`
-
-For the exact current residual blockers and next planning target, read `01_CURRENT_STATE_AND_HANDOFF.md`.
+One Gate branch has exactly one active writer-controller identity at a time.
 
 ---
 
-## 11. Planning History
+## 6. Gate States / Parallel Maturity Ceilings
 
-Detailed orchestration planning history is preserved primarily on:
+### Gate 0 — Diagnostic Retrieval
 
-`planning/superpowers-orchestration-v2`
+Maturity: `M3_SYNTHETIC_READY`.
 
-Important planning/audit artifacts include the v2 design, independent v3 review, user clarification/consistency pass, and post-Issue-12 terminal reconciliation.
+Execution base: `865c55c30147eb5320a80b70344f6201f98332f8`.
 
-Do not rewrite or delete rejected alternatives merely because a newer design exists.
+Current state: `STAGE_B_C2_IMPLEMENTATION_PLAN_REVISION_AWAITING_OWNER_APPROVAL` (Stage-B disposition
+remains `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`; no Stage-B
+certified candidate exists).
 
-Current repository-level handoff files summarize the preferred interpretation; detailed historical reasoning remains in planning history.
+Immediate frontier: owner review/approval of the revised (revision 2) C² implementation plan before
+Implementation Phase A. Phase A (Tasks 1–8) is unauthorized pending that approval; Task 9's live signed
+App-Sandbox hostname probe requires separate explicit owner authorization. No plan task has been executed.
+
+### Gate 1 — Representation / Capability Benchmark
+
+Maturity: `M3_SYNTHETIC_READY`.
+
+Certified synthetic candidate: `2db80cdc666ef28e00e078db53d107b00a2bd41c`.
+
+Real benchmark/model/provider winner: `NOT_OBSERVED`. Reversible benchmark preparation may be planned only
+when separately authorized; winner selection remains evidence-gated.
+
+Frontier: `PARKED_UPSTREAM_DEPENDENCY` pending an exact validity-bearing Gate-0 terminal milestone/receipt
+SHA. The Gate-0 continuation base `865c55c30147eb5320a80b70344f6201f98332f8` is never acceptable as that
+prerequisite.
+
+### Gate 2 — Reliability / Scale
+
+Maturity: `M3_SYNTHETIC_READY`.
+
+Certified candidate: `88bff2e1be00bf3717a48c00a3529cabce3d16b5`.
+Gate-local M3 closeout / state reconciliation: `2ff37268d032af7287fc1f685e0e76f5b7654d2d`.
+
+Reliability/scale deficit: `NOT_OBSERVED`. Mechanism justified: `NONE`. `M4`: `NOT AUTHORIZED / NOT READY`.
+Execution authorization for the synthetic implementation is `EXECUTED AND EXHAUSTED`.
+
+Frontier: `PARKED_UPSTREAM_DEPENDENCY` on `DEP-1`, `DEP-5`, `DEP-6`, `DEP-9` (plus the parked Gate-0
+remediation dependencies and the real-outcome bound recorded in Gate-local state). Do not preselect
+Redis/Kafka/vector-service/durable-scheduler mechanisms. Queued hardening `C-1`…`C-10` is non-blocking and
+unexecuted, and is not authorized by the current reconciliation.
+
+### Gate 3 — Editing / QC
+
+Maturity: `M1_CONTRACTED` (`M3_SYNTHETIC_READY` = `EVIDENCE_SUPPORTED`; `M3_PROMOTION = OWNER_RULING_PENDING`).
+
+A Gate-3 local synthetic functional prototype now exists and is independently accepted: accepted functional
+code SHA `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`, accepted evidence head
+`dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`, functional disposition
+`GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`. Historical static-security status remains
+`AUTHORITY_PROTOCOL_STATIC_CERTIFICATION_BLOCKED`; deferred hardening remains
+`DEFERRED_BY_OWNER_FOR_PROTOTYPE_COMPLETION`.
+
+Protected-media editing/export, real-media validation and production QC remain `NOT_OBSERVED` and
+unauthorized.
+
+Frontier: `FUNCTIONAL_PROTOTYPE_COMPLETE — PARKED FOR OWNER PORTFOLIO DIRECTION`
+(`STOPPED_AT_OWNER_FUNCTIONAL_FINISH_LINE`). The earlier plan-remediation frontier after the
+`G3_PLAN_NEEDS_WORK` plan certification (frozen SHA `7d39003b87b908704b3da5422f01761850c809ac`, plan blob
+`c2f9d937a2cdbd7375871f02c88b3cb3c8e52608`) is historical. Do not start another Gate-3 audit/repair
+campaign, do not promote `M3`, and do not execute against protected/real media; continuation requires new
+explicit owner direction. A plan verdict is not a Gate promotion.
+
+---
+
+## 7. Portfolio-v1 Resource / Scheduling Policy
+
+Changing executor does not widen resources.
+
+Current policy:
+
+- four logical Gate controllers;
+- max simultaneous candidate-writer Gate controllers: `2`;
+- heavy model/FFmpeg/local-runtime execution: max `1` without new accepted measurement;
+- canonical integration budget: `1`;
+- Git worktree administration serialized;
+- one active writer controller per Gate branch;
+- shared-contract refs immutable during the current epoch;
+- cross-Gate dependencies bind exact milestone/receipt SHAs;
+- writer expansion follows measured ramp `2 -> 3 -> 4` only if accepted milestone throughput improves without unacceptable contention/rework.
+
+Research/review subagents may scale adaptively where work is genuinely independent and resource-light. Logical child count never expands heavy-execution authority.
+
+---
+
+## 8. Gate-0 Stage-B Next Decision
+
+The narrow Stage-B architecture/evidence-semantics review is **complete**: the owner approved the `C²`
+direction (`C² — staged hostname / provider-shaped denial with route-class composition`), closing the
+architecture-choice gate and ruling `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED`. Do not reopen architecture
+discovery.
+
+Do not begin broad Stage-B remediation. The current Gate-0 decision is owner review/approval of the revised
+(revision 2) C² implementation plan before Implementation Phase A. Phase A (Tasks 1–8) is unauthorized until
+that approval; Task 9's live signed App-Sandbox hostname probe requires a separate explicit owner
+authorization afterwards. Any further PASS-contract change still requires explicit architecture approval
+before implementation.
+
+---
+
+## 9. Current Execution Sequencing / Next Plan
+
+Each Gate frontier is independent. There is no single serial portfolio workflow: Gate 1 and Gate 2 are
+parked at `M3_SYNTHETIC_READY` before real outcome work, Gate 0 is at a plan-approval frontier before
+Phase A, and Gate 3 is `FUNCTIONAL_PROTOTYPE_COMPLETE — PARKED FOR OWNER PORTFOLIO DIRECTION` under
+`M1_CONTRACTED` (local synthetic functional prototype independently accepted; `M3` promotion
+owner-ruling-pending).
+
+Current per-Gate next action:
+
+| Gate | Maturity | Current frontier | Next enabling event | Not authorized now |
+| --- | --- | --- | --- | --- |
+| Gate 0 | `M3_SYNTHETIC_READY` | Owner review/approval of revised C² implementation plan | Owner approval of the plan; later, separate authorization for Task 9 live signed probe | Implementation Phase A, broad Stage-B remediation, PASS-contract change |
+| Gate 1 | `M3_SYNTHETIC_READY` | `PARKED_UPSTREAM_DEPENDENCY` before real benchmark outcome | Exact validity-bearing Gate-0 terminal milestone/receipt SHA, then new authorization | Real benchmark execution, winner selection |
+| Gate 2 | `M3_SYNTHETIC_READY` | `PARKED_UPSTREAM_DEPENDENCY` before real reliability/scale outcome | `DEP-1`, `DEP-5`, `DEP-6`, `DEP-9` closure, then new authorization | Real workload measurement, infrastructure adoption, `C-1`…`C-10` hardening |
+| Gate 3 | `M1_CONTRACTED` | `FUNCTIONAL_PROTOTYPE_COMPLETE — PARKED FOR OWNER PORTFOLIO DIRECTION` | New explicit owner direction (portfolio) | Gate-3 functional expansion, further audit/repair, `M3`/Gate promotion, protected/real media |
+
+Historical note (completed, not current work): the one bounded admin Codex synchronization task, the
+verification of the DeepSeek amendment/profile/resource-policy/activation-plan files from canonical
+`origin/main`, and the opening of the four ChatGPT Gate-coordinator conversations were all part of the
+executor-activation sequence and are **not** current next actions.
+
+No new permanent worktrees are required.
+
+---
+
+## 10. Preservation / Prohibited Scope
+
+Preservation refs and scientific invariants remain unchanged.
+
+Still prohibited without separate explicit authority: protected/archive media; held-out/scored Gate-0; Issue #17; Gate promotion; MPS/CUDA; provider/cloud inference or provider transport; real-media Gate-3 validation; further Gate-3 audit/repair or functional-scope expansion; model download/change; Linux preservation mutation; Network Extension/system filtering; entitlement widening merely to force PASS; destructive cleanup; force push; hard reset; `git clean`; reflog destruction; private-key export or Apple-account/certificate mutation.
+
+For exact current SHAs and state, read `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` first.
