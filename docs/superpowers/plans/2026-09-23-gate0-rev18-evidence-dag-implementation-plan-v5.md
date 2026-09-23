@@ -4527,6 +4527,104 @@ This section is normative. No implementation file may redefine expected truth.
     "return_annotation": "dict[str, object]",
     "governed_error_type": "TestContractError",
     "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "PlanContractFixture.unbound_fixture_references",
+    "parameters": [],
+    "return_annotation": "tuple[str, ...]",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_interface_manifest",
+    "name": "exact_protocol_shape",
+    "parameters": [
+      {
+        "name": "protocol_type",
+        "annotation": "type"
+      }
+    ],
+    "return_annotation": "ExpectedProtocol",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "exercise_recorder_case",
+    "parameters": [
+      {
+        "name": "case_id",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "HistoricalOutcome",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "scan_synthetic_effect_source",
+    "parameters": [
+      {
+        "name": "source",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "EffectScanResult",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "validate_controlled_run_ledger",
+    "parameters": [
+      {
+        "name": "events",
+        "annotation": "tuple[CommandLedgerEvent, ...]"
+      },
+      {
+        "name": "phase",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "validate_changed_path_set",
+    "parameters": [
+      {
+        "name": "changed_paths",
+        "annotation": "tuple[str, ...]"
+      },
+      {
+        "name": "phase",
+        "annotation": "str"
+      }
+    ],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
+  },
+  {
+    "module": "tests.gate0.unit.evidence_dag_fixtures",
+    "name": "prohibited_generated_artifact_present",
+    "parameters": [
+      {
+        "name": "before",
+        "annotation": "tuple[str, ...]"
+      },
+      {
+        "name": "after",
+        "annotation": "tuple[str, ...]"
+      }
+    ],
+    "return_annotation": "bool",
+    "governed_error_type": "TestContractError",
+    "visibility": "TEST_SUPPORT"
   }
 ]
 ~~~
@@ -5205,6 +5303,48 @@ The four machine blocks in §§5.1–5.4 are the complete plan-owned FV8 source 
     "signature": "ExactOutcomeRecorder()",
     "semantics": "exact §4.1 pytest plugin; tryfirst collection snapshot; single terminal outcome; ERROR distinct from FAILED",
     "governed_error_type": "RuntimeError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "name": "exact_protocol_shape",
+    "signature": "exact_protocol_shape(protocol_type: type) -> ExpectedProtocol",
+    "semantics": "strip self/cls, normalize annotations and method order exactly for FV8",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "exercise_recorder_case",
+    "signature": "exercise_recorder_case(case_id: str) -> HistoricalOutcome",
+    "semantics": "drive ExactOutcomeRecorder with exact synthetic pytest report sequence for the named terminal case",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "scan_synthetic_effect_source",
+    "signature": "scan_synthetic_effect_source(source: str) -> EffectScanResult",
+    "semantics": "run the same closed effect scanner over one synthetic module",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "validate_controlled_run_ledger",
+    "signature": "validate_controlled_run_ledger(events: tuple[CommandLedgerEvent, ...], phase: str) -> bool",
+    "semantics": "validate exact schema/order/pairs/allowed-command set and phase rules",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "validate_changed_path_set",
+    "signature": "validate_changed_path_set(changed_paths: tuple[str, ...], phase: str) -> bool",
+    "semantics": "exact equality with PRE or POST plan-owned path tuple",
+    "governed_error_type": "TestContractError"
+  },
+  {
+    "owner": "tests/gate0/unit/evidence_dag_fixtures.py",
+    "name": "prohibited_generated_artifact_present",
+    "signature": "prohibited_generated_artifact_present(before: tuple[str, ...], after: tuple[str, ...]) -> bool",
+    "semantics": "compare snapshots against exact §4 prohibited generated-path patterns",
+    "governed_error_type": "TestContractError"
   }
 ]
 ~~~
