@@ -32,19 +32,19 @@
 
 
 
-## 1. Frozen authority, successor identity, and non-regression line
+## 1. Frozen authority, v5 successor identity and non-regression line
 
 ### 1.1 Plan lineage
 
 - failed v1 plan blob: `18ba38319aa67ed0995cb2cc3f8d04937f188dcc`
 - failed v2 plan blob: `e0eae8ea0a34a5f06c6d0d4e9ea11e62dc4ab1f2`
-- failed v3 review subject/base for this successor: `753a98f59e9f1e7ca3f3772de1b6b6dee80e410b`
-- failed v3 plan: `docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v3.md`
 - failed v3 plan blob: `aa63f52007d1e3d8b80e4c03dc1bdd5cb14468e6`
-- v4 branch: `planning/gate0-rev18-implementation-plan-v4`
-- v4 path: `docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v4.md`
+- failed v4 review subject / v5 base: `3eda880caf261569c5bb2cad385ec0b9cda481a2`
+- failed v4 plan blob: `fc5599caeaabe32878e1b56de75207265bad3b59`
+- v5 branch: `planning/gate0-rev18-implementation-plan-v5`
+- v5 path: `docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v5.md`
 
-V1, v2 and v3 are immutable historical review evidence and are never edited.
+V1, v2, v3 and v4 remain immutable historical review evidence.
 
 ### 1.2 Final approved Revision-18 authority
 
@@ -54,31 +54,33 @@ V1, v2 and v3 are immutable historical review evidence and are never edited.
 - final owner approval commit: `51c18a8f96f54b670ef6c7d8b9c2700828a0c3c1`
 - final owner approval blob: `3f6230e8663e4267eddf7cada1608ea5396708b2`
 
-Binding architecture families remain exactly:
-- `G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`
-- `G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`
-- `G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1`
+Preserved exactly:
 
-`C2_AMENDMENT_REQUIRED=NO`.
+`G0-DEPENDENCY-CLOSURE-A-VERIFIER-SEED-MACHO-V1`
 
-### 1.3 Binding v3 review convergence
+`G0-SEED-AUTHORITY-A2R-FROZEN-NATIVE-RUNTIME-PROFILE-V1`
 
-Moderator convergence:
-- commit: `637d0c6b219ca3c1ab2fbde5b96d923357be4589`
-- blob: `138e1ac64839d76a1177baae6f05ac39523d27ba`
-- path: `docs/agent-runs/run-20260923-gate0-rev18-plan-v3-review-v1/moderator-convergence-and-v4-remediation-direction.md`
+`G0-A2R-M1R-PERMISSION-NATIVE-CLOSURE-KEG-ROOT-V1`
 
-Reviewer memos:
-- V3R-1 `39e5cc714d3b816b9b22354c715defa93304ecd1` / `49665cac86ca209aeedd3dc72751230c44b72a96`
-- V3R-2 `001e3e2275b6ec467a0fa8facbd122cb702f69b2` / `5da8ec9247e1a03c1f873f5c5bc6d648b2c1afef`
-- V3R-3 `249fcada9a25389d5fd0c15c85e0573a0d27a565` / `3b419d0e019d34515ae691d70c14dd48ebb0985b`
+`C2_AMENDMENT_REQUIRED=NO`
 
-Moderator convergence controls overlap. It records 13 material findings plus V4-N01, all classified `PLAN_REMEDIATION_WITHIN_APPROVED_REV18`; architecture-decision findings = 0.
+### 1.3 Binding v4-review convergence
 
-### 1.4 Accepted v3 closures preserved
+Moderator convergence commit/blob:
+`218ab8df5611a375f13a5e26a534d35de85bae4a` /
+`676ae0262ec648bfd447acd050090708ec94dc2a`.
 
-The v4 implementation must not regress:
-final Rev18 authority; v1/v2/v3 preservation; P2 malformed/overflow; P6/N5 stale/wrong-generation negatives; row-21 production-call-site no-reobservation; P1–P25 traceability; Tier-1 rows 1–21; historical fixture collision closure; declared DAG acyclicity; zero duplicate writers; empty-origin build environment; exact 32-hop precedence; closed P20 two-member key set; M1R parser nonselection; RR18-2-N01 `0,1,2,3`; exact native serialization; Mach-O 8/54/43; exact five-field primitive; capability/event honesty; `NOT_OBSERVED`; implementation non-authorization.
+Source memos:
+
+- V4R-1: `e6e4f04e57d1065b8288252890a252100e2a6a6c` / `3972e4bd687b28761a0f0bac1a2e23bfaba96e18`
+- V4R-2: `c07772418423f58918be4a6e60b5b2297ee96a4d` / `fc7837f9cb63dcdefe5b06a0a5bf9484645b1bf2`
+- V4R-3: `6d5bbbc0fa44ffd01e27a80a45422c7ac3115998` / `51ab97ba398752dcda3237aa618a571c39e1b356`
+
+Moderator convergence controls overlap: 12 unique material findings; zero architecture-decision findings; every finding is `PLAN_REMEDIATION_WITHIN_APPROVED_REV18`.
+
+### 1.4 Preserved closed surfaces
+
+V5 does not regress final Rev18/owner authority; Tier-1 numeric order; P2 malformed/overflow; P6/N5 stale/wrong-generation; row-21 retained-only/no-reobservation; P1–P25 traceability; Tier-1 1–21 phase semantics; acyclic task graph; rolling-frontier safety; zero duplicate writers; empty-origin deterministic build environment; Anchored-S1; exact-instance opaque handles; VerifiedRepositoryContext; exact 32-hop precedence; one-argument M1R classifier; RR18-2-N01 0/1/2/3; exact native serialization; Mach-O 8/54/43; exact five-field N4a retained primitive; P20 closed two-key set; capability/event honesty; `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED`; Generation-B block; or implementation non-authorization.
 
 ## 2. Current evidence and authorization state
 
@@ -92,56 +94,226 @@ This plan does not authorize or claim profile-freeze measurement, owner baseline
 
 Synthetic filesystem, runtime-profile, signed-image and repository fixtures are capability fixtures only.
 
-## 3. V4 remediation closure map
+## 3. V5 remediation closure map
 
-| Finding | Binding v4 closure |
+| Finding | Binding v5 closure |
 |---|---|
-| V4-N01 | §9 lists Tier-1 rows in numeric order 01..21; no false “row order” prose |
-| V4-01 | §6 complete one-owner helper/fixture manifest; `evidence_dag_authority`, P2/reference/Mach-O/census/S7/N4a/signed-image/retention/row21/orchestrator/CLI/shell/repo-root helpers exact |
-| V4-02 | §5 plan-owned enum/dataclass/callable manifest including every named load-bearing type/callable |
-| V4-03 | §8.10 bounded fail-closed shell grammar + assignment/source-to-sink IR |
-| V4-04 | §7 plan-owned exact expected node-id expansion grammar; FV1 derives from this plan file, not implementation |
-| V4-05 | §4 per-node historical baseline v2 and FV2 exact node->outcome equivalence |
-| V4-06 | §10.3 transitive local import/call/effect graph and closed positive effect allowlist |
-| V4-07 | §5.10 + FV8 complete plan-owned interface shape manifest |
-| V4-08 | §8.5 verifier-owned registered `AnchoredS1Handle` constructed only from verified S7/Git |
-| V4-09 | §8.5–§8.6 exact-instance registration for every verifier-owned opaque handle |
-| V4-10 | §5.6/§8.5 verifier-owned `VerifiedRepositoryContext`; N4a/path factories never accept raw root |
-| V4-11 | §8.3 immutable 21-row behavior-bound stable-census executable descriptors |
-| V4-12 | §8.7 exact 30-record plan-owned oracle manifest |
-| V4-13 | §8.9 deterministic 316-row mapping law + independent observation probe + anti-echo meta-tests |
+| V5-01 | Task 1 explicitly binds `evidence_dag_plan_contract`; Six-Cycle executability scan checks every concrete snippet fixture/local |
+| V5-02 | §§5/6 + Tasks 4/7 bind one TmpGitRepo -> real VerifiedRepositoryContext -> S7 -> AnchoredS1/build-context lineage |
+| V5-03 | §§5/FV8 make CensusFS exact machine protocol truth |
+| V5-04 | §8.10 freezes final command families and complete argv-to-sink classification |
+| V5-05 | §§4/10 freeze ERROR-aware single-terminal pytest recorder |
+| V5-06 | §§4/10 freeze `tryfirst=True` pre-deselection snapshot and registration-order regression |
+| V5-07 | §10.3 freezes exact transitive effect policy/scanner |
+| V5-08 | §§4/10 freeze scoped command ledger plus VCS/artifact/static corroboration |
+| V5-09 | §§10/11 freeze exact PRE/POST changed-path equality |
+| V5-10 | §8.3 + Task 3 separate census construction/expectation and four fresh CENSUS-19 subcases |
+| V5-11 | §8.7 + Task 8 separate oracle request/expectation and add graph reachability/falsifiers |
+| V5-12 | §8.9 + Task 13 freeze 316 concrete construction records, typed actions and pre-call mutation invariants |
 
-No item changes the Rev18 DAG, node/evidence vocabulary, owner decisions, P19 classes, P20 modes, C², or the five-field retained primitive.
+No closure changes the Rev18 DAG, owner decisions, evidence vocabulary, P19/P20 semantics, C², or the five-field retained primitive.
 
-## 4. Future implementation-run preconditions and per-node historical baseline
+## 4. Future implementation-run preconditions, exact pytest recorder and controlled-run ledger
 
-A later explicit implementation authorization must identify `G0_REV18_IMPLEMENTATION_BASE`, this exact approved v4 plan blob, and an already-present `GATE0_PY`. No provisioning is implicit.
+A later explicit implementation authorization must identify `G0_REV18_IMPLEMENTATION_BASE`, the exact approved v5 plan blob and an already-present `GATE0_PY`. No provisioning is implied. `"$GATE0_PY" -m pytest --version` must report exactly pytest 8.3.3 or stop at `GATE0_REV18_IMPLEMENTATION_BLOCKED_LOCAL_TEST_ENV`.
 
-Run `"$GATE0_PY" -m pytest --version`; expected exactly pytest 8.3.3.
+### 4.1 Exact recorder
 
-Before Task 1, create only the untracked file `.git/gate0-rev18-prechange-baseline-v2.json` by invoking pytest in-process with a temporary stdlib/pytest recorder plugin. The exact schema is:
+The plan-owned recorder implementation is exactly:
 
-~~~json
-{
-  "schema":"gate0-rev18-prechange-baseline.v2",
-  "base_sha":"<exact G0_REV18_IMPLEMENTATION_BASE>",
-  "collected_node_ids":["<sorted unique node ids>"],
-  "collection_errors":[],
-  "outcomes":{"<historical node id>":"PASSED|FAILED|SKIPPED|XFAILED|XPASSED|DESELECTED"}
-}
+~~~python
+class ExactOutcomeRecorder:
+    def __init__(self):
+        self.pre = []
+        self.deselected = set()
+        self.executed = set()
+        self.phases = {}
+        self.collection_errors = []
+        self.outcomes = {}
+
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_collection_modifyitems(self, session, config, items):
+        ids = [item.nodeid for item in items]
+        if self.pre or len(ids) != len(set(ids)):
+            raise RuntimeError("invalid collection snapshot")
+        self.pre = ids
+
+    def pytest_deselected(self, items):
+        for item in items:
+            self.deselected.add(item.nodeid)
+            self._terminal(item.nodeid, "DESELECTED")
+
+    def pytest_collectreport(self, report):
+        if report.failed:
+            self.collection_errors.append((report.nodeid, str(report.longrepr), "ERROR"))
+
+    def pytest_runtest_logreport(self, report):
+        self.executed.add(report.nodeid)
+        self.phases.setdefault(report.nodeid, {})[report.when] = report
+
+    def pytest_runtest_logfinish(self, nodeid, location):
+        p = self.phases.get(nodeid, {})
+        setup, call, teardown = p.get("setup"), p.get("call"), p.get("teardown")
+        reports = [r for r in (setup, call, teardown) if r is not None]
+        if (setup and setup.failed) or (teardown and teardown.failed):
+            outcome = "ERROR"
+        elif call and getattr(call, "wasxfail", None):
+            outcome = "XFAILED" if call.skipped else "XPASSED"
+        elif any(r.skipped and getattr(r, "wasxfail", None) for r in reports):
+            outcome = "XFAILED"
+        elif call and call.failed:
+            outcome = "FAILED"
+        elif any(r.skipped for r in reports):
+            outcome = "SKIPPED"
+        elif call and call.passed:
+            outcome = "PASSED"
+        else:
+            outcome = "ERROR"
+        self._terminal(nodeid, outcome)
+
+    def _terminal(self, nodeid, outcome):
+        if nodeid in self.outcomes:
+            raise RuntimeError(f"second terminal outcome:{nodeid}")
+        self.outcomes[nodeid] = outcome
+
+    def snapshot(self):
+        pre = tuple(sorted(self.pre))
+        deselected = tuple(sorted(self.deselected))
+        executed = tuple(sorted(self.executed))
+        missing = set(pre) - set(deselected) - set(executed)
+        if missing:
+            raise RuntimeError(f"collected without terminal path:{sorted(missing)}")
+        return {
+            "schema": "gate0-rev18-pytest-recorder.v3",
+            "pre_deselection_node_ids": list(pre),
+            "deselected_node_ids": list(deselected),
+            "executed_node_ids": list(executed),
+            "collection_errors": [list(x) for x in sorted(self.collection_errors)],
+            "outcomes": dict(sorted(self.outcomes.items())),
+        }
 ~~~
 
-Exact recorder semantics:
-- `pytest_collection_modifyitems`: record every collected node id before deselection;
-- `pytest_deselected`: mark exact node ids `DESELECTED`;
-- `pytest_runtest_logreport`: setup/call/teardown failure => `FAILED`; `report.skipped and report.wasxfail` => `XFAILED`; `report.passed and report.when=="call" and report.wasxfail` => `XPASSED`; ordinary skip => `SKIPPED`; successful call => `PASSED`;
-- `pytest_collectreport`: any failed collection report appends its exact nodeid/longrepr to `collection_errors`;
-- every collected node must end with exactly one outcome; duplicate/conflicting outcomes fail baseline capture;
-- baseline capture requires pytest exit code 0, `collection_errors=[]`, and no `FAILED` historical outcome; existing SKIPPED/XFAILED/XPASSED/DESELECTED semantics are preserved rather than normalized.
+Outcome law is exact: successful call -> PASSED; call-phase failure -> FAILED; setup/teardown failure -> ERROR; collection failure -> collection error with ERROR semantics; ordinary skip -> SKIPPED; expected xfail -> XFAILED; unexpected xpass, including strict-xpass reports carrying `wasxfail`, -> XPASSED; deselected -> DESELECTED. A node may receive only one terminal outcome.
 
-The exact capture command is a here-document using only `pytest`, `json`, `os`, and `pathlib`; it calls `pytest.main(["tests/gate0","-q","-ra"], plugins=[Recorder()])` and writes canonical JSON with `sort_keys=True,separators=(",",":")` plus one newline. No plugin installation is allowed. If the existing environment cannot produce this baseline, stop at `GATE0_REV18_IMPLEMENTATION_BLOCKED_LOCAL_TEST_ENV`.
+The recorder's collection hook is `@pytest.hookimpl(tryfirst=True)`. Therefore it snapshots the pre-deselection collection before historical `tests/gate0/conftest.py` removes signed-app nodes. `pytest_deselected` records the exact removed set. A synthetic second plugin that performs the historical removal is registered in both ordinary plugin orders; both must serialize the same snapshot.
 
-FV2 later compares this map node-by-node. Compensating PASS/SKIP/XFAIL swaps cannot pass. Plan-owned historical exceptions are exactly the empty mapping `{}`.
+Exact pre-Task-1 baseline command is executable as written:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" - <<'PY'
+import json, os
+from pathlib import Path
+import pytest
+
+class ExactOutcomeRecorder:
+    def __init__(self):
+        self.pre = []
+        self.deselected = set()
+        self.executed = set()
+        self.phases = {}
+        self.collection_errors = []
+        self.outcomes = {}
+
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_collection_modifyitems(self, session, config, items):
+        ids = [item.nodeid for item in items]
+        if self.pre or len(ids) != len(set(ids)):
+            raise RuntimeError("invalid collection snapshot")
+        self.pre = ids
+
+    def pytest_deselected(self, items):
+        for item in items:
+            self.deselected.add(item.nodeid)
+            self._terminal(item.nodeid, "DESELECTED")
+
+    def pytest_collectreport(self, report):
+        if report.failed:
+            self.collection_errors.append((report.nodeid, str(report.longrepr), "ERROR"))
+
+    def pytest_runtest_logreport(self, report):
+        self.executed.add(report.nodeid)
+        self.phases.setdefault(report.nodeid, {})[report.when] = report
+
+    def pytest_runtest_logfinish(self, nodeid, location):
+        p = self.phases.get(nodeid, {})
+        setup, call, teardown = p.get("setup"), p.get("call"), p.get("teardown")
+        reports = [r for r in (setup, call, teardown) if r is not None]
+        if (setup and setup.failed) or (teardown and teardown.failed):
+            outcome = "ERROR"
+        elif call and getattr(call, "wasxfail", None):
+            outcome = "XFAILED" if call.skipped else "XPASSED"
+        elif any(r.skipped and getattr(r, "wasxfail", None) for r in reports):
+            outcome = "XFAILED"
+        elif call and call.failed:
+            outcome = "FAILED"
+        elif any(r.skipped for r in reports):
+            outcome = "SKIPPED"
+        elif call and call.passed:
+            outcome = "PASSED"
+        else:
+            outcome = "ERROR"
+        self._terminal(nodeid, outcome)
+
+    def _terminal(self, nodeid, outcome):
+        if nodeid in self.outcomes:
+            raise RuntimeError(f"second terminal outcome:{nodeid}")
+        self.outcomes[nodeid] = outcome
+
+    def snapshot(self):
+        pre = tuple(sorted(self.pre))
+        deselected = tuple(sorted(self.deselected))
+        executed = tuple(sorted(self.executed))
+        missing = set(pre) - set(deselected) - set(executed)
+        if missing:
+            raise RuntimeError(f"collected without terminal path:{sorted(missing)}")
+        return {
+            "schema": "gate0-rev18-pytest-recorder.v3",
+            "pre_deselection_node_ids": list(pre),
+            "deselected_node_ids": list(deselected),
+            "executed_node_ids": list(executed),
+            "collection_errors": [list(x) for x in sorted(self.collection_errors)],
+            "outcomes": dict(sorted(self.outcomes.items())),
+        }
+
+recorder = ExactOutcomeRecorder()
+code = pytest.main(["tests/gate0", "-q", "-ra"], plugins=[recorder])
+snap = recorder.snapshot()
+snap["schema"] = "gate0-rev18-prechange-baseline.v3"
+snap["base_sha"] = os.environ["G0_REV18_IMPLEMENTATION_BASE"]
+if snap["collection_errors"] or any(v in {"FAILED", "ERROR"} for v in snap["outcomes"].values()):
+    raise SystemExit("historical baseline not clean")
+Path(".git/gate0-rev18-prechange-baseline-v3.json").write_text(
+    json.dumps(snap, sort_keys=True, separators=(",", ":")) + "\n",
+    encoding="utf-8",
+)
+raise SystemExit(code)
+PY
+~~~
+
+Baseline fields are exactly: `schema`, `base_sha`, `pre_deselection_node_ids`, `deselected_node_ids`, `executed_node_ids`, `collection_errors`, `outcomes`.
+
+### 4.2 Controller-owned command ledger
+
+Before Task 1, the implementation controller initializes untracked `.git/gate0-rev18-controlled-run-ledger-v1.jsonl`. This verification metadata is not Gate evidence and creates no evidence class.
+
+Every controlled command emits two canonical JSON events: START then END. Exact fields:
+- `schema="gate0-rev18-controlled-run-ledger.v1"`;
+- `event_sequence`: strict increasing integer from 1, no gaps;
+- `command_sequence`: strict increasing integer per command;
+- `marker`: START or END;
+- `argv`: canonical argv string array after shell expansion;
+- `cwd`: normalized repository-root path;
+- `environment`: sorted exact pairs for `GATE0_PY,PYTHONPATH,PATH,LC_ALL,LANG,TZ,PYTHONHASHSEED`; absent -> empty string;
+- `task_step_id`: exact Task/step token;
+- `exit_status`: null for START, exact integer for END.
+
+START/END for one command must agree byte-for-byte on argv/cwd/environment/task_step_id. The initialization operation is command_sequence 1 and records its own START/END pair; no later command may bypass the ledger wrapper.
+
+Every plan-controlled implementation/test/verification command must appear. Allowed command effects are only: `"$GATE0_PY" -m pytest ...`; exact plan verification Python here-docs; `git add`; `git commit`; read-only `git status,diff,rev-parse,ls-files,cat-file,hash-object,show`; and `bash -n scripts/stage-b-build-app.sh`. Any pip/Homebrew/venv/build/swift/codesign/provider/network/protected-media command in the ledger fails FV4.
+
+Before Task 1 the controller also snapshots `git status --porcelain=v1 -z --untracked-files=all`. Later FV4 rejects newly generated paths matching: `.venv/**`, `.venv-gate0/**`, `venv/**`, `.stage-b-build/**`, `**/.build/**`, `profile-freeze/**`, `provider-output/**`, `protected-media/**`, `media/**`, `models/**`, `renders/**`, `output/**`, `outputs/**`.
+
+FV4 is deliberately bounded: it certifies the controlled authorized implementation run plus observable repository/worktree/static evidence; it does not claim omniscience about unobserved external host activity.
 
 ## 5. Complete plan-owned shared type / callable contract
 
