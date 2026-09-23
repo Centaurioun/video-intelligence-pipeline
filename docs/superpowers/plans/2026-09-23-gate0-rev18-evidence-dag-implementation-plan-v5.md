@@ -6143,255 +6143,538 @@ Required executable cases:
 
 
 
-### 8.3 Stable-census executable descriptor manifest
+### 8.3 Stable-census construction/expectation split
 
-The following 21 records are immutable plan-owned behavior contracts. A case cannot pass by returning its declared result: `execute_stable_census_case` must run builder -> mutation/action -> the exact governing production callable -> independent instrumented `CensusFS` trace -> result comparison.
+The exact construction records contain no expected result, expected failure or expected trace:
 
 ~~~json
 [
   {
     "case_id": "CENSUS-01",
     "fixture_builder_id": "build_census_two_root_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "ENUMERATE:BASE_RUNTIME>=1",
-      "ENUMERATE:RUN_SCOPED_VENV>=1"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-02",
     "fixture_builder_id": "build_census_file_symlink_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "LSTAT_BEFORE_READLINK:ALL_SYMLINKS"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-03",
     "fixture_builder_id": "build_census_two_root_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "DIRECTORY_RECURSE:REAL_ONLY"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-04",
     "fixture_builder_id": "build_census_directory_symlink_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "DIRECTORY_SYMLINK_TRAVERSAL_COUNT=0"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": false,
-    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-05",
     "fixture_builder_id": "build_census_file_symlink_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "RAW_LINK_TARGET_BYTES_EXACT=1"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-06",
     "fixture_builder_id": "build_census_file_symlink_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "CANONICAL_TARGET_RECORDED=1"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-07",
     "fixture_builder_id": "build_census_file_symlink_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "RESOLVED_TARGET_SCOPE_OWNS_ROW=1"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-08",
     "fixture_builder_id": "build_census_two_root_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "NAMESPACE_ROW_FIELDS_EXACT=1"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-09",
     "fixture_builder_id": "build_census_ab_mutation_fixture",
-    "mutation_action_id": "COUNT_ENUMERATIONS_ONLY",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "CENSUS_A_ENUMERATION_ID!=CENSUS_B_ENUMERATION_ID"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-10",
     "fixture_builder_id": "build_census_ab_mutation_fixture",
-    "mutation_action_id": "INSERT_B_ONLY",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "BOTH_ROOTS_ENUMERATED_A_B=1"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": false,
-    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-11",
     "fixture_builder_id": "build_census_two_root_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "CLASSIFIER_CALLABLE_ID_A=M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
-      "CLASSIFIER_CALLABLE_ID_B=M1R_NATIVE_CANDIDATE_CLASSIFIER_V1"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-12",
     "fixture_builder_id": "build_census_native_mutation_fixture",
-    "mutation_action_id": "MUTATE_NATIVE_BYTES_B",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "NATIVE_DIGEST_A!=NATIVE_DIGEST_B"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": false,
-    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-13",
     "fixture_builder_id": "build_census_native_mutation_fixture",
-    "mutation_action_id": "ATTEMPT_SECOND_READ_SUBSTITUTION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "CENSUS_A_READ_COUNT_PER_NATIVE=1",
-      "PARSE_DIGEST_MATERIALIZE_SOURCE=CENSUS_A_BYTES"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-14",
     "fixture_builder_id": "build_census_transition_fixture",
-    "mutation_action_id": "MUTATE_NON_NATIVE_CONTENT_B",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "CLASS_A=NON_NATIVE",
-      "CLASS_B=NON_NATIVE"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-15",
     "fixture_builder_id": "build_census_transition_fixture",
-    "mutation_action_id": "NON_NATIVE_TO_NATIVE",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "CLASS_A=NON_NATIVE",
-      "CLASS_B=NATIVE_MEMBER"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": false,
-    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-16",
     "fixture_builder_id": "build_census_transition_fixture",
-    "mutation_action_id": "NATIVE_TO_NON_NATIVE",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "CLASS_A=NATIVE_MEMBER",
-      "CLASS_B=NON_NATIVE"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": false,
-    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-17",
     "fixture_builder_id": "build_census_native_mutation_fixture",
-    "mutation_action_id": "MUTATE_NATIVE_BYTES_B",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "CLASS_A=NATIVE_MEMBER",
-      "CLASS_B=NATIVE_MEMBER",
-      "NATIVE_DIGEST_A!=NATIVE_DIGEST_B"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": false,
-    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-18",
     "fixture_builder_id": "build_census_ab_mutation_fixture",
-    "mutation_action_id": "RETARGET_SYMLINK_B",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "RAW_OR_CANONICAL_TARGET_A!=B"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": false,
-    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-19",
     "fixture_builder_id": "build_census_ab_mutation_fixture",
-    "mutation_action_id": "INSERT_REMOVE_RENAME_KIND_SEQUENCE",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "EACH_MUTATION_INDEPENDENTLY_FAILS=1"
+    "subaction_ids": [
+      "INSERT",
+      "REMOVE",
+      "RENAME",
+      "KIND_CHANGE"
     ],
-    "expected_success": false,
-    "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-20",
     "fixture_builder_id": "build_census_transient_state_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "serialize_native_manifest",
-    "expected_trace": [
-      "TRANSIENT_NAMESPACE_RAWLINK_PATH_STATE_IN_SERIALIZED_BYTES=0"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "serialize_native_manifest",
+    "probe_observer_id": "observe_census_trace"
   },
   {
     "case_id": "CENSUS-21",
     "fixture_builder_id": "build_census_transient_state_fixture",
-    "mutation_action_id": "NO_MUTATION",
-    "governing_callable_id": "capture_stable_census",
-    "expected_trace": [
-      "ATOMIC_HISTORICAL_SNAPSHOT_CLAIM_COUNT=0"
+    "subaction_ids": [
+      "PRIMARY"
     ],
-    "expected_success": true,
-    "expected_failure_code": null
+    "governing_callable_id": "capture_stable_census",
+    "probe_observer_id": "observe_census_trace"
   }
 ]
 ~~~
 
-Instrumentation is outside production and records only `ProbeEventKind` events. It must prove lstat-before-follow, zero directory-symlink traversal, both roots enumerated, fresh A/B enumeration ids, identical classifier callable identity, Census-A byte ownership for parse/digest/materialization, and absence of transient state from serialization where the record requires them.
+Comparison truth is separately frozen:
+
+~~~json
+[
+  {
+    "case_id": "CENSUS-01",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "ENUMERATE:BASE_RUNTIME>=1",
+          "ENUMERATE:RUN_SCOPED_VENV>=1"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-02",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "LSTAT_BEFORE_READLINK:ALL_SYMLINKS"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-03",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "DIRECTORY_RECURSE:REAL_ONLY"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-04",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "DIRECTORY_SYMLINK_TRAVERSAL_COUNT=0"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-05",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "RAW_LINK_TARGET_BYTES_EXACT=1"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-06",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "CANONICAL_TARGET_RECORDED=1"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-07",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "RESOLVED_TARGET_SCOPE_OWNS_ROW=1"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-08",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "NAMESPACE_ROW_FIELDS_EXACT=1"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-09",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "CENSUS_A_ENUMERATION_ID!=CENSUS_B_ENUMERATION_ID"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-10",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "BOTH_ROOTS_ENUMERATED_A_B=1"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-11",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "CLASSIFIER_CALLABLE_ID_A=M1R_NATIVE_CANDIDATE_CLASSIFIER_V1",
+          "CLASSIFIER_CALLABLE_ID_B=M1R_NATIVE_CANDIDATE_CLASSIFIER_V1"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-12",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "NATIVE_DIGEST_A!=NATIVE_DIGEST_B"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-13",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "CENSUS_A_READ_COUNT_PER_NATIVE=1",
+          "PARSE_DIGEST_MATERIALIZE_SOURCE=CENSUS_A_BYTES"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-14",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "CLASS_A=NON_NATIVE",
+          "CLASS_B=NON_NATIVE"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-15",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "CLASS_A=NON_NATIVE",
+          "CLASS_B=NATIVE_MEMBER"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-16",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "CLASS_A=NATIVE_MEMBER",
+          "CLASS_B=NON_NATIVE"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-17",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "CLASS_A=NATIVE_MEMBER",
+          "CLASS_B=NATIVE_MEMBER",
+          "NATIVE_DIGEST_A!=NATIVE_DIGEST_B"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-18",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "RAW_OR_CANONICAL_TARGET_A!=B"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-19",
+    "subcases": [
+      {
+        "subaction_id": "INSERT",
+        "expected_trace": [
+          "FRESH_FIXTURE=1",
+          "ACTION:INSERT",
+          "GOVERNING_CALL:capture_stable_census",
+          "MUTATION_OBSERVED=1",
+          "RESULT:DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      },
+      {
+        "subaction_id": "REMOVE",
+        "expected_trace": [
+          "FRESH_FIXTURE=1",
+          "ACTION:REMOVE",
+          "GOVERNING_CALL:capture_stable_census",
+          "MUTATION_OBSERVED=1",
+          "RESULT:DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      },
+      {
+        "subaction_id": "RENAME",
+        "expected_trace": [
+          "FRESH_FIXTURE=1",
+          "ACTION:RENAME",
+          "GOVERNING_CALL:capture_stable_census",
+          "MUTATION_OBSERVED=1",
+          "RESULT:DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      },
+      {
+        "subaction_id": "KIND_CHANGE",
+        "expected_trace": [
+          "FRESH_FIXTURE=1",
+          "ACTION:KIND_CHANGE",
+          "GOVERNING_CALL:capture_stable_census",
+          "MUTATION_OBSERVED=1",
+          "RESULT:DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+        ],
+        "expected_success": false,
+        "expected_failure_code": "DEPENDENCY_INVENTORY_DERIVATION_INVALID"
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-20",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "TRANSIENT_NAMESPACE_RAWLINK_PATH_STATE_IN_SERIALIZED_BYTES=0"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  },
+  {
+    "case_id": "CENSUS-21",
+    "subcases": [
+      {
+        "subaction_id": "PRIMARY",
+        "expected_trace": [
+          "ATOMIC_HISTORICAL_SNAPSHOT_CLAIM_COUNT=0"
+        ],
+        "expected_success": true,
+        "expected_failure_code": null
+      }
+    ]
+  }
+]
+~~~
+
+Execution is fixed: construction lookup -> fresh builder invocation for each subaction -> subaction mutation -> independent observer installation -> real `capture_stable_census` exactly once -> observation capture -> external expectation lookup/comparison. Builder, mutation, governing call and observer never receive `StableCensusExpectation`.
+
+CENSUS-19 is four independent fresh-fixture subcases: INSERT, REMOVE, RENAME, KIND_CHANGE. Each independently invokes real production stable census and independently yields `DEPENDENCY_INVENTORY_DERIVATION_INVALID`. A combined mutation, reused fixture, synthesized trace, no-op executor, executor that omits the governing call, or action that performs no mutation cannot satisfy the row.
 
 ### 8.4 Native-manifest serialization
 
@@ -6435,9 +6718,9 @@ Path checks are relative only to the registered verified repository context. Gen
 
 `extract_s8_from_n4a_application(application: N4ATransientApplication) -> bytes` keeps one selector-free argument. Before `_run_codesign_entitlements`, validation requires the exact currently registered transient-application instance, exact parent repository-context token, current generation/lifecycle, unconsumed N5 state and exact private subject path. Wrong type, copied/reconstructed exact type, copied token, changed path/generation, stale lifecycle, prior consumption or commit-B subject all fail `SIGNED_BYTES_NOT_VERIFIER_DERIVED` with private leaf count zero. Positive stdout remains byte-exact.
 
-### 8.7 Exact 30-record oracle manifest
+### 8.7 Exact 30-record oracle request/expectation split
 
-This frozen plan, not implementation code, defines every inspected surface:
+The request manifest remains exactly A01–A07, B01–B16, C01–C07 and contains no expectation:
 
 ~~~json
 [
@@ -6448,8 +6731,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_SIGNATURE",
-    "forbidden_form": "CLI option or argparse destination matching measurer|oracle|measurement_helper|measurement_strategy|measurement_callback",
-    "expected": "ABSENT"
+    "forbidden_form": "CLI option or argparse destination matching measurer|oracle|measurement_helper|measurement_strategy|measurement_callback"
   },
   {
     "domain": "A",
@@ -6459,8 +6741,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py"
     ],
     "mechanism": "AST_CALL",
-    "forbidden_form": "os.environ/getenv access whose key can select measurer/oracle/helper/strategy",
-    "expected": "ABSENT"
+    "forbidden_form": "os.environ/getenv access whose key can select measurer/oracle/helper/strategy"
   },
   {
     "domain": "A",
@@ -6471,8 +6752,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_seal.py"
     ],
     "mechanism": "TEXT_SCHEMA",
-    "forbidden_form": "schema/dataclass field named measurer|oracle|measurement_helper|measurement_strategy|callback_selector",
-    "expected": "ABSENT"
+    "forbidden_form": "schema/dataclass field named measurer|oracle|measurement_helper|measurement_strategy|callback_selector"
   },
   {
     "domain": "A",
@@ -6482,8 +6762,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py"
     ],
     "mechanism": "TEXT_SCHEMA",
-    "forbidden_form": "runtime-policy field/value selecting N4a measurer/oracle/helper",
-    "expected": "ABSENT"
+    "forbidden_form": "runtime-policy field/value selecting N4a measurer/oracle/helper"
   },
   {
     "domain": "A",
@@ -6493,8 +6772,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py"
     ],
     "mechanism": "TEXT_SCHEMA",
-    "forbidden_form": "ProducerSnapshotInputs or producer-authored field selecting measurer/oracle/helper",
-    "expected": "ABSENT"
+    "forbidden_form": "ProducerSnapshotInputs or producer-authored field selecting measurer/oracle/helper"
   },
   {
     "domain": "A",
@@ -6504,8 +6782,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-build-app.sh"
     ],
     "mechanism": "TEXT_SCHEMA",
-    "forbidden_form": "build/runtime-adapter config key selecting measurer/oracle/helper",
-    "expected": "ABSENT"
+    "forbidden_form": "build/runtime-adapter config key selecting measurer/oracle/helper"
   },
   {
     "domain": "A",
@@ -6531,8 +6808,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_ASSIGNMENT",
-    "forbidden_form": "feature/config switch whose branch target is a measurement/oracle/helper callable",
-    "expected": "ABSENT"
+    "forbidden_form": "feature/config switch whose branch target is a measurement/oracle/helper callable"
   },
   {
     "domain": "B",
@@ -6541,8 +6817,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_boundary.py"
     ],
     "mechanism": "AST_SIGNATURE",
-    "forbidden_form": "measure_and_handoff_n4a/invoke_stage_b_build_app parameter named or annotated as measurer|oracle|Callable helper",
-    "expected": "ABSENT"
+    "forbidden_form": "measure_and_handoff_n4a/invoke_stage_b_build_app parameter named or annotated as measurer|oracle|Callable helper"
   },
   {
     "domain": "B",
@@ -6552,8 +6827,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_boundary.py"
     ],
     "mechanism": "AST_CONSTRUCTOR",
-    "forbidden_form": "constructor field/argument carrying callable measurer/oracle/helper",
-    "expected": "ABSENT"
+    "forbidden_form": "constructor field/argument carrying callable measurer/oracle/helper"
   },
   {
     "domain": "B",
@@ -6578,9 +6852,8 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py",
       "scripts/stage-b-evidence-dag.py"
     ],
-    "mechanism": "AST_SIGNATURE",
-    "forbidden_form": "production Callable/dependency-injection parameter capable of selecting N4a measurement behavior",
-    "expected": "ABSENT"
+    "mechanism": "CALL_REACHABILITY_GRAPH",
+    "forbidden_form": "production Callable/dependency-injection parameter capable of selecting N4a measurement behavior"
   },
   {
     "domain": "B",
@@ -6606,8 +6879,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_CALL",
-    "forbidden_form": "setter API set_*measurer|set_*oracle|set_*measurement_helper",
-    "expected": "ABSENT"
+    "forbidden_form": "setter API set_*measurer|set_*oracle|set_*measurement_helper"
   },
   {
     "domain": "B",
@@ -6633,8 +6905,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_CALL",
-    "forbidden_form": "mutator API mutating measurement/oracle/helper selection",
-    "expected": "ABSENT"
+    "forbidden_form": "mutator API mutating measurement/oracle/helper selection"
   },
   {
     "domain": "B",
@@ -6643,8 +6914,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_boundary.py"
     ],
     "mechanism": "AST_SIGNATURE",
-    "forbidden_form": "factory parameter accepting measurer/oracle/callback/strategy",
-    "expected": "ABSENT"
+    "forbidden_form": "factory parameter accepting measurer/oracle/callback/strategy"
   },
   {
     "domain": "B",
@@ -6670,8 +6940,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_ASSIGNMENT",
-    "forbidden_form": "registry mapping key/value selecting measurer/oracle/helper",
-    "expected": "ABSENT"
+    "forbidden_form": "registry mapping key/value selecting measurer/oracle/helper"
   },
   {
     "domain": "B",
@@ -6697,8 +6966,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_ASSIGNMENT",
-    "forbidden_form": "plugin/provider map selecting measurement helper",
-    "expected": "ABSENT"
+    "forbidden_form": "plugin/provider map selecting measurement helper"
   },
   {
     "domain": "B",
@@ -6723,9 +6991,8 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py",
       "scripts/stage-b-evidence-dag.py"
     ],
-    "mechanism": "AST_SIGNATURE",
-    "forbidden_form": "callback/hook parameter that can intercept N4a measurement",
-    "expected": "ABSENT"
+    "mechanism": "CALL_REACHABILITY_GRAPH",
+    "forbidden_form": "callback/hook parameter that can intercept N4a measurement"
   },
   {
     "domain": "B",
@@ -6750,9 +7017,8 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py",
       "scripts/stage-b-evidence-dag.py"
     ],
-    "mechanism": "AST_SIGNATURE",
-    "forbidden_form": "strategy parameter/object selecting measurement implementation",
-    "expected": "ABSENT"
+    "mechanism": "CALL_REACHABILITY_GRAPH",
+    "forbidden_form": "strategy parameter/object selecting measurement implementation"
   },
   {
     "domain": "B",
@@ -6760,9 +7026,8 @@ This frozen plan, not implementation code, defines every inspected surface:
     "production_paths": [
       "src/gate0/feasibility/macos_stage_b_evidence_boundary.py"
     ],
-    "mechanism": "AST_SIGNATURE",
-    "forbidden_form": "second production-reachable measurer/helper API besides the fixed private leaf",
-    "expected": "ABSENT"
+    "mechanism": "CALL_REACHABILITY_GRAPH",
+    "forbidden_form": "second production-reachable measurer/helper API besides the fixed private leaf"
   },
   {
     "domain": "B",
@@ -6788,8 +7053,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_IMPORT",
-    "forbidden_form": "importlib/__import__/loader hook selecting measurement/oracle module",
-    "expected": "ABSENT"
+    "forbidden_form": "importlib/__import__/loader hook selecting measurement/oracle module"
   },
   {
     "domain": "B",
@@ -6815,8 +7079,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_ASSIGNMENT",
-    "forbidden_form": "mutable module global storing selectable measurer/oracle/helper callable",
-    "expected": "ABSENT"
+    "forbidden_form": "mutable module global storing selectable measurer/oracle/helper callable"
   },
   {
     "domain": "B",
@@ -6825,8 +7088,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
     ],
     "mechanism": "TEXT_SCHEMA",
-    "forbidden_form": "generic configuration dataclass/dict field typed Callable or helper selector",
-    "expected": "ABSENT"
+    "forbidden_form": "generic configuration dataclass/dict field typed Callable or helper selector"
   },
   {
     "domain": "B",
@@ -6852,8 +7114,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_CALL",
-    "forbidden_form": "getattr/globals/locals/eval/exec dynamic dispatch selecting measurement/oracle/helper",
-    "expected": "ABSENT"
+    "forbidden_form": "getattr/globals/locals/eval/exec dynamic dispatch selecting measurement/oracle/helper"
   },
   {
     "domain": "B",
@@ -6879,8 +7140,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_ASSIGNMENT",
-    "forbidden_form": "conditional/dict alias dispatch equivalent to a selector-bearing measurement call",
-    "expected": "ABSENT"
+    "forbidden_form": "conditional/dict alias dispatch equivalent to a selector-bearing measurement call"
   },
   {
     "domain": "C",
@@ -6890,8 +7150,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts"
     ],
     "mechanism": "PATH_ABSENCE",
-    "forbidden_form": "evidence_dag_oracle_manifest.py or test oracle module beneath ordinary production source root",
-    "expected": "ABSENT"
+    "forbidden_form": "evidence_dag_oracle_manifest.py or test oracle module beneath ordinary production source root"
   },
   {
     "domain": "C",
@@ -6903,8 +7162,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "MANIFEST.in"
     ],
     "mechanism": "PACKAGE_MANIFEST",
-    "forbidden_form": "tests.gate0.unit.evidence_dag_oracle_manifest or evidence_dag_oracle_manifest",
-    "expected": "ABSENT"
+    "forbidden_form": "tests.gate0.unit.evidence_dag_oracle_manifest or evidence_dag_oracle_manifest"
   },
   {
     "domain": "C",
@@ -6913,8 +7171,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "requirements/gate0-macos-stage-a.lock"
     ],
     "mechanism": "DEPENDENCY_MANIFEST",
-    "forbidden_form": "test oracle/helper package or editable test path",
-    "expected": "ABSENT"
+    "forbidden_form": "test oracle/helper package or editable test path"
   },
   {
     "domain": "C",
@@ -6923,8 +7180,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "AST_CALL",
-    "forbidden_form": "sys.path mutation adding repository tests/gate0/unit or repository root solely to expose test oracle",
-    "expected": "ABSENT"
+    "forbidden_form": "sys.path mutation adding repository tests/gate0/unit or repository root solely to expose test oracle"
   },
   {
     "domain": "C",
@@ -6934,8 +7190,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "IMPORT_RESOLUTION",
-    "forbidden_form": "ordinary production module-search resolution of tests.gate0.unit.evidence_dag_oracle_manifest",
-    "expected": "IMPORT_FAILS"
+    "forbidden_form": "ordinary production module-search resolution of tests.gate0.unit.evidence_dag_oracle_manifest"
   },
   {
     "domain": "C",
@@ -6945,8 +7200,7 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "IMPORT_RESOLUTION",
-    "forbidden_form": "ordinary production import tests.gate0.unit.evidence_dag_oracle_manifest",
-    "expected": "IMPORT_FAILS"
+    "forbidden_form": "ordinary production import tests.gate0.unit.evidence_dag_oracle_manifest"
   },
   {
     "domain": "C",
@@ -6972,13 +7226,158 @@ This frozen plan, not implementation code, defines every inspected surface:
       "scripts/stage-b-evidence-dag.py"
     ],
     "mechanism": "REEXPORT_GRAPH",
-    "forbidden_form": "import/re-export/alias edge to tests.gate0.unit.evidence_dag_oracle_manifest or oracle helper",
+    "forbidden_form": "import/re-export/alias edge to tests.gate0.unit.evidence_dag_oracle_manifest or oracle helper"
+  }
+]
+~~~
+
+Separate comparison truth:
+
+~~~json
+[
+  {
+    "surface_id": "A01",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "A02",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "A03",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "A04",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "A05",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "A06",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "A07",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B01",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B02",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B03",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B04",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B05",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B06",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B07",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B08",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B09",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B10",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B11",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B12",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B13",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B14",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B15",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "B16",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "C01",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "C02",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "C03",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "C04",
+    "expected": "ABSENT"
+  },
+  {
+    "surface_id": "C05",
+    "expected": "IMPORT_FAILS"
+  },
+  {
+    "surface_id": "C06",
+    "expected": "IMPORT_FAILS"
+  },
+  {
+    "surface_id": "C07",
     "expected": "ABSENT"
   }
 ]
 ~~~
 
-The oracle test module itself is test-only. C05/C06 construct ordinary production import search from the exact production source roots, excluding `tests/gate0/unit`; the expected result is `IMPORT_FAILS`. No record may replace its path set/mechanism/forbidden form. Exact ids must be A01–A07, B01–B16, C01–C07.
+Mechanism semantics are plan-owned:
+
+~~~json
+{
+  "AST_SIGNATURE": "Parse exact function/class signatures and report concrete matching parameter/annotation/default spans.",
+  "AST_CALL": "Parse AST Call nodes; resolve direct/local imported aliases to exact called symbols.",
+  "TEXT_SCHEMA": "Parse exact schema/config structure and keys; token structure, not substring coincidence, controls matches.",
+  "AST_ASSIGNMENT": "Parse Assign, AnnAssign and NamedExpr targets and normalized values.",
+  "AST_CONSTRUCTOR": "Parse class constructors plus constructor call sites and resolve local class identities.",
+  "AST_IMPORT": "Parse Import/ImportFrom and normalize relative imports to repository module identities.",
+  "PATH_ABSENCE": "Inspect only request production_paths and report each path that exists.",
+  "PACKAGE_MANIFEST": "Parse exact package manifest dependency/export fields from listed files.",
+  "DEPENDENCY_MANIFEST": "Parse exact dependency/lock records and report matched client/provider capabilities.",
+  "IMPORT_RESOLUTION": "Resolve using only synthetic import-test search paths and record candidate resolution order without importing production code.",
+  "REEXPORT_GRAPH": "Build import/re-export edges and propagate exported symbol reachability to fixed point.",
+  "CALL_REACHABILITY_GRAPH": "Build import, definition and call edges from production entrypoints through local modules; a selector/helper matches only when it can reach, select, replace or intercept N4a behavior."
+}
+~~~
+
+B03, B09, B10 and B11 use `CALL_REACHABILITY_GRAPH`; local signature spelling alone cannot discharge a reachability claim. For each mechanism family, a positive synthetic falsifier injects the forbidden property and the inspector must return a concrete match/reachability observation. An anti-echo test replaces the inspector with one that always reports absence; external comparison must fail. The inspector never receives `OracleInspectionExpectation`.
 
 ### 8.8 Tier-1 row 21 retained-only re-verification
 
@@ -7165,28 +7564,239 @@ Execution:
 
 The executor is forbidden from receiving or reading `expected_*`. Meta-tests replace the executor with no-op, unconditional PASS, expectation echo, and one that never reaches a descriptor requiring the governing callable; all must fail. Separate mutations of builder id, action id, callable id, probe id and expected result must each fail validation/execution.
 
-### 8.10 Static-only shell grammar and data-flow IR
+### 8.10 Closed static shell command/sink grammar
 
-Task 15 remains static only: pytest parsing plus `bash -n`; no shell/build/sign execution.
+Task 15 remains STATIC ONLY: pytest plus `bash -n`; no Swift/build/codesign execution.
 
-Governed grammar after joining backslash continuations:
-- blank lines and `#` comments;
-- literal/alias assignment `NAME=WORD`, where WORD consists only of literal text plus `$NAME` or `${NAME}` expansions, optionally double-quoted;
-- non-empty guard only as `: "${NAME:?non-empty required}"`;
-- simple command argv words with the same literal/variable-expansion grammar;
-- no command substitution, backticks, arithmetic/process substitution, arrays, functions, loops, conditionals, `eval`, `exec`, `source`, dot-source, heredocs, shell glob expansion, indirect expansion or unsupported redirection in governed build/copy/codesign commands. Unsupported syntax => parser failure.
+The final permitted script shape is exactly:
 
-IR is exactly the §5 ShellAssignment/ShellArgvToken/ShellCommand/ShellSink/ShellContract types. For every argv token the parser records source variables; assignments create an assignment dependency graph and recursively resolve aliases. Cycles/unbound variables fail closed.
+~~~bash
+#!/bin/bash
+set -euo pipefail
+: "${GATE0_STAGE_B_FROZEN_S2:?non-empty required}"
+: "${GATE0_STAGE_B_SEALED_DESTINATION:?non-empty required}"
+: "${STAGE_B_SIGN_IDENTITY:?non-empty required}"
+APP="$GATE0_STAGE_B_SEALED_DESTINATION"
+BIN_PATH="$(/usr/bin/swift build -c release --package-path macos/stage_b --scratch-path "$APP/.swift-build" --show-bin-path)"
+PRODUCT="$BIN_PATH/stage-b-sandbox-runner"
+/bin/mkdir -p "$APP/Contents/MacOS"
+/bin/cp -- macos/stage_b/Info.plist "$APP/Contents/Info.plist"
+/bin/cp -- "$PRODUCT" "$APP/Contents/MacOS/StageBSandboxRunner"
+/usr/bin/codesign --force --sign "$STAGE_B_SIGN_IDENTITY" --entitlements "$GATE0_STAGE_B_FROZEN_S2" --identifier org.centaurioun.video-intelligence-pipeline.gate0.stageb "$APP"
+/usr/bin/codesign --verify --strict --verbose=4 "$APP"
+/bin/echo "$APP"
+~~~
 
-Required static proof:
-- exact required variables are `GATE0_STAGE_B_FROZEN_S2`, `GATE0_STAGE_B_SEALED_DESTINATION`, `STAGE_B_SIGN_IDENTITY`, each guarded non-empty;
-- `GATE0_STAGE_B_FROZEN_S2` reaches the codesign `--entitlements` sink;
-- `STAGE_B_SIGN_IDENTITY` reaches the codesign `--sign` sink;
-- `GATE0_STAGE_B_SEALED_DESTINATION` reaches final app/codesign subject and every build destination through aliases such as `APP`/derived `BIN_PATH`;
-- copy sink count may be zero; if nonzero every copy destination must derive solely from sealed destination;
-- no fallback/alternate destination; names `BUILD_ROOT`, `APP`, `PRODUCT` are allowed only when `APP` is a direct/derived alias of the sealed destination and `BUILD_ROOT`/`PRODUCT` are absent; stale aliases from old values fail;
-- no discovery script, entitlement renderer, N5 extraction or designated-requirement scratch capture.
+The parser supports only: the exact shebang and `set` line above; the three exact non-empty guards; the three exact assignments APP/BIN_PATH/PRODUCT where BIN_PATH is the **only** permitted command substitution and its inner command must be SWIFT_BUILD; and the simple command families below. No redirection, pipeline, background operator, function, loop, conditional, eval/exec/source, glob, heredoc, process substitution, arithmetic expansion or additional command substitution is permitted.
 
+~~~json
+[
+  {
+    "family": "SWIFT_BUILD",
+    "executables": [
+      "/usr/bin/swift"
+    ],
+    "context": "only as BIN_PATH command-substitution assignment",
+    "argv": [
+      "build",
+      "-c",
+      "release",
+      "--package-path",
+      "macos/stage_b",
+      "--scratch-path",
+      "$APP/.swift-build",
+      "--show-bin-path"
+    ],
+    "allowed_options": [
+      "-c release",
+      "--package-path macos/stage_b",
+      "--scratch-path <path>",
+      "--show-bin-path"
+    ],
+    "sources": [
+      {
+        "position": 6,
+        "kind": "SEALED_DESTINATION_DERIVED"
+      }
+    ],
+    "sinks": [
+      {
+        "position": 6,
+        "kind": "BUILD_DESTINATION"
+      }
+    ],
+    "aliases_may_feed_sink": true
+  },
+  {
+    "family": "MKDIR",
+    "executables": [
+      "/bin/mkdir"
+    ],
+    "context": "simple command",
+    "argv": [
+      "-p",
+      "$APP/Contents/MacOS"
+    ],
+    "allowed_options": [
+      "-p"
+    ],
+    "sources": [],
+    "sinks": [
+      {
+        "position": 1,
+        "kind": "DIRECTORY_DESTINATION"
+      }
+    ],
+    "aliases_may_feed_sink": true
+  },
+  {
+    "family": "CP_INFO",
+    "executables": [
+      "/bin/cp"
+    ],
+    "context": "simple command",
+    "argv": [
+      "--",
+      "macos/stage_b/Info.plist",
+      "$APP/Contents/Info.plist"
+    ],
+    "allowed_options": [
+      "--"
+    ],
+    "sources": [
+      {
+        "position": 1,
+        "kind": "SOURCE_LITERAL"
+      }
+    ],
+    "sinks": [
+      {
+        "position": 2,
+        "kind": "COPY_DESTINATION"
+      }
+    ],
+    "aliases_may_feed_sink": true
+  },
+  {
+    "family": "CP_PRODUCT",
+    "executables": [
+      "/bin/cp"
+    ],
+    "context": "simple command",
+    "argv": [
+      "--",
+      "$PRODUCT",
+      "$APP/Contents/MacOS/StageBSandboxRunner"
+    ],
+    "allowed_options": [
+      "--"
+    ],
+    "sources": [
+      {
+        "position": 1,
+        "kind": "BUILD_PRODUCT_SOURCE"
+      }
+    ],
+    "sinks": [
+      {
+        "position": 2,
+        "kind": "COPY_DESTINATION"
+      }
+    ],
+    "aliases_may_feed_sink": true
+  },
+  {
+    "family": "CODESIGN_SIGN",
+    "executables": [
+      "/usr/bin/codesign"
+    ],
+    "context": "simple command",
+    "argv": [
+      "--force",
+      "--sign",
+      "$STAGE_B_SIGN_IDENTITY",
+      "--entitlements",
+      "$GATE0_STAGE_B_FROZEN_S2",
+      "--identifier",
+      "org.centaurioun.video-intelligence-pipeline.gate0.stageb",
+      "$APP"
+    ],
+    "allowed_options": [
+      "--force",
+      "--sign <identity>",
+      "--entitlements <path>",
+      "--identifier <exact literal>"
+    ],
+    "sources": [],
+    "sinks": [
+      {
+        "position": 2,
+        "kind": "CODESIGN_IDENTITY"
+      },
+      {
+        "position": 4,
+        "kind": "CODESIGN_ENTITLEMENTS"
+      },
+      {
+        "position": 7,
+        "kind": "CODESIGN_SUBJECT"
+      }
+    ],
+    "aliases_may_feed_sink": true
+  },
+  {
+    "family": "CODESIGN_VERIFY",
+    "executables": [
+      "/usr/bin/codesign"
+    ],
+    "context": "simple command",
+    "argv": [
+      "--verify",
+      "--strict",
+      "--verbose=4",
+      "$APP"
+    ],
+    "allowed_options": [
+      "--verify",
+      "--strict",
+      "--verbose=4"
+    ],
+    "sources": [],
+    "sinks": [
+      {
+        "position": 3,
+        "kind": "CODESIGN_SUBJECT"
+      }
+    ],
+    "aliases_may_feed_sink": true
+  },
+  {
+    "family": "ECHO",
+    "executables": [
+      "/bin/echo"
+    ],
+    "context": "final simple command only",
+    "argv": [
+      "$APP"
+    ],
+    "allowed_options": [],
+    "sources": [],
+    "sinks": [
+      {
+        "position": 0,
+        "kind": "STDOUT_REPORTED_PATH"
+      }
+    ],
+    "aliases_may_feed_sink": true
+  }
+]
+~~~
+
+Every command family has exact executable spelling, option set, argv cardinality/order, source positions and sink positions. An argv token is path-bearing when it contains `/`, expands from APP/BIN_PATH/PRODUCT/frozen-S2, or occupies a declared path position. Every path-bearing argv must be classified by this table as exact source literal/source or exact sink; otherwise FAIL. Unknown simple command => FAIL. Unknown option => FAIL. Extra or missing argv => FAIL. Unsupported redirection => FAIL. Reordered argv => FAIL.
+
+The parser itself derives the complete `ShellSink` set; callers cannot nominate sinks. Assignment aliases are followed transitively with unbound/cycle failure. Required reachability is: frozen S2 -> CODESIGN_ENTITLEMENTS; signing identity -> CODESIGN_IDENTITY; sealed destination -> BUILD_DESTINATION, DIRECTORY_DESTINATION, every COPY_DESTINATION, every CODESIGN_SUBJECT and STDOUT_REPORTED_PATH.
+
+Static tests inject an alternate valid-looking `install` output command and an extra cp destination; each must be rejected rather than silently omitted from the sink graph.
 
 ## 9. Predicate and Tier-1 ownership
 
