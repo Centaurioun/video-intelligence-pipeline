@@ -1896,3 +1896,746 @@ Exact commit:
 git add src/gate0/feasibility/macos_stage_b_evidence_boundary.py tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/evidence_dag_oracle_manifest.py
 git commit -m "feat(gate0): add N4a verifier boundary"
 ~~~
+
+
+### Task 9 — privacy projection and S9 seal
+
+Files: Task-9 paths.
+
+Dependencies: Tasks 2,4,7,8.
+
+Concrete RED content:
+
+~~~python
+def test_n4b_parent_and_additive_projection(evidence_dag_s7_anchor,evidence_dag_n4a_result):
+    seal=seal_n4b(evidence_dag_s7_anchor,evidence_dag_n4a_result.seal_capability)
+    assert commit_parent(seal.commit_sha)==evidence_dag_s7_anchor.commit_sha
+
+def test_requirements_and_cms_are_elided_with_only_lawful_digests(evidence_dag_signed_image):
+    projection=project_signed_image(evidence_dag_signed_image)
+    assert projection.requirements_bytes is None
+    assert projection.cms_bytes is None
+    assert projection.special_slot_state[-4]==bytes(32)
+    assert projection.special_slot_state[-6]==bytes(32)
+~~~
+
+Additional RED nodes:
+
+- first fresh seal capability succeeds once;
+- duplicate/current copy, second use and stale duplicate fail before B;
+- exact projection paths only;
+- Requirements and CMS bytes absent, their exact two digest measurements retained;
+- −4 and −6 all-zero structural state outside P20;
+- each prohibited declared/textual personal class rejected;
+- CodeDirectory team identifier treated truthfully as structural residual, never falsely claimed absent;
+- B tree contains no B self SHA/tree identity.
+
+RED command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py -q
+~~~
+
+Expected RED reason: projection/seal module imports fail.
+
+Minimal implementation: exact Revision-18 privacy-reduced projection, single-use N4b capability, B parent S7, exact five-field primitive serialization, P12/P13 enforcement and no complete-app retention.
+
+GREEN command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py -q
+~~~
+
+Expected GREEN result: all Task-9 tests pass.
+
+Exact commit:
+
+~~~bash
+git add src/gate0/feasibility/macos_stage_b_evidence_projection.py src/gate0/feasibility/macos_stage_b_evidence_seal.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py
+git commit -m "feat(gate0): add privacy-reduced S9 seal"
+~~~
+
+### Task 10 — positive N5 exact-S8 extraction and type-strict policy
+
+Files: Task-10 paths.
+
+Dependencies: Tasks 6,8,9.
+
+Concrete RED content:
+
+~~~python
+def test_n5_positive_exact_bytes(monkeypatch,evidence_dag_n4a_result):
+    exact=b"<?xml version='1.0'?><plist><dict/></plist>\n"
+    calls=0
+    def leaf(application):
+        nonlocal calls
+        calls+=1
+        return subprocess.CompletedProcess(
+            ("/usr/bin/codesign","-d","--entitlements",":-",str(application._subject_path)),
+            0,exact,b"",
+        )
+    monkeypatch.setattr(s8mod,"_run_codesign_entitlements",leaf)
+    assert extract_s8_from_n4a_application(
+        evidence_dag_n4a_result.transient_application
+    )==exact
+    assert calls==1
+~~~
+
+Exact-type negative table:
+
+| Case | Required result |
+|---|---|
+| wrong generation | SIGNED_BYTES_NOT_VERIFIER_DERIVED; leaf count 0 |
+| stale lifecycle | SIGNED_BYTES_NOT_VERIFIER_DERIVED; leaf count 0 |
+| already consumed | SIGNED_BYTES_NOT_VERIFIER_DERIVED; leaf count 0 |
+| replayed copy | SIGNED_BYTES_NOT_VERIFIER_DERIVED; leaf count 0 |
+| hand-constructed exact type without lawful guard | SIGNED_BYTES_NOT_VERIFIER_DERIVED; leaf count 0 |
+| substituted private subject | SIGNED_BYTES_NOT_VERIFIER_DERIVED; leaf count 0 |
+| commit-B path encoded as subject | SIGNED_BYTES_NOT_VERIFIER_DERIVED; leaf count 0 |
+
+Additional RED nodes:
+
+- extractor signature exactly one parameter named application;
+- wrong Python type refused but not counted as forgery proof;
+- fixed private leaf argv exactly /usr/bin/codesign -d --entitlements :- PRIVATE_SUBJECT;
+- CLI cannot select app/bundle path;
+- stdout retained byte-for-byte with no decode/trim/re-serialization;
+- parsed exact S8 equals parsed retained embedded entitlement payload;
+- Boolean true differs from integer 1;
+- arrays differ from scalars;
+- string/non-string mismatch fails;
+- exact renderer-defined array order;
+- missing key, extra key and path widening fail;
+- each of four prohibited network entitlement keys fails.
+
+RED command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_s8.py -q
+~~~
+
+Expected RED reason: S8 module import failure.
+
+Minimal implementation: validate verifier-owned handle provenance before private leaf; fixed codesign extraction subject from handle only; exact stdout retention; expected policy reconstructed only from exact S1 and frozen renderer/schema semantics.
+
+GREEN command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_s8.py -q
+~~~
+
+Expected GREEN result: all Task-10 tests pass; real codesign never executes.
+
+Exact commit:
+
+~~~bash
+git add src/gate0/feasibility/macos_stage_b_evidence_s8.py tests/gate0/unit/test_evidence_s8.py
+git commit -m "feat(gate0): add verifier-owned N5 S8 extraction"
+~~~
+
+### Task 11 — P19 four reference arms and P20 closed two-mode retention
+
+Files: Task-11 paths.
+
+Dependencies: Tasks 4,5,9,10.
+
+Concrete RED content:
+
+~~~python
+@pytest.mark.parametrize("reference_class",list(ReferenceClass))
+def test_each_p19_class_resolves_exactly_one_arm(reference_class):
+    reference,context,arm=build_reference_case(reference_class)
+    result=resolve_p19_reference(reference,context)
+    assert result.passed is True
+    assert result.resolved_arm==arm
+
+def test_p20_closed_constant_exact_members():
+    assert MEASUREMENT_ONLY_DIGEST_KEYS==frozenset({
+        "requirements_blob_sha256","cms_signature_blob_sha256",
+    })
+
+def test_foreign_digest_cannot_be_mode_b(evidence_dag_retention):
+    assignment=assign_p20_retention(
+        evidence_dag_retention.foreign_digest_value,
+        evidence_dag_retention.context,
+    )
+    evaluation=evaluate_p20_retention(assignment,evidence_dag_retention.context)
+    assert evaluation.passed is False
+    assert evaluation.failure_code is EvidenceFailureCode.EVIDENCE_NOT_RETAINED
+~~~
+
+Additional RED nodes:
+
+- P19 arm d substitutes reviewer/sibling/later refs and fails;
+- each arm-d tuple component independently falsified;
+- exact authority bytes/decision id/P17 digest checked;
+- RetentionContext has no measurement-only key set field;
+- caller/config/artifact attempts to inject a third/foreign key have no production input surface;
+- Mode B requires closed membership, P12 lawful elision and proven absent preimage;
+- retained preimage forces Mode A;
+- −4/−6 structural state never enters RecordedEvidenceValue;
+- P20 has exactly two modes.
+
+RED command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_references.py tests/gate0/unit/test_evidence_retention.py -q
+~~~
+
+Expected RED reason: reference/retention module imports fail.
+
+Minimal implementation: exact four P19 classes/arms and module-owned immutable two-member MEASUREMENT_ONLY_DIGEST_KEYS. No caller/context/config selector exists.
+
+GREEN command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_references.py tests/gate0/unit/test_evidence_retention.py -q
+~~~
+
+Expected GREEN result: all Task-11 tests pass.
+
+Exact commit:
+
+~~~bash
+git add src/gate0/feasibility/macos_stage_b_evidence_references.py src/gate0/feasibility/macos_stage_b_evidence_retention.py tests/gate0/unit/test_evidence_references.py tests/gate0/unit/test_evidence_retention.py
+git commit -m "feat(gate0): add P19 P20 closure"
+~~~
+
+### Task 12 — result serializers, reproducibility and S13 package
+
+Files: Task-12 paths.
+
+Dependencies: Tasks 1,7,10,11.
+
+Concrete RED content:
+
+~~~python
+def test_s11_serializes_supplied_gate_result_without_evaluating(evidence_dag_result_builder):
+    synthetic=Tier1GateResult(
+        Tier1Phase.GENERATION_REASSERTION,
+        False,
+        (Tier1RowResult(
+            19,Tier1RowKind.AGGREGATE,("P22",),False,
+            EvidenceFailureCode.GENERATION_B_TIER1_GATE_UNMET,
+        ),),
+    )
+    record=json.loads(
+        serialize_s11(evidence_dag_result_builder.s11_inputs,synthetic).decode("utf-8")
+    )
+    assert record["tier1_gate_state"]=="FAIL"
+
+def test_s10_before_s12_is_refused(evidence_dag_result_builder):
+    with pytest.raises(EvidenceDagError) as exc:
+        evidence_dag_result_builder.create_s10_before_s12()
+    assert exc.value.code is EvidenceFailureCode.RESULT_MANIFEST_NOT_FINAL
+~~~
+
+Additional RED nodes:
+
+- S11 records supplied actual typed gate state and no hidden evaluator;
+- exact S11 before S12 before S10 order;
+- S10 excludes itself and S13 commit SHA;
+- P17 exact decision id and exact authority byte digest;
+- S13 parent S9;
+- S13 adds exact S8/S11/S12/S10;
+- MDRT empty for S7..S9, S9..S13 and S7..S13;
+- every pre-existing S7/S9 path byte-identical in S13.
+
+RED command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_results.py tests/gate0/unit/test_evidence_package.py -q
+~~~
+
+Expected RED reason: result/package module imports fail.
+
+Minimal implementation: serializers accept already-computed Task-1 Tier1GateResult; no Task-13 evaluator dependency; exact result order, self-exclusion and additive package contract.
+
+GREEN command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_results.py tests/gate0/unit/test_evidence_package.py -q
+~~~
+
+Expected GREEN result: all Task-12 tests pass.
+
+Exact commit:
+
+~~~bash
+git add src/gate0/feasibility/macos_stage_b_evidence_results.py src/gate0/feasibility/macos_stage_b_evidence_package.py tests/gate0/unit/test_evidence_results.py tests/gate0/unit/test_evidence_package.py
+git commit -m "feat(gate0): add result and package artifacts"
+~~~
+
+### Task 13 — 21-row Tier-1 gate, production-call-site row 21 and 316 behavior descriptors
+
+Files: Task-13 paths.
+
+Dependencies: Tasks 1 through 12.
+
+Concrete RED content:
+
+~~~python
+def test_tier1_shape_is_exact():
+    assert len(TIER1_ROW_DEFINITIONS)==21
+    assert all(x.kind is Tier1RowKind.CAPABILITY for x in TIER1_ROW_DEFINITIONS[:18])
+    assert TIER1_ROW_DEFINITIONS[18].kind is Tier1RowKind.AGGREGATE
+    assert TIER1_ROW_DEFINITIONS[19].kind is Tier1RowKind.CLOSURE
+    assert TIER1_ROW_DEFINITIONS[20].kind is Tier1RowKind.REVERIFICATION
+    assert TIER1_ROW_DEFINITIONS[20].predicate_ids==()
+
+def test_tier1_row21_retained_evidence_reverification_only(
+    monkeypatch,evidence_dag_retained_row21
+):
+    calls=0
+    def forbidden(*args,**kwargs):
+        nonlocal calls
+        calls+=1
+        raise AssertionError("row21 forbidden production call site invoked")
+    monkeypatch.setattr(snapshot,"_derive_dependency_inventory_from_host",forbidden)
+    monkeypatch.setattr(runtime,"capture_stable_census",forbidden)
+    monkeypatch.setattr(snapshot,"_read_host_native_image",forbidden)
+    monkeypatch.setattr(boundary,"invoke_stage_b_build_app",forbidden)
+    monkeypatch.setattr(s8mod,"_run_codesign_entitlements",forbidden)
+    result=evaluate_row21_retained_reverification(evidence_dag_retained_row21)
+    assert result.passed is True
+    assert calls==0
+~~~
+
+316-row RED:
+
+~~~python
+@pytest.mark.parametrize(
+    "normative_row",NORMATIVE_ADVERSARIAL_ROWS,ids=lambda row:row.row_id
+)
+def test_every_rev18_adversarial_row_executes_governing_behavior(normative_row):
+    descriptor=descriptor_for(normative_row)
+    observation=execute_descriptor(descriptor)
+    assert observation.executor_id==descriptor.executor_id
+    assert observation.fixture_builder_id==descriptor.fixture_builder_id
+    assert observation.mutation_action_id==descriptor.mutation_action_id
+    assert observation.observed_kind is descriptor.expected_kind
+    assert observation.observed_failure_code is descriptor.expected_failure_code
+~~~
+
+Mapping meta-tests require:
+
+- normative rows == 316;
+- descriptors == 316;
+- ids exactly REV18-ADV-001 through REV18-ADV-316;
+- no duplicate/unmapped/extraneous descriptor;
+- no empty executor/builder/action/outcome;
+- no no-op executor or unconditional PASS;
+- executor consumes fixture_builder_id, mutation_action_id and expected outcome;
+- changing action id changes behavior or fails descriptor validation;
+- each executor ultimately invokes the governing production callable.
+
+Also implement every named Tier-1 row from §9, row 19 phase-aware conjunction over rows 1–18 and row 20 P23 self-excluding predicate coverage.
+
+RED command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_gate.py tests/gate0/unit/test_evidence_adversarial.py -q
+~~~
+
+Expected RED reason: gate/adversarial imports fail.
+
+Minimal implementation: table-driven 21-row evaluators; row 21 repository-only path; immutable spec parser bound to exact spec blob; complete descriptor registry and behavior dispatcher; no family-sampling shortcut.
+
+GREEN command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_gate.py tests/gate0/unit/test_evidence_adversarial.py -q
+~~~
+
+Expected GREEN result: all Task-13 tests pass and exactly 316 adversarial parameter identities execute.
+
+Exact commit:
+
+~~~bash
+git add src/gate0/feasibility/macos_stage_b_evidence_gate.py tests/gate0/unit/test_evidence_gate.py tests/gate0/unit/test_evidence_adversarial.py tests/gate0/unit/evidence_dag_adversarial_cases.py
+git commit -m "feat(gate0): add complete Tier-1 gate"
+~~~
+
+### Task 14 — orchestrator and non-live CLI
+
+Files: Task-14 paths.
+
+Dependencies: Tasks 7,8,9,10,11,12,13.
+
+Concrete RED content:
+
+~~~python
+def test_orchestrator_records_exact_actual_gate_result(evidence_dag_orchestrator):
+    gate=evidence_dag_orchestrator.evaluate_generation_gate()
+    s11=evidence_dag_orchestrator.serialize_s11_with(gate)
+    assert json.loads(s11)["tier1_gate_state"]==("PASS" if gate.passed else "FAIL")
+
+def test_cli_has_no_n5_subject_retargeting_argument(evidence_dag_cli_parser):
+    options={o for a in evidence_dag_cli_parser._actions for o in a.option_strings}
+    assert options.isdisjoint({"--app","--bundle","--signed-app","--app-path","--bundle-path"})
+~~~
+
+Additional RED nodes reject N4b before N4a, N6 before N5, N7 before S10 and every Generation-B entry while baseline is NOT_OBSERVED.
+
+RED command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_orchestrator.py tests/gate0/unit/test_stage_b_evidence_dag_cli.py -q
+~~~
+
+Expected RED reason: orchestrator/CLI imports fail.
+
+Minimal implementation: orchestrator sequences typed outputs and passes exact Task-13 Tier1GateResult to Task-12 serializer. CLI provides only static-check, tier1-preentry and verify-package; it has no build/sign/live/Generation-B command and no N5 subject selector.
+
+GREEN command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_evidence_orchestrator.py tests/gate0/unit/test_stage_b_evidence_dag_cli.py -q
+~~~
+
+Expected GREEN result: all Task-14 tests pass.
+
+Exact commit:
+
+~~~bash
+git add src/gate0/feasibility/macos_stage_b_evidence_orchestrator.py scripts/stage-b-evidence-dag.py tests/gate0/unit/test_evidence_orchestrator.py tests/gate0/unit/test_stage_b_evidence_dag_cli.py
+git commit -m "feat(gate0): add evidence DAG orchestration"
+~~~
+
+### Task 15 — static shell boundary and unconditional scratch ignore
+
+Files: Task-15 paths.
+
+Dependencies: Tasks 8,14.
+
+No test executes the shell script, Swift or codesign.
+
+Concrete RED content:
+
+~~~python
+def test_shell_contract_exact(evidence_dag_script_text):
+    contract=parse_stage_b_shell_contract(evidence_dag_script_text)
+    assert set(contract.required_nonempty_variables)=={
+        "GATE0_STAGE_B_FROZEN_S2",
+        "GATE0_STAGE_B_SEALED_DESTINATION",
+        "STAGE_B_SIGN_IDENTITY",
+    }
+    codesign=next(
+        c for c in contract.commands
+        if "/usr/bin/codesign" in c.argv_tokens and "--sign" in c.argv_tokens
+    )
+    assert "$STAGE_B_SIGN_IDENTITY" in codesign.argv_tokens
+    assert "$GATE0_STAGE_B_FROZEN_S2" in codesign.argv_tokens
+    assert "$GATE0_STAGE_B_SEALED_DESTINATION" in codesign.argv_tokens
+
+def test_shell_forbidden_fallbacks_absent(evidence_dag_script_text):
+    contract=parse_stage_b_shell_contract(evidence_dag_script_text)
+    assert set(contract.referenced_variables).isdisjoint({
+        "STAGE_B_DISCOVERY","STAGE_B_ENTITLEMENTS",
+        "STAGE_B_OUTPUT_ROOT","STAGE_B_BUILD_ROOT",
+    })
+~~~
+
+Additional RED nodes:
+
+- each required variable has an explicit non-empty guard;
+- frozen-S2 variable is actual codesign entitlement argument;
+- sealed destination is actual build/copy destination and codesign subject;
+- signing identity is actual codesign identity;
+- discovery/render commands absent;
+- no codesign entitlement extraction in shell;
+- no designated-requirement scratch emission;
+- no alternate output/app path;
+- .stage-b-build/ exists exactly in root .gitignore.
+
+RED command:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_evidence_build_boundary.py -q
+~~~
+
+Expected RED reason: the frozen-base shell re-runs discovery/rendering, uses historical fallback variables, does its own N5-style extraction/requirement capture and lacks the new exact static contract.
+
+Minimal implementation:
+
+- require only the three verifier variables above;
+- remove historical discovery/render/output fallback inputs;
+- use frozen S2 as actual codesign entitlements file;
+- use sealed destination as only application destination/subject;
+- use verifier signing identity as actual sign identity;
+- keep build/sign/verify commands but do not perform N5 extraction in shell;
+- use absolute system executable paths where practical;
+- add exactly .stage-b-build/ to root .gitignore.
+
+GREEN commands:
+
+~~~bash
+PYTHONPATH=src "$GATE0_PY" -m pytest tests/gate0/unit/test_stage_b_evidence_build_boundary.py -q
+bash -n scripts/stage-b-build-app.sh
+~~~
+
+Expected GREEN result: static unit test passes and bash -n exits zero; no build/sign process executes.
+
+Exact commit:
+
+~~~bash
+git add scripts/stage-b-build-app.sh tests/gate0/unit/test_stage_b_evidence_build_boundary.py .gitignore
+git commit -m "refactor(gate0): bind static Stage-B build boundary"
+~~~
+
+### Task 16 — full verification, independent code review and implementation receipt
+
+File: Task-16 path.
+
+Dependencies: Tasks 14,15.
+
+This task runs only under separate implementation authorization.
+
+#### FV1 — exact new collection / zero-skip proof
+
+Run collect-only over all 20 new test files and save .git/g0-rev18-new.collect.txt. Run the same list with -q -ra and save .git/g0-rev18-new.run.txt. A Python parser imports EXPECTED_NEW_TEST_NODE_IDS from tests/gate0/unit/evidence_dag_interface_manifest.py and requires exact sorted collection equality.
+
+The run parser requires exit zero and summary counts:
+
+failed=0
+skipped=0
+xfailed=0
+xpassed=0
+
+This is a machine proof, not pytest-exit-only acceptance.
+
+#### FV2 — full baseline-equivalence proof
+
+Run full tests/gate0 collect-only and full -q -ra. Parse with the exact §4 count parser.
+
+Require exact current node-id set:
+
+baseline.collected_node_ids union EXPECTED_NEW_TEST_NODE_IDS
+
+Require no historical disappearance and no extra node.
+
+Require:
+
+- failed=0;
+- skipped equals baseline skipped;
+- deselected equals baseline deselected;
+- xfailed equals baseline xfailed;
+- xpassed equals baseline xpassed;
+- passed equals baseline passed + len(EXPECTED_NEW_TEST_NODE_IDS).
+
+#### FV3 — closed side-effect/import/call-site allowlist
+
+Run a stdlib AST scanner over src/gate0/feasibility/macos_stage_b_evidence_*.py and scripts/stage-b-evidence-dag.py.
+
+Allowed process-launch sites exactly:
+
+- macos_stage_b_evidence_git.py::_run_git
+- macos_stage_b_evidence_boundary.py::_run_stage_b_build_process
+- macos_stage_b_evidence_s8.py::_run_codesign_entitlements
+
+The scanner resolves direct and aliased imports. Outside those leaves it rejects subprocess.run/Popen/call/check_call/check_output and aliases. Everywhere it rejects shell=True, os.system, os.popen, os.spawn*, os.exec*, socket/network/HTTP clients and package-install invocation. It rejects os.walk, Path.glob and Path.rglob outside the declared bounded _OSBackedCensusFS implementation.
+
+For the three allowed leaves it additionally checks fixed argv families:
+
+- _run_git first executable is git and no network Git subcommand is admitted;
+- _run_stage_b_build_process is /bin/bash plus repository-resolved scripts/stage-b-build-app.sh;
+- _run_codesign_entitlements is /usr/bin/codesign -d --entitlements :- plus verifier-private subject.
+
+Inspect shell separately with parse_stage_b_shell_contract.
+
+#### FV4 — evidence/runtime honesty
+
+If implementation receipt exists, require exact fields:
+
+PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED
+GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE
+PROFILE_FREEZE_MEASUREMENT_EXECUTED=NO
+VENV_PROVISIONING_EXECUTED=NO
+DEPENDENCY_INSTALL_EXECUTED=NO
+BUILD_SIGN_EXECUTED=NO
+GENERATION_B_EXECUTED=NO
+LIVE_STAGE_B_EXECUTED=NO
+PROVIDER_MODEL_ACTIVITY=NO
+PROTECTED_MEDIA_TOUCHED=NO
+
+Reject contradictory YES/MEASURED claims.
+
+#### FV5 — exact changed-path allowlist
+
+Compute git diff --name-only G0_REV18_IMPLEMENTATION_BASE HEAD and require subset of §11 write paths only.
+
+#### FV6 — immutable protected surfaces
+
+Require:
+
+- Revision-18 spec blob 21e651503bff6dc2b369ad45923d16a3af8adf1c
+- Revision-18 ruling blob 97c8c7e0ebddad715bf1002a44d71720965735d9
+- final owner approval blob 3f6230e8663e4267eddf7cada1608ea5396708b2 at its pinned commit
+- v1 plan blob 18ba38319aa67ed0995cb2cc3f8d04937f188dcc
+- v2 plan blob e0eae8ea0a34a5f06c6d0d4e9ea11e62dc4ab1f2
+- v3 plan blob equals G0_REV18_APPROVED_PLAN_BLOB.
+
+Require git diff --exit-code over protected current C²/Stage-B contract/schema/worker/controller/macos paths and tests/gate0/conftest.py.
+
+#### FV7 — shell syntax
+
+~~~bash
+bash -n scripts/stage-b-build-app.sh
+~~~
+
+Expected zero. No shell execution beyond syntax parser.
+
+#### FV8 — full interface-shape manifest
+
+Use inspect/dataclasses/importlib to compare each ExpectedInterface, ExpectedEnum and ExpectedDataclass record exactly. Parameter names/order, annotations, return annotations, fields/order/types, frozen status and enum values must match. Missing/extra entries fail.
+
+Also run unresolved-work-marker scan over new production/test-support code with the four standard marker tokens assembled by string concatenation so the plan itself does not contain them as literals.
+
+#### Mandatory repetition
+
+Run FV1–FV8:
+
+1. before independent code review;
+2. after every accepted remediation;
+3. after implementation receipt commit.
+
+After first PASS, request independent code review of exact candidate. Reviewer focus includes stable Census A/B, 32-hop precedence, M1R layering, exact native serialization, N4a A/B/C isolation, opaque-handle origin, build path/env safety, positive N5 binding, P19/P20, production-call-site row 21 and all 316 behavior descriptors.
+
+Consume review with receiving-code-review. Any unexpected failure routes through systematic-debugging. Do not widen Revision 18 to satisfy review feedback without separate owner architecture authority.
+
+Implementation receipt records exact implementation candidate SHA, baseline receipt content/digest summary, all FV results, independent review identity/disposition, changed paths and activity-honesty fields.
+
+Exact receipt commit:
+
+~~~bash
+git add docs/agent-runs/run-20260923-gate0-rev18-implementation-v1/implementation-receipt.md
+git commit -m "docs(gate0): record Revision-18 implementation verification"
+~~~
+
+Then rerun FV1–FV8 once more from receipt commit.
+
+## 13. Task graph and acyclicity
+
+Exact dependencies:
+
+- Task 1: none
+- Task 2: 1
+- Task 3: 1,2
+- Task 4: 1
+- Task 5: 1,4
+- Task 6: 2,3,4,5
+- Task 7: 4,6
+- Task 8: 1,6
+- Task 9: 2,4,7,8
+- Task 10: 6,8,9
+- Task 11: 4,5,9,10
+- Task 12: 1,7,10,11
+- Task 13: 1,2,3,4,5,6,7,8,9,10,11,12
+- Task 14: 7,8,9,10,11,12,13
+- Task 15: 8,14
+- Task 16: 14,15
+
+One explicit topological order is:
+
+1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16
+
+Every dependency points to an earlier producer. The graph is acyclic. §11 contains zero duplicate writer paths. Historical tests/gate0/conftest.py remains unchanged.
+
+Rolling-frontier parallelism is allowed only when the full predecessor set is complete and writer paths are disjoint.
+
+## 14. Six-Cycle refinement before freeze
+
+### Cycle 1 — FACTUAL
+
+Re-resolve exact spec/ruling/owner/v1/v2/moderator/reviewer blobs and confirm current evidence remains NOT_OBSERVED.
+
+### Cycle 2 — CONSISTENCY
+
+Cross-check every V3-01 through V3-20 closure against §§5–13. Cross-check P1–P25 owners, 21 Tier-1 row names and v2 closed surfaces.
+
+### Cycle 3 — CONTRACT
+
+Machine-check all shared types/signatures through one static manifest. Check P20 set non-selection, M1R no parser selector, exact N4a five fields and exact S1-to-renderer-to-S2-to-signer continuity.
+
+### Cycle 4 — EXECUTABILITY / TDD
+
+Verify Tasks 1–15 each contain exact files, dependency set, concrete RED content, RED command/reason, minimal implementation, GREEN command/result, git add and git commit. Verify Task 16 commands require no new dependency.
+
+### Cycle 5 — SECURITY / PROVENANCE
+
+Falsify forged handles, path/symlink substitution, hostile env inheritance, row-21 forbidden call sites, oracle A/B/C production reachability, foreign P20 Mode-B digest and 316 descriptor behavior mapping.
+
+### Cycle 6 — HANDOFF / CONVERGENCE
+
+Require all twenty v3 findings closed, graph acyclic, duplicate writer paths zero, protected surfaces immutable and no implementation/runtime activity performed in this planning turn.
+
+## 15. Plan-review acceptance checklist
+
+Independent review must mechanically attempt to falsify:
+
+1. failed v1 unchanged;
+2. failed v2 unchanged;
+3. Revision-18 spec/ruling/owner unchanged;
+4. V3-01 through V3-20 mapped to exact plan surfaces;
+5. P1–P25 implementation/test ownership complete;
+6. Tier-1 rows 1–21 named and executable;
+7. exactly 316 behavior descriptors;
+8. evidence_dag_ fixture prefix has no existing collision;
+9. historical verifier_identity untouched;
+10. no load-bearing bare placeholder type;
+11. P20 closed digest set non-selectable;
+12. production M1R parser non-selectable;
+13. build environment begins from empty mapping;
+14. exact same-object S1-renderer-S2-signer chain enforced;
+15. exact-type forged N4a/N5 handles fail before private leaves;
+16. stable-census matrix contains all 21 laws;
+17. row 21 patches actual production call sites;
+18. row 21 loads retained event-time RESULT provenance as a record;
+19. hop-limit/cycle competing case returns hop-limit at 32 expansions;
+20. Task 15 uses structural shell parser plus bash -n only;
+21. FV1 proves exact collection and zero unexpected skipped/xfailed;
+22. FV2 proves exact baseline plus additive set;
+23. FV3 is a closed positive call-site allowlist;
+24. FV8 checks full interface shape;
+25. Tasks 1–15 are TDD-complete;
+26. Task 16 is executable;
+27. task graph acyclic;
+28. duplicate writer paths zero;
+29. no unresolved work marker in governed new code;
+30. no architecture widening;
+31. current evidence remains NOT_OBSERVED;
+32. implementation remains separately unauthorized.
+
+## 16. Planning-turn terminal state
+
+PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED
+
+GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE
+
+IMPLEMENTATION_AUTHORIZED=NO
+
+IMPLEMENTATION_EXECUTED=NO
+
+PROFILE_FREEZE_MEASUREMENT_EXECUTED=NO
+
+VENV_PROVISIONING_EXECUTED=NO
+
+DEPENDENCY_INSTALL_EXECUTED=NO
+
+BUILD_SIGN_EXECUTED=NO
+
+GENERATION_B_EXECUTED=NO
+
+LIVE_STAGE_B_EXECUTED=NO
+
+PROVIDER_MODEL_ACTIVITY=NO
+
+PROTECTED_MEDIA_TOUCHED=NO
+
+INDEPENDENT_CERTIFICATION_CLAIMED=NO
+
+Author-side completion may stop only at:
+
+READY_FOR_INDEPENDENT_PLAN_REVIEW
+
+Independent review and later owner authorization remain separate acts.
