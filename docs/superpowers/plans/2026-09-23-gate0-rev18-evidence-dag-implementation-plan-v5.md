@@ -1847,7 +1847,7 @@ This section is normative. No implementation file may redefine expected truth.
         "type": "str"
       },
       {
-        "name": "observation_probe_id",
+        "name": "probe_id",
         "type": "str"
       }
     ],
@@ -2850,7 +2850,7 @@ This section is normative. No implementation file may redefine expected truth.
         "type": "str"
       },
       {
-        "name": "fixture_builder_id",
+        "name": "builder_id",
         "type": "str"
       },
       {
@@ -2866,7 +2866,7 @@ This section is normative. No implementation file may redefine expected truth.
         "type": "str"
       },
       {
-        "name": "observation_probe_id",
+        "name": "probe_id",
         "type": "str"
       },
       {
