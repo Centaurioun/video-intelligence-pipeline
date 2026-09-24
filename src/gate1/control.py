@@ -22,6 +22,7 @@ from .accounting import (
     frozen_population_document,
 )
 from .artifacts import write_run
+from .canonical import sha256_hex
 from .errors import ErrorCode, Gate1Error
 from .evaluation import FrozenLabels, MetricRules, evaluate
 from .ranking import RankingInput, rank
@@ -121,7 +122,17 @@ def _build_payloads(spec: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "comparison.json": {"schema_version": "1.0", "comparison_id": str(spec["comparison_id"])},
         "capability_descriptors.jsonl": [
-            {"capability_id": f"cap-{arm.arm_id}", "fixture_kind": "SYNTHETIC"} for arm in arms
+            {
+                "capability_id": f"cap-{arm.arm_id}",
+                "capability_revision": "synthetic-rev-1",
+                "operation": "synthetic_rank",
+                "input_modalities": [{"modality": "text", "mode": "query"}],
+                "output_modalities": [{"modality": "vector"}],
+                "config_digest": sha256_hex({"arm_id": arm.arm_id, "fixture": "synthetic"}),
+                "provenance_refs": [{"artifact_id": "synthetic-provenance"}],
+                "fixture_kind": "SYNTHETIC",
+            }
+            for arm in arms
         ],
         "source_split.json": {
             "schema_version": "source_split.v1", "members": members, "relations": [],

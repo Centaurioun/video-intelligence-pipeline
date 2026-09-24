@@ -17,6 +17,20 @@ from gate1.types import UnitId
 from gate1.verify import VerifiedRun, verify_run
 
 
+def complete_descriptor(**updates):
+    value = {
+        "capability_id": "cap-a", "capability_revision": "synthetic-rev-1",
+        "operation": "synthetic_rank",
+        "input_modalities": [{"modality": "text", "mode": "query"}],
+        "output_modalities": [{"modality": "vector"}],
+        "config_digest": "a" * 64,
+        "provenance_refs": [{"artifact_id": "synthetic-provenance"}],
+        "fixture_kind": "SYNTHETIC",
+    }
+    value.update(updates)
+    return value
+
+
 def payloads():
     population = freeze_population([UnitId("u1"), UnitId("u2")], [])
     members = [
@@ -27,7 +41,7 @@ def payloads():
     ]
     return {
         "comparison.json": {"schema_version": "1.0", "comparison_id": "cmp-1"},
-        "capability_descriptors.jsonl": [{"capability_id": "cap-a", "fixture_kind": "SYNTHETIC"}],
+        "capability_descriptors.jsonl": [complete_descriptor()],
         "source_split.json": {"schema_version": "source_split.v1", "members": members,
                               "relations": [], "relations_digest": SourceRelation.relations_digest(())},
         "frozen_population.json": frozen_population_document(population),
@@ -274,3 +288,16 @@ def test_malformed_disposition_row_is_a_typed_error(tmp_path):
     rewrite(root, "unit_dispositions.jsonl", [{"disposition": "SUCCEEDED"}])
     with pytest.raises(Gate1Error, match="INVALID_ARTIFACT_PAYLOAD"):
         verify_run(root)
+
+
+def test_incomplete_capability_descriptor_is_rejected(tmp_path):
+    """T10-3 (descriptor half): the verifier must semantically validate descriptors."""
+    root = build(tmp_path / "desc")
+    rewrite(root, "capability_descriptors.jsonl", [{"capability_id": "cap-a", "fixture_kind": "SYNTHETIC"}])
+    with pytest.raises(Gate1Error, match="MISSING_DESCRIPTOR_FIELD"):
+        verify_run(root)
+
+
+def test_valid_synthetic_descriptor_is_accepted(tmp_path):
+    root = build(tmp_path / "desc-ok")
+    verify_run(root)

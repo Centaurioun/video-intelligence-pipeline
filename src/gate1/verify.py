@@ -14,6 +14,7 @@ from typing import Any
 from .accounting import AttemptRecord, FrozenPopulation, UnitDisposition, account_units
 from .artifacts import ARTIFACT_MANIFEST_PATH, load_closed_run, synthetic_v1_registry
 from .canonical import canonical_json_loads, sha256_hex
+from .descriptors import validate_descriptor
 from .errors import ErrorCode, Gate1Error
 from .splits import FrozenSplit, SourceRecord, SourceRelation, validate_split
 from .types import (
@@ -123,6 +124,16 @@ def _verify_result(result: Mapping[str, Any]) -> None:
         text = str(value).lower()
         if any(term in text for term in _CLAIM_TERMS):
             _fail("SYNTHETIC_NONCLAIM_VIOLATION", f"result.json:{key} claims real standing")
+
+
+def _verify_descriptors(rows: object, name: str) -> None:
+    """T10-3: capability descriptors must satisfy the closed descriptor contract."""
+    if not isinstance(rows, list) or not rows:
+        _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be a non-empty list of descriptors")
+    for row in rows:
+        if not isinstance(row, Mapping):
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: descriptor rows must be objects")
+        validate_descriptor(dict(row))
 
 
 def _verify_split(projection: Mapping[str, Any]) -> None:
@@ -259,6 +270,7 @@ def verify_run(root: Path) -> VerifiedRun:
     result = _mapping(payloads["result.json"], "result.json")
     _verify_result(result)
     _verify_evidence_classes(payloads)
+    _verify_descriptors(payloads["capability_descriptors.jsonl"], "capability_descriptors.jsonl")
     _verify_split(_mapping(payloads["source_split.json"], "source_split.json"))
 
     population = _frozen_population(_mapping(payloads["frozen_population.json"], "frozen_population.json"))
