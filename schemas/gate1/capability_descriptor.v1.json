@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/capability-descriptor.v1.json",
+  "type": "object",
+  "required": [
+    "capability_id",
+    "capability_revision",
+    "operation",
+    "input_modalities",
+    "output_modalities",
+    "config_digest",
+    "provenance_refs"
+  ],
+  "properties": {
+    "capability_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capability_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input_modalities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "modality"
+        ],
+        "properties": {
+          "modality": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "enum": [
+              "query",
+              "source",
+              "context",
+              "candidate"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "output_modalities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "modality"
+        ],
+        "properties": {
+          "modality": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "enum": [
+              "query",
+              "source",
+              "context",
+              "candidate"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "input_mode": {
+      "type": "string"
+    },
+    "canonical_space_ref": {
+      "$ref": "#/$defs/typedRef"
+    },
+    "canonical_representation_ref": {
+      "$ref": "#/$defs/typedRef"
+    },
+    "config_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "requested_model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "resolved_model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "model_status": {
+      "enum": [
+        "NOT_OBSERVED",
+        "REQUESTED",
+        "OBSERVED"
+      ]
+    },
+    "provider_family": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "provider_status": {
+      "enum": [
+        "NOT_OBSERVED",
+        "REQUESTED",
+        "OBSERVED"
+      ]
+    },
+    "backend": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "backend_status": {
+      "enum": [
+        "NOT_OBSERVED",
+        "REQUESTED",
+        "OBSERVED"
+      ]
+    },
+    "runtime": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "runtime_status": {
+      "enum": [
+        "NOT_OBSERVED",
+        "REQUESTED",
+        "OBSERVED"
+      ]
+    },
+    "api_revision": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "api_status": {
+      "enum": [
+        "NOT_OBSERVED",
+        "REQUESTED",
+        "OBSERVED"
+      ]
+    },
+    "timing_semantics": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "timing_status": {
+      "enum": [
+        "NOT_OBSERVED",
+        "REQUESTED",
+        "OBSERVED"
+      ]
+    },
+    "validation_status": {
+      "enum": [
+        "NOT_OBSERVED",
+        "REQUESTED",
+        "OBSERVED"
+      ]
+    },
+    "provenance_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "fixture_kind": {
+      "enum": [
+        "SYNTHETIC",
+        "OBSERVED"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "typedRef": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "source_occurrence_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_revision_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attempt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_decision_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "capability_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "representation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evaluation_input_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "report_artifact_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
