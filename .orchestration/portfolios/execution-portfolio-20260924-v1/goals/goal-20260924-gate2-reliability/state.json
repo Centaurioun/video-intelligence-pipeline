@@ -24,7 +24,7 @@
   "resumed_from_handoff_sha": "2d812d7d295a46e0bc654443d8f5832d2c3834e1",
   "dependency_satisfied_by_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
   "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
-  "pending_owner_action": "NONE; CONTINUE_TASK_5_ONWARD_WITH_DEEPSEEK",
+  "pending_owner_action": "REVIEW_TASK_5_CANDIDATE_950c864b_BEFORE_TASK_6",
   "task2_review_result": {
     "spec_compliance": "PASS",
     "code_quality": "PASS",
@@ -68,5 +68,18 @@
   "implementation_start_head_sha": "da2f861b772af0f8b2d481275c62894a1a2f6d51",
   "approved_spec_blob_sha": "90fe697995f141f25f783fa8a972c11961df9f8d",
   "approved_plan_blob_sha": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
-  "substantive_checkpoint_sha": "84ee91f9463f0806362a2307db211d807aab1cf8"
+  "substantive_checkpoint_sha": "84ee91f9463f0806362a2307db211d807aab1cf8",
+  "candidate_unaccepted_head_sha": "950c864b",
+  "task5_status": "CANDIDATE_UNACCEPTED_REVIEW_PENDING",
+  "task5_review_result": {
+    "spec_compliance": "NOT_STARTED",
+    "code_quality": "NOT_STARTED",
+    "implementation_commit": "950c864b",
+    "controller_verified_tests": "6 passed task suites; 13 passed with Root-C regression entrypoint; 88 passed full Root-C regression; 41 passed whole tests/gate2",
+    "open_findings": [
+      "F-5.1 observe_generation raises the NOT_OBSERVED condition instead of populating RootCObservation.not_observed with a reasoned availability; the review must verdict this",
+      "F-5.2 Root-C order_source_bindings checks duplicate location before duplicate revision, so a duplicated revision against a different revision id is not rejected; observation only, Root-C read-only, not repaired, no contract delta yet"
+    ],
+    "produced_contract_delta": false
+  }
 }
