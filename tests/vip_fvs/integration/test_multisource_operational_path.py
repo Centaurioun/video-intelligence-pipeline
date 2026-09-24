@@ -194,6 +194,12 @@ def test_stale_or_policy_mismatched_binding_fails_closed(tmp_path: Path):
     with pytest.raises(ValueError, match="SOURCE_POLICY_REVISION_MISMATCH"):
         run_multi_source(_request((mismatched_binding,), tmp_path / "index-2", "run-5/b"))
 
+    expired_policy = replace(bindings[0].inventory.policy_decision, expires_at="2000-01-01T00:00:00Z")
+    expired_inventory = replace(bindings[0].inventory, policy_decision=expired_policy)
+    expired_binding = replace(bindings[0], inventory=expired_inventory)
+    with pytest.raises(ValueError, match="SOURCE_POLICY_NOT_EFFECTIVE_ALLOW"):
+        run_multi_source(_request((expired_binding,), tmp_path / "index-3", "run-5/c"))
+
 
 def test_index_sources_cli_emits_machine_readable_provenance(
     tmp_path: Path, synthetic_media, capsys: pytest.CaptureFixture[str],

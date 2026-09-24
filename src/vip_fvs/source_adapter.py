@@ -8,6 +8,7 @@ their native contracts.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 from pathlib import Path
 import re
@@ -16,7 +17,7 @@ from typing import Any
 from gate0.contracts.types import ArtifactEnvelope
 from gate0.identity import digest_bytes, opaque_id
 from gate0.inventory import InventoryPayload, ProbeEvidence, RevisionRef, SourceOccurrence
-from gate0.policy import PolicyDecision
+from gate0.policy import PolicyDecision, PolicyDenied, PolicyUseContext, require_allow
 from gate0.stages.inventory import inventory
 from .real_source_probe import ProbeFailure, probe_real_source
 
@@ -110,6 +111,21 @@ def order_source_bindings(bindings: tuple[SourceBinding, ...] | list[SourceBindi
             raise ValueError("SOURCE_POLICY_REVISION_MISMATCH")
         if binding.policy_decision_ref != policy.policy_decision_id:
             raise ValueError("SOURCE_POLICY_REFERENCE_MISMATCH")
+        try:
+            require_allow(PolicyUseContext(
+                revision_id=revision,
+                operation="DISCOVER",
+                purpose="DISCOVER",
+                artifact_type="source_manifest",
+                provider_model_boundary=policy.provider_model_boundary,
+                retention_class=policy.retention_class,
+                now=datetime.now(timezone.utc).isoformat(),
+                expected_egress_manifest_digest=policy.egress_manifest_digest,
+                discovery_decision=policy,
+                processing_decision=None,
+            ))
+        except PolicyDenied as exc:
+            raise ValueError(f"SOURCE_POLICY_NOT_EFFECTIVE_ALLOW:{exc}") from exc
         if binding.custody_state != "PRESERVED":
             raise ValueError("SOURCE_CUSTODY_NOT_PRESERVED")
         inventory_refs = getattr(inventory, "revision_refs", None)
