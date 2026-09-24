@@ -7,7 +7,7 @@
   "implementation_start_head_sha": "0150c8396ba39a2fa254edb7ff01c54ed5fb8a34",
   "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
   "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
-  "status": "SYNTHETIC_ONLY_NOT_CERTIFIED_OPEN_FINDINGS",
+  "status": "STRUCTURAL_CLOSURE_COMPLETE_PENDING_FINAL_REVIEW",
   "transfer_target": "DEEPSEEK",
   "historical_stop_record": {
     "status": "STOPPED_BY_AUTHORITY",
@@ -25,7 +25,7 @@
     "unchanged": true
   },
   "inherited_accepted_frontier": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
-  "substantive_code_head": "b2fdff6e75e04f592a9b168084680a4b2f4a0e72",
+  "substantive_code_head": "2affc26d610326b76a417a4957486036dacce123",
   "accepted_tasks": [
     {
       "task": 1,
@@ -166,7 +166,11 @@
     "bb3d8ac8",
     "dae31f57",
     "f13e4e6d",
-    "b2fdff6e"
+    "b2fdff6e",
+    "a86a79f4",
+    "54fbc3b5",
+    "67f0074a",
+    "2affc26d"
   ],
   "produced_contract_deltas": [
     {
@@ -192,12 +196,9 @@
     }
   ],
   "open_problems": [
-    "No Critical finding remains open; all five Task-10 Criticals and the whole-branch sealed-bytes finding are fixed.",
-    "Task 9: T9-1 (payload schema_version never validated) and the T9-2 remainder (no unique artifact IDs or parent/input refs) remain open.",
-    "Task 12: the remainder of T12-2 (full JSON-Schema conformance of the remaining emitted payloads) remains open.",
-    "Whole-branch review new issue: evaluation_envelope.json is a schema_version-only placeholder never validated by validate_envelope.",
-    "E-DELTA-3 remains NEEDS_ARCHITECTURE_REVIEW (operation axis-eligibility unresolved); no classification was invented.",
-    "No scoped re-review has been performed for the ten remediation commits made after the three review lanes.",
+    "The single independent final re-review of 326d7bf4..2affc26d was dispatched and has NOT returned a verdict; terminal acceptance per the owner's criteria therefore remains unconfirmed.",
+    "No Critical or Important structural finding is known to be open from the controller's own verification.",
+    "E-DELTA-2 remains the only shared-surface deferred work (scripts/verify-workspace.sh allowlist); assigned to the separate Workspace Verifier root and NOT edited by Root E.",
     "The workspace verifier reports four failures: branch is not main; reference-pack source/map integrity; prototype .env.local; and the src/gate1 allowlist (E-DELTA-2). Its high-confidence secret scan passes."
   ],
   "activity": {
@@ -227,5 +228,22 @@
       "evaluation_envelope.json is a schema_version-only placeholder never passed through validate_envelope -> OPEN"
     ],
     "top_remaining_risk_at_review_time": "label firewall did not inspect sealed bytes/digest preimage (since fixed)"
+  },
+  "owner_ruling_e_delta_3": {
+    "applied": true,
+    "commit": "a86a79f4",
+    "ruling": "operation and input_mode are MATERIAL capability fields and required pinned controls but NOT treatment-axis eligible; fixture_kind and provenance_refs are not treatment fields; representation/model/runtime/backend eligibility unchanged",
+    "implementation": "explicit treatment allowlist = MATERIAL_DESCRIPTOR_FIELDS - {operation, input_mode}"
+  },
+  "structural_closure": {
+    "schema_version_family_T9_1_T12_2": "artifact schema identifier (registry schema_version) vs payload-local version (payload_schema_version) are distinct and mechanically checked; registry declarations agree with every shipped schema const; drift -> UNSUPPORTED_SCHEMA_VERSION",
+    "registry_graph_T9_2": "14 stable unique artifact_ids, pipeline order, explicit parents (manifest declares 13); DUPLICATE_ARTIFACT_ID, DUPLICATE_ARTIFACT_PATH, DANGLING_ARTIFACT_REFERENCE, STAGE_INAPPROPRIATE_REFERENCE, CYCLIC_ARTIFACT_REFERENCE",
+    "evaluation_envelope": "composed from sealed ranking bytes and validated via validate_envelope(..., 'evaluation') in both producer and verifier; carries no payload-local schema_version because that closed field set has none",
+    "manifest_entry_closure_T9_4": "entries must be exactly {path,kind,schema_version,producer,digest} and the declared producer must match the registry"
+  },
+  "final_review": {
+    "range": "326d7bf464351c37a07885fdff2ab47cc5206485..2affc26d610326b76a417a4957486036dacce123",
+    "status": "DISPATCHED_NOT_RETURNED",
+    "swarm": "exactly one independent read-only reviewer"
   }
 }

@@ -3,11 +3,11 @@
   "portfolio_id": "execution-portfolio-20260924-v1",
   "root_id": "root-gate1-framework",
   "goal_id": "goal-20260924-gate1-framework",
-  "status": "SYNTHETIC_ONLY_NOT_CERTIFIED_OPEN_FINDINGS",
+  "status": "STRUCTURAL_CLOSURE_COMPLETE_PENDING_FINAL_REVIEW",
   "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
   "initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
   "implementation_start_head_sha": "0150c8396ba39a2fa254edb7ff01c54ed5fb8a34",
-  "current_head_sha": "b2fdff6e75e04f592a9b168084680a4b2f4a0e72",
+  "current_head_sha": "2affc26d610326b76a417a4957486036dacce123",
   "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
   "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
   "transfer_target": "DEEPSEEK",
@@ -295,7 +295,7 @@
     "matches_recorded_handoff": true
   },
   "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
-  "substantive_code_head_sha": "b2fdff6e75e04f592a9b168084680a4b2f4a0e72",
+  "substantive_code_head_sha": "2affc26d610326b76a417a4957486036dacce123",
   "closeout_pass": {
     "task_7_12_independent_review": "COMPLETE (three lanes; separate SPEC_COMPLIANCE and CODE_QUALITY verdict per task)",
     "e_delta_1": "ROOT_E_INTERNAL_PLAN_COMPLIANCE_FINDING -> remediated in 326d7bf4",
@@ -318,10 +318,7 @@
       "whole-branch sealed-bytes finding"
     ],
     "verified_findings_open": [
-      "T9-1",
-      "T9-2 remainder",
-      "T12-2 remainder",
-      "evaluation_envelope placeholder"
+      "none known (final independent verdict outstanding)"
     ],
     "root_e_internal_fix_commits": [
       "f51ae69f",
@@ -337,8 +334,20 @@
       "bb3d8ac8",
       "dae31f57",
       "f13e4e6d",
-      "b2fdff6e"
+      "b2fdff6e",
+      "a86a79f4",
+      "54fbc3b5",
+      "67f0074a",
+      "2affc26d"
     ],
-    "whole_branch_review": "SOUND_WITH_OPEN_FINDINGS (9 HOLDS / 3 PARTIAL / 0 VIOLATED)"
-  }
+    "whole_branch_review": "SOUND_WITH_OPEN_FINDINGS (9 HOLDS / 3 PARTIAL / 0 VIOLATED)",
+    "final_review": {
+      "range": "326d7bf464351c37a07885fdff2ab47cc5206485..2affc26d610326b76a417a4957486036dacce123",
+      "status": "DISPATCHED_NOT_RETURNED",
+      "swarm": "exactly one independent read-only reviewer"
+    }
+  },
+  "e_delta_1": "RESOLVED",
+  "e_delta_2": "DEFERRED_SHARED_CONTRACT_DELTA",
+  "e_delta_3": "RESOLVED_BY_OWNER_RULING"
 }
