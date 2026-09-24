@@ -35,16 +35,18 @@ Durable handoff:
 - Implementation start: `0150c8396ba39a2fa254edb7ff01c54ed5fb8a34`
 - Approved spec blob: `aee89d889cc1d699e07a1d660be88c1cb0de973e`
 - Approved plan blob: `85129c9f7c41c602bf481af9933a85102dfce0c4`
-- Current substantive code head: `b2fdff6e75e04f592a9b168084680a4b2f4a0e72`
-- Current remote bookkeeping head: `0f46817ce89548eb9a6d6e67d2fe4a6d5f4cd2d8`
-- Tasks 1–13 are implemented; Tasks 7–12 received independent closeout review. Task 10 was found non-compliant/unsound, then its Critical findings were reproduced and remediated. No Critical finding remains open.
-- E-DELTA-1 was correctly reclassified as Root-E-internal and remediated. E-DELTA-2 remains the true shared workspace-verifier contract delta and is not edited from Root E.
-- E-DELTA-3 remains **NEEDS_ARCHITECTURE_REVIEW / PENDING OWNER APPROVAL**. Proposed ruling for owner review: `operation` (and, by the same control-role logic, `input_mode`) remain material fields that must be pinned but are not treatment-axis eligible; `fixture_kind` and `provenance_refs` remain non-treatment fields governed by separate validation/lineage rules. Do not implement this proposal until the owner explicitly approves it.
-- Root E is **not terminally complete yet**. Four Root-E-owned plan obligations remain: T9-1/T12-2 schema-version alignment/enforcement, T9-2 registry identity + parent/input-ref remainder, and validation of the shipped `evaluation_envelope` rather than a schema-version-only placeholder.
-- The whole-branch review predates the final five remediation commits, so one bounded independent final re-review is still required after the structural closure fixes.
-- Current status: `PENDING_FINAL_STRUCTURAL_CLOSURE`, synthetic-only, not certified, no real benchmark/winner/Gate promotion.
+- **Terminal status:** `GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS`
+- Accepted substantive code head: `0c433a20a0da44266c4fac52a7934d1251c1d5f8`
+- Final remote bookkeeping head: `9b49e35a66d5bdea424eb12d3406bcabdb244773`
+- Tasks 1–13 are accepted for the authorized synthetic-only Root-E framework. Final focused re-review returned `ACCEPT`; no unresolved Critical or Important Root-E-owned finding remains.
+- E-DELTA-1 is resolved. E-DELTA-3 is resolved by explicit owner ruling: `operation` and `input_mode` remain material pinned controls but are not treatment-axis eligible; `fixture_kind` and `provenance_refs` remain non-treatment fields.
+- Schema-version alignment, closed registry identity/parent graph, evaluation-envelope validation, comparison document closure, ranking digest recomputation, and the final verifier hardening are closed in the accepted substantive frontier.
+- The only remaining produced shared contract delta is **E-DELTA-2**: `scripts/verify-workspace.sh` source authorization. It is assigned to Root H and was not edited by Root E.
+- Residual reviewer note: `ranking_artifact_ref` is shape-checked but not required to name `ranked_outputs`; reviewer found no remaining semantic forgery vector. Park this for convergence/reconsideration rather than reopening Root E absent new evidence.
+- Root E remains **synthetic-only / NOT certified**: no real benchmark, provider/model activity, winner declaration, Gate promotion, or production-readiness claim.
+- The external Goal-tool phase may still display a stale non-complete value; repository state/handoff are durable execution truth. Do not reopen Root E merely to chase UI/orchestrator phase metadata.
 
-Durable state/handoff paths:
+Durable state/handoff:
 `.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/state.json`
 `.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/handoff.json`
 
