@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-g0-rev18",
+  "original_goal_id": "goal-20260924-g0-rev18",
+  "successor_goal_id": "goal-20260924-g0-rev18-successor-v2",
+  "execution_terminal_status": "STOPPED_BY_AUTHORITY",
+  "successor_branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+  "successor_start_sha": "fbe5b0ca6670aae527ec2fa120eee929ca17ef4d",
+  "authorized_implementation_base_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
+  "approved_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
+  "approved_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
+  "latest_substantive_checkpoint_sha": "02dfb7aaba1588b33e33b644b61b2400f4e59aef",
+  "current_task": "Task 1",
+  "task1_status": "IN_PROGRESS",
+  "task1_changed_product_test_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "tests/gate0/unit/test_evidence_constants.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py"
+  ],
+  "task1_tests_run": [
+    {
+      "command": "PYTHONPATH=src \"$GATE0_PY\" -m pytest tests/gate0/unit/test_evidence_constants.py -q",
+      "result": "exit 4; test file absent on initial clean base; BOOTSTRAP/SETUP FAILURE only, not RED"
+    },
+    {
+      "command": "PYTHONPATH=src \"$GATE0_PY\" -m pytest tests/gate0/unit/test_evidence_constants.py -q",
+      "result": "exit 2; collection import failure before neutral interface scaffold; BOOTSTRAP/SETUP FAILURE only, not RED"
+    },
+    {
+      "command": "PYTHONPATH=src \"$GATE0_PY\" -m pytest tests/gate0/unit/test_evidence_constants.py -q",
+      "result": "exit 1; collection succeeded; 16 failed, 3 passed, 1 warning, 18 errors in 0.10s; behavioral RED accepted under owner ruling, although full per-test output was not retained"
+    },
+    {
+      "command": "PYTHONPATH=src \"$GATE0_PY\" -m pytest tests/gate0/unit/test_evidence_constants.py -q",
+      "result": "exit 1 after partial implementation; 8 failed, 29 passed, 1 warning; not GREEN"
+    }
+  ],
+  "behavioral_red_status": "OBSERVED_ACCEPTED_BY_OWNER_RULING; collection succeeded and tests executed against neutral scaffold; first two bootstrap failures excluded",
+  "green_status": "NOT_OBSERVED",
+  "task_review_status": "NOT_STARTED",
+  "unverified_wip_work": [
+    "Task 1 implementation is incomplete and failing; no GREEN run, focused regression, or independent Task-1 review occurred.",
+    "Initial RED run full per-test trace was not retained; captured summary was 16 failed, 3 passed, 1 warning, 18 errors. Owner later explicitly accepted this as behavioral RED after the prescribed neutral scaffold sequence.",
+    "A later test run after partial implementation was 8 failed, 29 passed, 1 warning; the WIP checkpoint is not an accepted implementation."
+  ],
+  "open_problem_ids": [],
+  "open_problem_notes": [
+    "No formal Problem ID recorded in the available Task-1 execution records."
+  ],
+  "produced_contract_deltas": [],
+  "python_native_closure_baseline": "NOT_OBSERVED",
+  "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
+  "transfer_target": "DEEPSEEK",
+  "next_action": "DeepSeek: verify this branch and checkpoint identities, inspect the four Task-1 paths and frozen V7 plan/spec, then continue Task 1 under the owner's accepted scaffold-then-behavioral-RED ruling. Treat commit 02dfb7a as incomplete WIP; establish GREEN, focused regression, and the required independent Task-1 review before acceptance. Do not change frozen authority or begin Tasks 2-16 before Task 1 acceptance.",
+  "latest_substantive_checkpoint_commit": {
+    "sha": "02dfb7aaba1588b33e33b644b61b2400f4e59aef",
+    "subject": "wip(gate0): checkpoint Codex work for DeepSeek handoff"
+  },
+  "transfer_checkpoint_classification": "unaccepted WIP; product/test paths committed as-is for executor transfer",
+  "pre_push_checks": {
+    "git_diff_cached_check": "PASS",
+    "scripts_verify_workspace_sh": {
+      "result": "FAIL with 3 checks",
+      "passes_relevant_to_transfer": [
+        "high-confidence secret scan has no tracked-file matches",
+        "source files are limited to authorized src/gate0 paths"
+      ],
+      "failures": [
+        "local branch is not main (expected for isolated successor worktree)",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ]
+    },
+    "tests_after_stop": "NOT_RUN"
+  }
+}
