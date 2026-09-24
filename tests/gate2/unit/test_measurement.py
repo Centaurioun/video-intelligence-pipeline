@@ -1,0 +1,578 @@
+"""Task-3 unit tests: attempts, measurements, omissions, and denominators.
+
+Every test here is local, synthetic, and deterministic.  No wall clock, no
+network, no provider, no real workload, and no inferential statistic is used.
+"""
+
+from __future__ import annotations
+
+from dataclasses import fields
+import json
+from pathlib import Path
+
+import pytest
+
+from gate2 import measurement
+from gate2.contracts import (
+    AccountingSummary,
+    AttemptRecord,
+    AttemptTerminalState,
+    Availability,
+    EvidenceClass,
+    MetricObservation,
+    MetricSummary,
+    ProtocolValidity,
+    SealedPreregistration,
+    seal_preregistration,
+)
+from gate2.measurement import (
+    AccountingError,
+    AttemptMeasurementRecord,
+    MeasurementError,
+    MeasurementRecordKind,
+    RunSentinelRecord,
+    parse_measurement_record,
+    reconcile_attempts,
+    validate_measurement_row,
+)
+
+FIXTURE_DIGEST = "f" * 64
+SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "gate2" / "measurement.json"
+GOVERNED_ARTIFACT_TYPES = (
+    "preregistration", "workload", "attempts", "observations",
+    "fault_recovery", "decision", "bundle",
+)
+LATENCY_SPEC = {
+    "metric_id": "latency",
+    "unit": "ms",
+    "derivation": "monotonic-clock",
+    "aggregation": "raw",
+    "required": True,
+    "denominator": "all attempts",
+    "exclusions": [],
+}
+
+
+def _preregistration(attempt_ids=("attempt-1", "attempt-2", "attempt-3"), metrics=None,
+                     allowed_exclusions=(), run_ids=("run-1",)):
+    payload = {
+        "schema_version": "1.0",
+        "protocol_version": "1.0",
+        "preregistration_id": "prereg-1",
+        "generation_id": "generation-1",
+        "parent_generation_id": None,
+        "execution_commit": "a" * 40,
+        "execution_digest": "b" * 64,
+        "root_c_commit": "c" * 40,
+        "workload_generator": "synthetic",
+        "workload_version": "1",
+        "seed": 7,
+        "scenario": "bounded-search-baseline",
+        "fixture_digests": {"fixture-1": FIXTURE_DIGEST},
+        "dimension_bounds": {"rows": {"minimum": 1, "maximum": 10}},
+        "expected_run_ids": list(run_ids),
+        "expected_attempt_ids": list(attempt_ids),
+        "fresh_process_requirements": {attempt_id: True for attempt_id in attempt_ids},
+        "fault_point": "none",
+        "fault_schedule": "none",
+        "fault_injection_confirmation": {"required": False, "method": "not-applicable"},
+        "metrics": [dict(metric) for metric in (metrics or [LATENCY_SPEC])],
+        "threshold": {"metric_id": "latency", "operator": "lte", "value": 100},
+        "threshold_rationale": "bounded local comparison question",
+        "runtime_identity": {"python": "3.12.13"},
+        "environment_identity": {"platform": "local"},
+        "configuration_identity": {"mode": "baseline"},
+        "resource_bounds": {"max_rows": 10, "max_seconds": 30},
+        "artifact_policy_refs": {
+            name: {"decision": "ALLOW", "decision_id": "policy-1"}
+            for name in GOVERNED_ARTIFACT_TYPES
+        },
+        "scope": "synthetic_local",
+        "allowed_exclusions": list(allowed_exclusions),
+    }
+    sealed = seal_preregistration(payload)
+    assert isinstance(sealed, SealedPreregistration)
+    return sealed
+
+
+def _attempt(attempt_id, terminal_state=AttemptTerminalState.COMPLETED,
+             validity=ProtocolValidity.VALID, run_id="run-1",
+             preregistration_id="prereg-1", exclusion_reason=None):
+    return AttemptRecord(run_id, attempt_id, f"process-{attempt_id}", terminal_state,
+                         validity, preregistration_id, exclusion_reason)
+
+
+def _row(attempt_id, value=4.0, metric_id="latency", unit="ms",
+         derivation="monotonic-clock", source_digest=FIXTURE_DIGEST, run_id="run-1"):
+    return MetricObservation(metric_id, unit, value, derivation, source_digest,
+                             run_id, attempt_id, None)
+
+
+def _unavailable(attempt_id, reason="probe did not return", metric_id="latency", unit="ms",
+                 derivation="monotonic-clock", source_digest=FIXTURE_DIGEST, run_id="run-1"):
+    return MetricObservation(metric_id, unit, None, derivation, source_digest, run_id,
+                             attempt_id, None, availability=Availability.NOT_OBSERVED,
+                             reason=reason)
+
+
+def _assertion_row(attempt_id, value=1, **overrides):
+    payload = {
+        "kind": "OBSERVATION",
+        "metric_id": "usable",
+        "unit": "boolean",
+        "value": value,
+        "derivation": "editorial-review",
+        "source_digest": FIXTURE_DIGEST,
+        "run_id": "run-1",
+        "attempt_id": attempt_id,
+        "evidence_class": "EDITORIAL_INFERENCE",
+        "availability": "OBSERVED",
+        "reason": None,
+        "is_assertion": True,
+        "subject_id": "revision-1",
+        "predicate": "usable",
+        "value_type": "boolean",
+        "producer": "human",
+        "producer_ref": "review-1",
+        "input_refs": ["artifact-1"],
+        "input_coverage": "full",
+        "uncertainty": "unknown",
+        "assertion_status": "ACTIVE",
+        "review_refs": [],
+        "retention_refs": [],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_complete_attempt_and_metric_population_reconciles():
+    preregistration = _preregistration()
+    attempts = [_attempt("attempt-1"), _attempt("attempt-2"), _attempt("attempt-3")]
+    observations = [_row("attempt-1", 4.0), _row("attempt-2", 6.0), _row("attempt-3", 8.0)]
+
+    summary = reconcile_attempts(preregistration, attempts, observations)
+
+    expected_ids = tuple(preregistration.payload["expected_attempt_ids"])
+    assert set(summary.attempt_ids) == set(preregistration.payload["expected_attempt_ids"])
+    assert summary.expected_attempt_ids == expected_ids
+    assert summary.attempt_ids == expected_ids
+    assert summary.attempt_records == tuple(attempts)
+    assert (summary.completed, summary.failed, summary.omitted, summary.excluded) == (3, 0, 0, 0)
+    assert (summary.expected_count, summary.observed_count, summary.attempted_count) == (3, 3, 3)
+    assert (summary.valid_count, summary.invalid_count) == (3, 0)
+    assert summary.valid_attempt_ids == frozenset(expected_ids)
+    assert summary.invalid_attempt_ids == frozenset()
+    assert summary.invalid_attempt_ids <= set(summary.attempt_ids)
+    assert summary.run_sentinels == ()
+
+    assert summary.accounting == AccountingSummary(expected_ids, expected_ids, 3, 0, 0, 0)
+    assert summary.accounting.observed_attempt_ids == summary.attempt_ids
+
+    metric = summary.metric_summaries["latency"]
+    assert metric.n == 3 and len(metric.raw_observations) == 3
+    assert (metric.minimum, metric.maximum, metric.mean) == (4.0, 8.0, 6.0)
+    account = summary.metrics["latency"]
+    assert account.derivation == "monotonic-clock"
+    assert account.aggregation == "raw"
+    assert account.denominator == "all attempts"
+    assert account.required is True
+    assert account.denominator_attempt_ids == expected_ids
+    assert account.observed_attempt_ids == expected_ids
+    assert account.observed_count == 3 and account.not_observed_count == 0
+    assert account.summary is metric
+    assert set(summary.metrics) == {"latency"}
+
+
+def test_missing_required_metric_never_becomes_clean_negative():
+    required = _preregistration(attempt_ids=("attempt-1", "attempt-2"))
+    attempts = [_attempt("attempt-1"), _attempt("attempt-2")]
+    with pytest.raises(AccountingError):
+        reconcile_attempts(required, attempts, [_row("attempt-1", 4.0)])
+
+    optional_spec = dict(LATENCY_SPEC, required=False)
+    optional = _preregistration(attempt_ids=("attempt-1", "attempt-2"), metrics=[optional_spec])
+    summary = reconcile_attempts(optional, attempts, [_row("attempt-1", 4.0)])
+    metric = summary.metric_summaries["latency"]
+    account = summary.metrics["latency"]
+    assert metric.n == 1 and len(metric.raw_observations) == 1
+    assert metric.minimum is None and metric.maximum is None and metric.mean is None
+    assert account.observed_attempt_ids == ("attempt-1",)
+    assert account.denominator_attempt_ids == ("attempt-1", "attempt-2")
+    assert "attempt-2" not in account.observed_attempt_ids
+    assert all(row.value != 0.0 for row in metric.raw_observations)
+    assert summary.completed == 2 and summary.omitted == 0
+
+
+def test_invalid_attempt_is_retained_but_excluded_from_valid_summary():
+    preregistration = _preregistration()
+    attempts = [
+        _attempt("attempt-1"),
+        _attempt("attempt-2"),
+        _attempt("attempt-3", validity=ProtocolValidity.INVALID),
+    ]
+    observations = [_row("attempt-1", 10.0), _row("attempt-2", 20.0), _row("attempt-3", 999.0)]
+
+    summary = reconcile_attempts(preregistration, attempts, observations)
+
+    expected_ids = tuple(preregistration.payload["expected_attempt_ids"])
+    assert summary.attempt_ids == expected_ids
+    assert summary.completed == 3
+    assert summary.valid_attempt_ids == frozenset({"attempt-1", "attempt-2"})
+    assert summary.invalid_attempt_ids == frozenset({"attempt-3"})
+    assert summary.valid_count == 2 and summary.invalid_count == 1
+    assert summary.invalid_attempt_ids <= set(summary.attempt_ids)
+
+    metric = summary.metric_summaries["latency"]
+    assert metric.n == 2 and len(metric.raw_observations) == 2
+    assert (metric.minimum, metric.maximum, metric.mean) == (10.0, 20.0, 15.0)
+
+    account = summary.metrics["latency"]
+    assert len(account.rows) == 3
+    assert account.observed_attempt_ids == expected_ids
+    assert [row.value for row in account.invalid_rows] == [999.0]
+    assert [row.value for row in account.valid_rows] == [10.0, 20.0]
+    assert 999.0 not in [row.value for row in metric.raw_observations]
+
+
+def test_denominator_mismatch_and_unreasoned_omission_fail_closed():
+    attempts = [_attempt("attempt-1"), _attempt("attempt-2", validity=ProtocolValidity.INVALID)]
+
+    valid_only = _preregistration(attempt_ids=("attempt-1", "attempt-2"),
+                                  metrics=[dict(LATENCY_SPEC, denominator="valid attempts")])
+    with pytest.raises(AccountingError):
+        reconcile_attempts(valid_only, attempts, [_row("attempt-1", 10.0), _row("attempt-2", 20.0)])
+
+    all_attempts = _preregistration(attempt_ids=("attempt-1", "attempt-2"))
+    with pytest.raises(AccountingError):
+        reconcile_attempts(all_attempts, attempts, [_row("attempt-1", 10.0)])
+
+    unclosed_denominator = _preregistration(
+        attempt_ids=("attempt-1", "attempt-2"),
+        metrics=[dict(LATENCY_SPEC, denominator="measured attempts")])
+    with pytest.raises(MeasurementError):
+        reconcile_attempts(unclosed_denominator, attempts,
+                           [_row("attempt-1", 10.0), _row("attempt-2", 20.0)])
+
+    omitted_attempts = [
+        _attempt("attempt-1"),
+        _attempt("attempt-2", terminal_state=AttemptTerminalState.OMITTED),
+    ]
+    with pytest.raises(AccountingError):
+        reconcile_attempts(all_attempts, omitted_attempts, [_row("attempt-1", 10.0)])
+    with pytest.raises(AccountingError):
+        reconcile_attempts(all_attempts, omitted_attempts,
+                           [_row("attempt-1", 10.0), _row("attempt-2", 20.0)])
+
+    reasoned = reconcile_attempts(all_attempts, omitted_attempts,
+                                  [_row("attempt-1", 10.0), _unavailable("attempt-2")])
+    assert reasoned.omitted == 1 and reasoned.completed == 1
+    assert reasoned.attempted_count == 1 and reasoned.observed_count == 2
+    metric = reasoned.metric_summaries["latency"]
+    assert metric.n == 2 and metric.minimum is None and metric.maximum is None and metric.mean is None
+    account = reasoned.metrics["latency"]
+    assert account.observed_count == 1 and account.not_observed_count == 1
+    assert account.rows[1].availability is Availability.NOT_OBSERVED
+    assert account.rows[1].value is None
+
+
+def test_duplicate_missing_extra_attempt_ids_and_metric_cells_fail():
+    preregistration = _preregistration()
+
+    with pytest.raises(AccountingError):
+        reconcile_attempts(preregistration,
+                           [_attempt("attempt-1"), _attempt("attempt-1"), _attempt("attempt-3")],
+                           [_row("attempt-1", 1.0)])
+    with pytest.raises(AccountingError):
+        reconcile_attempts(preregistration, [_attempt("attempt-1"), _attempt("attempt-2")],
+                           [_row("attempt-1", 1.0)])
+    with pytest.raises(AccountingError):
+        reconcile_attempts(preregistration,
+                           [_attempt("attempt-1"), _attempt("attempt-2"), _attempt("attempt-3"),
+                            _attempt("attempt-4")],
+                           [_row("attempt-1", 1.0)])
+
+    attempts = [_attempt("attempt-1"), _attempt("attempt-2"), _attempt("attempt-3")]
+    rows = [_row("attempt-1", 1.0), _row("attempt-2", 2.0), _row("attempt-3", 3.0)]
+    with pytest.raises(AccountingError):
+        reconcile_attempts(preregistration, attempts, rows + [_row("attempt-1", 1.0)])
+    with pytest.raises(AccountingError):
+        reconcile_attempts(preregistration, attempts, rows + [_row("attempt-1", 1.0, metric_id="unregistered")])
+    with pytest.raises(AccountingError):
+        reconcile_attempts(preregistration, attempts,
+                           rows[:-1] + [_row("attempt-9", 3.0)])
+
+    unknown_exclusion = _preregistration(
+        metrics=[dict(LATENCY_SPEC, exclusions=["attempt-9"])])
+    with pytest.raises(AccountingError):
+        reconcile_attempts(unknown_exclusion, attempts, rows)
+
+    ok = reconcile_attempts(preregistration, attempts, rows)
+    assert ok.completed == 3 and len(ok.observations) == 3
+
+
+def test_only_preregistered_exclusions_are_allowed():
+    attempts = [
+        _attempt("attempt-1"),
+        _attempt("attempt-2", terminal_state=AttemptTerminalState.EXCLUDED,
+                 exclusion_reason="declared before execution"),
+        _attempt("attempt-3"),
+    ]
+    observations = [_row("attempt-1", 1.0), _row("attempt-3", 3.0)]
+
+    permitted = _preregistration(allowed_exclusions=("attempt-2",))
+    summary = reconcile_attempts(permitted, attempts, observations)
+    assert summary.excluded == 1 and summary.completed == 2
+    assert summary.attempted_count == 2 and summary.observed_count == 3
+    assert summary.metrics["latency"].denominator_attempt_ids == ("attempt-1", "attempt-3")
+    with pytest.raises(AccountingError):
+        reconcile_attempts(permitted, attempts, observations + [_row("attempt-2", 2.0)])
+
+    not_permitted = _preregistration(allowed_exclusions=())
+    with pytest.raises(AccountingError):
+        reconcile_attempts(not_permitted, attempts, observations)
+
+    wrong_binding = _preregistration(allowed_exclusions=("attempt-2",))
+    rebound = [
+        _attempt("attempt-1"),
+        _attempt("attempt-2", terminal_state=AttemptTerminalState.EXCLUDED,
+                 preregistration_id="prereg-other", exclusion_reason="declared before execution"),
+        _attempt("attempt-3"),
+    ]
+    assert wrong_binding.authorizes_exclusion(attempts[1]) is True
+    assert wrong_binding.authorizes_exclusion(rebound[1]) is False
+    with pytest.raises(AccountingError):
+        reconcile_attempts(wrong_binding, rebound, observations)
+
+    omission_is_not_an_exclusion = reconcile_attempts(
+        not_permitted,
+        [_attempt("attempt-1"),
+         _attempt("attempt-2", terminal_state=AttemptTerminalState.OMITTED),
+         _attempt("attempt-3")],
+        observations + [_unavailable("attempt-2")],
+    )
+    assert omission_is_not_an_exclusion.omitted == 1
+    assert omission_is_not_an_exclusion.excluded == 0
+
+    with pytest.raises(ValueError):
+        _attempt("attempt-1", exclusion_reason="reason without an exclusion")
+
+
+def test_metric_row_requires_unit_derivation_fixture_and_attempt_identity():
+    preregistration = _preregistration(attempt_ids=("attempt-1",))
+    attempt = _attempt("attempt-1")
+
+    assert validate_measurement_row(_row("attempt-1", 4.0), preregistration, attempt) is None
+    with pytest.raises(MeasurementError):
+        validate_measurement_row(_row("attempt-1", 4.0, unit="s"), preregistration, attempt)
+    with pytest.raises(MeasurementError):
+        validate_measurement_row(_row("attempt-1", 4.0, derivation="wall-clock"), preregistration, attempt)
+    with pytest.raises(MeasurementError):
+        validate_measurement_row(_row("attempt-1", 4.0, source_digest="9" * 64), preregistration, attempt)
+    with pytest.raises(MeasurementError):
+        validate_measurement_row(_row("attempt-1", 4.0, metric_id="unregistered"), preregistration, attempt)
+    with pytest.raises(MeasurementError):
+        validate_measurement_row(_row("attempt-2", 4.0), preregistration, attempt)
+    with pytest.raises(MeasurementError):
+        validate_measurement_row(_row("attempt-1", 4.0, run_id="run-2"), preregistration, attempt)
+
+    with pytest.raises(MeasurementError):
+        reconcile_attempts(preregistration, [_attempt("attempt-1")],
+                           [_row("attempt-1", 4.0, unit="s")])
+    with pytest.raises(MeasurementError):
+        reconcile_attempts(preregistration, [_attempt("attempt-1")],
+                           [_row("attempt-1", 4.0, derivation="wall-clock")])
+    with pytest.raises(MeasurementError):
+        reconcile_attempts(preregistration, [_attempt("attempt-1")],
+                           [_row("attempt-1", 4.0, source_digest="9" * 64)])
+
+    accepted = reconcile_attempts(preregistration, [_attempt("attempt-1")], [_row("attempt-1", 4.0)])
+    assert accepted.metric_summaries["latency"].n == 1
+
+
+def test_single_value_is_not_a_distribution():
+    single_preregistration = _preregistration(attempt_ids=("attempt-1",))
+    single = reconcile_attempts(single_preregistration, [_attempt("attempt-1")], [_row("attempt-1", 4.0)])
+    metric = single.metric_summaries["latency"]
+    assert metric.n == 1 and len(metric.raw_observations) == 1
+    assert (metric.minimum, metric.maximum, metric.mean) == (None, None, None)
+    with pytest.raises(ValueError):
+        MetricSummary("latency", "ms", metric.raw_observations, 1, 4.0, 4.0, 4.0)
+
+    paired_preregistration = _preregistration(attempt_ids=("attempt-1", "attempt-2"))
+    paired = reconcile_attempts(paired_preregistration, [_attempt("attempt-1"), _attempt("attempt-2")],
+                                [_row("attempt-1", 4.0), _row("attempt-2", 8.0)])
+    two = paired.metric_summaries["latency"]
+    assert two.n == 2 and (two.minimum, two.maximum, two.mean) == (4.0, 8.0, 6.0)
+
+    forbidden = ("failure_rate", "failure-rate", "confidence_interval", "p_value",
+                 "significance", "proportion", "percentile", "stddev", "variance")
+    exposed = {name for name in dir(measurement) if not name.startswith("__")}
+    assert not {name for name in exposed if any(token in name for token in forbidden)}
+
+
+def test_not_observed_requires_reason_and_is_neither_zero_nor_evidence_class():
+    assert "NOT_OBSERVED" in {member.value for member in Availability}
+    assert "NOT_OBSERVED" not in {member.value for member in EvidenceClass}
+
+    with pytest.raises((TypeError, ValueError)):
+        MetricObservation("latency", "ms", None, "monotonic-clock", FIXTURE_DIGEST, "run-1",
+                          "attempt-1", None, availability=Availability.NOT_OBSERVED)
+    with pytest.raises((TypeError, ValueError)):
+        MetricObservation("latency", "ms", 0.0, "monotonic-clock", FIXTURE_DIGEST, "run-1",
+                          "attempt-1", None, availability=Availability.NOT_OBSERVED, reason="no probe")
+    with pytest.raises((TypeError, ValueError)):
+        MetricObservation("latency", "ms", None, "monotonic-clock", FIXTURE_DIGEST, "run-1",
+                          "attempt-1", EvidenceClass.MEASURED, availability=Availability.NOT_OBSERVED,
+                          reason="no probe")
+
+    preregistration = _preregistration(attempt_ids=("attempt-1", "attempt-2"))
+    summary = reconcile_attempts(preregistration,
+                                 [_attempt("attempt-1"), _attempt("attempt-2")],
+                                 [_row("attempt-1", 5.0), _unavailable("attempt-2")])
+    metric = summary.metric_summaries["latency"]
+    assert metric.n == 2
+    assert (metric.minimum, metric.maximum, metric.mean) == (None, None, None)
+    account = summary.metrics["latency"]
+    assert account.observed_count == 1 and account.not_observed_count == 1
+    unavailable = account.rows[1]
+    assert unavailable.availability is Availability.NOT_OBSERVED
+    assert unavailable.value is None and unavailable.evidence_class is None
+    assert unavailable.reason == "probe did not return"
+    assert [row.value for row in metric.raw_observations if row.value is not None] == [5.0]
+
+
+def test_assertion_row_requires_canonical_identity_coverage_and_uncertainty_fields():
+    preregistration = _preregistration(
+        attempt_ids=("attempt-1",),
+        metrics=[{
+            "metric_id": "usable", "unit": "boolean", "derivation": "editorial-review",
+            "aggregation": "raw", "required": True, "denominator": "all attempts",
+            "exclusions": [],
+        }],
+    )
+    attempt = _attempt("attempt-1")
+
+    parsed = parse_measurement_record(_assertion_row("attempt-1"))
+    assert isinstance(parsed, MetricObservation)
+    assert parsed.is_assertion is True
+    assert parsed.evidence_class is EvidenceClass.EDITORIAL_INFERENCE
+    assert parsed.subject_id == "revision-1" and parsed.predicate == "usable"
+    assert parsed.input_coverage == "full" and parsed.uncertainty == "unknown"
+    assert parsed.assertion_status == "ACTIVE" and parsed.input_refs == ("artifact-1",)
+
+    for override in (
+        {"uncertainty": None},
+        {"uncertainty": ""},
+        {"input_coverage": None},
+        {"input_refs": []},
+        {"evidence_class": None},
+        {"producer": None},
+        {"subject_id": None},
+        {"predicate": None},
+        {"assertion_status": None},
+    ):
+        with pytest.raises(MeasurementError):
+            parse_measurement_record(_assertion_row("attempt-1", **override))
+
+    with pytest.raises(MeasurementError):
+        parse_measurement_record(_assertion_row(
+            "attempt-1", availability="NOT_OBSERVED", value=None, reason="no review"))
+    with pytest.raises(MeasurementError):
+        parse_measurement_record(_assertion_row("attempt-1", unexpected="value"))
+    with pytest.raises(MeasurementError):
+        parse_measurement_record(_assertion_row("attempt-1", kind="ASSERTION"))
+
+    assert validate_measurement_row(parsed, preregistration, attempt) is None
+    summary = reconcile_attempts(preregistration, [attempt], [parsed])
+    retained = summary.metrics["usable"].rows[0]
+    assert retained.evidence_class is EvidenceClass.EDITORIAL_INFERENCE
+    assert retained.is_assertion is True and retained.value == 1
+    assert summary.metric_summaries["usable"].n == 1
+
+
+def test_run_sentinel_and_attempt_record_are_closed_disjoint_variants():
+    sentinel = RunSentinelRecord("run-1")
+    assert sentinel.kind is MeasurementRecordKind.RUN
+    assert sentinel.attempt_id is None
+    assert sentinel.terminal_state == "NOT_STARTED"
+    assert not isinstance(sentinel, AttemptRecord)
+
+    with pytest.raises((TypeError, ValueError)):
+        RunSentinelRecord("run-1", attempt_id="attempt-1")
+    with pytest.raises((TypeError, ValueError)):
+        RunSentinelRecord("run-1", terminal_state="COMPLETED")
+    with pytest.raises((TypeError, ValueError)):
+        RunSentinelRecord("run-1", kind="ATTEMPT")
+    with pytest.raises(MeasurementError):
+        RunSentinelRecord("run-1", kind="BOGUS")
+    with pytest.raises(TypeError):
+        AttemptMeasurementRecord(sentinel)
+
+    parsed_sentinel = parse_measurement_record(
+        {"kind": "RUN", "run_id": "run-1", "terminal_state": "NOT_STARTED", "attempt_id": None})
+    assert parsed_sentinel == sentinel
+    parsed_attempt = parse_measurement_record({
+        "kind": "ATTEMPT", "run_id": "run-1", "attempt_id": "attempt-1", "process_id": "process-1",
+        "terminal_state": "COMPLETED", "validity": "VALID", "preregistration_id": "prereg-1",
+        "exclusion_reason": None})
+    assert isinstance(parsed_attempt, AttemptMeasurementRecord)
+    assert isinstance(parsed_attempt.attempt, AttemptRecord)
+    assert parsed_attempt.attempt == AttemptRecord(
+        "run-1", "attempt-1", "process-1", AttemptTerminalState.COMPLETED,
+        ProtocolValidity.VALID, "prereg-1", None)
+    with pytest.raises(MeasurementError):
+        parse_measurement_record({"kind": "RUN", "run_id": "run-1", "terminal_state": "NOT_STARTED",
+                                  "attempt_id": "attempt-1"})
+    with pytest.raises(MeasurementError):
+        parse_measurement_record({"kind": "OBSERVATION", "run_id": "run-1"})
+
+    preregistration = _preregistration(attempt_ids=("attempt-1",))
+    summary = reconcile_attempts(preregistration, [sentinel, _attempt("attempt-1")],
+                                 [_row("attempt-1", 4.0)])
+    assert summary.run_sentinels == (sentinel,)
+    assert summary.attempt_ids == ("attempt-1",)
+    assert summary.completed == 1 and summary.observed_count == 1
+    with pytest.raises(TypeError):
+        reconcile_attempts(preregistration, [_attempt("attempt-1")], [sentinel, _row("attempt-1", 4.0)])
+    with pytest.raises(AccountingError):
+        reconcile_attempts(preregistration, [RunSentinelRecord("run-9"), _attempt("attempt-1")],
+                           [_row("attempt-1", 4.0)])
+    with pytest.raises(AccountingError):
+        reconcile_attempts(preregistration, [sentinel, sentinel, _attempt("attempt-1")],
+                           [_row("attempt-1", 4.0)])
+
+    assert SCHEMA_PATH.is_file(), "measurement schema must exist"
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    variants = schema["oneOf"]
+    assert isinstance(variants, list) and len(variants) == 3
+    names = [variant["$ref"].rsplit("/", 1)[-1] for variant in variants]
+    assert set(names) == {"runSentinel", "attemptRecord", "observation"}
+    definitions = schema["$defs"]
+
+    def resolve(node):
+        if "$ref" in node:
+            return definitions[node["$ref"].rsplit("/", 1)[-1]]
+        return node
+
+    discriminators = {"runSentinel": "RUN", "attemptRecord": "ATTEMPT", "observation": "OBSERVATION"}
+    seen = set()
+    for name, discriminator in discriminators.items():
+        variant = definitions[name]
+        assert variant["additionalProperties"] is False
+        assert variant["properties"]["kind"] == {"const": discriminator}
+        assert set(variant["required"]) == set(variant["properties"])
+        seen.add(discriminator)
+        if name == "attemptRecord":
+            assert set(resolve(variant["properties"]["terminal_state"])["enum"]) == {
+                "COMPLETED", "FAILED", "OMITTED", "EXCLUDED"}
+            assert "NOT_STARTED" not in resolve(variant["properties"]["terminal_state"])["enum"]
+        else:
+            assert variant["properties"]["kind"] == {"const": discriminator}
+    assert seen == {"RUN", "ATTEMPT", "OBSERVATION"}
+    assert definitions["runSentinel"]["properties"]["attempt_id"] == {"type": "null"}
+    assert definitions["runSentinel"]["properties"]["terminal_state"] == {"const": "NOT_STARTED"}
+    observation_fields = {"kind"} | {field.name for field in fields(MetricObservation)}
+    assert set(definitions["observation"]["required"]) == observation_fields
+    assert "allOf" in definitions["observation"]
+    assert "allOf" in definitions["attemptRecord"]
