@@ -1,0 +1,155 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-workspace-verifier-authorization",
+  "goal_id": "goal-20260925-workspace-verifier-authorization",
+  "root_base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "root_initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "root_branch": "execution/execution-portfolio-20260924-v1/workspace-verifier-authorization",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/workspace-verifier-authorization",
+  "launch_state": "READY_FOR_DESIGN",
+  "current_phase": "DESIGN_REQUIRED",
+  "implementation_authorized": false,
+  "design_approval_required": true,
+  "design_phase_only": true,
+  "design_only_rule": "design_phase_only=true. No product code, no product test implementation, no root spec or implementation plan may be written under this packet before a separate explicit owner design approval.",
+  "milestone_candidate": "Replace the stale hard-coded Gate-0-only source-boundary logic in scripts/verify-workspace.sh with a fail-closed authorization-aware design.",
+  "parallel_class": "INDEPENDENT",
+  "dependency_class": "INDEPENDENT",
+  "dependencies": [],
+  "model_policy": {
+    "requested_family": "LUNA",
+    "requested_reasoning": "medium",
+    "resolve_and_freeze_at_goal_start": true,
+    "silent_family_fallback_allowed": false,
+    "note": "Historical portfolio field. Current DeepSeek Harness controller profile governs DeepSeek execution."
+  },
+  "expected_read_paths": [
+    "AGENTS.md",
+    "scripts/verify-workspace.sh",
+    "README.md (read-only; factually stale; must not be edited in design)",
+    "src/README.md (read-only; factually stale; must not be edited in design)",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/",
+    "docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md",
+    "docs/portfolio/portfolio-v1/resource-policy-v4.yaml"
+  ],
+  "exclusive_write_paths_or_domains": [],
+  "exclusive_write_paths_or_domains_state": "NONE_AUTHORIZED_IN_DESIGN_PHASE; the path below is a reservation for future allocation only.",
+  "reserved_future_product_paths": [
+    "scripts/verify-workspace.sh"
+  ],
+  "reservations_are_reservations_only": true,
+  "reservation_effective_condition": "Reservation constrains sibling writers only. It grants no write authority; implementation requires separate explicit Root-H design approval.",
+  "not_yet_authorized_or_reserved_as_implementation_write_paths": [
+    "README.md",
+    "src/README.md",
+    "a new shared authorization manifest",
+    "a new repo-root configuration file"
+  ],
+  "not_yet_authorized_reason": "Root-H design has not yet resolved whether any of those are required.",
+  "potential_test_config_surfaces": "PENDING_OWNER_APPROVED_ROOT_H_DESIGN",
+  "architecture_classification": "PENDING_ROOT_H_DESIGN_RESOLUTION",
+  "architecture_classification_rule": "If H-Q2 concludes a new main-resident/shared governance contract is required, ARCHITECTURE_CLASSIFICATION=ARCHITECTURAL and implementation remains blocked pending owner design/spec approval.",
+  "observed_current_verifier_state": {
+    "path": "scripts/verify-workspace.sh",
+    "blob_sha_at_root_base": "7b681fd60408b39b48f15f148e4247a142865b20",
+    "known_pre_existing_failing_check": "unexpected source file exists outside authorized paths: src/vip_fvs/real_receipt.py",
+    "known_pre_existing_result": "FAIL_UNRELATED_PREEXISTING_SOURCE_ALLOWLIST",
+    "stale_gate0_only_boundary_confirmed": true,
+    "verifier_exit_zero_is_not_an_objective": true
+  },
+  "shared_contract_surfaces": [
+    "source-boundary authorization consumed by scripts/verify-workspace.sh",
+    "portfolio manifest / root task packets / owner authority records as candidate authority sources"
+  ],
+  "design_questions": [
+    {
+      "id": "H-Q1",
+      "question": "What is the authoritative source of permitted source roots?",
+      "evaluate_at_least": [
+        "existing portfolio manifest",
+        "root task packets",
+        "existing owner authority records",
+        "a new explicit verifier declaration"
+      ],
+      "constraint": "Do not invent a new governance manifest unless existing authority cannot support a fail-closed design."
+    },
+    {
+      "id": "H-Q2",
+      "question": "Where can the verifier obtain that authority on branches where portfolio metadata is absent?",
+      "determine_whether_answer_is": [
+        "existing branch-local authority",
+        "lookup of a separately pinned admin ref",
+        "existing canonical artifact",
+        "a genuinely new architectural shared surface"
+      ]
+    },
+    {
+      "id": "H-Q3",
+      "question": "README.md and src/README.md are factually stale. Determine whether their correction is required for verifier correctness, a separate reconciliation/ENABLE concern, or outside H.",
+      "constraint": "Do not edit them during design."
+    }
+  ],
+  "design_question_rule": "Root H must not answer these questions by silently coding a choice. Each question must be resolved explicitly and recorded before implementation.",
+  "candidate_acceptance_questions": [
+    {
+      "id": "CAQ-H1",
+      "status": "NOT_APPROVED_ARCHITECTURE",
+      "question": "Candidate only: the verifier derives permitted source roots from a fail-closed authorization source instead of a hard-coded Gate-0-only list."
+    },
+    {
+      "id": "CAQ-H2",
+      "status": "NOT_APPROVED_ARCHITECTURE",
+      "question": "Candidate only: verifier behavior on branches without portfolio metadata is explicitly defined and fail-closed."
+    }
+  ],
+  "candidate_acceptance_question_rule": "These are candidate acceptance questions from the reviewed portfolio-expansion design, NOT approved architecture, and must not be written as implementation acceptance tests.",
+  "prohibited_scope": [
+    "provider/cloud calls",
+    "model downloads",
+    "protected/archive media",
+    "source-media mutation",
+    "production render/export",
+    "Gate promotion",
+    "canonical-main mutation",
+    "root-to-root merge",
+    "force push",
+    "destructive Git",
+    "no wildcard src/** authorization",
+    "no \"whatever exists is authorized\" rule",
+    "no weakening/removal of existing verifier checks",
+    "no changing branch==main check merely to make execution branches green",
+    "no reference-pack repair",
+    "no prototype .env.local repair",
+    "no gh/network changes",
+    "no \"engineer EXIT 0\" objective",
+    "no product code or product test implementation in the design phase"
+  ],
+  "terminal_design_outcomes": [
+    "DESIGN_READY_FOR_OWNER_REVIEW",
+    "NEEDS_ARCHITECTURE_REVIEW",
+    "BLOCKED_STALE_AUTHORITY",
+    "BLOCKED_TECHNICAL"
+  ],
+  "no_main_merge_rule": true,
+  "no_sibling_branch_mutation_rule": true,
+  "stale_base_rule": "Preserve exact ROOT_BASE_SHA; no silent rebase, merge, or base-field rewrite.",
+  "stale_design_condition": "STOPPED_STALE_EXPANSION_DESIGN",
+  "resource_policy_binding": {
+    "source": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+    "blob_sha": "f3def71662197d6699714ecba1b7561e6b97263e",
+    "path": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+    "binding": "BOUND"
+  },
+  "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-workspace-verifier-authorization/task-packet.json",
+  "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-workspace-verifier-authorization/handoff.json",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-workspace-verifier-authorization/state.json",
+  "relevant_problem_ids": [],
+  "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "capability_outcome": "Produce an owner-reviewable, fail-closed authorization-aware workspace verifier design. Implementation is not authorized by this packet.",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json",
+  "task_packet_authority_locator": "Read this packet from the pinned bootstrap admin commit/ref execution/execution-portfolio-20260924-v1/bootstrap; do not copy bootstrap metadata into the product branch."
+}

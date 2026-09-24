@@ -1,0 +1,143 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-real-source-editorial-contract-closure",
+  "goal_id": "goal-20260925-real-source-editorial-contract-closure",
+  "root_base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "root_initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "root_branch": "execution/execution-portfolio-20260924-v1/real-source-editorial-contract-closure",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/real-source-editorial-contract-closure",
+  "launch_state": "READY_FOR_DESIGN",
+  "current_phase": "DESIGN_REQUIRED",
+  "implementation_authorized": false,
+  "design_approval_required": true,
+  "design_phase_only": true,
+  "design_only_rule": "design_phase_only=true. No product code, no product test implementation, no root spec or implementation plan may be written under this packet before a separate explicit owner design approval.",
+  "milestone_candidate": "Close the fail-closed real-source temporal-authority and decision-to-plan revision-binding defects represented by: D-PROV-1, D-REALPLAN-1.",
+  "parallel_class": "INDEPENDENT",
+  "dependency_class": "INDEPENDENT",
+  "dependencies": [],
+  "model_policy": {
+    "requested_family": "LUNA",
+    "requested_reasoning": "medium",
+    "resolve_and_freeze_at_goal_start": true,
+    "silent_family_fallback_allowed": false,
+    "note": "Historical portfolio field. Current DeepSeek Harness controller profile governs DeepSeek execution."
+  },
+  "expected_read_paths": [
+    "AGENTS.md",
+    "docs/INDEX.md",
+    "docs/architecture/CANONICAL_CONTRACTS.md",
+    "docs/architecture/ASTRA_DECISION_REGISTER.md",
+    "docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md",
+    "docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md",
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/real_plan.py",
+    "src/vip_fvs/editorial_plan.py",
+    "src/vip_fvs/human_decision.py",
+    "schemas/vip_fvs/human_decision.json",
+    "src/gate3/pts.py",
+    "src/gate3/temporal.py",
+    "tests/vip_fvs/ (read-only; Root-D-owned test files must not be edited)",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json (read via pinned admin ref)"
+  ],
+  "exclusive_write_paths_or_domains": [],
+  "exclusive_write_paths_or_domains_state": "NONE_AUTHORIZED_IN_DESIGN_PHASE; the paths below are reservations for future allocation only.",
+  "reserved_future_product_paths": [
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/real_plan.py"
+  ],
+  "reserved_new_test_paths": [
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "tests/vip_fvs/unit/test_real_plan_revision_binding.py"
+  ],
+  "reservations_are_reservations_only": true,
+  "reservation_effective_condition": "Reservations constrain sibling allocation only. They grant no write authority; product writes require separate explicit Root-G design approval.",
+  "explicitly_not_reserved_and_not_editable": [
+    "src/vip_fvs/editorial_plan.py",
+    "src/vip_fvs/human_decision.py",
+    "schemas/vip_fvs/human_decision.json",
+    "src/gate3/**",
+    "Root D's existing test files",
+    "any Gate-0/Gate-1/Gate-2 path"
+  ],
+  "ownership_overlap_disposition": {
+    "overlapping_sibling_declaration": "Root D declares tests/vip_fvs/** as an exclusive write domain.",
+    "root_G_claim": "Only the two exact new test file paths reserved above; no other tests/vip_fvs path and no Root-D test file.",
+    "disposition": "KNOWN_PATH_OWNERSHIP_CONFLICT_RECORDED; reconciliation deferred and requires explicit owner authority before any Root-G write."
+  },
+  "shared_contract_surfaces": [
+    "real-source temporal authority: locator/probe timebase equality and packet-PTS-vs-frame-presentation endpoint semantics (read-only consumer; any cross-surface edit must be recorded as PRODUCED_CONTRACT_DELTA)",
+    "decision-to-plan revision binding: human editorial decision target revision vs edit-plan revision chain semantics"
+  ],
+  "design_questions": [
+    {
+      "id": "G-Q1",
+      "question": "Does REAL build_real_edit_plan require Root-D-equivalent prior-revision chain semantics for plan_revision > 1, or is exact decision.target_plan_revision == plan_revision sufficient?"
+    },
+    {
+      "id": "G-Q2",
+      "question": "What exact closure is required for D-PROV-1: (a) locator/probe timebase equality, (b) frame-presentation-only authoritative endpoint selection with packet PTS used only as corroboration, (c) both?"
+    },
+    {
+      "id": "G-Q3",
+      "question": "Preserve new dedicated test files rather than editing frozen Root-D test files unless later owner authority explicitly expands the domain."
+    }
+  ],
+  "design_question_rule": "Root G must not answer these questions by silently coding a choice. Each question must be resolved explicitly and recorded before implementation.",
+  "candidate_acceptance_questions": [
+    {
+      "id": "CAQ-G1",
+      "status": "NOT_APPROVED_ARCHITECTURE",
+      "question": "Candidate only: real-source temporal authority is fail-closed so D-PROV-1 cannot silently resolve across mixed timebases."
+    },
+    {
+      "id": "CAQ-G2",
+      "status": "NOT_APPROVED_ARCHITECTURE",
+      "question": "Candidate only: a plan_revision > 1 cannot be produced without either a verifiable prior-revision chain or an exact target_plan_revision match, per the owner design decision on G-Q1."
+    }
+  ],
+  "candidate_acceptance_question_rule": "These are candidate acceptance questions from the reviewed portfolio-expansion design, NOT approved architecture, and must not be written as implementation acceptance tests.",
+  "prohibited_scope": [
+    "provider/cloud calls",
+    "model downloads",
+    "protected/archive media",
+    "source-media mutation",
+    "production render/export",
+    "Gate promotion",
+    "canonical-main mutation",
+    "root-to-root merge",
+    "force push",
+    "destructive Git",
+    "no real-media execution",
+    "no new src/vip_fvs module during current design phase",
+    "no Root-D-owned path mutation",
+    "no nominal-FPS temporal inference",
+    "no product code or product test implementation in the design phase"
+  ],
+  "terminal_design_outcomes": [
+    "DESIGN_READY_FOR_OWNER_REVIEW",
+    "NEEDS_ARCHITECTURE_REVIEW",
+    "BLOCKED_STALE_AUTHORITY",
+    "BLOCKED_TECHNICAL"
+  ],
+  "no_main_merge_rule": true,
+  "no_sibling_branch_mutation_rule": true,
+  "stale_base_rule": "Preserve exact ROOT_BASE_SHA; no silent rebase, merge, or base-field rewrite.",
+  "stale_design_condition": "STOPPED_STALE_EXPANSION_DESIGN",
+  "resource_policy_binding": {
+    "source": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+    "blob_sha": "f3def71662197d6699714ecba1b7561e6b97263e",
+    "path": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+    "binding": "BOUND"
+  },
+  "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-real-source-editorial-contract-closure/task-packet.json",
+  "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-real-source-editorial-contract-closure/handoff.json",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-real-source-editorial-contract-closure/state.json",
+  "relevant_problem_ids": [],
+  "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "capability_outcome": "Produce an owner-reviewable, fail-closed design for real-source temporal authority and decision-to-plan revision binding. Implementation is not authorized by this packet.",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json",
+  "task_packet_authority_locator": "Read this packet from the pinned bootstrap admin commit/ref execution/execution-portfolio-20260924-v1/bootstrap; do not copy bootstrap metadata into the product branch."
+}

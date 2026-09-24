@@ -1,0 +1,270 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "recorded_on": "2026-09-25",
+  "authorization_source": "Explicit owner approval of the reviewed 2026-09-25 portfolio-expansion design for DESIGN-ONLY materialization of Roots G and H.",
+  "admin_base_sha": "b386d3de04076c511477397eb286b8e9156a1efe",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin",
+  "additive_record_policy": {
+    "supersedes": null,
+    "rewrites_previous_authority": false,
+    "previous_authority_record": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+    "previous_authority_disposition": "PRESERVED_UNCHANGED",
+    "note": "This record is additive. It does not amend, replace, or re-anchor root-expansion-authorization-20260924-v1.json, and it does not restate historical A-F root records."
+  },
+  "terminology_clarification": {
+    "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+    "portfolio_anchor_sha_rewritten": false,
+    "root_base_sha_for_G_and_H": "d3b477db97541d7cd2775e7c42381eb4875de519",
+    "note": "PORTFOLIO_ANCHOR_SHA and ROOT_BASE_SHA are distinct concepts. d3b477db97541d7cd2775e7c42381eb4875de519 is the explicit ROOT_BASE_SHA for Roots G and H only. It is NOT a new portfolio anchor and MUST NOT be recorded as portfolio_anchor_sha."
+  },
+  "authorization_flags": {
+    "IMPLEMENTATION_AUTHORIZED": false,
+    "DESIGN_PHASE_AUTHORIZED": true,
+    "MATERIALIZATION_AUTHORIZED": true,
+    "AUTHORITY_RECORDING_AUTHORIZED": true,
+    "PORTFOLIO_METADATA_UPDATE_AUTHORIZED": true,
+    "TASK_PACKET_CREATION_AUTHORIZED": true,
+    "BRANCH_WORKTREE_MATERIALIZATION_AUTHORIZED": true,
+    "DESIGN_ONLY_LAUNCH_READINESS_AUTHORIZED": true,
+    "ROOT_SPECIFIC_DESIGN_APPROVAL_REQUIRED_BEFORE_PRODUCT_WRITES": true,
+    "GATE_PROMOTION_AUTHORIZED": false,
+    "CANONICAL_MAIN_INTEGRATION_AUTHORIZED": false,
+    "CROSS_ROOT_MERGE_AUTHORIZED": false,
+    "PRODUCT_IMPLEMENTATION_AUTHORIZED_IN_THIS_TURN": false
+  },
+  "live_root_head_snapshot_at_20260925_expansion": {
+    "snapshot_source": "git ls-remote --heads origin (fresh fetch, 2026-09-25)",
+    "A_g0_rev18_recovery_v2": "e477a42c107506b27f8827d0687bbd6865d6be8c",
+    "B_semantic_core": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+    "C_multisource_operational_path": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+    "D_editorial_pipeline": "332bce40bae94a636d32e02f82b8467d8ae41645",
+    "E_gate1_framework": "0f46817ce89548eb9a6d6e67d2fe4a6d5f4cd2d8",
+    "F_gate2_reliability": "65c61b30ca6e32447732e7f874f3b0c77cd02b6c",
+    "canonical_main": "d3b477db97541d7cd2775e7c42381eb4875de519",
+    "historical_root_records_rewritten_to_match_live_heads": false
+  },
+  "roots": [
+    {
+      "label": "Root G — Real-Source Editorial Contract Closure",
+      "root_id": "root-real-source-editorial-contract-closure",
+      "goal_id": "goal-20260925-real-source-editorial-contract-closure",
+      "root_base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "parallel_class": "INDEPENDENT",
+      "branch": "execution/execution-portfolio-20260924-v1/real-source-editorial-contract-closure",
+      "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/real-source-editorial-contract-closure",
+      "current_phase": "DESIGN_REQUIRED",
+      "launch_state": "READY_FOR_DESIGN",
+      "implementation_authorized": false,
+      "design_approval_required": true,
+      "milestone_candidate": "Close the fail-closed real-source temporal-authority and decision-to-plan revision-binding defects represented by: D-PROV-1, D-REALPLAN-1.",
+      "defect_identifiers_origin": "Owner-supplied identifiers from the reviewed 2026-09-25 portfolio-expansion design; not yet present as repository Problem records.",
+      "reserved_product_paths": [
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/real_plan.py"
+      ],
+      "reserved_new_test_paths": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py"
+      ],
+      "reservations_are_reservations_only": true,
+      "no_product_write_before_design_approval": true,
+      "explicitly_not_reserved_and_not_editable": [
+        "src/vip_fvs/editorial_plan.py",
+        "src/vip_fvs/human_decision.py",
+        "schemas/vip_fvs/human_decision.json",
+        "src/gate3/**",
+        "Root D's existing test files",
+        "any Gate-0/Gate-1/Gate-2 path"
+      ],
+      "ownership_overlap_disposition": {
+        "overlapping_sibling_declaration": "writer_disjointness.D includes the broad glob tests/vip_fvs/** and the Root-D slots declare tests/vip_fvs/** as an exclusive write domain.",
+        "root_G_claim": "Root G reserves ONLY the two exact new test file paths listed above; it asserts no claim over any other tests/vip_fvs path and will not edit Root D's existing test files.",
+        "disposition": "Exact-path reservation vs pre-existing broad glob; reconciliation is deferred and requires explicit owner authority before any Root-G write. Recorded as a known path-ownership conflict, not silently resolved."
+      },
+      "design_questions": [
+        {
+          "id": "G-Q1",
+          "question": "Does REAL build_real_edit_plan require Root-D-equivalent prior-revision chain semantics for plan_revision > 1, or is exact decision.target_plan_revision == plan_revision sufficient?"
+        },
+        {
+          "id": "G-Q2",
+          "question": "What exact closure is required for D-PROV-1: (a) locator/probe timebase equality, (b) frame-presentation-only authoritative endpoint selection with packet PTS used only as corroboration, (c) both?"
+        },
+        {
+          "id": "G-Q3",
+          "question": "Preserve new dedicated test files rather than editing frozen Root-D test files unless later owner authority explicitly expands the domain."
+        }
+      ],
+      "design_question_rule": "Root G must not answer these questions by silently coding a choice; they are frozen into the task packet and require explicit design resolution.",
+      "target_surface_verification": {
+        "verified_at_admin_head": "b386d3de04076c511477397eb286b8e9156a1efe",
+        "canonical_main": "d3b477db97541d7cd2775e7c42381eb4875de519",
+        "frozen_root_D_head": "332bce40bae94a636d32e02f82b8467d8ae41645",
+        "blobs": [
+          {
+            "path": "src/vip_fvs/real_source_service.py",
+            "expected_blob_sha": "7840268a5cd7775aeb7c64d09cbdd9a1cfe66058",
+            "observed_blob_sha_main": "7840268a5cd7775aeb7c64d09cbdd9a1cfe66058",
+            "observed_blob_sha_root_d": "7840268a5cd7775aeb7c64d09cbdd9a1cfe66058",
+            "result": "BYTE_IDENTICAL"
+          },
+          {
+            "path": "src/vip_fvs/real_plan.py",
+            "expected_blob_sha": "02a5798d97b4133f82b69183137fd052f9717bc6",
+            "observed_blob_sha_main": "02a5798d97b4133f82b69183137fd052f9717bc6",
+            "observed_blob_sha_root_d": "02a5798d97b4133f82b69183137fd052f9717bc6",
+            "result": "BYTE_IDENTICAL"
+          }
+        ],
+        "stale_design_condition": "STOPPED_STALE_EXPANSION_DESIGN",
+        "stale_design_triggered": false
+      },
+      "additional_prohibitions": [
+        "no real-media execution",
+        "no new src/vip_fvs module during current design phase",
+        "no Root-D-owned path mutation",
+        "no nominal-FPS temporal inference"
+      ],
+      "design_only_outcomes": [
+        "DESIGN_READY_FOR_OWNER_REVIEW",
+        "NEEDS_ARCHITECTURE_REVIEW",
+        "BLOCKED_STALE_AUTHORITY",
+        "BLOCKED_TECHNICAL"
+      ],
+      "no_main_merge_rule": true,
+      "no_sibling_branch_mutation_rule": true,
+      "resource_policy_binding": {
+        "source": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+        "blob_sha": "f3def71662197d6699714ecba1b7561e6b97263e"
+      },
+      "d41_design_output_authority": "Design artefacts only; no product code, no product test implementation, no root-G spec or implementation plan in the authorizing admin turn."
+    },
+    {
+      "label": "Root H — Workspace Verifier Authorization",
+      "root_id": "root-workspace-verifier-authorization",
+      "goal_id": "goal-20260925-workspace-verifier-authorization",
+      "root_base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "parallel_class": "INDEPENDENT",
+      "branch": "execution/execution-portfolio-20260924-v1/workspace-verifier-authorization",
+      "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/workspace-verifier-authorization",
+      "current_phase": "DESIGN_REQUIRED",
+      "launch_state": "READY_FOR_DESIGN",
+      "implementation_authorized": false,
+      "design_approval_required": true,
+      "milestone_candidate": "Replace the stale hard-coded Gate-0-only source-boundary logic in scripts/verify-workspace.sh with a fail-closed authorization-aware design.",
+      "reserved_product_paths": [
+        "scripts/verify-workspace.sh"
+      ],
+      "reservations_are_reservations_only": true,
+      "no_product_write_before_design_approval": true,
+      "not_yet_authorized_or_reserved_as_implementation_write_paths": [
+        "README.md",
+        "src/README.md",
+        "a new shared authorization manifest",
+        "a new repo-root configuration file"
+      ],
+      "not_yet_authorized_reason": "Root-H design has not yet resolved whether any of those surfaces are required.",
+      "potential_test_config_surfaces": "PENDING_OWNER_APPROVED_ROOT_H_DESIGN",
+      "architecture_classification": "PENDING_ROOT_H_DESIGN_RESOLUTION",
+      "architecture_classification_rule": "If H-Q2 concludes that a new main-resident/shared governance contract is required, ARCHITECTURE_CLASSIFICATION=ARCHITECTURAL and implementation remains blocked pending owner design/spec approval.",
+      "design_questions": [
+        {
+          "id": "H-Q1",
+          "question": "What is the authoritative source of permitted source roots?",
+          "evaluate_at_least": [
+            "existing portfolio manifest",
+            "root task packets",
+            "existing owner authority records",
+            "a new explicit verifier declaration"
+          ],
+          "constraint": "Do not invent a new governance manifest unless existing authority cannot support a fail-closed design."
+        },
+        {
+          "id": "H-Q2",
+          "question": "Where can the verifier obtain that authority on branches where portfolio metadata is absent?",
+          "determine_whether_answer_is": [
+            "existing branch-local authority",
+            "lookup of a separately pinned admin ref",
+            "existing canonical artifact",
+            "a genuinely new architectural shared surface"
+          ]
+        },
+        {
+          "id": "H-Q3",
+          "question": "README.md and src/README.md are factually stale. Is their correction required for verifier correctness, a separate reconciliation/ENABLE concern, or outside H?",
+          "constraint": "Do not edit them during design."
+        }
+      ],
+      "additional_prohibitions": [
+        "no wildcard src/** authorization",
+        "no \"whatever exists is authorized\" rule",
+        "no weakening/removal of existing verifier checks",
+        "no changing branch==main check merely to make execution branches green",
+        "no reference-pack repair",
+        "no prototype .env.local repair",
+        "no gh/network changes",
+        "no \"engineer EXIT 0\" objective"
+      ],
+      "observed_current_verifier_state": {
+        "path": "scripts/verify-workspace.sh",
+        "blob_sha_at_root_base": "7b681fd60408b39b48f15f148e4247a142865b20",
+        "known_pre_existing_failing_check": "unexpected source file exists outside authorized paths: src/vip_fvs/real_receipt.py",
+        "known_pre_existing_result": "FAIL_UNRELATED_PREEXISTING_SOURCE_ALLOWLIST",
+        "stale_gate0_only_boundary_confirmed": true
+      },
+      "design_only_outcomes": [
+        "DESIGN_READY_FOR_OWNER_REVIEW",
+        "NEEDS_ARCHITECTURE_REVIEW",
+        "BLOCKED_STALE_AUTHORITY",
+        "BLOCKED_TECHNICAL"
+      ],
+      "no_main_merge_rule": true,
+      "no_sibling_branch_mutation_rule": true,
+      "resource_policy_binding": {
+        "source": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+        "blob_sha": "f3def71662197d6699714ecba1b7561e6b97263e"
+      },
+      "d41_design_output_authority": "Design artefacts only; no product code, no product test implementation, no root-H spec or implementation plan in the authorizing admin turn."
+    }
+  ],
+  "explicit_prohibited_scope": [
+    "provider/cloud calls",
+    "model downloads",
+    "protected/archive media",
+    "source-media mutation",
+    "production render/export",
+    "Gate promotion",
+    "canonical-main mutation",
+    "root-to-root merge",
+    "force push",
+    "destructive Git"
+  ],
+  "prohibited_scope_by_root": {
+    "root-real-source-editorial-contract-closure": [
+      "no real-media execution",
+      "no new src/vip_fvs module during current design phase",
+      "no Root-D-owned path mutation",
+      "no nominal-FPS temporal inference"
+    ],
+    "root-workspace-verifier-authorization": [
+      "no wildcard src/** authorization",
+      "no \"whatever exists is authorized\" rule",
+      "no weakening/removal of existing verifier checks",
+      "no changing branch==main check merely to make execution branches green",
+      "no reference-pack repair",
+      "no prototype .env.local repair",
+      "no gh/network changes",
+      "no \"engineer EXIT 0\" objective"
+    ]
+  },
+  "no_main_merge_rule": true,
+  "canonical_main_mutation_authorized": false,
+  "cross_root_merge_authorized": false,
+  "gate_promotion_authorized": false,
+  "materialization_policy": "Create only the two named execution branches/worktrees from their exact recorded ROOT_BASE_SHA d3b477db97541d7cd2775e7c42381eb4875de519, serialized (G then H); portfolio/admin metadata changes only on the bootstrap branch. No product write is authorized."
+}
