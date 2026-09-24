@@ -91,7 +91,7 @@
     "Preserve source identity, revision/run/attempt provenance, policy and evidence state.",
     "Treat semantic times as candidates only; exact boundaries require source-native measured evidence."
   ],
-  "root_branch": "NOT_MATERIALIZED",
+  "root_branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
   "root_id": "root-multisource-operational-path",
   "root_initial_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
   "schema_version": "execution-root-task-packet.v1",
@@ -703,5 +703,6 @@
     "Add nullable source_locations.source_revision_id with additive writable-open migration; revision is location-scoped when duplicate bytes occur at multiple paths.",
     "Add SearchHit.source_revision_id and pass SourceBinding revision identity through index, persistence, and result materialization.",
     "Add checked-runtime VIP-FVS index/search lifecycle methods and typed results; legacy retrieve stays as a compatible composition."
-  ]
+  ],
+  "remote_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4"
 }

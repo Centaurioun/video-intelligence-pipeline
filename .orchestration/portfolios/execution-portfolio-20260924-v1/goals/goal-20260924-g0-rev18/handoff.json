@@ -3,15 +3,21 @@
   "branch": "execution/execution-portfolio-20260924-v1/g0-rev18",
   "goal_id": "goal-20260924-g0-rev18",
   "initial_head_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
-  "open_problem_ids": [],
+  "open_problem_ids": [
+    "G0-REV18-WORKTREE-GITDIR-PATH-001"
+  ],
   "portfolio_id": "execution-portfolio-20260924-v1",
   "root_id": "root-g0-rev18",
   "schema_version": "execution-root-handoff.v1",
   "state_path": ".orchestration/goals/goal-20260924-g0-rev18/state.json",
-  "status": "PARKED_PENDING_ERRATUM_PUBLICATION",
-  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/g0-rev18",
+  "status": "READY_AFTER_ROOT_TREE_NORMALIZATION",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/g0-rev18",
   "current_remote_head_sha": "7ecc639645aaa612fad7a307ce3545277091a7b4",
   "current_problem_id": "G0-REV18-WORKTREE-GITDIR-PATH-001",
   "task1_started": false,
-  "resume_eligibility": "READY_AFTER_ROOT_TREE_NORMALIZATION"
+  "resume_eligibility": "READY_AFTER_ROOT_TREE_NORMALIZATION",
+  "launch_state": "READY",
+  "root_branch": "execution/execution-portfolio-20260924-v1/g0-rev18",
+  "erratum_status": "OWNER_AUTHORIZED",
+  "erratum_authority_blob_sha": "1e192fd62ec247156734b1d39de8f9351b3947e5"
 }
