@@ -1,6 +1,7 @@
 {
   "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
   "branch": "execution/execution-portfolio-20260924-v1/editorial-pipeline",
+  "capability_code_head": "bd291c8b8fe13ff28e6f9eae9859a1985ebab295",
   "changed_paths": [
     ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/state.json",
     ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D01.json",
@@ -31,11 +32,18 @@
     "tests/vip_fvs/unit/test_human_decision.py",
     "tests/vip_fvs/unit/test_human_decision_schema.py"
   ],
+  "execution_branch_checkpoint_head": "bd291c8b8fe13ff28e6f9eae9859a1985ebab295",
   "force_push_used": false,
   "goal_id": "goal-20260924-editorial-pipeline",
   "lane_state_dir": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes",
   "launch_state": "READY",
   "main_mutated": false,
+  "main_observation": {
+    "local_main": "d3b477db97541d7cd2775e7c42381eb4875de519",
+    "mutated": false,
+    "origin_main": "d3b477db97541d7cd2775e7c42381eb4875de519",
+    "synchronized": true
+  },
   "model_resolution": {
     "effective_model_metadata": "NOT_EXPOSED_BY_CHILD_STATUS_API",
     "frozen_for_goal": true,
@@ -113,24 +121,14 @@
   "sibling_root_mutated": false,
   "source_immutability": "No source media was opened or mutated. Added fail-closed resolved-path and hardlink alias guards for synthetic render output; focused alias tests pass.",
   "start_head": "b54f6e2d19cb8b080477669705c115865553034c",
-  "status": "ROOT_D_IMPLEMENTATION_COMPLETE_PENDING_COMMIT",
+  "status": "COMPLETE_WITH_OUT_OF_SCOPE_CONTRACT_DELTAS_DEFERRED",
   "temporal_authority_status": "Root-D path uses source-native integer PTS and rational measured timebase; no seconds x nominal FPS conversion. D-PROV-1 remains out-of-scope issue in real_source_service.",
   "tests": {
-    "focused_result": "64 passed using existing .venv-gate0 with in-process vip_fvs package stub",
+    "focused_result": "64 passed in 0.08s using existing .venv-gate0 via in-process vip_fvs package stub",
     "full_integration": "NOT_OBSERVED: ordinary pytest collection imports unavailable numpy from vip_fvs package; task packet forbids dependency installation",
     "heavy_ffmpeg": "NOT_RUN",
-    "static": "git diff --check and py_compile pass",
-    "workspace_verifier": {
-      "failures": [
-        "local branch is not main (execution branch is required)",
-        "reference-pack source/map integrity check failed",
-        "prototype .env.local is absent or not ignored",
-        "source file outside Gate-0-only verifier allowlist: src/vip_fvs/real_receipt.py"
-      ],
-      "git_diff_check": "PASS",
-      "result": "FAIL_EXPECTED_BASELINE_MISMATCHES",
-      "secret_scan": "PASS: no high-confidence patterns in staged files"
-    }
+    "static": "git diff --check, py_compile, JSON parse passed",
+    "workspace_verifier": "Ran; failed exactly four unrelated checks: execution branch is not main; reference-pack source/map integrity; absent/unignored prototype .env.local; source allowlist is Gate-0-only and flags pre-existing src/vip_fvs/real_receipt.py. Staged secret scan passed."
   },
   "unpark_condition": "SATISFIED_BY_EXPLICIT_OWNER_AUTHORIZATION_2026-09-24",
   "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/editorial-pipeline"

@@ -1,6 +1,7 @@
 {
   "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
-  "blocker_state": "NO_ROOT_D_EXECUTION_BLOCKER; TWO_OUT_OF_SCOPE_CONTRACT_DELTAS_DEFERRED_TO_CONVERGENCE; ONE_RECORDED_PROCESS_DEVIATION",
+  "blocker_state": "ROOT_D_FRONTIER_COMPLETE; OUT_OF_SCOPE_CONTRACT_DELTAS_DEFERRED_TO_CONVERGENCE; RECORDED_LANE_D13_INSTALL_DEVIATION",
+  "capability_code_head": "bd291c8b8fe13ff28e6f9eae9859a1985ebab295",
   "changed_paths": [
     ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/state.json",
     ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D01.json",
@@ -37,7 +38,7 @@
   ],
   "focused_result": "64 passed",
   "goal_id": "goal-20260924-editorial-pipeline",
-  "head_sha": "PENDING_COMMIT",
+  "head_sha": "bd291c8b8fe13ff28e6f9eae9859a1985ebab295",
   "open_problem_ids": [
     "D-PROV-1",
     "D-REALPLAN-1",
