@@ -55,16 +55,20 @@ Durable state/handoff paths:
 - Implementation start: `da2f861b772af0f8b2d481275c62894a1a2f6d51`
 - Approved spec blob: `90fe697995f141f25f783fa8a972c11961df9f8d`
 - Approved plan blob: `8f5a7c5115e9885b599d2552807adc1cb759a0fe`
-- Task-1 accepted frontier: remote history through `ea234b32cbc24701a5e69af678d40302b8a4b589`
-- Task-2 preregistration checkpoint: `84ee91f9463f0806362a2307db211d807aab1cf8`
-- Transfer closeout head: `2d812d7d295a46e0bc654443d8f5832d2c3834e1`
-- Task 1 is accepted.
-- Task 2 implementation is committed/pushed and focused tests pass, but the mandatory independent review is **pending**. Do not treat Task 2 as accepted yet.
-- Known Task-2 limitation: candidate decision-to-baseline provenance cannot be independently established from the frozen `DecisionResult` shape; any required shared-contract addition must be recorded as `PRODUCED_CONTRACT_DELTA`, not implemented in Root F.
-- Root-C product surfaces remain unchanged. No workload/fault campaign or infrastructure adoption occurred.
-- DeepSeek next action: perform the independent Task-2 review first; only after acceptance continue Task 3.
+- Tasks 1–4 are **ACCEPTED**. Latest accepted substantive frontier: `bff7ee71748c0769c52c6aade1426582b3d86ea6`.
+- Task 5 implementation candidate: `950c864be0433b911466ce1b6381c9e0488c9011` — **UNACCEPTED / REVIEW PENDING**.
+- Current remote bookkeeping/return head: `65c61b30ca6e32447732e7f874f3b0c77cd02b6c`.
+- The previous DeepSeek controller stopped only because its configured 40-round budget was exhausted; this is not a technical/authority blocker. Goal remains active.
+- Task-5 review must first verdict F-5.1: `observe_generation` currently raises some `NOT_OBSERVED` availability conditions instead of returning a reasoned `RootCObservation.not_observed` status. The approved design requires unavailable values to remain explicit `NOT_OBSERVED` with reasons; do not coerce them to failure/zero.
+- F-5.2 remains an observation only: Root-C `order_source_bindings` duplicate-revision behavior may conflict with the stated contract, but Root C is read-only. Do not mutate Root C or promote this to `PRODUCED_CONTRACT_DELTA` without a later task demonstrating a required shared-surface change.
+- Tasks 6–11 are not started. Task 6 becomes READY only after Task 5 is independently accepted.
+- No real workload/fault campaign, provider/model activity, protected-media access, infrastructure adoption, or Gate promotion has occurred.
+- Root-C product surfaces remain unchanged.
 
-Durable handoff:
+Current additive DeepSeek return:
+`.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/handoff-deepseek-status-20260925.json`
+
+Historical migration handoff remains preserved at:
 `.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/handoff.json`
 
 ### Other execution roots
