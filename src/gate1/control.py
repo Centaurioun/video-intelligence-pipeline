@@ -22,8 +22,10 @@ from .accounting import (
     frozen_population_document,
 )
 from .artifacts import write_run
+from .comparison import ComparisonSpec, PinnedControls, TreatmentAxis, material_projection
 from .canonical import sha256_hex
 from .errors import ErrorCode, Gate1Error
+from .descriptors import MATERIAL_DESCRIPTOR_FIELDS, validate_descriptor
 from .evaluation import FrozenLabels, MetricRules, evaluate
 from .ranking import RankingInput, rank
 from .splits import SourceRelation
@@ -87,6 +89,27 @@ def _arm_inputs(spec: Mapping[str, Any]) -> tuple[RankingInput, ...]:
     return tuple(arms)
 
 
+def _comparison_document(spec, arms, descriptor_rows) -> dict[str, Any]:
+    """Derive the closed comparison document from the arms' own material projections.
+
+    The synthetic arms differ only in config_digest, so that is the single treatment
+    axis and every other material field is pinned. This composes the real comparison
+    contract rather than inventing one; it deliberately does not use `operation`, whose
+    treatment-eligibility is returned as NEEDS_ARCHITECTURE_REVIEW.
+    """
+    validated = [validate_descriptor(dict(row)) for row in descriptor_rows]
+    axis = "config_digest"
+    pins = {field: material_projection(validated[0])[field]
+            for field in MATERIAL_DESCRIPTOR_FIELDS if field != axis}
+    comparison = ComparisonSpec(
+        str(spec["comparison_id"]),
+        tuple(arm.arm_id for arm in arms),
+        TreatmentAxis(axis, tuple(str(row["config_digest"]) for row in descriptor_rows)),
+        PinnedControls(pins),
+    )
+    return comparison.to_canonical_projection()
+
+
 def _disposition_rows(unit_ids: tuple[str, ...]) -> tuple[UnitDisposition, ...]:
     rows = []
     for unit in unit_ids:
@@ -119,21 +142,22 @@ def _build_payloads(spec: Mapping[str, Any]) -> dict[str, Any]:
         {"occurrence_id": "source-b", "revision_id": "revision-b", "byte_identity": None,
          "leakage_groups": [], "split": "EVALUATION", "custody": "UNKNOWN", "canonicality": "UNKNOWN"},
     ]
+    descriptors = [
+        {
+            "capability_id": f"cap-{arm.arm_id}",
+            "capability_revision": "synthetic-rev-1",
+            "operation": "synthetic_rank",
+            "input_modalities": [{"modality": "text", "mode": "query"}],
+            "output_modalities": [{"modality": "vector"}],
+            "config_digest": sha256_hex({"arm_id": arm.arm_id, "fixture": "synthetic"}),
+            "provenance_refs": [{"artifact_id": "synthetic-provenance"}],
+            "fixture_kind": "SYNTHETIC",
+        }
+        for arm in arms
+    ]
     return {
-        "comparison.json": {"schema_version": "1.0", "comparison_id": str(spec["comparison_id"])},
-        "capability_descriptors.jsonl": [
-            {
-                "capability_id": f"cap-{arm.arm_id}",
-                "capability_revision": "synthetic-rev-1",
-                "operation": "synthetic_rank",
-                "input_modalities": [{"modality": "text", "mode": "query"}],
-                "output_modalities": [{"modality": "vector"}],
-                "config_digest": sha256_hex({"arm_id": arm.arm_id, "fixture": "synthetic"}),
-                "provenance_refs": [{"artifact_id": "synthetic-provenance"}],
-                "fixture_kind": "SYNTHETIC",
-            }
-            for arm in arms
-        ],
+        "comparison.json": _comparison_document(spec, arms, descriptors),
+        "capability_descriptors.jsonl": descriptors,
         "source_split.json": {
             "schema_version": "source_split.v1", "members": members, "relations": [],
             "relations_digest": SourceRelation.relations_digest(()),

@@ -14,6 +14,7 @@ from typing import Any
 from .accounting import AttemptRecord, FrozenPopulation, UnitDisposition, account_units
 from .artifacts import ARTIFACT_MANIFEST_PATH, load_closed_run, synthetic_v1_registry
 from .canonical import canonical_json_loads, sha256_hex
+from .comparison import ComparisonSpec, PinnedControls, TreatmentAxis, validate_comparison
 from .descriptors import validate_descriptor
 from .errors import ErrorCode, Gate1Error
 from .splits import FrozenSplit, SourceRecord, SourceRelation, validate_split
@@ -134,6 +135,24 @@ def _verify_descriptors(rows: object, name: str) -> None:
         if not isinstance(row, Mapping):
             _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: descriptor rows must be objects")
         validate_descriptor(dict(row))
+
+
+def _verify_comparison(projection: Mapping[str, Any], descriptors: object) -> None:
+    """T10-3: the persisted comparison must be exactly one varying axis with pinned controls."""
+    if not isinstance(descriptors, list) or not descriptors:
+        _fail("INVALID_ARTIFACT_PAYLOAD", "capability_descriptors.jsonl is empty")
+    treatment = projection.get("treatment")
+    arm_ids = projection.get("arm_ids")
+    pins = projection.get("pinned_controls")
+    if not isinstance(treatment, Mapping) or not isinstance(arm_ids, list) or not isinstance(pins, Mapping):
+        _fail("INVALID_COMPARISON_SPEC", "comparison.json is not a closed comparison document")
+    spec = ComparisonSpec(
+        str(projection.get("comparison_id", "")),
+        tuple(str(arm) for arm in arm_ids),
+        TreatmentAxis(str(treatment.get("field", "")), tuple(treatment.get("values", ()))),
+        PinnedControls(dict(pins)),
+    )
+    validate_comparison(spec, [validate_descriptor(dict(row)) for row in descriptors])
 
 
 def _verify_split(projection: Mapping[str, Any]) -> None:
@@ -271,6 +290,8 @@ def verify_run(root: Path) -> VerifiedRun:
     _verify_result(result)
     _verify_evidence_classes(payloads)
     _verify_descriptors(payloads["capability_descriptors.jsonl"], "capability_descriptors.jsonl")
+    _verify_comparison(_mapping(payloads["comparison.json"], "comparison.json"),
+                       payloads["capability_descriptors.jsonl"])
     _verify_split(_mapping(payloads["source_split.json"], "source_split.json"))
 
     population = _frozen_population(_mapping(payloads["frozen_population.json"], "frozen_population.json"))

@@ -11,6 +11,8 @@ from gate1.artifacts import (
     write_run,
 )
 from gate1.canonical import canonical_json_bytes, canonical_jsonl_bytes
+from gate1.comparison import ComparisonSpec, PinnedControls, TreatmentAxis, material_projection
+from gate1.descriptors import MATERIAL_DESCRIPTOR_FIELDS, validate_descriptor
 from gate1.errors import Gate1Error
 from gate1.splits import SourceRelation
 from gate1.types import UnitId
@@ -31,6 +33,23 @@ def complete_descriptor(**updates):
     return value
 
 
+def descriptor_pair():
+    return [
+        complete_descriptor(capability_id="cap-arm-a", config_digest="a" * 64),
+        complete_descriptor(capability_id="cap-arm-b", config_digest="b" * 64),
+    ]
+
+
+def comparison_document():
+    """A genuine single-axis comparison: config_digest varies, everything else is pinned."""
+    arms = [validate_descriptor(row) for row in descriptor_pair()]
+    axis = "config_digest"
+    pins = {f: material_projection(arms[0])[f] for f in MATERIAL_DESCRIPTOR_FIELDS if f != axis}
+    spec = ComparisonSpec("cmp-1", ("arm-a", "arm-b"), TreatmentAxis(axis, ("a" * 64, "b" * 64)),
+                          PinnedControls(pins))
+    return spec.to_canonical_projection()
+
+
 def payloads():
     population = freeze_population([UnitId("u1"), UnitId("u2")], [])
     members = [
@@ -40,8 +59,8 @@ def payloads():
          "split": "EVALUATION", "custody": "UNKNOWN", "canonicality": "UNKNOWN"},
     ]
     return {
-        "comparison.json": {"schema_version": "1.0", "comparison_id": "cmp-1"},
-        "capability_descriptors.jsonl": [complete_descriptor()],
+        "comparison.json": comparison_document(),
+        "capability_descriptors.jsonl": descriptor_pair(),
         "source_split.json": {"schema_version": "source_split.v1", "members": members,
                               "relations": [], "relations_digest": SourceRelation.relations_digest(())},
         "frozen_population.json": frozen_population_document(population),
@@ -301,3 +320,20 @@ def test_incomplete_capability_descriptor_is_rejected(tmp_path):
 def test_valid_synthetic_descriptor_is_accepted(tmp_path):
     root = build(tmp_path / "desc-ok")
     verify_run(root)
+
+
+def test_stripped_comparison_document_is_rejected(tmp_path):
+    """T10-3 (comparison half): the verifier must validate comparison semantics."""
+    root = build(tmp_path / "cmp")
+    rewrite(root, "comparison.json", {"schema_version": "1.0", "comparison_id": "cmp-1"})
+    with pytest.raises(Gate1Error, match="MISSING_ENVELOPE_FIELD|INVALID_COMPARISON|MISSING_DESCRIPTOR_FIELD|KeyError|INVALID_DOMAIN_VALUE"):
+        verify_run(root)
+
+
+def test_two_changed_material_axes_are_rejected_by_the_verifier(tmp_path):
+    root = build(tmp_path / "axes")
+    rows = descriptor_pair()
+    rows[1]["operation"] = "synthetic_other"          # a second material change
+    rewrite(root, "capability_descriptors.jsonl", rows)
+    with pytest.raises(Gate1Error, match="UNDECLARED_MATERIAL_DRIFT|MULTIPLE_MATERIAL_AXES|PINNED_CONTROL"):
+        verify_run(root)
