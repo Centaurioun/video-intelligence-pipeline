@@ -7,7 +7,7 @@
   "implementation_start_head_sha": "0150c8396ba39a2fa254edb7ff01c54ed5fb8a34",
   "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
   "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
-  "status": "STRUCTURAL_CLOSURE_COMPLETE_FINAL_REVIEW_RETURNED_FIXES_APPLIED",
+  "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
   "transfer_target": "DEEPSEEK",
   "historical_stop_record": {
     "status": "STOPPED_BY_AUTHORITY",
@@ -197,10 +197,9 @@
     }
   ],
   "open_problems": [
-    "The focused re-review of the three fix commits (b7f1fec4..0c433a20) was dispatched and has NOT returned; terminal acceptance per the owner's criteria therefore remains unconfirmed.",
-    "No Critical finding was raised by the final independent review; its three Important findings were each reproduced and fixed in 0c433a20.",
-    "E-DELTA-2 remains the only shared-surface deferred work (scripts/verify-workspace.sh allowlist); assigned to the separate Workspace Verifier root and NOT edited by Root E.",
-    "The workspace verifier reports four failures: branch is not main; reference-pack source/map integrity; prototype .env.local; and the src/gate1 allowlist (E-DELTA-2). Its high-confidence secret scan passes."
+    "E-DELTA-2 only: scripts/verify-workspace.sh source allowlist / authorization model. Assigned to the separate Workspace Verifier root; NOT edited by Root E.",
+    "Residual (reviewer-classified, no forgery vector): the evaluation envelope's ranking_artifact_ref is shape-checked but not required to name ranked_outputs.",
+    "Workspace verifier reports four failures: branch is not main; reference-pack source/map integrity; prototype .env.local; and the src/gate1 allowlist (E-DELTA-2). Its high-confidence secret scan passes."
   ],
   "activity": {
     "synthetic_only": "YES",
@@ -257,8 +256,19 @@
       "shipped comparison.v1.json treatment.field enum still admitted operation/input_mode -> FIXED in 0c433a20 (separate treatmentField enum of the 19 eligible fields; materialField keeps all 21 for pinned_controls)"
     ],
     "focused_re_review": {
-      "status": "DISPATCHED_NOT_RETURNED",
-      "range": "b7f1fec4..0c433a20"
+      "status": "RETURNED",
+      "range": "b7f1fec4..0c433a20",
+      "verdict": "ACCEPT",
+      "FIX1": "CLOSED",
+      "FIX2": "CLOSED",
+      "FIX3": "CLOSED",
+      "NEW_CRITICAL": "none",
+      "NEW_IMPORTANT": "none",
+      "pytest_reported": "269 passed",
+      "residual_note": "ranking_artifact_ref is still only shape-checked (never required to name ranked_outputs); pre-existing, outside the reviewed finding, and the reviewer confirmed no semantic forgery vector remains"
     }
-  }
+  },
+  "e_delta_1": "RESOLVED",
+  "e_delta_2": "DEFERRED_SHARED_CONTRACT_DELTA",
+  "e_delta_3": "RESOLVED_BY_OWNER_RULING"
 }
