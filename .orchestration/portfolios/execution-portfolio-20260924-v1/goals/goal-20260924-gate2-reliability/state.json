@@ -3,11 +3,11 @@
   "portfolio_id": "execution-portfolio-20260924-v1",
   "root_id": "root-gate2-reliability",
   "goal_id": "goal-20260924-gate2-reliability",
-  "status": "STOPPED_BY_AUTHORITY",
+  "status": "CONTROLLER_BUDGET_HANDOFF_REQUIRED",
   "base_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
   "initial_head_sha": "da2f861b772af0f8b2d481275c62894a1a2f6d51",
-  "current_head_sha": "bff7ee71",
-  "accepted_substantive_frontier_sha": "bff7ee71",
+  "current_head_sha": "063de4075763193468c20e97bbcbac367aebb326",
+  "accepted_substantive_frontier_sha": "063de4075763193468c20e97bbcbac367aebb326",
   "branch": "execution/execution-portfolio-20260924-v1/gate2-reliability",
   "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate2-reliability",
   "open_problem_ids": [],
@@ -15,7 +15,8 @@
     "task1_contracts_accepted",
     "task2_preregistration_accepted",
     "task3_measurement_accepted",
-    "task4_workload_accepted"
+    "task4_workload_accepted",
+    "task5_observation_accepted"
   ],
   "produced_contract_deltas": [],
   "unplanned_shared_surfaces": [],
@@ -24,7 +25,7 @@
   "resumed_from_handoff_sha": "2d812d7d295a46e0bc654443d8f5832d2c3834e1",
   "dependency_satisfied_by_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
   "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
-  "pending_owner_action": "FIX_TASK5_F-5_1_NOT_OBSERVED_RETURN_PATH_THEN_SCOPED_REREVIEW_BEFORE_TASK_6",
+  "pending_owner_action": null,
   "task2_review_result": {
     "spec_compliance": "PASS",
     "code_quality": "PASS",
@@ -69,21 +70,100 @@
   "approved_spec_blob_sha": "90fe697995f141f25f783fa8a972c11961df9f8d",
   "approved_plan_blob_sha": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
   "substantive_checkpoint_sha": "84ee91f9463f0806362a2307db211d807aab1cf8",
-  "candidate_unaccepted_head_sha": "950c864b",
-  "task5_status": "CANDIDATE_REVIEWED_NEEDS_FIXES",
+  "candidate_unaccepted_head_sha": null,
+  "task5_status": "ACCEPTED",
   "task5_review_result": {
-    "spec_compliance": "PASS",
-    "code_quality": "NEEDS_FIXES",
-    "independent_reviewer": "one bounded read-only seat; no swarm",
-    "f_5_1_disposition": "CONFIRMED_REAL_DEFECT_3_SITES_2_DEFECT_1_DEFENSIBLE",
-    "f_5_2_disposition": "CLASSIFICATION_A_TEST_ORACLE_MISUNDERSTANDING_NOT_REPRODUCED_NO_DELTA",
-    "conftest_deviation": "JUSTIFIED_AND_SCOPE_PRESERVING_BUT_NOT_YET_RECORDED_IN_STATE",
-    "blocking_fix": "RootCObservation.not_observed return path at src/gate2/rootc_observe.py sites :150-151 and :201, plus deleting the dead hardcode at :229",
-    "controller_correction": "The reviewer's Important rider 'silent fake-embedder substitution' is UNREACHABLE: Root-C GenerationSpec is a frozen dataclass with no runtime field, so getattr(spec,'runtime',None) is always None and _embedder_for always returns the frozen fake. Retained only as a Minor docstring/dead-code mismatch.",
-    "important_non_blocking": [
-      "retry-accounting test half asserts only empty/default values while rootc_observe.py:264-281 goes unexercised"
-    ],
-    "produced_contract_delta": false
+    "round_1_review": {
+      "range": "bff7ee71..950c864b",
+      "independent_reviewer": "one bounded read-only seat; no swarm",
+      "spec_compliance": "PASS",
+      "code_quality": "NEEDS_FIXES",
+      "blocking_finding": "F-5.1: ordinary Root-C observation unavailability escaped as an exception instead of a reasoned NOT_OBSERVED availability record",
+      "f_5_1_disposition": "CONFIRMED_REAL_DEFECT_3_SITES_2_DEFECT_1_DEFENSIBLE",
+      "f_5_2_disposition": "CLASSIFICATION_A_TEST_ORACLE_MISUNDERSTANDING_NOT_REPRODUCED_NO_DELTA",
+      "controller_correction": "The reviewer's Important rider alleging silent fake-embedder substitution is UNREACHABLE: Root-C GenerationSpec is frozen with no runtime field. Retained only as a Minor docstring/dead-code mismatch; excluded from F-5.1 remediation."
+    },
+    "fix_round_1": {
+      "commit": "b14c904a6344c6ccee062328667d1530a6a57898",
+      "range": "950c864b..b14c904a",
+      "spec_compliance": "FAIL",
+      "code_quality": "NEEDS_FIXES",
+      "root_c_mutated": "NO",
+      "findings": [
+        "F-1 BLOCKING: availability pre-checks returned before Root-C loaded/validated the manifest, so genuine persisted-identity mismatches were masked into INDEX_MISSING whenever the database was also absent.",
+        "F-2 BLOCKING: with the requested manifest absent, a conflicting sibling space/generation was masked into GENERATION_NOT_PERSISTED instead of raising SEMANTIC_SPACE_MISMATCH / GENERATION_MISMATCH.",
+        "F-3 IMPORTANT: _availability_reason mapped ANY FileNotFoundError to INDEX_MISSING, so an embedder's missing weights file could be reported as a missing index (false provenance).",
+        "F-4 MINOR/borderline: GENERATION_STATE_MISSING kept as an availability reason."
+      ],
+      "controller_reproduction": "F-1 and F-2 independently reproduced by the controller before acting; both confirmed real regressions introduced by fix_round_1."
+    },
+    "fix_round_2_remediation": {
+      "commit": "063de4075763193468c20e97bbcbac367aebb326",
+      "range": "b14c904a..063de407",
+      "independent_reviewer": "one fresh bounded read-only seat; no swarm",
+      "spec_compliance": "PASS",
+      "code_quality": "PASS",
+      "root_c_mutated": "NO",
+      "f_1_closure": "VERIFIED: manifest identity is validated first, in Root-C's own order (load_manifest + validate_manifest_compatibility), so MANIFEST_MISMATCH / MANIFEST_FIELD_MISSING / MANIFEST_SPACE_NOT_OBJECT stay loud even when the database is absent.",
+      "f_2_closure": "VERIFIED: the manifest-absent branch delegates the sibling decision to Root-C's reader, so SEMANTIC_SPACE_MISMATCH / GENERATION_MISMATCH are no longer masked.",
+      "f_3_closure": "VERIFIED: the blanket FileNotFoundError -> INDEX_MISSING mapping is gone; the one real call site classifies its own database path explicitly.",
+      "f_4_adjudication": "KEPT: GENERATION_STATE_MISSING is unobservable persisted state (a missing generation_state singleton row), not caller input. The re-reviewer concurred and found no construction it swallows.",
+      "regression": "tests/gate2 52 passed; focused 3-file set 24 passed; Root-C regression entrypoint set 88 passed (unchanged at 88).",
+      "residual_findings": "only MINOR/INFO; all adjudicated and parked, no blocking or important defect remains"
+    },
+    "final_disposition": "ACCEPTED_AFTER_FIX_ROUND_2_AND_SCOPED_INDEPENDENT_REREVIEW"
   },
-  "controller_status": "CONTROLLER_BUDGET_HANDOFF_REQUIRED"
+  "controller_status": "CONTROLLER_BUDGET_HANDOFF_REQUIRED",
+  "task5_accepted_head_sha": "063de4075763193468c20e97bbcbac367aebb326",
+  "task5_candidate_head_sha": "950c864be0433b911466ce1b6381c9e0488c9011",
+  "task5_fix_rounds": 2,
+  "plan_deviations": [
+    {
+      "task": 5,
+      "type": "PLAN_WRITER_SET_WIDENED_BY_ONE_TEST_HARNESS_FILE",
+      "file": "tests/gate2/conftest.py",
+      "plan_writer_paths": [
+        "src/gate2/rootc_observe.py",
+        "tests/gate2/rootc_fixtures.py",
+        "tests/gate2/integration/test_rootc_observe.py",
+        "tests/gate2/adversarial/test_write_boundary.py"
+      ],
+      "reason": "The plan places the single shared fixture helper at tests/gate2/rootc_fixtures.py, but Task-5 test files live in tests/gate2/integration/ and tests/gate2/adversarial/. The repository has no __init__.py, no pytest.ini/pyproject.toml/setup.cfg/tox.ini and no tests/gate2/conftest.py; under pytest 8.3.3 default 'prepend' import mode only each test file's own directory is added to sys.path, so 'from rootc_fixtures import ...' fails from the nested suites.",
+      "scope": "One Root-F-owned conftest that prepends tests/gate2 to sys.path and hosts a single thin synthetic_media wrapper delegating to install_media_seams in tests/gate2/rootc_fixtures.py. It does not duplicate the fixtures, adds no rootdir/config file, adds no dependency, and touches no Root-C or shared path.",
+      "justification": "Preserves the plan's single-shared-helper / single-owner invariant; duplicating fixtures into the nested directories, or adding per-directory conftests, would have violated or multiplied it.",
+      "produced_contract_delta": false,
+      "disposition": "JUSTIFIED_AND_SCOPE_PRESERVING"
+    }
+  ],
+  "parked_minors": [
+    "retry-accounting REACHABILITY RULING: the retry_of branch in observe_multisource_result is UNREACHABLE from the real frozen subject. vip_fvs.coordinator.run_multi_source iterates order_source_bindings(request.sources), which rejects duplicate revision ids (F-5.2), so exactly one outcome per revision is produced and attempts[rev] is always 1. The prior reviewer's 'Important non-blocking test-efficacy gap' is reclassified MINOR_DEFENSIVE_UNREACHABLE. No mock-based test was added: that would test a mock and would misrepresent reachability.",
+    "lstrip('./') in reject_write_attempt is a character strip, so an absolute forbidden path is labelled UNAUTHORIZED_PATH rather than ROOT_C_PATH, contrary to its docstring.",
+    "hand-maintained observation_surface() tuple omits __all__ names; conftest uses a global sys.path.insert at import time.",
+    "duplicated COMPLETED_DISPOSITIONS vocabulary and hardcoded scope=SYNTHETIC_LOCAL.",
+    "MINOR-2 (remediation re-review): the manifest-absent branch always reports GENERATION_NOT_PERSISTED and discards the oracle's own availability reason, so an UNREADABLE sibling manifest is masked while a non-object sibling raises. Nothing about the requested identity is knowable in that state and no genuine mismatch is swallowed, so it is parked rather than changed without a failing test.",
+    "MINOR-3: redundant guard 'assert control.committed_rows is not None' in the F-3 test; already asserted inside _control_observation.",
+    "INFO-1 (pre-existing Root-C behaviour, unchanged, out of scope): top_k<=0 raises a raw numpy 'kth out of bounds' error instead of INVALID_TOP_K. It raises and is never NOT_OBSERVED. Root C is READ-ONLY and was not modified.",
+    "The write-boundary oracle's ALLOWED_WRITE_PATHS is hardcoded to Task 5's five paths. Task 6 adds four writer paths, one of which (schemas/gate2/fault_recovery.json) currently sits under FORBIDDEN_WRITE_PREFIXES 'schemas/'. Any Task-6 self-write-boundary check must be scoped to its own commit paths; do not widen the Task-5 oracle unless a task owns that change.",
+    ".gitignore gained '.superpowers/' at controller bookkeeping commit 6d024cb8 (disposable reviewed-execution scratch). Shared-surface change, previously accepted as controller bookkeeping; recorded here for the whole-branch review.",
+    "state.json authorization_ref names .orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json, which does not exist in-tree (only authority/process-authority-refs.json is present). Pre-existing bookkeeping drift, not chased."
+  ],
+  "next_ready_task": 6,
+  "task6_readiness": {
+    "state": "READY_NOT_STARTED",
+    "dependencies_satisfied": [
+      1,
+      3,
+      5
+    ],
+    "writer_paths": [
+      "schemas/gate2/fault_recovery.json",
+      "src/gate2/faults.py",
+      "src/gate2/recovery.py",
+      "tests/gate2/integration/test_fault_recovery.py"
+    ],
+    "reuse_read_only": "tests/gate2/rootc_fixtures.py",
+    "fault_path_map": "re-verified against live Root-C code at b14c904a; recorded in .superpowers/sdd/2026-09-24-root-c-gate2-reliability-implementation-plan/task-6-verified-fault-path-map.md and summarized in handoff-deepseek-status-20260925.json",
+    "not_started_reason": "controller round/context budget: Task 6's fourteen nodes plus schema and two modules cannot be carried through RED -> GREEN -> regression -> scoped review -> durable checkpoint in the remaining controller budget; stopped BEFORE starting it per the frozen CONTEXT/ROUND-BUDGET HANDOFF RULE"
+  },
+  "bookkeeping_note": "accepted_substantive_frontier_sha and current_head_sha are the accepted substantive product frontier. The controller bookkeeping commit that carries this file is not certified by this record and is deliberately not self-referenced."
 }
