@@ -8,9 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+
+from persistent_local_index.model_space import build_generation_spec
+from vip_fvs import retrieval_adapter
+from vip_fvs.local_semantic import fake_runtime
 
 from gate2 import rootc_observe
 from persistent_local_index import indexer
@@ -367,3 +372,86 @@ def test_invalid_caller_input_still_raises(tmp_path: Path, synthetic_media):
 
     # the same root still observes normally with the correct spec type
     assert rootc_observe.observe_generation(index_root, live_spec()).hits
+
+
+# ---------------------------------------------------------------------------
+# F-1/F-2/F-3 (scoped re-review of b14c904a): the availability boundary must
+# never SWALLOW a genuine mismatch, and it must not mislabel an unrelated
+# FileNotFoundError as a missing index.  These are regression tests: each one
+# failed (was masked) before the remediation.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("mutate", "expected"),
+    (
+        (
+            lambda payload: payload.__setitem__("generation_id", "0" * 64),
+            "MANIFEST_MISMATCH:generation_id",
+        ),
+        (
+            lambda payload: payload.pop("space_id", None),
+            "MANIFEST_FIELD_MISSING:space_id",
+        ),
+        (
+            lambda payload: payload.__setitem__("space", "not-an-object"),
+            "MANIFEST_SPACE_NOT_OBJECT",
+        ),
+    ),
+)
+def test_absent_database_does_not_mask_a_genuine_manifest_mismatch(
+    tmp_path: Path, synthetic_media, mutate, expected: str
+):
+    """A persisted-identity defect stays loud even when the database is absent."""
+    index_root, _control = _control_observation(tmp_path, synthetic_media)
+    generation_root = index_root / "generations" / live_spec().generation_id
+    manifest = generation_root / "manifest.json"
+    payload = json.loads(manifest.read_text())
+    mutate(payload)
+    manifest.write_text(json.dumps(payload))
+    (generation_root / "index.sqlite").unlink(missing_ok=True)
+
+    with pytest.raises(ValueError, match=expected):
+        rootc_observe.observe_generation(index_root, live_spec())
+
+
+def test_absent_requested_generation_does_not_mask_a_conflicting_sibling(
+    tmp_path: Path, synthetic_media
+):
+    """Another space/generation in this root is a mismatch, not absence."""
+    index_root, _control = _control_observation(tmp_path, synthetic_media)
+    runtime = fake_runtime()
+
+    other_space = build_generation_spec(
+        replace(
+            runtime.semantic_space,
+            embedding_dim=runtime.semantic_space.embedding_dim * 2,
+        )
+    )
+    assert other_space.generation_id != live_spec().generation_id
+    with pytest.raises(ValueError, match="SEMANTIC_SPACE_MISMATCH"):
+        rootc_observe.observe_generation(index_root, other_space)
+
+    other_sampling = build_generation_spec(
+        runtime.semantic_space, sampling_interval_seconds=9.5
+    )
+    assert other_sampling.generation_id != live_spec().generation_id
+    with pytest.raises(ValueError, match="GENERATION_MISMATCH"):
+        rootc_observe.observe_generation(index_root, other_sampling)
+
+
+def test_query_leg_does_not_mislabel_an_embedder_file_error_as_index_missing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, synthetic_media
+):
+    """An embedder's own missing file is not a missing index."""
+    index_root, control = _control_observation(tmp_path, synthetic_media)
+
+    def missing_weights(_texts):
+        raise FileNotFoundError("/models/siglip/weights.safetensors")
+
+    monkeypatch.setattr(retrieval_adapter, "fake_text_embedder", missing_weights)
+
+    # a genuine embedder failure must stay loud, not become availability state
+    with pytest.raises(FileNotFoundError):
+        rootc_observe.observe_generation(index_root, live_spec())
+    assert control.committed_rows is not None

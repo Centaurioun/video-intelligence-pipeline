@@ -33,9 +33,13 @@ from typing import Any, Callable, Mapping, Sequence
 from persistent_local_index.model_space import (
     GenerationSpec as RootCGenerationSpec,
 )
-from persistent_local_index.model_space import build_generation_spec
+from persistent_local_index.model_space import (
+    load_manifest,
+    validate_manifest_compatibility,
+)
 from persistent_local_index.search import (
     SearchHit,
+    open_generation_for_query,
     query_generation,
 )
 from persistent_local_index.storage import read_committed_counts
@@ -165,9 +169,14 @@ def _availability_reason(exc: Exception) -> str | None:
     ``None`` is the honest answer for anything that is not an availability
     condition: genuine caller misuse and genuine contract mismatches keep
     propagating instead of being reported as unavailable observation state.
+
+    Deliberately NOT classified here: ``FileNotFoundError`` (a bare missing file
+    says nothing about *which* artifact is missing, so the one real call site
+    classifies its own database path explicitly) and every persisted-identity
+    token (``MANIFEST_MISMATCH``, ``MANIFEST_SPACE_NOT_OBJECT``,
+    ``MANIFEST_FIELD_MISSING``, ``SEMANTIC_SPACE_MISMATCH``,
+    ``GENERATION_MISMATCH``).
     """
-    if isinstance(exc, FileNotFoundError):
-        return f"INDEX_MISSING:{exc.filename or exc}"
     if isinstance(exc, sqlite3.DatabaseError):
         # Includes sqlite3.OperationalError: a database the reader cannot open
         # is an unobservable state, not a measurement.
@@ -259,13 +268,15 @@ def observe_generation(
     ``search.query_generation``) and ``search.query_generation`` for the exact
     search.  ``storage.reconcile_vector_tail`` is a writer and is never called.
 
-    Ordinary unavailability is returned as a reasoned ``not_observed`` entry:
-    a generation that was never persisted (``GENERATION_NOT_PERSISTED``), a
-    manifest persisted before its database (``INDEX_MISSING``), an unreadable
-    database (``INDEX_UNREADABLE``), and a query leg that cannot open the
-    committed prefix.  The counts are read before the query so that a query-leg
-    failure preserves the counts that were already observed.  Genuine invalid
-    caller input still raises, and so does a genuine contract mismatch.
+    Persisted identity is validated first, in Root-C's own order, so a genuine
+    manifest mismatch or a conflicting sibling space/generation still raises.
+    Ordinary unavailability is then returned as a reasoned ``not_observed``
+    entry: a generation that was never persisted
+    (``GENERATION_NOT_PERSISTED``), a manifest persisted before its database
+    (``INDEX_MISSING``), an unreadable database (``INDEX_UNREADABLE``), and a
+    query leg that cannot open the committed prefix.  The counts are read before
+    the query so that a query-leg failure preserves the counts that were already
+    observed.  Genuine invalid caller input still raises.
     """
     if not isinstance(live_spec, RootCGenerationSpec):
         raise TypeError(
@@ -278,15 +289,33 @@ def observe_generation(
     manifest_path = generation_root / "manifest.json"
     database = generation_root / "index.sqlite"
 
-    # 0. Availability pre-checks.  A generation that was never persisted, or a
-    # manifest persisted before its database (a partial write), is unavailable
-    # observation state: reported, never raised, and never a zero measurement.
+    # 0. PERSISTED IDENTITY FIRST, in Root-C's own order, before any
+    # availability shortcut.  Otherwise a genuine mismatch would be reported as
+    # unavailable observation state instead of staying loud.
     if not manifest_path.is_file():
-        return _unavailable(
-            spec,
-            "generation",
-            f"GENERATION_NOT_PERSISTED:{manifest_path}",
-        )
+        # Root-C's reader rejects a conflicting sibling generation/space before
+        # it reports a plain missing manifest.  Delegate that decision to
+        # Root-C so a real mismatch is never masked by GENERATION_NOT_PERSISTED.
+        try:
+            _paths, _matrix, _active_mask, _close = open_generation_for_query(
+                index_root, spec
+            )
+        except Exception as exc:
+            if _availability_reason(exc) is None:
+                raise
+            return _unavailable(
+                spec,
+                "generation",
+                f"GENERATION_NOT_PERSISTED:{manifest_path}",
+            )
+        # Raced with a writer that persisted the manifest after the check above;
+        # release the reader's handles and continue on the persisted path.
+        _close()
+
+    manifest = load_manifest(manifest_path)
+    validate_manifest_compatibility(manifest, spec)
+
+    # 1. Availability: a manifest persisted before its database (a partial write).
     if not database.is_file():
         return _unavailable(
             spec,
@@ -294,7 +323,7 @@ def observe_generation(
             f"INDEX_MISSING:{database}",
         )
 
-    # 1. Committed counts are read independently of the query leg, so that a
+    # 2. Committed counts are read independently of the query leg, so that a
     # later query failure preserves what has already been observed.
     try:
         conn, _database = _connect_readonly(index_root, spec)
@@ -302,6 +331,10 @@ def observe_generation(
             committed_rows, committed_bytes = read_committed_counts(conn)
         finally:
             conn.close()
+    except FileNotFoundError:
+        # The only FileNotFoundError on this path is _connect_readonly's own
+        # database path (checked just above, so this is a removal race).
+        return _unavailable(spec, "committed_counts", f"INDEX_MISSING:{database}")
     except Exception as exc:
         reason = _availability_reason(exc)
         if reason is None:
