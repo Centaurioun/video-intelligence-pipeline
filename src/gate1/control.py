@@ -4,11 +4,30 @@ The guard accepts exactly ``SYNTHETIC`` and rejects every other value before any
 resolution, directory creation, input read, provider/model resolution, or network
 activity. It takes no SHA, Git object, or eligibility input, and no dormant real-mode
 route is implemented anywhere in Gate 1.
+
+``run_synthetic`` composes the mode guard, the local synthetic producer, the downstream
+evaluator, the artifact writer, and the independent verifier. The mode check happens
+before the destination path is resolved in any way.
 """
 
-from typing import Literal
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any, Literal
 
+from .accounting import (
+    AttemptRecord,
+    UnitDisposition,
+    account_units,
+    freeze_population,
+    frozen_population_document,
+)
+from .artifacts import write_run
 from .errors import ErrorCode, Gate1Error
+from .evaluation import FrozenLabels, MetricRules, evaluate
+from .ranking import RankingInput, rank
+from .splits import SourceRelation
+from .types import AttemptId, Disposition, ExecutionStatus, UnitId
+from .verify import VerifiedRun, verify_run
 
 Mode = Literal["SYNTHETIC"]
 
@@ -16,6 +35,15 @@ _SYNTHETIC_MODE = "SYNTHETIC"
 
 # A real prerequisite is parked, never inferred from a SHA-shaped or shape-valid value.
 REAL_PREREQUISITE_STATUS = "NOT_OBSERVED"
+
+_ALLOWED_SPEC_KEYS = frozenset({
+    "mode", "comparison_id", "protocol_id", "arm_ids", "query_ids", "candidate_ids", "scores",
+    "labels", "label_version", "metric_name", "threshold", "comparison", "execution_status",
+})
+
+_SYNTHETIC_NONCLAIM = (
+    "synthetic fixture only; no real capability, provider, runtime, corpus, or benchmark claim"
+)
 
 
 def require_synthetic_mode(raw_mode: object) -> None:
@@ -29,3 +57,118 @@ def require_synthetic_mode(raw_mode: object) -> None:
             ErrorCode.INVALID_DOMAIN_VALUE,
             f"MODE_OUT_OF_SCOPE: only {_SYNTHETIC_MODE} is accepted in the current Root-E scope",
         )
+
+
+def _invalid(detail: str) -> None:
+    raise Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, f"INVALID_SYNTHETIC_REQUEST: {detail}")
+
+
+def _arm_inputs(spec: Mapping[str, Any]) -> tuple[RankingInput, ...]:
+    comparison_id = str(spec["comparison_id"])
+    protocol_id = str(spec["protocol_id"])
+    query_ids = tuple(str(query) for query in spec["query_ids"])
+    candidate_ids = tuple(str(candidate) for candidate in spec["candidate_ids"])
+    scores = spec["scores"]
+    arms = []
+    for arm_id in spec["arm_ids"]:
+        try:
+            rows = scores[str(arm_id)]
+        except (KeyError, TypeError):
+            _invalid(f"scores must cover every declared arm; missing {arm_id!r}")
+        arms.append(RankingInput(
+            comparison_id=comparison_id,
+            protocol_id=protocol_id,
+            arm_id=str(arm_id),
+            query_ids=query_ids,
+            candidate_ids=candidate_ids,
+            scores={query: dict(row) for query, row in rows.items()},
+        ))
+    return tuple(arms)
+
+
+def _disposition_rows(unit_ids: tuple[str, ...]) -> tuple[UnitDisposition, ...]:
+    rows = []
+    for unit in unit_ids:
+        attempt = AttemptRecord(AttemptId(f"attempt-{unit}"), ExecutionStatus.SUCCEEDED)
+        rows.append(UnitDisposition(UnitId(unit), Disposition.SUCCEEDED, (attempt,), attempt.attempt_id))
+    return tuple(rows)
+
+
+def _build_payloads(spec: Mapping[str, Any]) -> dict[str, Any]:
+    arms = _arm_inputs(spec)
+    sealed = {arm.arm_id: rank(arm) for arm in arms}
+    query_ids = tuple(str(query) for query in spec["query_ids"])
+    candidate_ids = tuple(str(candidate) for candidate in spec["candidate_ids"])
+    labels = spec["labels"]
+    unit_ids = tuple(sorted(str(unit) for unit in labels))
+    population = freeze_population([UnitId(unit) for unit in unit_ids], [])
+    accounting = account_units(population, _disposition_rows(unit_ids))
+    rules = MetricRules(
+        str(spec["metric_name"]), float(spec["threshold"]), str(spec["comparison"]),
+        "synthetic decision rule recorded by the fixture",
+    )
+    frozen_labels = FrozenLabels(
+        unit_ids, {str(unit): float(value) for unit, value in labels.items()}, str(spec["label_version"]))
+    report = evaluate(
+        sealed[arms[0].arm_id], frozen_labels, rules, accounting, str(spec["execution_status"]))
+
+    members = [
+        {"occurrence_id": "source-a", "revision_id": "revision-a", "byte_identity": None,
+         "leakage_groups": [], "split": "DEVELOPMENT", "custody": "UNKNOWN", "canonicality": "UNKNOWN"},
+        {"occurrence_id": "source-b", "revision_id": "revision-b", "byte_identity": None,
+         "leakage_groups": [], "split": "EVALUATION", "custody": "UNKNOWN", "canonicality": "UNKNOWN"},
+    ]
+    return {
+        "comparison.json": {"schema_version": "1.0", "comparison_id": str(spec["comparison_id"])},
+        "capability_descriptors.jsonl": [
+            {"capability_id": f"cap-{arm.arm_id}", "fixture_kind": "SYNTHETIC"} for arm in arms
+        ],
+        "source_split.json": {
+            "schema_version": "source_split.v1", "members": members, "relations": [],
+            "relations_digest": SourceRelation.relations_digest(()),
+        },
+        "frozen_population.json": frozen_population_document(population),
+        "ranking_inputs.jsonl": [
+            {"arm_id": arm.arm_id, "query_id": query, "scores": dict(arm.scores[query])}
+            for arm in arms for query in sorted(query_ids)
+        ],
+        "candidate_outputs.jsonl": [{"candidate_id": candidate} for candidate in candidate_ids],
+        "arm_outputs.jsonl": [{"arm_id": arm.arm_id} for arm in arms],
+        "ranked_outputs.jsonl": [
+            {"arm_id": arm.arm_id, "query_id": query, "ranking": list(sealed[arm.arm_id].ranking[query])}
+            for arm in arms for query in sorted(query_ids)
+        ],
+        "unit_dispositions.jsonl": [
+            {"unit_id": unit, "disposition": "SUCCEEDED",
+             "attempts": [{"attempt_id": f"attempt-{unit}", "execution_status": "SUCCEEDED"}],
+             "terminal_attempt_id": f"attempt-{unit}"}
+            for unit in unit_ids
+        ],
+        "frozen_evaluation_inputs.json": {
+            "schema_version": "evaluation_inputs.v1", "label_version": str(spec["label_version"]),
+            "labels": {str(unit): float(value) for unit, value in labels.items()},
+            "metric_name": str(spec["metric_name"]), "threshold": float(spec["threshold"]),
+            "comparison": str(spec["comparison"]),
+        },
+        "evaluation_envelope.json": {"schema_version": "evaluation_envelope.v1"},
+        "evaluation_report.json": report.to_canonical_projection(),
+        "result.json": {
+            "schema_version": "1.0", "mode": _SYNTHETIC_MODE,
+            "execution_status": report.execution_status, "validity": report.validity,
+            "outcome": report.outcome, "synthetic_nonclaim": _SYNTHETIC_NONCLAIM,
+        },
+    }
+
+
+def run_synthetic(spec: Mapping[str, Any], destination: Path) -> VerifiedRun:
+    """Run the closed local/synthetic round trip and independently verify its root."""
+    if not isinstance(spec, Mapping):
+        _invalid("expected a mapping")
+    # The mode guard runs before any path access or repository consultation.
+    require_synthetic_mode(spec.get("mode"))
+    unknown = set(spec) - _ALLOWED_SPEC_KEYS
+    if unknown:
+        _invalid(f"unknown fields {sorted(unknown)}; the synthetic request is closed")
+    payloads = _build_payloads(spec)
+    write_run(payloads, Path(destination))
+    return verify_run(Path(destination))
