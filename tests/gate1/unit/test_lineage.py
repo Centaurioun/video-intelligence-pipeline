@@ -207,3 +207,23 @@ def test_downstream_label_revision_does_not_change_sealed_ranking_identity():
 def test_dangling_and_cyclic_lineage_are_rejected(nodes, root, code):
     with pytest.raises(Gate1Error, match=code):
         validate_lineage(ArtifactRegistry(nodes), [root], Stage.RANKING)
+
+
+def test_label_content_in_sealed_bytes_is_rejected():
+    """Whole-branch review: the firewall must also inspect an artifact's sealed preimage."""
+    sealed = b'{"ranked":["a"],"gold_label":"u1=1"}'
+    registry = ArtifactRegistry([
+        node("rank-1", Stage.RANKING, sealed_bytes=sealed,
+             sealed_digest=hashlib.sha256(sealed).hexdigest()),
+    ])
+    with pytest.raises(Gate1Error, match="LABEL_FIREWALL_VIOLATION"):
+        validate_lineage(registry, ["rank-1"], Stage.RANKING)
+
+
+def test_label_free_sealed_bytes_still_validate():
+    sealed = b'{"ranked":["a","b"]}'
+    registry = ArtifactRegistry([
+        node("rank-1", Stage.RANKING, sealed_bytes=sealed,
+             sealed_digest=hashlib.sha256(sealed).hexdigest()),
+    ])
+    assert validate_lineage(registry, ["rank-1"], Stage.RANKING) == ("rank-1",)

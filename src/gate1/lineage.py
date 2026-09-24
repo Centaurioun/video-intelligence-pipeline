@@ -280,6 +280,12 @@ def validate_lineage(
                 path = _find_label_channel(value)
                 if path:
                     _fail("LABEL_FIREWALL_VIOLATION", f"{artifact_id}:{path}")
+            # The sealed preimage is an output of this stage too: label material hidden in
+            # it must fail just as it does in the other channels.
+            if node.sealed_bytes is not None:
+                sealed_path = _find_label_channel(node.sealed_bytes, "sealed_bytes")
+                if sealed_path:
+                    _fail("LABEL_FIREWALL_VIOLATION", f"{artifact_id}:{sealed_path}")
         if node.sealed_bytes is not None:
             actual_digest = hashlib.sha256(node.sealed_bytes).hexdigest()
             if node.sealed_digest != actual_digest:
@@ -288,7 +294,8 @@ def validate_lineage(
             _fail("SEALED_ARTIFACT_BYTES_MISSING", str(artifact_id))
         visiting.add(artifact_id)
         refs: list[str | ArtifactId] = [ref.artifact_id for ref in node.input_refs]
-        for value in fields:
+        reference_channels = fields + ((node.sealed_bytes,) if node.sealed_bytes is not None else ())
+        for value in reference_channels:
             for candidate in _candidate_references(value):
                 try:
                     candidate_id = ArtifactId(candidate)
