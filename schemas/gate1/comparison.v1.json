@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/comparison.v1.json",
+  "type": "object",
+  "required": ["schema_version", "comparison_id", "arm_ids", "treatment", "pinned_controls"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "comparison_id": {"type": "string", "minLength": 1},
+    "arm_ids": {"type": "array", "minItems": 2, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "treatment": {"$ref": "#/$defs/treatment"},
+    "pinned_controls": {"type": "object", "propertyNames": {"$ref": "#/$defs/materialField"}, "additionalProperties": {"$ref": "#/$defs/materialProjectionValue"}}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "materialField": {"enum": ["operation", "input_modalities", "output_modalities", "input_mode", "canonical_space_ref", "canonical_representation_ref", "config_digest", "requested_model", "resolved_model", "model_status", "provider_family", "provider_status", "backend", "backend_status", "runtime", "runtime_status", "api_revision", "api_status", "timing_semantics", "timing_status", "validation_status"]},
+    "treatment": {"type": "object", "required": ["field", "values"], "properties": {"field": {"$ref": "#/$defs/materialField"}, "values": {"type": "array", "minItems": 2, "uniqueItems": true, "items": {"$ref": "#/$defs/materialValue"}}}, "additionalProperties": false},
+    "materialValue": {"oneOf": [{"type": "string"}, {"type": "null"}, {"type": "boolean"}, {"type": "number"}, {"type": "array"}, {"type": "object"}]},
+    "materialProjectionValue": {"type": "object", "required": ["present"], "properties": {"present": {"type": "boolean"}, "value": {}}, "additionalProperties": false, "oneOf": [{"properties": {"present": {"const": false}}, "not": {"required": ["value"]}}, {"properties": {"present": {"const": true}}, "required": ["value"]}]}
+  }
+}
