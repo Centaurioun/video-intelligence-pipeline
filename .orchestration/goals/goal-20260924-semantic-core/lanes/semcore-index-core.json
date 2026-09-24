@@ -1,0 +1,41 @@
+{
+  "schema_version": "execution-lane-state.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "goal_id": "goal-20260924-semantic-core",
+  "lane_id": "semcore-index-core",
+  "status": "INTEGRATED",
+  "branch": "codex/semcore-index-core",
+  "base_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
+  "candidate_head_sha": "763365565811e64f88d9c916b34d994fb156560d",
+  "integrated_commit_sha": "48bca2b460a1f40edb154eeacbc2d4ec642dfbe9",
+  "changed_paths": [
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/search.py",
+    "experiments/persistent_local_index/storage.py",
+    "experiments/persistent_local_index/tests/test_indexer.py",
+    "experiments/persistent_local_index/tests/test_search.py",
+    "experiments/persistent_local_index/tests/test_storage.py"
+  ],
+  "public_interfaces_changed": [
+    "index_inputs(..., *, source_revision_id=None)",
+    "SearchHit.source_revision_id: str | None"
+  ],
+  "produced_contract_deltas": [
+    "Additive source_locations.source_revision_id SQLite migration; revision remains location-scoped when identical content appears at multiple paths.",
+    "Directory input with one explicit source_revision_id fails closed to prevent applying one revision to all discovered files."
+  ],
+  "known_consumers": ["src/vip_fvs/retrieval_adapter.py", "src/vip_fvs/local_semantic.py", "SearchHit consumers"],
+  "test_first_red": {
+    "tests": 4,
+    "result": "4 new focused tests failed against baseline for expected missing migration/API behavior."
+  },
+  "parent_verification": {
+    "command": "PYTHONPATH=/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/lib/python3.11/site-packages:experiments:src /Users/yusuf/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3 -m pytest -q experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_search.py",
+    "result": "60 passed in 2.43s"
+  },
+  "child_broader_suite_result": "178 passed, 10 skipped, 5 failed due to unavailable torch import in embedding tests; parent will reproduce/classify against final branch.",
+  "open_problem_ids": ["PROB-SEMCORE-PYTORCH-TEST-RUNTIME"],
+  "blocker": null,
+  "model": {"requested": "gpt-6-luna", "reasoning": "medium", "effective_metadata": "NOT_OBSERVED"},
+  "push": "NOT_PUSHED; child candidates are integrated through the assigned execution branch"
+}

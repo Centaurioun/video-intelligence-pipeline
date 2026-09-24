@@ -1,0 +1,41 @@
+{
+  "schema_version": "execution-lane-state.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "goal_id": "goal-20260924-semantic-core",
+  "lane_id": "semcore-vip-api",
+  "status": "INTEGRATED",
+  "branch": "codex/semcore-vip-api",
+  "base_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
+  "candidate_head_sha": "00093fe1af92733554cffa05dd259877080f0cf5",
+  "integrated_commit_sha": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd",
+  "changed_paths": [
+    "src/vip_fvs/local_semantic.py",
+    "src/vip_fvs/retrieval_adapter.py",
+    "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "tests/vip_fvs/unit/test_local_semantic.py",
+    "tests/vip_fvs/unit/test_retrieval_adapter.py"
+  ],
+  "public_interfaces_changed": [
+    "vip_fvs.local_semantic.index_local_semantic(source_binding, index_root, *, runtime, invocation_ref)",
+    "vip_fvs.local_semantic.search_local_semantic(index_root, query, *, runtime, top_k, invocation_ref)",
+    "vip_fvs.retrieval_adapter.index_source(...)",
+    "vip_fvs.retrieval_adapter.search_index(...)"
+  ],
+  "compatibility": "Existing retrieve_local_semantic and retrieval_adapter.retrieve entry points are retained and compose index then persisted search.",
+  "test_first_red": {
+    "result": "First feature run exposed four failures (source_revision_id monkeypatch signatures and fake runtime provenance); the LocalSemanticResult fake-property collision was corrected. Subsequent focused and unit runs passed."
+  },
+  "parent_verification": {
+    "command": "PYTHONPATH=/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/lib/python3.11/site-packages:experiments:src /Users/yusuf/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3 -m pytest -q experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_search.py tests/vip_fvs/unit tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "result": "198 passed in 3.27s"
+  },
+  "child_verification": {
+    "vip_fvs_unit": "136 passed",
+    "local_semantic_synthetic_integration": "2 passed",
+    "focused_unit": "11 passed"
+  },
+  "open_problem_ids": ["PROB-SEMCORE-PYTORCH-TEST-RUNTIME"],
+  "blocker": null,
+  "model": {"requested": "gpt-6-luna", "reasoning": "medium", "effective_metadata": "NOT_OBSERVED"},
+  "push": "NOT_PUSHED; child candidates are integrated through the assigned execution branch"
+}

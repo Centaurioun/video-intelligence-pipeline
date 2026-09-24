@@ -1,0 +1,75 @@
+{
+  "schema_version": "execution-goal-state.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-semantic-core",
+  "goal_id": "goal-20260924-semantic-core",
+  "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+  "capability_outcome": "Productize the existing local semantic retrieval and persistent-index lifecycle behind a stable product-facing boundary, preserving current evidence and provenance limits.",
+  "original_substantive_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "portfolio_packet_locator_sha": "42eb37b6951835672245d23a661184e9dd3159db",
+  "initial_root_head_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
+  "branch": "execution/execution-portfolio-20260924-v1/semantic-core",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/semantic-core",
+  "model": {
+    "requested_family": "LUNA",
+    "requested_reasoning": "medium",
+    "concrete_resolution": "gpt-6-luna",
+    "resolution_source": "currently supported collaboration spawn model surface at Goal start",
+    "effective_metadata": "NOT_OBSERVED; no runtime metadata reader is exposed by current spawn surface"
+  },
+  "consumed_contract_refs": [
+    {"path": "src/gate0/contracts/types.py", "blob_sha": "e5876a20841947f1ad82347b9e61870c7442eb71"},
+    {"path": "src/gate0/identity.py", "blob_sha": "c3bb90df165ba110255855a2b90d6d0686284295"},
+    {"path": "src/gate0/inventory.py", "blob_sha": "a127f94afedaf3feb9c1b3e540a61709a006caa2"},
+    {"path": "src/gate0/temporal.py", "blob_sha": "65df251656821c3dbbf2ac87cce48f1fb3b39126"},
+    {"path": "src/vip_fvs/source_adapter.py", "blob_sha": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"},
+    {"path": "src/vip_fvs/local_semantic.py", "blob_sha": "851b18616d0b2e338e8221728bcfa5b423462156"},
+    {"path": "src/vip_fvs/retrieval_adapter.py", "blob_sha": "473948ce43ecc41f1b5e68a0208f58b217457fd0"},
+    {"path": "experiments/persistent_local_index/indexer.py", "blob_sha": "b61db24259cf53f76b687ea572c24bee0037295b"},
+    {"path": "experiments/persistent_local_index/model_space.py", "blob_sha": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"},
+    {"path": "experiments/persistent_local_index/search.py", "blob_sha": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"},
+    {"path": "experiments/persistent_local_index/storage.py", "blob_sha": "c95c180dc44abc59590249880d3162cc8aab7b56"},
+    {"path": "src/gate3/pts.py", "blob_sha": "67e6ae25e1ac94d244cf63bc435943224d1fa45d"},
+    {"path": "src/gate3/temporal.py", "blob_sha": "70936b8438c04d0fd9f4d0c0009640fc1ca0d08c"}
+  ],
+  "dag": [
+    {"node_id": "index-core", "status": "INTEGRATED", "lane_id": "semcore-index-core", "branch": "codex/semcore-index-core", "base_sha": "62a32680c6817a87db81ef96c3f92dd269134cea", "candidate_head_sha": "763365565811e64f88d9c916b34d994fb156560d", "integrated_commit_sha": "48bca2b460a1f40edb154eeacbc2d4ec642dfbe9", "write_scope": ["experiments/persistent_local_index/"]},
+    {"node_id": "vip-api", "status": "INTEGRATED", "lane_id": "semcore-vip-api", "branch": "codex/semcore-vip-api", "base_sha": "62a32680c6817a87db81ef96c3f92dd269134cea", "candidate_head_sha": "00093fe1af92733554cffa05dd259877080f0cf5", "integrated_commit_sha": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd", "write_scope": ["src/vip_fvs/local_semantic.py", "src/vip_fvs/retrieval_adapter.py", "tests/vip_fvs/"]},
+    {"node_id": "root-integration-verification", "status": "COMPLETE", "depends_on": ["index-core", "vip-api"], "capability_code_head_sha": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd", "write_scope": [".orchestration/goals/goal-20260924-semantic-core/", ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-semantic-core/handoff.json"]}
+  ],
+  "known_problem_ids": ["PROB-SEMCORE-PYTORCH-TEST-RUNTIME"],
+  "verification": {
+    "parent_focused_regression": "198 passed in 3.27s",
+    "full_persistent_index_suite": "178 passed, 10 skipped, 5 failed; all five failures require unavailable torch and are documented as a deferred environment Problem",
+    "tdd_red_green": "Both lanes recorded expected RED behavior before implementation and GREEN focused tests afterward."
+  },
+  "terminal_disposition": {
+    "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+    "capability_code_head_sha": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd",
+    "multisource_unpark_readiness": "READY_FOR_COORDINATOR_REVIEW; explicit one-source index operations can be repeated over SourceBindings before persisted-index search; no batch/multi-source operation was launched or added.",
+    "main_mutated": false,
+    "g0_sibling_mutated": false,
+    "force_push_used": false
+  },
+  "unplanned_shared_surfaces": [
+    {
+      "surface": "persistent local-index location revision provenance and SearchHit.source_revision_id",
+      "produced_contract_delta": "Added nullable source_locations.source_revision_id with additive writable-open migration; index_inputs accepts source_revision_id only for a single-file input; SearchHit exposes the revision attached to its materialized location.",
+      "known_consumers": ["src/vip_fvs/retrieval_adapter.py", "src/vip_fvs/local_semantic.py", "exact-search callers consuming SearchHit"],
+      "compatibility_impact": "Existing indexes and callers without revision IDs remain compatible; new indexed locations can report logical revision IDs. Cross-root consumers must reconcile the additive field/schema at convergence."
+    },
+    {
+      "surface": "VIP-FVS local semantic lifecycle API",
+      "produced_contract_delta": "Added index_local_semantic and search_local_semantic with typed result records; retrieval_adapter exposes index_source/search_index and retains retrieve as their compatibility composition. Results carry generation/space, invocation, fake status, and source revision metadata.",
+      "known_consumers": ["src/vip_fvs/local_semantic.py", "src/vip_fvs/real_source_service.py", "src/vip_fvs/coordinator.py", "src/vip_fvs/cli.py", "parked multi-source path"],
+      "compatibility_impact": "Additive lifecycle entry points and optional result metadata; existing retrieve signatures and hit timing/provenance remain compatible. Consumers may adopt explicit index/search after convergence."
+    }
+  ],
+  "remote_state": {
+    "origin_main_sha_at_start": "b54f6e2d19cb8b080477669705c115865553034c",
+    "execution_branch_remote_sha_at_start": "62a32680c6817a87db81ef96c3f92dd269134cea",
+    "main_mutated": false,
+    "g0_sibling_mutated": false
+  },
+  "terminal_handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-semantic-core/handoff.json"
+}
