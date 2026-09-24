@@ -158,6 +158,10 @@ def _verify_comparison(projection: Mapping[str, Any], descriptors: object) -> No
     """T10-3: the persisted comparison must be exactly one varying axis with pinned controls."""
     if not isinstance(descriptors, list) or not descriptors:
         _fail("INVALID_ARTIFACT_PAYLOAD", "capability_descriptors.jsonl is empty")
+    allowed = {"schema_version", "comparison_id", "arm_ids", "treatment", "pinned_controls"}
+    extra = set(projection) - allowed
+    if extra:
+        _fail("INVALID_COMPARISON_SPEC", f"comparison.json carries undeclared keys {sorted(extra)}")
     treatment = projection.get("treatment")
     arm_ids = projection.get("arm_ids")
     pins = projection.get("pinned_controls")
@@ -310,7 +314,8 @@ def verify_run(root: Path) -> VerifiedRun:
     _verify_descriptors(payloads["capability_descriptors.jsonl"], "capability_descriptors.jsonl")
     _verify_comparison(_mapping(payloads["comparison.json"], "comparison.json"),
                        payloads["capability_descriptors.jsonl"])
-    validate_envelope(dict(_mapping(payloads["evaluation_envelope.json"], "evaluation_envelope.json")), "evaluation")
+    envelope = _mapping(payloads["evaluation_envelope.json"], "evaluation_envelope.json")
+    validate_envelope(dict(envelope), "evaluation")
     _verify_split(_mapping(payloads["source_split.json"], "source_split.json"))
 
     population = _frozen_population(_mapping(payloads["frozen_population.json"], "frozen_population.json"))
@@ -322,6 +327,10 @@ def verify_run(root: Path) -> VerifiedRun:
     if _recompute_ranking(payloads["ranking_inputs.jsonl"], "ranking_inputs.jsonl") != _persisted_ranking(
             payloads["ranked_outputs.jsonl"], "ranked_outputs.jsonl"):
         _fail("RECOMPUTATION_MISMATCH", "ranked_outputs.jsonl")
+    # Only after the ranking rows are structurally sound: the envelope's claimed ranking
+    # digest must be recomputed from those rows, never trusted as a shape-checked value.
+    if envelope.get("ranking_artifact_digest") != sha256_hex(payloads["ranked_outputs.jsonl"]):
+        _fail("RECOMPUTATION_MISMATCH", "evaluation_envelope.json ranking_artifact_digest")
 
     inputs = _mapping(payloads["frozen_evaluation_inputs.json"], "frozen_evaluation_inputs.json")
     labels = inputs.get("labels")

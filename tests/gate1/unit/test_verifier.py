@@ -364,3 +364,25 @@ def test_payload_schema_version_drift_is_rejected(tmp_path):
     rewrite(root, "source_split.json", rewritten)
     with pytest.raises(Gate1Error, match="UNSUPPORTED_SCHEMA_VERSION"):
         verify_run(root)
+
+
+# --- final re-review Important findings (each reproduced before fixing) ---
+
+def test_forged_envelope_ranking_digest_is_rejected(tmp_path):
+    """Finding 1: the envelope's claimed ranking digest must be recomputed, not shape-checked."""
+    root = build(tmp_path / "envdigest")
+    payload = payloads()["evaluation_envelope.json"]
+    payload["ranking_artifact_digest"] = "b" * 64
+    rewrite(root, "evaluation_envelope.json", payload)
+    with pytest.raises(Gate1Error, match="RECOMPUTATION_MISMATCH"):
+        verify_run(root)
+
+
+def test_comparison_document_extra_key_is_rejected(tmp_path):
+    """Finding 2: comparison.json is a closed document."""
+    root = build(tmp_path / "cmpkeys")
+    payload = payloads()["comparison.json"]
+    payload["labels"] = {"u1": 1.0}
+    rewrite(root, "comparison.json", payload)
+    with pytest.raises(Gate1Error, match="INVALID_COMPARISON_SPEC"):
+        verify_run(root)

@@ -267,3 +267,11 @@ def test_ruling_differing_unpinned_operation_still_fails_closed():
     pins = {f: material_projection(arms[0])[f] for f in MATERIAL_DESCRIPTOR_FIELDS if f not in {axis, "operation"}}
     with pytest.raises(Gate1Error, match="UNDECLARED_MATERIAL_DRIFT"):
         validate_comparison(spec(axis, arms, pins), arms)
+
+
+def test_shipped_schema_treatment_enum_matches_the_owner_ruling():
+    """Finding 3: the shipped comparison schema must not admit operation/input_mode as axes."""
+    schema = json.loads((Path(__file__).parents[3] / "schemas" / "gate1" / "comparison.v1.json").read_text())
+    treatment = set(schema["$defs"]["treatmentField"]["enum"])
+    assert treatment == set(MATERIAL_DESCRIPTOR_FIELDS) - {"operation", "input_mode"}
+    assert set(schema["$defs"]["materialField"]["enum"]) == set(MATERIAL_DESCRIPTOR_FIELDS)
