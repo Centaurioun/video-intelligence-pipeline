@@ -1,5 +1,37 @@
 # Video Intelligence Pipeline — Orchestration Design & Next Plan
 
+## 0. 2026-09-24 DeepSeek Continuation Override
+
+The owner has stopped Codex as the active executor for current Roots A, E, and F. Continuation is assigned to **DeepSeek** from the exact remotely durable handoffs recorded in `docs/project/01_CURRENT_STATE_AND_HANDOFF.md`.
+
+This is an executor migration, not an architecture or Gate-maturity change.
+
+Current continuation frontiers:
+
+- **Root A / Gate-0 Rev18:** resume only Task 1 from unaccepted WIP checkpoint `02dfb7aaba1588b33e33b644b61b2400f4e59aef`; reach GREEN + focused regression + independent review before Tasks 2–16.
+- **Root E / Gate-1:** accepted integration frontier `e4c87863a0e937c076ee9bc3519d80a4085f3e2a`; review/disposition isolated candidate Tasks 3–6 before integration or downstream work.
+- **Root F / Gate-2:** Task 1 accepted; Task-2 checkpoint `84ee91f9463f0806362a2307db211d807aab1cf8` is committed/tested but review-pending. Independent Task-2 review is the next gate.
+- **Root D:** frozen; no new work until convergence.
+- **Roots B/C:** terminal; no rerun absent new evidence.
+
+Execution method for DeepSeek:
+
+- repository evidence and exact handoff SHAs control;
+- one active product writer per root;
+- TDD for behavior changes;
+- systematic debugging before fixes to unexpected failures;
+- independent task review before acceptance;
+- verification before completion claims;
+- use parallel read-only work only when genuinely independent;
+- no agent-count quota and no duplicate review swarms;
+- root branches remain isolated; canonical-main integration is separate owner authority.
+
+If a local methodology mirror exists under `.agents/skills/`, DeepSeek may use it as read-only execution guidance, but it is not repository authority and must not be tracked/committed merely for the transfer.
+
+No provider/cloud activity, model downloads, protected/archive media, Gate promotion, production render/export, infrastructure adoption, destructive Git, force push, or silent main integration is authorized by this override.
+
+---
+
 **Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
 **Update frequency:** only after material orchestration/design changes  
 **Last refreshed:** 2026-09-22  
