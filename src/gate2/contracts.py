@@ -298,7 +298,7 @@ class AccountingSummary:
         if not set(self.observed_attempt_ids) <= set(self.expected_attempt_ids):
             raise ValueError("observed attempt IDs must be preregistered")
         counts = (self.completed, self.failed, self.omitted, self.excluded)
-        if any(not isinstance(value, int) or value < 0 for value in counts) or sum(counts) != len(self.observed_attempt_ids):
+        if any(not isinstance(value, int) or isinstance(value, bool) or value < 0 for value in counts) or sum(counts) != len(self.observed_attempt_ids):
             raise ValueError("terminal-state counts must conserve observed attempts")
 
 

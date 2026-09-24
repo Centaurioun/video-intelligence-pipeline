@@ -121,6 +121,8 @@ def test_strict_accounting_fault_and_recovery_record_invariants():
                          Availability.NOT_OBSERVED)
     with pytest.raises((TypeError, ValueError)):
         RecoveryAssessment("assessment-1", "run-1", "attempt-1", (("predicate", "yes"),), True, Availability.OBSERVED)
+    with pytest.raises((TypeError, ValueError)):
+        AccountingSummary(("attempt-1",), ("attempt-1",), True, 0, 0, 0)
 
 
 def _valid_preregistration_payload():
