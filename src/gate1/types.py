@@ -142,7 +142,12 @@ class ByteIdentity:
     byte_count: int
 
     def __post_init__(self) -> None:
-        if self.digest_algorithm != "SHA-256" or len(self.digest) != 64 or any(c not in "0123456789abcdef" for c in self.digest):
+        if (
+            self.digest_algorithm != "SHA-256"
+            or not isinstance(self.digest, str)
+            or len(self.digest) != 64
+            or any(c not in "0123456789abcdef" for c in self.digest)
+        ):
             raise Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, "invalid byte identity digest")
         if not isinstance(self.byte_count, int) or isinstance(self.byte_count, bool) or self.byte_count < 0:
             raise Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, "byte_count must be a non-negative integer")

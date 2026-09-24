@@ -10,10 +10,11 @@ from gate1.canonical import (
     sha256_hex,
 )
 from gate1.errors import ErrorCode, Gate1Error
-from gate1.types import Disposition, EvidenceClass, StageStatus
+from gate1.types import ByteIdentity, Disposition, EvidenceClass, StageStatus
 
 
 def test_canonical_json_is_utf8_sorted_compact_and_stable():
+    assert canonical_json_bytes({"b": 2, "a": "é"}) == b'{"a":"\xc3\xa9","b":2}'
     value = {"z": "café", "a": [1, True, None]}
     expected = '{"a":[1,true,null],"z":"café"}'.encode("utf-8")
     assert canonical_json_bytes(value) == expected
@@ -72,3 +73,10 @@ def test_sha256_hex_hashes_canonical_bytes():
 
     value = {"x": 1}
     assert sha256_hex(value) == hashlib.sha256(b'{"x":1}').hexdigest()
+
+
+@pytest.mark.parametrize("digest", [None, 7])
+def test_byte_identity_rejects_non_string_digest(digest):
+    with pytest.raises(Gate1Error) as caught:
+        ByteIdentity("SHA-256", digest, 1)
+    assert caught.value.code == ErrorCode.INVALID_DOMAIN_VALUE
