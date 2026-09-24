@@ -88,6 +88,5 @@
   "multisource_substantive_goal_started": false,
   "gate0_task1_started": false,
   "ready_for_g0_resume": "YES_AFTER_ROOT_TREE_NORMALIZATION",
-  "ready_for_multisource_substantive_launch": "YES",
-  "remote_durability": "PENDING_FINAL_PUSH_VERIFICATION"
+  "ready_for_multisource_substantive_launch": "YES"
 }
