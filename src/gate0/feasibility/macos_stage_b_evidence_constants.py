@@ -1,6 +1,6 @@
 """Gate-0 Revision-18 shared evidence contracts and verifier support."""
 from __future__ import annotations
-import ast, dataclasses, hashlib, json, os, re
+import ast, dataclasses, hashlib, json, os, re, subprocess
 from dataclasses import dataclass, make_dataclass
 from enum import Enum
 from pathlib import Path, PurePath
@@ -165,21 +165,24 @@ class PlanContractFixture:
         rows=[x for x in self.allowed_commands() if x.task_step_id==task_step_id]
         if len(rows)!=1: raise TestContractError(f"unknown/duplicate command:{task_step_id}")
         return rows[0]
+    def _stdin_block_bytes_in(self,text,block_id):
+        if block_id=='PRETASK_BASELINE_PY':
+            marker="The exact stdin bytes for this command are the bytes of `"
+        else:
+            marker='The exact stdin block id is `'+block_id+'`'
+        pos=text.index(marker)
+        begin=text.rfind("~~~bash",0,pos)
+        if begin<0: raise TestContractError(f"stdin block fence missing:{block_id}")
+        begin+=len("~~~bash")
+        body_start=text.index("<<'PY'\n",begin)+len("<<'PY'\n")
+        body_end=text.index("\nPY\n~~~",body_start)
+        return text[body_start:body_end].encode()+b"\n"
     def stdin_block_bytes(self,block_id):
         if block_id in ('FV1_PY','FV_DRIVER_PY'):
-            marker='The exact stdin block id is `'+block_id+'`'
-            pos=self.text.index(marker); start=self.text.rfind('~~~python',0,pos)+len('~~~python')
-            end=self.text.index('~~~',pos)
-            return self.text[start:end].strip('\n').encode()+b'\n'
+            return self._stdin_block_bytes_in(self.text,block_id)
         if block_id=='PRETASK_BASELINE_PY':
-            import subprocess
             historical=subprocess.run(["git","cat-file","-p","8f324fe3951b307b4f634346cff37552d2ef38d8"],check=True,capture_output=True,text=True).stdout
-            marker="The exact stdin bytes for this command are the bytes of `"
-            pos=historical.index(marker)
-            begin=historical.rfind("~~~bash",0,pos)+len("~~~bash")
-            body_start=historical.index("<<'PY'\n",begin)+len("<<'PY'\n")
-            body_end=historical.index("\nPY\n~~~",body_start)
-            return historical[body_start:body_end].encode()+b"\n"
+            return self._stdin_block_bytes_in(historical,block_id)
         raise TestContractError(f"unknown stdin block:{block_id}")
     def effect_scanner_source_contract_bytes(self): return _scanner_region(self.text)
 
