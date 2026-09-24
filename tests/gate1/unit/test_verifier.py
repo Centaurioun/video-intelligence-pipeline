@@ -10,7 +10,7 @@ from gate1.artifacts import (
     synthetic_v1_registry,
     write_run,
 )
-from gate1.canonical import canonical_json_bytes, canonical_jsonl_bytes
+from gate1.canonical import canonical_json_bytes, canonical_jsonl_bytes, sha256_hex
 from gate1.comparison import ComparisonSpec, PinnedControls, TreatmentAxis, material_projection
 from gate1.descriptors import MATERIAL_DESCRIPTOR_FIELDS, validate_descriptor
 from gate1.errors import Gate1Error
@@ -85,7 +85,16 @@ def payloads():
             "labels": {"u1": 0.9, "u2": 0.9}, "metric_name": "mean_label",
             "threshold": 0.5, "comparison": ">=",
         },
-        "evaluation_envelope.json": {"schema_version": "evaluation_envelope.v1"},
+        "evaluation_envelope.json": {
+            "comparison_id": "cmp-1", "protocol_id": "proto-1", "arm_id": "arm-a",
+            "run_id": "run-1", "attempt_id": "attempt-1", "stage_status": "SUCCEEDED",
+            "ranking_artifact_ref": {"artifact_id": "ranked_outputs"},
+            "ranking_artifact_digest": sha256_hex([
+                {"arm_id": "arm-a", "query_id": "q1", "ranking": ["c2", "c1", "c3"]},
+                {"arm_id": "arm-a", "query_id": "q2", "ranking": ["c3", "c1", "c2"]},
+            ]),
+            "evaluation_input_refs": [{"artifact_id": "frozen_evaluation_inputs"}],
+        },
         "evaluation_report.json": {
             "schema_version": "gate1.evaluation_report.v1", "execution_status": "SUCCEEDED",
             "validity": "VALID", "outcome": "PASS", "metric_name": "mean_label", "metric_value": 0.9,
@@ -336,4 +345,22 @@ def test_two_changed_material_axes_are_rejected_by_the_verifier(tmp_path):
     rows[1]["operation"] = "synthetic_other"          # a second material change
     rewrite(root, "capability_descriptors.jsonl", rows)
     with pytest.raises(Gate1Error, match="UNDECLARED_MATERIAL_DRIFT|MULTIPLE_MATERIAL_AXES|PINNED_CONTROL"):
+        verify_run(root)
+
+
+def test_placeholder_evaluation_envelope_is_rejected(tmp_path):
+    """Stage-D closure: the evaluation envelope must satisfy the accepted contract."""
+    root = build(tmp_path / "env")
+    rewrite(root, "evaluation_envelope.json", {"schema_version": "evaluation_envelope.v1"})
+    with pytest.raises(Gate1Error, match="MISSING_ENVELOPE_FIELD|UNKNOWN_ENVELOPE_FIELD|INVALID"):
+        verify_run(root)
+
+
+def test_payload_schema_version_drift_is_rejected(tmp_path):
+    """T9-1: a payload whose schema_version drifts from the registry must fail closed."""
+    root = build(tmp_path / "drift")
+    rewritten = dict(payloads()["source_split.json"])
+    rewritten["schema_version"] = "legacy.split.v0"
+    rewrite(root, "source_split.json", rewritten)
+    with pytest.raises(Gate1Error, match="UNSUPPORTED_SCHEMA_VERSION"):
         verify_run(root)

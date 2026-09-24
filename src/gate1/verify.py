@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from .accounting import AttemptRecord, FrozenPopulation, UnitDisposition, account_units
-from .artifacts import ARTIFACT_MANIFEST_PATH, load_closed_run, synthetic_v1_registry
+from .artifacts import ARTIFACT_MANIFEST_PATH, load_closed_run, synthetic_v1_registry, validate_registry
 from .canonical import canonical_json_loads, sha256_hex
 from .comparison import ComparisonSpec, PinnedControls, TreatmentAxis, validate_comparison
-from .descriptors import validate_descriptor
+from .descriptors import validate_descriptor, validate_envelope
 from .errors import ErrorCode, Gate1Error
 from .splits import FrozenSplit, SourceRecord, SourceRelation, validate_split
 from .types import (
@@ -125,6 +125,23 @@ def _verify_result(result: Mapping[str, Any]) -> None:
         text = str(value).lower()
         if any(term in text for term in _CLAIM_TERMS):
             _fail("SYNTHETIC_NONCLAIM_VIOLATION", f"result.json:{key} claims real standing")
+
+
+def _verify_payload_versions(payloads, manifest, registry) -> None:
+    """T9-1/T12-2: each declared artifact's payload schema_version must match the registry.
+
+    The registry's `schema_version` is the artifact schema identifier; the payload-local
+    `schema_version` value is declared separately, so the two cannot drift unnoticed.
+    """
+    validate_registry(registry)
+    for spec in registry.specs:
+        expected = spec.payload_schema_version
+        if expected is None:
+            continue
+        payload = manifest if spec.path == ARTIFACT_MANIFEST_PATH else payloads.get(spec.path)
+        if not isinstance(payload, Mapping) or payload.get("schema_version") != expected:
+            _fail("UNSUPPORTED_SCHEMA_VERSION",
+                  f"{spec.path}: payload schema_version must be {expected!r}")
 
 
 def _verify_descriptors(rows: object, name: str) -> None:
@@ -289,9 +306,11 @@ def verify_run(root: Path) -> VerifiedRun:
     result = _mapping(payloads["result.json"], "result.json")
     _verify_result(result)
     _verify_evidence_classes(payloads)
+    _verify_payload_versions(payloads, manifest, registry)
     _verify_descriptors(payloads["capability_descriptors.jsonl"], "capability_descriptors.jsonl")
     _verify_comparison(_mapping(payloads["comparison.json"], "comparison.json"),
                        payloads["capability_descriptors.jsonl"])
+    validate_envelope(dict(_mapping(payloads["evaluation_envelope.json"], "evaluation_envelope.json")), "evaluation")
     _verify_split(_mapping(payloads["source_split.json"], "source_split.json"))
 
     population = _frozen_population(_mapping(payloads["frozen_population.json"], "frozen_population.json"))

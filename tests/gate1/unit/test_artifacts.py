@@ -5,6 +5,9 @@ from pathlib import Path
 import pytest
 
 from gate1.artifacts import (
+    ArtifactRegistry,
+    ArtifactSpec,
+    validate_registry,
     ARTIFACT_MANIFEST_PATH,
     ArtifactManifest,
     load_closed_run,
@@ -215,3 +218,49 @@ def test_payload_failure_does_not_poison_the_destination(tmp_path):
     manifest = write_run(payloads(), destination)
     assert manifest.registry_digest == synthetic_v1_registry().digest
     assert set(load_closed_run(destination)) == EXPECTED_PATHS - {ARTIFACT_MANIFEST_PATH}
+
+
+def test_registry_declares_unique_artifact_identity_and_parent_graph():
+    registry = synthetic_v1_registry()
+    ids = [spec.artifact_id for spec in registry.specs]
+    assert len(ids) == len(set(ids)) == 14
+    assert all(spec.parents for spec in registry.specs if spec.artifact_id == "artifact_manifest")
+    assert len([s for s in registry.specs if s.artifact_id == "artifact_manifest"][0].parents) == 13
+    validate_registry(registry)
+
+
+def test_duplicate_artifact_identity_fails_closed():
+    base = synthetic_v1_registry().specs
+    duplicated = (base[0], base[1].__class__(**{**base[1].to_projection(), "artifact_id": base[0].artifact_id,
+                                                 "parents": ()}))
+    with pytest.raises(Gate1Error, match="DUPLICATE_ARTIFACT_ID"):
+        validate_registry(ArtifactRegistry("synthetic-v1", duplicated))
+
+
+def test_dangling_parent_reference_fails_closed():
+    base = list(synthetic_v1_registry().specs)
+    broken = ArtifactSpec(**{**base[1].to_projection(), "parents": ("nonexistent",)})
+    base[1] = broken
+    with pytest.raises(Gate1Error, match="DANGLING_ARTIFACT_REFERENCE"):
+        validate_registry(ArtifactRegistry("synthetic-v1", tuple(base)))
+
+
+def test_stage_inappropriate_parent_reference_fails_closed():
+    base = list(synthetic_v1_registry().specs)
+    # a first-stage artifact may not depend on a late-stage one
+    broken = ArtifactSpec(**{**base[0].to_projection(), "parents": ("evaluation_report",)})
+    base[0] = broken
+    with pytest.raises(Gate1Error, match="STAGE_INAPPROPRIATE_REFERENCE"):
+        validate_registry(ArtifactRegistry("synthetic-v1", tuple(base)))
+
+
+def test_registry_payload_versions_agree_with_the_shipped_schemas():
+    """The declared payload-local version must equal the shipped schema's const where present."""
+    registry = synthetic_v1_registry()
+    for spec in registry.specs:
+        schema_path = Path(__file__).parents[3] / "schemas" / "gate1" / f"{spec.artifact_id}.v1.json"
+        if not schema_path.exists():
+            continue
+        const = json.loads(schema_path.read_text()).get("properties", {}).get("schema_version", {}).get("const")
+        if const is not None:
+            assert spec.payload_schema_version == const, spec.artifact_id

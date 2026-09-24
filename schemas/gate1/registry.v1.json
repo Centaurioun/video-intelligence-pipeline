@@ -144,15 +144,23 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "artifact_id",
         "path",
         "kind",
         "schema_version",
+        "payload_schema_version",
         "producer",
         "stage",
         "encoding",
+        "order",
+        "parents",
         "required"
       ],
       "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        },
         "path": {
           "type": "string",
           "minLength": 1
@@ -172,6 +180,12 @@
           "type": "string",
           "minLength": 1
         },
+        "payload_schema_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "producer": {
           "type": "string",
           "minLength": 1
@@ -185,6 +199,18 @@
             "json",
             "jsonl"
           ]
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parents": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "required": {
           "type": "boolean"

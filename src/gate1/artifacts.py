@@ -36,41 +36,51 @@ def _fail(code: str, detail: str = "") -> None:
 
 @dataclass(frozen=True, slots=True)
 class ArtifactSpec:
+    """One declared artifact: stable identity, schema identity, and its input graph."""
+
+    artifact_id: str
     path: str
     kind: str
-    schema_version: str
+    schema_version: str          # artifact schema identifier (registry-level)
+    payload_schema_version: str | None   # payload-local schema_version value, if the artifact carries one
     producer: str
     stage: str
     encoding: str
+    order: int                   # pipeline order; a parent may never follow its child
+    parents: tuple[str, ...] = ()
     required: bool = True
 
     def to_projection(self) -> dict[str, Any]:
         return {
+            "artifact_id": self.artifact_id,
             "path": self.path,
             "kind": self.kind,
             "schema_version": self.schema_version,
+            "payload_schema_version": self.payload_schema_version,
             "producer": self.producer,
             "stage": self.stage,
             "encoding": self.encoding,
+            "order": self.order,
+            "parents": list(self.parents),
             "required": self.required,
         }
 
 
 SYNTHETIC_V1_SPECS: tuple[ArtifactSpec, ...] = (
-    ArtifactSpec("comparison.json", "COMPARISON", "comparison.v1", "runner", "comparison", "json"),
-    ArtifactSpec("capability_descriptors.jsonl", "CAPABILITY", "capability_descriptor.v1", "runner", "comparison", "jsonl"),
-    ArtifactSpec("source_split.json", "SOURCE_SPLIT", "source_split.v1", "runner", "split", "json"),
-    ArtifactSpec("frozen_population.json", "DISPOSITIONS", "frozen_population.v1", "runner", "accounting", "json"),
-    ArtifactSpec("ranking_inputs.jsonl", "RANKING", "ranking_input.v1", "runner", "ranking", "jsonl"),
-    ArtifactSpec("candidate_outputs.jsonl", "RANKING", "candidate_output.v1", "runner", "candidate", "jsonl"),
-    ArtifactSpec("arm_outputs.jsonl", "RANKING", "arm_output.v1", "runner", "arm_output", "jsonl"),
-    ArtifactSpec("ranked_outputs.jsonl", "RANKING", "ranking.v1", "runner", "ranking", "jsonl"),
-    ArtifactSpec("unit_dispositions.jsonl", "DISPOSITIONS", "unit_disposition.v1", "runner", "accounting", "jsonl"),
-    ArtifactSpec("frozen_evaluation_inputs.json", "EVALUATION", "evaluation_inputs.v1", "runner", "evaluation", "json"),
-    ArtifactSpec("evaluation_envelope.json", "EVALUATION", "evaluation_envelope.v1", "runner", "evaluation", "json"),
-    ArtifactSpec("evaluation_report.json", "EVALUATION", "evaluation_report.v1", "evaluator", "evaluation", "json"),
-    ArtifactSpec("result.json", "RESULT", "result.v1", "runner", "result", "json"),
-    ArtifactSpec(ARTIFACT_MANIFEST_PATH, "RESULT", "artifact_manifest.v1", "runner", "manifest", "json"),
+    ArtifactSpec("comparison", "comparison.json", "COMPARISON", "comparison.v1", '1.0', "runner", "comparison", "json", 0, ()),
+    ArtifactSpec("capability_descriptors", "capability_descriptors.jsonl", "CAPABILITY", "capability_descriptor.v1", None, "runner", "comparison", "jsonl", 0, ("comparison",)),
+    ArtifactSpec("source_split", "source_split.json", "SOURCE_SPLIT", "source_split.v1", 'source_split.v1', "runner", "split", "json", 0, ()),
+    ArtifactSpec("frozen_population", "frozen_population.json", "DISPOSITIONS", "frozen_population.v1", 'gate1.frozen_population.v1', "runner", "accounting", "json", 0, ()),
+    ArtifactSpec("ranking_inputs", "ranking_inputs.jsonl", "RANKING", "ranking_input.v1", None, "runner", "ranking", "jsonl", 1, ("comparison", "capability_descriptors", "source_split")),
+    ArtifactSpec("candidate_outputs", "candidate_outputs.jsonl", "RANKING", "candidate_output.v1", None, "runner", "candidate", "jsonl", 2, ("ranking_inputs",)),
+    ArtifactSpec("arm_outputs", "arm_outputs.jsonl", "RANKING", "arm_output.v1", None, "runner", "arm_output", "jsonl", 3, ("candidate_outputs",)),
+    ArtifactSpec("ranked_outputs", "ranked_outputs.jsonl", "RANKING", "ranking.v1", None, "runner", "ranking", "jsonl", 4, ("arm_outputs",)),
+    ArtifactSpec("unit_dispositions", "unit_dispositions.jsonl", "DISPOSITIONS", "unit_disposition.v1", None, "runner", "accounting", "jsonl", 1, ("frozen_population",)),
+    ArtifactSpec("frozen_evaluation_inputs", "frozen_evaluation_inputs.json", "EVALUATION", "evaluation_inputs.v1", 'evaluation_inputs.v1', "runner", "evaluation", "json", 1, ("frozen_population",)),
+    ArtifactSpec("evaluation_envelope", "evaluation_envelope.json", "EVALUATION", "evaluation_envelope.v1", None, "runner", "evaluation", "json", 5, ("ranked_outputs", "frozen_evaluation_inputs")),
+    ArtifactSpec("evaluation_report", "evaluation_report.json", "EVALUATION", "evaluation_report.v1", 'gate1.evaluation_report.v1', "evaluator", "evaluation", "json", 6, ("evaluation_envelope", "frozen_evaluation_inputs", "unit_dispositions")),
+    ArtifactSpec("result", "result.json", "RESULT", "result.v1", '1.0', "runner", "result", "json", 7, ("evaluation_report", "comparison")),
+    ArtifactSpec("artifact_manifest", "artifact_manifest.json", "RESULT", "artifact_manifest.v1", 'gate1.artifact_manifest.v1', "runner", "manifest", "json", 8, ("comparison", "capability_descriptors", "source_split", "frozen_population", "ranking_inputs", "candidate_outputs", "arm_outputs", "ranked_outputs", "unit_dispositions", "frozen_evaluation_inputs", "evaluation_envelope", "evaluation_report", "result")),
 )
 
 
@@ -94,6 +104,27 @@ class ArtifactRegistry:
         _fail("ARTIFACT_CLOSURE", f"{path}: path is not declared by the registry")
 
 
+def validate_registry(registry: ArtifactRegistry) -> None:
+    """Fail closed on duplicate, dangling, or stage-inappropriate declared references."""
+    if not isinstance(registry, ArtifactRegistry):
+        _fail("INVALID_REGISTRY", "expected ArtifactRegistry")
+    known: dict[str, ArtifactSpec] = {}
+    paths: set[str] = set()
+    for spec in registry.specs:
+        if spec.artifact_id in known:
+            _fail("DUPLICATE_ARTIFACT_ID", spec.artifact_id)
+        if spec.path in paths:
+            _fail("DUPLICATE_ARTIFACT_PATH", spec.path)
+        known[spec.artifact_id] = spec
+        paths.add(spec.path)
+    for spec in registry.specs:
+        for parent in spec.parents:
+            if parent not in known:
+                _fail("DANGLING_ARTIFACT_REFERENCE", f"{spec.artifact_id} -> {parent}")
+            if known[parent].order > spec.order:
+                _fail("STAGE_INAPPROPRIATE_REFERENCE", f"{spec.artifact_id} -> {parent}")
+
+
 def registry_digest(registry: ArtifactRegistry) -> str:
     if not isinstance(registry, ArtifactRegistry):
         _fail("INVALID_REGISTRY", "expected ArtifactRegistry")
@@ -105,7 +136,9 @@ def registry_digest(registry: ArtifactRegistry) -> str:
 
 
 def synthetic_v1_registry() -> ArtifactRegistry:
-    return ArtifactRegistry(RUN_SHAPE, SYNTHETIC_V1_SPECS)
+    registry = ArtifactRegistry(RUN_SHAPE, SYNTHETIC_V1_SPECS)
+    validate_registry(registry)
+    return registry
 
 
 @dataclass(frozen=True, slots=True)

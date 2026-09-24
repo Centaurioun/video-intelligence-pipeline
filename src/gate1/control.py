@@ -25,7 +25,7 @@ from .artifacts import write_run
 from .comparison import ComparisonSpec, PinnedControls, TreatmentAxis, material_projection
 from .canonical import sha256_hex
 from .errors import ErrorCode, Gate1Error
-from .descriptors import MATERIAL_DESCRIPTOR_FIELDS, validate_descriptor
+from .descriptors import MATERIAL_DESCRIPTOR_FIELDS, validate_descriptor, validate_envelope
 from .evaluation import FrozenLabels, MetricRules, evaluate
 from .ranking import rank
 from .synthetic import SyntheticSpec, produce_synthetic_arms
@@ -113,6 +113,24 @@ def _comparison_document(spec, arms, descriptor_rows) -> dict[str, Any]:
     return comparison.to_canonical_projection()
 
 
+def _evaluation_envelope(spec, arm_id: str, ranked_rows) -> dict[str, Any]:
+    """Compose the accepted downstream evaluation envelope (never a placeholder)."""
+    digest = sha256_hex(ranked_rows)
+    envelope = {
+        "comparison_id": str(spec["comparison_id"]),
+        "protocol_id": str(spec["protocol_id"]),
+        "arm_id": arm_id,
+        "run_id": "synthetic-run-1",
+        "attempt_id": "synthetic-attempt-1",
+        "stage_status": "SUCCEEDED",
+        "ranking_artifact_ref": {"artifact_id": "ranked_outputs"},
+        "ranking_artifact_digest": digest,
+        "evaluation_input_refs": [{"artifact_id": "frozen_evaluation_inputs"}],
+    }
+    validate_envelope(dict(envelope), "evaluation")
+    return envelope
+
+
 def _disposition_rows(unit_ids: tuple[str, ...]) -> tuple[UnitDisposition, ...]:
     rows = []
     for unit in unit_ids:
@@ -158,6 +176,10 @@ def _build_payloads(spec: Mapping[str, Any]) -> dict[str, Any]:
         }
         for arm in arms
     ]
+    ranked_rows = [
+        {"arm_id": arm.arm_id, "query_id": query, "ranking": list(sealed[arm.arm_id].ranking[query])}
+        for arm in arms for query in sorted(query_ids)
+    ]
     return {
         "comparison.json": _comparison_document(spec, arms, descriptors),
         "capability_descriptors.jsonl": descriptors,
@@ -172,10 +194,7 @@ def _build_payloads(spec: Mapping[str, Any]) -> dict[str, Any]:
         ],
         "candidate_outputs.jsonl": [{"candidate_id": candidate} for candidate in candidate_ids],
         "arm_outputs.jsonl": [{"arm_id": arm.arm_id} for arm in arms],
-        "ranked_outputs.jsonl": [
-            {"arm_id": arm.arm_id, "query_id": query, "ranking": list(sealed[arm.arm_id].ranking[query])}
-            for arm in arms for query in sorted(query_ids)
-        ],
+        "ranked_outputs.jsonl": ranked_rows,
         "unit_dispositions.jsonl": [
             {"unit_id": unit, "disposition": "SUCCEEDED",
              "attempts": [{"attempt_id": f"attempt-{unit}", "execution_status": "SUCCEEDED"}],
@@ -188,7 +207,7 @@ def _build_payloads(spec: Mapping[str, Any]) -> dict[str, Any]:
             "metric_name": str(spec["metric_name"]), "threshold": float(spec["threshold"]),
             "comparison": str(spec["comparison"]),
         },
-        "evaluation_envelope.json": {"schema_version": "evaluation_envelope.v1"},
+        "evaluation_envelope.json": _evaluation_envelope(spec, arms[0].arm_id, ranked_rows),
         "evaluation_report.json": report.to_canonical_projection(),
         "result.json": {
             "schema_version": "1.0", "mode": _SYNTHETIC_MODE,
