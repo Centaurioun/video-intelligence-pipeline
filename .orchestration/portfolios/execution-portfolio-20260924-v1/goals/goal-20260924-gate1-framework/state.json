@@ -161,13 +161,65 @@
     "forbidden_content_found": false,
     "trial_detached_integration": "99 passed before touching the execution branch"
   },
+  "bounded_fixes": [
+    {
+      "task": 3,
+      "commit": "d29683bf",
+      "status": "COMPLETE",
+      "closed": [
+        "UNDECLARED_MATERIAL_DRIFT is reachable and fires for an omitted pin that conceals material drift (the approved plan's essential oracle).",
+        "TREATMENT_LEVEL_ABSENT replaces a raw KeyError when a declared axis has no level on an arm.",
+        "Mixed SYNTHETIC/OBSERVED arms are rejected with FIXTURE_KIND_MISMATCH.",
+        "The unreachable canonical-space block is removed; ComparisonSpec.to_canonical_projection() emits a comparison.v1-shaped document."
+      ],
+      "tests_after": "132 passed (tests/gate1)"
+    },
+    {
+      "task": 4,
+      "commit": "161ae681",
+      "status": "COMPLETE",
+      "closed": [
+        "The freeze check binds membership, declared relations, and record-level qualifying edges, so a reallocated source or a newly discovered cross-boundary link invalidates the version.",
+        "A relations-only freeze comparison now fails closed with FROZEN_SPLIT_MEMBERSHIP_UNBOUND.",
+        "EXACT_BYTES requires identical (algorithm, digest, byte_count) evidence on both endpoints; unsupported or contradictory evidence raises CONTRADICTORY_SOURCE_EVIDENCE.",
+        "source_split.v1.json declares a closed relations array so relations_digest has a schema-defined preimage.",
+        "The two vacuous MATCHED tests now assert real membership/custody/canonicality non-inference."
+      ],
+      "tests_after": "132 passed (tests/gate1)"
+    },
+    {
+      "task": 5,
+      "commit": "f51ae69f",
+      "status": "COMPLETE",
+      "closed": [
+        "Contaminant discovery is typed-identity resolved rather than key-name matched: a label-free alias key resolving to an EVALUATION artifact is rejected.",
+        "Envelope objects are projected through to_canonical_projection() and frozen, so their fields are inspected and no mutable reference is retained.",
+        "UTF-8 digest preimages and textual channel values are inspected; undecodable or unsupported channel types fail closed.",
+        "An EVALUATION traversal must reach a sealed artifact (UNSEALED_EVALUATION_LINEAGE).",
+        "Lineage depth is capped so a deep chain raises Gate1Error instead of RecursionError.",
+        "The stage x channel matrix is a real 18-cell parametrization and the post-seal metamorphic test uses independent nodes plus a real validator call."
+      ],
+      "tests_after": "132 passed (tests/gate1)"
+    },
+    {
+      "task": 6,
+      "commit": "ca4e52f6",
+      "status": "COMPLETE",
+      "closed": [
+        "Attempt execution status is independent of unit disposition; only SUCCEEDED disposition requires a successful terminal attempt.",
+        "measured_values is populated from an optional measured mapping restricted to successfully accounted units (MEASURED_NOT_SUCCESSFUL otherwise), so an omission is never recoded as a measured zero.",
+        "frozen_population_document() emits the closed frozen_population.v1 shape.",
+        "An ordering regression test proves no disposition aggregate is computed before the row-level bijection check."
+      ],
+      "tests_after": "132 passed (tests/gate1)"
+    }
+  ],
   "open_problem_ids": [],
   "open_problems": [
-    "Tasks 3-6 are integrated but NOT accepted until their bounded fixes land; each disposition is ACCEPT_AFTER_BOUNDED_FIX.",
-    "Task 5 label-firewall bypasses are load-bearing and must be fixed before Gate-1 can be treated as enforcing spec section 7.",
-    "Task 3's plan-verbatim essential oracle is unreachable and must be made reachable.",
-    "Task 4's freeze check cannot detect membership/record-level edge changes.",
-    "Task 6 couples attempt status to disposition."
+    "Tasks 3-6 candidates are integrated and their ACCEPT_AFTER_BOUNDED_FIX conditions are satisfied; no further remediation is outstanding for those tasks.",
+    "Approved-plan Tasks 7-13 remain unimplemented (no ranking, evaluation, artifacts, verifier, control, or integration surface exists yet).",
+    "Mode and ArtifactKind are named in the approved plan's interface block but were never created by Task 1, and src/gate1/types.py is exclusively Task 1's writer path. Tasks 9 and 11 must therefore define them inside their own owned modules (artifacts.py, control.py); editing types.py would violate path ownership of an accepted task.",
+    "No jsonschema package is installed and the approved plan states no new package is required, so persisted-artifact schema validation in Tasks 9-12 must be structural stdlib validation."
   ],
   "produced_contract_deltas": [
     {
