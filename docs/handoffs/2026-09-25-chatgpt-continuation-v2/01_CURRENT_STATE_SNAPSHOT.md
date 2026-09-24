@@ -7,9 +7,11 @@ This is a handoff snapshot, not permanent authority. Re-fetch every mutable ref 
 Canonical main:
 d3b477db97541d7cd2775e7c42381eb4875de519
 
-Latest reconciliation branch observed:
+Latest reconciliation branch observed before this handoff refresh:
 reconciliation/codex-to-deepseek-transfer-20260924-v1
-71c7fc2f33c1a27072c6c2dbe788300091e7ea1b
+e28d91947b700dfed6c8edb5de84f302fc655979
+
+Re-fetch this mutable ref before use.
 
 Bootstrap/admin branch:
 execution/execution-portfolio-20260924-v1/bootstrap
@@ -37,21 +39,21 @@ Approved spec blob:
 Approved V7 plan blob:
 aad90adfedd616eee25b8302ce4f937130462bd6
 
-Durably accepted:
-Task 1
-Task 2
+Prior durable bookkeeping accepted Tasks 1–2.
 
-Task-2 accepted substantive head:
-2aade5f5de490a126264cdf593d594e301140f9d
+Latest owner-supplied DeepSeek terminal return reports Task 3 independently verified/reviewed/accepted at:
+84117b6892f9dfa8ec22cd16538c5cdb2f2971ca
 
-Important live-state nuance:
-The branch has advanced to 84117b68 with commit subject "feat(gate0): add stable native census", which is the planned Task-3 implementation. However the durable state.json and handoff.json still record Task 2 as current/accepted and Task 3 as ready/not started.
+The remote branch HEAD independently matches that Task-3 product commit, but that controller intentionally created no bookkeeping commit; older state/handoff may still name Task 2 as the accepted frontier.
 
-Therefore at handoff:
-- Task-3 CODE EXISTS at 84117b68.
-- Task-3 ACCEPTANCE is NOT_OBSERVED from the durable acceptance records.
-- A fresh ChatGPT must not silently upgrade it.
-- First verify whether a later review/acceptance/bookkeeping commit has appeared before giving Root-A continuation instructions.
+Therefore preserve the distinction rather than silently collapsing it:
+- Task-3 product code is remotely durable at 84117b68.
+- latest controller report says Task 3 is accepted and Task 4 is READY/NOT_STARTED.
+- durable acceptance bookkeeping may be stale.
+- fresh ChatGPT must re-fetch and adjudicate current effective frontier before instructing continuation.
+
+Latest preserved report:
+live-root-updates/ROOT_A_TASK3_HANDOFF.md
 
 Preserve:
 PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED
@@ -176,6 +178,9 @@ Root C remains immutable/read-only.
 Current durable status says controller-budget handoff, not technical/authority/architecture blocker.
 
 Before sending a fresh Root-F prompt, re-fetch the branch because DeepSeek may already have advanced again.
+
+Latest preserved report:
+live-root-updates/ROOT_F_TASK5_HANDOFF.md
 
 ## Root G — real-source editorial contract closure
 
