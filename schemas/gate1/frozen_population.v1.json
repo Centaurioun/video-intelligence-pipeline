@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/frozen_population.v1.json",
+  "title": "Gate 1 frozen evaluation populations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "quality_unit_ids", "operational_unit_ids", "digest"],
+  "properties": {
+    "schema_version": {"const": "gate1.frozen_population.v1"},
+    "quality_unit_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "operational_unit_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}
