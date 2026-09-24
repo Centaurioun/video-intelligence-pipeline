@@ -117,7 +117,7 @@ def _unavailable(attempt_id, reason="probe did not return", metric_id="latency",
 
 def _assertion_row(attempt_id, value=1, **overrides):
     payload = {
-        "kind": "OBSERVATION",
+        "record_kind": "OBSERVATION",
         "metric_id": "usable",
         "unit": "boolean",
         "value": value,
@@ -480,7 +480,7 @@ def test_assertion_row_requires_canonical_identity_coverage_and_uncertainty_fiel
     with pytest.raises(MeasurementError):
         parse_measurement_record(_assertion_row("attempt-1", unexpected="value"))
     with pytest.raises(MeasurementError):
-        parse_measurement_record(_assertion_row("attempt-1", kind="ASSERTION"))
+        parse_measurement_record(_assertion_row("attempt-1", record_kind="ASSERTION"))
 
     assert validate_measurement_row(parsed, preregistration, attempt) is None
     summary = reconcile_attempts(preregistration, [attempt], [parsed])
@@ -491,40 +491,68 @@ def test_assertion_row_requires_canonical_identity_coverage_and_uncertainty_fiel
 
 
 def test_run_sentinel_and_attempt_record_are_closed_disjoint_variants():
-    sentinel = RunSentinelRecord("run-1")
-    assert sentinel.kind is MeasurementRecordKind.RUN
+    sentinel = RunSentinelRecord("run-1", "index build did not start")
+    assert sentinel.record_kind is MeasurementRecordKind.RUN
     assert sentinel.attempt_id is None
-    assert sentinel.terminal_state == "NOT_STARTED"
+    assert sentinel.status == "NOT_STARTED"
+    assert sentinel.reason == "index build did not start"
     assert not isinstance(sentinel, AttemptRecord)
+    assert {field.name for field in fields(RunSentinelRecord)} == {
+        "record_kind", "run_id", "status", "attempt_id", "reason"}
+
+    serialized_sentinel = {
+        "record_kind": "RUN", "run_id": "run-1", "status": "NOT_STARTED",
+        "attempt_id": None, "reason": "index build did not start",
+    }
+    for prescribed in ("record_kind", "status", "attempt_id", "reason"):
+        assert prescribed in serialized_sentinel
 
     with pytest.raises((TypeError, ValueError)):
-        RunSentinelRecord("run-1", attempt_id="attempt-1")
+        RunSentinelRecord("run-1", "index build did not start", attempt_id="attempt-1")
     with pytest.raises((TypeError, ValueError)):
-        RunSentinelRecord("run-1", terminal_state="COMPLETED")
+        RunSentinelRecord("run-1", "index build did not start", status="COMPLETED")
     with pytest.raises((TypeError, ValueError)):
-        RunSentinelRecord("run-1", kind="ATTEMPT")
+        RunSentinelRecord("run-1", "index build did not start", record_kind="ATTEMPT")
     with pytest.raises(MeasurementError):
-        RunSentinelRecord("run-1", kind="BOGUS")
+        RunSentinelRecord("run-1", "index build did not start", record_kind="BOGUS")
+    with pytest.raises((TypeError, ValueError)):
+        RunSentinelRecord("run-1", "")
+    with pytest.raises(TypeError):
+        RunSentinelRecord("run-1")
     with pytest.raises(TypeError):
         AttemptMeasurementRecord(sentinel)
 
-    parsed_sentinel = parse_measurement_record(
-        {"kind": "RUN", "run_id": "run-1", "terminal_state": "NOT_STARTED", "attempt_id": None})
+    parsed_sentinel = parse_measurement_record(serialized_sentinel)
     assert parsed_sentinel == sentinel
+    assert parsed_sentinel.record_kind is MeasurementRecordKind.RUN
+    assert parsed_sentinel.status == "NOT_STARTED"
+    assert parsed_sentinel.attempt_id is None
+    assert parsed_sentinel.reason == "index build did not start"
+
+    for stale in ({"kind": "RUN"}, {"terminal_state": "NOT_STARTED"}):
+        with pytest.raises(MeasurementError):
+            parse_measurement_record({**serialized_sentinel, **stale})
+    with pytest.raises(MeasurementError):
+        parse_measurement_record(
+            {key: value for key, value in serialized_sentinel.items() if key != "reason"})
+    with pytest.raises(MeasurementError):
+        parse_measurement_record({**serialized_sentinel, "reason": ""})
+    with pytest.raises(MeasurementError):
+        parse_measurement_record({**serialized_sentinel, "status": "COMPLETED"})
+    with pytest.raises(MeasurementError):
+        parse_measurement_record({**serialized_sentinel, "attempt_id": "attempt-1"})
+
     parsed_attempt = parse_measurement_record({
-        "kind": "ATTEMPT", "run_id": "run-1", "attempt_id": "attempt-1", "process_id": "process-1",
-        "terminal_state": "COMPLETED", "validity": "VALID", "preregistration_id": "prereg-1",
-        "exclusion_reason": None})
+        "record_kind": "ATTEMPT", "run_id": "run-1", "attempt_id": "attempt-1",
+        "process_id": "process-1", "terminal_state": "COMPLETED", "validity": "VALID",
+        "preregistration_id": "prereg-1", "exclusion_reason": None})
     assert isinstance(parsed_attempt, AttemptMeasurementRecord)
     assert isinstance(parsed_attempt.attempt, AttemptRecord)
     assert parsed_attempt.attempt == AttemptRecord(
         "run-1", "attempt-1", "process-1", AttemptTerminalState.COMPLETED,
         ProtocolValidity.VALID, "prereg-1", None)
     with pytest.raises(MeasurementError):
-        parse_measurement_record({"kind": "RUN", "run_id": "run-1", "terminal_state": "NOT_STARTED",
-                                  "attempt_id": "attempt-1"})
-    with pytest.raises(MeasurementError):
-        parse_measurement_record({"kind": "OBSERVATION", "run_id": "run-1"})
+        parse_measurement_record({"record_kind": "OBSERVATION", "run_id": "run-1"})
 
     preregistration = _preregistration(attempt_ids=("attempt-1",))
     summary = reconcile_attempts(preregistration, [sentinel, _attempt("attempt-1")],
@@ -535,7 +563,8 @@ def test_run_sentinel_and_attempt_record_are_closed_disjoint_variants():
     with pytest.raises(TypeError):
         reconcile_attempts(preregistration, [_attempt("attempt-1")], [sentinel, _row("attempt-1", 4.0)])
     with pytest.raises(AccountingError):
-        reconcile_attempts(preregistration, [RunSentinelRecord("run-9"), _attempt("attempt-1")],
+        reconcile_attempts(preregistration,
+                           [RunSentinelRecord("run-9", "unpreregistered run"), _attempt("attempt-1")],
                            [_row("attempt-1", 4.0)])
     with pytest.raises(AccountingError):
         reconcile_attempts(preregistration, [sentinel, sentinel, _attempt("attempt-1")],
@@ -544,6 +573,7 @@ def test_run_sentinel_and_attempt_record_are_closed_disjoint_variants():
     assert SCHEMA_PATH.is_file(), "measurement schema must exist"
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    assert "record_kind" in SCHEMA_PATH.read_text(encoding="utf-8")
     variants = schema["oneOf"]
     assert isinstance(variants, list) and len(variants) == 3
     names = [variant["$ref"].rsplit("/", 1)[-1] for variant in variants]
@@ -560,19 +590,27 @@ def test_run_sentinel_and_attempt_record_are_closed_disjoint_variants():
     for name, discriminator in discriminators.items():
         variant = definitions[name]
         assert variant["additionalProperties"] is False
-        assert variant["properties"]["kind"] == {"const": discriminator}
+        assert variant["properties"]["record_kind"] == {"const": discriminator}
+        assert "kind" not in variant["properties"]
         assert set(variant["required"]) == set(variant["properties"])
         seen.add(discriminator)
-        if name == "attemptRecord":
-            assert set(resolve(variant["properties"]["terminal_state"])["enum"]) == {
-                "COMPLETED", "FAILED", "OMITTED", "EXCLUDED"}
-            assert "NOT_STARTED" not in resolve(variant["properties"]["terminal_state"])["enum"]
-        else:
-            assert variant["properties"]["kind"] == {"const": discriminator}
     assert seen == {"RUN", "ATTEMPT", "OBSERVATION"}
-    assert definitions["runSentinel"]["properties"]["attempt_id"] == {"type": "null"}
-    assert definitions["runSentinel"]["properties"]["terminal_state"] == {"const": "NOT_STARTED"}
-    observation_fields = {"kind"} | {field.name for field in fields(MetricObservation)}
+
+    run_sentinel = definitions["runSentinel"]
+    assert {"record_kind", "status", "attempt_id", "reason"} <= set(run_sentinel["required"])
+    assert run_sentinel["properties"]["record_kind"] == {"const": "RUN"}
+    assert run_sentinel["properties"]["status"] == {"const": "NOT_STARTED"}
+    assert run_sentinel["properties"]["attempt_id"] == {"type": "null"}
+    assert run_sentinel["properties"]["reason"] == {"type": "string", "minLength": 1}
+    assert "terminal_state" not in run_sentinel["properties"]
+
+    attempt_record = definitions["attemptRecord"]
+    assert "status" not in attempt_record["properties"]
+    assert set(resolve(attempt_record["properties"]["terminal_state"])["enum"]) == {
+        "COMPLETED", "FAILED", "OMITTED", "EXCLUDED"}
+    assert "NOT_STARTED" not in resolve(attempt_record["properties"]["terminal_state"])["enum"]
+
+    observation_fields = {"record_kind"} | {field.name for field in fields(MetricObservation)}
     assert set(definitions["observation"]["required"]) == observation_fields
     assert "allOf" in definitions["observation"]
-    assert "allOf" in definitions["attemptRecord"]
+    assert "allOf" in attempt_record

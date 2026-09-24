@@ -103,23 +103,31 @@ def _coerce_kind(value: Any) -> MeasurementRecordKind:
 class RunSentinelRecord:
     """Run-level ``RUN``/``NOT_STARTED`` record with a null ``attempt_id``.
 
+    Prescribed serialized keys: ``record_kind`` (``"RUN"``), ``run_id``,
+    ``status`` (``"NOT_STARTED"``), ``attempt_id`` (``null``), and a required
+    nonempty ``reason`` naming why the run never started an attempt.  ``status``
+    is its own closed slot, separate from the attempt terminal-state enum, which
+    never gains ``NOT_STARTED``.
+
     This is deliberately *not* an :class:`~gate2.contracts.AttemptRecord` and it
     cannot be coerced into one: it names a run that never started an attempt, so
     it carries no attempt identity and is never counted in attempt accounting.
     """
 
     run_id: str
-    terminal_state: str = RUN_TERMINAL_STATE
-    kind: MeasurementRecordKind = MeasurementRecordKind.RUN
+    reason: str
+    status: str = RUN_TERMINAL_STATE
+    record_kind: MeasurementRecordKind = MeasurementRecordKind.RUN
     attempt_id: None = None
 
     def __post_init__(self) -> None:
         _require_text(self.run_id, "run ID")
-        object.__setattr__(self, "kind", _coerce_kind(self.kind))
-        if self.kind is not MeasurementRecordKind.RUN:
+        _require_text(self.reason, "run sentinel reason")
+        object.__setattr__(self, "record_kind", _coerce_kind(self.record_kind))
+        if self.record_kind is not MeasurementRecordKind.RUN:
             raise MeasurementError("run sentinel must carry the RUN discriminator")
-        if self.terminal_state != RUN_TERMINAL_STATE:
-            raise MeasurementError("run sentinel terminal state is NOT_STARTED only")
+        if self.status != RUN_TERMINAL_STATE:
+            raise MeasurementError("run sentinel status is NOT_STARTED only")
         if self.attempt_id is not None:
             raise MeasurementError("run sentinel has a null attempt_id and cannot name an attempt")
 
@@ -134,13 +142,13 @@ class AttemptMeasurementRecord:
     """
 
     attempt: AttemptRecord
-    kind: MeasurementRecordKind = MeasurementRecordKind.ATTEMPT
+    record_kind: MeasurementRecordKind = MeasurementRecordKind.ATTEMPT
 
     def __post_init__(self) -> None:
         if not isinstance(self.attempt, AttemptRecord):
             raise TypeError("ATTEMPT records wrap an AttemptRecord; run sentinels and observations cannot be coerced")
-        object.__setattr__(self, "kind", _coerce_kind(self.kind))
-        if self.kind is not MeasurementRecordKind.ATTEMPT:
+        object.__setattr__(self, "record_kind", _coerce_kind(self.record_kind))
+        if self.record_kind is not MeasurementRecordKind.ATTEMPT:
             raise MeasurementError("attempt record must carry the ATTEMPT discriminator")
         _require_text(self.attempt.attempt_id, "preregistered attempt ID")
 
@@ -156,10 +164,10 @@ class AttemptMeasurementRecord:
 MeasurementRecord = Union[RunSentinelRecord, AttemptMeasurementRecord, MetricObservation]
 
 _OBSERVATION_FIELD_NAMES = tuple(field.name for field in fields(MetricObservation))
-_OBSERVATION_RECORD_FIELDS = frozenset({"kind", *_OBSERVATION_FIELD_NAMES})
-_RUN_SENTINEL_FIELDS = frozenset({"kind", "run_id", "terminal_state", "attempt_id"})
+_OBSERVATION_RECORD_FIELDS = frozenset({"record_kind", *_OBSERVATION_FIELD_NAMES})
+_RUN_SENTINEL_FIELDS = frozenset({"record_kind", "run_id", "status", "attempt_id", "reason"})
 _ATTEMPT_RECORD_FIELDS = frozenset({
-    "kind", "run_id", "attempt_id", "process_id", "terminal_state", "validity",
+    "record_kind", "run_id", "attempt_id", "process_id", "terminal_state", "validity",
     "preregistration_id", "exclusion_reason",
 })
 
@@ -185,23 +193,25 @@ def _as_tuple(value: Any, label: str) -> Tuple[str, ...]:
 def parse_measurement_record(payload: Mapping[str, Any]) -> MeasurementRecord:
     """Parse one strict-closed measurement record into its closed union variant.
 
-    The ``kind`` discriminator selects exactly one variant; every variant rejects
-    unknown fields, missing fields, and an unknown discriminator.  A ``RUN``
-    payload with a non-null ``attempt_id`` is rejected rather than coerced.
+    The ``record_kind`` discriminator selects exactly one variant; every variant
+    rejects unknown fields, missing fields, and an unknown discriminator.  A
+    ``RUN`` payload with a non-null ``attempt_id``, a missing/nonempty ``reason``,
+    or a ``status`` other than ``NOT_STARTED`` is rejected rather than coerced.
     """
     if not isinstance(payload, Mapping):
         raise TypeError("measurement record payload must be a mapping")
-    if "kind" not in payload:
-        raise MeasurementError("measurement record requires an explicit kind discriminator")
-    kind = _coerce_kind(payload["kind"])
+    if "record_kind" not in payload:
+        raise MeasurementError("measurement record requires an explicit record_kind discriminator")
+    kind = _coerce_kind(payload["record_kind"])
     keys = set(payload)
 
     if kind is MeasurementRecordKind.RUN:
         _require_exact_fields(keys, _RUN_SENTINEL_FIELDS, kind)
         return RunSentinelRecord(
             run_id=payload["run_id"],
-            terminal_state=payload["terminal_state"],
-            kind=kind,
+            reason=payload["reason"],
+            status=payload["status"],
+            record_kind=kind,
             attempt_id=payload["attempt_id"],
         )
 
@@ -216,7 +226,7 @@ def parse_measurement_record(payload: Mapping[str, Any]) -> MeasurementRecord:
             )
         except (TypeError, ValueError) as error:
             raise MeasurementError(str(error)) from error
-        return AttemptMeasurementRecord(attempt=attempt, kind=kind)
+        return AttemptMeasurementRecord(attempt=attempt, record_kind=kind)
 
     _require_exact_fields(keys, _OBSERVATION_RECORD_FIELDS, kind)
     try:

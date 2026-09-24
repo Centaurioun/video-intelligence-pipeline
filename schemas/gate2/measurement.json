@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://video-intelligence-pipeline.local/schemas/gate2/measurement.json",
   "title": "Gate-2 synthetic local measurement record (closed discriminated union)",
-  "$comment": "Closed, strict-closed discriminated union of exactly three disjoint variants: the run-level RUN/NOT_STARTED sentinel (null attempt_id), the ATTEMPT record (preregistered non-null attempt_id and terminal state), and the raw metric OBSERVATION row (metric, unit, value OR NOT_OBSERVED+reason, derivation, fixture digest, run/attempt identity, and the canonical assertion envelope when it is an assertion). NOT_OBSERVED is an availability status only: it is never a value, never zero, never an evidence class, and never a terminal state.",
+  "$comment": "Closed, strict-closed discriminated union of exactly three disjoint variants: the run-level RUN/NOT_STARTED sentinel (record_kind=RUN, status=NOT_STARTED, null attempt_id, required nonempty reason), the ATTEMPT record (preregistered non-null attempt_id and terminal state), and the raw metric OBSERVATION row (metric, unit, value OR NOT_OBSERVED+reason, derivation, fixture digest, run/attempt identity, and the canonical assertion envelope when it is an assertion). NOT_OBSERVED is an availability status only: it is never a value, never zero, never an evidence class, and never a terminal state.",
   "oneOf": [
     {"$ref": "#/$defs/runSentinel"},
     {"$ref": "#/$defs/attemptRecord"},
@@ -32,23 +32,24 @@
     "runSentinel": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "run_id", "terminal_state", "attempt_id"],
+      "required": ["record_kind", "run_id", "status", "attempt_id", "reason"],
       "properties": {
-        "kind": {"const": "RUN"},
+        "record_kind": {"const": "RUN"},
         "run_id": {"$ref": "#/$defs/id"},
-        "terminal_state": {"const": "NOT_STARTED"},
-        "attempt_id": {"type": "null"}
+        "status": {"const": "NOT_STARTED"},
+        "attempt_id": {"type": "null"},
+        "reason": {"type": "string", "minLength": 1}
       }
     },
     "attemptRecord": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "kind", "run_id", "attempt_id", "process_id", "terminal_state", "validity",
+        "record_kind", "run_id", "attempt_id", "process_id", "terminal_state", "validity",
         "preregistration_id", "exclusion_reason"
       ],
       "properties": {
-        "kind": {"const": "ATTEMPT"},
+        "record_kind": {"const": "ATTEMPT"},
         "run_id": {"$ref": "#/$defs/id"},
         "attempt_id": {"$ref": "#/$defs/id"},
         "process_id": {"$ref": "#/$defs/id"},
@@ -76,13 +77,13 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "kind", "metric_id", "unit", "value", "derivation", "source_digest", "run_id",
+        "record_kind", "metric_id", "unit", "value", "derivation", "source_digest", "run_id",
         "attempt_id", "evidence_class", "availability", "reason", "is_assertion", "subject_id",
         "predicate", "value_type", "producer", "producer_ref", "input_refs", "input_coverage",
         "uncertainty", "assertion_status", "review_refs", "retention_refs"
       ],
       "properties": {
-        "kind": {"const": "OBSERVATION"},
+        "record_kind": {"const": "OBSERVATION"},
         "metric_id": {"$ref": "#/$defs/id"},
         "unit": {"type": "string", "minLength": 1},
         "value": {"anyOf": [{"type": "number"}, {"type": "null"}]},
