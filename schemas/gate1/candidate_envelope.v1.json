@@ -12,16 +12,31 @@
   ],
   "properties": {
     "comparison_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "protocol_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "arm_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "capability_ref": {
-      "$ref": "#/$defs/typedRef"
+      "type": "object",
+      "required": [
+        "capability_id"
+      ],
+      "properties": {
+        "capability_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "source_refs": {
       "type": "array",
@@ -36,7 +51,19 @@
       }
     },
     "split_ref": {
-      "$ref": "#/$defs/typedRef"
+      "type": "object",
+      "required": [
+        "split_id"
+      ],
+      "properties": {
+        "split_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "query_refs": {
       "type": "array",
@@ -51,10 +78,12 @@
       }
     },
     "run_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "attempt_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "invocation_refs": {
       "type": "array",
@@ -75,10 +104,24 @@
       }
     },
     "stage_status": {
-      "type": "string"
+      "enum": [
+        "PLANNED",
+        "RUNNING",
+        "SUCCEEDED",
+        "PARTIAL",
+        "FAILED",
+        "CANCELLED",
+        "BLOCKED"
+      ]
     },
     "provider_status": {
-      "type": "string"
+      "enum": [
+        "SUCCESS",
+        "PARTIAL",
+        "FAILED",
+        "UNSUPPORTED",
+        "ESCALATED"
+      ]
     },
     "coverage_refs": {
       "type": "array",
@@ -100,22 +143,6 @@
     },
     "stage": {
       "type": "string"
-    },
-    "ranking_artifact_ref": {
-      "$ref": "#/$defs/typedRef"
-    },
-    "ranking_artifact_digest": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
-    },
-    "evaluation_input_refs": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/typedRef"
-      }
-    },
-    "report_artifact_ref": {
-      "$ref": "#/$defs/typedRef"
     }
   },
   "additionalProperties": false,

@@ -1,4 +1,6 @@
 import pytest
+import json
+from pathlib import Path
 
 from gate1.descriptors import ALLOWED_DESCRIPTOR_FIELDS, validate_descriptor
 from gate1.errors import Gate1Error
@@ -74,6 +76,58 @@ def test_descriptor_references_canonical_space_without_redefining_it():
     assert validate_descriptor(synthetic_descriptor()).to_canonical_projection()["canonical_space_ref"] == {"space_id": "space-1"}
     with pytest.raises(Gate1Error, match="CANONICAL_SPACE_REDEFINITION"):
         validate_descriptor(synthetic_descriptor(space_id="other"))
+
+
+def test_scalar_typed_refs_and_status_ids_are_validated():
+    from gate1.descriptors import validate_envelope
+
+    for key, value in (("capability_ref", "cap"), ("split_ref", {"artifact_id": "wrong-kind"}), ("ranking_artifact_ref", "rank"), ("report_artifact_ref", "report")):
+        env = {"comparison_id": "cmp", "protocol_id": "p", "arm_id": "a", "run_id": "r", "attempt_id": "t", "stage_status": "SUCCEEDED", "ranking_artifact_ref": {"artifact_id": "rank"}, "ranking_artifact_digest": "b" * 64, "evaluation_input_refs": [{"evaluation_input_id": "ev"}], key: value}
+        with pytest.raises(Gate1Error):
+            validate_envelope(env, "evaluation")
+    for key, value in (("run_id", ""), ("attempt_id", " "), ("stage_status", "")):
+        env = {"comparison_id": "cmp", "protocol_id": "p", "arm_id": "a", "run_id": "r", "attempt_id": "t", "stage_status": "SUCCEEDED", key: value}
+        with pytest.raises(Gate1Error):
+            validate_envelope(env, "ranking")
+
+
+@pytest.mark.parametrize("kind", ["ranking", "candidate", "arm_output"])
+def test_pre_evaluation_envelope_rejects_evaluation_and_report_artifact_refs(kind):
+    from gate1.descriptors import validate_envelope
+
+    base = {"comparison_id": "cmp", "protocol_id": "p", "arm_id": "a", "run_id": "r", "attempt_id": "t", "stage_status": "SUCCEEDED"}
+    for key, value in (("evaluation_input_refs", [{"evaluation_input_id": "eval-in"}]), ("report_artifact_ref", {"report_artifact_id": "report"}), ("ranking_artifact_ref", {"artifact_id": "rank"}), ("ranking_artifact_digest", "b" * 64)):
+        with pytest.raises(Gate1Error):
+            validate_envelope({**base, key: value}, kind)
+
+
+def test_descriptor_observation_scalar_types_and_modality_tag_parity():
+    for key in ("provider_family", "requested_model", "resolved_model", "backend", "runtime", "api_revision", "timing_semantics"):
+        with pytest.raises(Gate1Error):
+            validate_descriptor(synthetic_descriptor(**{key: 1}))
+    with pytest.raises(Gate1Error):
+        validate_descriptor(synthetic_descriptor(fixture_kind=None))
+    with pytest.raises(Gate1Error):
+        validate_descriptor(synthetic_descriptor(output_modalities=[{"modality": "vector", "mode": "invalid"}]))
+
+
+def test_canonical_reference_tag_must_match_field():
+    with pytest.raises(Gate1Error):
+        validate_descriptor(synthetic_descriptor(canonical_space_ref={"representation_id": "rep-1"}))
+    with pytest.raises(Gate1Error):
+        validate_descriptor(synthetic_descriptor(canonical_representation_ref={"space_id": "space-1"}))
+
+
+def test_schema_partitions_and_python_contract_stay_aligned():
+    root = Path(__file__).parents[3] / "schemas" / "gate1"
+    descriptor_schema = json.loads((root / "capability_descriptor.v1.json").read_text())
+    assert "fixture_kind" in descriptor_schema["required"]
+    assert descriptor_schema["properties"]["fixture_kind"]["enum"] == ["SYNTHETIC", "OBSERVED"]
+    for name in ("ranking", "candidate", "arm_output"):
+        schema = json.loads((root / f"{name}_envelope.v1.json").read_text())
+        assert not {"ranking_artifact_ref", "ranking_artifact_digest", "evaluation_input_refs", "report_artifact_ref"} & set(schema["properties"])
+    evaluation = json.loads((root / "evaluation_envelope.v1.json").read_text())
+    assert {"ranking_artifact_ref", "ranking_artifact_digest", "evaluation_input_refs", "report_artifact_ref"} <= set(evaluation["properties"])
 
 
 @pytest.mark.parametrize("kind", ["ranking", "candidate", "arm_output"])

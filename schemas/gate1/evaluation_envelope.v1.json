@@ -15,16 +15,31 @@
   ],
   "properties": {
     "comparison_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "protocol_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "arm_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "capability_ref": {
-      "$ref": "#/$defs/typedRef"
+      "type": "object",
+      "required": [
+        "capability_id"
+      ],
+      "properties": {
+        "capability_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "source_refs": {
       "type": "array",
@@ -39,7 +54,19 @@
       }
     },
     "split_ref": {
-      "$ref": "#/$defs/typedRef"
+      "type": "object",
+      "required": [
+        "split_id"
+      ],
+      "properties": {
+        "split_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "query_refs": {
       "type": "array",
@@ -54,10 +81,12 @@
       }
     },
     "run_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "attempt_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "invocation_refs": {
       "type": "array",
@@ -78,10 +107,24 @@
       }
     },
     "stage_status": {
-      "type": "string"
+      "enum": [
+        "PLANNED",
+        "RUNNING",
+        "SUCCEEDED",
+        "PARTIAL",
+        "FAILED",
+        "CANCELLED",
+        "BLOCKED"
+      ]
     },
     "provider_status": {
-      "type": "string"
+      "enum": [
+        "SUCCESS",
+        "PARTIAL",
+        "FAILED",
+        "UNSUPPORTED",
+        "ESCALATED"
+      ]
     },
     "coverage_refs": {
       "type": "array",
@@ -105,7 +148,19 @@
       "type": "string"
     },
     "ranking_artifact_ref": {
-      "$ref": "#/$defs/typedRef"
+      "type": "object",
+      "required": [
+        "artifact_id"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "ranking_artifact_digest": {
       "type": "string",
@@ -118,7 +173,19 @@
       }
     },
     "report_artifact_ref": {
-      "$ref": "#/$defs/typedRef"
+      "type": "object",
+      "required": [
+        "report_artifact_id"
+      ],
+      "properties": {
+        "report_artifact_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "gold_label_refs": {
       "type": "array",
