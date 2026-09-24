@@ -134,6 +134,20 @@ def _parser() -> argparse.ArgumentParser:
     preview.add_argument("--run-id", required=True)
     preview.add_argument("--attempt-id", required=True)
     preview.add_argument("--receipt-path", default=None)
+    multisource = subparsers.add_parser(
+        "index-sources", help="index/resume and query an authorized local synthetic source set"
+    )
+    multisource.add_argument(
+        "--sources", required=True,
+        help="JSON object with sources[] records containing source_path, revision_id, and serialized policy_decision",
+    )
+    multisource.add_argument("--index-root", required=True)
+    multisource.add_argument("--run-dir", required=True)
+    multisource.add_argument("--query", required=True)
+    multisource.add_argument("--invocation-ref", required=True, help="stable run/attempt reference")
+    multisource.add_argument("--top-k", type=int, default=5)
+    multisource.add_argument("--fake-embedder", action="store_true", required=True,
+                             help="required explicit synthetic embedding mode")
     return parser
 
 
@@ -243,11 +257,91 @@ def _resume_real(args: Any) -> dict[str, Any]:
             "plan_path": str(plan_path) if plan_path else None}
 
 
+def _multisource_policy(record: Any):
+    from gate0.policy import PolicyDecision
+
+    if not isinstance(record, dict):
+        raise ValueError("SOURCE_POLICY_RECORD_REQUIRED")
+    policy = PolicyDecision(
+        policy_decision_id=record.get("policy_decision_id"),
+        revision_scope=tuple(record.get("revision_scope", ())),
+        purpose=record.get("purpose"),
+        sensitivity_consent=record.get("sensitivity_consent"),
+        allowed_artifact_types=tuple(record.get("allowed_artifact_types", ())),
+        provider_model_boundary=record.get("provider_model_boundary"),
+        retention_class=record.get("retention_class"),
+        expires_at=record.get("expires_at"),
+        revocation_ref=record.get("revocation_ref"),
+        egress_manifest_digest=record.get("egress_manifest_digest"),
+        decision=record.get("decision"),
+        effective_at_use=record.get("effective_at_use"),
+    )
+    if policy.purpose != "DISCOVER" or policy.decision != "ALLOW" or not policy.effective_at_use:
+        raise ValueError("SOURCE_POLICY_NOT_EFFECTIVE_ALLOW")
+    return policy
+
+
+def _run_multisource(args: Any) -> dict[str, Any]:
+    if not args.fake_embedder:
+        raise ValueError("MULTISOURCE_SYNTHETIC_MODE_REQUIRES_FAKE_EMBEDDER")
+    raw = json.loads(Path(args.sources).read_text(encoding="utf-8"))
+    records = raw.get("sources") if isinstance(raw, dict) else None
+    if not isinstance(records, list) or not records:
+        raise ValueError("INVALID_MULTISOURCE_MANIFEST")
+    from .coordinator import MultiSourceRequest, run_multi_source
+    from .local_semantic import fake_runtime
+    from .source_adapter import inventory_source
+
+    prepared = []
+    for item in records:
+        if not isinstance(item, dict):
+            raise ValueError("INVALID_MULTISOURCE_SOURCE_RECORD")
+        revision_id = item.get("revision_id")
+        if not isinstance(revision_id, str) or not revision_id.strip():
+            raise ValueError("SOURCE_REVISION_ID_REQUIRED")
+        source_path = Path(item.get("source_path", "")).expanduser().resolve(strict=True)
+        policy = _multisource_policy(item.get("policy_decision"))
+        if policy.revision_scope != (revision_id,):
+            raise ValueError("SOURCE_POLICY_REVISION_MISMATCH")
+        prepared.append((revision_id, source_path, policy, item.get("content_id")))
+    prepared.sort(key=lambda row: (row[0].encode("utf-8"), str(row[1]).encode("utf-8")))
+    if len({row[0] for row in prepared}) != len(prepared):
+        raise ValueError("DUPLICATE_SOURCE_REVISION")
+    if len({str(row[1]) for row in prepared}) != len(prepared):
+        raise ValueError("DUPLICATE_SOURCE_LOCATION")
+
+    run_dir = Path(args.run_dir).expanduser().resolve()
+    bindings = tuple(
+        inventory_source(
+            source_path,
+            run_dir / "inventory" / f"source-{index:04d}",
+            policy,
+            revision_id=revision_id,
+            content_id=content_id,
+        )
+        for index, (revision_id, source_path, policy, content_id) in enumerate(prepared)
+    )
+    result = run_multi_source(MultiSourceRequest(
+        sources=bindings,
+        query=args.query,
+        index_root=Path(args.index_root).expanduser().resolve(),
+        invocation_ref=args.invocation_ref,
+        runtime=fake_runtime(),
+        top_k=args.top_k,
+        run_dir=run_dir,
+    ))
+    return result.to_dict()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``argv``, run the slice, and emit exactly one JSON summary."""
 
     args = _parser().parse_args(argv)
     try:
+        if args.command == "index-sources":
+            result = _run_multisource(args)
+            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+            return 0 if result.get("complete") is True else 1
         if args.command == "prepare-real":
             result = _prepare_real(args)
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))

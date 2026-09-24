@@ -8,6 +8,7 @@ their native contracts.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 from pathlib import Path
 import re
 from typing import Any
@@ -53,6 +54,89 @@ class SourceBinding:
             "custody_state": self.custody_state,
             "inventory_envelope": self.inventory_envelope.to_dict() if self.inventory_envelope else None,
         }
+
+
+def source_binding_order_key(binding: SourceBinding) -> tuple[bytes, bytes]:
+    """Stable UTF-8 ordering for multi-source orchestration."""
+    return (binding.revision_id.encode("utf-8"), str(binding.source_path).encode("utf-8"))
+
+
+def order_source_bindings(bindings: tuple[SourceBinding, ...] | list[SourceBinding]) -> tuple[SourceBinding, ...]:
+    """Validate a complete multi-source binding set and return stable order.
+
+    Ambiguous aliases are rejected because the persisted index identifies sample
+    rows by content digest and resolves their location-scoped revision through
+    source_locations.  Distinct revisions over identical bytes cannot be
+    attributed to one hit without changing that accepted storage contract.
+    """
+    if not isinstance(bindings, (tuple, list)) or not bindings:
+        raise ValueError("INVALID_SOURCE_BINDINGS")
+    if any(not isinstance(binding, SourceBinding) for binding in bindings):
+        raise ValueError("INVALID_SOURCE_BINDING")
+    ordered = tuple(sorted(bindings, key=source_binding_order_key))
+    revisions: set[str] = set()
+    digests: set[str] = set()
+    paths: set[str] = set()
+    for binding in ordered:
+        revision = binding.revision_id
+        path = Path(binding.source_path)
+        path_key = str(path)
+        if not isinstance(revision, str) or not revision.strip() or re.fullmatch(r"[0-9a-fA-F]{64}", revision):
+            raise ValueError("INVALID_LOGICAL_SOURCE_REVISION")
+        if revision in revisions:
+            raise ValueError("DUPLICATE_SOURCE_REVISION")
+        if path_key in paths:
+            raise ValueError("DUPLICATE_SOURCE_LOCATION")
+        if not path.is_file():
+            raise ValueError(f"SOURCE_UNREADABLE:{path}")
+        try:
+            observed_digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError as exc:
+            raise ValueError(f"SOURCE_UNREADABLE:{path}") from exc
+        if not isinstance(binding.source_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", binding.source_sha256):
+            raise ValueError("INVALID_SOURCE_DIGEST")
+        if observed_digest != binding.source_sha256:
+            raise ValueError(f"SOURCE_DIGEST_MISMATCH:{path}")
+        if observed_digest in digests:
+            raise ValueError("AMBIGUOUS_DUPLICATE_CONTENT")
+
+        inventory = binding.inventory
+        policy = getattr(inventory, "policy_decision", None)
+        if policy is None or not all(hasattr(policy, name) for name in (
+            "decision", "effective_at_use", "purpose", "revision_scope", "policy_decision_id"
+        )) or policy.decision != "ALLOW" or not policy.effective_at_use:
+            raise ValueError("SOURCE_POLICY_NOT_EFFECTIVE_ALLOW")
+        if policy.purpose != "DISCOVER" or revision not in policy.revision_scope:
+            raise ValueError("SOURCE_POLICY_REVISION_MISMATCH")
+        if binding.policy_decision_ref != policy.policy_decision_id:
+            raise ValueError("SOURCE_POLICY_REFERENCE_MISMATCH")
+        if binding.custody_state != "PRESERVED":
+            raise ValueError("SOURCE_CUSTODY_NOT_PRESERVED")
+        inventory_refs = getattr(inventory, "revision_refs", None)
+        source_records = getattr(inventory, "source_records", None)
+        if not isinstance(inventory_refs, tuple) or not isinstance(source_records, tuple):
+            raise ValueError("SOURCE_INVENTORY_INVALID")
+        matching_refs = [ref for ref in inventory_refs if ref.revision_id == revision]
+        if len(matching_refs) != 1 or matching_refs[0] != binding.revision_ref:
+            raise ValueError("SOURCE_REVISION_BINDING_MISMATCH")
+        matching_records = [
+            record.get("payload", {}) for record in source_records
+            if record.get("payload", {}).get("revision_id") == revision
+        ]
+        if len(matching_records) != 1:
+            raise ValueError("SOURCE_INVENTORY_RECORD_MISMATCH")
+        record = matching_records[0]
+        if (
+            record.get("content_digest") != observed_digest
+            or record.get("locator") != path_key
+            or record.get("content_id") != binding.revision_ref.content_id
+            or binding.revision_ref.locator != path_key
+        ):
+            raise ValueError("SOURCE_INVENTORY_IDENTITY_MISMATCH")
+        revisions.add(revision)
+        digests.add(observed_digest)
+        paths.add(path_key)
+    return ordered
 
 
 def _synthetic_probe() -> ProbeEvidence:
