@@ -13,12 +13,14 @@ REPO_ROOT = Path(__file__).parents[3]
 
 _FORBIDDEN_EVENTS = (
     "open", "import", "os.mkdir", "os.rename", "os.remove", "os.listdir", "os.scandir",
-    "socket.socket", "socket.connect", "socket.getaddrinfo", "os.system", "subprocess.Popen",
+    "socket.__new__", "socket.socket", "socket.connect", "socket.getaddrinfo", "os.system", "subprocess.Popen",
 )
 
 # Import first, then install the audit hook, then call the guard: any forbidden effect
 # triggered by the guard itself (path, filesystem, network, lazily imported SDK) is recorded.
 _AUDIT_PROGRAM = """
+import pathlib as _pl
+import socket as _sock
 import sys
 from gate1.control import require_synthetic_mode
 from gate1.errors import Gate1Error
@@ -30,13 +32,25 @@ def hook(event, args):
         events.append(event)
 sys.addaudithook(hook)
 
+# Path.exists/stat/resolve and socket.socket raise no audit event, so count them directly.
+sentinels = {{"n": 0}}
+def _wrap(original):
+    def counted(*args, **kwargs):
+        sentinels["n"] += 1
+        return original(*args, **kwargs)
+    return counted
+for _name in ("exists", "stat", "resolve", "read_bytes", "mkdir", "write_bytes"):
+    if hasattr(_pl.Path, _name):
+        setattr(_pl.Path, _name, _wrap(getattr(_pl.Path, _name)))
+_sock.socket = _wrap(_sock.socket)
+
 raised = False
 try:
     require_synthetic_mode({mode!r})
 except Gate1Error as exc:
     raised = "MODE_OUT_OF_SCOPE" in str(exc)
 snapshot = list(events)
-print("RESULT", raised, sorted(set(snapshot)))
+print("RESULT", raised, sorted(set(snapshot)), sentinels["n"])
 """
 
 
@@ -49,15 +63,16 @@ def guard_audit(mode):
     )
     assert result.returncode == 0, result.stderr
     line = [row for row in result.stdout.splitlines() if row.startswith("RESULT")][0]
-    _, raised, events = line.split(" ", 2)
-    return raised == "True", events.strip()
+    _, raised, events, sentinels = line.split(" ", 3)
+    return raised == "True", events.strip(), int(sentinels)
 
 
 @pytest.mark.parametrize("mode", ["REAL", "FUTURE", "", "synthetic", "SYNTHETIC ", "MAYBE"])
 def test_non_synthetic_mode_has_no_side_effect(mode):
-    raised, events = guard_audit(mode)
+    raised, events, sentinels = guard_audit(mode)
     assert raised is True, mode
     assert events == "[]", f"{mode}: forbidden effects {events}"
+    assert sentinels == 0, f"{mode}: {sentinels} path/socket sentinel call(s)"
 
 
 @pytest.mark.parametrize("mode", ["REAL", "FUTURE", "MAYBE", "", "synthetic", None, 1, b"SYNTHETIC"])
@@ -67,22 +82,22 @@ def test_non_synthetic_mode_is_rejected(mode):
 
 
 def test_real_mode_rejected_before_input_open_and_output_creation(tmp_path):
-    raised, events = guard_audit("REAL")
+    raised, events, sentinels = guard_audit("REAL")
     assert raised is True
-    assert events == "[]"
+    assert events == "[]" and sentinels == 0
     # The guard takes no destination, so it cannot create one; confirm nothing appeared.
     assert not (tmp_path / "out").exists()
 
 
 def test_unknown_mode_rejected_before_input_open_and_output_creation():
-    raised, events = guard_audit("UNKNOWN_MODE")
-    assert raised is True and events == "[]"
+    raised, events, sentinels = guard_audit("UNKNOWN_MODE")
+    assert raised is True and events == "[]" and sentinels == 0
 
 
 def test_synthetic_mode_is_accepted_without_side_effect():
-    raised, events = guard_audit("SYNTHETIC")
+    raised, events, sentinels = guard_audit("SYNTHETIC")
     assert raised is False
-    assert events == "[]"
+    assert events == "[]" and sentinels == 0
     assert require_synthetic_mode("SYNTHETIC") is None
 
 
