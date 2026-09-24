@@ -58,14 +58,15 @@ Durable state/handoff:
 - Approved spec blob: `90fe697995f141f25f783fa8a972c11961df9f8d`
 - Approved plan blob: `8f5a7c5115e9885b599d2552807adc1cb759a0fe`
 - Tasks 1–4 are **ACCEPTED**. Latest accepted substantive frontier: `bff7ee71748c0769c52c6aade1426582b3d86ea6`.
-- Task 5 implementation candidate: `950c864be0433b911466ce1b6381c9e0488c9011` — **UNACCEPTED / REVIEW PENDING**.
-- Current remote bookkeeping/return head: `65c61b30ca6e32447732e7f874f3b0c77cd02b6c`.
-- The previous DeepSeek controller stopped only because its configured 40-round budget was exhausted; this is not a technical/authority blocker. Goal remains active.
-- Task-5 review must first verdict F-5.1: `observe_generation` currently raises some `NOT_OBSERVED` availability conditions instead of returning a reasoned `RootCObservation.not_observed` status. The approved design requires unavailable values to remain explicit `NOT_OBSERVED` with reasons; do not coerce them to failure/zero.
-- F-5.2 remains an observation only: Root-C `order_source_bindings` duplicate-revision behavior may conflict with the stated contract, but Root C is read-only. Do not mutate Root C or promote this to `PRODUCED_CONTRACT_DELTA` without a later task demonstrating a required shared-surface change.
-- Tasks 6–11 are not started. Task 6 becomes READY only after Task 5 is independently accepted.
-- No real workload/fault campaign, provider/model activity, protected-media access, infrastructure adoption, or Gate promotion has occurred.
-- Root-C product surfaces remain unchanged.
+- Task-5 implementation candidate: `950c864be0433b911466ce1b6381c9e0488c9011` — **UNACCEPTED / REVIEWED / NEEDS FIXES**.
+- Current remote bookkeeping/return head: `ee8076c3ebd3dbf033220e29f92a37a25e299f03`.
+- The prior DeepSeek controller again stopped only because its round budget was exhausted; this is not a technical, authority, or architecture blocker.
+- Independent Task-5 review result: `SPEC_COMPLIANCE=PASS`, `CODE_QUALITY=NEEDS_FIXES`.
+- F-5.1 is a confirmed Root-F defect: ordinary Root-C availability gaps escape as exceptions instead of producing reasoned `RootCObservation.not_observed` state. The next controller must fix this under TDD, then perform one scoped re-review before accepting Task 5.
+- F-5.2 is closed as `CLASSIFICATION_A_TEST_ORACLE_MISUNDERSTANDING_NOT_REPRODUCED_NO_CONTRACT_DELTA`; do not reopen it without new concrete evidence.
+- The reviewer claim about caller-provided `text_embedder` substitution is recorded as unreachable under the frozen Root-C `GenerationSpec`; it is not part of the F-5.1 fix.
+- Tasks 6–11 remain unstarted. Task 6 becomes READY only after Task 5 is accepted.
+- Root-C product surfaces remain unchanged; no real workload/fault campaign, provider/model activity, protected-media access, infrastructure adoption, or Gate promotion has occurred.
 
 Current additive DeepSeek return:
 `.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/handoff-deepseek-status-20260925.json`
