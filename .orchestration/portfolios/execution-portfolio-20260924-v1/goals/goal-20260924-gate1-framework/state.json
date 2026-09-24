@@ -7,7 +7,7 @@
   "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
   "initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
   "implementation_start_head_sha": "0150c8396ba39a2fa254edb7ff01c54ed5fb8a34",
-  "current_head_sha": "648803f818eb137fc74ae64cc3c94064d84f5ee1",
+  "current_head_sha": "b2fdff6e75e04f592a9b168084680a4b2f4a0e72",
   "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
   "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
   "transfer_target": "DEEPSEEK",
@@ -295,7 +295,7 @@
     "matches_recorded_handoff": true
   },
   "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
-  "substantive_code_head_sha": "648803f818eb137fc74ae64cc3c94064d84f5ee1",
+  "substantive_code_head_sha": "b2fdff6e75e04f592a9b168084680a4b2f4a0e72",
   "closeout_pass": {
     "task_7_12_independent_review": "COMPLETE (three lanes; separate SPEC_COMPLIANCE and CODE_QUALITY verdict per task)",
     "e_delta_1": "ROOT_E_INTERNAL_PLAN_COMPLIANCE_FINDING -> remediated in 326d7bf4",
@@ -310,23 +310,35 @@
       "T10-5",
       "T10-6",
       "T10-7",
-      "T10-8"
+      "T10-8",
+      "T11-1",
+      "T12-1",
+      "T9-3",
+      "T9-2 (partial)",
+      "whole-branch sealed-bytes finding"
     ],
     "verified_findings_open": [
       "T9-1",
-      "T9-2",
-      "T9-3",
-      "T11-1",
-      "T12-1",
-      "T12-2 (partial)"
+      "T9-2 remainder",
+      "T12-2 remainder",
+      "evaluation_envelope placeholder"
     ],
     "root_e_internal_fix_commits": [
+      "f51ae69f",
+      "d29683bf",
+      "ca4e52f6",
+      "161ae681",
       "326d7bf4",
       "230068d5",
       "e4947a1b",
       "c8458173",
-      "648803f8"
+      "648803f8",
+      "a4514a75",
+      "bb3d8ac8",
+      "dae31f57",
+      "f13e4e6d",
+      "b2fdff6e"
     ],
-    "whole_branch_review": "NOT_PERFORMED"
+    "whole_branch_review": "SOUND_WITH_OPEN_FINDINGS (9 HOLDS / 3 PARTIAL / 0 VIOLATED)"
   }
 }

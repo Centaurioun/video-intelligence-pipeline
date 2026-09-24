@@ -25,7 +25,7 @@
     "unchanged": true
   },
   "inherited_accepted_frontier": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
-  "substantive_code_head": "648803f818eb137fc74ae64cc3c94064d84f5ee1",
+  "substantive_code_head": "b2fdff6e75e04f592a9b168084680a4b2f4a0e72",
   "accepted_tasks": [
     {
       "task": 1,
@@ -92,8 +92,11 @@
       "status": "IMPLEMENTED_REVIEWED_OPEN_FINDINGS",
       "open": [
         "T9-1 payload schema_version never validated (Important)",
-        "T9-2 shipped registry.v1.json carries no artifact rows and is read by nothing (Important)",
-        "T9-3 write_run is not atomic (Important)"
+        "T9-2 remainder: registry carries no unique artifact IDs or parent/input refs (paths now declared and test-locked in a4514a75)"
+      ],
+      "fix_commits": [
+        "a4514a75",
+        "f13e4e6d"
       ]
     },
     {
@@ -126,8 +129,9 @@
       "commit": "5e6ff5f1",
       "review": "TASK11_SPEC_COMPLIANCE=COMPLIANT / TASK11_CODE_QUALITY=SOUND_WITH_FINDINGS",
       "status": "IMPLEMENTED_REVIEWED_OPEN_FINDINGS",
-      "open": [
-        "T11-1 audit-hook tests are blind to path resolution/stat/exists and to socket creation (Important); Path.exists/stat/resolve raise no audit event and the real event is socket.__new__"
+      "open": [],
+      "fix_commits": [
+        "bb3d8ac8"
       ]
     },
     {
@@ -136,8 +140,10 @@
       "review": "TASK12_SPEC_COMPLIANCE=COMPLIANT_WITH_FINDINGS / TASK12_CODE_QUALITY=SOUND_WITH_FINDINGS",
       "status": "IMPLEMENTED_REVIEWED_OPEN_FINDINGS",
       "open": [
-        "T12-1 run_synthetic still hand-builds arm inputs rather than calling produce_synthetic_arms (Important)",
-        "T12-2 partially addressed: comparison.json and capability_descriptors.jsonl are now schema-conformant and validated, but other emitted payloads and full JSON-Schema conformance remain unaddressed (Important)"
+        "T12-2 remainder: other emitted payloads and full JSON-Schema conformance (comparison and descriptors now conformant and validated)"
+      ],
+      "fix_commits": [
+        "dae31f57"
       ]
     },
     {
@@ -155,7 +161,12 @@
     "230068d5",
     "e4947a1b",
     "c8458173",
-    "648803f8"
+    "648803f8",
+    "a4514a75",
+    "bb3d8ac8",
+    "dae31f57",
+    "f13e4e6d",
+    "b2fdff6e"
   ],
   "produced_contract_deltas": [
     {
@@ -181,12 +192,12 @@
     }
   ],
   "open_problems": [
-    "Task 10 Critical T10-3 is now CLOSED (c8458173, 648803f8); no Critical finding remains open.",
-    "Task 9 Important findings T9-1, T9-2, T9-3 remain open.",
-    "Task 11 Important finding T11-1 remains open.",
-    "Task 12 Important findings T12-1 (and the remainder of T12-2) remain open.",
-    "Broad read-only whole-branch review over 0150c839..e4947a1b was dispatched and is IN FLIGHT; it does not cover c8458173/648803f8.",
-    "No scoped re-review has been performed for e4947a1b, c8458173, or 648803f8.",
+    "No Critical finding remains open; all five Task-10 Criticals and the whole-branch sealed-bytes finding are fixed.",
+    "Task 9: T9-1 (payload schema_version never validated) and the T9-2 remainder (no unique artifact IDs or parent/input refs) remain open.",
+    "Task 12: the remainder of T12-2 (full JSON-Schema conformance of the remaining emitted payloads) remains open.",
+    "Whole-branch review new issue: evaluation_envelope.json is a schema_version-only placeholder never validated by validate_envelope.",
+    "E-DELTA-3 remains NEEDS_ARCHITECTURE_REVIEW (operation axis-eligibility unresolved); no classification was invented.",
+    "No scoped re-review has been performed for the ten remediation commits made after the three review lanes.",
     "The workspace verifier reports four failures: branch is not main; reference-pack source/map integrity; prototype .env.local; and the src/gate1 allowlist (E-DELTA-2). Its high-confidence secret scan passes."
   ],
   "activity": {
@@ -200,5 +211,21 @@
     "main_mutated": "NO",
     "sibling_root_mutated": "NO",
     "force_push_used": "NO"
+  },
+  "whole_branch_review": {
+    "performed": true,
+    "range": "0150c8396ba39a2fa254edb7ff01c54ed5fb8a34..648803f818eb137fc74ae64cc3c94064d84f5ee1",
+    "verdict": "SOUND_WITH_OPEN_FINDINGS",
+    "invariants": "9 HOLDS, 3 PARTIAL, 0 VIOLATED, 0 UNVERIFIED",
+    "partial": [
+      "label firewall sealed-bytes blind spot -> FIXED in b2fdff6e",
+      "descriptor classification (operation) -> NEEDS_ARCHITECTURE_REVIEW",
+      "artifact schema_version declared but only manifest-echo verified -> T9-1 open"
+    ],
+    "new_issues": [
+      "sealed preimage not content-scanned -> FIXED b2fdff6e",
+      "evaluation_envelope.json is a schema_version-only placeholder never passed through validate_envelope -> OPEN"
+    ],
+    "top_remaining_risk_at_review_time": "label firewall did not inspect sealed bytes/digest preimage (since fixed)"
   }
 }
