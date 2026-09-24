@@ -1,4 +1,5 @@
 import json
+import pathlib
 import os
 from pathlib import Path
 
@@ -52,6 +53,13 @@ def payloads():
         "evaluation_report.json": {"schema_version": "gate1.evaluation_report.v1"},
         "result.json": {"schema_version": "1.0"},
     }
+
+
+def tmp_path_run():
+    import tempfile
+    root = pathlib.Path(tempfile.mkdtemp()) / "run"
+    write_run(payloads(), root)
+    return root
 
 
 def build_run(tmp_path):
@@ -272,3 +280,23 @@ def test_cyclic_parent_reference_fails_closed():
     second = ArtifactSpec("b", "b.json", "RESULT", "b.v1", None, "runner", "result", "json", 0, ("a",))
     with pytest.raises(Gate1Error, match="CYCLIC_ARTIFACT_REFERENCE"):
         validate_registry(ArtifactRegistry("synthetic-v1", (first, second)))
+
+
+def test_manifest_entry_must_be_closed():
+    """T9-4: an entry with a missing or extra key must fail closed."""
+    root = tmp_path_run()
+    manifest = json.loads((root / ARTIFACT_MANIFEST_PATH).read_text())
+    manifest["entries"][0] = {k: v for k, v in manifest["entries"][0].items() if k != "producer"}
+    manifest["entries"][0]["smuggled"] = True
+    (root / ARTIFACT_MANIFEST_PATH).write_bytes(canonical_json_bytes(manifest))
+    with pytest.raises(Gate1Error, match="INVALID_ARTIFACT_MANIFEST"):
+        load_closed_run(root)
+
+
+def test_manifest_entry_producer_must_match_the_registry():
+    root = tmp_path_run()
+    manifest = json.loads((root / ARTIFACT_MANIFEST_PATH).read_text())
+    manifest["entries"][0]["producer"] = "attacker"
+    (root / ARTIFACT_MANIFEST_PATH).write_bytes(canonical_json_bytes(manifest))
+    with pytest.raises(Gate1Error, match="INVALID_ARTIFACT_MANIFEST"):
+        load_closed_run(root)

@@ -310,9 +310,16 @@ def load_closed_run(root: Path, registry: ArtifactRegistry | None = None) -> dic
         )
 
     loaded: dict[str, Any] = {}
+    entry_keys = {"path", "kind", "schema_version", "producer", "digest"}
     for entry in entries:
         path = entry["path"]
         spec = registry.spec_for(path)
+        # The manifest entry is a closed record: no missing or extra keys, and the
+        # declared producer must be the one the registry assigns (Task-9 finding T9-4).
+        if set(entry) != entry_keys:
+            _fail("INVALID_ARTIFACT_MANIFEST", f"{path}: entry keys {sorted(set(entry) ^ entry_keys)}")
+        if entry.get("producer") != spec.producer:
+            _fail("INVALID_ARTIFACT_MANIFEST", f"{path}: producer {entry.get('producer')!r}")
         if entry.get("schema_version") != spec.schema_version:
             _fail("UNSUPPORTED_SCHEMA_VERSION", f"{path}: {entry.get('schema_version')!r}")
         if entry.get("kind") != spec.kind:
