@@ -1,0 +1,279 @@
+{
+  "base_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
+  "capability_outcome": "Implement the already-authorized Gate-0 Revision-18 V7 T00-T11 local/synthetic scope from its separately pinned base.",
+  "consumed_contract_refs": [
+    {
+      "blob_sha": "e5876a20841947f1ad82347b9e61870c7442eb71",
+      "path": "src/gate0/contracts/types.py"
+    },
+    {
+      "blob_sha": "0a93a822be193f188ffc85c4a3c8338c344949ea",
+      "path": "src/gate0/contracts/validator.py"
+    },
+    {
+      "blob_sha": "c3bb90df165ba110255855a2b90d6d0686284295",
+      "path": "src/gate0/identity.py"
+    },
+    {
+      "blob_sha": "a127f94afedaf3feb9c1b3e540a61709a006caa2",
+      "path": "src/gate0/inventory.py"
+    },
+    {
+      "blob_sha": "942678f5b634413f379f4216a8da5a5136399f1b",
+      "path": "src/gate0/policy.py"
+    },
+    {
+      "blob_sha": "65df251656821c3dbbf2ac87cce48f1fb3b39126",
+      "path": "src/gate0/temporal.py"
+    },
+    {
+      "blob_sha": "3c476c08b3a6d18d1a1205720ef8bb7b8a192153",
+      "path": "schemas/gate0/source_manifest.json"
+    },
+    {
+      "blob_sha": "d89d16fd6e68f7f516b2d43fda45e1e66b9e19ff",
+      "path": "requirements/gate0.lock"
+    }
+  ],
+  "dependencies": [
+    "Portfolio authority packet available by exact bootstrap metadata commit locator; no code merge from another root."
+  ],
+  "exclusive_write_paths_or_domains": [
+    "src/gate0/",
+    "schemas/gate0/",
+    "tests/gate0/",
+    "scripts/verify-gate0.py",
+    "config/gate0/",
+    "requirements/gate0.lock"
+  ],
+  "expected_read_paths": [
+    "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md",
+    "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md",
+    "src/gate0/",
+    "schemas/gate0/",
+    "tests/gate0/",
+    "config/gate0/"
+  ],
+  "expected_test_entrypoints": [
+    "Plan-bound focused T00-T11 synthetic test entrypoints; no dependency installation.",
+    "Existing Gate-0 focused suite only if runtime already available."
+  ],
+  "gate0_authority": {
+    "approved_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "authorized_base_rewritten": false,
+    "authorized_implementation_base": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
+    "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
+    "lineage_relation_to_portfolio": "SEPARATELY_PINNED_DIVERGED_LINEAGE",
+    "main_merged": false,
+    "owner_implementation_authorization_blob": "470d39c734e71aa32b7c82804e8ed5d73847bdf7",
+    "owner_plan_approval_blob": "588072fab0a436881565b3ed522fc9ac8c7f222d",
+    "python_native_closure_baseline": "NOT_OBSERVED",
+    "rebase_on_main": false,
+    "spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c"
+  },
+  "goal_id": "goal-20260924-g0-rev18",
+  "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-g0-rev18/handoff.json",
+  "heavy_resource_restrictions": {
+    "dependency_installation": "not_authorized_by_S1",
+    "ffmpeg_or_model_heavy_exec": "serial_or_explicit_lease; max 1 without new accepted measurement",
+    "heavy_local_exec": "serial_or_explicit_lease; max 1 without new accepted measurement"
+  },
+  "known_consumers": [
+    "src/vip_fvs/source_adapter.py",
+    "src/vip_fvs/coordinator.py",
+    "src/vip_fvs/cli.py"
+  ],
+  "launch_state": "READY",
+  "model_policy": {
+    "requested_family": "LUNA",
+    "requested_reasoning": "medium",
+    "resolve_and_freeze_at_each_goal_start": true,
+    "silent_family_fallback_allowed": false
+  },
+  "no_main_merge_rule": true,
+  "no_sibling_branch_mutation_rule": true,
+  "parallel_class": "SOFT_DEPENDENCY",
+  "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "prohibited_scope": [
+    "Protected/archive media execution",
+    "Provider/model requests or downloads",
+    "Cloud egress",
+    "Dependency installation, Homebrew, pip",
+    "Profile-freeze measurement",
+    "build/sign, Generation B, live Stage B",
+    "real protected-media editing",
+    "runtime-policy approval or Gate promotion",
+    "canonical-main mutation",
+    "full Gate-1/Gate-2 integration",
+    "destructive Git cleanup"
+  ],
+  "relevant_problem_ids": [],
+  "required_acceptance_outcomes": [
+    "Execute only exact V7 authorized plan tasks 1-16 on the authorized base.",
+    "Keep PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED and GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE.",
+    "Use local synthetic validation only and produce the plan-bound implementation receipt.",
+    "Defer intermediate review/certification; do not claim those steps occurred."
+  ],
+  "root_branch": "execution/execution-portfolio-20260924-v1/g0-rev18",
+  "root_id": "root-g0-rev18",
+  "root_initial_head_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
+  "schema_version": "execution-root-task-packet.v1",
+  "shared_contract_surfaces": [
+    {
+      "description": "Gate-0 artifact envelopes, discovery/policy decision records, source identity, exact temporal domains, deterministic verifier and config/lock contract.",
+      "frozen_refs": [
+        {
+          "blob_sha": "e5876a20841947f1ad82347b9e61870c7442eb71",
+          "path": "src/gate0/contracts/types.py"
+        },
+        {
+          "blob_sha": "0a93a822be193f188ffc85c4a3c8338c344949ea",
+          "path": "src/gate0/contracts/validator.py"
+        },
+        {
+          "blob_sha": "c3bb90df165ba110255855a2b90d6d0686284295",
+          "path": "src/gate0/identity.py"
+        },
+        {
+          "blob_sha": "a127f94afedaf3feb9c1b3e540a61709a006caa2",
+          "path": "src/gate0/inventory.py"
+        },
+        {
+          "blob_sha": "942678f5b634413f379f4216a8da5a5136399f1b",
+          "path": "src/gate0/policy.py"
+        },
+        {
+          "blob_sha": "65df251656821c3dbbf2ac87cce48f1fb3b39126",
+          "path": "src/gate0/temporal.py"
+        },
+        {
+          "blob_sha": "3c476c08b3a6d18d1a1205720ef8bb7b8a192153",
+          "path": "schemas/gate0/source_manifest.json"
+        },
+        {
+          "blob_sha": "70e6f78a09deb3a860ae1d1d9793281d2bdda39f",
+          "path": "schemas/gate0/policy_decisions.json"
+        },
+        {
+          "blob_sha": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
+          "path": "src/vip_fvs/source_adapter.py"
+        },
+        {
+          "blob_sha": "851b18616d0b2e338e8221728bcfa5b423462156",
+          "path": "src/vip_fvs/local_semantic.py"
+        },
+        {
+          "blob_sha": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
+          "path": "src/vip_fvs/retrieval_adapter.py"
+        },
+        {
+          "blob_sha": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+          "path": "src/vip_fvs/refinement_adapter.py"
+        },
+        {
+          "blob_sha": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+          "path": "src/vip_fvs/editorial_plan.py"
+        },
+        {
+          "blob_sha": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+          "path": "src/vip_fvs/human_decision.py"
+        },
+        {
+          "blob_sha": "58d21ac4eeac27544b899653e8b1075ba3006cd1",
+          "path": "schemas/vip_fvs/human_decision.json"
+        },
+        {
+          "blob_sha": "cafb07e2eba0928d2b2e1f88a730f03c2b26f30e",
+          "path": "schemas/vip_fvs/real_receipt.v1.json"
+        },
+        {
+          "blob_sha": "67e6ae25e1ac94d244cf63bc435943224d1fa45d",
+          "path": "src/gate3/pts.py"
+        },
+        {
+          "blob_sha": "70936b8438c04d0fd9f4d0c0009640fc1ca0d08c",
+          "path": "src/gate3/temporal.py"
+        },
+        {
+          "blob_sha": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4",
+          "path": "src/gate3/refinement.py"
+        },
+        {
+          "blob_sha": "2570e60a1b5d9738f8b3e44e49865e2973f8e6a2",
+          "path": "src/gate3/editorial.py"
+        },
+        {
+          "blob_sha": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+          "path": "src/gate3/plan.py"
+        },
+        {
+          "blob_sha": "95a2e4ab3de2d3cfb479bd650b3e25eaa4fade8a",
+          "path": "src/gate3/render_adapter.py"
+        },
+        {
+          "blob_sha": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+          "path": "src/gate3/qc.py"
+        },
+        {
+          "blob_sha": "b61db24259cf53f76b687ea572c24bee0037295b",
+          "path": "experiments/persistent_local_index/indexer.py"
+        },
+        {
+          "blob_sha": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
+          "path": "experiments/persistent_local_index/model_space.py"
+        },
+        {
+          "blob_sha": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+          "path": "experiments/persistent_local_index/search.py"
+        },
+        {
+          "blob_sha": "c95c180dc44abc59590249880d3162cc8aab7b56",
+          "path": "experiments/persistent_local_index/storage.py"
+        },
+        {
+          "blob_sha": "d89d16fd6e68f7f516b2d43fda45e1e66b9e19ff",
+          "path": "requirements/gate0.lock"
+        },
+        {
+          "blob_sha": "4b231f041883a6cf4d8c587d4f95e5e832faf40d",
+          "path": "config/gate0/default.json"
+        },
+        {
+          "blob_sha": "4fc6f4e11da3f878655c70ecc0e1ad258e44f212",
+          "path": "schemas/gate0/ranked_candidates.json"
+        },
+        {
+          "blob_sha": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+          "path": "src/vip_fvs/coordinator.py"
+        },
+        {
+          "blob_sha": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+          "path": "src/vip_fvs/cli.py"
+        },
+        {
+          "blob_sha": "8ea05fcc9029095f083c2083f3160c92f16f3018",
+          "path": "src/gate3/rational.py"
+        },
+        {
+          "blob_sha": "5a19e5dd5860cb4786bdf4862f6decc6be03af51",
+          "path": "src/gate3/timeline.py"
+        },
+        {
+          "blob_sha": "e009a25a49aed071c45be37f2e72b1b2a4af42e1",
+          "path": "src/gate3/receipt.py"
+        }
+      ]
+    }
+  ],
+  "stale_base_rule": "Preserve the exact base; no silent rebase, merge, or base-field rewrite.",
+  "state_path": ".orchestration/goals/goal-20260924-g0-rev18/state.json",
+  "terminal_states": [
+    "COMPLETE_CURRENT_FRONTIER",
+    "PARKED_UPSTREAM_DEPENDENCY",
+    "BLOCKED",
+    "STOPPED_BY_AUTHORITY"
+  ],
+  "unpark_condition": "NOT_APPLICABLE_READY",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/g0-rev18"
+}

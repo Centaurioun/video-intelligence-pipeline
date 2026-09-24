@@ -1,0 +1,89 @@
+{
+  "anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "gate0_rev18_authority": [
+    {
+      "blob_sha": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "path": "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md",
+      "role": "G0_REV18_APPROVED_PLAN"
+    },
+    {
+      "blob_sha": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
+      "path": "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md",
+      "role": "G0_REV18_SPEC"
+    },
+    {
+      "blob_sha": "588072fab0a436881565b3ed522fc9ac8c7f222d",
+      "path": "docs/agent-runs/run-20260923-gate0-rev18-plan-v7-final-review-v1/owner-final-implementation-plan-approval.md",
+      "role": "OWNER_PLAN_APPROVAL"
+    },
+    {
+      "blob_sha": "470d39c734e71aa32b7c82804e8ed5d73847bdf7",
+      "path": "docs/agent-runs/run-20260923-gate0-rev18-implementation-authorization-v1/owner-implementation-authorization.md",
+      "role": "OWNER_IMPLEMENTATION_AUTHORIZATION"
+    }
+  ],
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "process_documents": [
+    {
+      "blob_sha": "7b54f2d728db026cc579b5e94248a507b54944cd",
+      "path": "AGENTS.md"
+    },
+    {
+      "blob_sha": "382cf821e4173322fd6040c3325df57ac6b2f73f",
+      "path": "docs/INDEX.md"
+    },
+    {
+      "blob_sha": "fd024bb7e05312f33a467f9eea8154401c1f2f5d",
+      "path": "docs/project/00_PROJECT_CHARTER.md"
+    },
+    {
+      "blob_sha": "f08fe2b4bcc8f77df35a6d26769c568b316a9ea3",
+      "path": "docs/project/01_CURRENT_STATE_AND_HANDOFF.md"
+    },
+    {
+      "blob_sha": "3666353af5a44e73cce062427ca25e75440c89a3",
+      "path": "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md"
+    },
+    {
+      "blob_sha": "7c7c2c1a169406cfff1396b46050c0334b556ff7",
+      "path": "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"
+    },
+    {
+      "blob_sha": "9272730e89109fb2588b610b4b229b972de35b6c",
+      "path": "docs/project/STATE_MAINTENANCE_PROTOCOL.md"
+    },
+    {
+      "blob_sha": "35ecd7c216921ad15705d0485990f397ddcd570c",
+      "path": "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md"
+    },
+    {
+      "blob_sha": "17633848e69a25eaad0f6ac836e7072cf7e09fde",
+      "path": "docs/architecture/SUBAGENT_LANE_PROTOCOL.md"
+    },
+    {
+      "blob_sha": "a3bb222f96d246c384edad7e2a37113039e04ee0",
+      "path": "docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md"
+    },
+    {
+      "blob_sha": "d5f309d77c962d82e19e2cff38f5dcdfc8cfa821",
+      "path": "docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md"
+    },
+    {
+      "blob_sha": "2066aadefe668f94020e4b4d96faeea78241304e",
+      "path": "docs/portfolio/portfolio-v1/resource-policy-v3.yaml"
+    },
+    {
+      "blob_sha": "ab92ab94584978e4c5d71450724b5b932ac80188",
+      "path": "docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md"
+    },
+    {
+      "blob_sha": "5df5102fe5192e42f2e9db85cc9b9be4551ac224",
+      "path": "docs/superpowers/specs/2026-09-23-execution-portfolio-rejected-alternatives.md"
+    }
+  ],
+  "resource_policy": {
+    "blob_sha": "2066aadefe668f94020e4b4d96faeea78241304e",
+    "path": "docs/portfolio/portfolio-v1/resource-policy-v3.yaml"
+  },
+  "schema_version": "process-authority-refs.v1"
+}

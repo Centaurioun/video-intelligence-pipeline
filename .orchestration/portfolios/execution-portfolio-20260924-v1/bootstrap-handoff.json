@@ -1,0 +1,22 @@
+{
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/admin",
+  "disposition": "IN_PROGRESS",
+  "instructions": [
+    "Do not launch substantive root Goals until independent coordinator verification.",
+    "Gate-0 root uses only its separately authorized base.",
+    "Do not mutate canonical main or perform cleanup."
+  ],
+  "phase": "S1-D_METADATA_MATERIALIZED",
+  "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "repository_workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "disposition": "The file is already tracked at the frozen portfolio anchor; S1 does not alter product files or verifier policy. Task-specific bootstrap validation remains required.",
+    "failing_check": "unexpected source file exists outside authorized paths: src/vip_fvs/real_receipt.py",
+    "result": "FAIL_UNRELATED_PREEXISTING_SOURCE_ALLOWLIST",
+    "secret_scan": "PASS"
+  },
+  "root_goals_started": false,
+  "schema_version": "execution-bootstrap-handoff.v1"
+}

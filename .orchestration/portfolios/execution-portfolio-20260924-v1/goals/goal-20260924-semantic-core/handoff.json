@@ -1,0 +1,12 @@
+{
+  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "branch": "execution/execution-portfolio-20260924-v1/semantic-core",
+  "goal_id": "goal-20260924-semantic-core",
+  "open_problem_ids": [],
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-semantic-core",
+  "schema_version": "execution-root-handoff.v1",
+  "state_path": ".orchestration/goals/goal-20260924-semantic-core/state.json",
+  "status": "PREPARED_NOT_LAUNCHED",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/semantic-core"
+}

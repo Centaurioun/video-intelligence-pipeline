@@ -1,0 +1,8 @@
+{
+  "canonical_main_integration": "EXPLICIT_OWNER_DECISION",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_to_root_merge": "PROHIBITED",
+  "schema_version": "portfolio-convergence-policy.v1",
+  "state": "NOT_STARTED",
+  "unplanned_shared_surface": "record UNPLANNED_SHARED_SURFACE and PRODUCED_CONTRACT_DELTA; resolve only in later convergence"
+}
