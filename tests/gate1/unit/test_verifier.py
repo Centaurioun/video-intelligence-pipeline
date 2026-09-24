@@ -182,7 +182,7 @@ def test_comparison_split_label_accounting_and_frozen_denominator_revalidated(tm
     split["members"][0]["byte_identity"] = identity
     split["members"][1]["byte_identity"] = identity
     rewrite(root, "source_split.json", split)
-    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_LEAKAGE"):
+    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_OVERLAP"):
         verify_run(root)
 
 

@@ -42,7 +42,7 @@ _REAL_CLAIM_TERMS = ("real_performance", "provider_result", "superiority", "winn
 
 
 def _fail(code: str, detail: str = "") -> None:
-    raise Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, f"{code}: {detail}".rstrip())
+    raise Gate1Error(ErrorCode(code), detail)
 
 
 @dataclass(frozen=True, slots=True)

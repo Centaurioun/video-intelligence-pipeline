@@ -37,7 +37,7 @@ def split(*records):
 
 def test_same_exact_byte_triple_cross_split_is_rejected():
     identity = ByteIdentity("SHA-256", "a" * 64, 42)
-    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_LEAKAGE"):
+    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_OVERLAP"):
         validate_split(split(record("a", "DEVELOPMENT", byte=identity), record("b", "EVALUATION", byte=identity)), ())
 
 
@@ -55,7 +55,7 @@ def test_same_revision_and_occurrence_are_distinct_from_byte_identity():
     )
     validate_split(split(*same_digest_different_size), ())
     # A differing revision ID with equal bytes must still be a detected link.
-    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_LEAKAGE"):
+    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_OVERLAP"):
         validate_split(split(
             record("a", "DEVELOPMENT", rev="r1", byte=ByteIdentity("SHA-256", "d" * 64, 7)),
             record("b", "EVALUATION", rev="r2", byte=ByteIdentity("SHA-256", "d" * 64, 7)),
@@ -75,7 +75,7 @@ def test_matched_without_preregistered_edge_does_not_merge_sources():
 
 
 def test_declared_leakage_group_crossing_split_is_rejected():
-    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_LEAKAGE"):
+    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_OVERLAP"):
         validate_split(split(record("a", "DEVELOPMENT", groups=["g"]), record("b", "EVALUATION", groups=["g"])), ())
 
 
@@ -95,7 +95,7 @@ def test_byte_identity_does_not_establish_custody_or_canonicality():
     a, b = record("a", "DEVELOPMENT", byte=identity), record("b", "EVALUATION", byte=identity)
     assert a.custody == b.custody == "UNKNOWN"
     assert a.canonicality == b.canonicality == "UNKNOWN"
-    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_LEAKAGE"):
+    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_OVERLAP"):
         validate_split(split(a, b), ())
 
 
@@ -111,7 +111,7 @@ def test_matched_never_implies_source_identity_canonicality_deletion_demotion_ex
     # boundary; it still never authorizes exclusion, deletion, demotion, or reallocation.
     declared = SourceRelation(occurrence("a"), occurrence("b"), "MATCHED", "MATCHED", .9, "dual-review",
                               RelationDeclaration("MATCHED", "MATCHED", .9, "dual-review"))
-    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_LEAKAGE"):
+    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_OVERLAP"):
         validate_split(frozen, (declared,))
     assert frozen.source_ids == membership_before == {occurrence("a"), occurrence("b")}
     assert {record_.custody for record_ in frozen.records} == {"UNKNOWN"}

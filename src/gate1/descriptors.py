@@ -29,7 +29,7 @@ _NULLABLE_STRING_FIELDS = {"requested_model", "resolved_model", "provider_family
 
 
 def _invalid(marker: str, detail: str = "") -> None:
-    raise Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, f"{marker}: {detail}".rstrip())
+    raise Gate1Error(ErrorCode(marker), detail)
 
 
 @dataclass(frozen=True, slots=True)

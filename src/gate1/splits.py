@@ -11,7 +11,7 @@ from .types import ByteIdentity, LeakageGroupId, SourceOccurrenceId, SourceRevis
 def _fail(code: str, detail: str) -> None:
     # ErrorCode is a deliberately shared vocabulary. Keep Gate-1-specific codes
     # in the detail until the shared error contract is separately converged.
-    raise Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, f"{code}: {detail}")
+    raise Gate1Error(ErrorCode(code), detail)
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,15 +226,15 @@ def validate_split(split: FrozenSplit, relations: tuple[SourceRelation, ...]) ->
             if not _crosses(left, right):
                 continue
             if left.byte_identity is not None and left.byte_identity == right.byte_identity:
-                _fail("SOURCE_SPLIT_LEAKAGE", "equal algorithm, digest and byte count cross development/evaluation")
+                _fail("SOURCE_SPLIT_OVERLAP", "equal algorithm, digest and byte count cross development/evaluation")
             if set(left.leakage_groups).intersection(right.leakage_groups):
-                _fail("SOURCE_SPLIT_LEAKAGE", "declared leakage group crosses development/evaluation")
+                _fail("SOURCE_SPLIT_OVERLAP", "declared leakage group crosses development/evaluation")
 
     for relation in relations:
         if relation.relation_class == "DISJOINT":
             continue
         if _is_declared_leakage(relation) and _crosses(by_id[relation.left], by_id[relation.right]):
-            _fail("SOURCE_SPLIT_LEAKAGE", f"preregistered {relation.relation_class} edge crosses split")
+            _fail("SOURCE_SPLIT_OVERLAP", f"preregistered {relation.relation_class} edge crosses split")
 
 
 def validate_frozen_split_unchanged(

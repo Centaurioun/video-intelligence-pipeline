@@ -14,7 +14,7 @@ _ABSENT = {"present": False}
 
 
 def _fail(code: str, detail: str = "") -> None:
-    raise Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, f"{code}: {detail}".rstrip())
+    raise Gate1Error(ErrorCode(code), detail)
 
 
 def _canonical(value: Any) -> str:

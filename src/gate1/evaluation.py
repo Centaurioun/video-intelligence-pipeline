@@ -24,7 +24,7 @@ _OUTCOME_CONCLUSION = {
 
 
 def _fail(code: str, detail: str = "") -> None:
-    raise Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, f"{code}: {detail}".rstrip())
+    raise Gate1Error(ErrorCode(code), detail)
 
 
 @dataclass(frozen=True, slots=True)

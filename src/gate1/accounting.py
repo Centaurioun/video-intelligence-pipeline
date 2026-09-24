@@ -59,7 +59,7 @@ class AccountingSummary:
 
 
 def _invalid(marker: str, detail: str) -> Gate1Error:
-    return Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, f"{marker}: {detail}")
+    return Gate1Error(ErrorCode(marker), detail)
 
 
 def _unique_units(values, name: str) -> tuple[UnitId, ...]:

@@ -54,13 +54,13 @@ def require_synthetic_mode(raw_mode: object) -> None:
     """
     if not isinstance(raw_mode, str) or raw_mode != _SYNTHETIC_MODE:
         raise Gate1Error(
-            ErrorCode.INVALID_DOMAIN_VALUE,
-            f"MODE_OUT_OF_SCOPE: only {_SYNTHETIC_MODE} is accepted in the current Root-E scope",
+            ErrorCode.MODE_OUT_OF_SCOPE,
+            f"only {_SYNTHETIC_MODE} is accepted in the current Root-E scope",
         )
 
 
 def _invalid(detail: str) -> None:
-    raise Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, f"INVALID_SYNTHETIC_REQUEST: {detail}")
+    raise Gate1Error(ErrorCode.INVALID_SYNTHETIC_REQUEST, detail)
 
 
 def _arm_inputs(spec: Mapping[str, Any]) -> tuple[RankingInput, ...]:
