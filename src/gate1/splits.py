@@ -1,5 +1,6 @@
 """Closed source-identity and frozen split checks for Gate 1."""
 
+import re
 from dataclasses import dataclass
 
 from .canonical import sha256_hex
@@ -95,6 +96,49 @@ def _crosses(left: SourceRecord, right: SourceRecord) -> bool:
     return left.split != right.split
 
 
+def _qualifying_edge_projection(split: "FrozenSplit") -> list[dict[str, object]]:
+    """Record-level byte/leakage-group edges that qualify as leakage constraints.
+
+    These are discovered from frozen record evidence rather than from a relation
+    declaration, so a newly qualifying edge must invalidate a frozen split version.
+    """
+    edges: list[dict[str, object]] = []
+    records = sorted(split.records, key=lambda item: str(item.occurrence_id))
+    for index, left in enumerate(records):
+        for right in records[index + 1:]:
+            if not _crosses(left, right):
+                continue
+            if left.byte_identity is not None and left.byte_identity == right.byte_identity:
+                edges.append({
+                    "left": str(left.occurrence_id), "right": str(right.occurrence_id),
+                    "class": "EXACT_BYTES",
+                })
+            shared = sorted(set(left.leakage_groups) & set(right.leakage_groups), key=str)
+            if shared:
+                edges.append({
+                    "left": str(left.occurrence_id), "right": str(right.occurrence_id),
+                    "class": "LEAKAGE_GROUP", "groups": [str(group) for group in shared],
+                })
+    return edges
+
+
+def frozen_split_state(split: "FrozenSplit", relations: tuple[SourceRelation, ...]) -> dict[str, object]:
+    """The complete frozen state: membership, declared relations, and qualifying edges."""
+    return {
+        "members": [
+            {"occurrence_id": str(record.occurrence_id), "revision_id": str(record.revision_id), "split": record.split}
+            for record in sorted(split.records, key=lambda item: str(item.occurrence_id))
+        ],
+        "relations": [_relation_projection(relation) for relation in relations],
+        "qualifying_edges": _qualifying_edge_projection(split),
+    }
+
+
+def frozen_split_digest(split: "FrozenSplit", relations: tuple[SourceRelation, ...]) -> str:
+    """Digest binding a split version to its membership and complete edge evidence."""
+    return sha256_hex(frozen_split_state(split, relations))
+
+
 def _is_declared_leakage(relation: SourceRelation) -> bool:
     if relation.relation_class == "DISJOINT":
         return False
@@ -139,6 +183,15 @@ def validate_split(split: FrozenSplit, relations: tuple[SourceRelation, ...]) ->
             _fail("UNKNOWN_SOURCE_EVIDENCE", "unknown or unavailable evidence cannot establish disjointness")
         if relation.relation_class == "EXACT_BYTES" and relation.evidence_class != "MEASURED":
             _fail("UNKNOWN_SOURCE_EVIDENCE", "exact-byte equality requires measured digest evidence")
+        if relation.relation_class == "EXACT_BYTES":
+            left_record, right_record = by_id[relation.left], by_id[relation.right]
+            if (
+                left_record.byte_identity is None
+                or right_record.byte_identity is None
+                or left_record.byte_identity != right_record.byte_identity
+            ):
+                _fail("CONTRADICTORY_SOURCE_EVIDENCE",
+                      "EXACT_BYTES requires identical algorithm, digest and byte count on both endpoints")
         if relation.relation_class == "MATCHED" and relation.evidence_class != "MATCHED":
             _fail("INVALID_SOURCE_RELATION", "MATCHED relation must retain MATCHED evidence class")
         pair = frozenset((relation.left, relation.right))
@@ -184,10 +237,20 @@ def validate_split(split: FrozenSplit, relations: tuple[SourceRelation, ...]) ->
             _fail("SOURCE_SPLIT_LEAKAGE", f"preregistered {relation.relation_class} edge crosses split")
 
 
-def validate_frozen_split_unchanged(frozen_digest: str, current_relations: tuple[SourceRelation, ...]) -> None:
-    """Reject any changed, added, removed, or reclassified relation evidence."""
-    if not isinstance(frozen_digest, str) or len(frozen_digest) != 64:
+def validate_frozen_split_unchanged(
+    frozen_digest: str,
+    current_relations: tuple[SourceRelation, ...],
+    split: "FrozenSplit | None" = None,
+) -> None:
+    """Reject any changed, added, removed, or reclassified membership or edge evidence.
+
+    Membership binding requires the frozen split itself. A relations-only comparison
+    cannot observe a reallocated or newly linked source, so it fails closed instead of
+    silently certifying a version it cannot check.
+    """
+    if not isinstance(frozen_digest, str) or re.fullmatch(r"[0-9a-f]{64}", frozen_digest) is None:
         _fail("FROZEN_SPLIT_CHANGED", "frozen relation digest is malformed")
-    current = SourceRelation.relations_digest(current_relations)
-    if current != frozen_digest:
+    if split is None:
+        _fail("FROZEN_SPLIT_MEMBERSHIP_UNBOUND", "frozen membership must be supplied to detect reallocation")
+    if frozen_split_digest(split, current_relations) != frozen_digest:
         _fail("FROZEN_SPLIT_CHANGED", "relation evidence changed; frozen membership cannot be reallocated")
