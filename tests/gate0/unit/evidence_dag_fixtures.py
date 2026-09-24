@@ -954,3 +954,913 @@ def execute_fat_structure_case(case: FatStructureCase) -> bool:
     except c.EvidenceDagError:
         return False
     return True
+
+
+# ===========================================================================
+# Task-3 census test support: V7 §5.2 dataclasses, §6 helper owners, §8.3 tables.
+# Appended only; no earlier Task-1/Task-2 content is modified.
+# ===========================================================================
+import hashlib as _hashlib
+from dataclasses import dataclass as _dataclass, replace as _replace
+from pathlib import PurePath
+
+from gate0.feasibility.macos_stage_b_evidence_constants import (
+    CensusNamespaceRow,
+    CensusScopeTag,
+    EntryKind,
+    EvidenceDagError,
+    EvidenceFailureCode,
+    FSEntryObservation,
+    ProbeEventKind,
+)
+from tests.gate0.unit.evidence_dag_interface_manifest import (
+    ExpectedProtocol,
+    expected_protocol_from_plan_row,
+)
+
+_CENSUS_NATIVE_BYTES = make_thin_arm64(ncmds=0, commands=b"")
+_CENSUS_NATIVE_BYTES_MUTATED = make_thin_arm64(ncmds=0, commands=b"", flags=1)
+_CENSUS_NON_NATIVE_BYTES = b"ordinary-python-source-bytes"
+_CENSUS_NON_NATIVE_BYTES_MUTATED = b"ordinary-python-source-bytes-mutated"
+
+_CENSUS_BASE = PurePath("/census/base")
+_CENSUS_VENV = PurePath("/census/venv")
+_CENSUS_ELSEWHERE = PurePath("/census/elsewhere")
+_CENSUS_NATIVE_PATH = _CENSUS_BASE / "lib" / "libnative.dylib"
+_CENSUS_NATIVE2_PATH = _CENSUS_BASE / "lib" / "libnative2.dylib"
+_CENSUS_PLAIN_PATH = _CENSUS_BASE / "plain.bin"
+_CENSUS_ALIAS_PATH = _CENSUS_VENV / "bin" / "python"
+_CENSUS_ALIAS_TARGET = b"../../base/lib/libnative.dylib"
+_CENSUS_ALIAS_RETARGET = b"../../base/plain.bin"
+_CENSUS_TRANSIENT_ALIAS_PATH = _CENSUS_VENV / "TRANSIENT_ALIAS_SENTINEL"
+_CENSUS_TRANSIENT_ALIAS_TARGET = b"../base/lib/libnative.dylib"
+
+
+@_dataclass(frozen=True)
+class ProbeEvent:
+    kind: ProbeEventKind
+    subject: str
+    ordinal: int
+    detail: str
+
+
+@_dataclass(frozen=True)
+class SyntheticEntry:
+    kind: EntryKind
+    data: bytes | None
+    raw_link_target: bytes | None
+
+
+@_dataclass
+class SyntheticCensusFS:
+    """Injected ``CensusFS`` double that owns the observable census counters."""
+
+    start: PurePath
+    entries: dict[PurePath, SyntheticEntry]
+    expansion_count: int
+    read_counts: dict[PurePath, int]
+    host_limit: int | None
+
+    def __post_init__(self):
+        # Observation state outside the frozen §5.2 field set.
+        self.events: list[ProbeEvent] = []
+        self.listed: set[PurePath] = set()
+        self.lstat_seen: set[PurePath] = set()
+        self.pending_mutation = None
+        self.pending_mutation_id: str | None = None
+        self.fired_mutation_id: str | None = None
+        self.dir_symlink_traversals = 0
+        self.dir_recurse_violations = 0
+        self.lstat_before_readlink_violations = 0
+
+    def _record(self, kind, subject, detail: str = "") -> None:
+        self.events.append(ProbeEvent(kind, str(subject), len(self.events), detail))
+
+    def list_entries(self, directory: PurePath) -> tuple[FSEntryObservation, ...]:
+        key = PurePath(directory)
+        if key in self.listed and self.pending_mutation is not None:
+            hook = self.pending_mutation
+            self.pending_mutation = None
+            self.fired_mutation_id = self.pending_mutation_id
+            hook(self)
+        self.listed.add(key)
+        self._record(ProbeEventKind.ENUMERATE, key)
+        entry = self.entries.get(key)
+        if entry is None:
+            raise FileNotFoundError(str(key))
+        if key not in self.lstat_seen:
+            self.dir_recurse_violations += 1
+        if entry.kind is EntryKind.SYMLINK:
+            self.dir_symlink_traversals += 1
+            raise NotADirectoryError(str(key))
+        if entry.kind is not EntryKind.DIRECTORY:
+            self.dir_recurse_violations += 1
+            raise NotADirectoryError(str(key))
+        return tuple(
+            FSEntryObservation(child, self.entries[child].kind, self.entries[child].raw_link_target)
+            for child in sorted(self.entries, key=lambda item: item.as_posix())
+            if child.parent == key
+        )
+
+    def lstat_kind(self, path: PurePath) -> EntryKind:
+        key = PurePath(path)
+        entry = self.entries.get(key)
+        if entry is None:
+            raise FileNotFoundError(str(key))
+        self.lstat_seen.add(key)
+        self._record(ProbeEventKind.LSTAT, key)
+        return entry.kind
+
+    def readlink_bytes(self, path: PurePath) -> bytes:
+        key = PurePath(path)
+        if key not in self.lstat_seen:
+            self.lstat_before_readlink_violations += 1
+        entry = self.entries.get(key)
+        if entry is None or entry.kind is not EntryKind.SYMLINK:
+            raise OSError(f"not a symlink: {key}")
+        if self.host_limit is not None and self.expansion_count >= self.host_limit:
+            raise OSError(f"synthetic host symlink expansion limit: {key}")
+        self.expansion_count += 1
+        self._record(ProbeEventKind.READLINK, key)
+        return entry.raw_link_target if entry.raw_link_target is not None else b""
+
+    def read_file_bytes(self, path: PurePath) -> bytes:
+        key = PurePath(path)
+        entry = self.entries.get(key)
+        if entry is None or entry.kind is not EntryKind.REGULAR_FILE:
+            raise OSError(f"not a regular file: {key}")
+        data = entry.data if entry.data is not None else b""
+        self.read_counts[key] = self.read_counts.get(key, 0) + 1
+        self._record(ProbeEventKind.READ_BYTES, key, _hashlib.sha256(data).hexdigest())
+        return data
+
+    def path_exists(self, path: PurePath) -> bool:
+        return PurePath(path) in self.entries
+
+
+@_dataclass
+class CensusCaseFixture:
+    base_root: PurePath
+    venv_root: PurePath
+    fs: SyntheticCensusFS
+    trace: list[ProbeEvent]
+    mutation_state: tuple[tuple[str, str], ...]
+
+
+@_dataclass(frozen=True)
+class StableCensusConstructionSpec:
+    case_id: str
+    fixture_builder_id: str
+    subaction_ids: tuple[str, ...]
+    governing_callable_id: str
+    probe_observer_id: str
+
+
+@_dataclass(frozen=True)
+class StableCensusSubcaseExpectation:
+    subaction_id: str
+    expected_trace: tuple[str, ...]
+    expected_success: bool
+    expected_failure_code: EvidenceFailureCode | None
+
+
+@_dataclass(frozen=True)
+class StableCensusExpectation:
+    case_id: str
+    subcases: tuple[StableCensusSubcaseExpectation, ...]
+
+
+@_dataclass(frozen=True)
+class StableCensusObservation:
+    case_id: str
+    subaction_id: str
+    trace: tuple[str, ...]
+    success: bool
+    failure_code: EvidenceFailureCode | None
+    governing_call_count: int
+    mutation_observed: bool
+
+
+# ---------------------------------------------------------------------------
+# V7 §8.2 synthetic resolver filesystems
+# ---------------------------------------------------------------------------
+
+def chain_fs(n: int, *, host_limit: int | None = None) -> SyntheticCensusFS:
+    """Exactly ``n`` symlink expansions before one regular file."""
+    root = PurePath("/synthetic/chain")
+    entries: dict[PurePath, SyntheticEntry] = {}
+    for index in range(n):
+        entries[root / f"s{index}"] = SyntheticEntry(
+            EntryKind.SYMLINK, None, f"s{index + 1}".encode("utf-8"),
+        )
+    entries[root / f"s{n}"] = SyntheticEntry(EntryKind.REGULAR_FILE, _CENSUS_NON_NATIVE_BYTES, None)
+    return SyntheticCensusFS(root / "s0", entries, 0, {}, host_limit)
+
+
+def cycle_fs(repeat_at_hop: int = 2) -> SyntheticCensusFS:
+    """Repeat the exact first symlink pathname after ``repeat_at_hop`` expansions."""
+    root = PurePath("/synthetic/cycle")
+    entries: dict[PurePath, SyntheticEntry] = {}
+    for index in range(repeat_at_hop):
+        target = (index + 1) % repeat_at_hop
+        entries[root / f"s{index}"] = SyntheticEntry(
+            EntryKind.SYMLINK, None, f"s{target}".encode("utf-8"),
+        )
+    return SyntheticCensusFS(root / "s0", entries, 0, {}, None)
+
+
+def competing_hop_cycle_fs() -> SyntheticCensusFS:
+    """32 successful expansions whose next observed pathname is already visited."""
+    root = PurePath("/synthetic/competing")
+    entries: dict[PurePath, SyntheticEntry] = {}
+    for index in range(32):
+        target = index + 1 if index < 31 else 0
+        entries[root / f"s{index}"] = SyntheticEntry(
+            EntryKind.SYMLINK, None, f"s{target}".encode("utf-8"),
+        )
+    return SyntheticCensusFS(root / "s0", entries, 0, {}, None)
+
+
+# ---------------------------------------------------------------------------
+# Stable-census fixtures
+# ---------------------------------------------------------------------------
+
+def _census_state(fs: SyntheticCensusFS) -> tuple[tuple[str, str], ...]:
+    rows = []
+    for path in sorted(fs.entries, key=lambda item: item.as_posix()):
+        entry = fs.entries[path]
+        digest = "" if entry.data is None else _hashlib.sha256(entry.data).hexdigest()
+        rows.append((path.as_posix(), f"{entry.kind.value}|{entry.raw_link_target!r}|{digest}"))
+    return tuple(rows)
+
+
+def _census_entries(*, symlink: bool = False, extra_native: bool = False) -> dict[PurePath, SyntheticEntry]:
+    entries = {
+        _CENSUS_BASE: SyntheticEntry(EntryKind.DIRECTORY, None, None),
+        _CENSUS_BASE / "python3": SyntheticEntry(EntryKind.REGULAR_FILE, _CENSUS_NON_NATIVE_BYTES, None),
+        _CENSUS_PLAIN_PATH: SyntheticEntry(EntryKind.REGULAR_FILE, _CENSUS_NON_NATIVE_BYTES, None),
+        _CENSUS_BASE / "lib": SyntheticEntry(EntryKind.DIRECTORY, None, None),
+        _CENSUS_NATIVE_PATH: SyntheticEntry(EntryKind.REGULAR_FILE, _CENSUS_NATIVE_BYTES, None),
+        _CENSUS_BASE / "lib" / "plain.bin": SyntheticEntry(EntryKind.REGULAR_FILE, _CENSUS_NON_NATIVE_BYTES, None),
+        _CENSUS_VENV: SyntheticEntry(EntryKind.DIRECTORY, None, None),
+        _CENSUS_VENV / "bin": SyntheticEntry(EntryKind.DIRECTORY, None, None),
+        _CENSUS_VENV / "bin" / "python3": SyntheticEntry(EntryKind.REGULAR_FILE, _CENSUS_NON_NATIVE_BYTES, None),
+        _CENSUS_VENV / "site-packages": SyntheticEntry(EntryKind.DIRECTORY, None, None),
+        _CENSUS_VENV / "site-packages" / "module.py": SyntheticEntry(
+            EntryKind.REGULAR_FILE, _CENSUS_NON_NATIVE_BYTES, None,
+        ),
+    }
+    if extra_native:
+        entries[_CENSUS_NATIVE2_PATH] = SyntheticEntry(EntryKind.REGULAR_FILE, _CENSUS_NATIVE_BYTES_MUTATED, None)
+    if symlink:
+        entries[_CENSUS_ALIAS_PATH] = SyntheticEntry(EntryKind.SYMLINK, None, _CENSUS_ALIAS_TARGET)
+    return entries
+
+
+def _census_fixture(entries: dict[PurePath, SyntheticEntry]) -> CensusCaseFixture:
+    fs = SyntheticCensusFS(_CENSUS_BASE, dict(entries), 0, {}, None)
+    return CensusCaseFixture(_CENSUS_BASE, _CENSUS_VENV, fs, fs.events, _census_state(fs))
+
+
+def build_census_two_root_fixture() -> CensusCaseFixture:
+    return _census_fixture(_census_entries())
+
+
+def build_census_directory_symlink_fixture() -> CensusCaseFixture:
+    entries = _census_entries()
+    entries[_CENSUS_BASE / "dlink"] = SyntheticEntry(EntryKind.SYMLINK, None, b"../elsewhere")
+    entries[_CENSUS_ELSEWHERE] = SyntheticEntry(EntryKind.DIRECTORY, None, None)
+    entries[_CENSUS_ELSEWHERE / "TRAVERSAL_SENTINEL"] = SyntheticEntry(
+        EntryKind.REGULAR_FILE, _CENSUS_NATIVE_BYTES, None,
+    )
+    return _census_fixture(entries)
+
+
+def build_census_file_symlink_fixture() -> CensusCaseFixture:
+    return _census_fixture(_census_entries(symlink=True))
+
+
+def build_census_ab_mutation_fixture() -> CensusCaseFixture:
+    return _census_fixture(_census_entries(symlink=True))
+
+
+def build_census_native_mutation_fixture() -> CensusCaseFixture:
+    return _census_fixture(_census_entries(symlink=True, extra_native=True))
+
+
+def build_census_transition_fixture() -> CensusCaseFixture:
+    return _census_fixture(_census_entries(extra_native=True))
+
+
+def build_census_transient_state_fixture() -> CensusCaseFixture:
+    entries = _census_entries()
+    entries[_CENSUS_TRANSIENT_ALIAS_PATH] = SyntheticEntry(
+        EntryKind.SYMLINK, None, _CENSUS_TRANSIENT_ALIAS_TARGET,
+    )
+    return _census_fixture(entries)
+
+
+# ---------------------------------------------------------------------------
+# V7 §8.3 construction actions and lookups
+# ---------------------------------------------------------------------------
+
+def _action_insert(fs: SyntheticCensusFS) -> None:
+    fs.entries[_CENSUS_BASE / "lib" / "inserted.bin"] = SyntheticEntry(
+        EntryKind.REGULAR_FILE, _CENSUS_NON_NATIVE_BYTES, None,
+    )
+
+
+def _action_remove(fs: SyntheticCensusFS) -> None:
+    fs.entries.pop(_CENSUS_NATIVE_PATH, None)
+
+
+def _action_rename(fs: SyntheticCensusFS) -> None:
+    entry = fs.entries.pop(_CENSUS_PLAIN_PATH, None)
+    if entry is not None:
+        fs.entries[_CENSUS_BASE / "plain-renamed.bin"] = entry
+
+
+def _action_kind_change(fs: SyntheticCensusFS) -> None:
+    fs.entries[_CENSUS_PLAIN_PATH] = SyntheticEntry(EntryKind.DIRECTORY, None, None)
+
+
+def _action_retarget(fs: SyntheticCensusFS) -> None:
+    if _CENSUS_ALIAS_PATH in fs.entries:
+        fs.entries[_CENSUS_ALIAS_PATH] = SyntheticEntry(EntryKind.SYMLINK, None, _CENSUS_ALIAS_RETARGET)
+
+
+def _action_non_native_content(fs: SyntheticCensusFS) -> None:
+    fs.entries[_CENSUS_PLAIN_PATH] = SyntheticEntry(
+        EntryKind.REGULAR_FILE, _CENSUS_NON_NATIVE_BYTES_MUTATED, None,
+    )
+
+
+def _action_non_native_to_native(fs: SyntheticCensusFS) -> None:
+    fs.entries[_CENSUS_PLAIN_PATH] = SyntheticEntry(EntryKind.REGULAR_FILE, _CENSUS_NATIVE_BYTES, None)
+
+
+def _action_native_to_non_native(fs: SyntheticCensusFS) -> None:
+    fs.entries[_CENSUS_NATIVE_PATH] = SyntheticEntry(
+        EntryKind.REGULAR_FILE, _CENSUS_NON_NATIVE_BYTES, None,
+    )
+
+
+def _action_native_bytes(fs: SyntheticCensusFS) -> None:
+    fs.entries[_CENSUS_NATIVE_PATH] = SyntheticEntry(
+        EntryKind.REGULAR_FILE, _CENSUS_NATIVE_BYTES_MUTATED, None,
+    )
+
+
+def _action_combined(fs: SyntheticCensusFS) -> None:
+    _action_insert(fs)
+    _action_remove(fs)
+    _action_rename(fs)
+    _action_kind_change(fs)
+
+
+_CENSUS_ACTIONS = {
+    ("CENSUS-09", "PRIMARY"): ("CENSUS-09", _action_non_native_content),
+    ("CENSUS-10", "PRIMARY"): ("CENSUS-10", _action_rename),
+    ("CENSUS-12", "PRIMARY"): ("CENSUS-12", _action_native_bytes),
+    ("CENSUS-13", "PRIMARY"): ("CENSUS-13", _action_non_native_content),
+    ("CENSUS-14", "PRIMARY"): ("CENSUS-14", _action_non_native_content),
+    ("CENSUS-15", "PRIMARY"): ("CENSUS-15", _action_non_native_to_native),
+    ("CENSUS-16", "PRIMARY"): ("CENSUS-16", _action_native_to_non_native),
+    ("CENSUS-17", "PRIMARY"): ("CENSUS-17", _action_native_bytes),
+    ("CENSUS-18", "PRIMARY"): ("CENSUS-18", _action_retarget),
+    ("CENSUS-19", "INSERT"): ("INSERT", _action_insert),
+    ("CENSUS-19", "REMOVE"): ("REMOVE", _action_remove),
+    ("CENSUS-19", "RENAME"): ("RENAME", _action_rename),
+    ("CENSUS-19", "KIND_CHANGE"): ("KIND_CHANGE", _action_kind_change),
+}
+
+#: Canonical subject whose class transition each transition case probes.
+_CENSUS_OBSERVED_SUBJECTS = {
+    "CENSUS-14": _CENSUS_PLAIN_PATH,
+    "CENSUS-15": _CENSUS_PLAIN_PATH,
+    "CENSUS-16": _CENSUS_NATIVE_PATH,
+    "CENSUS-17": _CENSUS_NATIVE_PATH,
+}
+
+_FIXTURE_BUILDERS = {
+    "build_census_two_root_fixture": build_census_two_root_fixture,
+    "build_census_directory_symlink_fixture": build_census_directory_symlink_fixture,
+    "build_census_file_symlink_fixture": build_census_file_symlink_fixture,
+    "build_census_ab_mutation_fixture": build_census_ab_mutation_fixture,
+    "build_census_native_mutation_fixture": build_census_native_mutation_fixture,
+    "build_census_transition_fixture": build_census_transition_fixture,
+    "build_census_transient_state_fixture": build_census_transient_state_fixture,
+}
+
+_CENSUS_CONSTRUCTION_START = "### 8.3 Stable-census construction/expectation split"
+_CENSUS_EXPECTATION_START = "Comparison truth is separately frozen"
+_CENSUS_EXPECTATION_END = "### 8.4 Native-manifest serialization"
+_CENSUS_TABLES: dict[str, object] = {}
+
+
+def _census_table(key: str):
+    if not _CENSUS_TABLES:
+        text = PLAN_PATH.read_text(encoding="utf-8")
+        json_block = _constants()._json_block
+        _CENSUS_TABLES["construction"] = json_block(
+            text, _CENSUS_CONSTRUCTION_START, _CENSUS_EXPECTATION_START,
+        )
+        _CENSUS_TABLES["expectation"] = json_block(
+            text, _CENSUS_EXPECTATION_START, _CENSUS_EXPECTATION_END,
+        )
+    return _CENSUS_TABLES[key]
+
+
+def census_construction(case_id: str) -> StableCensusConstructionSpec:
+    """Exact construction lookup for CENSUS-01..21 (V7 §8.3 first table)."""
+    rows = {row["case_id"]: row for row in _census_table("construction")}
+    row = rows.get(case_id)
+    if row is None:
+        raise TestContractError(f"unknown census case:{case_id}")
+    return StableCensusConstructionSpec(
+        case_id=row["case_id"],
+        fixture_builder_id=row["fixture_builder_id"],
+        subaction_ids=tuple(row["subaction_ids"]),
+        governing_callable_id=row["governing_callable_id"],
+        probe_observer_id=row["probe_observer_id"],
+    )
+
+
+def census_expectation(case_id: str) -> StableCensusExpectation:
+    """Separate expectation lookup for CENSUS-01..21 (V7 §8.3 second table)."""
+    rows = {row["case_id"]: row for row in _census_table("expectation")}
+    row = rows.get(case_id)
+    if row is None:
+        raise TestContractError(f"unknown census case:{case_id}")
+    return StableCensusExpectation(
+        case_id=row["case_id"],
+        subcases=tuple(
+            StableCensusSubcaseExpectation(
+                subaction_id=sub["subaction_id"],
+                expected_trace=tuple(sub["expected_trace"]),
+                expected_success=bool(sub["expected_success"]),
+                expected_failure_code=(
+                    None if sub["expected_failure_code"] is None
+                    else EvidenceFailureCode(sub["expected_failure_code"])
+                ),
+            )
+            for sub in row["subcases"]
+        ),
+    )
+
+
+def expectation_for_subaction(expectation: StableCensusExpectation,
+                              subaction_id: str) -> StableCensusExpectation:
+    matches = tuple(sub for sub in expectation.subcases if sub.subaction_id == subaction_id)
+    if len(matches) != 1:
+        raise TestContractError(f"subaction not present exactly once:{subaction_id}")
+    return StableCensusExpectation(case_id=expectation.case_id, subcases=matches)
+
+
+def compare_stable_census(observations: tuple[StableCensusObservation, ...],
+                          expectation: StableCensusExpectation) -> bool:
+    """External comparator only; never available to the executor."""
+    if expectation is None or len(observations) != len(expectation.subcases):
+        return False
+    by_subaction = {observation.subaction_id: observation for observation in observations}
+    if len(by_subaction) != len(observations):
+        return False
+    for subcase in expectation.subcases:
+        observation = by_subaction.get(subcase.subaction_id)
+        if observation is None:
+            return False
+        if tuple(observation.trace) != tuple(subcase.expected_trace):
+            return False
+        if observation.success != subcase.expected_success:
+            return False
+        if observation.failure_code is not subcase.expected_failure_code:
+            return False
+    return True
+
+
+# ---------------------------------------------------------------------------
+# V7 §8.3 independent observation
+# ---------------------------------------------------------------------------
+
+def _phase_cut(fixture: CensusCaseFixture) -> int | None:
+    seen: set[str] = set()
+    for event in fixture.trace:
+        if event.kind is not ProbeEventKind.ENUMERATE:
+            continue
+        if event.subject in seen:
+            return event.ordinal
+        seen.add(event.subject)
+    return None
+
+
+def _scope_counts(rows) -> dict[CensusScopeTag, int]:
+    counts: dict[CensusScopeTag, int] = {}
+    for row in rows:
+        counts[row.scope_tag] = counts.get(row.scope_tag, 0) + 1
+    return counts
+
+
+def _row_path(fixture: CensusCaseFixture, row: CensusNamespaceRow) -> PurePath:
+    root = fixture.base_root if row.scope_tag is CensusScopeTag.BASE_RUNTIME else fixture.venv_root
+    return root / row.relative_path_utf8.decode("utf-8")
+
+
+def _law(condition: bool, token: str) -> str:
+    return token if condition else f"VIOLATION:{token}"
+
+
+def _all_symlinks_lstat_first(fixture: CensusCaseFixture) -> bool:
+    first_lstat: dict[str, int] = {}
+    first_readlink: dict[str, int] = {}
+    for event in fixture.trace:
+        if event.kind is ProbeEventKind.LSTAT:
+            first_lstat.setdefault(event.subject, event.ordinal)
+        elif event.kind is ProbeEventKind.READLINK:
+            first_readlink.setdefault(event.subject, event.ordinal)
+    if not first_readlink:
+        return False
+    return all(ordinal > first_lstat.get(subject, 1 << 60) for subject, ordinal in first_readlink.items())
+
+
+def _real_directory_recursion_only(fixture: CensusCaseFixture) -> bool:
+    fs = fixture.fs
+    if fs.dir_symlink_traversals or fs.dir_recurse_violations:
+        return False
+    enumerated = [event.subject for event in fixture.trace if event.kind is ProbeEventKind.ENUMERATE]
+    if not enumerated:
+        return False
+    lstat_seen: set[str] = set()
+    for event in fixture.trace:
+        if event.kind is ProbeEventKind.LSTAT:
+            lstat_seen.add(event.subject)
+        elif event.kind is ProbeEventKind.ENUMERATE and event.subject not in lstat_seen:
+            return False
+    for subject in enumerated:
+        entry = fs.entries.get(PurePath(subject))
+        if entry is None or entry.kind is not EntryKind.DIRECTORY:
+            return False
+    return True
+
+
+def _namespace_grammar_ok(rows) -> bool:
+    if not rows:
+        return False
+    for row in rows:
+        if not isinstance(row.scope_tag, CensusScopeTag) or not isinstance(row.entry_kind, EntryKind):
+            return False
+        text = row.relative_path_utf8.decode("utf-8")
+        if not text or text.startswith("/"):
+            return False
+        if any(part in ("", ".", "..") for part in PurePath(text).parts):
+            return False
+        if row.entry_kind is EntryKind.SYMLINK:
+            if row.raw_link_target is None or row.canonicalization_result is None:
+                return False
+        elif row.raw_link_target is not None or row.canonicalization_result is not None:
+            return False
+        elif row.canonical_target is not None:
+            return False
+    return True
+
+
+def _raw_targets_exact(fixture: CensusCaseFixture, rows) -> bool:
+    seen = False
+    for row in rows:
+        if row.entry_kind is not EntryKind.SYMLINK:
+            continue
+        seen = True
+        entry = fixture.fs.entries.get(_row_path(fixture, row))
+        if entry is None or entry.raw_link_target != row.raw_link_target:
+            return False
+    return seen
+
+
+def _resolved_target_owns_scope(fixture: CensusCaseFixture, result) -> bool:
+    if result is None:
+        return False
+    subjects = {str(path) for path, _ in result.census_a_native_images}
+    if not subjects:
+        return False
+    for row in result.native_manifest_rows:
+        root = fixture.base_root if row.scope_tag is CensusScopeTag.BASE_RUNTIME else fixture.venv_root
+        text = row.relative_path_utf8.decode("utf-8")
+        if any(part in ("", ".", "..") for part in PurePath(text).parts):
+            return False
+        if str(root / text) not in subjects:
+            return False
+    return True
+
+
+def _both_roots_both_phases(fixture: CensusCaseFixture) -> bool:
+    cut = _phase_cut(fixture)
+    if cut is None:
+        return False
+
+    def scopes(events) -> set[CensusScopeTag]:
+        found: set[CensusScopeTag] = set()
+        for event in events:
+            if event.kind is not ProbeEventKind.ENUMERATE:
+                continue
+            path = PurePath(event.subject)
+            if path == fixture.base_root or fixture.base_root in path.parents:
+                found.add(CensusScopeTag.BASE_RUNTIME)
+            elif path == fixture.venv_root or fixture.venv_root in path.parents:
+                found.add(CensusScopeTag.RUN_SCOPED_VENV)
+        return found
+
+    expected = {CensusScopeTag.BASE_RUNTIME, CensusScopeTag.RUN_SCOPED_VENV}
+    first = scopes([event for event in fixture.trace if event.ordinal < cut])
+    second = scopes([event for event in fixture.trace if event.ordinal >= cut])
+    return first == expected and second == expected
+
+
+def _subject_class_by_phase(fixture: CensusCaseFixture, subject: PurePath) -> tuple[str, str]:
+    """Class observed for one canonical subject in each complete census.
+
+    The census reads a subject and then immediately classifies exactly those
+    bytes, so each ``CLASSIFY`` probe event pairs with the most recent
+    ``READ_BYTES`` event; the first repeated ``ENUMERATE`` marks the start of
+    Census B.
+    """
+    cut = _phase_cut(fixture)
+    last_read: str | None = None
+    observed: dict[tuple[str, bool], str] = {}
+    for event in fixture.trace:
+        if event.kind is ProbeEventKind.READ_BYTES:
+            last_read = event.subject
+        elif event.kind is ProbeEventKind.CLASSIFY and last_read is not None:
+            phase_a = cut is None or event.ordinal < cut
+            observed[(last_read, phase_a)] = event.detail
+    key = subject.as_posix()
+    return observed.get((key, True), "NONE"), observed.get((key, False), "NONE")
+
+
+def _census_a_read_count_per_native_is_one(fixture: CensusCaseFixture, result) -> bool:
+    cut = _phase_cut(fixture)
+    if result is None or cut is None or not result.census_a_native_images:
+        return False
+    counts: dict[str, int] = {}
+    for event in fixture.trace:
+        if event.kind is ProbeEventKind.READ_BYTES and event.ordinal < cut:
+            counts[event.subject] = counts.get(event.subject, 0) + 1
+    return all(counts.get(str(path), 0) == 1 for path, _ in result.census_a_native_images)
+
+
+def _materialize_source_is_census_a(result) -> bool:
+    if result is None or not result.census_a_native_images:
+        return False
+    digests = {_hashlib.sha256(data).hexdigest() for _, data in result.census_a_native_images}
+    row_digests = {row.sha256_hex for row in result.native_manifest_rows}
+    return bool(row_digests) and digests == row_digests
+
+
+def _transient_state_in_serialized_bytes(fixture: CensusCaseFixture, result) -> bool:
+    data = result.native_manifest_bytes
+    if str(fixture.base_root).encode("utf-8") in data or str(fixture.venv_root).encode("utf-8") in data:
+        return True
+    if _CENSUS_TRANSIENT_ALIAS_TARGET in data or b"../" in data:
+        return True
+    return _CENSUS_TRANSIENT_ALIAS_PATH.name.encode("utf-8") in data
+
+
+def _census_runtime():
+    from gate0.feasibility import macos_stage_b_evidence_runtime as runtime
+    return runtime
+
+
+def _case_trace(case_id: str, fixture: CensusCaseFixture, result, error,
+                classifier_ids) -> tuple[str, ...]:
+    fs = fixture.fs
+    rows_a = () if result is None else result.namespace_a
+    reason = "" if error is None else str(error.reason)
+    if case_id == "CENSUS-01":
+        counts = _scope_counts(rows_a)
+        return (
+            _law(counts.get(CensusScopeTag.BASE_RUNTIME, 0) >= 1, "ENUMERATE:BASE_RUNTIME>=1"),
+            _law(counts.get(CensusScopeTag.RUN_SCOPED_VENV, 0) >= 1, "ENUMERATE:RUN_SCOPED_VENV>=1"),
+        )
+    if case_id == "CENSUS-02":
+        return (_law(_all_symlinks_lstat_first(fixture), "LSTAT_BEFORE_READLINK:ALL_SYMLINKS"),)
+    if case_id == "CENSUS-03":
+        return (_law(_real_directory_recursion_only(fixture), "DIRECTORY_RECURSE:REAL_ONLY"),)
+    if case_id == "CENSUS-04":
+        return (f"DIRECTORY_SYMLINK_TRAVERSAL_COUNT={fs.dir_symlink_traversals}",)
+    if case_id == "CENSUS-05":
+        return (_law(_raw_targets_exact(fixture, rows_a), "RAW_LINK_TARGET_BYTES_EXACT=1"),)
+    if case_id == "CENSUS-06":
+        symlinks = [row for row in rows_a if row.entry_kind is EntryKind.SYMLINK]
+        return (_law(bool(symlinks) and all(row.canonical_target is not None for row in symlinks),
+                     "CANONICAL_TARGET_RECORDED=1"),)
+    if case_id == "CENSUS-07":
+        return (_law(_resolved_target_owns_scope(fixture, result), "RESOLVED_TARGET_SCOPE_OWNS_ROW=1"),)
+    if case_id == "CENSUS-08":
+        return (_law(_namespace_grammar_ok(rows_a), "NAMESPACE_ROW_FIELDS_EXACT=1"),)
+    if case_id == "CENSUS-09":
+        return (_law(_phase_cut(fixture) is not None, "CENSUS_A_ENUMERATION_ID!=CENSUS_B_ENUMERATION_ID"),)
+    if case_id == "CENSUS-10":
+        return (_law(_both_roots_both_phases(fixture), "BOTH_ROOTS_ENUMERATED_A_B=1"),)
+    if case_id == "CENSUS-11":
+        first = classifier_ids[0] if classifier_ids else "NONE"
+        last = classifier_ids[-1] if len(classifier_ids) > 1 else "NONE"
+        return (f"CLASSIFIER_CALLABLE_ID_A={first}", f"CLASSIFIER_CALLABLE_ID_B={last}")
+    if case_id == "CENSUS-12":
+        return (_law(error is not None and "native digest" in reason, "NATIVE_DIGEST_A!=NATIVE_DIGEST_B"),)
+    if case_id == "CENSUS-13":
+        return (
+            _law(_census_a_read_count_per_native_is_one(fixture, result), "CENSUS_A_READ_COUNT_PER_NATIVE=1"),
+            _law(_materialize_source_is_census_a(result), "PARSE_DIGEST_MATERIALIZE_SOURCE=CENSUS_A_BYTES"),
+        )
+    if case_id in ("CENSUS-14", "CENSUS-15", "CENSUS-16", "CENSUS-17"):
+        class_a, class_b = _subject_class_by_phase(fixture, _CENSUS_OBSERVED_SUBJECTS[case_id])
+        tokens = [f"CLASS_A={class_a}", f"CLASS_B={class_b}"]
+        if case_id == "CENSUS-17":
+            tokens.append(_law(error is not None and "native digest" in reason, "NATIVE_DIGEST_A!=NATIVE_DIGEST_B"))
+        return tuple(tokens)
+    if case_id == "CENSUS-18":
+        return (_law(error is not None and "namespace" in reason, "RAW_OR_CANONICAL_TARGET_A!=B"),)
+    if case_id == "CENSUS-20":
+        return (_law(result is not None and not _transient_state_in_serialized_bytes(fixture, result),
+                     "TRANSIENT_NAMESPACE_RAWLINK_PATH_STATE_IN_SERIALIZED_BYTES=0"),)
+    if case_id == "CENSUS-21":
+        return (_law(not any("atomic" in name.lower() or "snapshot" in name.lower()
+                             for name in dir(_census_runtime())),
+                     "ATOMIC_HISTORICAL_SNAPSHOT_CLAIM_COUNT=0"),)
+    raise TestContractError(f"no observation schema for case:{case_id}")
+
+
+def _governing_callable(name: str):
+    def _serialize_governing_call(fixture: CensusCaseFixture):
+        # CENSUS-20's governing callable is ``serialize_native_manifest``.  Invoke
+        # the real production serializer (so the governing call genuinely happens)
+        # and hand back the full stable-census result, because the observation
+        # schema below inspects both the serialized byte image and the consensus
+        # namespaces.  Returning the raw bytes here would leave every downstream
+        # observation branch without the result object it is defined against.
+        runtime = _census_runtime()
+        result = runtime.capture_stable_census(fixture.base_root, fixture.venv_root, fixture.fs)
+        runtime.serialize_native_manifest(result)
+        return result
+
+    table = {
+        "capture_stable_census": lambda fixture: _census_runtime().capture_stable_census(
+            fixture.base_root, fixture.venv_root, fixture.fs,
+        ),
+        "serialize_native_manifest": _serialize_governing_call,
+    }
+    if name not in table:
+        raise TestContractError(f"unknown governing callable:{name}")
+    return table[name]
+
+
+def _run_subaction(case_id: str, subaction_id: str, fixture: CensusCaseFixture,
+                   cheat: str | None, *, fresh: bool) -> StableCensusObservation:
+    construction = census_construction(case_id)
+    governing_callable_id = construction.governing_callable_id
+    installed = None
+    if cheat not in ("NO_MUTATION", "NO_GOVERNING_CALL"):
+        if cheat == "COMBINED_MUTATION":
+            installed = ("COMBINED_MUTATION", _action_combined)
+        else:
+            installed = _CENSUS_ACTIONS.get((case_id, subaction_id))
+    if installed is not None:
+        fixture.fs.pending_mutation_id = installed[0]
+        fixture.fs.pending_mutation = installed[1]
+
+    runtime = _census_runtime()
+    classifier_ids: list[str] = []
+    result = None
+    error = None
+    governing_call_count = 0
+    original = runtime.M1R_NATIVE_CANDIDATE_CLASSIFIER_V1
+
+    def probe(data):
+        classification = original(bytes(data))
+        classifier_ids.append("M1R_NATIVE_CANDIDATE_CLASSIFIER_V1")
+        fixture.trace.append(ProbeEvent(
+            ProbeEventKind.CLASSIFY, _hashlib.sha256(bytes(data)).hexdigest(),
+            len(fixture.trace), classification.value,
+        ))
+        return classification
+
+    runtime.M1R_NATIVE_CANDIDATE_CLASSIFIER_V1 = probe
+    try:
+        if cheat != "NO_GOVERNING_CALL":
+            governing_call_count = 1
+            try:
+                result = _governing_callable(governing_callable_id)(fixture)
+            except EvidenceDagError as exc:
+                error = exc
+                result = None
+    finally:
+        runtime.M1R_NATIVE_CANDIDATE_CLASSIFIER_V1 = original
+
+    if fixture.fs.fired_mutation_id is not None:
+        fixture.mutation_state = _census_state(fixture.fs)
+    declared = _CENSUS_ACTIONS.get((case_id, subaction_id))
+    declared_action_id = declared[0] if declared is not None else None
+    mutation_observed = (
+        fixture.fs.fired_mutation_id is not None
+        and fixture.fs.fired_mutation_id == declared_action_id
+    )
+
+    if cheat == "SYNTHESIZED_TRACE":
+        trace = (
+            "FRESH_FIXTURE=1",
+            f"ACTION:{subaction_id}",
+            f"GOVERNING_CALL:{governing_callable_id}",
+            "MUTATION_OBSERVED=1",
+            "RESULT:SUCCESS",
+        )
+        mutation_observed = True
+    elif case_id == "CENSUS-19":
+        tokens = []
+        if fresh:
+            tokens.append("FRESH_FIXTURE=1")
+        tokens.append(f"ACTION:{subaction_id}")
+        if governing_call_count >= 1:
+            tokens.append(f"GOVERNING_CALL:{governing_callable_id}")
+        if mutation_observed:
+            tokens.append("MUTATION_OBSERVED=1")
+        if governing_call_count >= 1:
+            tokens.append(f"RESULT:{error.code.value}" if error is not None else "RESULT:SUCCESS")
+        trace = tuple(tokens)
+    else:
+        trace = _case_trace(case_id, fixture, result, error, classifier_ids)
+
+    return StableCensusObservation(
+        case_id=case_id,
+        subaction_id=subaction_id,
+        trace=trace,
+        success=error is None and result is not None,
+        failure_code=error.code if isinstance(error, EvidenceDagError) else None,
+        governing_call_count=governing_call_count,
+        mutation_observed=mutation_observed,
+    )
+
+
+def _execute_stable_census_construction(spec: StableCensusConstructionSpec,
+                                        *, cheat: str | None) -> tuple[StableCensusObservation, ...]:
+    if not isinstance(spec, StableCensusConstructionSpec):
+        raise TestContractError("a StableCensusConstructionSpec is required")
+    construction = census_construction(spec.case_id)
+    if spec.fixture_builder_id != construction.fixture_builder_id:
+        raise TestContractError("fixture builder id differs from the plan construction record")
+    if spec.governing_callable_id != construction.governing_callable_id:
+        raise TestContractError("governing callable id differs from the plan construction record")
+    if spec.probe_observer_id != construction.probe_observer_id:
+        raise TestContractError("probe observer id differs from the plan construction record")
+    unknown = [item for item in spec.subaction_ids if item not in construction.subaction_ids]
+    if unknown:
+        raise TestContractError(f"unknown subaction ids:{unknown}")
+
+    if cheat == "NO_OP_EXECUTOR":
+        return tuple(
+            StableCensusObservation(spec.case_id, subaction_id, (), False, None, 0, False)
+            for subaction_id in spec.subaction_ids
+        )
+
+    builder = _FIXTURE_BUILDERS.get(construction.fixture_builder_id)
+    if builder is None:
+        raise TestContractError(f"unknown fixture builder:{construction.fixture_builder_id}")
+    shared = builder() if cheat == "REUSED_FIXTURE" else None
+    return tuple(
+        _run_subaction(spec.case_id, subaction_id, shared if shared is not None else builder(),
+                       cheat, fresh=shared is None)
+        for subaction_id in spec.subaction_ids
+    )
+
+
+def execute_stable_census_construction(
+        spec: StableCensusConstructionSpec) -> tuple[StableCensusObservation, ...]:
+    """V7 §8.3 order; no stage ever receives a ``StableCensusExpectation``."""
+    return _execute_stable_census_construction(spec, cheat=None)
+
+
+def run_census_cheat_falsifier(cheat: str) -> bool:
+    """Replace one execution stage with a named cheat and return the comparator result."""
+    if cheat not in ("NO_OP_EXECUTOR", "SYNTHESIZED_TRACE", "NO_GOVERNING_CALL", "NO_MUTATION",
+                     "COMBINED_MUTATION", "REUSED_FIXTURE"):
+        raise TestContractError(f"unknown census cheat:{cheat}")
+    construction = census_construction("CENSUS-19")
+    expectation = census_expectation("CENSUS-19")
+    subactions = construction.subaction_ids[:2] if cheat == "REUSED_FIXTURE" else construction.subaction_ids[:1]
+    observations = _execute_stable_census_construction(
+        _replace(construction, subaction_ids=subactions), cheat=cheat,
+    )
+    subset = StableCensusExpectation(
+        expectation.case_id,
+        tuple(sub for sub in expectation.subcases if sub.subaction_id in subactions),
+    )
+    return compare_stable_census(observations, subset)
+
+
+# ---------------------------------------------------------------------------
+# V7 §5.4/§6 plan-row protocol truth
+# ---------------------------------------------------------------------------
+
+def _plan_contract_protocol(self, name: str) -> ExpectedProtocol:
+    """V7 §5.4 protocol row as exact ``ExpectedProtocol`` comparison truth."""
+    return expected_protocol_from_plan_row(self.parser.protocol(name))
+
+
+PlanContractFixture.protocol = _plan_contract_protocol

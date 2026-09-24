@@ -4914,3 +4914,100 @@ INTERFACE_MANIFEST = json.loads(r'''{
     }
   ]
 }''')
+
+
+# ---------------------------------------------------------------------------
+# Task-3 protocol-shape test support (V7 §5.4 / §6).  The frozen blob above is
+# the plan truth and is never edited to match implementation output.
+# ---------------------------------------------------------------------------
+import inspect as _inspect
+from dataclasses import dataclass as _dataclass
+
+from gate0.feasibility.macos_stage_b_evidence_constants import TestContractError
+
+_PRODUCTION_MODULE_PREFIX = "gate0.feasibility."
+
+
+@_dataclass(frozen=True)
+class ExpectedParameter:
+    name: "str"
+    annotation: "str"
+
+
+@_dataclass(frozen=True)
+class ExpectedProtocolMethod:
+    name: "str"
+    parameters: "tuple[ExpectedParameter, ...]"
+    return_annotation: "str"
+
+
+@_dataclass(frozen=True)
+class ExpectedProtocol:
+    module: "str"
+    name: "str"
+    classification: "Literal['PROTOCOL']"
+    methods: "tuple[ExpectedProtocolMethod, ...]"
+    visibility: "Literal['PUBLIC','PRIVATE_SECURITY','TEST_SUPPORT']"
+
+
+def _manifest_module_name(module_name: str) -> str:
+    """Normalize live ``__module__`` to the manifest's module naming convention."""
+    if module_name.startswith(_PRODUCTION_MODULE_PREFIX):
+        return module_name[len(_PRODUCTION_MODULE_PREFIX):]
+    return module_name
+
+
+def _annotation_text(annotation) -> str:
+    if annotation is _inspect.Signature.empty:
+        return "None"
+    if isinstance(annotation, str):
+        return annotation
+    return getattr(annotation, "__name__", None) or str(annotation)
+
+
+def exact_protocol_shape(protocol_type: type) -> ExpectedProtocol:
+    """Introspect a live ``typing.Protocol`` class into exact manifest shape truth."""
+    if getattr(protocol_type, "_is_protocol", False) is not True:
+        raise TestContractError(f"not a Protocol type: {protocol_type!r}")
+    methods = []
+    for name, member in vars(protocol_type).items():
+        if name.startswith("_") or not callable(member):
+            continue
+        signature = _inspect.signature(member)
+        parameters = tuple(
+            ExpectedParameter(parameter_name, _annotation_text(parameter.annotation))
+            for parameter_name, parameter in signature.parameters.items()
+            if parameter_name != "self"
+        )
+        methods.append(ExpectedProtocolMethod(
+            name, parameters, _annotation_text(signature.return_annotation),
+        ))
+    name = protocol_type.__qualname__
+    return ExpectedProtocol(
+        module=_manifest_module_name(protocol_type.__module__),
+        name=name,
+        classification="PROTOCOL",
+        methods=tuple(methods),
+        visibility="PUBLIC" if not name.startswith("_") else "PRIVATE_SECURITY",
+    )
+
+
+def expected_protocol_from_plan_row(row) -> ExpectedProtocol:
+    """Build the frozen comparison truth for one plan §5.4 protocol row."""
+    if not isinstance(row, dict) or row.get("classification") != "PROTOCOL":
+        raise TestContractError("plan row is not a PROTOCOL row")
+    methods = tuple(
+        ExpectedProtocolMethod(
+            method["name"],
+            tuple(ExpectedParameter(p["name"], p["annotation"]) for p in method["parameters"]),
+            method["return_annotation"],
+        )
+        for method in row["methods"]
+    )
+    return ExpectedProtocol(
+        module=row["module"],
+        name=row["name"],
+        classification="PROTOCOL",
+        methods=methods,
+        visibility=row["visibility"],
+    )

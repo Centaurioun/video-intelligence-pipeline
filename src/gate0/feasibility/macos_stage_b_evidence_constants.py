@@ -47,11 +47,39 @@ class EvidenceDagError(Exception):
 
     def __str__(self):
         return f"{self.code}:{self.reason}"
-CanonicalizationResult = make_dataclass('CanonicalizationResult', [('family', Any), ('reason', Any), ('canonical_target', Any), ('symlink_hops', Any)], frozen=True)
-CensusNamespaceRow = make_dataclass('CensusNamespaceRow', [('scope_tag', Any), ('relative_path_utf8', Any), ('entry_kind', Any), ('raw_link_target', Any), ('canonicalization_result', Any), ('canonical_target', Any)], frozen=True)
-NativeManifestRow = make_dataclass('NativeManifestRow', [('scope_tag', Any), ('relative_path_utf8', Any), ('sha256_hex', Any)], frozen=True)
-FSEntryObservation = make_dataclass('FSEntryObservation', [('path', Any), ('kind', Any), ('raw_link_target', Any)], frozen=True)
-StableCensusResult = make_dataclass('StableCensusResult', [('namespace_a', Any), ('namespace_b', Any), ('census_a_native_images', Any), ('native_manifest_rows', Any), ('native_manifest_bytes', Any), ('native_manifest_sha256', Any), ('native_member_count', Any)], frozen=True)
+@dataclass(frozen=True)
+class CanonicalizationResult:
+    family: CanonicalizationTerminalFamily
+    reason: CanonicalizationFailureReason | None
+    canonical_target: PurePath | None
+    symlink_hops: int
+@dataclass(frozen=True)
+class CensusNamespaceRow:
+    scope_tag: CensusScopeTag
+    relative_path_utf8: bytes
+    entry_kind: EntryKind
+    raw_link_target: bytes | None
+    canonicalization_result: CanonicalizationResult | None
+    canonical_target: PurePath | None
+@dataclass(frozen=True)
+class NativeManifestRow:
+    scope_tag: CensusScopeTag
+    relative_path_utf8: bytes
+    sha256_hex: str
+@dataclass(frozen=True)
+class FSEntryObservation:
+    path: PurePath
+    kind: EntryKind
+    raw_link_target: bytes | None
+@dataclass(frozen=True)
+class StableCensusResult:
+    namespace_a: tuple[CensusNamespaceRow, ...]
+    namespace_b: tuple[CensusNamespaceRow, ...]
+    census_a_native_images: tuple[tuple[PurePath, bytes], ...]
+    native_manifest_rows: tuple[NativeManifestRow, ...]
+    native_manifest_bytes: bytes
+    native_manifest_sha256: str
+    native_member_count: int
 MachOHeader64 = make_dataclass('MachOHeader64', [('magic', Any), ('cputype', Any), ('cpusubtype', Any), ('filetype', Any), ('ncmds', Any), ('sizeofcmds', Any), ('flags', Any), ('reserved', Any)], frozen=True)
 ParsedLoadCommand = make_dataclass('ParsedLoadCommand', [('command_value', Any), ('command_size', Any), ('disposition', Any), ('dependency_install_name', Any), ('rpath_value', Any)], frozen=True)
 ParsedMachO = make_dataclass('ParsedMachO', [('selected_slice_offset', Any), ('selected_slice_length', Any), ('header', Any), ('load_commands', Any), ('dependency_edges', Any)], frozen=True)
@@ -214,6 +242,8 @@ class CommandLedgerEvent:
 CANONICAL_V7_PLAN = "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md"
 MEASUREMENT_ONLY_DIGEST_KEYS = frozenset({"requirements_blob_sha256", "cms_signature_blob_sha256"})
 PATH_CANONICALIZATION_MAX_SYMLINK_HOPS_V1 = 32
+#: Exact closure format token serialized by ``serialize_native_manifest`` (spec §12.2.1).
+PYTHON_NATIVE_RUNTIME_CLOSURE_V1 = "PYTHON_NATIVE_RUNTIME_CLOSURE_V1"
 
 
 def _json_block(text, start, end=None):
