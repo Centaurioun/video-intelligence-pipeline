@@ -1,0 +1,125 @@
+{
+  "schema_version": "gate0-linked-worktree-path-erratum.v1",
+  "status": "OWNER_AUTHORIZED",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-g0-rev18",
+  "goal_id": "goal-20260924-g0-rev18",
+  "problem_id": "G0-REV18-WORKTREE-GITDIR-PATH-001",
+  "authorized_implementation_base": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
+  "frozen_v7_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
+  "frozen_v7_plan_path": "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md",
+  "v7_plan_mutation_authorized": false,
+  "linked_worktree_remains_required": true,
+  "normal_clone_checkout_authorized": false,
+  "history_rewrite_authorized": false,
+  "current_gate0_remote_head": "7ecc639645aaa612fad7a307ce3545277091a7b4",
+  "cause": "V7 uses literal .git/<private-artifact> paths, but in the assigned linked worktree .git is a regular gitdir pointer file.",
+  "scope": "Execution-path portability only; product/evidence architecture and all V7 behavior remain unchanged.",
+  "private_control_artifacts": [
+    {
+      "artifact": "gate0-rev18-prechange-baseline-v4.json",
+      "required_resolution": "git rev-parse --git-path gate0-rev18-prechange-baseline-v4.json",
+      "environment_input": "G0_REV18_PRECHANGE_BASELINE_PATH"
+    },
+    {
+      "artifact": "gate0-rev18-controlled-run-ledger-v3.jsonl",
+      "required_resolution": "git rev-parse --git-path gate0-rev18-controlled-run-ledger-v3.jsonl",
+      "environment_input": "G0_REV18_CONTROLLED_RUN_LEDGER_PATH"
+    },
+    {
+      "artifact": "gate0-rev18-pre-task1-worktree-v1.bin",
+      "required_resolution": "git rev-parse --git-path gate0-rev18-pre-task1-worktree-v1.bin",
+      "environment_input": "G0_REV18_PRE_TASK1_WORKTREE_SNAPSHOT_PATH"
+    }
+  ],
+  "storage_invariant": "Store each artifact in the private Git metadata area belonging to the current checkout/worktree.",
+  "path_resolution_constraints": {
+    "use_git_worktree_aware_path_mechanism": true,
+    "no_broad_filesystem_search": true,
+    "no_hard_coded_primary_repository_git_path": true,
+    "no_alternate_storage_location": true,
+    "no_tracked_repository_path": true,
+    "no_temp_directory_substitute": true
+  },
+  "execution_binding": {
+    "provenance_environment_input": "G0_REV18_PATH_ERRATUM_BLOB",
+    "required_steps": [
+      "Resolve all three paths before START.",
+      "Capture the three paths before START.",
+      "Pass exactly the captured values to the child process.",
+      "Bind the three path values and erratum provenance in CommandLedgerEvent.control_inputs for affected commands.",
+      "Fail closed on missing, extra, or changed control_inputs."
+    ],
+    "pretask_baseline_py": {
+      "only_replacement": {
+        "from": "Path(\".git/gate0-rev18-prechange-baseline-v4.json\")",
+        "to": "Path(os.environ[\"G0_REV18_PRECHANGE_BASELINE_PATH\"])"
+      }
+    },
+    "fv_driver_py": {
+      "only_replacements": [
+        {
+          "from": "Path(\".git/gate0-rev18-prechange-baseline-v4.json\")",
+          "to": "Path(os.environ[\"G0_REV18_PRECHANGE_BASELINE_PATH\"])"
+        },
+        {
+          "from": "Path(\".git/gate0-rev18-controlled-run-ledger-v3.jsonl\")",
+          "to": "Path(os.environ[\"G0_REV18_CONTROLLED_RUN_LEDGER_PATH\"])"
+        },
+        {
+          "from": "Path(\".git/gate0-rev18-pre-task1-worktree-v1.bin\")",
+          "to": "Path(os.environ[\"G0_REV18_PRE_TASK1_WORKTREE_SNAPSHOT_PATH\"])"
+        }
+      ]
+    },
+    "other_command_behavior_changes_authorized": false
+  },
+  "exact_byte_and_hash_consequence": {
+    "original_v7_plan_blob_remains_governing_identity": true,
+    "original_exact_command_bodies_remain_historical_v7_truth": true,
+    "only_pretask_baseline_py_and_fv_driver_py_may_use_erratum_variants": true,
+    "future_root_must_deterministically_construct_erratum_bodies": true,
+    "future_root_must_bind_octet_counts_and_sha256_in_implementation_and_verifier_manifests": true,
+    "all_unaffected_exact_bodies_and_digests_remain_v7_exact": true,
+    "general_rewriting_of_plan_owned_hashes_authorized": false
+  },
+  "unchanged_v7_verifier_semantics": [
+    "approved V7 plan path and Git blob identity",
+    "implementation base",
+    "PRE/POST phase semantics",
+    "exact Task 1–16 scope",
+    "exact evidence taxonomy",
+    "exact effect policy",
+    "exact source scanner contract",
+    "exact FV1 test inventory law",
+    "exact FV2 historical-baseline comparison semantics",
+    "exact FV3 policy semantics",
+    "exact FV5 PRE/POST changed-path sets",
+    "exact FV6 protected-surface blobs",
+    "exact FV7 static-only proof",
+    "exact FV8 machine shapes except mechanically necessary erratum/control-input bindings if the implementation manifest must represent them",
+    "all unauthorized runtime boundaries"
+  ],
+  "architecture_stop_condition": "If a required change widens any unchanged V7 verifier semantics beyond carrying this path erratum, stop with GOAL_BLOCKED_ARCHITECTURE_DECISION.",
+  "fv5_tracked_path_purity": {
+    "required_final_tree_extra_path_absent": ".orchestration/goals/goal-20260924-g0-rev18/state.json",
+    "normal_forward_commit_to_remove_authorized": true,
+    "history_rewrite_reset_force_push_authorized": false,
+    "prior_commits_must_remain_in_history": true,
+    "central_bootstrap_must_preserve_blocker_history_and_erratum": true,
+    "pre_task1_required_check": "git diff --name-only bd8ddce2eb024d927b2c8715d8545105479ae01c..HEAD must be empty",
+    "erratum_authority_on_gate0_branch_authorized": false
+  },
+  "preserved_gate0_state": {
+    "python_native_closure_baseline": "NOT_OBSERVED",
+    "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
+    "profile_freeze_measurement_authorized": false,
+    "build_or_sign_authorized": false,
+    "generation_b_authorized": false,
+    "live_stage_b_authorized": false,
+    "provider_or_model_use_authorized": false,
+    "protected_media_access_authorized": false,
+    "task1_started": false
+  },
+  "disposition": "AUTHORIZED_REMEDIATION_PENDING_ROOT_RESUME"
+}

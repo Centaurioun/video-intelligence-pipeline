@@ -218,7 +218,7 @@
         "src/vip_fvs/coordinator.py",
         "src/vip_fvs/cli.py"
       ],
-      "launch_state": "READY",
+      "launch_state": "PARKED_PENDING_ERRATUM_PUBLICATION",
       "model_policy": {
         "requested_family": "LUNA",
         "requested_reasoning": "medium",
@@ -411,7 +411,11 @@
         "STOPPED_BY_AUTHORITY"
       ],
       "unpark_condition": "NOT_APPLICABLE_READY",
-      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/g0-rev18"
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/g0-rev18",
+      "current_remote_head_sha": "7ecc639645aaa612fad7a307ce3545277091a7b4",
+      "current_problem_id": "G0-REV18-WORKTREE-GITDIR-PATH-001",
+      "erratum_decision": "OWNER_AUTHORIZED_NARROW_PATH_RESOLUTION",
+      "resume_eligibility": "READY_AFTER_ROOT_TREE_NORMALIZATION"
     },
     {
       "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
@@ -1417,8 +1421,8 @@
       "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/semantic-core"
     },
     {
-      "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
-      "capability_outcome": "Extend deterministic source inventory and retrieval to a restartable multi-source operational path once semantic/index lifecycle interfaces are stable.",
+      "base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+      "capability_outcome": "restartable deterministic multi-source inventory + retrieval operational path",
       "consumed_contract_refs": [
         {
           "blob_sha": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
@@ -1479,7 +1483,7 @@
         "src/vip_fvs/editorial_plan.py",
         "src/vip_fvs/refinement_adapter.py"
       ],
-      "launch_state": "PARKED_UPSTREAM",
+      "launch_state": "READY",
       "model_policy": {
         "requested_family": "LUNA",
         "requested_reasoning": "medium",
@@ -1507,7 +1511,7 @@
       ],
       "root_branch": "NOT_MATERIALIZED",
       "root_id": "root-multisource-operational-path",
-      "root_initial_head_sha": "NOT_MATERIALIZED",
+      "root_initial_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
       "schema_version": "execution-root-task-packet.v1",
       "shared_contract_surfaces": [
         {
@@ -2100,8 +2104,20 @@
         "BLOCKED",
         "STOPPED_BY_AUTHORITY"
       ],
-      "unpark_condition": "Root semantic-core completes with frozen generation/index and candidate APIs; owner/coordinator confirms portfolio convergence and issues a new serialized materialization action.",
-      "worktree_path": "NOT_MATERIALIZED"
+      "unpark_condition": "SATISFIED",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/multisource-operational-path",
+      "original_slot_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+      "materialization_base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+      "substantive_goal_started": false,
+      "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
+      "dependency_satisfied_by_root": "root-semantic-core",
+      "dependency_satisfied_by_final_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+      "dependency_capability_code_head_sha": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd",
+      "shared_contract_deltas_to_reconcile": [
+        "Add nullable source_locations.source_revision_id with additive writable-open migration; revision is location-scoped when duplicate bytes occur at multiple paths.",
+        "Add SearchHit.source_revision_id and pass SourceBinding revision identity through index, persistence, and result materialization.",
+        "Add checked-runtime VIP-FVS index/search lifecycle methods and typed results; legacy retrieve stays as a compatible composition."
+      ]
     },
     {
       "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
@@ -3129,5 +3145,96 @@
     }
   ],
   "status": "FROZEN_READY_ROOT_TOPOLOGY_PREPARED_NOT_LAUNCHED",
-  "substantive_root_goals_started": false
+  "substantive_root_goals_started": false,
+  "semantic_core_acceptance": {
+    "root_id": "root-semantic-core",
+    "goal_id": "goal-20260924-semantic-core",
+    "acceptance": "ACCEPTED_WITH_DEFERRED_NONBLOCKING_PROBLEM",
+    "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+    "final_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+    "capability_code_head_sha": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd",
+    "deferred_problem_id": "PROB-SEMCORE-PYTORCH-TEST-RUNTIME",
+    "deferred_problem_status": "DEFERRED",
+    "deferred_problem_severity": "LOW",
+    "deferred_problem_blocking": false,
+    "frontier_disposition": "DEFERRED_NON_BLOCKING_FOR_MULTISOURCE_FRONTIER",
+    "produced_contract_deltas": [
+      "Add nullable source_locations.source_revision_id with additive writable-open migration; revision is location-scoped when duplicate bytes occur at multiple paths.",
+      "Add SearchHit.source_revision_id and pass SourceBinding revision identity through index, persistence, and result materialization.",
+      "Add checked-runtime VIP-FVS index/search lifecycle methods and typed results; legacy retrieve stays as a compatible composition."
+    ],
+    "unplanned_shared_surfaces": [
+      {
+        "surface": "Persistent index location revision schema and SearchHit result contract",
+        "known_consumers": [
+          "src/vip_fvs/retrieval_adapter.py",
+          "src/vip_fvs/local_semantic.py",
+          "exact-search callers"
+        ],
+        "compatibility_impact": "Additive optional result metadata and additive SQLite column migration; no change to content digest, exact ranking, or temporal fields. Reconcile the frozen shared surface during convergence."
+      },
+      {
+        "surface": "VIP-FVS local semantic lifecycle API",
+        "known_consumers": [
+          "src/vip_fvs/real_source_service.py",
+          "src/vip_fvs/coordinator.py",
+          "src/vip_fvs/cli.py",
+          "parked multi-source path"
+        ],
+        "compatibility_impact": "New explicit operations are additive; previous retrieval entry points retain their signatures. Reconcile public interface delta during convergence."
+      }
+    ],
+    "verification_summary": [
+      {
+        "command_scope": "parent combined persistent lifecycle + VIP-FVS unit + public-boundary synthetic integration",
+        "result": "199 passed in 2.68s; public API exercised actual persistent storage, reopen search, source revision/digest, PTS/timebase, and unchanged-source incremental skip."
+      },
+      {
+        "command_scope": "full experiments/persistent_local_index/tests",
+        "result": "178 passed, 10 skipped, 5 failed; all five failures are unchanged embedding tests requiring unavailable torch and are recorded as PROB-SEMCORE-PYTORCH-TEST-RUNTIME"
+      },
+      {
+        "command_scope": "frozen consumed contract refs",
+        "result": "11/11 packet refs matched exact blobs at substantive base b54f6e2d19cb8b080477669705c115865553034c"
+      },
+      {
+        "command_scope": "lane TDD",
+        "result": "Both lanes observed expected RED before implementation and GREEN focused test results afterward."
+      },
+      {
+        "command_scope": "scripts/verify-workspace.sh",
+        "result": "Exit 1 with four generic Phase-0/main-only baseline failures (non-main branch, reference-pack check, absent local prototype .env.local, existing src/vip_fvs/real_receipt.py outside Gate-0 whitelist); the verifier high-confidence secret scan passed."
+      },
+      {
+        "command_scope": "staged-tree high-confidence secret audit",
+        "result": "No tracked-index matches."
+      }
+    ],
+    "prohibited_scope_actions": {
+      "provider_or_cloud_calls": "NONE",
+      "model_downloads": "NONE",
+      "protected_or_archive_media": "NONE",
+      "source_mutation": "NONE",
+      "production_render_or_export": "NONE",
+      "gate_promotion": "NONE",
+      "sibling_branch_mutation": "NONE",
+      "canonical_main_mutation": "NONE",
+      "force_push": "NONE"
+    }
+  },
+  "gate0_current_state": {
+    "current_remote_head_sha": "7ecc639645aaa612fad7a307ce3545277091a7b4",
+    "status": "PARKED_PENDING_ERRATUM_PUBLICATION",
+    "resolved_runtime": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "resolved_runtime_python": "3.11.9",
+    "resolved_runtime_pytest": "8.3.3",
+    "old_problem": "G0-REV18-LOCAL-TEST-ENV-001 RESOLVED",
+    "current_problem": "G0-REV18-WORKTREE-GITDIR-PATH-001",
+    "erratum_decision": "OWNER_AUTHORIZED_NARROW_PATH_RESOLUTION",
+    "resume_eligibility": "READY_AFTER_ROOT_TREE_NORMALIZATION",
+    "python_native_closure_baseline": "NOT_OBSERVED",
+    "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
+    "erratum_authority_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/gate0-rev18-linked-worktree-path-erratum-v1.json",
+    "erratum_authority_blob_sha": "1e192fd62ec247156734b1d39de8f9351b3947e5"
+  }
 }

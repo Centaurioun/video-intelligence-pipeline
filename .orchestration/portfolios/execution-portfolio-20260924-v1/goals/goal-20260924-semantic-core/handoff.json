@@ -1,13 +1,191 @@
 {
-  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
-  "branch": "execution/execution-portfolio-20260924-v1/semantic-core",
-  "goal_id": "goal-20260924-semantic-core",
-  "initial_head_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
-  "open_problem_ids": [],
+  "schema_version": "execution-root-handoff.v1",
   "portfolio_id": "execution-portfolio-20260924-v1",
   "root_id": "root-semantic-core",
-  "schema_version": "execution-root-handoff.v1",
+  "goal_id": "goal-20260924-semantic-core",
+  "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+  "original_substantive_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "initial_root_head_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
+  "capability_code_head_sha": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd",
+  "branch": "execution/execution-portfolio-20260924-v1/semantic-core",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/semantic-core",
   "state_path": ".orchestration/goals/goal-20260924-semantic-core/state.json",
-  "status": "PREPARED_NOT_LAUNCHED",
-  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/semantic-core"
+  "model": {
+    "requested_family": "LUNA",
+    "requested_reasoning": "medium",
+    "concrete_resolution": "gpt-6-luna",
+    "effective_verification": "NOT_OBSERVED; spawn surface did not expose effective metadata"
+  },
+  "capability_delivered": "Product-facing VIP-FVS local semantic lifecycle API with separate one-source index and persisted exact-search operations; existing retrieve entry points compose both and remain compatible. Persistent storage now carries per-location logical source revision, supports additive reopen migration, repeated incremental indexing, and returns raw SearchHit timing/provenance.",
+  "changed_paths": [
+    "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/search.py",
+    "experiments/persistent_local_index/storage.py",
+    "experiments/persistent_local_index/tests/test_indexer.py",
+    "experiments/persistent_local_index/tests/test_search.py",
+    "experiments/persistent_local_index/tests/test_storage.py",
+    "src/vip_fvs/local_semantic.py",
+    "src/vip_fvs/retrieval_adapter.py",
+    "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "tests/vip_fvs/unit/test_local_semantic.py",
+    "tests/vip_fvs/unit/test_retrieval_adapter.py",
+    ".orchestration/goals/goal-20260924-semantic-core/state.json",
+    ".orchestration/goals/goal-20260924-semantic-core/lanes/semcore-index-core.json",
+    ".orchestration/goals/goal-20260924-semantic-core/lanes/semcore-vip-api.json",
+    ".orchestration/problems/goal-20260924-semantic-core/PROB-SEMCORE-PYTORCH-TEST-RUNTIME.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-semantic-core/handoff.json"
+  ],
+  "public_interfaces_changed": [
+    "vip_fvs.local_semantic.index_local_semantic(source_binding, index_root, *, runtime, invocation_ref)",
+    "vip_fvs.local_semantic.search_local_semantic(index_root, query, *, runtime, top_k, invocation_ref)",
+    "vip_fvs.retrieval_adapter.index_source(...)",
+    "vip_fvs.retrieval_adapter.search_index(...)",
+    "persistent_local_index.indexer.index_inputs(..., *, source_revision_id=None)",
+    "persistent_local_index.search.SearchHit.source_revision_id: str | None"
+  ],
+  "consumed_contract_refs": [
+    {
+      "path": "src/gate0/contracts/types.py",
+      "blob_sha": "e5876a20841947f1ad82347b9e61870c7442eb71"
+    },
+    {
+      "path": "src/gate0/identity.py",
+      "blob_sha": "c3bb90df165ba110255855a2b90d6d0686284295"
+    },
+    {
+      "path": "src/gate0/inventory.py",
+      "blob_sha": "a127f94afedaf3feb9c1b3e540a61709a006caa2"
+    },
+    {
+      "path": "src/gate0/temporal.py",
+      "blob_sha": "65df251656821c3dbbf2ac87cce48f1fb3b39126"
+    },
+    {
+      "path": "src/vip_fvs/source_adapter.py",
+      "blob_sha": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"
+    },
+    {
+      "path": "src/vip_fvs/local_semantic.py",
+      "blob_sha": "851b18616d0b2e338e8221728bcfa5b423462156"
+    },
+    {
+      "path": "src/vip_fvs/retrieval_adapter.py",
+      "blob_sha": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+    },
+    {
+      "path": "experiments/persistent_local_index/indexer.py",
+      "blob_sha": "b61db24259cf53f76b687ea572c24bee0037295b"
+    },
+    {
+      "path": "experiments/persistent_local_index/model_space.py",
+      "blob_sha": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
+    },
+    {
+      "path": "experiments/persistent_local_index/search.py",
+      "blob_sha": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+    },
+    {
+      "path": "experiments/persistent_local_index/storage.py",
+      "blob_sha": "c95c180dc44abc59590249880d3162cc8aab7b56"
+    },
+    {
+      "path": "src/gate3/pts.py",
+      "blob_sha": "67e6ae25e1ac94d244cf63bc435943224d1fa45d"
+    },
+    {
+      "path": "src/gate3/temporal.py",
+      "blob_sha": "70936b8438c04d0fd9f4d0c0009640fc1ca0d08c"
+    }
+  ],
+  "produced_contract_deltas": [
+    "Add nullable source_locations.source_revision_id with additive writable-open migration; revision is location-scoped when duplicate bytes occur at multiple paths.",
+    "Add SearchHit.source_revision_id and pass SourceBinding revision identity through index, persistence, and result materialization.",
+    "Add checked-runtime VIP-FVS index/search lifecycle methods and typed results; legacy retrieve stays as a compatible composition."
+  ],
+  "unplanned_shared_surfaces": [
+    {
+      "surface": "Persistent index location revision schema and SearchHit result contract",
+      "known_consumers": [
+        "src/vip_fvs/retrieval_adapter.py",
+        "src/vip_fvs/local_semantic.py",
+        "exact-search callers"
+      ],
+      "compatibility_impact": "Additive optional result metadata and additive SQLite column migration; no change to content digest, exact ranking, or temporal fields. Reconcile the frozen shared surface during convergence."
+    },
+    {
+      "surface": "VIP-FVS local semantic lifecycle API",
+      "known_consumers": [
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/coordinator.py",
+        "src/vip_fvs/cli.py",
+        "parked multi-source path"
+      ],
+      "compatibility_impact": "New explicit operations are additive; previous retrieval entry points retain their signatures. Reconcile public interface delta during convergence."
+    }
+  ],
+  "assumption_changes": [
+    "Source revision belongs to a source location/binding rather than content digest because identical bytes may occur under distinct logical revisions.",
+    "Run/attempt identity remains caller supplied in invocation_ref and is returned by index/search/retrieval results; no separate index-run service/table was introduced.",
+    "Multi-source callers can repeat the one-source indexing primitive before searching the persisted generation; this milestone does not add batch/multi-source orchestration."
+  ],
+  "test_entrypoints": [
+    "experiments/persistent_local_index/tests/test_storage.py",
+    "experiments/persistent_local_index/tests/test_indexer.py",
+    "experiments/persistent_local_index/tests/test_search.py",
+    "tests/vip_fvs/unit",
+    "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "experiments/persistent_local_index/tests/"
+  ],
+  "verification_results": [
+    {
+      "command_scope": "parent combined persistent lifecycle + VIP-FVS unit + public-boundary synthetic integration",
+      "result": "199 passed in 2.68s; public API exercised actual persistent storage, reopen search, source revision/digest, PTS/timebase, and unchanged-source incremental skip."
+    },
+    {
+      "command_scope": "full experiments/persistent_local_index/tests",
+      "result": "178 passed, 10 skipped, 5 failed; all five failures are unchanged embedding tests requiring unavailable torch and are recorded as PROB-SEMCORE-PYTORCH-TEST-RUNTIME"
+    },
+    {
+      "command_scope": "frozen consumed contract refs",
+      "result": "11/11 packet refs matched exact blobs at substantive base b54f6e2d19cb8b080477669705c115865553034c"
+    },
+    {
+      "command_scope": "lane TDD",
+      "result": "Both lanes observed expected RED before implementation and GREEN focused test results afterward."
+    },
+    {
+      "command_scope": "scripts/verify-workspace.sh",
+      "result": "Exit 1 with four generic Phase-0/main-only baseline failures (non-main branch, reference-pack check, absent local prototype .env.local, existing src/vip_fvs/real_receipt.py outside Gate-0 whitelist); the verifier high-confidence secret scan passed."
+    },
+    {
+      "command_scope": "staged-tree high-confidence secret audit",
+      "result": "No tracked-index matches."
+    }
+  ],
+  "open_problem_ids": [
+    "PROB-SEMCORE-PYTORCH-TEST-RUNTIME"
+  ],
+  "blocker": null,
+  "multisource_unpark_readiness": "READY_FOR_COORDINATOR_REVIEW: repeat index_local_semantic for each SourceBinding, then call search_local_semantic on the persistent generation. The API is one-source per index operation; no multi-source orchestration was materialized.",
+  "multisource_required_contract_sha_or_head": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd",
+  "prohibited_scope_actions": {
+    "provider_or_cloud_calls": "NONE",
+    "model_downloads": "NONE",
+    "protected_or_archive_media": "NONE",
+    "source_mutation": "NONE",
+    "production_render_or_export": "NONE",
+    "gate_promotion": "NONE",
+    "sibling_branch_mutation": "NONE",
+    "canonical_main_mutation": "NONE",
+    "force_push": "NONE"
+  },
+  "next_portfolio_dependencies": [
+    "Coordinator/convergence to review and reconcile the explicit persistent-index/SearchHit and VIP-FVS API deltas against frozen consumers.",
+    "Coordinator to decide whether the one-source repeatable lifecycle primitive is sufficient to unpark the multi-source root."
+  ],
+  "terminal_closeout_head_note": "The exact final branch HEAD is reported in the root completion response; this file is included in the terminal bookkeeping commit and cannot contain that commit's own SHA.",
+  "final_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "acceptance": "ACCEPTED_WITH_DEFERRED_NONBLOCKING_PROBLEM",
+  "deferred_problem_disposition": "DEFERRED_NON_BLOCKING_FOR_MULTISOURCE_FRONTIER"
 }

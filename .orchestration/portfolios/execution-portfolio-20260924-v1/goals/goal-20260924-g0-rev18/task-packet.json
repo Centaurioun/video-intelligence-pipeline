@@ -275,5 +275,13 @@
     "STOPPED_BY_AUTHORITY"
   ],
   "unpark_condition": "NOT_APPLICABLE_READY",
-  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/g0-rev18"
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/g0-rev18",
+  "current_remote_head_sha": "7ecc639645aaa612fad7a307ce3545277091a7b4",
+  "current_status": "PARKED_PENDING_ERRATUM_PUBLICATION",
+  "current_problem_id": "G0-REV18-WORKTREE-GITDIR-PATH-001",
+  "erratum_decision": "OWNER_AUTHORIZED_NARROW_PATH_RESOLUTION",
+  "erratum_authority_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/gate0-rev18-linked-worktree-path-erratum-v1.json",
+  "resume_eligibility": "READY_AFTER_ROOT_TREE_NORMALIZATION",
+  "task1_started": false,
+  "erratum_authority_blob_sha": "1e192fd62ec247156734b1d39de8f9351b3947e5"
 }

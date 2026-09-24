@@ -1,6 +1,6 @@
 {
   "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
-  "branch": "NOT_MATERIALIZED",
+  "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
   "goal_id": "goal-20260924-multisource-path",
   "open_problem_ids": [],
   "portfolio_id": "execution-portfolio-20260924-v1",
@@ -8,5 +8,14 @@
   "schema_version": "execution-root-handoff.v1",
   "state_path": ".orchestration/goals/goal-20260924-multisource-path/state.json",
   "status": "PREPARED_NOT_LAUNCHED",
-  "worktree": "NOT_MATERIALIZED"
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/multisource-operational-path",
+  "original_slot_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "materialization_base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "initial_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "launch_state": "READY",
+  "substantive_goal_started": false,
+  "dependency_satisfied_by_root": "root-semantic-core",
+  "dependency_satisfied_by_final_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "dependency_capability_code_head_sha": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd",
+  "unpark_condition": "SATISFIED"
 }

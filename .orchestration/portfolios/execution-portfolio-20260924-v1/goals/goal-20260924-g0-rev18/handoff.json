@@ -8,6 +8,10 @@
   "root_id": "root-g0-rev18",
   "schema_version": "execution-root-handoff.v1",
   "state_path": ".orchestration/goals/goal-20260924-g0-rev18/state.json",
-  "status": "PREPARED_NOT_LAUNCHED",
-  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/g0-rev18"
+  "status": "PARKED_PENDING_ERRATUM_PUBLICATION",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/g0-rev18",
+  "current_remote_head_sha": "7ecc639645aaa612fad7a307ce3545277091a7b4",
+  "current_problem_id": "G0-REV18-WORKTREE-GITDIR-PATH-001",
+  "task1_started": false,
+  "resume_eligibility": "READY_AFTER_ROOT_TREE_NORMALIZATION"
 }

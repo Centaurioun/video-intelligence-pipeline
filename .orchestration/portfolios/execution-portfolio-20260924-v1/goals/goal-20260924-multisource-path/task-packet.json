@@ -1,6 +1,6 @@
 {
-  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
-  "capability_outcome": "Extend deterministic source inventory and retrieval to a restartable multi-source operational path once semantic/index lifecycle interfaces are stable.",
+  "base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "capability_outcome": "restartable deterministic multi-source inventory + retrieval operational path",
   "consumed_contract_refs": [
     {
       "blob_sha": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
@@ -60,7 +60,7 @@
     "src/vip_fvs/editorial_plan.py",
     "src/vip_fvs/refinement_adapter.py"
   ],
-  "launch_state": "PARKED_UPSTREAM",
+  "launch_state": "READY",
   "model_policy": {
     "requested_family": "LUNA",
     "requested_reasoning": "medium",
@@ -73,12 +73,17 @@
   "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
   "portfolio_id": "execution-portfolio-20260924-v1",
   "prohibited_scope": [
-    "No provider/cloud calls",
+    "Exact temporal work remains source-native PTS/timebase",
+    "No canonical-main merge",
+    "No main merge",
     "No model download",
     "No protected/archive media",
+    "No provider/cloud",
+    "No provider/cloud calls",
+    "No sibling mutation",
+    "No sibling-branch mutation",
     "No source mutation",
-    "No canonical-main merge",
-    "No sibling-branch mutation"
+    "Semantic timestamps remain candidate evidence"
   ],
   "relevant_problem_ids": [],
   "required_acceptance_outcomes": [
@@ -88,7 +93,7 @@
   ],
   "root_branch": "NOT_MATERIALIZED",
   "root_id": "root-multisource-operational-path",
-  "root_initial_head_sha": "NOT_MATERIALIZED",
+  "root_initial_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
   "schema_version": "execution-root-task-packet.v1",
   "shared_contract_surfaces": [
     {
@@ -680,6 +685,23 @@
     "BLOCKED",
     "STOPPED_BY_AUTHORITY"
   ],
-  "unpark_condition": "Root semantic-core completes with frozen generation/index and candidate APIs; owner/coordinator confirms portfolio convergence and issues a new serialized materialization action.",
-  "worktree_path": "NOT_MATERIALIZED"
+  "unpark_condition": "SATISFIED",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/multisource-operational-path",
+  "original_slot_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "materialization_base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
+  "substantive_goal_started": false,
+  "dependency_satisfied_by_root": "root-semantic-core",
+  "dependency_satisfied_by_final_head": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "dependency_capability_code_head": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd",
+  "semantic_core_api_contract_head": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "compatibility_rule": "Consume semantic-core APIs as accepted at c308fe2; do not infer compatibility from current main.",
+  "write_scope": [
+    "multi-source operational inventory and retrieval paths assigned by the existing packet"
+  ],
+  "shared_contract_deltas_to_reconcile": [
+    "Add nullable source_locations.source_revision_id with additive writable-open migration; revision is location-scoped when duplicate bytes occur at multiple paths.",
+    "Add SearchHit.source_revision_id and pass SourceBinding revision identity through index, persistence, and result materialization.",
+    "Add checked-runtime VIP-FVS index/search lifecycle methods and typed results; legacy retrieve stays as a compatible composition."
+  ]
 }

@@ -1,5 +1,12 @@
 {
-  "open_problem_ids": [],
+  "open_problem_ids": [
+    "G0-REV18-WORKTREE-GITDIR-PATH-001",
+    "PROB-SEMCORE-PYTORCH-TEST-RUNTIME"
+  ],
   "portfolio_id": "execution-portfolio-20260924-v1",
-  "schema_version": "portfolio-open-problems.v1"
+  "schema_version": "portfolio-open-problems.v1",
+  "problem_dispositions": {
+    "G0-REV18-WORKTREE-GITDIR-PATH-001": "AUTHORIZED_REMEDIATION_PENDING_ROOT_RESUME",
+    "PROB-SEMCORE-PYTORCH-TEST-RUNTIME": "DEFERRED_NON_BLOCKING_FOR_MULTISOURCE_FRONTIER"
+  }
 }

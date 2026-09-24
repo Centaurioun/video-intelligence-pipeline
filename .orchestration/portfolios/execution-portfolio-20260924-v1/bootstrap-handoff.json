@@ -11,25 +11,20 @@
   ],
   "materialized_ready_roots": [
     {
-      "branch": "execution/execution-portfolio-20260924-v1/g0-rev18",
-      "goal_id": "goal-20260924-g0-rev18",
-      "initial_head_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
+      "root_id": "root-multisource-operational-path",
+      "goal_id": "goal-20260924-multisource-path",
+      "substantive_base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+      "initial_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+      "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/multisource-operational-path",
       "launch_state": "READY",
-      "root_id": "root-g0-rev18",
-      "substantive_base_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
-      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/g0-rev18"
-    },
-    {
-      "branch": "execution/execution-portfolio-20260924-v1/semantic-core",
-      "goal_id": "goal-20260924-semantic-core",
-      "initial_head_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
-      "launch_state": "READY",
-      "root_id": "root-semantic-core",
-      "substantive_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
-      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/semantic-core"
+      "substantive_goal_started": false
     }
   ],
-  "open_problem_ids": [],
+  "open_problem_ids": [
+    "G0-REV18-WORKTREE-GITDIR-PATH-001",
+    "PROB-SEMCORE-PYTORCH-TEST-RUNTIME"
+  ],
   "parked_roots": [
     {
       "reason": "HARD_DEPENDENCY",
@@ -42,7 +37,7 @@
       "unpark_condition": "Explicit new owner direction for a precise Gate-3 expansion."
     }
   ],
-  "phase": "S1-F_TERMINAL_VERIFICATION",
+  "phase": "S2_SERIALIZED_PORTFOLIO_ADMIN",
   "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
   "portfolio_id": "execution-portfolio-20260924-v1",
   "ready_to_start_substantive_codex_execution_after_independent_coordinator_verification": true,
@@ -82,5 +77,17 @@
     "origin_main_advanced_during_s1": false,
     "origin_main_sha": "b54f6e2d19cb8b080477669705c115865553034c"
   },
-  "workspace_verifier_issue_is_s1_blocker": false
+  "workspace_verifier_issue_is_s1_blocker": false,
+  "terminal_s2_disposition": "PASS",
+  "semantic_core_accepted_final_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "gate0_erratum_authority_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/gate0-rev18-linked-worktree-path-erratum-v1.json",
+  "gate0_erratum_authority_blob_sha": "1e192fd62ec247156734b1d39de8f9351b3947e5",
+  "multisource_branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
+  "multisource_initial_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "multisource_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/multisource-operational-path",
+  "multisource_substantive_goal_started": false,
+  "gate0_task1_started": false,
+  "ready_for_g0_resume": "YES_AFTER_ROOT_TREE_NORMALIZATION",
+  "ready_for_multisource_substantive_launch": "YES",
+  "remote_durability": "PENDING_FINAL_PUSH_VERIFICATION"
 }

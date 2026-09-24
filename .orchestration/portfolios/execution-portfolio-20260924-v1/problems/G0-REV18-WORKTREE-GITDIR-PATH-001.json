@@ -1,0 +1,16 @@
+{
+  "schema_version": "execution-problem.v1",
+  "problem_id": "G0-REV18-WORKTREE-GITDIR-PATH-001",
+  "goal_id": "goal-20260924-g0-rev18",
+  "status": "AUTHORIZED_REMEDIATION_PENDING_ROOT_RESUME",
+  "severity": "HIGH",
+  "blocking": true,
+  "root_cause_state": "CONFIRMED_FOR_AUTHORIZED_REMEDIATION",
+  "symptom": "V7 private control artifact paths use literal .git/... paths, which cannot address Git private metadata in the assigned linked worktree because .git is a gitdir pointer file.",
+  "expected": "Private control artifacts resolve into the Git metadata area belonging to the assigned linked worktree.",
+  "observed": "Assigned environment is a linked Git worktree; current Gate-0 remote head is 7ecc639645aaa612fad7a307ce3545277091a7b4 and Gate-0 remains parked pending central erratum publication.",
+  "authorized_remediation": "Resolve only the three named artifacts with git rev-parse --git-path and bind captured paths through the four named environment inputs, as specified by the central authority record.",
+  "authority_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/gate0-rev18-linked-worktree-path-erratum-v1.json",
+  "resolution_claimed": false,
+  "next_action": "Resume Gate-0 root after authority publication; prove path adaptation before closing this Problem."
+}

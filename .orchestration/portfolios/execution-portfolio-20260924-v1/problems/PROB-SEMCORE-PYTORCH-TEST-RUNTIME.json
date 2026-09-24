@@ -1,0 +1,41 @@
+{
+  "schema_version": "execution-problem.v1",
+  "problem_id": "PROB-SEMCORE-PYTORCH-TEST-RUNTIME",
+  "goal_id": "goal-20260924-semantic-core",
+  "status": "DEFERRED",
+  "severity": "LOW",
+  "root_cause_state": "CONFIRMED_FOR_CURRENT_REPAIR",
+  "symptom": "The full persistent_local_index test suite has five failures in tests/test_embedding.py.",
+  "expected": "The complete package test suite can import torch for the existing embedding tests.",
+  "observed": "Fresh parent run: 178 passed, 10 skipped, 5 failed. Every failure raises ModuleNotFoundError: No module named 'torch' from unchanged experiments/persistent_local_index/embedding.py. The focused lifecycle/API regression command passes 198 tests.",
+  "reproduction": "PYTHONPATH=/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/lib/python3.11/site-packages:experiments:src /Users/yusuf/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3 -m pytest -q experiments/persistent_local_index/tests",
+  "environment": {
+    "available_test_runner": "Python 3.12.14 workspace runtime, bundled numpy/Pillow, pytest 8.3.3 loaded from existing .venv-gate0 site-packages",
+    "torch": "NOT_AVAILABLE in the existing runtimes checked",
+    "dependency_installation": "NOT_AUTHORIZED_BY_TASK_PACKET"
+  },
+  "frontier_impact": "Does not block the changed lifecycle/API tests; leaves five unchanged embedding behavior tests unverified in this runtime.",
+  "remediation_generations": 0,
+  "failed_approaches": [],
+  "successful_approaches": [
+    "Used existing Python/pytest/numpy/Pillow paths without installing dependencies; all directly affected lifecycle and VIP-FVS tests passed."
+  ],
+  "plausible_approaches_not_attempted": [
+    "Install torch or other dependencies: outside the explicit task packet restriction."
+  ],
+  "affected_dependencies": [
+    "full persistent_local_index test-suite verification"
+  ],
+  "next_action": "Re-run the full package suite when an already provisioned compatible torch runtime is available or separately authorized.",
+  "evidence": {
+    "failing_tests": [
+      "test_text_embedding_requests_max_length_padding",
+      "test_text_embedding_returns_normalized_float32_matrix",
+      "test_image_embedding_returns_normalized_matrix",
+      "test_image_embedding_batches_do_not_change_row_order",
+      "test_load_session_moves_model_to_requested_device"
+    ],
+    "unchanged_failure_source": "experiments/persistent_local_index/embedding.py",
+    "parent_integrated_focused_verification": "198 passed in 3.27s"
+  }
+}
