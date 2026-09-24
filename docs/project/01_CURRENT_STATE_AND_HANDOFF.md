@@ -17,11 +17,12 @@ Canonical `main` remains at the pre-transfer product/reconciliation anchor until
 - Frozen authorized implementation base: `bd8ddce2eb024d927b2c8715d8545105479ae01c`
 - Approved spec blob: `21e651503bff6dc2b369ad45923d16a3af8adf1c`
 - Approved V7 plan blob: `aad90adfedd616eee25b8302ce4f937130462bd6`
-- Substantive checkpoint: `02dfb7aaba1588b33e33b644b61b2400f4e59aef`
-- Transfer closeout head: `6c4abe340afe0b0969b38c965a8730f456a628c9`
-- State: `STOPPED_BY_AUTHORITY`, transfer target `DEEPSEEK`.
-- Task 1 is **IN_PROGRESS / unaccepted WIP**. Behavioral RED was observed after collection succeeded; later partial run was 8 failed / 29 passed. GREEN, focused post-GREEN regression, and independent Task-1 review are `NOT_OBSERVED`.
-- DeepSeek next action: verify exact refs and continue Task 1 only. Treat `02dfb7a...` as incomplete WIP. Do not begin Tasks 2–16 until Task 1 reaches GREEN, focused regression, and required independent review.
+- Previous unaccepted WIP checkpoint: `02dfb7aaba1588b33e33b644b61b2400f4e59aef`
+- **Accepted Task-1 substantive code head:** `e4ba2d393c586237a7b798cf4642f9a91aefbcc8`
+- Current remote bookkeeping/handoff head: `efa393fcbad5469c579c2b2728faba7b247cb6d0`
+- Task 1 is **ACCEPTED**. DeepSeek reproduced the actual pre-fix frontier as 1 failed / 36 passed, diagnosed the stdin-block parser defect, changed only `macos_stage_b_evidence_constants.py`, then recorded focused GREEN 37 passed and Gate-0 unit regression 921 passed / 0 failed.
+- One independent read-only review recorded `SPEC_COMPLIANCE=PASS` and `CODE_QUALITY=PASS`; no critical/important findings remained. The review child's effective model metadata was `NOT_OBSERVED`, so the controller independently reproduced all load-bearing claims.
+- V7 Task 2 is now READY: its only plan dependency is Task 1. DeepSeek may continue from Task 2 under the same serial-product-writer TDD/review/verification cycle without reopening Task 1.
 - Preserve `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED` and `GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`.
 
 Durable handoff:
