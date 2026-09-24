@@ -35,16 +35,14 @@ Durable handoff:
 - Implementation start: `0150c8396ba39a2fa254edb7ff01c54ed5fb8a34`
 - Approved spec blob: `aee89d889cc1d699e07a1d660be88c1cb0de973e`
 - Approved plan blob: `85129c9f7c41c602bf481af9933a85102dfce0c4`
-- Prior accepted frontier through Tasks 1–2: `e4c87863a0e937c076ee9bc3519d80a4085f3e2a`
-- Current DeepSeek implementation/bookkeeping head: `77d485073368e55165d7be140329f7cbe0453fe1`
-- Tasks 3–6 were independently reviewed, integrated, and remediated under bounded fixes.
-- Tasks 7–12 are implemented and pass the recorded synthetic suites, but **independent task review is NOT_OBSERVED** for those tasks; they are not yet accepted under the selected SDD execution method.
-- Task 13 verification recorded `tests/gate1 = 224 passed`, verifier+roundtrip = `40 passed`, Gate-0 baseline = `179 passed`; these are durable execution records, not an independent rerun by reconciliation.
-- Root E remains **synthetic-only and NOT certified**. No real benchmark, winner, provider/model activity, Gate promotion, or production claim exists.
-- `E-DELTA-2` (workspace verifier `src/gate0/**` allowlist) is a true shared-surface convergence delta and remains unedited.
-- `E-DELTA-1` (`src/gate1/errors.py` closed ErrorCode vocabulary) and `E-DELTA-3` (`src/gate1/descriptors.py` material/identity classification) are **Root-E-internal review findings, not shared-surface contract deltas**. The approved plan requires named Gate1Error behavior and a coherent material-vs-non-treatment identity classification. They require bounded Root-E review/remediation or explicit adjudication before terminal acceptance.
-- Durable bookkeeping is not yet closed: `handoff.json` still describes the pre-DeepSeek Codex-stop frontier; `state.json` still carries stale `current_head_sha=9767f83a...` / earlier accepted-frontier fields despite the branch being at `77d485...`.
-- DeepSeek next action: perform independent review of Tasks 7–12; adjudicate/remediate E-DELTA-1 and E-DELTA-3 inside Root E as appropriate; rerun affected regressions; then update state/handoff once to the final substantive frontier without self-referential head chasing.
+- Current substantive code head: `b2fdff6e75e04f592a9b168084680a4b2f4a0e72`
+- Current remote bookkeeping head: `0f46817ce89548eb9a6d6e67d2fe4a6d5f4cd2d8`
+- Tasks 1–13 are implemented; Tasks 7–12 received independent closeout review. Task 10 was found non-compliant/unsound, then its Critical findings were reproduced and remediated. No Critical finding remains open.
+- E-DELTA-1 was correctly reclassified as Root-E-internal and remediated. E-DELTA-2 remains the true shared workspace-verifier contract delta and is not edited from Root E.
+- E-DELTA-3 is now owner-adjudicated for the next bounded closure pass: `operation` remains a material field that must be pinned when not the treatment, but it is **not treatment-axis eligible**. This follows approved spec §5, which explicitly lists operation/input mode among controls and forbids control/identity fields as treatment axes; the plan separately names model/runtime/backend/configuration as conditionally treatment-eligible. `fixture_kind` and `provenance_refs` remain non-treatment fields governed by their separate validation/lineage rules.
+- Root E is **not terminally complete yet**. Four Root-E-owned plan obligations remain: T9-1/T12-2 schema-version alignment/enforcement, T9-2 registry identity + parent/input-ref remainder, and validation of the shipped `evaluation_envelope` rather than a schema-version-only placeholder.
+- The whole-branch review predates the final five remediation commits, so one bounded independent final re-review is still required after the structural closure fixes.
+- Current status: `PENDING_FINAL_STRUCTURAL_CLOSURE`, synthetic-only, not certified, no real benchmark/winner/Gate promotion.
 
 Durable state/handoff paths:
 `.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/state.json`
