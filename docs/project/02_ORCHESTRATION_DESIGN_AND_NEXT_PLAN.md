@@ -9,7 +9,7 @@ This is an executor migration, not an architecture or Gate-maturity change.
 Current continuation frontiers:
 
 - **Root A / Gate-0 Rev18:** Task 1 is accepted at substantive code head `e4ba2d393c586237a7b798cf4642f9a91aefbcc8`; V7 Task 2 is READY (its only dependency is Task 1). Continue Tasks 2–16 under the frozen V7 DAG with serial product writers, per-task TDD/review, and no widening of Gate-0 authority.
-- **Root E / Gate-1:** accepted integration frontier `e4c87863a0e937c076ee9bc3519d80a4085f3e2a`; review/disposition isolated candidate Tasks 3–6 before integration or downstream work.
+- **Root E / Gate-1:** DeepSeek implementation has advanced through Task 13 at branch head `77d485073368e55165d7be140329f7cbe0453fe1`, but terminal acceptance is pending: Tasks 7–12 lack independent task review, Root-E-internal findings E-DELTA-1/E-DELTA-3 require bounded remediation or explicit adjudication, and state/handoff bookkeeping is stale. E-DELTA-2 remains a separate shared verifier convergence delta.
 - **Root F / Gate-2:** Task 1 accepted; Task-2 checkpoint `84ee91f9463f0806362a2307db211d807aab1cf8` is committed/tested but review-pending. Independent Task-2 review is the next gate.
 - **Root D:** frozen; no new work until convergence.
 - **Roots B/C:** terminal; no rerun absent new evidence.
