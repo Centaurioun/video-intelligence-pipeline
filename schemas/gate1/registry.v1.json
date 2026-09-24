@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/registry.v1.json",
+  "title": "Gate-1 closed artifact registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_shape", "artifacts"],
+  "properties": {
+    "schema_version": {"const": "gate1.registry.v1"},
+    "run_shape": {"enum": ["synthetic-v1"]},
+    "artifacts": {
+      "type": "array",
+      "minItems": 14,
+      "maxItems": 14,
+      "items": {"$ref": "#/$defs/artifact"}
+    }
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "kind", "schema_version", "producer", "stage", "encoding", "required"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["COMPARISON", "CAPABILITY", "SOURCE_SPLIT", "RANKING", "EVALUATION", "DISPOSITIONS", "RESULT"]},
+        "schema_version": {"type": "string", "minLength": 1},
+        "producer": {"type": "string", "minLength": 1},
+        "stage": {"type": "string", "minLength": 1},
+        "encoding": {"enum": ["json", "jsonl"]},
+        "required": {"type": "boolean"}
+      }
+    }
+  }
+}
