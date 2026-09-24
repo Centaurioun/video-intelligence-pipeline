@@ -1,0 +1,348 @@
+BIAS-GATED — DO NOT READ DURING PHASE 1
+TRANSCRIPT RECONSTRUCTION — PRIOR PORTFOLIO EXPANSION ARCHITECT PROMPT
+
+This is the prior ChatGPT prompt that produced the preserved portfolio-expansion design result in 06_PRIOR_PORTFOLIO_EXPANSION_RESULT.md.
+
+It MUST NOT be read by the fresh ChatGPT until after its independent Root-G/Root-H assessment has been written and pushed.
+
+YOU ARE THE FRESH DEEPSEEK PORTFOLIO-EXPANSION ARCHITECT
+FOR THE VIDEO INTELLIGENCE PIPELINE.
+
+THIS TURN IS STRICTLY:
+
+REPOSITORY RECONSTRUCTION
+→ BRAINSTORMING
+→ IMPROVED SIX-CYCLE ITERATIVE REFINEMENT
+→ OWNER-READY ROOT-EXPANSION DESIGN
+
+NO IMPLEMENTATION.
+NO BRANCH CREATION.
+NO WORKTREE CREATION.
+NO TASK-PACKET WRITES.
+NO ROOT MATERIALIZATION.
+NO PRODUCT CODE.
+NO MAIN MUTATION.
+NO MERGE.
+NO PROVIDER/MODEL ACTIVITY.
+NO PROTECTED MEDIA.
+NO GATE PROMOTION.
+
+======================================================================
+1. MISSION
+======================================================================
+
+The owner wants to accelerate total project completion by opening additional
+genuinely dependency-safe execution roots WHILE current Roots A, E, and F continue.
+
+Do not optimize for root count.
+
+Optimize for:
+wall-clock reduction;
+useful parallelism;
+dependency safety;
+low convergence/rework risk;
+meaningful milestone-sized Goals;
+isolated writer ownership;
+rapid later portfolio integration.
+
+The owner is open to approximately 3–5 new roots, but the correct number must
+come from repository/dependency evidence.
+
+======================================================================
+2. LOCAL METHODOLOGY MIRROR
+======================================================================
+
+DeepSeek has no Superpowers plugin.
+
+Read local untracked methodology:
+using-superpowers
+brainstorming
+diagnosing-superpowers
+dispatching-parallel-agents
+
+Do NOT commit .agents/**.
+
+Repository process authority outranks methodology.
+
+Do NOT invoke writing-plans yet.
+This is architecture/portfolio brainstorming only.
+
+======================================================================
+3. RECONSTRUCT CURRENT REPOSITORY STATE
+======================================================================
+
+Repository:
+https://github.com/Centaurioun/video-intelligence-pipeline
+
+Read current canonical main project authority and current throughput/resource
+protocols.
+
+Read latest reconciliation branch WITHOUT merging.
+
+Fetch current remote heads for:
+A g0-rev18-recovery-v2
+B semantic-core
+C multisource-operational-path
+D editorial-pipeline
+E gate1-framework
+F gate2-reliability
+
+Treat Git as current mutable truth.
+
+Do not rely on chat summaries.
+
+======================================================================
+4. STABLE TERMINAL ROOTS
+======================================================================
+
+Independently verify terminal roots:
+
+B:
+c308fe2b8e2a942bbe995e454c044c284de1b1f4
+
+C:
+6ce41c7a9204eadace99b552af2b384a78a2cafb
+
+D:
+332bce40bae94a636d32e02f82b8467d8ae41645
+
+Read durable handoffs.
+
+Verify Root-D contract deltas:
+D-PROV-1
+D-REALPLAN-1
+
+Verify exact code surfaces.
+
+======================================================================
+5. MOVING ROOTS
+======================================================================
+
+Roots A/E/F are moving.
+
+Do NOT design a product writer that requires their final mutable contract
+unless explicitly READ-ONLY or SOFT_DEPENDENCY.
+
+Do not overlap active A/E/F write domains.
+
+======================================================================
+6. EXISTING ROOT-EXPANSION AUTHORITY
+======================================================================
+
+Read existing root-expansion authority.
+
+Historical v1 names D/E/F only.
+
+Do NOT rewrite historical authorization.
+
+A new owner-authorized additive expansion record is required for any new roots.
+
+Recommend whether to extend the existing execution portfolio or create a new
+portfolio, preferring the smallest coherent convergence DAG.
+
+======================================================================
+7. REQUIRED BRAINSTORMING
+======================================================================
+
+Identify the actual remaining completion frontier.
+
+Generate milestone root candidates from repository evidence.
+
+Preserve rejected alternatives and reconsideration triggers.
+
+Do not begin from an arbitrary number of roots.
+
+Candidate requirements:
+meaningful milestone;
+not a micro-task;
+real wall-clock benefit;
+explicit base candidate;
+dependency class;
+isolated write domain;
+clear completion evidence;
+no unauthorized scope;
+useful later integration relationship.
+
+======================================================================
+8. IMPROVED SIX-CYCLE ITERATIVE REFINEMENT
+======================================================================
+
+Run SIX explicit Builder → Critic → Refinement cycles.
+
+CYCLE 1 — FRONTIER RECONSTRUCTION
+derive all materially unfinished work;
+challenge stale/already-complete/scientifically-gated work;
+produce real executable frontier.
+
+CYCLE 2 — ROOT CANDIDATE GENERATION
+propose all plausible milestone roots;
+reject artificial sharding, micro-roots, duplicate work and review-only busywork;
+retain meaningful candidates.
+
+CYCLE 3 — DEPENDENCY / WRITE-DOMAIN FALSIFICATION
+assign base/dependencies/write domains;
+search for A/E/F overlap, shared-contract collision, same-file overlap,
+stale-base risk, hidden hard dependency;
+classify INDEPENDENT / SOFT_DEPENDENCY / HARD_DEPENDENCY / BLOCKED.
+
+CYCLE 4 — WALL-CLOCK VALUE
+estimate actual project-completion acceleration;
+include orchestration cost, convergence cost and rework;
+rank by critical-path acceleration, not root count.
+
+CYCLE 5 — AUTHORITY / SAFETY
+test whether candidates require protected media, provider/cloud, model download,
+production export, Gate promotion, destructive Git, main merge or unauthorized
+shared-surface mutation;
+remove/narrow any such candidate.
+
+CYCLE 6 — PORTFOLIO COMPOSITION
+compose best parallel wave;
+test whether roots should be combined, split, deferred or made read-only;
+produce minimum root set with maximum useful safe throughput.
+
+======================================================================
+9. SPECIFIC CANDIDATES TO FALSIFY
+======================================================================
+
+Do not blindly accept them.
+
+CANDIDATE G — REAL-SOURCE EDITORIAL CONTRACT CLOSURE
+
+Potential milestone:
+close Root-D D-PROV-1 + D-REALPLAN-1 in one Goal.
+
+Investigate:
+src/vip_fvs/real_source_service.py
+source-native provenance/timebase, frame/packet PTS, exact boundary authority.
+
+src/vip_fvs/real_plan.py
+HumanDecisionArtifact.target_plan_revision vs build_real_edit_plan plan_revision,
+fail-closed mismatch, version-chain semantics.
+
+Potential base:
+canonical main d3b477...
+
+Potential dependencies:
+Root C terminal
+Root D terminal
+
+Determine whether both fronts belong in one milestone.
+
+CANDIDATE H — WORKSPACE VERIFIER GENERALIZATION
+
+Potential ENABLE milestone:
+replace stale Gate-0-only source allowlist in scripts/verify-workspace.sh with
+a fail-closed portfolio-authority-aware design.
+
+Do NOT replace it with src/** or "whatever exists is authorized".
+
+Investigate authority source:
+portfolio manifest;
+task packets/root write domains;
+owner authority records;
+explicit verifier config only if truly necessary.
+
+Determine whether bounded or architectural.
+
+CANDIDATE I — STABLE B/C/D CONVERGENCE ANALYSIS
+
+Potential read-only semantic convergence analysis:
+exact changed-path graph;
+public-interface deltas;
+consumed/produced contracts;
+semantic overlap;
+integration order;
+tests required;
+Root-D contract implications.
+
+No merge, no product mutation, no main mutation.
+
+Determine whether starting now meaningfully reduces later integration latency.
+
+CANDIDATE J — FULL PORTFOLIO INTEGRATION
+
+Critically test readiness.
+Likely depends on final A/E/F plus G/H.
+If not ready classify DEFERRED/HARD_DEPENDENCY.
+
+CANDIDATE K — TEST-RUNTIME / PYTORCH CLEANUP
+
+Evaluate PROB-SEMCORE-PYTORCH-TEST-RUNTIME and optional dependency noise.
+Reject as a dedicated root if nonblocking/off critical path.
+No model/checkpoint downloads.
+
+======================================================================
+10. CURRENT PROCESS POLICY
+======================================================================
+
+Follow current Throughput-First Development Protocol.
+
+No mandatory root count.
+Milestone-sized Goals.
+Rolling frontier.
+BUILD/ENABLE/REPAIR first.
+No ordinary intermediate review/certification swarms.
+TDD for behavior changes.
+Systematic debugging for unexpected failures.
+Verification before completion.
+Generic subagent-driven-development is not the governing ordinary workflow if
+it reintroduces mandatory review gates.
+
+======================================================================
+11. OUTPUT — DESIGN ONLY
+======================================================================
+
+Do NOT create branch/worktree/file.
+
+Return:
+
+STATUS=PORTFOLIO_EXPANSION_DESIGN_READY_FOR_OWNER_REVIEW
+
+CURRENT_MAIN_SHA=
+CURRENT_RECONCILIATION_SHA=
+
+CURRENT_ROOT_HEADS:
+A=
+B=
+C=
+D=
+E=
+F=
+
+SIX_CYCLE_SUMMARY=
+
+RECOMMENDED_NEW_ROOT_COUNT=
+
+For each recommended root:
+ROOT_LABEL=
+ROOT_ID=
+GOAL_ID=
+MILESTONE=
+PARALLEL_CLASS=
+EXPECTED_BASE_SHA=
+UPSTREAM_DEPENDENCIES=
+WRITE_DOMAIN=
+READ_ONLY_CONSUMED_SURFACES=
+PROHIBITED_SCOPE=
+ACCEPTANCE_EVIDENCE=
+WHY_IT_SHORTENS_CRITICAL_PATH=
+CONVERGENCE_IMPACT=
+ARCHITECTURE_CLASSIFICATION=
+SPIKE | BOUNDED | ARCHITECTURAL
+
+Also:
+REJECTED_OR_DEFERRED_CANDIDATES=
+RECONSIDERATION_TRIGGERS=
+PORTFOLIO_EXTENSION_RECOMMENDATION=
+EXTEND_EXISTING_V1 | CREATE_NEW_PORTFOLIO
+NEW_ROOT_EXPANSION_AUTHORITY_NEEDED=YES/NO
+PROPOSED_ADMIN_ARTIFACTS_AFTER_OWNER_APPROVAL=
+MATERIALIZATION_ORDER=
+ROOTS_SAFE_TO_LAUNCH_IMMEDIATELY_AFTER_MATERIALIZATION=
+ROOTS_THAT_MUST_WAIT=
+OPEN_ARCHITECTURE_QUESTIONS=
+
+No implementation plan.
+No branch/worktree creation.
+STOP.
