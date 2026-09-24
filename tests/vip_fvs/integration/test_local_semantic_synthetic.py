@@ -59,7 +59,7 @@ def test_injected_embedder_synthetic_query_is_explicitly_non_fake(
         calls["texts"] = tuple(texts)
         return np.ones((len(texts), 768), dtype=np.float32)
 
-    def no_media_index(path, root, spec, image_embedder):
+    def no_media_index(path, root, spec, image_embedder, *, source_revision_id=None):
         calls["index"] = (Path(path), Path(root), spec)
         # The injected function is exercised, but no decoder or media bytes
         # are touched by this acceptance seam.

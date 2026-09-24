@@ -26,7 +26,8 @@ from .retrieval_adapter import (
     fake_image_embedder,
     fake_semantic_space,
     fake_text_embedder,
-    retrieve,
+    index_source,
+    search_index,
 )
 
 
@@ -171,6 +172,83 @@ class LocalSemanticResult:
     def fake_embedder_used(self) -> bool:
         return self.retrieval.fake_embedder_used
 
+    @property
+    def source_revision_ids(self) -> tuple[str, ...]:
+        return self.retrieval.source_revision_ids
+
+
+@dataclass(frozen=True)
+class LocalSemanticIndexResult:
+    """One-source index outcome at the checked-runtime product boundary."""
+
+    generation_id: str
+    space_id: str
+    invocation_ref: str
+    runtime_identity: str | None
+    fake: bool
+    source_revision_id: str | None
+    summary: Any
+
+
+@dataclass(frozen=True)
+class LocalSemanticSearchResult:
+    """Persisted-index query outcome at the checked-runtime boundary."""
+
+    generation_id: str
+    space_id: str
+    hits: tuple[Any, ...]
+    invocation_ref: str
+    runtime_identity: str | None
+    fake: bool
+    source_revision_ids: tuple[str, ...]
+
+
+def index_local_semantic(
+    source_binding: Any,
+    index_root: Path,
+    *,
+    runtime: CheckedLocalSemanticRuntime,
+    invocation_ref: str = "fvs:local-semantic-index",
+) -> LocalSemanticIndexResult:
+    """Index one bound source using the explicitly checked local runtime."""
+    if not isinstance(runtime, CheckedLocalSemanticRuntime):
+        raise LocalSemanticRuntimeError("CHECKED_RUNTIME_REQUIRED")
+    result = index_source(
+        source_binding, Path(index_root), image_embedder=runtime.image_embedder,
+        text_embedder=runtime.text_embedder, semantic_space=runtime.semantic_space,
+        invocation_ref=invocation_ref, fake_embedder=runtime.fake,
+    )
+    return LocalSemanticIndexResult(
+        result.generation_id, result.space_id, result.invocation_ref,
+        runtime.runtime_identity, result.fake_embedder_used,
+        result.source_revision_id, result.summary,
+    )
+
+
+def search_local_semantic(
+    index_root: Path,
+    query: str | Sequence[str],
+    *,
+    runtime: CheckedLocalSemanticRuntime,
+    top_k: int = 5,
+    invocation_ref: str = "fvs:local-semantic-search",
+) -> LocalSemanticSearchResult:
+    """Search an already persisted local generation without indexing media."""
+    if not isinstance(runtime, CheckedLocalSemanticRuntime):
+        raise LocalSemanticRuntimeError("CHECKED_RUNTIME_REQUIRED")
+    result = search_index(
+        Path(index_root), query, top_k=top_k,
+        image_embedder=runtime.image_embedder,
+        text_embedder=runtime.text_embedder,
+        semantic_space=runtime.semantic_space,
+        invocation_ref=invocation_ref, fake_embedder=runtime.fake,
+    )
+    return LocalSemanticSearchResult(
+        result.generation_id, result.space_id, result.hits,
+        result.invocation_ref, runtime.runtime_identity,
+        result.fake_embedder_used, result.source_revision_ids,
+    )
+
 
 def retrieve_local_semantic(
     source_binding: Any,
@@ -189,16 +267,23 @@ def retrieve_local_semantic(
     """
     if not isinstance(runtime, CheckedLocalSemanticRuntime):
         raise LocalSemanticRuntimeError("CHECKED_RUNTIME_REQUIRED")
-    result = retrieve(
-        source_binding,
-        query,
-        Path(index_root),
-        top_k=top_k,
-        fake_embedder=runtime.fake,
-        image_embedder=runtime.image_embedder,
-        text_embedder=runtime.text_embedder,
-        semantic_space=runtime.semantic_space,
+    indexed = index_local_semantic(
+        source_binding, Path(index_root), runtime=runtime,
         invocation_ref=invocation_ref,
+    )
+    searched = search_local_semantic(
+        Path(index_root), query, runtime=runtime, top_k=top_k,
+        invocation_ref=invocation_ref,
+    )
+    result = RetrievalResult(
+        generation_id=searched.generation_id,
+        space_id=searched.space_id,
+        hits=searched.hits,
+        invocation_ref=searched.invocation_ref,
+        fake_embedder_used=searched.fake,
+        source_revision_ids=searched.source_revision_ids or (
+            (indexed.source_revision_id,) if indexed.source_revision_id else ()
+        ),
     )
     return LocalSemanticResult(result, runtime.runtime_identity, runtime.fake)
 
@@ -236,6 +321,8 @@ run_local_semantic = retrieve_local_semantic
 
 __all__ = [
     "CheckedLocalSemanticRuntime",
+    "LocalSemanticIndexResult",
+    "LocalSemanticSearchResult",
     "LocalSemanticResult",
     "LocalSemanticRuntime",
     "LocalSemanticRuntimeError",
@@ -243,6 +330,8 @@ __all__ = [
     "checked_runtime",
     "build_local_semantic_runtime",
     "fake_runtime",
+    "index_local_semantic",
+    "search_local_semantic",
     "retrieve_local_semantic",
     "run_local_semantic",
 ]
