@@ -6,7 +6,7 @@
   "status": "ACTIVE",
   "base_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
   "initial_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
-  "current_head_sha": "5daa6cedde1fb704c44899fd73ae348fcca69b88",
+  "current_head_sha": "584b7de5f559ebc61007286c9b7780488ed4fbbd",
   "branch": "execution/execution-portfolio-20260924-v1/gate2-reliability",
   "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate2-reliability",
   "open_problem_ids": [],
