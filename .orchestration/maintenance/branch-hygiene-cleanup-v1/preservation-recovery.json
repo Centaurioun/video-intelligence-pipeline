@@ -1,0 +1,2761 @@
+{
+  "branch_recovery_map": [
+    {
+      "branch_name": "ACTUALLY-LAST",
+      "coverage_class": "MAIN",
+      "head_sha": "6d9818b7025ba2dd8f40dc357d195ff8ca7b8b7d",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "DO-NOT-USE-placeholder-2",
+      "coverage_class": "MAIN",
+      "head_sha": "1026a790d6b85d88f38036fee4cd6decfe31c439",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "DO_NOT_USE_5",
+      "coverage_class": "MAIN",
+      "head_sha": "6d9818b7025ba2dd8f40dc357d195ff8ca7b8b7d",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "FINAL-ACCIDENT",
+      "coverage_class": "MAIN",
+      "head_sha": "6d9818b7025ba2dd8f40dc357d195ff8ca7b8b7d",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "I-AM-STUCK",
+      "coverage_class": "MAIN",
+      "head_sha": "6d9818b7025ba2dd8f40dc357d195ff8ca7b8b7d",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "NEVERMIND",
+      "coverage_class": "MAIN",
+      "head_sha": "6d9818b7025ba2dd8f40dc357d195ff8ca7b8b7d",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "NO-MORE-BRANCHES",
+      "coverage_class": "MAIN",
+      "head_sha": "1026a790d6b85d88f38036fee4cd6decfe31c439",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "STOP",
+      "coverage_class": "MAIN",
+      "head_sha": "1026a790d6b85d88f38036fee4cd6decfe31c439",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "___STOP___",
+      "coverage_class": "MAIN",
+      "head_sha": "6d9818b7025ba2dd8f40dc357d195ff8ca7b8b7d",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "__accidental_unused_branch_do_not_use",
+      "coverage_class": "MAIN",
+      "head_sha": "6d9818b7025ba2dd8f40dc357d195ff8ca7b8b7d",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "acceptance/real-source-fvs-preflight-20260921",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "c46344b5333f52e4cbfa4e924ec41a223c79bed9",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "archive/linux-bwrap-pre-macos-pivot-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "e29af835563bee9a1ca759a2fbeb7d4f1d62f508",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "archive/macos-native-pivot-base-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "755f5b2776921d02332fce55b2c1562dce982969",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "audit/gate3-cold-code-auditor-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "9eaaef24f0809499c1e9dafd4de57bb4eb6202e4",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "audit/gate3-functional-acceptance-reconciliation-20260915",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "8f4b6afb6f0f4d4d605ca7354f00320edd732f60",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "audit/gate3-master-auditor-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "79b8b5262d0aeee26944e651832eac31c7457765",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "audit/post-astra-six-cycle-refinement",
+      "coverage_class": "MAIN",
+      "head_sha": "b7c740eb55ef4c053cbb4ecc3253c0f5c9234cf3",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "certification/macos-stage-a-py314-post-remediation-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "95cb7c0458c4acbc1f4c71819db07e1e20aec7c7",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/cross-cutting-portable-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "1e46352bc12cafd5745f48268e711d44b12171d1",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-evidence-dag-spec-revision8-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "b45c9d9d388d417574faa81f5a0c48060d27d6ff",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-plan-revision-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "a44f5085b08e467468a4023068fd50144c1981ff",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-prep-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "2833c24364db1b4a57db7d80fa7db47037e36e0f",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-rev10-successor-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "5cda2aba7cf8db09815d0f7f978ee235dabcef2b",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-rev11-review-remediation-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "3425eba55d1fd45d5e3e948578fdce057ae2f362",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-rev12-owner-decision-remediation-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "4385ee104efe47276dca81b70d6316ae52e300d4",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-rev13-a2r-remediation-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "468d5bcbd1c96a2368cc74ce5a1a280a9c24023c",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-rev14-m1r-remediation-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "bdcb7b944a051646fbb02df77c6255788a41061d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-rev15-spec-closure-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "f01feb7335a79ed3814e8f210f658f19f1bdf50d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-rev16-pre-review-mechanical-correction-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "ff74daa9902553a569e93fc6b4274876ce5a823f",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-rev17-review-remediation-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "a2e92a9d145eea700152eec980f36d1efa90b231",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-rev18-final-spec-closure-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "9bcdc6cebc8bd4b84fc6cc16ff687a582a19fe69",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate0-rev8-remediation-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "d350f984abcdbb3c63e2d8175bf00b4612430586",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate1-prep-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "4e1ab18cde0398f1c390b203005e0a67905d7329",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate2-prep-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "aeb35c442568da70372c12ccff66d3b30e07cd16",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/gate3-prep-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "chatgpt/portfolio-synthesis-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "0778c99c39a0ed65d039c659378a0b454b90e623",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "control/fvs-closure-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "c63f32f4185191682180d287b156e47d593486b1",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "control/local-semantic-pilot-implementation-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "ea51260bce605ba23971e58a16eac80d931e27db",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "control/local-semantic-real-pilot-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "a07f04686ca572821cacc55802fd7acc15e3ef9b",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "control/real-source-fvs-compliance-remediation-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "62fb520fe46c5505ddb588e4c2edfff783f932ae",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "control/real-source-fvs-integration-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "1cd71d61038b3a80cde49241714a8b412c397d44",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "controller/gate0/portfolio-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "246bc4abadbc74a7ff0690cd45b7b606c5354bbc",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "controller/gate1/portfolio-v1",
+      "coverage_class": "RETAINED_HEAD",
+      "head_sha": "fdb39ea358cbf8690321df2790696669818d91d6",
+      "main_ancestor": false,
+      "preservation_root_ancestor": false
+    },
+    {
+      "branch_name": "controller/gate2/portfolio-v1",
+      "coverage_class": "RETAINED_HEAD",
+      "head_sha": "2ff37268d032af7287fc1f685e0e76f5b7654d2d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": false
+    },
+    {
+      "branch_name": "controller/gate3/portfolio-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "af60ab8d42c481dbbd2ecb141f3d130ab16accc1",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "dependabot/npm_and_yarn/reference-pack/recurser/source/frontend/npm_and_yarn-29cc12f3e6",
+      "coverage_class": "RETAINED_HEAD",
+      "head_sha": "58b60e3f8c350eb77c8497150323a711a0bb4692",
+      "main_ancestor": false,
+      "preservation_root_ancestor": false
+    },
+    {
+      "branch_name": "design/four-gate-portfolio-orchestration-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "707536d57665be09f1e90f1fedb373171c4d4e4a",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "design/native-macos-gate0-execution-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "09df2c82e860dbe9f6137471fe98b523b43026c8",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "design/native-macos-gate0-execution-20260913-main",
+      "coverage_class": "MAIN",
+      "head_sha": "805e1e555185c3bde97e7a2cfe2b8efd31718465",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "design/native-macos-gate0-execution-20260913-v2",
+      "coverage_class": "MAIN",
+      "head_sha": "805e1e555185c3bde97e7a2cfe2b8efd31718465",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "diagnostic/python314-compat-spike-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "fe01c783bd21e66153e224724b57ef046e7cdfd5",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "diagnostic/real-preview-failure-portfolio-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "be773e75fb6f2257a63b0cd049d066b3b4fce332",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "diagnostic/stage-b-provider-probe-observability-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "865c55c30147eb5320a80b70344f6201f98332f8",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "diagnostic/stage-b-signing-identity-root-cause-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "68c0683ac127ec5bf87cf2c1e1bb73612f803855",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "docs/attempt4-reconciliation-v1",
+      "coverage_class": "MAIN",
+      "head_sha": "d2af2486e666c101d256cbc59a0f528446a19e25",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "docs/persistent-index-real-media-reconciliation-v1",
+      "coverage_class": "MAIN",
+      "head_sha": "1026a790d6b85d88f38036fee4cd6decfe31c439",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "docs/persistent-index-terminal-reconciliation-v1",
+      "coverage_class": "MAIN",
+      "head_sha": "ed20fd62852f1f776b7058bcb8dd83be3d2cc79c",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "evidence-terminal-placeholder",
+      "coverage_class": "MAIN",
+      "head_sha": "ed20fd62852f1f776b7058bcb8dd83be3d2cc79c",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "experiment/gate3-authority-protocol-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "experiment/gate3-builder-a-reuse-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "762d84fbf856d847993846a62ff7901433739f62",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "experiment/gate3-challenger-b-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "6d954fd311031939acd3047fb7a456a26bc0cd88",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "experiment/gate3-chatgpt-sandbox-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "5624e1b67cddfbcc86198f15c9e86ef9dae0b4f8",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "experiment/gate3-functional-prototype-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "d02186627ddb48113b79ddd97022dfc5062200bf",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "experiment/local-semantic-real-pilot-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "b1784038e3f5a3e648ce5c8d5470c41fd286e2a9",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "experiment/persistent-local-semantic-index-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "93f5d362091555937bf00ed221bb8dc24d656573",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "experiment/single-video-semantic-spike-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "0c14fce1fa979d466292fbd5cfd1e876bfacee92",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "fix/real-preview-exact-interval-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "a4ca08817dc8c5df07d43166cf6248f746abd681",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "implementation/macos-stage-a-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "5cf695b47ba03f96984ac955950d57c012b9cef6",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "implementation/macos-stage-a-py314-continuation-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "62ef071584dc65d08b6b54fe12a249689acae77d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "implementation/macos-stage-b-app-sandbox-feasibility-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "a8e012a67cbe8484d955bdf4bfd921233453f2df",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "implementation/macos-stage-b-evidence-closure-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "95ab12cd3d969a4b192ff6787f870dfe4b260eb8",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "implementation/macos-stage-b-signed-continuation-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "5920844bcb1a32c774c8d12ae9cc439821c1e80a",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "integration/functional-vertical-slice-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "48d8889e2bc36f808128250bc67e794ff49b43f3",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "integration/local-semantic-pilot-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "ca3e1785b8a590f0952bf1760260be5f9eeb0866",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "integration/real-source-fvs-integration-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "63551cd23bf507338256f3af8f01435fa8757769",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "integration/real-source-fvs-mainline-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "3965b3db1692dd93bc4f1457241bbe34ce248850",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "issue16/pilot1-concurrency-closure",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "c3e56e8741927798ca3cbf00d18a68f81ba71930",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "last-mistake",
+      "coverage_class": "MAIN",
+      "head_sha": "1026a790d6b85d88f38036fee4cd6decfe31c439",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "main",
+      "coverage_class": "MAIN",
+      "head_sha": "01378575dddf4ac3bb84716db55599126daf7861",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "mistake-6",
+      "coverage_class": "MAIN",
+      "head_sha": "1026a790d6b85d88f38036fee4cd6decfe31c439",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "pilot-1/issue15-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "f545d24c7cd5271319383cb2c255caaf854e3bad",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/branch-hygiene-analysis-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "ca28eeb66964314e35324d12a565398d208527e4",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/branch-hygiene-cleanup-plan-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "221e4ecfbce0924c977e88aee848e8af62f078b6",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/branch-preservation-architecture-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "db696c9ab4feaf7b5c4da43ab7d62ec1db84d58c",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/chatgpt-first-remaining-work-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "3170f2d3eaf46103d7539c660c0e67fc25063ddd",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/continuous-parallelism-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "911045d9492edb085a13fe3188b0a84bfe2c6d4d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/editorial-reels-quality-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "cdb00fff552ba747ef93e0d2714db39defbea4a0",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/execution-portfolio-orchestration-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "9f5cb8895fea0d16ecec77734a6498dc99ebd183",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/execution-portfolio-policy-promotion-v1",
+      "coverage_class": "MAIN",
+      "head_sha": "dbd3a55f16eafc219b3dda9e762d1bfd638382b4",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/four-gate-portfolio-bootstrap-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "8b5f4990703dec8c939f4f18d4852887b8508af0",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/functional-vertical-slice-implementation-plan-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "58e7ff113676f3b7852d2c0037d5c76bf75cb2e5",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/functional-vertical-slice-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "fa4faddbbc1e579fba516259ac5c61709046b331",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-authority-promotion-v1",
+      "coverage_class": "MAIN",
+      "head_sha": "01378575dddf4ac3bb84716db55599126daf7861",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-implementation-authorization-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "b16ed8eb21ade0e453301386286b877b2b182577",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-implementation-plan-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "1b3a03b7189961b2125c062c81858e83eea2f613",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-implementation-plan-v2",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "a8ac7a75bf9bd961561e61531a640a2e5e7d43de",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-implementation-plan-v3",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "5dc2bd8528dcd57dbad0aa175a1d1675da03c1f5",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-implementation-plan-v4",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "1af49f9f13f1980c67e7fe89bcbdb97d12686636",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-implementation-plan-v5",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "663446962b9a8328d1a3f27c794fb30da93ef071",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-implementation-plan-v6",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "9a2be99a81eb25dbcd36f5b359cf2dfc1eb0727d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-implementation-plan-v7",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "7c82d2fac872c4e08b6490eb1c1a3cf33a9b10a9",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-plan-v6-moderator-convergence-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "f7fb6ecc60ea0b135f7bde87c301f2f47309060f",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-plan-v7-final-convergence-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "80502ed7c77c95a90c3d90d9aa773296bfaefdba",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate0-rev18-plan-v7-owner-approval-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "e41a9573e603d7442f43071eae5e15c6924fd8e7",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate1-gate2-convergence-analysis-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "21605e74dd0c6eec50cbe34b1266ba7996aecb47",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate3-authority-protocol-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "c926195b19edea00171f1824299dbb9d4cbdde02",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/gate3-sandbox-cross-audit-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "38fced4a1bb00a2f9fb205711787eff953fbb034",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/local-semantic-pilot-implementation-plan-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "528b3a3a32eb68fa95f8e485a4f3785483dbef4a",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/local-semantic-pilot-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "767b0f1b4fdad147ca4314076ca0829772f49a5d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/macos-stage-b-app-sandbox-feasibility-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "549314cae82f4559e37ba64d8a7299b7907444e6",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/macos-stage-b-evidence-closure-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "869e1e84931baf746b71d0ac791cea7c0341224c",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/native-macos-gate0-execution-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "046b835b1ec538047433fc6cd6d93fe0c4105f95",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/persistent-local-semantic-index-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "0a84753148938fccf3f786b070723dd57ca5a3fc",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/real-source-fvs-integration-implementation-plan-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "cc55653ecfe5130997c94561ecb352ea36200a7d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/real-source-fvs-integration-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "20e7630b67901783a299b6f0168b3ac494caa0f6",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "planning/superpowers-orchestration-v2",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "fd72fe2ad4401d64f50457dcb9c6b3ff6a106299",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "portfolio/bootstrap-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "369e8a6b141b36c81b947e406b00676987553aa4",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "reconcile/post-stage-a-pass-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "87e4eece51b053200183f16e7017e2401a6152ac",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "reconciliation/post-four-gate-bootstrap-20260913",
+      "coverage_class": "MAIN",
+      "head_sha": "55e3910b0dea920914823ccbd0174e6b5e8924f1",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "remediation/real-preview-autonomous-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "29d79d0c5ea63fe1fe1fe0096d92d862b9d9d504",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "research/macos-native-transition-chatgpt-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "e29688e2075c5a99bc67b17cdb9127c8aeaa96d8",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "research/macos-native-transition-codex-20260913",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "fc1773f11ac1433c674c5c072df09925a1493ba7",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/chatgpt-a-c-e-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "4b60fa6188c94b080e19c8c977aec1517beebe79",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/chatgpt-b-d-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "26217e83eed14902e97b804518c608963783f610",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/chatgpt-f-synthesis-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "ffd4530956d1c3ce3dc52aa1117ae287b95a813a",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-n4a-retention-architecture-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "87397176cea1c33d0bf4b1a48743dde0f1f6b74e",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev10-r1-authority-c2-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "cc66cd664354d97b5e74515e03536570f0e3fa51",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev10-r2-measurement-origin-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "566576b04b168e66ee7df89d5a056420d3f3ca0b",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev10-r3-policy-privacy-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "414f45ec9b616f4cad0a7e5ab1cf4bcd69cfd752",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev11-r1-authority-c2-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "4d3aed7138825f335c1949ed27eb9f270f9178af",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev11-r2-measurement-origin-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "0ed0cb421debac4626c8748d072833edd80cffd9",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev11-r3-policy-privacy-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "377678169d1ae26c6dfe2741fc656fea81caa0e4",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev12-r1-authority-c2-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "c3eaf463d63ec093e36fa15c5d5fd26fb13c6935",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev12-r2-measurement-origin-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "213d7ef8032eb6098d651518d8efc894f4d0ab4e",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev12-r3-dependency-closure-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "da147b7d555e3b3b1fb99beabb31a73c696dca54",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev13-r1-authority-c2-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "135cc326bcf6c2d120f02888e41c940c6dddfa2b",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev13-r2-oracle-isolation-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "55dcf0b37c95bd3d664e5a894a98b7f93e283028",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev13-r3-a2r-seed-authority-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "29d89a7cafcf651d737931eb71b87eb9a13b0531",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev13-r4-macho-closure-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "5efb58a42c688437a8b2986fa22b403adb25a461",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev14-r1-authority-c2-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "9b0db9dd4915c995f0d1206fec6c1e001c5ed6af",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev14-r2-m1r-runtime-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "27b2e747b4a139fa85629089799346900956e029",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev14-r3-macho-policy-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "25c3679298f2a5dd8b48d560a70dba85e8c630b7",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev14-r4-evidence-lifecycle-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "40892cf0969349dfd1c751b4ffe79df433f57b03",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev16-r1-authority-c2-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "ee13c979deb9f7a2a5d7e1ec8e4eda252886b980",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev16-r2-m1r-runtime-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "5d91dabf820402e14f4a8a1a5c83a77816af0f45",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev16-r3-macho-structure-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "eebb158d463bf4e529e622177080c2da5d290c26",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev17-r1-authority-c2-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "c4abb77e957de9fcedfb3f075d17a303fd63def9",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev17-r2-stable-census-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "970aed4566f291d3f4a5b4560af0d56f3b91b9b1",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev17-r3-macho-header-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "0e953d185a5550aa5e7a2787b6d24a1a9dee3fa0",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-r1-authority-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "d216dbc426546ab3c66c25275d03abdc7a50f99f",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-r2-executable-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "de92cc09d83e70873f00cc7de4e1c7352f6eea49",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-r3-security-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "ce49826dbb679e14d10760d1437f829b24531dfc",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v2-r1-authority-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "31e4343d7d0c1fd0b6b36ad813f7ba877483a739",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v2-r2-executable-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "c2fe049cfe955e884a78e04f93f7546ea5ebee75",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v2-r3-security-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "f9333bc76f6fd2ba6e33757b82a19cbe843247f2",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v3-r1-authority-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "39e5cc714d3b816b9b22354c715defa93304ecd1",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v3-r2-executable-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "001e3e2275b6ec467a0fa8facbd122cb702f69b2",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v3-r3-security-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "249fcada9a25389d5fd0c15c85e0573a0d27a565",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v4-r1-contracts-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "e6e4f04e57d1065b8288252890a252100e2a6a6c",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v4-r2-verification-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "c07772418423f58918be4a6e60b5b2297ee96a4d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v4-r3-security-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "6d5bbbc0fa44ffd01e27a80a45422c7ac3115998",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v5-r1-contracts-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "3d741691a8a1c7575c69b1b65e3138d6a7e9aa33",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v5-r2-verification-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "a92110f1d24f5afffb36e0618c58ebd74513d8dc",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v5-r3-security-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "0057c04cfa893686b33ce2ff475ee7614a7ca3e5",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v6-r1-recorder-stdin-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "3fc599180c10ca1edc3227cb3365fa3e0d92d20b",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v6-r2-effects-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "1e3f1cc9fc39d3ed131b090c57e81550104f2a3d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-plan-v6-r3-sourceform-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "9d1bf908f55931d0fc1d5a6c1e9e68b804af86d9",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-r1-authority-c2-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "4e2fc5929a4b7f74a7295f484a9c9a3905f05cc1",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev18-r2-resolver-classifier-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "ad14dcf78b594db5552236585289cdbbffe15b8e",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev8-moderator-convergence-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "eb00b4924cce51940455f1c584b329477893040d",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev8-r1-authority-safety-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "4c940805ccab774828602fb86e0fdff5be89b034",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev8-r2-evidence-tier1-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "c874fec0a2d98cc3fac7ea1c84a5133382a73903",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev8-r3-mechanical-closure-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "449c8cb8b35c004ac34220d9b64ef72f3b65ac1e",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev8-r4-privacy-adversarial-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "df9c4765d7308c617091c4730e0a1b7639290d9f",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev9-r1-authority-scope-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "6ad8c92fd20eeb1caa43a0b33ff472a7b9ac6e58",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev9-r2-evidence-semantics-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "caa0c26032ea1d6e554e5bb9dae40bf6a48ba196",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/gate0-rev9-r3-privacy-retention-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "fdc18815572fbe58711dd0e2505cc94105d2df0e",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/nw-g0-plan-authority-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "540f135f6b79dfe03dd866a57d0b02531334f526",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/nw-g0-plan-executability-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "9aa4c3f6be2e2b9244c1021207ca6679d014e9f8",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "review/nw-g0-plan-spec-v1",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "1eb09188b740a509599b97562429703977e47d93",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "stop-creating-branches",
+      "coverage_class": "MAIN",
+      "head_sha": "ed20fd62852f1f776b7058bcb8dd83be3d2cc79c",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "tmp-noop-do-not-use",
+      "coverage_class": "MAIN",
+      "head_sha": "ed20fd62852f1f776b7058bcb8dd83be3d2cc79c",
+      "main_ancestor": true,
+      "preservation_root_ancestor": true
+    },
+    {
+      "branch_name": "transition/workspace-consolidation-v2",
+      "coverage_class": "PRESERVATION_ROOT",
+      "head_sha": "8f43dc1fe2fd66bd87105b0f0d7529d268c54114",
+      "main_ancestor": false,
+      "preservation_root_ancestor": true
+    }
+  ],
+  "canonical_main_sha": "01378575dddf4ac3bb84716db55599126daf7861",
+  "canonical_main_tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4",
+  "maximal_preservation_heads": [
+    {
+      "aliases": [],
+      "family": "archive",
+      "head_sha": "e29af835563bee9a1ca759a2fbeb7d4f1d62f508",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "archive/linux-bwrap-pre-macos-pivot-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "archive",
+      "head_sha": "755f5b2776921d02332fce55b2c1562dce982969",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "archive/macos-native-pivot-base-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "audit",
+      "head_sha": "9eaaef24f0809499c1e9dafd4de57bb4eb6202e4",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "audit/gate3-cold-code-auditor-v1"
+    },
+    {
+      "aliases": [],
+      "family": "audit",
+      "head_sha": "8f4b6afb6f0f4d4d605ca7354f00320edd732f60",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "audit/gate3-functional-acceptance-reconciliation-20260915"
+    },
+    {
+      "aliases": [],
+      "family": "audit",
+      "head_sha": "79b8b5262d0aeee26944e651832eac31c7457765",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "audit/gate3-master-auditor-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "1e46352bc12cafd5745f48268e711d44b12171d1",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/cross-cutting-portable-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "b45c9d9d388d417574faa81f5a0c48060d27d6ff",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-evidence-dag-spec-revision8-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "a44f5085b08e467468a4023068fd50144c1981ff",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-plan-revision-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "2833c24364db1b4a57db7d80fa7db47037e36e0f",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-prep-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "5cda2aba7cf8db09815d0f7f978ee235dabcef2b",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-rev10-successor-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "3425eba55d1fd45d5e3e948578fdce057ae2f362",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-rev11-review-remediation-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "4385ee104efe47276dca81b70d6316ae52e300d4",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-rev12-owner-decision-remediation-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "468d5bcbd1c96a2368cc74ce5a1a280a9c24023c",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-rev13-a2r-remediation-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "bdcb7b944a051646fbb02df77c6255788a41061d",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-rev14-m1r-remediation-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "f01feb7335a79ed3814e8f210f658f19f1bdf50d",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-rev15-spec-closure-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "ff74daa9902553a569e93fc6b4274876ce5a823f",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-rev16-pre-review-mechanical-correction-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "a2e92a9d145eea700152eec980f36d1efa90b231",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-rev17-review-remediation-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "9bcdc6cebc8bd4b84fc6cc16ff687a582a19fe69",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-rev18-final-spec-closure-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "d350f984abcdbb3c63e2d8175bf00b4612430586",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate0-rev8-remediation-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "4e1ab18cde0398f1c390b203005e0a67905d7329",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate1-prep-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "aeb35c442568da70372c12ccff66d3b30e07cd16",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate2-prep-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/gate3-prep-v1"
+    },
+    {
+      "aliases": [],
+      "family": "chatgpt",
+      "head_sha": "0778c99c39a0ed65d039c659378a0b454b90e623",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "chatgpt/portfolio-synthesis-v1"
+    },
+    {
+      "aliases": [],
+      "family": "control",
+      "head_sha": "c63f32f4185191682180d287b156e47d593486b1",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "control/fvs-closure-v1"
+    },
+    {
+      "aliases": [],
+      "family": "control",
+      "head_sha": "ea51260bce605ba23971e58a16eac80d931e27db",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "control/local-semantic-pilot-implementation-v1"
+    },
+    {
+      "aliases": [],
+      "family": "control",
+      "head_sha": "a07f04686ca572821cacc55802fd7acc15e3ef9b",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "control/local-semantic-real-pilot-v1"
+    },
+    {
+      "aliases": [],
+      "family": "control",
+      "head_sha": "62fb520fe46c5505ddb588e4c2edfff783f932ae",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "control/real-source-fvs-compliance-remediation-v1"
+    },
+    {
+      "aliases": [],
+      "family": "control",
+      "head_sha": "1cd71d61038b3a80cde49241714a8b412c397d44",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "control/real-source-fvs-integration-v1"
+    },
+    {
+      "aliases": [],
+      "family": "controller-history",
+      "head_sha": "af60ab8d42c481dbbd2ecb141f3d130ab16accc1",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "controller/gate3/portfolio-v1"
+    },
+    {
+      "aliases": [],
+      "family": "design",
+      "head_sha": "707536d57665be09f1e90f1fedb373171c4d4e4a",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "design/four-gate-portfolio-orchestration-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "diagnostic",
+      "head_sha": "68c0683ac127ec5bf87cf2c1e1bb73612f803855",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "diagnostic/stage-b-signing-identity-root-cause-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "experiment",
+      "head_sha": "edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "experiment/gate3-authority-protocol-v1"
+    },
+    {
+      "aliases": [],
+      "family": "experiment",
+      "head_sha": "762d84fbf856d847993846a62ff7901433739f62",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "experiment/gate3-builder-a-reuse-v1"
+    },
+    {
+      "aliases": [],
+      "family": "experiment",
+      "head_sha": "6d954fd311031939acd3047fb7a456a26bc0cd88",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "experiment/gate3-challenger-b-v1"
+    },
+    {
+      "aliases": [],
+      "family": "experiment",
+      "head_sha": "d02186627ddb48113b79ddd97022dfc5062200bf",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "experiment/gate3-functional-prototype-v1"
+    },
+    {
+      "aliases": [],
+      "family": "experiment",
+      "head_sha": "93f5d362091555937bf00ed221bb8dc24d656573",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "experiment/persistent-local-semantic-index-v1"
+    },
+    {
+      "aliases": [],
+      "family": "implementation",
+      "head_sha": "62ef071584dc65d08b6b54fe12a249689acae77d",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "implementation/macos-stage-a-py314-continuation-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "integration",
+      "head_sha": "3965b3db1692dd93bc4f1457241bbe34ce248850",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "integration/real-source-fvs-mainline-v1"
+    },
+    {
+      "aliases": [],
+      "family": "issue16",
+      "head_sha": "c3e56e8741927798ca3cbf00d18a68f81ba71930",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "issue16/pilot1-concurrency-closure"
+    },
+    {
+      "aliases": [],
+      "family": "pilot-1",
+      "head_sha": "f545d24c7cd5271319383cb2c255caaf854e3bad",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "pilot-1/issue15-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "maintenance-analysis",
+      "head_sha": "ca28eeb66964314e35324d12a565398d208527e4",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/branch-hygiene-analysis-v1"
+    },
+    {
+      "aliases": [],
+      "family": "maintenance-analysis",
+      "head_sha": "221e4ecfbce0924c977e88aee848e8af62f078b6",
+      "reason": "GOVERNING_MAINTENANCE_HEAD",
+      "representative_branch": "planning/branch-hygiene-cleanup-plan-v1"
+    },
+    {
+      "aliases": [],
+      "family": "maintenance-analysis",
+      "head_sha": "db696c9ab4feaf7b5c4da43ab7d62ec1db84d58c",
+      "reason": "ACTIVE_BRANCH",
+      "representative_branch": "planning/branch-preservation-architecture-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "3170f2d3eaf46103d7539c660c0e67fc25063ddd",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/chatgpt-first-remaining-work-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "911045d9492edb085a13fe3188b0a84bfe2c6d4d",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/continuous-parallelism-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "cdb00fff552ba747ef93e0d2714db39defbea4a0",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/editorial-reels-quality-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "9f5cb8895fea0d16ecec77734a6498dc99ebd183",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/execution-portfolio-orchestration-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "8b5f4990703dec8c939f4f18d4852887b8508af0",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/four-gate-portfolio-bootstrap-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "58e7ff113676f3b7852d2c0037d5c76bf75cb2e5",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/functional-vertical-slice-implementation-plan-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "b16ed8eb21ade0e453301386286b877b2b182577",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/gate0-rev18-implementation-authorization-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "1b3a03b7189961b2125c062c81858e83eea2f613",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/gate0-rev18-implementation-plan-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "a8ac7a75bf9bd961561e61531a640a2e5e7d43de",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/gate0-rev18-implementation-plan-v2"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "5dc2bd8528dcd57dbad0aa175a1d1675da03c1f5",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/gate0-rev18-implementation-plan-v3"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "1af49f9f13f1980c67e7fe89bcbdb97d12686636",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/gate0-rev18-implementation-plan-v4"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "663446962b9a8328d1a3f27c794fb30da93ef071",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/gate0-rev18-implementation-plan-v5"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "9a2be99a81eb25dbcd36f5b359cf2dfc1eb0727d",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/gate0-rev18-implementation-plan-v6"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "f7fb6ecc60ea0b135f7bde87c301f2f47309060f",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/gate0-rev18-plan-v6-moderator-convergence-v1"
+    },
+    {
+      "aliases": [],
+      "family": "maintenance-analysis",
+      "head_sha": "21605e74dd0c6eec50cbe34b1266ba7996aecb47",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/gate1-gate2-convergence-analysis-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "c926195b19edea00171f1824299dbb9d4cbdde02",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "planning/gate3-authority-protocol-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "38fced4a1bb00a2f9fb205711787eff953fbb034",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/gate3-sandbox-cross-audit-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "528b3a3a32eb68fa95f8e485a4f3785483dbef4a",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/local-semantic-pilot-implementation-plan-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "549314cae82f4559e37ba64d8a7299b7907444e6",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/macos-stage-b-app-sandbox-feasibility-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "869e1e84931baf746b71d0ac791cea7c0341224c",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/macos-stage-b-evidence-closure-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "046b835b1ec538047433fc6cd6d93fe0c4105f95",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/native-macos-gate0-execution-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "0a84753148938fccf3f786b070723dd57ca5a3fc",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "planning/persistent-local-semantic-index-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "cc55653ecfe5130997c94561ecb352ea36200a7d",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "planning/real-source-fvs-integration-implementation-plan-v1"
+    },
+    {
+      "aliases": [],
+      "family": "planning",
+      "head_sha": "fd72fe2ad4401d64f50457dcb9c6b3ff6a106299",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "planning/superpowers-orchestration-v2"
+    },
+    {
+      "aliases": [],
+      "family": "portfolio",
+      "head_sha": "369e8a6b141b36c81b947e406b00676987553aa4",
+      "reason": "REFERENCE_MIGRATION_REQUIRED",
+      "representative_branch": "portfolio/bootstrap-v1"
+    },
+    {
+      "aliases": [],
+      "family": "reconcile",
+      "head_sha": "87e4eece51b053200183f16e7017e2401a6152ac",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "reconcile/post-stage-a-pass-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "remediation",
+      "head_sha": "29d79d0c5ea63fe1fe1fe0096d92d862b9d9d504",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "remediation/real-preview-autonomous-v1"
+    },
+    {
+      "aliases": [],
+      "family": "research",
+      "head_sha": "e29688e2075c5a99bc67b17cdb9127c8aeaa96d8",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "research/macos-native-transition-chatgpt-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "research",
+      "head_sha": "fc1773f11ac1433c674c5c072df09925a1493ba7",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "research/macos-native-transition-codex-20260913"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "4b60fa6188c94b080e19c8c977aec1517beebe79",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/chatgpt-a-c-e-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "26217e83eed14902e97b804518c608963783f610",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/chatgpt-b-d-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "ffd4530956d1c3ce3dc52aa1117ae287b95a813a",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/chatgpt-f-synthesis-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "87397176cea1c33d0bf4b1a48743dde0f1f6b74e",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-n4a-retention-architecture-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "cc66cd664354d97b5e74515e03536570f0e3fa51",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev10-r1-authority-c2-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "566576b04b168e66ee7df89d5a056420d3f3ca0b",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev10-r2-measurement-origin-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "414f45ec9b616f4cad0a7e5ab1cf4bcd69cfd752",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev10-r3-policy-privacy-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "4d3aed7138825f335c1949ed27eb9f270f9178af",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev11-r1-authority-c2-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "0ed0cb421debac4626c8748d072833edd80cffd9",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev11-r2-measurement-origin-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "377678169d1ae26c6dfe2741fc656fea81caa0e4",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev11-r3-policy-privacy-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "c3eaf463d63ec093e36fa15c5d5fd26fb13c6935",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev12-r1-authority-c2-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "213d7ef8032eb6098d651518d8efc894f4d0ab4e",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev12-r2-measurement-origin-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "da147b7d555e3b3b1fb99beabb31a73c696dca54",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev12-r3-dependency-closure-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "135cc326bcf6c2d120f02888e41c940c6dddfa2b",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev13-r1-authority-c2-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "55dcf0b37c95bd3d664e5a894a98b7f93e283028",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev13-r2-oracle-isolation-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "29d89a7cafcf651d737931eb71b87eb9a13b0531",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev13-r3-a2r-seed-authority-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "5efb58a42c688437a8b2986fa22b403adb25a461",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev13-r4-macho-closure-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "9b0db9dd4915c995f0d1206fec6c1e001c5ed6af",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev14-r1-authority-c2-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "27b2e747b4a139fa85629089799346900956e029",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev14-r2-m1r-runtime-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "25c3679298f2a5dd8b48d560a70dba85e8c630b7",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev14-r3-macho-policy-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "40892cf0969349dfd1c751b4ffe79df433f57b03",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev14-r4-evidence-lifecycle-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "ee13c979deb9f7a2a5d7e1ec8e4eda252886b980",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev16-r1-authority-c2-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "5d91dabf820402e14f4a8a1a5c83a77816af0f45",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev16-r2-m1r-runtime-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "eebb158d463bf4e529e622177080c2da5d290c26",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev16-r3-macho-structure-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "c4abb77e957de9fcedfb3f075d17a303fd63def9",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev17-r1-authority-c2-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "970aed4566f291d3f4a5b4560af0d56f3b91b9b1",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev17-r2-stable-census-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "0e953d185a5550aa5e7a2787b6d24a1a9dee3fa0",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev17-r3-macho-header-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "d216dbc426546ab3c66c25275d03abdc7a50f99f",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-r1-authority-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "de92cc09d83e70873f00cc7de4e1c7352f6eea49",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-r2-executable-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "ce49826dbb679e14d10760d1437f829b24531dfc",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-r3-security-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "31e4343d7d0c1fd0b6b36ad813f7ba877483a739",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v2-r1-authority-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "c2fe049cfe955e884a78e04f93f7546ea5ebee75",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v2-r2-executable-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "f9333bc76f6fd2ba6e33757b82a19cbe843247f2",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v2-r3-security-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "39e5cc714d3b816b9b22354c715defa93304ecd1",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v3-r1-authority-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "001e3e2275b6ec467a0fa8facbd122cb702f69b2",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v3-r2-executable-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "249fcada9a25389d5fd0c15c85e0573a0d27a565",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v3-r3-security-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "e6e4f04e57d1065b8288252890a252100e2a6a6c",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v4-r1-contracts-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "c07772418423f58918be4a6e60b5b2297ee96a4d",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v4-r2-verification-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "6d5bbbc0fa44ffd01e27a80a45422c7ac3115998",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v4-r3-security-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "3d741691a8a1c7575c69b1b65e3138d6a7e9aa33",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v5-r1-contracts-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "a92110f1d24f5afffb36e0618c58ebd74513d8dc",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v5-r2-verification-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "0057c04cfa893686b33ce2ff475ee7614a7ca3e5",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v5-r3-security-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "3fc599180c10ca1edc3227cb3365fa3e0d92d20b",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v6-r1-recorder-stdin-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "1e3f1cc9fc39d3ed131b090c57e81550104f2a3d",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v6-r2-effects-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "9d1bf908f55931d0fc1d5a6c1e9e68b804af86d9",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-plan-v6-r3-sourceform-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "4e2fc5929a4b7f74a7295f484a9c9a3905f05cc1",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-r1-authority-c2-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "ad14dcf78b594db5552236585289cdbbffe15b8e",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev18-r2-resolver-classifier-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "eb00b4924cce51940455f1c584b329477893040d",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev8-moderator-convergence-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "4c940805ccab774828602fb86e0fdff5be89b034",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev8-r1-authority-safety-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "c874fec0a2d98cc3fac7ea1c84a5133382a73903",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev8-r2-evidence-tier1-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "449c8cb8b35c004ac34220d9b64ef72f3b65ac1e",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev8-r3-mechanical-closure-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "df9c4765d7308c617091c4730e0a1b7639290d9f",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev8-r4-privacy-adversarial-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "6ad8c92fd20eeb1caa43a0b33ff472a7b9ac6e58",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev9-r1-authority-scope-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "caa0c26032ea1d6e554e5bb9dae40bf6a48ba196",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev9-r2-evidence-semantics-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "fdc18815572fbe58711dd0e2505cc94105d2df0e",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/gate0-rev9-r3-privacy-retention-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "540f135f6b79dfe03dd866a57d0b02531334f526",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/nw-g0-plan-authority-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "9aa4c3f6be2e2b9244c1021207ca6679d014e9f8",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/nw-g0-plan-executability-v1"
+    },
+    {
+      "aliases": [],
+      "family": "review",
+      "head_sha": "1eb09188b740a509599b97562429703977e47d93",
+      "reason": "PRESERVATION_REQUIRED",
+      "representative_branch": "review/nw-g0-plan-spec-v1"
+    }
+  ],
+  "preservation_generation": "branch-preservation-v1",
+  "preservation_root_sha": "10d5ab2eb620be3e40ffb7e6218245b51a34af8e",
+  "preservation_tag": "refs/tags/archive/history/branch-preservation-v1",
+  "preservation_tag_object_sha": "b8ed6fbfbc3b8531985e3e672ec509f01059d327",
+  "preservation_tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4",
+  "pruned_heads": [
+    {
+      "branch_name": "acceptance/real-source-fvs-preflight-20260921",
+      "covering_sha": "be773e75fb6f2257a63b0cd049d066b3b4fce332",
+      "head_sha": "c46344b5333f52e4cbfa4e924ec41a223c79bed9",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "certification/macos-stage-a-py314-post-remediation-20260913",
+      "covering_sha": "b45c9d9d388d417574faa81f5a0c48060d27d6ff",
+      "head_sha": "95cb7c0458c4acbc1f4c71819db07e1e20aec7c7",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "controller/gate0/portfolio-v1",
+      "covering_sha": "b45c9d9d388d417574faa81f5a0c48060d27d6ff",
+      "head_sha": "246bc4abadbc74a7ff0690cd45b7b606c5354bbc",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "design/native-macos-gate0-execution-20260913",
+      "covering_sha": "95cb7c0458c4acbc1f4c71819db07e1e20aec7c7",
+      "head_sha": "09df2c82e860dbe9f6137471fe98b523b43026c8",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "diagnostic/python314-compat-spike-20260913",
+      "covering_sha": "95cb7c0458c4acbc1f4c71819db07e1e20aec7c7",
+      "head_sha": "fe01c783bd21e66153e224724b57ef046e7cdfd5",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "diagnostic/real-preview-failure-portfolio-v1",
+      "covering_sha": "29d79d0c5ea63fe1fe1fe0096d92d862b9d9d504",
+      "head_sha": "be773e75fb6f2257a63b0cd049d066b3b4fce332",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "diagnostic/stage-b-provider-probe-observability-20260913",
+      "covering_sha": "b45c9d9d388d417574faa81f5a0c48060d27d6ff",
+      "head_sha": "865c55c30147eb5320a80b70344f6201f98332f8",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "experiment/gate3-chatgpt-sandbox-v1",
+      "covering_sha": "38fced4a1bb00a2f9fb205711787eff953fbb034",
+      "head_sha": "5624e1b67cddfbcc86198f15c9e86ef9dae0b4f8",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "experiment/local-semantic-real-pilot-v1",
+      "covering_sha": "c46344b5333f52e4cbfa4e924ec41a223c79bed9",
+      "head_sha": "b1784038e3f5a3e648ce5c8d5470c41fd286e2a9",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "experiment/single-video-semantic-spike-v1",
+      "covering_sha": "93f5d362091555937bf00ed221bb8dc24d656573",
+      "head_sha": "0c14fce1fa979d466292fbd5cfd1e876bfacee92",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "fix/real-preview-exact-interval-v1",
+      "covering_sha": "be773e75fb6f2257a63b0cd049d066b3b4fce332",
+      "head_sha": "a4ca08817dc8c5df07d43166cf6248f746abd681",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "implementation/macos-stage-a-20260913",
+      "covering_sha": "95cb7c0458c4acbc1f4c71819db07e1e20aec7c7",
+      "head_sha": "5cf695b47ba03f96984ac955950d57c012b9cef6",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "implementation/macos-stage-b-app-sandbox-feasibility-20260913",
+      "covering_sha": "b45c9d9d388d417574faa81f5a0c48060d27d6ff",
+      "head_sha": "a8e012a67cbe8484d955bdf4bfd921233453f2df",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "implementation/macos-stage-b-evidence-closure-20260913",
+      "covering_sha": "b45c9d9d388d417574faa81f5a0c48060d27d6ff",
+      "head_sha": "95ab12cd3d969a4b192ff6787f870dfe4b260eb8",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "implementation/macos-stage-b-signed-continuation-20260913",
+      "covering_sha": "b45c9d9d388d417574faa81f5a0c48060d27d6ff",
+      "head_sha": "5920844bcb1a32c774c8d12ae9cc439821c1e80a",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "integration/functional-vertical-slice-v1",
+      "covering_sha": "c46344b5333f52e4cbfa4e924ec41a223c79bed9",
+      "head_sha": "48d8889e2bc36f808128250bc67e794ff49b43f3",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "integration/local-semantic-pilot-v1",
+      "covering_sha": "c46344b5333f52e4cbfa4e924ec41a223c79bed9",
+      "head_sha": "ca3e1785b8a590f0952bf1760260be5f9eeb0866",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "integration/real-source-fvs-integration-v1",
+      "covering_sha": "c46344b5333f52e4cbfa4e924ec41a223c79bed9",
+      "head_sha": "63551cd23bf507338256f3af8f01435fa8757769",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "planning/functional-vertical-slice-v1",
+      "covering_sha": "58e7ff113676f3b7852d2c0037d5c76bf75cb2e5",
+      "head_sha": "fa4faddbbc1e579fba516259ac5c61709046b331",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "planning/gate0-rev18-implementation-plan-v7",
+      "covering_sha": "b16ed8eb21ade0e453301386286b877b2b182577",
+      "head_sha": "7c82d2fac872c4e08b6490eb1c1a3cf33a9b10a9",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "planning/gate0-rev18-plan-v7-final-convergence-v1",
+      "covering_sha": "b16ed8eb21ade0e453301386286b877b2b182577",
+      "head_sha": "80502ed7c77c95a90c3d90d9aa773296bfaefdba",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "planning/gate0-rev18-plan-v7-owner-approval-v1",
+      "covering_sha": "b16ed8eb21ade0e453301386286b877b2b182577",
+      "head_sha": "e41a9573e603d7442f43071eae5e15c6924fd8e7",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "planning/local-semantic-pilot-v1",
+      "covering_sha": "528b3a3a32eb68fa95f8e485a4f3785483dbef4a",
+      "head_sha": "767b0f1b4fdad147ca4314076ca0829772f49a5d",
+      "reason": "COVERED_BY_DESCENDANT"
+    },
+    {
+      "branch_name": "planning/real-source-fvs-integration-v1",
+      "covering_sha": "cc55653ecfe5130997c94561ecb352ea36200a7d",
+      "head_sha": "20e7630b67901783a299b6f0168b3ac494caa0f6",
+      "reason": "COVERED_BY_DESCENDANT"
+    }
+  ],
+  "synthetic_anchors": [
+    {
+      "anchor_id": "family-01-root",
+      "commit_sha": "d990fb6978f9e58c86069c627191117825d8e82c",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "e29af835563bee9a1ca759a2fbeb7d4f1d62f508",
+        "755f5b2776921d02332fce55b2c1562dce982969"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-02-root",
+      "commit_sha": "d6ea3501295c5af3553f7f82952c456f0a5da10e",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "9eaaef24f0809499c1e9dafd4de57bb4eb6202e4",
+        "8f4b6afb6f0f4d4d605ca7354f00320edd732f60",
+        "79b8b5262d0aeee26944e651832eac31c7457765"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-03-L0-0001",
+      "commit_sha": "a3f38e867ef795faf27b5c72fc86f6662f214c4e",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "1e46352bc12cafd5745f48268e711d44b12171d1",
+        "b45c9d9d388d417574faa81f5a0c48060d27d6ff",
+        "a44f5085b08e467468a4023068fd50144c1981ff",
+        "2833c24364db1b4a57db7d80fa7db47037e36e0f",
+        "5cda2aba7cf8db09815d0f7f978ee235dabcef2b",
+        "3425eba55d1fd45d5e3e948578fdce057ae2f362",
+        "4385ee104efe47276dca81b70d6316ae52e300d4",
+        "468d5bcbd1c96a2368cc74ce5a1a280a9c24023c",
+        "bdcb7b944a051646fbb02df77c6255788a41061d",
+        "f01feb7335a79ed3814e8f210f658f19f1bdf50d",
+        "ff74daa9902553a569e93fc6b4274876ce5a823f",
+        "a2e92a9d145eea700152eec980f36d1efa90b231"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-03-L0-0002",
+      "commit_sha": "4bcfbff410cb2ad0737250a0961799337ae147b6",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "9bcdc6cebc8bd4b84fc6cc16ff687a582a19fe69",
+        "d350f984abcdbb3c63e2d8175bf00b4612430586",
+        "4e1ab18cde0398f1c390b203005e0a67905d7329",
+        "aeb35c442568da70372c12ccff66d3b30e07cd16",
+        "42ddc4e6f5d223b8ebbc11adfec92dac4b05c4e8",
+        "0778c99c39a0ed65d039c659378a0b454b90e623"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-03-root",
+      "commit_sha": "23155083a534424e5770359d6a06ef7ec38b92b7",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "a3f38e867ef795faf27b5c72fc86f6662f214c4e",
+        "4bcfbff410cb2ad0737250a0961799337ae147b6"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-04-root",
+      "commit_sha": "61ebea8159fcf697bc7554ca68fa671a0eccdfd6",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "c63f32f4185191682180d287b156e47d593486b1",
+        "ea51260bce605ba23971e58a16eac80d931e27db",
+        "a07f04686ca572821cacc55802fd7acc15e3ef9b",
+        "62fb520fe46c5505ddb588e4c2edfff783f932ae",
+        "1cd71d61038b3a80cde49241714a8b412c397d44"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-05-root",
+      "commit_sha": "ada5b8573a7ce848fb9c7e2a8de78d3f2c548858",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "af60ab8d42c481dbbd2ecb141f3d130ab16accc1"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-06-root",
+      "commit_sha": "795ed4498832c2d26bfb9001775cf2a352852e38",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "707536d57665be09f1e90f1fedb373171c4d4e4a"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-07-root",
+      "commit_sha": "090f02b301f4e43c967f09805a938cc166e77711",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "68c0683ac127ec5bf87cf2c1e1bb73612f803855"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-08-root",
+      "commit_sha": "2a79129b678b947452acd6d13b6fbe116e7914f0",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7",
+        "762d84fbf856d847993846a62ff7901433739f62",
+        "6d954fd311031939acd3047fb7a456a26bc0cd88",
+        "d02186627ddb48113b79ddd97022dfc5062200bf",
+        "93f5d362091555937bf00ed221bb8dc24d656573"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-09-root",
+      "commit_sha": "fbf30d8450a77047db6d757ae8ba0a4cf3b9ccb4",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "62ef071584dc65d08b6b54fe12a249689acae77d"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-10-root",
+      "commit_sha": "0601488176c30dea53e554b6085b40f66ad741af",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "3965b3db1692dd93bc4f1457241bbe34ce248850"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-11-root",
+      "commit_sha": "5f2affc07ed09cb848727d917aa9d24940d850fb",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "c3e56e8741927798ca3cbf00d18a68f81ba71930"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-12-root",
+      "commit_sha": "c3bf2b681db9855ced47b7beb25236da6ff1ccd6",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "ca28eeb66964314e35324d12a565398d208527e4",
+        "221e4ecfbce0924c977e88aee848e8af62f078b6",
+        "db696c9ab4feaf7b5c4da43ab7d62ec1db84d58c",
+        "21605e74dd0c6eec50cbe34b1266ba7996aecb47"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-13-root",
+      "commit_sha": "222d1a3ed5b8159d86501191bd6ae28885c99ff0",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "f545d24c7cd5271319383cb2c255caaf854e3bad"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-14-L0-0001",
+      "commit_sha": "a6a07f2964901e55d71e68d82da896e07a97fcc7",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "3170f2d3eaf46103d7539c660c0e67fc25063ddd",
+        "911045d9492edb085a13fe3188b0a84bfe2c6d4d",
+        "cdb00fff552ba747ef93e0d2714db39defbea4a0",
+        "9f5cb8895fea0d16ecec77734a6498dc99ebd183",
+        "8b5f4990703dec8c939f4f18d4852887b8508af0",
+        "58e7ff113676f3b7852d2c0037d5c76bf75cb2e5",
+        "b16ed8eb21ade0e453301386286b877b2b182577",
+        "1b3a03b7189961b2125c062c81858e83eea2f613",
+        "a8ac7a75bf9bd961561e61531a640a2e5e7d43de",
+        "5dc2bd8528dcd57dbad0aa175a1d1675da03c1f5",
+        "1af49f9f13f1980c67e7fe89bcbdb97d12686636",
+        "663446962b9a8328d1a3f27c794fb30da93ef071"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-14-L0-0002",
+      "commit_sha": "8c18254c451db7175ea0fbd62e9c5454e094a10f",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "9a2be99a81eb25dbcd36f5b359cf2dfc1eb0727d",
+        "f7fb6ecc60ea0b135f7bde87c301f2f47309060f",
+        "c926195b19edea00171f1824299dbb9d4cbdde02",
+        "38fced4a1bb00a2f9fb205711787eff953fbb034",
+        "528b3a3a32eb68fa95f8e485a4f3785483dbef4a",
+        "549314cae82f4559e37ba64d8a7299b7907444e6",
+        "869e1e84931baf746b71d0ac791cea7c0341224c",
+        "046b835b1ec538047433fc6cd6d93fe0c4105f95",
+        "0a84753148938fccf3f786b070723dd57ca5a3fc",
+        "cc55653ecfe5130997c94561ecb352ea36200a7d",
+        "fd72fe2ad4401d64f50457dcb9c6b3ff6a106299"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-14-root",
+      "commit_sha": "4a9b7f55aa388195450a6c894cd85cf7aedac0ec",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "a6a07f2964901e55d71e68d82da896e07a97fcc7",
+        "8c18254c451db7175ea0fbd62e9c5454e094a10f"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-15-root",
+      "commit_sha": "b544298b4493ace8ec306dab9974cf6a5d73b8b8",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "369e8a6b141b36c81b947e406b00676987553aa4"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-16-root",
+      "commit_sha": "d54051534a3107c7b5a3072b559b52d7269f0887",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "87e4eece51b053200183f16e7017e2401a6152ac"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-17-root",
+      "commit_sha": "3132978816599fd0888e4c76f701af8b71c08b25",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "29d79d0c5ea63fe1fe1fe0096d92d862b9d9d504"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-18-root",
+      "commit_sha": "51f0be7e21c6ae4d53ed4f07c87349427f2c1086",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "e29688e2075c5a99bc67b17cdb9127c8aeaa96d8",
+        "fc1773f11ac1433c674c5c072df09925a1493ba7"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-19-L0-0001",
+      "commit_sha": "13f2cb7b0460480ffd5b54a41b2739b78eda553d",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "4b60fa6188c94b080e19c8c977aec1517beebe79",
+        "26217e83eed14902e97b804518c608963783f610",
+        "ffd4530956d1c3ce3dc52aa1117ae287b95a813a",
+        "87397176cea1c33d0bf4b1a48743dde0f1f6b74e",
+        "cc66cd664354d97b5e74515e03536570f0e3fa51",
+        "566576b04b168e66ee7df89d5a056420d3f3ca0b",
+        "414f45ec9b616f4cad0a7e5ab1cf4bcd69cfd752",
+        "4d3aed7138825f335c1949ed27eb9f270f9178af",
+        "0ed0cb421debac4626c8748d072833edd80cffd9",
+        "377678169d1ae26c6dfe2741fc656fea81caa0e4",
+        "c3eaf463d63ec093e36fa15c5d5fd26fb13c6935",
+        "213d7ef8032eb6098d651518d8efc894f4d0ab4e"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-19-L0-0002",
+      "commit_sha": "29970f477ae898f435c592c4d0dc5715bb41d264",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "da147b7d555e3b3b1fb99beabb31a73c696dca54",
+        "135cc326bcf6c2d120f02888e41c940c6dddfa2b",
+        "55dcf0b37c95bd3d664e5a894a98b7f93e283028",
+        "29d89a7cafcf651d737931eb71b87eb9a13b0531",
+        "5efb58a42c688437a8b2986fa22b403adb25a461",
+        "9b0db9dd4915c995f0d1206fec6c1e001c5ed6af",
+        "27b2e747b4a139fa85629089799346900956e029",
+        "25c3679298f2a5dd8b48d560a70dba85e8c630b7",
+        "40892cf0969349dfd1c751b4ffe79df433f57b03",
+        "ee13c979deb9f7a2a5d7e1ec8e4eda252886b980",
+        "5d91dabf820402e14f4a8a1a5c83a77816af0f45",
+        "eebb158d463bf4e529e622177080c2da5d290c26"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-19-L0-0003",
+      "commit_sha": "f9d3e6a9d2470faf84b23f9b3afef30b49a73b58",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "c4abb77e957de9fcedfb3f075d17a303fd63def9",
+        "970aed4566f291d3f4a5b4560af0d56f3b91b9b1",
+        "0e953d185a5550aa5e7a2787b6d24a1a9dee3fa0",
+        "d216dbc426546ab3c66c25275d03abdc7a50f99f",
+        "de92cc09d83e70873f00cc7de4e1c7352f6eea49",
+        "ce49826dbb679e14d10760d1437f829b24531dfc",
+        "31e4343d7d0c1fd0b6b36ad813f7ba877483a739",
+        "c2fe049cfe955e884a78e04f93f7546ea5ebee75",
+        "f9333bc76f6fd2ba6e33757b82a19cbe843247f2",
+        "39e5cc714d3b816b9b22354c715defa93304ecd1",
+        "001e3e2275b6ec467a0fa8facbd122cb702f69b2",
+        "249fcada9a25389d5fd0c15c85e0573a0d27a565"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-19-L0-0004",
+      "commit_sha": "a3d793b9b8d13b2cbb123a0e9ed94a8a3ae8fc1c",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "e6e4f04e57d1065b8288252890a252100e2a6a6c",
+        "c07772418423f58918be4a6e60b5b2297ee96a4d",
+        "6d5bbbc0fa44ffd01e27a80a45422c7ac3115998",
+        "3d741691a8a1c7575c69b1b65e3138d6a7e9aa33",
+        "a92110f1d24f5afffb36e0618c58ebd74513d8dc",
+        "0057c04cfa893686b33ce2ff475ee7614a7ca3e5",
+        "3fc599180c10ca1edc3227cb3365fa3e0d92d20b",
+        "1e3f1cc9fc39d3ed131b090c57e81550104f2a3d",
+        "9d1bf908f55931d0fc1d5a6c1e9e68b804af86d9",
+        "4e2fc5929a4b7f74a7295f484a9c9a3905f05cc1",
+        "ad14dcf78b594db5552236585289cdbbffe15b8e",
+        "eb00b4924cce51940455f1c584b329477893040d"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-19-L0-0005",
+      "commit_sha": "64e2051d5ab07350ddf056229ffe05b266553d2b",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "4c940805ccab774828602fb86e0fdff5be89b034",
+        "c874fec0a2d98cc3fac7ea1c84a5133382a73903",
+        "449c8cb8b35c004ac34220d9b64ef72f3b65ac1e",
+        "df9c4765d7308c617091c4730e0a1b7639290d9f",
+        "6ad8c92fd20eeb1caa43a0b33ff472a7b9ac6e58",
+        "caa0c26032ea1d6e554e5bb9dae40bf6a48ba196",
+        "fdc18815572fbe58711dd0e2505cc94105d2df0e",
+        "540f135f6b79dfe03dd866a57d0b02531334f526",
+        "9aa4c3f6be2e2b9244c1021207ca6679d014e9f8",
+        "1eb09188b740a509599b97562429703977e47d93"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "family-19-root",
+      "commit_sha": "57d6134b62b8f6ade1fce0039f6c8a83b19fcb31",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "13f2cb7b0460480ffd5b54a41b2739b78eda553d",
+        "29970f477ae898f435c592c4d0dc5715bb41d264",
+        "f9d3e6a9d2470faf84b23f9b3afef30b49a73b58",
+        "a3d793b9b8d13b2cbb123a0e9ed94a8a3ae8fc1c",
+        "64e2051d5ab07350ddf056229ffe05b266553d2b"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "global-L0-0001",
+      "commit_sha": "bc792f353ce31cabc8b2813b2fb625a62aeb6188",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "d990fb6978f9e58c86069c627191117825d8e82c",
+        "d6ea3501295c5af3553f7f82952c456f0a5da10e",
+        "23155083a534424e5770359d6a06ef7ec38b92b7",
+        "61ebea8159fcf697bc7554ca68fa671a0eccdfd6",
+        "ada5b8573a7ce848fb9c7e2a8de78d3f2c548858",
+        "795ed4498832c2d26bfb9001775cf2a352852e38",
+        "090f02b301f4e43c967f09805a938cc166e77711",
+        "2a79129b678b947452acd6d13b6fbe116e7914f0",
+        "fbf30d8450a77047db6d757ae8ba0a4cf3b9ccb4",
+        "0601488176c30dea53e554b6085b40f66ad741af",
+        "5f2affc07ed09cb848727d917aa9d24940d850fb",
+        "c3bf2b681db9855ced47b7beb25236da6ff1ccd6"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "global-L0-0002",
+      "commit_sha": "c9e94fa1101eaf3625dedfee8cb07ae6dd19dce4",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "222d1a3ed5b8159d86501191bd6ae28885c99ff0",
+        "4a9b7f55aa388195450a6c894cd85cf7aedac0ec",
+        "b544298b4493ace8ec306dab9974cf6a5d73b8b8",
+        "d54051534a3107c7b5a3072b559b52d7269f0887",
+        "3132978816599fd0888e4c76f701af8b71c08b25",
+        "51f0be7e21c6ae4d53ed4f07c87349427f2c1086",
+        "57d6134b62b8f6ade1fce0039f6c8a83b19fcb31"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    },
+    {
+      "anchor_id": "preservation-root-v1",
+      "commit_sha": "10d5ab2eb620be3e40ffb7e6218245b51a34af8e",
+      "marker": "REACHABILITY_ONLY/NO_SEMANTIC_MERGE",
+      "parent_shas": [
+        "bc792f353ce31cabc8b2813b2fb625a62aeb6188",
+        "c9e94fa1101eaf3625dedfee8cb07ae6dd19dce4"
+      ],
+      "tree_sha": "1f17b755e2e1889208a684a132f6d3ee5033e3c4"
+    }
+  ],
+  "version": 1
+}

@@ -96,23 +96,23 @@ The historical four-Gate controller topology below is not the mandatory current 
 **Canonical anchor after this reconciliation refresh:** `main` at the final fetched HEAD  
 **Latest reconciliation:** `docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md`  
 **Prior reconciliation:** `docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md`  
-**Reconciliation snapshot (remote Gate refs, 2026-09-15; Gate-0/1/2 refs below are unchanged from the 2026-09-13 snapshot, Gate 3 was re-fetched):**
+**Historical Gate-controller reconciliation snapshot (2026-09-15; preserved provenance):**
 
-- Gate 0: `controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
-- Gate 1: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
-- Gate 2: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
-- Gate 3: `controller/gate3/portfolio-v1@af60ab8d42c481dbbd2ecb141f3d130ab16accc1`
+- Gate 0 snapshot: `0ed4ae84fce07aa86d094d4f1e02775e095e93be`.
+- Gate 1 operational controller: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`.
+- Gate 2 operational controller: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`.
+- Gate 3 snapshot: `af60ab8d42c481dbbd2ecb141f3d130ab16accc1`.
 
 **Gate-3 accepted functional code SHA:** `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`  
 **Gate-3 accepted evidence head (docs-only over the code SHA):** `dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`  
 **Gate-3 corrected docs preservation tip:** `d02186627ddb48113b79ddd97022dfc5062200bf`  
-**Gate-3 independent acceptance audit:** `audit/gate3-functional-acceptance-reconciliation-20260915@8f4b6afb6f0f4d4d605ca7354f00320edd732f60`  
-**Gate-3 preserved remote authority / plan refs:** `experiment/gate3-authority-protocol-v1@edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`, `planning/gate3-authority-protocol-v1@c926195b19edea00171f1824299dbb9d4cbdde02`  
+**Gate-3 independent acceptance audit commit:** `8f4b6afb6f0f4d4d605ca7354f00320edd732f60`
+**Gate-3 historical authority and plan commits:** `edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`, `c926195b19edea00171f1824299dbb9d4cbdde02`
 **Gate-3 functional disposition:** `GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`  
 **Gate-3 historical static-security disposition (unchanged):** `AUTHORITY_PROTOCOL_STATIC_CERTIFICATION_BLOCKED`  
 **Gate-3 deferred hardening (unchanged):** `DEFERRED_BY_OWNER_FOR_PROTOTYPE_COMPLETION`  
 
-**Four-Gate bootstrap branch:** `portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`  
+**Historical four-Gate bootstrap commit:** `369e8a6b141b36c81b947e406b00676987553aa4` (recoverable through `archive/history/branch-preservation-v1`).
 **DeepSeek executor amendment:** `docs/superpowers/specs/2026-09-13-deepseek-harness-four-gate-executor-amendment.md`  
 **Technical authority:** explicit current user authorization and verified governing repository evidence override this summary.
 
@@ -124,9 +124,9 @@ This section supersedes older operational/topology/frontier statements below whe
 
 ### Functional vertical slice
 
-Remote execution branch:
-
-`integration/functional-vertical-slice-v1@48d8889e2bc36f808128250bc67e794ff49b43f3`
+Historical functional vertical-slice head: `48d8889e2bc36f808128250bc67e794ff49b43f3`,
+recoverable through `archive/history/branch-preservation-v1`. Current navigation and
+completion evidence: `docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md`.
 
 Last substantive FVS code commit before final review/docs:
 
@@ -173,13 +173,10 @@ User-facing Goals are milestone-sized. Main agents act primarily as schedulers/i
 
 ### Local semantic implementation + real pilot
 
-Implementation readiness branch:
-
-`integration/local-semantic-pilot-v1@ca3e1785b8a590f0952bf1760260be5f9eeb0866`
-
-Exact one-file real-pilot branch:
-
-`experiment/local-semantic-real-pilot-v1@b1784038e3f5a3e648ce5c8d5470c41fd286e2a9`
+Historical implementation readiness head: `ca3e1785b8a590f0952bf1760260be5f9eeb0866`.
+Historical one-file real-pilot head: `b1784038e3f5a3e648ce5c8d5470c41fd286e2a9`.
+Both remain recoverable through `archive/history/branch-preservation-v1`. Current navigation
+and reconciliation: `docs/audits/2026-09-21-local-semantic-real-pilot-completion-reconciliation.md`.
 
 Independent reconciliation:
 
@@ -321,7 +318,7 @@ Seven temporary bootstrap/certification worktrees were reported safely removed a
 
 Bootstrap evidence:
 
-- branch: `portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`;
+- historical bootstrap commit: `369e8a6b141b36c81b947e406b00676987553aa4` (recoverable through `archive/history/branch-preservation-v1`);
 - certified candidate: `6ee94b394a7975ea75aad50d2763318ede43eb40`;
 - recorded closeout head: `21c131b7459bb0ad28a483abd9a39cf4a706712f`;
 - `REMOTE_DURABILITY=PASS`.
@@ -364,9 +361,9 @@ Refs below are the dated reconciliation snapshot from the header unless a Gate i
 
 ### Gate 0 — Diagnostic Retrieval
 
-Controller:
-
-`controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
+Historical Gate-0 controller snapshot: `0ed4ae84fce07aa86d094d4f1e02775e095e93be`.
+Current Gate-0 authority is on canonical main in the Rev18 design, V7 plan, owner approval,
+and implementation authorization records.
 
 Maturity remains `M3_SYNTHETIC_READY`. Stage-B disposition remains
 `STAGE_B_MACOS_APP_SANDBOX_FEASIBILITY_NEEDS_WORK_PROVIDER_PROBE_OBSERVABILITY`; no Stage-B certified
@@ -454,9 +451,7 @@ require a newly authorized recertification cycle, which does not exist.
 
 ### Gate 3 — Editing / QC
 
-Controller:
-
-`controller/gate3/portfolio-v1@af60ab8d42c481dbbd2ecb141f3d130ab16accc1`
+Historical Gate-3 controller snapshot: `af60ab8d42c481dbbd2ecb141f3d130ab16accc1`.
 
 Maturity remains `M1_CONTRACTED`. Protected-media editing/export, real-media validation and production QC
 remain `NOT_OBSERVED` and unauthorized. A **Gate-3 local synthetic functional prototype implementation now
@@ -468,14 +463,13 @@ Accepted functional epoch:
 - accepted functional code SHA: `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`;
 - accepted evidence head (docs-only over the code SHA): `dadbcfc4be1f397e5966fd8e8d68a079d93c67b1`;
 - base / frozen candidate: `d36765212ecb34e0aa7565998b47969a2253d67e`;
-- functional branch: `experiment/gate3-functional-prototype-v1` (worktree
-  `/Users/yusuf/Repos/video-intelligence-pipeline-functional-v1`), remotely preserved at
-  `d02186627ddb48113b79ddd97022dfc5062200bf`;
+- accepted functional implementation head: `d02186627ddb48113b79ddd97022dfc5062200bf`,
+  recoverable through `archive/history/branch-preservation-v1`;
 - functional disposition: `GATE3_FUNCTIONAL_PASS_INDEPENDENTLY_ACCEPTED`;
-- independent acceptance audit: `audit/gate3-functional-acceptance-reconciliation-20260915@8f4b6afb6f0f4d4d605ca7354f00320edd732f60`;
+- independent acceptance audit commit: `8f4b6afb6f0f4d4d605ca7354f00320edd732f60`;
 - corrected docs preservation tip: `d02186627ddb48113b79ddd97022dfc5062200bf`;
-- preserved remote authority / plan refs: `experiment/gate3-authority-protocol-v1@edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`,
-  `planning/gate3-authority-protocol-v1@c926195b19edea00171f1824299dbb9d4cbdde02`.
+- preserved historical authority and plan commits: `edd47326f8c0ebe2ce9ed1a8034bcdca690a7aa7`,
+  `c926195b19edea00171f1824299dbb9d4cbdde02`, both recoverable through the preservation root.
 
 Historical static-security disposition is unchanged: `AUTHORITY_PROTOCOL_STATIC_CERTIFICATION_BLOCKED`.
 Deferred hardening remains `DEFERRED_BY_OWNER_FOR_PROTOTYPE_COMPLETION` and is not repaired here.
@@ -550,8 +544,11 @@ The diagnostic scope incident—one accidental provider TCP connection with no a
 
 Preserved refs include:
 
-- `archive/linux-bwrap-pre-macos-pivot-20260913@e29af835563bee9a1ca759a2fbeb7d4f1d62f508`;
-- `archive/macos-native-pivot-base-20260913@755f5b2776921d02332fce55b2c1562dce982969`;
+- historical Linux bwrap pivot commit `e29af835563bee9a1ca759a2fbeb7d4f1d62f508`;
+- historical macOS native pivot commit `755f5b2776921d02332fce55b2c1562dce982969`;
+
+Both commits are recoverable through `archive/history/branch-preservation-v1`; the existing
+immutable pivot tags remain unchanged.
 - historical Stage-A/Stage-B attempts and diagnostics already recorded in prior reconciliation documents.
 
 Still prohibited without separate explicit authority:

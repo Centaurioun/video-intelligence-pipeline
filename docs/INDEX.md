@@ -78,12 +78,15 @@ optimization evidence, non-claims, and follow-up authority:
 - [Persistent local semantic index v1 real-media + 320k scale reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-real-media-and-320k-scale-reconciliation.md)
 - [Persistent local semantic index v1 Attempt 4 metadata/result materialization reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md)
 
-The remotely preserved single-video throwaway implementation is
-`experiment/single-video-semantic-spike-v1@0c14fce1fa979d466292fbd5cfd1e876bfacee92`.
-The persistent-index approved design and plan live on
-`planning/persistent-local-semantic-index-v1`. The experimental implementation/evidence
-branch is currently preserved at
-`experiment/persistent-local-semantic-index-v1@93f5d362091555937bf00ed221bb8dc24d656573`.
+The single-video throwaway implementation is historical evidence at commit
+`0c14fce1fa979d466292fbd5cfd1e876bfacee92`, recoverable through
+`archive/history/branch-preservation-v1`; its findings are summarized in the canonical
+report above. The persistent-index planning authority is historical evidence at commit
+`0a84753148938fccf3f786b070723dd57ca5a3fc`, recoverable through the same preservation
+root. Its canonical evidence ledger is the execution history; the earlier approved spec
+and plan paths remain on the preserved historical commit and are not asserted to exist on
+current main. The experimental implementation/evidence head
+`93f5d362091555937bf00ed221bb8dc24d656573` is likewise preserved through that root.
 That branch has now accumulated synthetic implementation proof, a one-file bounded
 real-media persistent-index smoke, a synthetic ~320k-row exact-search benchmark, and a
 behavior-preserving metadata/result materialization optimization that reduced the measured
@@ -93,8 +96,11 @@ execution, or make the experimental slices production architecture.
 
 ## Orchestration planning history
 
-The preferred orchestration planning lineage is preserved on
-`planning/superpowers-orchestration-v2`.
+The current orchestration authority is
+[the Execution Portfolio design](superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md).
+The earlier planning lineage remains historical evidence at commit
+`fd72fe2ad4401d64f50457dcb9c6b3ff6a106299`, recoverable through
+`archive/history/branch-preservation-v1`.
 
 The current repository handoff summarizes its accepted interpretation, but detailed
 reasoning, independent critique, rejected alternatives, and post-Issue-12 reconciliation

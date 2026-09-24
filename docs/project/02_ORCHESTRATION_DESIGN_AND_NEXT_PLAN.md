@@ -71,13 +71,12 @@ Do not reuse the old one-root/four-permanent-Gate-worktree topology as a mandato
 
 The active orchestration remains **Hierarchical Continuous Parallelism** under one repository/remote, one admin worktree, and four isolated Gate worktrees/controller branches.
 
-Approved four-Gate design authority:
-
-`design/four-gate-portfolio-orchestration-20260913@e69832477313c65e5ddd78e611d2eed4f5d78746`
-
-Bootstrap evidence branch:
-
-`portfolio/bootstrap-v1@369e8a6b141b36c81b947e406b00676987553aa4`
+The four-Gate design is historical provenance at commit
+`e69832477313c65e5ddd78e611d2eed4f5d78746`; the bootstrap evidence is historical
+provenance at commit `369e8a6b141b36c81b947e406b00676987553aa4`. Both commits are
+recoverable through `archive/history/branch-preservation-v1`. Current process authority is
+the 2026-09-24 Execution Portfolio overlay and
+[Execution Portfolio orchestration design](../superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md).
 
 Executor amendment:
 
@@ -166,10 +165,10 @@ A Goal records durable objective/completion state; it does not itself guarantee 
 
 Current Gate controller refs (2026-09-15 reconciliation snapshot; Gate-0/1/2 unchanged from 2026-09-13):
 
-- Gate 0: `controller/gate0/portfolio-v1@0ed4ae84fce07aa86d094d4f1e02775e095e93be`
-- Gate 1: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`
-- Gate 2: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`
-- Gate 3: `controller/gate3/portfolio-v1@af60ab8d42c481dbbd2ecb141f3d130ab16accc1`
+- Historical Gate-0 controller snapshot: `0ed4ae84fce07aa86d094d4f1e02775e095e93be`.
+- Gate 1 operational controller: `controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6`.
+- Gate 2 operational controller: `controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d`.
+- Historical Gate-3 controller snapshot: `af60ab8d42c481dbbd2ecb141f3d130ab16accc1`.
 
 Each `COORDINATOR_STATE.md` now declares DeepSeek Harness the preferred active executor and Codex the non-co-writer admin/fallback executor.
 
