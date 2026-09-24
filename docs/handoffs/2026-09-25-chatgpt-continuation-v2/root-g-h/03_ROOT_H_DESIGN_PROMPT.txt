@@ -1,0 +1,422 @@
+TRANSCRIPT RECONSTRUCTION — ROOT H DESIGN PROMPT
+
+This file preserves the prompt semantics delivered by the prior ChatGPT to the fresh DeepSeek Root-H design architect. It is analysis input, not new authority.
+
+YOU ARE THE FRESH DEEPSEEK DESIGN ARCHITECT FOR:
+
+ROOT H — WORKSPACE VERIFIER AUTHORIZATION
+
+ROOT_ID=
+root-workspace-verifier-authorization
+
+GOAL_ID=
+goal-20260925-workspace-verifier-authorization
+
+THIS TURN IS STRICTLY:
+
+REPOSITORY RECONSTRUCTION
+→ BRAINSTORMING
+→ THREAT MODEL
+→ IMPROVED SIX-CYCLE ITERATIVE REFINEMENT
+→ OWNER-REVIEWABLE DESIGN
+
+NO IMPLEMENTATION.
+NO SCRIPT EDIT.
+NO TEST WRITE.
+NO SPEC FILE.
+NO IMPLEMENTATION PLAN.
+NO MAIN MUTATION.
+NO ATTEMPT TO MAKE verify-workspace.sh EXIT 0.
+
+======================================================================
+1. LOCAL METHODOLOGY
+======================================================================
+
+Read:
+
+/Users/yusuf/Repos/video-intelligence-pipeline/.agents/skills/using-superpowers/SKILL.md
+
+/Users/yusuf/Repos/video-intelligence-pipeline/.agents/skills/brainstorming/SKILL.md
+
+/Users/yusuf/Repos/video-intelligence-pipeline/.agents/skills/diagnosing-superpowers/SKILL.md
+
+DeepSeek has no Superpowers plugin.
+
+Do NOT invoke writing-plans.
+
+Do NOT modify or commit .agents/**.
+
+Repository authority outranks methodology guidance.
+
+======================================================================
+2. EXACT ROOT AUTHORITY
+======================================================================
+
+Repository:
+https://github.com/Centaurioun/video-intelligence-pipeline
+
+Root branch:
+execution/execution-portfolio-20260924-v1/workspace-verifier-authorization
+
+Expected root HEAD/base:
+d3b477db97541d7cd2775e7c42381eb4875de519
+
+Expected worktree:
+/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/workspace-verifier-authorization
+
+Admin branch:
+execution/execution-portfolio-20260924-v1/bootstrap
+
+Expected admin remote head:
+a7778985e69604ddbe5b54830765af6adcd77d42
+
+Read task packet:
+.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-workspace-verifier-authorization/task-packet.json
+
+Expected task-packet blob:
+eca71aaf386be165f0ead53b855eb45d681e37fb
+
+Read authority v2:
+.orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json
+
+Expected authority blob:
+ce93a736295da7154bb1052fe4a3d3fec3ea07cc
+
+IMPLEMENTATION_AUTHORIZED=false
+DESIGN_PHASE_AUTHORIZED=true
+
+Verify first.
+
+======================================================================
+3. CURRENT VERIFIER
+======================================================================
+
+Inspect:
+
+scripts/verify-workspace.sh
+
+Expected blob:
+7b681fd60408b39b48f15f148e4247a142865b20
+
+Do not edit.
+
+The current verifier's source-boundary check is historically Gate-0-centric and effectively allows:
+src/README.md
+src/gate0/**
+
+while rejecting other src/** paths.
+
+The objective is NOT:
+"make the script pass."
+
+The objective is:
+make source-boundary verification derive from real authority while remaining fail-closed.
+
+======================================================================
+4. READ REQUIRED AUTHORITY SURFACES
+======================================================================
+
+Read:
+
+AGENTS.md
+docs/INDEX.md
+docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md
+docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md
+docs/architecture/SUBAGENT_LANE_PROTOCOL.md
+docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md
+docs/project/STATE_MAINTENANCE_PROTOCOL.md
+docs/portfolio/portfolio-v1/resource-policy-v4.yaml
+
+Read from admin branch:
+
+.orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json
+
+authority/root-expansion-authorization-20260924-v1.json
+authority/root-expansion-authorization-20260925-v2.json
+
+Read representative task packets for A-H.
+
+Inspect README.md and src/README.md READ-ONLY.
+
+Do not treat stale prose as authority.
+
+======================================================================
+5. DESIGN MISSION
+======================================================================
+
+Resolve:
+
+H-Q1:
+What authoritative source should the verifier use for permitted source paths/domains?
+
+Evaluate:
+A. portfolio manifest
+B. root task packets
+C. owner expansion authority records
+D. new explicit verifier declaration
+E. deterministic composition of existing artifacts
+
+Do not create a new governance surface merely for convenience.
+
+H-Q2:
+How can an execution worktree obtain authority when portfolio metadata is absent locally?
+
+Evaluate:
+- branch-local authority;
+- pinned Git commit/object lookup;
+- pinned bootstrap/admin ref;
+- environment/argument-supplied authority ref;
+- canonical-main declaration;
+- new shared artifact.
+
+Model stale/missing refs explicitly.
+
+H-Q3:
+Are README.md / src/README.md changes required for verifier correctness?
+
+Disposition:
+REQUIRED_FOR_H
+SEPARATE_ENABLE_RECONCILIATION
+OUT_OF_SCOPE_INFORMATIONAL
+
+Do not edit them.
+
+======================================================================
+6. THREAT MODEL
+======================================================================
+
+Fail closed against at least:
+
+unauthorized new src/foo/**
+create-then-auto-authorize
+stale task packet
+stale bootstrap ref
+absent admin ref
+malformed JSON
+authority record with implementation_authorized=false
+reservation but no implementation authority
+path broader than granted domain
+glob traversal / ..
+symlink tricks
+wrong portfolio/root packet
+branch claims another root packet
+historical vs additive authority
+legitimate authority changes
+multiple active roots with disjoint domains
+design-only G/H becoming writers.
+
+Reservation is not implementation authority.
+
+A design-only root must not make its reserved paths writable.
+
+======================================================================
+7. IMPROVED SIX-CYCLE ITERATIVE REFINEMENT
+======================================================================
+
+Run six explicit Builder → Critic → Refinement cycles.
+
+CYCLE 1 — CURRENT CHECK SEMANTICS
+Map verifier source-boundary and branch assumptions.
+Separate source authorization from branch==main, reference pack, .env.local, remote checks.
+Isolate only H-owned behavior.
+
+CYCLE 2 — AUTHORITY-SOURCE OPTIONS
+Design at least three models.
+Critique:
+canonical?
+present on product branches?
+stale?
+self-authorizable?
+reservation leakage?
+network dependency?
+
+Retain smallest trustworthy model.
+
+CYCLE 3 — CROSS-BRANCH LOOKUP
+Falsify:
+local-only checkout
+stale remote ref
+no network
+admin branch absent
+object exists/ref missing
+SHA unavailable
+branch created before authority amendment.
+
+Define deterministic fail-closed lookup.
+
+CYCLE 4 — PATH AUTHORIZATION MODEL
+Define exact paths/directories/globs.
+Attack:
+src/** overbreadth
+prefix confusion
+symlinks
+dot/dotdot
+nested ownership
+overlapping roots
+design-only reservations
+stale historical authority.
+
+CYCLE 5 — COMPATIBILITY / MIGRATION
+Apply design to current A-H.
+Ensure:
+only truly authorized domains pass;
+G/H remain non-writers;
+unauthorized additions fail;
+unrelated verifier findings remain separately observable;
+no network required.
+
+CYCLE 6 — ARCHITECTURE COMPOSITION
+Ask whether solution requires:
+new main contract
+shared config
+README edits
+bootstrap pin injection
+runtime environment parameter
+layout assumptions.
+
+Classify BOUNDED vs ARCHITECTURAL.
+Preserve rejected alternatives.
+
+======================================================================
+8. IMPORTANT CURRENT FACT
+======================================================================
+
+G/H task packets live on bootstrap/admin lineage.
+
+G/H product branches were deliberately created directly from:
+d3b477db97541d7cd2775e7c42381eb4875de519
+
+Bootstrap metadata was NOT copied into them.
+
+This is a deliberate H-Q2 test case.
+
+Do not solve by copying all metadata into every product branch unless the design proves that architecture.
+
+======================================================================
+9. OWNER AUTHORITY SEMANTICS
+======================================================================
+
+Distinguish:
+
+reservation
+design authority
+materialization authority
+implementation authority
+main integration authority
+Gate promotion authority.
+
+Only positive implementation authority may authorize product source writes.
+
+Branch/worktree/path existence, task packet or manifest slot are not sufficient alone.
+
+======================================================================
+10. NO SCOPE CREEP
+======================================================================
+
+Do not redesign the entire verifier.
+
+Do not change:
+branch==main
+reference-pack integrity
+prototype .env.local
+remote/default branch checks
+secret scanning
+
+unless the source-authorization design truly requires an interface.
+
+Unrelated checks may remain red.
+H is not an EXIT-0 project.
+
+======================================================================
+11. ARCHITECTURE CLASSIFICATION
+======================================================================
+
+Return:
+BOUNDED
+if existing authority artifacts support deterministic fail-closed source authorization and implementation can remain in a small verifier/test surface.
+
+ARCHITECTURAL
+if a new shared/canonical governance artifact or authority contract is required.
+
+BLOCKED
+if current authority is insufficient even for design.
+
+======================================================================
+12. FUTURE TEST DESIGN — NO WRITES
+======================================================================
+
+Describe candidate tests for:
+
+authorized Gate-0 source
+authorized VIP-FVS source
+authorized Gate-1 source
+authorized Gate-2 source
+design-only G/H reservations rejected
+unauthorized src/random rejected
+malformed/missing authority fail-closed
+wrong portfolio/root rejected
+stale/nonexistent admin object fail-closed
+segment-safe matching
+unrelated verifier findings independently observable.
+
+Determine minimum future test/write paths.
+
+Do not reserve or create them.
+
+======================================================================
+13. OUTPUT — CHAT ONLY
+======================================================================
+
+Do NOT write repo files.
+
+Return:
+
+STATUS=
+DESIGN_READY_FOR_OWNER_REVIEW
+or
+NEEDS_ARCHITECTURE_REVIEW
+or
+BLOCKED_STALE_AUTHORITY
+or
+BLOCKED_TECHNICAL
+
+ROOT_H_BASE_VERIFIED=
+VERIFIER_BLOB_VERIFIED=
+
+ARCHITECTURE_CLASSIFICATION=
+
+H_Q1_RECOMMENDATION=
+H_Q1_REJECTED_ALTERNATIVES=
+
+H_Q2_RECOMMENDATION=
+H_Q2_FAIL_CLOSED_LOOKUP_SEMANTICS=
+H_Q2_REJECTED_ALTERNATIVES=
+
+H_Q3_DISPOSITION=
+
+AUTHORITY_PRECEDENCE_MODEL=
+
+PATH_MATCHING_MODEL=
+
+DESIGN_ONLY_ROOT_BEHAVIOR=
+
+PROPOSED_FUTURE_WRITE_DOMAIN=
+
+PROPOSED_FUTURE_TEST_SURFACE=
+
+NEW_SHARED_GOVERNANCE_ARTIFACT_REQUIRED=YES/NO
+
+PRODUCED_CONTRACT_DELTA_CANDIDATES=
+
+SIX_CYCLE_SUMMARY=
+
+SECURITY_FALSIFICATION_RESULTS=
+
+OPEN_OWNER_DECISIONS=
+
+NEXT_STEP_AFTER_OWNER_APPROVAL=
+
+No implementation.
+No written spec.
+No implementation plan.
+STOP.
