@@ -14,12 +14,10 @@
   "APPROVED_PLAN_BLOB": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
   "APPROVED_SPEC_BLOB_REVERIFIED_THIS_SESSION": true,
   "APPROVED_PLAN_BLOB_REVERIFIED_THIS_SESSION": true,
-
-  "STATUS": "IN_PROGRESS",
-  "SUBSTANTIVE_CODE_HEAD": "bff7ee71",
-  "FINAL_REMOTE_HEAD": "51fb775a",
+  "STATUS": "IN_PROGRESS_GOAL_ROUND_BUDGET_EXHAUSTED",
+  "SUBSTANTIVE_CODE_HEAD": "950c864b",
+  "FINAL_REMOTE_HEAD": "1fbf0bc5",
   "remote_head_note": "51fb775a is the Task-4 acceptance checkpoint commit; the accepted substantive product frontier it represents is bff7ee71, which state.json records as accepted_substantive_frontier_sha and current_head_sha.",
-
   "TASK2_REVIEW_RESULT": {
     "spec_compliance": "PASS",
     "code_quality": "PASS",
@@ -43,49 +41,77 @@
     "corroboration": "An independent read-only plan-vs-spec audit confirmed the frozen DecisionResult needs no additional field and that decision.json deliberately carries no preregistration reference, so the binding lives in the bundle manifest.",
     "reversal_condition": "If Tasks 7 or 9 are later shown to need a decision-to-preregistration binding that the manifest refs cannot express, that becomes a genuine PRODUCED_CONTRACT_DELTA at that point, not before."
   },
-
-  "TASKS_ACCEPTED_AFTER_TRANSFER": [3, 4],
-  "TASKS_ACCEPTED_TOTAL": [1, 2, 3, 4],
+  "TASKS_ACCEPTED_AFTER_TRANSFER": [
+    3,
+    4
+  ],
+  "TASKS_ACCEPTED_TOTAL": [
+    1,
+    2,
+    3,
+    4
+  ],
   "CURRENT_TASK": 5,
   "CURRENT_TASK_STATE": "DISPATCHED_IN_PROGRESS_NO_FILES_YET",
   "TASK_COMMIT_MAP": {
-    "task1": ["2fedfd2b", "6608e925", "2f0cd2d3", "ea234b32"],
-    "task2": ["84ee91f9"],
-    "task3": ["3d1304d6", "0cc0aab5"],
-    "task4": ["59ac531e", "bff7ee71"],
-    "controller_bookkeeping": ["6d024cb8", "51fb775a"],
-    "task1_4_review_clean": true
+    "task1": [
+      "2fedfd2b",
+      "6608e925",
+      "2f0cd2d3",
+      "ea234b32"
+    ],
+    "task2": [
+      "84ee91f9"
+    ],
+    "task3": [
+      "3d1304d6",
+      "0cc0aab5"
+    ],
+    "task4": [
+      "59ac531e",
+      "bff7ee71"
+    ],
+    "controller_bookkeeping": [
+      "6d024cb8",
+      "51fb775a",
+      "6e5ce338",
+      "1fbf0bc5"
+    ],
+    "task1_4_review_clean": true,
+    "task5": [
+      "950c864b"
+    ]
   },
-
   "TEST_RESULTS": {
     "gate2_whole_suite_at_bff7ee71": "PASS: 35 passed in 0.05s",
     "task3_focused": "PASS: 11 passed in 0.02s",
     "task3_regression_subset": "PASS: 18 passed",
     "task4_focused": "PASS: 8 passed",
     "task4_regression_subset": "PASS: 15 passed",
-    "note": "Task-3 and Task-4 suites were each observed RED at assertion level before implementation and GREEN after, per the plan's TDD requirement."
+    "note": "Task-3 and Task-4 suites were each observed RED at assertion level before implementation and GREEN after, per the plan's TDD requirement.",
+    "gate2_whole_suite_at_950c864b": "PASS: 41 passed",
+    "task5_suites": "PASS: 6 passed; with the Root-C regression entrypoint 13 passed"
   },
   "ROOT_C_REGRESSION_RESULTS": "PASS: 88 passed in 4.57s, identical to the 88 passed in 4.90s recorded at session start by the prior executor; command is the plan's Task-11 regression entrypoint set (tests/vip_fvs/integration/test_multisource_operational_path.py plus experiments/persistent_local_index/tests/test_storage.py, test_indexer.py, test_source_lifecycle.py, test_search.py)",
   "FAULT_RECOVERY_RESULTS": "NOT_STARTED; the approved plan reaches fault/recovery execution at Task 6, which is blocked on Task 5. No fault campaign was run.",
   "BUNDLE_VERIFIER_RESULTS": "NOT_STARTED; the producer bundle is Task 8 and the independent verifier is Task 9. No bundle was produced or verified.",
-
   "ROOT_C_UNCHANGED": true,
   "ROOT_C_UNCHANGED_EVIDENCE": "git diff --stat 6ce41c7a9204eadace99b552af2b384a78a2cafb..HEAD -- src/vip_fvs experiments/persistent_local_index -> EMPTY (0 changed paths). Shared canonical contracts, scripts/, and requirements/ -> 0 changed paths.",
   "WRITE_DOMAIN_AUDIT": "Complete path list over 6ce41c7a..HEAD is 16 paths, all authorized: 12 product files under src/gate2/**, schemas/gate2/**, tests/gate2/**; the two approved spec/plan documents; and the two goal metadata JSONs. No config/gate2/** was created, matching the plan.",
-
   "NOT_OBSERVED_DISCIPLINE_STATUS": "HELD. No NOT_OBSERVED value was coerced to zero, an evidence class, a disposition, or a success/failure. Task 3 fails closed on a missing required cell and on a reasoned-only omission. Task 4 was fixed (D-4.1) precisely because an unrecognized scenario would have emitted a definite unchanged-reindex claim for an unexercised failed/partial scenario; it now fails closed. Failures to confirm an injection are routed to NOT_OBSERVED for Task 6.",
   "EVIDENCE_TO_MECHANISM_STATUS": "NOT_STARTED. The decision reducer is Task 7; no disposition has been derived and no mechanism is eligible. No claim of adoption, still less of adoption authority, has been made anywhere.",
   "INFRASTRUCTURE_ADOPTION_STATUS": "NONE. No ANN/vector service, Redis, Kafka, durable queue/service, distributed lease, multi-writer persistence, retry/backoff service, cache infrastructure, or persistent model daemon was introduced or adopted. Task 4's only imports are stdlib plus gate0.canonical_json, gate0.identity, and gate2.contracts.",
-
   "PRODUCED_CONTRACT_DELTAS": [],
   "PRODUCED_CONTRACT_DELTA_NOTE": "No shared-surface change was required. Two candidate deltas were raised and both were ruled NOT a delta: (a) the reviewer's request to freeze Task 3's four denominator tokens via PRODUCED_CONTRACT_DELTA is an intra-Root-F cross-task consistency obligation, not a shared-surface change, and is carried in the Task 7 and Task 9 dispatches instead; (b) Task 3's run-sentinel field-name defect was repaired inside Root-F's own write domain.",
   "OPEN_PROBLEMS": [
-    "Plan Tasks 6-11 are NOT_STARTED. Task 5 is in progress; Tasks 6-11 remain blocked on their DAG predecessors.",
-    "No JSON-Schema validator (jsonschema) is installed, so schemas/gate2/*.json are enforced structurally and by their runtime counterparts but their allOf conditionals are not executed by any oracle. This is why the Task-3 sentinel key-name deviation survived its own suite. Recorded for the whole-branch review; no dependency was added, per the plan's no-dependency constraint.",
-    "scripts/verify-workspace.sh exits 1 with exactly four pre-existing applicability findings (not on main; reference-pack integrity; absent prototype .env.local; legacy src/vip_fvs/real_receipt.py outside the Gate-0-only src/ allowlist). None names a Gate-2 path, and its tracked-file secret scan passes. Not repaired from Root F and not reported as PASS.",
-    "Task 10 must keep the preregistration's descriptive scenario label separate from gate2.workload's closed scenario catalog, whose labels are unchanged_reindex, changed_source_reindex, failed_write, partial_write, retry_after_failure. Passing a preregistration label straight into build_workload now fails closed by design."
+    "Task 5 is an UNACCEPTED CANDIDATE (950c864b): its mandatory independent SPEC_COMPLIANCE and CODE_QUALITY review has NOT occurred, so Task 6 must not be dispatched against it.",
+    "F-5.1 (must be verdicted by the Task-5 review): observe_generation RAISES the NOT_OBSERVED condition instead of populating RootCObservation.not_observed with a reasoned availability, although the frozen record exists for exactly that purpose. Same hazard class as the fixed D-4.1.",
+    "F-5.2 (observation only, Root-C read-only, nothing repaired, no delta yet): vip_fvs.source_adapter.order_source_bindings checks duplicate location before duplicate revision, so a duplicated revision paired against a different revision id is not rejected, against the spec's stated rejection of duplicate revisions.",
+    "Plan Tasks 6-11 are NOT_STARTED. Task 6 is READY to dispatch as soon as Task 5 is accepted; its fault-point code-path map is already verified against real Root-C locations.",
+    "No JSON-Schema validator (jsonschema) is installed, so schemas/gate2/*.json allOf conditionals have no oracle. This is why the Task-3 sentinel key-name deviation survived its own suite.",
+    "scripts/verify-workspace.sh exits 1 with exactly four pre-existing applicability findings, none naming a Gate-2 path; its tracked-file secret scan passes. Not repaired from Root F and not reported as PASS.",
+    "Task 10 must keep the preregistration's descriptive scenario label separate from gate2.workload's closed scenario catalog (unchanged_reindex, changed_source_reindex, failed_write, partial_write, retry_after_failure); passing a preregistration label into build_workload now fails closed by design."
   ],
-
   "WORKLOAD_REAL": "NO",
   "PROVIDER_ACTIVITY": "NONE",
   "MODEL_DOWNLOAD": "NONE",
@@ -98,15 +124,31 @@
   "SIBLING_ROOT_MUTATED": "NO",
   "FORCE_PUSH_USED": "NO",
   "PUSH_METHOD": "fast-forward-safe non-force push only, after a fresh fetch confirmed the remote was an ancestor; local execution HEAD re-verified equal to its remote after each push",
-
   "ENVIRONMENT_CONTINUITY": "Reused the existing Goal-local .venv (Python 3.12.13, pytest 8.3.3). No package was installed in this continuation and no network retrieval was performed.",
   "MODEL_BINDING_NOTE": "This harness exposes no per-subagent model selection, so per-child model/reasoning binding is NOT_OBSERVED rather than falsifiable. The DeepSeek policy in AGENTS.md item 21 was followed by not changing the profile model mid-Goal. Recorded as an environment limitation.",
-
   "DURABLE_RECORD": {
     "controller_ledger": ".superpowers/sdd/2026-09-24-root-c-gate2-reliability-implementation-plan/progress.md",
     "ledger_note": "The plan's own SDD workspace, recovered from the prior executor and extended with the continuation record, interface pre-resolutions, review verdicts, fix rounds, and every controller ruling.",
     "scheduler_state": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/state.json"
   },
-
-  "NEXT_ACTION": "Continue Task 5 (src/gate2/rootc_observe.py plus tests/gate2/rootc_fixtures.py, tests/gate2/integration/test_rootc_observe.py, tests/gate2/adversarial/test_write_boundary.py) to a reviewed acceptance, then proceed strictly in approved dependency order, ONE_PRODUCT_IMPLEMENTER_AT_A_TIME, with read-only work parallelized only. Task 5's dispatch already carries the pre-resolved GenerationSpec alias, the real Root-C signatures including the keyword-only top_k and the close-callback, the verified indexer.py:176/177/185 fake seams with a no-ffmpeg/no-decode ruling, and the verified multi-source field mapping."
+  "NEXT_ACTION": "Dispatch ONE bounded independent reviewer for Task 5 (commit 950c864b) with the five writer paths, the six test names, and the two open findings F-5.1 and F-5.2; verdict SPEC_COMPLIANCE and CODE_QUALITY, then a scoped re-review of any fix. On acceptance, dispatch Task 6 as the single product writer using the already-verified fault-path map in the ledger.",
+  "ROUND_BUDGET": {
+    "used": 40,
+    "limit": 40,
+    "exhausted": true
+  },
+  "ACCEPTED_SUBSTANTIVE_FRONTIER_SHA": "bff7ee71",
+  "CANDIDATE_UNACCEPTED": {
+    "task": 5,
+    "commit": "950c864b",
+    "state": "CANDIDATE_UNACCEPTED_REVIEW_PENDING",
+    "controller_verified": "6 task nodes passed; 13 passed with the Root-C regression entrypoint; 88 passed full Root-C regression; 41 passed whole tests/gate2; 0 Root-C paths touched"
+  },
+  "ROOT_C_REGRESSION_RESULTS_AT_950c864b": "PASS: 88 passed, still identical to session start",
+  "CONTROLLER_RULINGS_FOR_OWNER_REVIEW": [
+    "Bound review seats to named inputs and enumerated questions: the first unbounded Task-4 review seat stalled for ~12 minutes with no output; the bounded replacement returned a complete, defect-catching verdict.",
+    "The denominator-token vocabulary is an intra-Root-F cross-task obligation carried in the Task 7 and Task 9 dispatches, NOT a PRODUCED_CONTRACT_DELTA; the reviewer requested a delta and the controller declined, with the reasoning and the reversal condition recorded in the ledger.",
+    "One authorized plan deviation: tests/gate2/conftest.py added to Task 5's writer set after empirically reproducing that the plan's shared fixture helper is unimportable from nested test directories under pytest's default import mode. One conftest preserves the plan's single-owner shared-helper invariant; duplicating fixtures would have violated it.",
+    "Task 2 provenance adjudicated as option B, and independently corroborated by a read-only plan-vs-spec audit: the frozen DecisionResult needs no extra field, and the decision-to-preregistration binding lives in the Task-8 manifest refs and digests verified by Task 9."
+  ]
 }
