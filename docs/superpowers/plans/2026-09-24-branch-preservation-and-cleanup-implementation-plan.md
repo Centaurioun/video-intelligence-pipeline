@@ -1302,7 +1302,7 @@ PASS criteria:
 Before executing this plan, re-check:
 
 - [ ] Every approved preservation-architecture requirement maps to a Phase A-G task.
-- [ ] No TBD, TODO, "similar to", or vague "update references" instruction remains.
+- [ ] No unresolved placeholder marker or vague generic instruction remains.
 - [ ] Every branch readiness category is covered.
 - [ ] All 17 mutable current branch references have an explicit row.
 - [ ] Gate-1, Gate-2, transition/workspace-consolidation-v2, and open-PR exclusions are explicit.
