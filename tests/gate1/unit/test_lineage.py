@@ -1,7 +1,9 @@
 import hashlib
+from collections.abc import Mapping
 
 import pytest
 
+from gate1.descriptors import RankingEnvelope
 from gate1.errors import Gate1Error
 from gate1.lineage import ArtifactNode, ArtifactRef, ArtifactRegistry, Stage, validate_lineage
 
@@ -29,12 +31,106 @@ def test_transitive_label_ref_is_rejected_through_intermediate():
         validate_lineage(registry, ["rank-1"], Stage.RANKING)
 
 
+_CONTAMINANT_CHANNELS = (
+    "direct_field",
+    "envelope",
+    "intermediate_lineage",
+    "artifact_identity",
+    "digest_preimage",
+    "cache_identity",
+)
+
+
+def contaminated_nodes(stage, channel):
+    """Build one pre-evaluation root carrying a label contaminant on exactly one channel."""
+    if channel == "direct_field":
+        return [node("root-1", stage, payload={"label_version_ref": "labels-v1"})]
+    if channel == "envelope":
+        envelope = RankingEnvelope({"arm_id": "arm-1", "gold_label_refs": [{"artifact_id": "labels-v1"}]})
+        return [node("root-1", stage, payload=envelope)]
+    if channel == "intermediate_lineage":
+        return [
+            node("root-1", stage, refs=["transform-1"]),
+            node("transform-1", Stage.CANDIDATE, refs=["labels-v1"]),
+            node("labels-v1", Stage.EVALUATION),
+        ]
+    if channel == "artifact_identity":
+        # An alias key that is not "artifact_id": only typed identity resolution can find it.
+        return [
+            node("root-1", stage, payload={"upstream": "labels-v1"}),
+            node("labels-v1", Stage.EVALUATION),
+        ]
+    if channel == "digest_preimage":
+        return [node("root-1", stage, digest_inputs=b'{"gold_label": "labels-v1"}')]
+    if channel == "cache_identity":
+        return [node("root-1", stage, cache_identity={"label_version_ref": "labels-v1"})]
+    raise AssertionError(channel)
+
+
 @pytest.mark.parametrize("stage", [Stage.RANKING, Stage.CANDIDATE, Stage.ARM_OUTPUT])
-@pytest.mark.parametrize("channel", ["payload", "identity_material", "digest_inputs", "cache_identity"])
-def test_pre_evaluation_stages_reject_label_on_every_identity_channel(stage, channel):
-    registry = ArtifactRegistry([node("rank-1", stage, **{channel: {"label_version_ref": "labels-v1"}})])
+@pytest.mark.parametrize("channel", _CONTAMINANT_CHANNELS)
+def test_pre_evaluation_stages_reject_label_on_every_channel(stage, channel):
+    registry = ArtifactRegistry(contaminated_nodes(stage, channel))
     with pytest.raises(Gate1Error, match="LABEL_FIREWALL_VIOLATION"):
-        validate_lineage(registry, ["rank-1"], stage)
+        validate_lineage(registry, ["root-1"], stage)
+
+
+def test_alias_key_indirection_to_evaluation_artifact_is_rejected():
+    registry = ArtifactRegistry([
+        node("rank-1", Stage.RANKING, payload={"upstream": "label-blob"}),
+        node("label-blob", Stage.EVALUATION, payload={"values": [1, 0]}),
+    ])
+    with pytest.raises(Gate1Error, match="LABEL_FIREWALL_VIOLATION"):
+        validate_lineage(registry, ["rank-1"], Stage.RANKING)
+
+
+def test_label_free_alias_resolving_to_evaluation_artifact_is_rejected():
+    # Both the key and the value are innocuous: only typed identity resolution can find this edge.
+    registry = ArtifactRegistry([
+        node("rank-1", Stage.RANKING, payload={"upstream": "artifact-9"}),
+        node("artifact-9", Stage.EVALUATION, payload={"values": [1, 0]}),
+    ])
+    with pytest.raises(Gate1Error, match="LABEL_FIREWALL_VIOLATION"):
+        validate_lineage(registry, ["rank-1"], Stage.RANKING)
+
+
+def test_envelope_object_is_projected_immutably_and_rejected():
+    envelope = RankingEnvelope({"arm_id": "arm-1", "gold_label_refs": [{"artifact_id": "labels-v1"}]})
+    carriernode = node("rank-1", Stage.RANKING, payload=envelope)
+    # The registration must project the envelope into a frozen structure, not retain it.
+    assert isinstance(carriernode.payload, Mapping)
+    with pytest.raises(TypeError):
+        carriernode.payload["arm_id"] = "arm-2"
+    with pytest.raises(Gate1Error, match="LABEL_FIREWALL_VIOLATION"):
+        validate_lineage(ArtifactRegistry([carriernode]), ["rank-1"], Stage.RANKING)
+
+
+@pytest.mark.parametrize("channel,contaminant", [
+    ("digest_inputs", b'{"gold_label": "labels-v1"}'),
+    ("payload", "gold_label_ref:labels-v1"),
+    ("identity_material", '{"judgment_ref": "labels-v1"}'),
+])
+def test_bytes_and_string_channels_cannot_carry_labels(channel, contaminant):
+    registry = ArtifactRegistry([node("rank-1", Stage.RANKING, **{channel: contaminant})])
+    with pytest.raises(Gate1Error, match="LABEL_FIREWALL_VIOLATION"):
+        validate_lineage(registry, ["rank-1"], Stage.RANKING)
+
+
+def test_unsealed_evaluation_root_is_rejected():
+    registry = ArtifactRegistry([
+        node("eval-1", Stage.EVALUATION, refs=["labels-v1"]),
+        node("labels-v1", Stage.EVALUATION),
+    ])
+    with pytest.raises(Gate1Error, match="UNSEALED_EVALUATION_LINEAGE"):
+        validate_lineage(registry, ["eval-1"], Stage.EVALUATION)
+
+
+def test_deep_lineage_chain_raises_gate1_error_instead_of_recursion_error():
+    depth = 1200
+    nodes = [node(f"n{index}", Stage.RANKING, refs=[f"n{index + 1}"]) for index in range(depth)]
+    nodes.append(node(f"n{depth}", Stage.RANKING))
+    with pytest.raises(Gate1Error, match="ARTIFACT_LINEAGE_DEPTH_EXCEEDED"):
+        validate_lineage(ArtifactRegistry(nodes), ["n0"], Stage.RANKING)
 
 
 def test_nested_alias_to_label_artifact_is_resolved_transitively():
@@ -67,31 +163,47 @@ def test_evaluation_envelope_references_sealed_ranking_after_sealing():
 def test_downstream_label_revision_does_not_change_sealed_ranking_identity():
     sealed = b'{"ranked":["a","b"]}'
     digest = hashlib.sha256(sealed).hexdigest()
-    ranking = node("ranking-1", Stage.RANKING, sealed_bytes=sealed, sealed_digest=digest,
-                   identity={"query": "q1", "candidate_set": ["a", "b"]},
-                   digest_inputs={"query": "q1", "candidate_set": ["a", "b"]},
-                   cache={"query": "q1", "candidate_set": ["a", "b"]})
-    registry_a = ArtifactRegistry([ranking, node("labels-v1", Stage.EVALUATION)])
-    registry_b = ArtifactRegistry([ranking, node("labels-v2", Stage.EVALUATION)])
-    validate_lineage(registry_a, ["ranking-1"], Stage.RANKING)
-    validate_lineage(registry_b, ["ranking-1"], Stage.RANKING)
-    downstream_a = node("eval-a", Stage.EVALUATION, refs=["ranking-1", "labels-v1"])
-    downstream_b = node("eval-b", Stage.EVALUATION, refs=["ranking-1", "labels-v2"])
-    assert downstream_a.artifact_id != downstream_b.artifact_id
-    assert ranking.sealed_bytes == sealed
-    assert ranking.sealed_digest == digest
-    assert ranking.identity_material == {"query": "q1", "candidate_set": ("a", "b")}
-    assert ranking.cache_identity == {"query": "q1", "candidate_set": ("a", "b")}
+
+    def sealed_ranking():
+        # A distinct object per label version: identity equality must not be an artefact of sharing.
+        return node("ranking-1", Stage.RANKING, sealed_bytes=sealed, sealed_digest=digest,
+                    identity={"query": "q1", "candidate_set": ["a", "b"]},
+                    digest_inputs={"query": "q1", "candidate_set": ["a", "b"]},
+                    cache={"query": "q1", "candidate_set": ["a", "b"]})
+
+    ranking_a, ranking_b = sealed_ranking(), sealed_ranking()
+    # The ranking lineage is validated for real, under both label sets, and is label-independent.
+    assert validate_lineage(ArtifactRegistry([ranking_a, node("labels-v1", Stage.EVALUATION)]),
+                            ["ranking-1"], Stage.RANKING) == ("ranking-1",)
+    assert validate_lineage(ArtifactRegistry([ranking_b, node("labels-v2", Stage.EVALUATION)]),
+                            ["ranking-1"], Stage.RANKING) == ("ranking-1",)
+    assert ranking_a.sealed_bytes == ranking_b.sealed_bytes == sealed
+    assert ranking_a.sealed_digest == ranking_b.sealed_digest == digest
+    assert ranking_a.identity_material == ranking_b.identity_material
+    assert ranking_a.cache_identity == ranking_b.cache_identity
+
+    # Two evaluation roots over the same sealed ranking but different label versions verify separately.
+    assert validate_lineage(
+        ArtifactRegistry([ranking_a, node("eval-a", Stage.EVALUATION, refs=["ranking-1", "labels-v1"]),
+                          node("labels-v1", Stage.EVALUATION)]),
+        ["eval-a"], Stage.EVALUATION) == ("ranking-1", "labels-v1", "eval-a")
+    assert validate_lineage(
+        ArtifactRegistry([ranking_b, node("eval-b", Stage.EVALUATION, refs=["ranking-1", "labels-v2"]),
+                          node("labels-v2", Stage.EVALUATION)]),
+        ["eval-b"], Stage.EVALUATION) == ("ranking-1", "labels-v2", "eval-b")
+
+    # Revising labels still cannot mutate the sealed ranking bytes or digest.
     with pytest.raises(TypeError):
-        ranking.identity_material["label_version_ref"] = "labels-v2"
-    assert ranking.sealed_bytes == sealed
-    assert ranking.sealed_digest == digest
+        ranking_a.identity_material["label_version_ref"] = "labels-v2"
+    assert ranking_a.sealed_bytes == sealed and ranking_a.sealed_digest == digest
+    assert ranking_b.sealed_bytes == sealed and ranking_b.sealed_digest == digest
 
 
-@pytest.mark.parametrize("nodes,root", [
-    ([node("rank", Stage.RANKING, refs=["missing"])], "rank"),
-    ([node("rank", Stage.RANKING, refs=["other"]), node("other", Stage.RANKING, refs=["rank"])], "rank"),
+@pytest.mark.parametrize("nodes,root,code", [
+    ([node("rank", Stage.RANKING, refs=["missing"])], "rank", "DANGLING_ARTIFACT_REFERENCE"),
+    ([node("rank", Stage.RANKING, refs=["other"]), node("other", Stage.RANKING, refs=["rank"])], "rank",
+     "ARTIFACT_LINEAGE_CYCLE"),
 ])
-def test_dangling_and_cyclic_lineage_are_rejected(nodes, root):
-    with pytest.raises(Gate1Error):
+def test_dangling_and_cyclic_lineage_are_rejected(nodes, root, code):
+    with pytest.raises(Gate1Error, match=code):
         validate_lineage(ArtifactRegistry(nodes), [root], Stage.RANKING)

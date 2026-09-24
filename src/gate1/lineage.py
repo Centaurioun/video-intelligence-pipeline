@@ -6,6 +6,7 @@ Labels are allowed only behind the downstream evaluation boundary.
 """
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from enum import StrEnum
@@ -14,6 +15,10 @@ from typing import Iterable, Mapping, Protocol
 
 from .errors import ErrorCode, Gate1Error
 from .types import ArtifactId
+
+# Artifact lineage within a closed Gate-1 run shape is shallow; the cap turns an
+# unbounded chain into a deterministic fail-closed error instead of a RecursionError.
+_MAX_LINEAGE_DEPTH = 256
 
 
 class Stage(StrEnum):
@@ -96,7 +101,6 @@ _LABEL_TERMS = re.compile(
     r"adjudications?|metric(?:s)?|reports?|evaluation[_-]?inputs?|label[_-]?version)(?:$|[_\W])",
     re.IGNORECASE,
 )
-_ARTIFACT_ID_KEYS = frozenset({"artifact_id", "artifact_ref", "input_artifact_id", "source_artifact_id"})
 _LABEL_STAGES = frozenset({Stage.EVALUATION})
 
 
@@ -105,11 +109,20 @@ def _fail(code: str, detail: str = "") -> None:
 
 
 def _freeze(value: object) -> object:
+    """Freeze a channel value, projecting envelope-like objects to plain data first.
+
+    A Task-2 envelope (or any object exposing ``to_canonical_projection``) is reduced
+    to its canonical mapping, so its fields are actually inspected and the registered
+    node never retains a caller-owned mutable reference.
+    """
+    projection = getattr(value, "to_canonical_projection", None)
+    if callable(projection):
+        value = projection()
     if isinstance(value, Mapping):
         return MappingProxyType({key: _freeze(child) for key, child in value.items()})
     if isinstance(value, (tuple, list)):
         return tuple(_freeze(child) for child in value)
-    if isinstance(value, set):
+    if isinstance(value, (set, frozenset)):
         return frozenset(_freeze(child) for child in value)
     return value
 
@@ -118,24 +131,50 @@ def _key_is_label_bearing(key: object) -> bool:
     return isinstance(key, str) and bool(_LABEL_TERMS.search(key))
 
 
-def _nested_artifact_refs(value: object):
-    """Yield artifact identities embedded in structured envelope/payload data."""
+def _candidate_references(value: object):
+    """Yield every text fragment reachable in a channel.
+
+    Discovery is deliberately name-independent: any fragment that resolves to a
+    registered artifact becomes a lineage edge, so an alias, nesting, or spelling
+    cannot hide a dependency behind an unexpected key.
+    """
     if isinstance(value, Mapping):
-        for key, child in value.items():
-            if key in _ARTIFACT_ID_KEYS and isinstance(child, str) and child.strip():
-                yield child
-            elif key in _ARTIFACT_ID_KEYS and isinstance(child, Mapping):
-                for tag, tagged_value in child.items():
-                    if tag == "artifact_id" and isinstance(tagged_value, str) and tagged_value.strip():
-                        yield tagged_value
-            yield from _nested_artifact_refs(child)
-    elif isinstance(value, (tuple, list)):
+        for child in value.values():
+            yield from _candidate_references(child)
+    elif isinstance(value, (tuple, list, set, frozenset)):
         for child in value:
-            yield from _nested_artifact_refs(child)
+            yield from _candidate_references(child)
+    elif isinstance(value, str):
+        yield value
+    elif isinstance(value, (bytes, bytearray)):
+        text = _decode_channel(value, "")
+        if text is not None:
+            yield text
+
+
+def _decode_channel(value: bytes | bytearray, path: str) -> str | None:
+    try:
+        return bytes(value).decode("utf-8")
+    except UnicodeDecodeError:
+        _fail("INVALID_ARTIFACT_CHANNEL", f"{path or '<bytes>'}: undecodable binary preimage")
+
+
+def _parsed_json(text: str) -> object | None:
+    stripped = text.strip()
+    if not stripped or stripped[0] not in "{[":
+        return None
+    try:
+        return json.loads(stripped)
+    except (ValueError, TypeError):
+        return None
 
 
 def _find_label_channel(value: object, path: str = "") -> str | None:
-    """Find label/metric/report content or references through nested aliases."""
+    """Find label/metric/report content through nested aliases or textual preimages.
+
+    Keys, textual values, and UTF-8 digest preimages are all inspected, and a JSON
+    fragment is re-inspected structurally. Unsupported channel types fail closed.
+    """
     if isinstance(value, Mapping):
         for key, child in value.items():
             child_path = f"{path}.{key}" if path else str(key)
@@ -149,6 +188,32 @@ def _find_label_channel(value: object, path: str = "") -> str | None:
             found = _find_label_channel(child, f"{path}[{index}]")
             if found:
                 return found
+    elif isinstance(value, (set, frozenset)):
+        for index, child in enumerate(sorted(value, key=repr)):
+            found = _find_label_channel(child, f"{path}{{{index}}}")
+            if found:
+                return found
+    elif isinstance(value, (bytes, bytearray)):
+        text = _decode_channel(value, path)
+        if text is not None:
+            found = _find_label_channel_in_text(text, path or "<bytes>")
+            if found:
+                return found
+    elif isinstance(value, str):
+        found = _find_label_channel_in_text(value, path or "<str>")
+        if found:
+            return found
+    elif value is not None and not isinstance(value, (bool, int, float)):
+        _fail("INVALID_ARTIFACT_CHANNEL", f"{path or '<value>'}: {type(value).__name__}")
+    return None
+
+
+def _find_label_channel_in_text(text: str, path: str) -> str | None:
+    if _LABEL_TERMS.search(text):
+        return path
+    parsed = _parsed_json(text)
+    if parsed is not None:
+        return _find_label_channel(parsed, path)
     return None
 
 
@@ -184,6 +249,7 @@ def validate_lineage(
     ordered: list[str] = []
     visiting: set[ArtifactId] = set()
     visited: set[ArtifactId] = set()
+    sealed_reached = False
 
     def resolve(raw_id: str | ArtifactId) -> ArtifactNode:
         artifact_id = _as_artifact_id(raw_id)
@@ -194,9 +260,14 @@ def validate_lineage(
             _fail("ARTIFACT_REGISTRY_ID_MISMATCH", str(artifact_id))
         return node
 
-    def walk(raw_id: str | ArtifactId) -> None:
+    def walk(raw_id: str | ArtifactId, depth: int = 0) -> None:
+        nonlocal sealed_reached
+        if depth > _MAX_LINEAGE_DEPTH:
+            _fail("ARTIFACT_LINEAGE_DEPTH_EXCEEDED", str(raw_id))
         node = resolve(raw_id)
         artifact_id = node.artifact_id
+        if node.sealed_bytes is not None or node.sealed_digest is not None:
+            sealed_reached = True
         if artifact_id in visiting:
             _fail("ARTIFACT_LINEAGE_CYCLE", str(artifact_id))
         if artifact_id in visited:
@@ -218,7 +289,13 @@ def validate_lineage(
         visiting.add(artifact_id)
         refs: list[str | ArtifactId] = [ref.artifact_id for ref in node.input_refs]
         for value in fields:
-            refs.extend(_nested_artifact_refs(value))
+            for candidate in _candidate_references(value):
+                try:
+                    candidate_id = ArtifactId(candidate)
+                except (TypeError, Gate1Error):
+                    continue
+                if registry.get(candidate_id) is not None:
+                    refs.append(candidate_id)
         # Preserve first occurrence order while avoiding a redundant traversal.
         unique_refs: list[str | ArtifactId] = []
         ref_seen: set[ArtifactId] = set()
@@ -228,7 +305,7 @@ def validate_lineage(
                 ref_seen.add(ref_id)
                 unique_refs.append(ref_id)
         for ref_id in unique_refs:
-            walk(ref_id)
+            walk(ref_id, depth + 1)
         visiting.remove(artifact_id)
         visited.add(artifact_id)
         ordered.append(str(artifact_id))
@@ -241,4 +318,6 @@ def validate_lineage(
         if root_node.stage is not stage:
             _fail("ARTIFACT_STAGE_MISMATCH", f"expected {stage.value}, found {root_node.stage.value}")
         walk(root_id)
+    if stage is Stage.EVALUATION and not sealed_reached:
+        _fail("UNSEALED_EVALUATION_LINEAGE", "evaluation lineage does not reach a sealed artifact")
     return tuple(ordered)
