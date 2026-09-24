@@ -2,7 +2,8 @@
 
 **Status:** CURRENT REPOSITORY PROCESS CONTRACT  
 **Scope:** Codex and DeepSeek repository execution under the current Execution Portfolio epoch.  
-**Primary authority:** `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+**Primary authority:** `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`  
+**Current resource policy:** `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
 
 This protocol defines child isolation, delegation, durable state, handoff, stale-base acceptance, and closure. It does not authorize product scope, protected/archive media, provider/cloud activity, model downloads, production export, Gate promotion, destructive Git, or canonical-main integration.
 
@@ -358,3 +359,31 @@ A lane is complete only when:
 - child is closed/inactive.
 
 Formal review/certification is not part of ordinary lane completion during the current execution-first epoch.
+
+## 22. Routine prerequisite handoff and environment ownership
+
+Routine development/test prerequisite failures follow resource-policy v4 and the throughput protocol; they are not ordinary owner-return boundaries.
+
+When a child is blocked by a missing routine prerequisite, its compact handoff includes:
+
+- `PREREQUISITE_STATUS`;
+- `BLOCKED_COMMAND`;
+- `ERROR`;
+- `INTERPRETER_OR_RUNTIME`;
+- `ENVIRONMENT_PATH`;
+- `MISSING_PREREQUISITE`;
+- `AFFECTED_TEST_OR_TASK`;
+- `LOCAL_OR_CACHED_RECOVERY_OBSERVED`;
+- `ROOT_ACTION_REQUIRED=ENVIRONMENT_RECOVERY`.
+
+The child preserves the exact failure evidence and returns it to the root. It does not independently classify a routine package/tool absence as `GOAL_BLOCKED_AUTHORIZATION` or `GOAL_BLOCKED_EXTERNAL_PREREQUISITE`.
+
+The root owns environment continuity. It may perform recovery directly or dispatch a bounded environment-repair worker.
+
+A shared project environment is a `SHARED_MUTABLE_RESOURCE`: concurrent reads are allowed, but mutation requires serialized `ENV_ADMIN` ownership. Ordinary workers do not independently mutate a shared environment.
+
+Parallel roots may create/use independent Goal-local project/user-scoped environments under resource-policy v4.
+
+An import/collection/missing-tool failure does not satisfy behavioral RED. After recovery the pre-implementation test is rerun. If implementation already exists, test-efficacy recovery may establish RED on pre-implementation code and GREEN on implementation code, while chronological RED remains `NOT_OBSERVED` when that is historical fact.
+
+Explicit narrower Gate/task/spec/plan restrictions override this general lane policy.
