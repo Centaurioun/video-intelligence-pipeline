@@ -3,9 +3,9 @@
   "portfolio_id": "execution-portfolio-20260924-v1",
   "root_id": "root-g0-rev18",
   "goal_id": "goal-20260924-g0-rev18",
-  "status": "GOAL_BLOCKED_EXTERNAL_PREREQUISITE",
+  "status": "GOAL_BLOCKED_ARCHITECTURE_DECISION",
   "original_base_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
-  "final_local_head_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
+  "final_local_head_sha": "3c4f96c5b85f51da947bd46749a6b5f674ed9ff9",
   "branch": "execution/execution-portfolio-20260924-v1/g0-rev18",
   "lineage_relation_to_portfolio": "SEPARATELY_PINNED_DIVERGED_LINEAGE",
   "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
@@ -15,22 +15,27 @@
   "model_family_requested": "LUNA",
   "model_reasoning_requested": "medium",
   "model_concrete_resolution": "gpt-6-luna",
-  "model_effective_verification": "NOT_OBSERVED; child spawn not reached",
-  "tasks_1_16_disposition": "Task 1 READY but blocked before implementation by mandated exact pytest 8.3.3 baseline prerequisite; Tasks 2-16 PARKED by declared dependencies. No task implementation or TDD cycle executed.",
+  "model_effective_verification": "NOT_OBSERVED; no child spawned because Task 1 precondition cannot be completed in the assigned linked worktree",
+  "tasks_1_16_disposition": "Task 1 not started. Existing pytest 8.3.3 prerequisite resolved. PRE-T1 baseline is blocked because the frozen plan writes/reads literal .git/<artifact> paths, but the assigned linked worktree has .git as a regular file. Tasks 2-16 parked by dependencies.",
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
   "blocker": {
-    "problem_id": "G0-REV18-LOCAL-TEST-ENV-001",
-    "class": "EXTERNAL_PREREQUISITE",
-    "required": "Pre-existing GATE0_PY executable with pytest exactly 8.3.3, as required before Task 1; dependency provisioning/install is unauthorized.",
+    "problem_id": "G0-REV18-WORKTREE-GITDIR-PATH-001",
+    "class": "ARCHITECTURE_DECISION",
+    "required": "Plan-prescribed pre-Task-1 baseline and later FV2/FV4 artifacts at literal .git/gate0-rev18-* paths.",
     "observed": [
-      "GATE0_PY is unset.",
-      "Python 3.14.7 lacks pytest.",
-      "Python 3.12.13 lacks pytest.",
-      "No repository-local Python executable was found."
+      "Assigned worktree .git is a regular file containing gitdir: /Users/yusuf/Repos/video-intelligence-pipeline/.git/worktrees/g0-rev18.",
+      "git rev-parse --git-path gate0-rev18-prechange-baseline-v4.json resolves to /Users/yusuf/Repos/video-intelligence-pipeline/.git/worktrees/g0-rev18/gate0-rev18-prechange-baseline-v4.json.",
+      "The exact approved plan \u00a74.1 writes Path(\".git/gate0-rev18-prechange-baseline-v4.json\").",
+      "The approved plan \u00a710.6.1 loads the same literal Path and similarly hardcodes the ledger and worktree snapshot paths.",
+      "A preflight extraction attempt rejected before command launch: extracted the shell heredoc wrapper rather than the 3,741-byte stdin body; no baseline or ledger artifact was created."
     ],
-    "impact": "The exact pre-Task-1 historical baseline and required TDD test entrypoints cannot run. All plan tasks require TDD; descendants remain parked.",
-    "unpark_condition": "Owner-provided or otherwise authorized pre-existing GATE0_PY that reports pytest 8.3.3, without provisioning or installation in this Goal."
+    "impact": "The plan-mandated pre-Task-1 baseline and eventual FV2/FV4 verifier cannot execute at their approved paths in this linked worktree. T1-T16 remain unstarted.",
+    "options_requiring_owner_direction": [
+      "Authorize a narrowly bounded erratum mapping the approved .git/<artifact> paths to git rev-parse --git-path under linked worktrees, including verifier/test consumers.",
+      "Authorize moving execution to a normal checkout at the exact implementation base with a real .git directory, while preserving branch/base prohibitions."
+    ],
+    "prohibited_without_direction": "Do not alter the frozen plan, replace the assigned worktree, or silently redirect approved verifier paths."
   },
   "changed_paths": [
     ".orchestration/goals/goal-20260924-g0-rev18/state.json"
@@ -41,8 +46,9 @@
   "unplanned_shared_surfaces": [],
   "assumption_changes": [],
   "test_entrypoints": [
-    "Preflight attempt: python3 -m pytest --version (blocked: No module named pytest).",
-    "Preflight attempt: /Users/yusuf/.local/bin/python3.12 -c 'import pytest; print(pytest.__version__)' (blocked: No module named pytest)."
+    "Runtime prerequisite: /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python --version => Python 3.11.9.",
+    "Runtime prerequisite: /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest --version => pytest 8.3.3.",
+    "PRETASK baseline not launched; exact stdin extraction check failed closed before ledger/process creation."
   ],
   "verification_results": {
     "initial_branch_head_matches_authorized_base": true,
@@ -52,13 +58,17 @@
     "approved_plan_and_spec_git_blob_ids_verified": true,
     "implementation_tests": "NOT_RUN; blocked before Task 1",
     "intermediate_review_deferred_by_owner": true,
-    "certification_deferred_by_owner": true
+    "certification_deferred_by_owner": true,
+    "runtime_prerequisite": "PASS; existing offline runtime Python 3.11.9 / pytest 8.3.3",
+    "pretask_baseline": "BLOCKED before process launch by assigned linked-worktree .git path incompatibility"
   },
-  "open_problem_ids": ["G0-REV18-LOCAL-TEST-ENV-001"],
+  "open_problem_ids": [
+    "G0-REV18-WORKTREE-GITDIR-PATH-001"
+  ],
   "canonical_main_mutated": false,
   "sibling_branch_mutated": false,
   "force_push_used": false,
   "next_portfolio_dependencies": [
-    "Resolve G0-REV18-LOCAL-TEST-ENV-001 with an already available pytest 8.3.3 GATE0_PY under existing authority; then resume Task 1 from the unchanged authorized base."
+    "Owner direction on whether to permit the narrow linked-worktree git-path adaptation or authorize an exact-base normal checkout; then continue the exact approved plan."
   ]
 }
