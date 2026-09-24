@@ -18,6 +18,7 @@ from .errors import ErrorCode, Gate1Error
 from .splits import FrozenSplit, SourceRecord, SourceRelation, validate_split
 from .types import (
     AttemptId,
+    ExecutionStatus,
     ByteIdentity,
     Disposition,
     ExecutionStatus,
@@ -39,6 +40,14 @@ _PRE_EVALUATION_ARTIFACTS = (
 )
 _LABEL_TERMS = ("gold", "label", "judgment", "judgement", "reviewer", "adjudication", "metric", "report")
 _REAL_CLAIM_TERMS = ("real_performance", "provider_result", "superiority", "winner", "promotion")
+_CLAIM_TERMS = ("winner", "promoted", "promotion", "superior")
+# Verifier-owned conclusion text: a persisted free-text conclusion must match the
+# conclusion derived from the recomputed outcome (plan Task 10: reject free-text conclusions).
+_VERIFIER_CONCLUSION = {
+    "PASS": "the preregistered decision rule was met",
+    "FAIL": "the preregistered decision rule was not met",
+    "NO_CONCLUSION": "no benchmark outcome conclusion is available",
+}
 
 
 def _fail(code: str, detail: str = "") -> None:
@@ -88,11 +97,16 @@ def _verify_evidence_classes(payloads: Mapping[str, Any]) -> None:
                     _fail("INVALID_EVIDENCE_CLASS", f"{path}: {item['evidence_class']!r}")
 
 
-def _reject_label_material(path: str, payload: object) -> None:
+def _reject_label_material(path: str, payload: object, unit_ids: frozenset[str]) -> None:
     for key in _walk_keys(payload):
         lowered = str(key).lower()
         if any(term in lowered for term in _LABEL_TERMS):
             _fail("LABEL_FIREWALL_VIOLATION", f"{path}:{key}")
+    # Renaming the container cannot hide label material: no pre-evaluation artifact may
+    # name an evaluated unit identity, under any key or value.
+    for item in tuple(_walk_keys(payload)) + tuple(_walk(payload)):
+        if isinstance(item, str) and item in unit_ids:
+            _fail("LABEL_FIREWALL_VIOLATION", f"{path}: references evaluated unit {item!r}")
 
 
 def _verify_result(result: Mapping[str, Any]) -> None:
@@ -104,6 +118,11 @@ def _verify_result(result: Mapping[str, Any]) -> None:
     for key in result:
         if any(term in str(key).lower() for term in _REAL_CLAIM_TERMS):
             _fail("SYNTHETIC_NONCLAIM_VIOLATION", f"{key}: a synthetic run cannot claim real performance")
+    # Persisted claim LANGUAGE, not only claim keys, is rejected.
+    for key, value in result.items():
+        text = str(value).lower()
+        if any(term in text for term in _CLAIM_TERMS):
+            _fail("SYNTHETIC_NONCLAIM_VIOLATION", f"result.json:{key} claims real standing")
 
 
 def _verify_split(projection: Mapping[str, Any]) -> None:
@@ -151,13 +170,19 @@ def _disposition_rows(rows: object, name: str) -> tuple[UnitDisposition, ...]:
         _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be JSONL rows")
     parsed = []
     for row in rows:
+        if not isinstance(row, Mapping) or "unit_id" not in row or "disposition" not in row or "terminal_attempt_id" not in row:
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: row is missing required keys")
+        try:
+            disposition = Disposition(row["disposition"])
+        except (ValueError, TypeError):
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: {row['disposition']!r} is not a valid disposition")
         attempts = tuple(
             AttemptRecord(AttemptId(attempt["attempt_id"]),
                           ExecutionStatus(attempt["execution_status"]), attempt.get("reason"))
             for attempt in row.get("attempts", [])
         )
         parsed.append(UnitDisposition(
-            UnitId(row["unit_id"]), Disposition(row["disposition"]), attempts,
+            UnitId(row["unit_id"]), disposition, attempts,
             AttemptId(row["terminal_attempt_id"]), row.get("reason"),
         ))
     return tuple(parsed)
@@ -169,6 +194,9 @@ def _recompute_ranking(rows: object, name: str) -> dict[tuple[str, str], list[st
         _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be JSONL rows")
     expected: dict[tuple[str, str], list[str]] = {}
     for row in rows:
+        key = (row["arm_id"], row["query_id"])
+        if key in expected:
+            _fail("DUPLICATE_RANKING_ROW", f"{name}:{key}")
         scores = row["scores"]
         expected[(row["arm_id"], row["query_id"])] = sorted(
             scores, key=lambda candidate: (-float(scores[candidate]), candidate))
@@ -178,7 +206,13 @@ def _recompute_ranking(rows: object, name: str) -> dict[tuple[str, str], list[st
 def _persisted_ranking(rows: object, name: str) -> dict[tuple[str, str], list[str]]:
     if not isinstance(rows, list):
         _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be JSONL rows")
-    return {(row["arm_id"], row["query_id"]): list(row["ranking"]) for row in rows}
+    persisted: dict[tuple[str, str], list[str]] = {}
+    for row in rows:
+        key = (row["arm_id"], row["query_id"])
+        if key in persisted:
+            _fail("DUPLICATE_RANKING_ROW", f"{name}:{key}")
+        persisted[key] = list(row["ranking"])
+    return persisted
 
 
 def _recompute_metric(inputs: Mapping[str, Any]) -> float:
@@ -197,14 +231,18 @@ def _recompute_metric(inputs: Mapping[str, Any]) -> float:
 
 def _recompute_outcome(execution_status: object, validity: str, inputs: Mapping[str, Any], metric: float) -> str:
     """Verifier-owned closed state matrix; no producer conclusion is consulted."""
+    try:
+        status = ExecutionStatus(execution_status)
+    except (ValueError, TypeError):
+        _fail("INVALID_EXECUTION_STATUS", repr(execution_status))
     if validity == "INVALID_PROTOCOL":
         return "NO_CONCLUSION"
-    if execution_status in ("NOT_RUN", "BLOCKED"):
+    if status in (ExecutionStatus.NOT_RUN, ExecutionStatus.BLOCKED):
         return "NO_CONCLUSION"
     threshold = float(inputs["threshold"])
     comparison = inputs["comparison"]
     met = metric >= threshold if comparison == ">=" else metric <= threshold
-    if execution_status == "FAILED":
+    if status is ExecutionStatus.FAILED:
         return "FAIL"
     return "PASS" if met else "FAIL"
 
@@ -221,11 +259,12 @@ def verify_run(root: Path) -> VerifiedRun:
     result = _mapping(payloads["result.json"], "result.json")
     _verify_result(result)
     _verify_evidence_classes(payloads)
-    for path in _PRE_EVALUATION_ARTIFACTS:
-        _reject_label_material(path, payloads[path])
     _verify_split(_mapping(payloads["source_split.json"], "source_split.json"))
 
     population = _frozen_population(_mapping(payloads["frozen_population.json"], "frozen_population.json"))
+    planned_ids = frozenset(str(unit) for unit in population.ids)
+    for path in _PRE_EVALUATION_ARTIFACTS:
+        _reject_label_material(path, payloads[path], planned_ids)
     summary = account_units(population, _disposition_rows(payloads["unit_dispositions.jsonl"], "unit_dispositions.jsonl"))
 
     if _recompute_ranking(payloads["ranking_inputs.jsonl"], "ranking_inputs.jsonl") != _persisted_ranking(
@@ -233,6 +272,9 @@ def verify_run(root: Path) -> VerifiedRun:
         _fail("RECOMPUTATION_MISMATCH", "ranked_outputs.jsonl")
 
     inputs = _mapping(payloads["frozen_evaluation_inputs.json"], "frozen_evaluation_inputs.json")
+    labels = inputs.get("labels")
+    if not isinstance(labels, Mapping) or {str(unit) for unit in labels} != planned_ids:
+        _fail("FROZEN_DENOMINATOR_MISMATCH", "labels must name exactly the frozen planned units")
     metric = _recompute_metric(inputs)
     validity = "INVALID_PROTOCOL" if summary.quarantined else "VALID"
     outcome = _recompute_outcome(result.get("execution_status"), validity, inputs, metric)
@@ -242,6 +284,13 @@ def verify_run(root: Path) -> VerifiedRun:
         _fail("RECOMPUTATION_MISMATCH", "evaluation_report.json metric")
     if report.get("outcome") != outcome or report.get("validity") != validity:
         _fail("RECOMPUTATION_MISMATCH", "evaluation_report.json outcome")
+    if report.get("conclusion") != _VERIFIER_CONCLUSION[outcome]:
+        _fail("RECOMPUTATION_MISMATCH", "evaluation_report.json conclusion is not the derived conclusion")
+    for field, expected in (("threshold", float(inputs["threshold"])), ("comparison", inputs["comparison"]),
+                            ("label_version", inputs.get("label_version")),
+                            ("accounted_units", summary.planned_denominator)):
+        if report.get(field) != expected:
+            _fail("RECOMPUTATION_MISMATCH", f"evaluation_report.json {field}")
     if result.get("validity") != validity or result.get("outcome") != outcome:
         _fail("RECOMPUTATION_MISMATCH", "result.json outcome")
 

@@ -220,3 +220,57 @@ def test_verifier_does_not_import_runner_producer_entrypoints():
     source = Path(verify.__file__).read_text()
     for forbidden in ("from .ranking import rank", "from .evaluation import", "from .synthetic import"):
         assert forbidden not in source
+
+
+# --- Task-10 independent review remediations (Critical findings, reproduced) ---
+
+def _mutate(root, path, mutate):
+    payload = payloads()[path]
+    mutate(payload)
+    rewrite(root, path, payload)
+
+
+def test_forged_winner_conclusion_is_rejected(tmp_path):
+    root = build(tmp_path / "winner")
+    def mutate(p): p["conclusion"] = "arm-a is the winner; recommend promotion to Gate 2"
+    _mutate(root, "evaluation_report.json", mutate)
+    with pytest.raises(Gate1Error, match="RECOMPUTATION_MISMATCH"):
+        verify_run(root)
+
+
+def test_unknown_execution_status_is_rejected(tmp_path):
+    root = build(tmp_path / "status")
+    for path in ("result.json", "evaluation_report.json"):
+        _mutate(root, path, lambda p: p.__setitem__("execution_status", "PROBABLY_FINE"))
+    with pytest.raises(Gate1Error, match="INVALID_EXECUTION_STATUS"):
+        verify_run(root)
+
+
+def test_short_label_denominator_is_rejected(tmp_path):
+    root = build(tmp_path / "short")
+    _mutate(root, "frozen_evaluation_inputs.json", lambda p: p.__setitem__("labels", {"u1": 0.9}))
+    with pytest.raises(Gate1Error, match="FROZEN_DENOMINATOR_MISMATCH"):
+        verify_run(root)
+
+
+def test_evaluated_unit_identity_in_pre_evaluation_artifact_is_rejected(tmp_path):
+    root = build(tmp_path / "nested")
+    rewrite(root, "arm_outputs.jsonl", [{"arm_id": "arm-a", "provenance": {"targets": {"u1": 0.9}}}])
+    with pytest.raises(Gate1Error, match="LABEL_FIREWALL_VIOLATION"):
+        verify_run(root)
+
+
+def test_duplicate_ranking_rows_are_rejected(tmp_path):
+    root = build(tmp_path / "dup")
+    rows = list(payloads()["ranked_outputs.jsonl"])
+    rows.append({"arm_id": "arm-a", "query_id": "q1", "ranking": ["c1", "c2", "c3"]})
+    rewrite(root, "ranked_outputs.jsonl", rows)
+    with pytest.raises(Gate1Error, match="DUPLICATE_RANKING_ROW"):
+        verify_run(root)
+
+
+def test_malformed_disposition_row_is_a_typed_error(tmp_path):
+    root = build(tmp_path / "malformed")
+    rewrite(root, "unit_dispositions.jsonl", [{"disposition": "SUCCEEDED"}])
+    with pytest.raises(Gate1Error, match="INVALID_ARTIFACT_PAYLOAD"):
+        verify_run(root)
