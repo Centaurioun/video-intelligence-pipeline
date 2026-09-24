@@ -86,7 +86,7 @@ def test_two_material_axes_are_rejected_with_complete_drift_set():
 
 def test_declared_axis_must_actually_vary():
     arms = pair()
-    comparison = ComparisonSpec("cmp-1", ("arm-a", "arm-b"), TreatmentAxis("operation", ("embed_text", "embed_video")), PinnedControls({}))
+    comparison = ComparisonSpec("cmp-1", ("arm-a", "arm-b"), TreatmentAxis("config_digest", ("a" * 64, "b" * 64)), PinnedControls({}))
     with pytest.raises(Gate1Error, match="TREATMENT_AXIS_NOT_VARYING"):
         validate_comparison(comparison, arms)
 
@@ -167,7 +167,8 @@ def test_canonical_space_drift_is_rejected_as_incompatible():
         validate_comparison(spec("canonical_representation_ref", arms, pins), arms)
 
 
-@pytest.mark.parametrize("field", ["capability_id", "capability_revision", "provenance_refs", "fixture_kind"])
+@pytest.mark.parametrize("field", ["capability_id", "capability_revision", "provenance_refs", "fixture_kind",
+                                    "operation", "input_mode"])
 def test_identity_provenance_and_fixture_fields_cannot_be_treatment(field):
     arms = pair()
     with pytest.raises(Gate1Error, match="TREATMENT_FIELD_FORBIDDEN"):
@@ -184,7 +185,7 @@ def test_generic_compound_bypass_is_not_accepted():
     # A compound comparison cannot be expressed: the model accepts no such argument
     # and the closed comparison schema declares no such property.
     with pytest.raises(TypeError):
-        ComparisonSpec("cmp", ("a", "b"), TreatmentAxis("operation", ("x", "y")), PinnedControls({}), compound=True)
+        ComparisonSpec("cmp", ("a", "b"), TreatmentAxis("config_digest", ("x", "y")), PinnedControls({}), compound=True)
     assert "compound" not in {field.name for field in dataclasses.fields(ComparisonSpec)}
     schema_path = Path(__file__).parents[3] / "schemas" / "gate1" / "comparison.v1.json"
     assert "compound" not in json.loads(schema_path.read_text())["properties"]
@@ -228,3 +229,41 @@ def test_material_projection_uses_underlying_values_not_opaque_ids():
     arms = pair({"capability_id": "opaque-a", "canonical_representation_ref": {"representation_id": "repr-a"}}, {"capability_id": "opaque-b", "canonical_representation_ref": {"representation_id": "repr-b"}})
     assert material_projection(arms[0])["canonical_representation_ref"] != material_projection(arms[1])["canonical_representation_ref"]
     assert set(material_projection(arms[0])) == MATERIAL_DESCRIPTOR_FIELDS
+
+
+# --- Owner ruling (E-DELTA-3): operation and input_mode are MATERIAL + PINNED, not treatments ---
+
+@pytest.mark.parametrize("field", ["operation", "input_mode"])
+def test_owner_ruling_forbids_operation_and_input_mode_as_treatment(field):
+    with pytest.raises(Gate1Error, match="TREATMENT_FIELD_FORBIDDEN"):
+        TreatmentAxis(field=field, values=("a", "b"))
+
+
+@pytest.mark.parametrize("field", ["operation", "input_mode"])
+def test_ruling_keeps_operation_and_input_mode_in_the_material_projection(field):
+    assert field in MATERIAL_DESCRIPTOR_FIELDS
+    assert field in material_projection(descriptor())
+
+
+def test_ruling_requires_operation_as_a_pinned_control():
+    arms = pair(
+        {"canonical_representation_ref": {"representation_id": "repr-a"}},
+        {"canonical_representation_ref": {"representation_id": "repr-b"}},
+    )
+    axis = "canonical_representation_ref"
+    # omitting the operation pin must fail closed
+    pins = {f: material_projection(arms[0])[f] for f in MATERIAL_DESCRIPTOR_FIELDS if f not in {axis, "operation"}}
+    with pytest.raises(Gate1Error, match="PINNED_CONTROL_SET_MISMATCH") as err:
+        validate_comparison(spec(axis, arms, pins), arms)
+    assert "operation" in str(err.value)
+
+
+def test_ruling_differing_unpinned_operation_still_fails_closed():
+    arms = pair(
+        {"canonical_representation_ref": {"representation_id": "repr-a"}},
+        {"canonical_representation_ref": {"representation_id": "repr-b"}, "operation": "embed_video"},
+    )
+    axis = "canonical_representation_ref"
+    pins = {f: material_projection(arms[0])[f] for f in MATERIAL_DESCRIPTOR_FIELDS if f not in {axis, "operation"}}
+    with pytest.raises(Gate1Error, match="UNDECLARED_MATERIAL_DRIFT"):
+        validate_comparison(spec(axis, arms, pins), arms)

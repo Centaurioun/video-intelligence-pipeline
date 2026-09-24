@@ -9,7 +9,12 @@ from .errors import ErrorCode, Gate1Error
 from .descriptors import MATERIAL_DESCRIPTOR_FIELDS
 
 
-_TREATABLE_FIELDS = MATERIAL_DESCRIPTOR_FIELDS
+# Owner ruling (E-DELTA-3): `operation` and `input_mode` are material capability fields
+# and required pinned controls, but they are NOT eligible treatment axes in the normal
+# one-axis comparison primitive. `fixture_kind` and `provenance_refs` are not material at
+# all, so they are excluded automatically.
+_TREATMENT_FORBIDDEN_FIELDS = frozenset({"operation", "input_mode"})
+_TREATABLE_FIELDS = MATERIAL_DESCRIPTOR_FIELDS - _TREATMENT_FORBIDDEN_FIELDS
 _ABSENT = {"present": False}
 
 
