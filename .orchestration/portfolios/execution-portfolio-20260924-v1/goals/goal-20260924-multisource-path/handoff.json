@@ -8,7 +8,7 @@
   "original_slot_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
   "materialization_base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
   "initial_root_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
-  "capability_code_head_sha": "ecbc2ca0d9ec8223cb7804bb29c4e936aa40a10d",
+  "capability_code_head_sha": "3e8a271b2efea54a17343bceb43ec48bf88ece22",
   "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
   "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/multisource-operational-path",
   "state_path": ".orchestration/goals/goal-20260924-multisource-path/state.json",
@@ -19,7 +19,7 @@
     "effective_verification": "NOT_OBSERVED; current runtime exposes no effective-model metadata reader"
   },
   "capability_delivered": "Typed local multi-source SourceBinding validation and deterministic ordering, repeated persistent one-source indexing/resume, one persisted generation search, provenance-rich candidate hits, optional JSON receipt, and a local synthetic CLI command. No new index store or provider option was added.",
-  "multisource_input_contract": "MultiSourceRequest takes a non-empty tuple of SourceBinding inputs, a query, explicit index root, invocation_ref, checked local runtime, and top_k. Each binding is rechecked for local byte digest, effective ALLOW discovery policy/revision, inventory identity, and preserved custody. CLI manifest sources[] rows carry source_path, revision_id, and serialized policy_decision; --fake-embedder is required.",
+  "multisource_input_contract": "MultiSourceRequest takes a non-empty tuple of SourceBinding inputs, a query, explicit index root, invocation_ref, checked local runtime, and top_k. Each binding is rechecked for local byte digest, an unexpired and unrevoked ALLOW discovery policy/revision, inventory identity, and preserved custody. CLI manifest sources[] rows carry source_path, revision_id, and serialized policy_decision; --fake-embedder is required.",
   "restart_resume_behavior": "The persistent generation is the only resume state. Successful unchanged sources report SKIPPED_UNCHANGED. Each source failure is emitted without invalidating completed sources; retry skips completed sources and processes eligible remaining ones. Search executes once after the ordered source pass.",
   "deterministic_ordering_rule": "UTF-8 byte order by revision_id, followed by UTF-8 byte order by source_path string. Conflicting revision/path/content bindings fail closed.",
   "changed_paths": [

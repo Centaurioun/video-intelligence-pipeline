@@ -38,7 +38,7 @@
     {"node_id": "focused-regression-and-integration", "status": "COMPLETE", "depends_on": ["multi-source-binding-validation", "deterministic-index-resume-search", "local-synthetic-cli"]}
   ],
   "capability": {
-    "multisource_input_contract": "Typed MultiSourceRequest with a non-empty tuple of SourceBinding values, query, explicit index root, invocation_ref, checked local runtime, and top_k. Bindings must have readable bytes matching source_sha256, an effective ALLOW discovery policy scoped to the revision, preserved custody, and matching inventory identity. The CLI accepts a JSON sources[] manifest with source_path, revision_id, and serialized policy_decision; fake embedding must be explicit.",
+    "multisource_input_contract": "Typed MultiSourceRequest with a non-empty tuple of SourceBinding values, query, explicit index root, invocation_ref, checked local runtime, and top_k. Bindings must have readable bytes matching source_sha256, an ALLOW discovery policy scoped to the revision that remains unexpired and unrevoked at use, preserved custody, and matching inventory identity. The CLI accepts a JSON sources[] manifest with source_path, revision_id, and serialized policy_decision; fake embedding must be explicit.",
     "restart_resume_behavior": "Stable one-source index operations reuse persistent lifecycle state. Unchanged sources report SKIPPED_UNCHANGED; each failed source is reported while later sources continue; retry keeps completed sources and indexes eligible remaining sources. Persisted search runs once after indexing. Optional run_dir stores multisource-result.json; the persistent semantic generation remains the sole resume store.",
     "deterministic_ordering_rule": "UTF-8 byte order by logical revision_id, then UTF-8 byte order by source_path string. Duplicate revisions, paths, and content digests are rejected where hit attribution would be ambiguous.",
     "provenance": ["revision_id", "content_id", "source_path", "source_sha256", "inventory_digest", "policy_decision_ref", "custody_state", "invocation_ref", "generation_id", "space_id", "selected_stream_index", "PTS", "timebase numerator/denominator"],
@@ -61,7 +61,7 @@
     "Equal content digests bound to distinct paths/revisions are rejected by this multi-source boundary because persisted SearchHit provenance resolves a single location-scoped revision. Existing-persistent-generation rebinds are rejected before indexing.",
     "The query manifest must represent the source bindings needed to attribute returned persisted hits; an unknown persisted source location fails closed."
   ],
-  "code_commit_sha": "ecbc2ca0d9ec8223cb7804bb29c4e936aa40a10d",
+  "code_commit_sha": "3e8a271b2efea54a17343bceb43ec48bf88ece22",
   "changed_paths_code": [
     "src/vip_fvs/source_adapter.py",
     "src/vip_fvs/coordinator.py",
@@ -82,7 +82,7 @@
   "blocker": null,
   "terminal_disposition": {
     "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
-    "capability_code_head_sha": "ecbc2ca0d9ec8223cb7804bb29c4e936aa40a10d",
+    "capability_code_head_sha": "3e8a271b2efea54a17343bceb43ec48bf88ece22",
     "source_bytes_immutability": "PASS; SHA-256 checked before and after each operational run",
     "pts_timebase_provenance": "PASS; integer PTS and source timebase numerator/denominator retained from persisted hits",
     "main_mutated": false,
