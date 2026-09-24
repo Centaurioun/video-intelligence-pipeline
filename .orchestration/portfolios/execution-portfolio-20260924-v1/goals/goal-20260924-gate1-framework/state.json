@@ -3,11 +3,11 @@
   "portfolio_id": "execution-portfolio-20260924-v1",
   "root_id": "root-gate1-framework",
   "goal_id": "goal-20260924-gate1-framework",
-  "status": "IN_PROGRESS_DEEPSEEK_CONTINUATION",
+  "status": "SYNTHETIC_ONLY_NOT_CERTIFIED_OPEN_FINDINGS",
   "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
   "initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
   "implementation_start_head_sha": "0150c8396ba39a2fa254edb7ff01c54ed5fb8a34",
-  "current_head_sha": "9767f83a030125d9d9942520fc1b10a60080f226",
+  "current_head_sha": "e4947a1b3d181d3a5fcd4661a1fb50ab7db672ee",
   "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
   "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
   "transfer_target": "DEEPSEEK",
@@ -294,5 +294,37 @@
     "editorial-pipeline": "332bce40bae94a636d32e02f82b8467d8ae41645",
     "matches_recorded_handoff": true
   },
-  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json"
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+  "substantive_code_head_sha": "e4947a1b3d181d3a5fcd4661a1fb50ab7db672ee",
+  "closeout_pass": {
+    "task_7_12_independent_review": "COMPLETE (three lanes; separate SPEC_COMPLIANCE and CODE_QUALITY verdict per task)",
+    "e_delta_1": "ROOT_E_INTERNAL_PLAN_COMPLIANCE_FINDING -> remediated in 326d7bf4",
+    "e_delta_2": "TRUE PRODUCED_CONTRACT_DELTA (shared script, not edited)",
+    "e_delta_3": "NEEDS_ARCHITECTURE_REVIEW (operation axis-eligibility unresolved)",
+    "verified_findings_remediated": [
+      "I8-1",
+      "T10-1",
+      "T10-2",
+      "T10-4",
+      "T10-5",
+      "T10-6",
+      "T10-7",
+      "T10-8"
+    ],
+    "verified_findings_open": [
+      "T10-3",
+      "T9-1",
+      "T9-2",
+      "T9-3",
+      "T11-1",
+      "T12-1",
+      "T12-2"
+    ],
+    "root_e_internal_fix_commits": [
+      "326d7bf4",
+      "230068d5",
+      "e4947a1b"
+    ],
+    "whole_branch_review": "NOT_PERFORMED"
+  }
 }

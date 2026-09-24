@@ -4,18 +4,16 @@
   "root_id": "root-gate1-framework",
   "goal_id": "goal-20260924-gate1-framework",
   "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
-  "initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
   "implementation_start_head_sha": "0150c8396ba39a2fa254edb7ff01c54ed5fb8a34",
   "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
   "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
-  "status": "STOPPED_BY_AUTHORITY",
-  "launch_state": "STOPPED_BY_AUTHORITY",
-  "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/task-packet.json",
-  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/state.json",
-  "open_problem_ids": [],
-  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+  "status": "SYNTHETIC_ONLY_NOT_CERTIFIED_OPEN_FINDINGS",
   "transfer_target": "DEEPSEEK",
-  "stop_reason": "Owner-directed executor migration; Codex implementation stopped on 2026-09-24.",
+  "historical_stop_record": {
+    "status": "STOPPED_BY_AUTHORITY",
+    "preserved": true,
+    "detail": "Owner stopped Codex on 2026-09-24; continuation transferred to DeepSeek. Preserved as provenance."
+  },
   "approved_spec": {
     "path": "docs/superpowers/specs/2026-09-24-gate1-framework-current-contracts-delta-design.md",
     "blob_sha": "aee89d889cc1d699e07a1d660be88c1cb0de973e",
@@ -26,132 +24,172 @@
     "blob_sha": "85129c9f7c41c602bf481af9933a85102dfce0c4",
     "unchanged": true
   },
-  "substantive_checkpoint_sha": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
-  "latest_accepted_substantive_checkpoint_sha": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
-  "latest_wip_checkpoint_sha": "fbfa35834f258b8c389377083e1850400ed4ec94",
-  "remote_heads_verified_before_bookkeeping": {
-    "execution_branch": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
-    "canonical_main": "d3b477db97541d7cd2775e7c42381eb4875de519",
-    "origin_main": "d3b477db97541d7cd2775e7c42381eb4875de519"
-  },
+  "inherited_accepted_frontier": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
+  "substantive_code_head": "e4947a1b3d181d3a5fcd4661a1fb50ab7db672ee",
   "accepted_tasks": [
     {
       "task": 1,
-      "name": "Closed domain types, status namespaces, and canonical bytes",
-      "status": "ACCEPTED_INTEGRATED",
-      "commits": [
-        "4ec9c3fb42d0c09ed6d137118a93fb9f0abc7ac4",
-        "9fab106adc95f6b0be776de318b2b850c97c394f",
-        "d94ba17933b969f58bfc865ec8f9af59ffeb5bb3"
-      ],
-      "review_status": "INDEPENDENT_REVIEW_AND_REREVIEW_ACCEPTED"
+      "status": "ACCEPTED_INTEGRATED_PRE_TRANSFER",
+      "review": "INDEPENDENT_REVIEW_AND_REREVIEW_ACCEPTED"
     },
     {
       "task": 2,
-      "name": "Capability descriptor projection and common-envelope schemas",
-      "status": "ACCEPTED_INTEGRATED",
-      "commits": [
-        "e12744f033d0fb397d23dbd3a96f2e26a8785656",
-        "806f4535f8dc76458cffa7f1e9a4c4f42124c280",
-        "6bb5aec526b908bb767225a8223695f9382a980b",
-        "e4c87863a0e937c076ee9bc3519d80a4085f3e2a"
-      ],
-      "review_status": "INDEPENDENT_REVIEW_ACCEPTED_AFTER_THREE_SCOPED_FIX_ROUNDS"
-    }
-  ],
-  "candidate_tasks": [
+      "status": "ACCEPTED_INTEGRATED_PRE_TRANSFER",
+      "review": "INDEPENDENT_REVIEW_ACCEPTED_AFTER_THREE_SCOPED_FIX_ROUNDS"
+    },
     {
       "task": 3,
-      "status": "WIP_CHECKPOINT_UNACCEPTED",
-      "local_branch": "codex/gate1-task-03",
-      "remote_branch": "codex/gate1-task-03",
-      "checkpoint_sha": "f01f3fa856cae06eb97c2dd28fe0f578a19cccbd",
-      "review_status": "NOT_REVIEWED",
-      "changed_paths": [
-        "src/gate1/comparison.py",
-        "schemas/gate1/comparison.v1.json",
-        "tests/gate1/unit/test_comparison.py"
-      ],
-      "test_evidence": "Worker-reported command: PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate1 -q; 51 passed. git diff --check passed.",
-      "open_findings": [
-        "Python serialization/schema alignment was unchecked.",
-        "Complete adversarial coverage was unchecked."
-      ]
+      "status": "ACCEPTED_INTEGRATED_AFTER_BOUNDED_FIX",
+      "candidate_sha": "f01f3fa856cae06eb97c2dd28fe0f578a19cccbd",
+      "integrated_as": "c00e77c2",
+      "fix_commit": "d29683bf",
+      "review": "INDEPENDENT_REVIEW_COMPLETE (found the plan's UNDECLARED_MATERIAL_DRIFT oracle statically unreachable; fixed)"
     },
     {
       "task": 4,
-      "status": "WIP_CHECKPOINT_UNACCEPTED",
-      "local_branch": "codex/gate1-task-04",
-      "remote_branch": "codex/gate1-task-04",
-      "checkpoint_sha": "0ca1d3bcf55767e06ca3de81c191612960ae0065",
-      "review_status": "NOT_REVIEWED",
-      "changed_paths": [
-        "src/gate1/splits.py",
-        "schemas/gate1/source_split.v1.json",
-        "tests/gate1/unit/test_splits.py"
-      ],
-      "test_evidence": "Worker-reported: 159 passed across Task 4, existing Gate-1 canonical/descriptor and Gate-0 unit tests. The separately attempted comparison test path was absent at that checkpoint base; the available-file regression passed.",
-      "open_findings": []
+      "status": "ACCEPTED_INTEGRATED_AFTER_BOUNDED_FIX",
+      "candidate_sha": "0ca1d3bcf55767e06ca3de81c191612960ae0065",
+      "integrated_as": "059ccb1f",
+      "fix_commit": "161ae681",
+      "review": "INDEPENDENT_REVIEW_COMPLETE (freeze check blind to membership/record edges; EXACT_BYTES accepted without evidence; fixed)"
     },
     {
       "task": 5,
-      "status": "WIP_CHECKPOINT_UNACCEPTED",
-      "local_branch": "codex/gate1-task-05",
-      "remote_branch": "codex/gate1-task-05",
-      "checkpoint_sha": "fbfa35834f258b8c389377083e1850400ed4ec94",
-      "review_status": "NOT_REVIEWED",
-      "changed_paths": [
-        "src/gate1/lineage.py",
-        "tests/gate1/unit/test_lineage.py"
-      ],
-      "test_evidence": "Worker-reported lineage and descriptor tests: 43 passed; compileall and git diff --check passed.",
-      "open_findings": []
+      "status": "ACCEPTED_INTEGRATED_AFTER_BOUNDED_FIX",
+      "candidate_sha": "fbfa35834f258b8c389377083e1850400ed4ec94",
+      "integrated_as": "feb4de0c",
+      "fix_commit": "f51ae69f",
+      "review": "INDEPENDENT_REVIEW_COMPLETE (three CRITICAL firewall bypasses reproduced; identity-resolved firewall implemented)"
     },
     {
       "task": 6,
-      "status": "WIP_CHECKPOINT_UNACCEPTED",
-      "local_branch": "codex/gate1-task-06",
-      "remote_branch": "codex/gate1-task-06",
-      "checkpoint_sha": "85190a20e15a96d4d581f710257004008081f61e",
-      "review_status": "INTERRUPTED_BEFORE_VERDICT",
-      "changed_paths": [
-        "src/gate1/accounting.py",
-        "schemas/gate1/unit_disposition.v1.json",
-        "schemas/gate1/frozen_population.v1.json",
-        "tests/gate1/unit/test_accounting.py"
-      ],
-      "test_evidence": "Worker-reported: 14 accounting tests and all 44 then-existing Gate-1 unit tests passed; JSON parsing and git diff --check passed. Planned split-test command could not run because that path was absent on the checkpoint base.",
-      "open_findings": [
-        "Review agent was interrupted by owner authority before returning a verdict."
-      ]
-    }
-  ],
-  "current_task_at_stop": "Tasks 3-6 were in progress in parallel; no task is currently active after stop.",
-  "next_action_for_deepseek": "Re-fetch the execution and codex/gate1-task-03 through codex/gate1-task-06 refs; verify every referenced SHA and the two frozen spec/plan blobs. Treat e4c87863a0e937c076ee9bc3519d80a4085f3e2a as the accepted Root-E integration frontier. Review and disposition candidate tasks 3-6 before integrating any of them; continue the approved plan from its first dependency-ready task. Do not change the frozen product base, rewrite the approved spec/plan, or enable real execution.",
-  "exact_test_evidence": [
-    {
-      "task": 1,
-      "command": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate1/unit/test_canonical.py tests/gate0/unit -q",
-      "result": "126 passed (parent rerun before Task 1 integration/push)."
+      "status": "ACCEPTED_INTEGRATED_AFTER_BOUNDED_FIX",
+      "candidate_sha": "85190a20e15a96d4d581f710257004008081f61e",
+      "integrated_as": "9767f83a",
+      "fix_commit": "ca4e52f6",
+      "review": "INDEPENDENT_REVIEW_COMPLETE (attempt status coupled to disposition; measured_values stub; fixed)"
     },
     {
-      "task": 2,
-      "command": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate1/unit/test_descriptors.py tests/gate1/unit/test_canonical.py tests/gate0/unit -q",
-      "result": "147 passed after Task 2 integration."
+      "task": 7,
+      "commit": "791712a1",
+      "review": "TASK7_SPEC_COMPLIANCE=COMPLIANT_WITH_FINDINGS / TASK7_CODE_QUALITY=SOUND_WITH_FINDINGS",
+      "status": "IMPLEMENTED_REVIEWED_ACCEPTED_WITH_PARKED_MINORS"
+    },
+    {
+      "task": 8,
+      "commit": "a191c702",
+      "review": "TASK8_SPEC_COMPLIANCE=COMPLIANT_WITH_FINDINGS / TASK8_CODE_QUALITY=SOUND_WITH_FINDINGS",
+      "status": "IMPLEMENTED_REVIEWED_REMEDIATED",
+      "fix_commit": "230068d5",
+      "remediated": [
+        "I8-1 denominator substitution (Important, reproduced and fixed)"
+      ]
+    },
+    {
+      "task": 9,
+      "commit": "d6eccd53",
+      "review": "TASK9_SPEC_COMPLIANCE=COMPLIANT_WITH_FINDINGS / TASK9_CODE_QUALITY=SOUND_WITH_FINDINGS",
+      "status": "IMPLEMENTED_REVIEWED_OPEN_FINDINGS",
+      "open": [
+        "T9-1 payload schema_version never validated (Important)",
+        "T9-2 shipped registry.v1.json carries no artifact rows and is read by nothing (Important)",
+        "T9-3 write_run is not atomic (Important)"
+      ]
+    },
+    {
+      "task": 10,
+      "commit": "34bc4be3",
+      "review": "TASK10_SPEC_COMPLIANCE=NON_COMPLIANT / TASK10_CODE_QUALITY=UNSOUND",
+      "status": "IMPLEMENTED_REVIEWED_PARTIALLY_REMEDIATED_STILL_NOT_ACCEPTED",
+      "fix_commit": "e4947a1b",
+      "remediated": [
+        "T10-1 free-text winner conclusion accepted (Critical, reproduced, fixed)",
+        "T10-2 out-of-vocabulary execution_status treated as success (Critical, reproduced, fixed)",
+        "T10-4 short label denominator accepted (Critical, reproduced, fixed)",
+        "T10-5 renamed nested gold labels accepted (Critical, reproduced, fixed)",
+        "T10-6 malformed rows raised untyped exceptions (Important, fixed)",
+        "T10-7 duplicate ranking rows collapsed last-wins (Important, fixed)",
+        "T10-8 report threshold/accounted_units/label_version not cross-checked (Important, fixed)"
+      ],
+      "open": [
+        "T10-3 comparison.json and capability_descriptors.jsonl are never semantically validated (Critical, NOT remediated: requires schema-conformant emitted payloads)"
+      ],
+      "re_review": "NOT_PERFORMED for the e4947a1b fixes"
+    },
+    {
+      "task": 11,
+      "commit": "5e6ff5f1",
+      "review": "TASK11_SPEC_COMPLIANCE=COMPLIANT / TASK11_CODE_QUALITY=SOUND_WITH_FINDINGS",
+      "status": "IMPLEMENTED_REVIEWED_OPEN_FINDINGS",
+      "open": [
+        "T11-1 audit-hook tests are blind to path resolution/stat/exists and to socket creation (Important); Path.exists/stat/resolve raise no audit event and the real event is socket.__new__"
+      ]
+    },
+    {
+      "task": 12,
+      "commit": "e1a4730c",
+      "review": "TASK12_SPEC_COMPLIANCE=COMPLIANT_WITH_FINDINGS / TASK12_CODE_QUALITY=SOUND_WITH_FINDINGS",
+      "status": "IMPLEMENTED_REVIEWED_OPEN_FINDINGS",
+      "open": [
+        "T12-1 run_synthetic reimplements arm projection instead of composing produce_synthetic_arms, so duplicate/extra arms are accepted (Important)",
+        "T12-2 emitted payloads do not satisfy the schema_version they declare and verify_run does not schema-validate them (Important)"
+      ]
+    },
+    {
+      "task": 13,
+      "commit": "77d48507",
+      "status": "WHOLE_PACKAGE_VERIFICATION_PERFORMED"
+    }
+  ],
+  "root_e_internal_fix_commits": [
+    "f51ae69f",
+    "d29683bf",
+    "ca4e52f6",
+    "161ae681",
+    "326d7bf4",
+    "230068d5",
+    "e4947a1b"
+  ],
+  "produced_contract_deltas": [
+    {
+      "id": "E-DELTA-2",
+      "path_interface": "scripts/verify-workspace.sh source allowlist",
+      "reason": "hard-codes src/gate0/**; the approved src/gate1/** domain triggers 'unexpected source file exists outside authorized paths'",
+      "edited_by_root_e": false,
+      "status": "TRUE_SHARED_CONTRACT_DELTA"
+    }
+  ],
+  "reclassified_internal_findings": [
+    {
+      "id": "E-DELTA-1",
+      "final_disposition": "ROOT_E_INTERNAL_PLAN_COMPLIANCE_FINDING",
+      "basis": "plan requires closed error codes (Task 1 Step 3), a named Gate1Error code (Task 3 Step 1) and a stable failure code (Task 10); ErrorCode held three generic members and every failure identity lived only in a detail prefix",
+      "remediation_commit": "326d7bf4"
+    },
+    {
+      "id": "E-DELTA-3",
+      "final_disposition": "NEEDS_ARCHITECTURE_REVIEW",
+      "ambiguity": "'operation' is in both MATERIAL_DESCRIPTOR_FIELDS and _IDENTITY_FIELDS. Spec section 5 sentence 1 admits 'material capability/comparison fields' as treatment axes and its control list is prefaced 'as applicable', supporting axis-eligibility; spec section 4 says the descriptor 'identifies the operation and capability revision' and section 5's control list names 'operation/input mode', supporting axis-forbidden. Section 5's explicit non-axis enumeration (arm_id, record IDs, paths, ordering, policy decisions, provenance) omits operation, so the frozen authority does not settle it. fixture_kind and provenance_refs sit outside both named sets, but their observable behaviour already satisfies the frozen text (provenance may not be an axis; arms must share one synthetic/observed claim class), so no behaviour change is mandated pending the taxonomy decision.",
+      "edited_by_root_e": false
     }
   ],
   "open_problems": [
-    "Tasks 3-6 are pushed candidate lane branches but are not accepted or integrated into the execution branch.",
-    "Task 3 has stated unchecked schema/serialization consistency and adversarial coverage.",
-    "Task 6 independent review was interrupted before a verdict.",
-    "The workspace verifier reports four failures in this checkout: branch is not main, reference-pack source/map integrity, prototype .env.local absent/not ignored, and src/gate1/__init__.py outside the existing Gate-0-only source allowlist. Its tracked-file high-confidence secret scan passes. No verifier/shared-surface edit was authorized."
+    "Task 10 remains NOT terminally accepted: Critical finding T10-3 (comparison/descriptor semantic validation) is unremediated and the e4947a1b fixes have not had a scoped re-review.",
+    "Task 9 Important findings T9-1, T9-2, T9-3 remain open.",
+    "Task 11 Important finding T11-1 remains open.",
+    "Task 12 Important findings T12-1 and T12-2 remain open.",
+    "Broad read-only whole-branch review over 0150c839..e4947a1b was NOT performed in this closeout pass.",
+    "Minor findings across lanes A/B/C were adjudicated but not enumerated here; the lane reports are the record.",
+    "The workspace verifier reports four failures: branch is not main; reference-pack source/map integrity; prototype .env.local; and the src/gate1 allowlist (E-DELTA-2). Its high-confidence secret scan passes."
   ],
-  "produced_contract_deltas": [],
   "activity": {
+    "synthetic_only": "YES",
+    "certified": "NO",
     "real_benchmark_run": "NONE",
     "provider_activity": "NONE",
     "model_download": "NONE",
     "gate1_winner_declared": "NO",
+    "gate_promoted": "NO",
     "main_mutated": "NO",
     "sibling_root_mutated": "NO",
     "force_push_used": "NO"
