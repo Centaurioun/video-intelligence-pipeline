@@ -12,12 +12,13 @@ Current process reading order:
 
 1. `AGENTS.md`
 2. this current handoff
-3. `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
-4. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
-5. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
-6. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
-7. `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
-8. `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
+3. `docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md`
+4. `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+5. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
+6. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+7. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
+8. `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+9. `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
 
 ### Execution policy
 
@@ -74,16 +75,24 @@ Canonical evidence classes and exact temporal rules are unchanged.
 
 ### Immediate pre-Codex sequence
 
-No product Codex Goal has started merely because this policy exists.
+Canonical process-policy promotion and remote branch-hygiene/reduction are complete.
 
-The remaining preparation sequence is:
+Historical branch recovery is preserved through `archive/history/branch-preservation-v1` and the canonical recovery ledger at `.orchestration/maintenance/branch-hygiene-cleanup-v1/preservation-recovery.json`.
 
-1. verify this canonical policy promotion;
-2. separately perform the owner-directed repository branch-hygiene/reduction task;
-3. run Goal 0 non-destructive local/remote repository convergence/bootstrap;
-4. inspect the then-current executable code frontier;
-5. build the Execution Portfolio DAG and first parallel milestone Goals;
-6. only then start the substantive Codex execution portfolio.
+No substantive product Codex Goal has started merely because those repository-maintenance steps completed.
+
+The remaining preparation sequence is now:
+
+1. run one bounded S0 Codex local/remote synchronization on the primary local repository;
+2. preserve and inventory local-only branches/worktrees; do not destructively clean them;
+3. have a fresh ChatGPT verify the S0 report against current GitHub;
+4. run one non-implementation S1 Portfolio Bootstrap / Worktree Admin Codex session;
+5. derive/freeze the first Execution Portfolio DAG from actual current code/dependencies;
+6. create the dependency-safe root branches, linked worktrees, portfolio manifest, and task packets;
+7. independently verify S1;
+8. only then launch the first substantive parallel root Codex portfolio.
+
+Full bootstrap instructions are in `docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md`.
 
 The historical four-Gate controller topology below is not the mandatory current filesystem/execution topology for new product work.
 
