@@ -66,6 +66,7 @@ class SampleMeta:
     thumbnail_path: str | None
     active: bool
     thumbnail_status: str = THUMBNAIL_PRESENT
+    source_revision_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,7 @@ class SearchHit:
     timestamp_human: str
     thumbnail_path: str | None
     thumbnail_status: str
+    source_revision_id: str | None = None
 
 
 def pts_instant(pts: int, timebase_num: int, timebase_den: int) -> Fraction:
@@ -153,6 +155,7 @@ def exact_top_k(
                 timestamp_human=meta.timestamp_human,
                 thumbnail_path=meta.thumbnail_path,
                 thumbnail_status=meta.thumbnail_status,
+                source_revision_id=meta.source_revision_id,
             )
         )
 
@@ -172,6 +175,7 @@ def exact_top_k(
             timestamp_human=hit.timestamp_human,
             thumbnail_path=hit.thumbnail_path,
             thumbnail_status=hit.thumbnail_status,
+            source_revision_id=hit.source_revision_id,
         )
         for index, hit in enumerate(ordered, start=1)
     )
@@ -267,6 +271,7 @@ def exact_top_k_indexed(
                 timestamp_human=meta.timestamp_human,
                 thumbnail_path=meta.thumbnail_path,
                 thumbnail_status=meta.thumbnail_status,
+                source_revision_id=meta.source_revision_id,
             )
         )
 
@@ -286,6 +291,7 @@ def exact_top_k_indexed(
             timestamp_human=hit.timestamp_human,
             thumbnail_path=hit.thumbnail_path,
             thumbnail_status=hit.thumbnail_status,
+            source_revision_id=hit.source_revision_id,
         )
         for index, hit in enumerate(ordered, start=1)
     )
@@ -331,7 +337,9 @@ _ROW_METADATA_SQL = (
     "SELECT s.row_id, s.source_sha256, s.pts, s.timebase_num, s.timebase_den,"
     " s.timestamp_human, s.thumbnail_relpath, s.active,"
     " (SELECT path FROM source_locations WHERE source_sha256=s.source_sha256"
-    "  ORDER BY path LIMIT 1) AS source_path"
+    "  ORDER BY path LIMIT 1) AS source_path,"
+    " (SELECT source_revision_id FROM source_locations WHERE source_sha256=s.source_sha256"
+    "  ORDER BY path LIMIT 1) AS source_revision_id"
     " FROM samples s WHERE s.row_id < ? AND s.row_id IN ({placeholders})"
 )
 
@@ -356,6 +364,7 @@ def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
         thumbnail_path=relpath if status == THUMBNAIL_PRESENT else None,
         active=bool(row["active"]),
         thumbnail_status=status,
+        source_revision_id=row["source_revision_id"],
     )
 
 
@@ -615,6 +624,7 @@ def query_generation(
                     timestamp_human=hit.timestamp_human,
                     thumbnail_path=hit.thumbnail_path,
                     thumbnail_status=hit.thumbnail_status,
+                    source_revision_id=hit.source_revision_id,
                 )
                 for hit in hits
             )
