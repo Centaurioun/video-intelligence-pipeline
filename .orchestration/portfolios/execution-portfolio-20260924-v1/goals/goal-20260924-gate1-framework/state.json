@@ -214,12 +214,23 @@
       "tests_after": "132 passed (tests/gate1)"
     }
   ],
+  "task13_verification": {
+    "focused_gate1_suite": "PYTHONPATH=src python -m pytest tests/gate1 -q -> 224 passed",
+    "independent_verification_suite": "PYTHONPATH=src python -m pytest tests/gate1/unit/test_verifier.py tests/gate1/integration/test_synthetic_roundtrip.py -q -> 40 passed",
+    "gate0_baseline": "PYTHONPATH=src python -m pytest tests/gate0 -q -> 179 passed",
+    "implementation_era_paths": "implementation start 0150c8396ba39a2fa254edb7ff01c54ed5fb8a34..HEAD touches only src/gate1/**, schemas/gate1/**, tests/gate1/** plus Root-E goal-state bookkeeping under .orchestration/**; config/gate1/** was intentionally unused per the plan",
+    "frozen_authority_blobs": "spec aee89d889cc1d699e07a1d660be88c1cb0de973e and plan 85129c9f7c41c602bf481af9933a85102dfce0c4 both byte-identical at HEAD",
+    "shared_or_sibling_product_change": "NONE",
+    "forbidden_content_audit": "no provider/network import, no REAL branch, no winner/promotion/superiority claim (matches are prohibitions and tests asserting rejection), no label field in any pre-evaluation schema, evidence classes exactly the five canonical classes",
+    "workspace_verifier": "same four baseline failures as at the start of the continuation (branch is not main; reference-pack integrity; prototype .env.local; src/gate1/** outside the hard-coded src/gate0 allowlist). High-confidence tracked-file secret scan PASSES.",
+    "tracked_build_artifacts": "NONE (no __pycache__, .pyc, or .pytest_cache tracked)"
+  },
   "open_problem_ids": [],
   "open_problems": [
-    "Tasks 3-6 candidates are integrated and their ACCEPT_AFTER_BOUNDED_FIX conditions are satisfied; no further remediation is outstanding for those tasks.",
-    "Approved-plan Tasks 7-13 remain unimplemented (no ranking, evaluation, artifacts, verifier, control, or integration surface exists yet).",
-    "Mode and ArtifactKind are named in the approved plan's interface block but were never created by Task 1, and src/gate1/types.py is exclusively Task 1's writer path. Tasks 9 and 11 must therefore define them inside their own owned modules (artifacts.py, control.py); editing types.py would violate path ownership of an accepted task.",
-    "No jsonschema package is installed and the approved plan states no new package is required, so persisted-artifact schema validation in Tasks 9-12 must be structural stdlib validation."
+    "Tasks 3-13 of the approved plan are implemented, integrated, and pass their focused, plan Step-4, full Gate-1, and Gate-0 baseline suites. All four candidate dispositions have satisfied acceptance conditions.",
+    "Root E has NOT been certified: passing synthetic tests establishes only that the local/synthetic framework invariants behave as implemented. It is not scientific validity, real capability, a real winner, or Gate readiness.",
+    "PRODUCED_CONTRACT_DELTA E-DELTA-1 (frozen ErrorCode vocabulary) and E-DELTA-3 (descriptor field classification) remain recorded but unedited; E-DELTA-2 (workspace-verifier source allowlist) remains an applicability failure, not a Gate-1 test failure.",
+    "Global project handoff/state documents were intentionally NOT edited by Root E per docs/project/STATE_MAINTENANCE_PROTOCOL.md section 2; independent reconciliation owns that update on canonical main."
   ],
   "produced_contract_deltas": [
     {
