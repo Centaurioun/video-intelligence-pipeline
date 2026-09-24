@@ -74,6 +74,21 @@ def test_plan_requires_decision_and_pins_evidence(monkeypatch):
     assert captured["kwargs"]["policy_decision_ref"] == "policy"
 
 
+def test_plan_revision_must_match_explicit_decision_revision(monkeypatch):
+    install_gate3_editorial(monkeypatch)
+    decision = editorial_decision(
+        decision_id="d", principal_kind="SYNTHETIC_HUMAN", principal_ref="fixture:x",
+        refinement_id="r", plan_revision=1, rationale="keep the action",
+        fixture_scope="SYNTHETIC_FIXTURE",
+    )
+    with pytest.raises(ValueError, match="plan revision must match decision revision"):
+        build_edit_plan(
+            plan_id="p", plan_revision=2,
+            refinement={"refinement_id": "r", "evidence_digest": "e"},
+            decision=decision, placements=[], source_revision_ids=["src"],
+        )
+
+
 def test_source_digest_pin_rejects_substitution(monkeypatch):
     install_gate3_editorial(monkeypatch)
     decision = editorial_decision(

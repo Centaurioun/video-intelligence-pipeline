@@ -60,6 +60,7 @@ def build_edit_plan(
     policy_decision_ref: str | None = None,
     plan_scope: str = "SYNTHETIC_FIXTURE",
     pinned_source_digest: str | None = None,
+    prior_revision: Any | None = None,
 ) -> Any:
     """Build a versioned Gate-3 plan with all authority pins explicit.
 
@@ -76,10 +77,22 @@ def build_edit_plan(
         raise ValueError("refinement_id is required")
     if not isinstance(evidence_digest, str) or not evidence_digest:
         raise ValueError("evidence_digest is required")
+    if not isinstance(plan_revision, int) or isinstance(plan_revision, bool) or plan_revision < 1:
+        raise ValueError("plan_revision must be a positive integer")
     if decision is None:
         raise ValueError("an explicit editorial decision is required")
     if getattr(decision, "decided_on_refinement", None) != refinement_id:
         raise ValueError("decision must bind the selected refinement")
+    if getattr(decision, "decided_on_revision", None) != plan_revision:
+        raise ValueError("plan revision must match decision revision")
+    if plan_revision == 1:
+        if prior_revision is not None:
+            raise ValueError("revision 1 cannot have a prior revision")
+    elif prior_revision is None:
+        raise ValueError("revision after 1 requires the immediate prior revision")
+    elif (getattr(prior_revision, "plan_id", None) != plan_id
+          or getattr(prior_revision, "plan_revision", None) != plan_revision - 1):
+        raise ValueError("prior revision must have the same plan_id and immediately precede this revision")
     if not source_revision_ids:
         raise ValueError("source revision identity is required")
     if plan_scope == "SYNTHETIC_FIXTURE":
@@ -111,16 +124,35 @@ def build_edit_plan(
         except (TypeError, ValueError):
             effective_decision = decision
 
+    if prior_revision is not None and getattr(prior_revision, "plan_scope", None) != effective_scope:
+        raise ValueError("prior revision must have a compatible plan scope")
+
+    pinned_refinements = {refinement_id: dict(refinement)}
+    pinned_decisions = {refinement_id: effective_decision}
+    pinned_evidence_digests = {refinement_id: evidence_digest}
+    if prior_revision is not None:
+        from gate3.plan import new_revision
+
+        return new_revision(
+            prior_revision,
+            placements=list(placements),
+            pinned_refinements=pinned_refinements,
+            pinned_decisions=pinned_decisions,
+            source_revision_ids=list(source_revision_ids),
+            policy_decision_ref=policy_decision_ref,
+            pinned_evidence_digests=pinned_evidence_digests,
+        )
+
     return EditPlanRevision(
         plan_id,
         plan_revision,
         list(placements),
-        {refinement_id: dict(refinement)},
-        {refinement_id: effective_decision},
+        pinned_refinements,
+        pinned_decisions,
         list(source_revision_ids),
         plan_scope=effective_scope,
         policy_decision_ref=policy_decision_ref,
-        pinned_evidence_digests={refinement_id: evidence_digest},
+        pinned_evidence_digests=pinned_evidence_digests,
     )
 
 

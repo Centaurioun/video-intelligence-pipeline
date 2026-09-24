@@ -37,7 +37,33 @@
         "requested_modification": {"type": ["string", "null"]},
         "accepted_sub_interval_ref": {"type": ["string", "null"]},
         "supersedes": {"anyOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]}
-      }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"decision_class": {"const": "ACCEPT"}}},
+          "then": {"properties": {
+            "disposition": {"const": "ACCEPTED_FOR_PLAN"},
+            "plan_action": {"const": "BUILD_REAL_PLAN"},
+            "requested_modification": {"type": "null"}
+          }}
+        },
+        {
+          "if": {"properties": {"decision_class": {"const": "REJECT"}}},
+          "then": {"properties": {
+            "disposition": {"const": "REJECTED"},
+            "plan_action": {"const": "NONE"},
+            "requested_modification": {"type": "null"}
+          }}
+        },
+        {
+          "if": {"properties": {"decision_class": {"const": "MODIFY"}}},
+          "then": {"properties": {
+            "disposition": {"const": "MODIFICATION_REQUESTED"},
+            "plan_action": {"const": "NONE"},
+            "requested_modification": {"type": "string", "minLength": 1}
+          }}
+        }
+      ]
     }
   }
 }

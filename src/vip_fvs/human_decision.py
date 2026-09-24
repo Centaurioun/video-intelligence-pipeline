@@ -135,6 +135,9 @@ def create_human_decision(*, bundle: ReviewBundle, decision_id: str, principal_k
     if not isinstance(bundle, ReviewBundle):
         raise TypeError("bundle must be a ReviewBundle")
     bp = bundle.payload
+    if (bp.get("review_status") != "AWAITING_EDITORIAL_DECISION" or
+            bp.get("decision") is not None):
+        raise ValueError("ReviewBundle must await an editorial decision and have null decision")
     payload = {
         "decision_id": decision_id, "bundle_record_digest": bundle.record_digest,
         "bundle_dependency_digest": bundle.dependency_digest, "principal_kind": principal_kind,

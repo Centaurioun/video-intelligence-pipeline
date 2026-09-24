@@ -1,0 +1,25 @@
+{
+  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "blocker": null,
+  "changed_paths": [
+    "src/vip_fvs/editorial_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan_revision.py"
+  ],
+  "contract_delta": null,
+  "disposition": "TERMINAL_INACTIVE_BUILD_HANDOFF_VERIFIED",
+  "goal_id": "goal-20260924-editorial-pipeline",
+  "head_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "lane_id": "LANE-D17",
+  "model": "gpt-6-luna",
+  "open_problems": [
+    "Ordinary pytest collection imports vip_fvs.__init__ and fails because NumPy is absent in the existing test environment; focused files pass when the package initializer is bypassed. No dependency was installed."
+  ],
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "reasoning": "medium",
+  "root_id": "root-editorial-pipeline-generalization",
+  "schema_version": "root-lane-state.v1",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D17.json",
+  "status": "TERMINAL_INACTIVE",
+  "task": "Support attributable sequential Gate-3 edit plan revisions via new_revision; preserve explicit decision and plan pins; own editorial_plan.py and new revision tests.",
+  "test_results": "Root focused combined suite: 64 passed. Chronological RED not observed; earlier efficacy recovery was confounded for part of tests by package stub import issue."
+}

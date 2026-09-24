@@ -189,12 +189,22 @@ def _no_overlap_gate(placement_records, check_no_overlap):
         return False
 
 
-def render_media_ffmpeg(source_path, out_path, intervals, *, timescale):
+def render_media_ffmpeg(source_path, out_path, intervals, *, timescale, runner=None):
     """Materialize ACTUAL decodable output media over the measured source-native intervals.
 
     ``trim``/``setpts`` are driven by exact rational source-native tick/timebase seconds -- not by a
     nominal frame rate -- and the result is a real, re-encoded, ffprobe-decodable media file.
     """
+    source=pathlib.Path(source_path)
+    out=pathlib.Path(out_path)
+    try:
+        aliases=source.resolve()==out.resolve()
+        if not aliases and source.exists() and out.exists():
+            aliases=source.samefile(out)
+    except OSError as exc:
+        raise ValueError("could not verify source/output identity") from exc
+    if aliases:
+        raise ValueError("source media cannot be the render output")
     ffmpeg = require_tool("ffmpeg")
     parts, labels = [], []
     for i, (start_ticks, end_ticks) in enumerate(intervals):
@@ -204,11 +214,10 @@ def render_media_ffmpeg(source_path, out_path, intervals, *, timescale):
         labels.append(f"[v{i}]")
     chain = ";".join(parts) + ";" + "".join(labels) + \
         f"concat=n={len(labels)}:v=1:a=0[out]"
-    out = pathlib.Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = [ffmpeg, "-v", "error", "-y", "-i", str(source_path), "-filter_complex", chain,
            "-map", "[out]", "-c:v", "libx264", "-bf", "0", "-pix_fmt", "yuv420p", str(out)]
-    r = subprocess.run(cmd, text=True, capture_output=True)
+    r = (subprocess.run if runner is None else runner)(cmd, text=True, capture_output=True)
     if r.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
         raise PrototypeError(f"media render failed: {r.stderr[-800:]}")
     return {"path": str(out), "sha256": sha256_file(out), "byte_count": out.stat().st_size,

@@ -43,6 +43,19 @@ def _require(cond,msg):
     if not cond:raise ValueError(msg)
 
 
+def _refuse_source_output_alias(source_path,out_path):
+    """Fail closed when an output path names the source file itself."""
+    source=pathlib.Path(source_path)
+    output=pathlib.Path(out_path)
+    try:
+        aliases=source.resolve()==output.resolve()
+        if not aliases and source.exists() and output.exists():
+            aliases=source.samefile(output)
+    except OSError as exc:
+        raise ValueError("could not verify source/output identity") from exc
+    _require(not aliases,"source media cannot be the render output")
+
+
 def _checked_placement(placement):
     """Checked admission for a placement: a mapping with a well-formed, non-production interval.
 
@@ -171,6 +184,7 @@ def _plan_cross_bind(plan,identity):
 
 def render_synthetic(*,source_path,out_path,placement,mapping_artifact_ref,producer_attempt_id):
     """Render a synthetic artifact and attribute it by its own measured output bytes."""
+    _refuse_source_output_alias(source_path,out_path)
     _require(isinstance(mapping_artifact_ref,str) and mapping_artifact_ref.strip(),
              "mapping_artifact_ref must be a non-empty provenance ref")
     _require(isinstance(producer_attempt_id,str) and producer_attempt_id.strip(),
@@ -248,6 +262,8 @@ class SyntheticRenderAdapter:
         if out_path is None:
             import tempfile
             out_path=str(pathlib.Path(tempfile.mkdtemp(prefix="fr15-render-"))/"rendered.bin")
+        if kwargs.get("source_path") is not None:
+            _refuse_source_output_alias(kwargs["source_path"],out_path)
         payload={"adapter_id":ADAPTER_ID,"render_kind":RENDER_KIND,"scope":SYNTHETIC_SCOPE,"plan":plan}
         blob=b"G3RENDER\0"+json.dumps(payload,sort_keys=True,default=str).encode()
         p=pathlib.Path(out_path);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(blob)

@@ -1,0 +1,19 @@
+{
+  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "blocker": null,
+  "changed_paths": [
+    "src/vip_fvs/editorial_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan.py"
+  ],
+  "goal_id": "goal-20260924-editorial-pipeline",
+  "lane_id": "LANE-D14",
+  "model": "gpt-6-luna",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "reasoning": "medium",
+  "root_id": "root-editorial-pipeline-generalization",
+  "schema_version": "root-lane-state.v1",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D14.json",
+  "status": "TERMINAL_INACTIVE",
+  "task": "Gate-3 editorial decision to plan revision binding with tests; owns src/vip_fvs/editorial_plan.py and tests/vip_fvs/unit/test_editorial_plan.py",
+  "test_results": "Root focused combined suite: 64 passed through existing .venv-gate0 using in-process package stub. Chronological RED not observed; efficacy recovery result not conclusive due stub import issue."
+}

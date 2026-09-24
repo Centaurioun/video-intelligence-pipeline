@@ -1,0 +1,137 @@
+{
+  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "branch": "execution/execution-portfolio-20260924-v1/editorial-pipeline",
+  "changed_paths": [
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/state.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D01.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D02.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D03.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D04.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D05.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D06.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D07.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D08.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D09.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D10.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D11.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D12.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D13.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D14.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D15.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D16.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D17.json",
+    "schemas/vip_fvs/human_decision.json",
+    "src/gate3/functional_prototype.py",
+    "src/gate3/render_adapter.py",
+    "src/vip_fvs/editorial_plan.py",
+    "src/vip_fvs/human_decision.py",
+    "tests/gate3/test_render_path_safety.py",
+    "tests/vip_fvs/unit/test_editorial_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan_revision.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/unit/test_human_decision_schema.py"
+  ],
+  "force_push_used": false,
+  "goal_id": "goal-20260924-editorial-pipeline",
+  "lane_state_dir": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes",
+  "launch_state": "READY",
+  "main_mutated": false,
+  "model_resolution": {
+    "effective_model_metadata": "NOT_EXPOSED_BY_CHILD_STATUS_API",
+    "frozen_for_goal": true,
+    "reasoning": "medium",
+    "requested_family": "LUNA",
+    "requested_reasoning": "medium",
+    "resolution_basis": "collaboration.spawn_agent supported-model metadata lists gpt-6-luna and medium",
+    "resolved_model": "gpt-6-luna"
+  },
+  "open_problems": [
+    {
+      "frontier_impact": "REAL_SOURCE_TEMPORAL_AUTHORITY",
+      "id": "D-PROV-1",
+      "owner": "Portfolio convergence/authorized owner",
+      "status": "OPEN_CONTRACT_BOUNDARY",
+      "summary": "real_source_service interval selector does not compare locator timebase with probe timebase and merges frame/packet PTS; outside Root-D write domain."
+    },
+    {
+      "frontier_impact": "DECISION_TO_PLAN_REVISION",
+      "id": "D-REALPLAN-1",
+      "owner": "Portfolio convergence/authorized owner",
+      "status": "OPEN_CONTRACT_BOUNDARY",
+      "summary": "src/vip_fvs/real_plan.py::build_real_edit_plan projects decision.target_plan_revision but does not compare it with plan_revision argument; outside Root-D write domain."
+    },
+    {
+      "frontier_impact": "PROCESS_COMPLIANCE",
+      "id": "D-ENV-1",
+      "owner": "Root-D record",
+      "status": "RECORDED_NO_REPO_MUTATION",
+      "summary": "LANE-D13 created /tmp/root-d-lane-d13 and installed pytest/numpy/Pillow with uv and package-registry network despite packet S1 dependency_installation not authorized. Not used for root verification; no repo or lockfile mutation."
+    }
+  ],
+  "parallelism": {
+    "active_useful_children_observed": 0,
+    "distinct_lanes_dispatched": 17,
+    "exclusive_root_worktree_lanes": true,
+    "observed_high_water": "At least 7 concurrent active in one captured status snapshot; exact historical peak unavailable. 17 distinct lanes dispatched.",
+    "preflight": "COMPLETE",
+    "terminal_lanes": 17
+  },
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "process_deviations": [
+    {
+      "details": "Created /tmp/root-d-lane-d13 and installed pytest/numpy/Pillow through uv using package registry network although task packet S1 disallows dependency installation. Exact resolved versions not preserved. Root did not use that environment; no repository or lockfile change.",
+      "id": "D-ENV-1",
+      "lane_id": "LANE-D13",
+      "status": "RECORDED_NO_REPO_MUTATION"
+    }
+  ],
+  "produced_contract_deltas": [
+    {
+      "compatibility": "Out of Root-D write domain; retain for convergence/owner adjudication.",
+      "id": "D-PROV-1",
+      "interface": "_source_pts_interval / _observed_pts",
+      "issue": "Selected PTS are assembled from frame and packet presentation fields and locator timebase is not cross-checked against measured probe timebase; exact boundary authority may be ambiguous.",
+      "known_consumer": "real source service to refinement adapter",
+      "path": "src/vip_fvs/real_source_service.py",
+      "status": "PROVISIONAL_NEEDS_CONVERGENCE",
+      "type": "PRODUCED_CONTRACT_DELTA"
+    },
+    {
+      "compatibility": "Out of Root-D write domain; Root-D adapter enforces revision binding in editorial_plan.py only. Resolve in convergence/authorized owner.",
+      "id": "D-REALPLAN-1",
+      "interface": "build_real_edit_plan",
+      "issue": "Human decision binds target_plan_revision, but constructor can receive a different plan_revision and produces the plan from that argument.",
+      "path": "src/vip_fvs/real_plan.py",
+      "status": "CONFIRMED_OUT_OF_SCOPE",
+      "type": "PRODUCED_CONTRACT_DELTA"
+    }
+  ],
+  "production_eligible": false,
+  "root_id": "root-editorial-pipeline-generalization",
+  "schema_version": "root-goal-state.v1",
+  "semantic_timestamp_status": "Candidate ingress remains semantic_seconds, MATCHED, binding_eligible=false; exact boundaries come from measured integer source PTS only.",
+  "sibling_root_mutated": false,
+  "source_immutability": "No source media was opened or mutated. Added fail-closed resolved-path and hardlink alias guards for synthetic render output; focused alias tests pass.",
+  "start_head": "b54f6e2d19cb8b080477669705c115865553034c",
+  "status": "ROOT_D_IMPLEMENTATION_COMPLETE_PENDING_COMMIT",
+  "temporal_authority_status": "Root-D path uses source-native integer PTS and rational measured timebase; no seconds x nominal FPS conversion. D-PROV-1 remains out-of-scope issue in real_source_service.",
+  "tests": {
+    "focused_result": "64 passed using existing .venv-gate0 with in-process vip_fvs package stub",
+    "full_integration": "NOT_OBSERVED: ordinary pytest collection imports unavailable numpy from vip_fvs package; task packet forbids dependency installation",
+    "heavy_ffmpeg": "NOT_RUN",
+    "static": "git diff --check and py_compile pass",
+    "workspace_verifier": {
+      "failures": [
+        "local branch is not main (execution branch is required)",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored",
+        "source file outside Gate-0-only verifier allowlist: src/vip_fvs/real_receipt.py"
+      ],
+      "git_diff_check": "PASS",
+      "result": "FAIL_EXPECTED_BASELINE_MISMATCHES",
+      "secret_scan": "PASS: no high-confidence patterns in staged files"
+    }
+  },
+  "unpark_condition": "SATISFIED_BY_EXPLICIT_OWNER_AUTHORIZATION_2026-09-24",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/editorial-pipeline"
+}

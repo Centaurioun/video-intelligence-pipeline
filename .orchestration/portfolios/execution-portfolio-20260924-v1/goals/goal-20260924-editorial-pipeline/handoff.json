@@ -1,0 +1,59 @@
+{
+  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "blocker_state": "NO_ROOT_D_EXECUTION_BLOCKER; TWO_OUT_OF_SCOPE_CONTRACT_DELTAS_DEFERRED_TO_CONVERGENCE; ONE_RECORDED_PROCESS_DEVIATION",
+  "changed_paths": [
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/state.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D01.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D02.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D03.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D04.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D05.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D06.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D07.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D08.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D09.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D10.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D11.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D12.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D13.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D14.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D15.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D16.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D17.json",
+    "schemas/vip_fvs/human_decision.json",
+    "src/gate3/functional_prototype.py",
+    "src/gate3/render_adapter.py",
+    "src/vip_fvs/editorial_plan.py",
+    "src/vip_fvs/human_decision.py",
+    "tests/gate3/test_render_path_safety.py",
+    "tests/vip_fvs/unit/test_editorial_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan_revision.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/unit/test_human_decision_schema.py"
+  ],
+  "contract_deltas": [
+    "D-PROV-1",
+    "D-REALPLAN-1"
+  ],
+  "focused_result": "64 passed",
+  "goal_id": "goal-20260924-editorial-pipeline",
+  "head_sha": "PENDING_COMMIT",
+  "open_problem_ids": [
+    "D-PROV-1",
+    "D-REALPLAN-1",
+    "D-ENV-1"
+  ],
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-editorial-pipeline-generalization",
+  "schema_version": "root-goal-handoff.v1",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/state.json",
+  "test_entrypoints": [
+    "tests/gate3/test_fvs_synthetic.py",
+    "tests/gate3/test_render_path_safety.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/unit/test_editorial_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan_revision.py",
+    "tests/vip_fvs/unit/test_human_decision_schema.py",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py"
+  ]
+}

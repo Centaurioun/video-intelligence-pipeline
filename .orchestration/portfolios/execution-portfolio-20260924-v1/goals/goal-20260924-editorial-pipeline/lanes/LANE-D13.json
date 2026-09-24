@@ -1,0 +1,22 @@
+{
+  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "blocker": null,
+  "changed_paths": [
+    "src/vip_fvs/human_decision.py",
+    "tests/vip_fvs/unit/test_human_decision.py"
+  ],
+  "contract_delta": null,
+  "goal_id": "goal-20260924-editorial-pipeline",
+  "head_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "lane_id": "LANE-D13",
+  "model": "gpt-6-luna",
+  "open_problems": [],
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "reasoning": "medium",
+  "root_id": "root-editorial-pipeline-generalization",
+  "schema_version": "root-lane-state.v1",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D13.json",
+  "status": "TERMINAL_INACTIVE",
+  "task": "Human decision awaiting-state guard with tests; owns src/vip_fvs/human_decision.py and tests/vip_fvs/unit/test_human_decision.py",
+  "test_results": "Lane reports 29 passed using temporary /tmp environment after installing pytest, numpy, Pillow through uv and package-registry network. This violated packet S1 no-install restriction; not used by root. Root independently verified in existing env through test-only package stub."
+}
