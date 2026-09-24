@@ -264,3 +264,11 @@ def test_registry_payload_versions_agree_with_the_shipped_schemas():
         const = json.loads(schema_path.read_text()).get("properties", {}).get("schema_version", {}).get("const")
         if const is not None:
             assert spec.payload_schema_version == const, spec.artifact_id
+
+
+def test_cyclic_parent_reference_fails_closed():
+    """Equal-order artifacts could otherwise form a cycle that the order rule allows."""
+    first = ArtifactSpec("a", "a.json", "RESULT", "a.v1", None, "runner", "result", "json", 0, ("b",))
+    second = ArtifactSpec("b", "b.json", "RESULT", "b.v1", None, "runner", "result", "json", 0, ("a",))
+    with pytest.raises(Gate1Error, match="CYCLIC_ARTIFACT_REFERENCE"):
+        validate_registry(ArtifactRegistry("synthetic-v1", (first, second)))

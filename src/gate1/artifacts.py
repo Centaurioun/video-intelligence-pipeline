@@ -123,6 +123,25 @@ def validate_registry(registry: ArtifactRegistry) -> None:
                 _fail("DANGLING_ARTIFACT_REFERENCE", f"{spec.artifact_id} -> {parent}")
             if known[parent].order > spec.order:
                 _fail("STAGE_INAPPROPRIATE_REFERENCE", f"{spec.artifact_id} -> {parent}")
+    # The order rule alone cannot exclude a cycle among equal-order artifacts.
+    done: set[str] = set()
+    for spec in registry.specs:
+        stack: list[tuple[str, bool]] = [(spec.artifact_id, False)]
+        on_path: set[str] = set()
+        while stack:
+            node, expanded = stack.pop()
+            if expanded:
+                on_path.discard(node)
+                done.add(node)
+                continue
+            if node in done:
+                continue
+            if node in on_path:
+                _fail("CYCLIC_ARTIFACT_REFERENCE", node)
+            on_path.add(node)
+            stack.append((node, True))
+            for parent in known[node].parents:
+                stack.append((parent, False))
 
 
 def registry_digest(registry: ArtifactRegistry) -> str:
