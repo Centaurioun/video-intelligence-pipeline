@@ -14,7 +14,7 @@
 
 Define a bounded, deterministic, local/synthetic apparatus that measures and falsifies reliability and scale properties of the current Root-C persistent-index and multi-source retrieval path. The apparatus records what was preregistered, what was attempted, whether the protocol was valid, what outcomes were observed, and whether any result makes a named mechanism eligible for a later evaluation.
 
-The legitimate result is `NO_DEFICIT_OBSERVED` within the tested synthetic envelope. A synthetic result does not establish archive reliability, production capacity, or a production service-level objective.
+A legitimate result may be `NO_DEFICIT_OBSERVED` within the tested synthetic envelope; a valid preregistered run may instead produce another admissible disposition, including `DEFICIT_REPRODUCED`, without changing the frozen decision rule. Synthetic evidence does not establish archive reliability, production capacity, or a production service-level objective.
 
 ## 2. Exact baseline and authority lineage
 
