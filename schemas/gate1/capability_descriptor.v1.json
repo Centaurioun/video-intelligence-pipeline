@@ -79,10 +79,34 @@
       "type": "string"
     },
     "canonical_space_ref": {
-      "$ref": "#/$defs/typedRef"
+      "type": "object",
+      "required": [
+        "space_id"
+      ],
+      "properties": {
+        "space_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "canonical_representation_ref": {
-      "$ref": "#/$defs/typedRef"
+      "type": "object",
+      "required": [
+        "representation_id"
+      ],
+      "properties": {
+        "representation_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "config_digest": {
       "type": "string",

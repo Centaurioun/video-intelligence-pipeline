@@ -112,7 +112,9 @@
         "FAILED",
         "CANCELLED",
         "BLOCKED"
-      ]
+      ],
+      "type": "string",
+      "minLength": 1
     },
     "provider_status": {
       "enum": [
@@ -140,9 +142,6 @@
       "items": {
         "$ref": "#/$defs/typedRef"
       }
-    },
-    "stage": {
-      "type": "string"
     }
   },
   "additionalProperties": false,

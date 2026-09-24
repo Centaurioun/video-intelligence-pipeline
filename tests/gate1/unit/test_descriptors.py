@@ -130,6 +130,36 @@ def test_schema_partitions_and_python_contract_stay_aligned():
     assert {"ranking_artifact_ref", "ranking_artifact_digest", "evaluation_input_refs", "report_artifact_ref"} <= set(evaluation["properties"])
 
 
+def test_envelope_schema_uses_only_kind_as_discriminator():
+    root = Path(__file__).parents[3] / "schemas" / "gate1"
+    for name in ("ranking", "candidate", "arm_output", "evaluation"):
+        schema = json.loads((root / f"{name}_envelope.v1.json").read_text())
+        assert "stage" not in schema["properties"]
+    from gate1.descriptors import validate_envelope
+
+    with pytest.raises(Gate1Error, match="UNKNOWN_ENVELOPE_FIELD"):
+        validate_envelope({"comparison_id": "cmp", "protocol_id": "p", "arm_id": "a", "run_id": "r", "attempt_id": "t", "stage_status": "SUCCEEDED", "stage": "ranking"}, "ranking")
+
+
+def test_schema_scalar_reference_domains_and_nonempty_fields_match_python():
+    root = Path(__file__).parents[3] / "schemas" / "gate1"
+    for name in ("ranking", "candidate", "arm_output", "evaluation"):
+        props = json.loads((root / f"{name}_envelope.v1.json").read_text())["properties"]
+        for field, identifier in (("capability_ref", "capability_id"), ("split_ref", "split_id"), ("ranking_artifact_ref", "artifact_id"), ("report_artifact_ref", "report_artifact_id")):
+            if field not in props:
+                continue
+            schema = props[field]
+            assert schema["required"] == [identifier]
+            assert set(schema["properties"]) == {identifier}
+        for field in ("comparison_id", "protocol_id", "arm_id", "run_id", "attempt_id"):
+            assert props[field]["minLength"] == 1
+        assert props["stage_status"]["minLength"] == 1
+    descriptor_props = json.loads((root / "capability_descriptor.v1.json").read_text())["properties"]
+    for field, identifier in (("canonical_space_ref", "space_id"), ("canonical_representation_ref", "representation_id")):
+        assert descriptor_props[field]["required"] == [identifier]
+        assert set(descriptor_props[field]["properties"]) == {identifier}
+
+
 @pytest.mark.parametrize("kind", ["ranking", "candidate", "arm_output"])
 def test_each_pre_evaluation_envelope_rejects_label_fields_and_label_refs(kind):
     from gate1.descriptors import validate_envelope
