@@ -54,13 +54,21 @@ The accepted real-source FVS / bounded non-production preview evidence and histo
 
 ### Immediate next sequence
 
+Canonical process-policy promotion and remote branch hygiene are complete.
+
 Before substantive Codex execution:
 
-1. complete/verify canonical process-policy promotion;
-2. run the separate branch-hygiene task;
-3. run Goal 0 non-destructive local/remote convergence/bootstrap;
-4. derive the current Execution Portfolio DAG from actual code/dependencies;
-5. launch only genuinely independent root milestone Goals.
+1. run S0 bounded local/remote synchronization on the primary local repository;
+2. preserve/inventory local-only branches and legacy worktrees without deleting them;
+3. run S1 Portfolio Bootstrap / Worktree Admin with **no product implementation**;
+4. derive/freeze the current Execution Portfolio DAG from actual code/dependencies;
+5. prepare the first approximately four dependency-safe root branches/worktrees/task packets;
+6. independently verify that bootstrap;
+7. launch only genuinely independent root milestone Goals.
+
+Current bootstrap contract:
+
+`docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md`
 
 Do not reuse the old one-root/four-permanent-Gate-worktree topology as a mandatory current execution structure merely because it remains documented historically below.
 
