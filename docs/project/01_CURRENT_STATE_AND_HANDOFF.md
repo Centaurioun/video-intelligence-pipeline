@@ -74,6 +74,19 @@ Current additive DeepSeek return:
 Historical migration handoff remains preserved at:
 `.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/handoff.json`
 
+### Root G — Real-Source Editorial Contract Closure
+
+- Branch: `execution/execution-portfolio-20260924-v1/real-source-editorial-contract-closure`
+- Root base/head: `d3b477db97541d7cd2775e7c42381eb4875de519`
+- Admin authority/task packet are materialized and design-only; implementation remains unauthorized.
+- First design report returned `DESIGN_READY_FOR_OWNER_REVIEW / BOUNDED`, but owner review found two load-bearing corrections required before approval.
+- **G-Q1 contradiction:** the report simultaneously requires `decision.target_plan_revision == plan_revision` for every build and states that a decision targeting revision 1 may authorize revision 2. Corrected candidate ruling: the **newly supplied decision** for revision N must target N exactly; a prior revision may retain older decisions through the prior-plan lineage.
+- **G-Q2 overdesign:** no new independent container parser invocation is needed in Root G. `refinement_adapter.py` already constructs the authoritative Gate-3 PTS table from `parse_iso_bmff_timing(...).media_timescale`; the returned measured refinement record therefore provides the independent byte-measured timebase. Root G should compare the probe timebase against that authoritative measured record before publishing the ReviewBundle, preferably by exact rational equivalence rather than raw unreduced tuple identity.
+- Frame/presentation-only endpoint authority remains the preferred D-PROV closure; packet-only PTS must not become exact edit-boundary authority. Existing `_observed_pts` union behavior may remain as a non-authoritative compatibility/helper surface if a separate authoritative frame-PTS helper is used.
+- D-PROV-1 and D-REALPLAN-1 are VERIFIED repository Problem/contract-delta records on frozen Root D, not merely owner shorthand.
+- The recorded G-vs-Root-D test ownership conflict remains binding in the 2026-09-25 expansion authority even though historical Root-D lane records only claim specific test files. An exact-path owner amendment is still required before Root-G test writes.
+- Current status: `DESIGN_CORRECTION_REQUIRED_BEFORE_OWNER_APPROVAL`. No spec/plan/implementation yet.
+
 ### Other execution roots
 
 - Root B semantic-core terminal remote: `c308fe2b8e2a942bbe995e454c044c284de1b1f4`; no rerun without new evidence.
