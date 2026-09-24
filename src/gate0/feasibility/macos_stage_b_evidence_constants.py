@@ -34,7 +34,19 @@ FixtureMutationOpcode = Enum('FixtureMutationOpcode', {'SET_SCALAR': 'SET_SCALAR
 StdinMode = Enum('StdinMode', {'NONE': 'NONE', 'EXACT_BYTES': 'EXACT_BYTES'})
 SyntheticSourceArtifactKind = Enum('SyntheticSourceArtifactKind', {'PYTHON_SOURCE': 'PYTHON_SOURCE', 'DEPENDENCY_MANIFEST': 'DEPENDENCY_MANIFEST', 'IMPORT_RESOLUTION_FIXTURE': 'IMPORT_RESOLUTION_FIXTURE'})
 
-EvidenceDagError = make_dataclass('EvidenceDagError', [('code', Any), ('reason', Any)], frozen=True)
+@dataclass(frozen=True)
+class EvidenceDagError(Exception):
+    """The single governed failure surface of the closed evidence grammar.
+
+    The plan-owned manifest fixes this type's field order as exactly
+    ``code, reason``.  It is also the ``governed_error_type`` of the plan-owned
+    callables, so it must be a real raisable and catchable exception surface.
+    """
+    code: Any
+    reason: Any
+
+    def __str__(self):
+        return f"{self.code}:{self.reason}"
 CanonicalizationResult = make_dataclass('CanonicalizationResult', [('family', Any), ('reason', Any), ('canonical_target', Any), ('symlink_hops', Any)], frozen=True)
 CensusNamespaceRow = make_dataclass('CensusNamespaceRow', [('scope_tag', Any), ('relative_path_utf8', Any), ('entry_kind', Any), ('raw_link_target', Any), ('canonicalization_result', Any), ('canonical_target', Any)], frozen=True)
 NativeManifestRow = make_dataclass('NativeManifestRow', [('scope_tag', Any), ('relative_path_utf8', Any), ('sha256_hex', Any)], frozen=True)
