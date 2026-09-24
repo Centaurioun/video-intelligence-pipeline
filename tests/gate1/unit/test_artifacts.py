@@ -201,3 +201,17 @@ def test_shipped_registry_schema_declares_the_same_fourteen_paths():
                 for item in schema["properties"]["artifacts"]["prefixItems"]]
     assert declared == [spec.path for spec in synthetic_v1_registry().specs]
     assert set(declared) == EXPECTED_PATHS
+
+
+def test_payload_failure_does_not_poison_the_destination(tmp_path):
+    """T9-3: a bad payload must not leave a partially written run root."""
+    broken = payloads()
+    broken["unit_dispositions.jsonl"] = None
+    destination = tmp_path / "partial"
+    with pytest.raises(Gate1Error):
+        write_run(broken, destination)
+    assert not (destination / ARTIFACT_MANIFEST_PATH).exists()
+    # The destination was left usable: a corrected run into the same root succeeds.
+    manifest = write_run(payloads(), destination)
+    assert manifest.registry_digest == synthetic_v1_registry().digest
+    assert set(load_closed_run(destination)) == EXPECTED_PATHS - {ARTIFACT_MANIFEST_PATH}

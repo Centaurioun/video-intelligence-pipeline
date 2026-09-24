@@ -190,11 +190,16 @@ def write_run(
     destination = Path(destination)
     if destination.exists() and any(destination.iterdir()):
         _fail("ARTIFACT_CLOSURE", f"{destination}: destination must not already contain artifacts")
+    # Encode and validate every payload BEFORE writing anything, so a bad payload cannot
+    # leave a partially written run root behind (Task-9 review finding T9-3).
+    encoded: dict[str, bytes] = {}
+    for path in sorted(expected):
+        encoded[path] = _encode(registry.spec_for(path), payloads[path], path)
     destination.mkdir(parents=True, exist_ok=True)
     entries: list[Mapping[str, Any]] = []
     for path in sorted(expected):
         spec = registry.spec_for(path)
-        raw = _encode(spec, payloads[path], path)
+        raw = encoded[path]
         (destination / path).write_bytes(raw)
         entries.append({
             "path": path,
