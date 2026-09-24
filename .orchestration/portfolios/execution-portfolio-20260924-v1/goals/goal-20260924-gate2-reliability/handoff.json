@@ -1,0 +1,167 @@
+{
+  "schema_version": "execution-root-handoff.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-gate2-reliability",
+  "goal_id": "goal-20260924-gate2-reliability",
+  "status": "STOPPED_BY_AUTHORITY",
+  "transfer_target": "DEEPSEEK",
+  "base_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "original_substantive_base_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "initial_root_head_sha": "da2f861b772af0f8b2d481275c62894a1a2f6d51",
+  "implementation_start_head_sha": "da2f861b772af0f8b2d481275c62894a1a2f6d51",
+  "planning_substantive_frontier_sha": "bb223d82b072644791891a9b1e903fddca540374",
+  "approved_spec": {
+    "path": "docs/superpowers/specs/2026-09-24-root-c-gate2-reliability-delta-design.md",
+    "blob_sha": "90fe697995f141f25f783fa8a972c11961df9f8d"
+  },
+  "approved_plan": {
+    "path": "docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md",
+    "blob_sha": "8f5a7c5115e9885b599d2552807adc1cb759a0fe"
+  },
+  "resource_policy_v4_blob_sha": "f3def71662197d6699714ecba1b7561e6b97263e",
+  "branch": "execution/execution-portfolio-20260924-v1/gate2-reliability",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate2-reliability",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/state.json",
+  "remote_head_before_migration": "ea234b32cbc24701a5e69af678d40302b8a4b589",
+  "substantive_checkpoint_sha": "84ee91f9463f0806362a2307db211d807aab1cf8",
+  "final_remote_head_at_checkpoint": "84ee91f9463f0806362a2307db211d807aab1cf8",
+  "local_ahead_commits_found_before_push": [
+    {
+      "sha": "84ee91f9463f0806362a2307db211d807aab1cf8",
+      "subject": "feat(gate2): seal reliability preregistrations",
+      "status": "PUSHED_AS_SUBSTANTIVE_CHECKPOINT"
+    }
+  ],
+  "accepted_tasks": [
+    {
+      "task": 1,
+      "name": "Freeze Gate-2 domain vocabulary and typed records",
+      "status": "ACCEPTED",
+      "commits": [
+        "2fedfd2b8ac7b2d853460bf60da842c91dc39150",
+        "6608e925624775ada8fda51c68a59f2177c0caa3",
+        "2f0cd2d38f6b6697b2cb4967eef7d1c81306c703",
+        "ea234b32cbc24701a5e69af678d40302b8a4b589"
+      ],
+      "review_status": "FINAL_SCOPED_REVIEW_PASS"
+    },
+    {
+      "task": 2,
+      "name": "Seal and validate preregistration",
+      "status": "IMPLEMENTATION_COMMITTED_REVIEW_PENDING",
+      "commit": "84ee91f9463f0806362a2307db211d807aab1cf8",
+      "changed_paths": [
+        "schemas/gate2/preregistration.json",
+        "src/gate2/preregistration.py",
+        "tests/gate2/unit/test_preregistration.py"
+      ]
+    }
+  ],
+  "current_preregistration_task_status": "IMPLEMENTATION_COMMITTED_REVIEW_PENDING; do not treat as accepted until independent SPEC_COMPLIANCE and CODE_QUALITY review closes",
+  "implementation_commit_status": "COMMITTED_AND_PUSHED_WITHOUT_REWRITE",
+  "tests_already_observed": [
+    {
+      "task": 1,
+      "command": "PYTHONPATH=src .venv/bin/python -m pytest -q tests/gate2/unit/test_contracts.py",
+      "result": "7 passed (prior task evidence)"
+    },
+    {
+      "task": 2,
+      "command": "PYTHONPATH=src .venv/bin/python -m pytest -q tests/gate2/unit/test_preregistration.py",
+      "result": "9 passed in 0.03s; re-run for migration characterization"
+    },
+    {
+      "task": 2,
+      "command": "PYTHONPATH=src .venv/bin/python -m pytest -q tests/gate2/unit/test_contracts.py tests/gate2/unit/test_preregistration.py",
+      "result": "16 passed (implementer report; not re-run during migration)"
+    }
+  ],
+  "review_status": {
+    "task_1": "ACCEPTED; final scoped review PASS after three bounded fix rounds",
+    "task_2": "NO_INDEPENDENT_TASK_REVIEW_YET; review is the exact next gate",
+    "whole_branch_review": "NOT_STARTED"
+  },
+  "preregistration_work_status": {
+    "status": "COMMITTED_AND_PUSHED; FOCUSED_TESTS_PASS; REVIEW_PENDING",
+    "rootf_identity_digest": "5410e5c4ff460618bcb5b4472ff69d505c876dfb4311a380698bbc204e7f287c",
+    "known_limitations": [
+      "Frozen DecisionResult has no preregistration/generation identity; candidate pairing validates the supplied baseline decision and attempt IDs but cannot prove the decision was derived from that baseline.",
+      "Task-2 verification validates the sealed preregistration payload; attempt-level threshold, fault-point, and fixture identity comparison remains for later reconciliation interfaces."
+    ]
+  },
+  "unverified_work": [
+    "Task 2 has not received mandatory independent SPEC_COMPLIANCE and CODE_QUALITY review.",
+    "Task 2 did not run a JSON Schema draft validator because jsonschema was unavailable; JSON syntax parsing passed.",
+    "No Task 3\u2013Task 11 implementation or acceptance evidence exists."
+  ],
+  "workload_execution_status": "NONE; no synthetic workload or real workload was run for this migration checkpoint",
+  "fault_execution_status": "NONE; no fault or recovery campaign was run for this migration checkpoint",
+  "root_c_immutability": {
+    "status": "UNCHANGED",
+    "checked_paths": [
+      "src/vip_fvs/**",
+      "experiments/persistent_local_index/**"
+    ],
+    "diff_from_root_c_base": "EMPTY"
+  },
+  "open_problems": [
+    "Task-2 candidate decision-to-baseline provenance cannot be independently established with the frozen DecisionResult shape; reviewer/DeepSeek must adjudicate against the approved plan and route any required shared-contract addition as PRODUCED_CONTRACT_DELTA.",
+    "Task-2 has no independent review; do not accept or build dependent tasks until review closes.",
+    "scripts/verify-workspace.sh fails its active-branch check, existing reference-pack integrity check, prototype .env.local check, and legacy Gate-0-only source allowlist check (src/vip_fvs/real_receipt.py); it reports no tracked-file secret matches. Do not modify the shared verifier in Root F."
+  ],
+  "produced_contract_deltas": [],
+  "mechanisms_adopted": [],
+  "infrastructure_adoption_status": "NONE",
+  "real_workload_run": false,
+  "fault_run": false,
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_accessed": false,
+  "gate_promotion": false,
+  "main_mutated": false,
+  "root_c_mutated": false,
+  "sibling_root_mutated": false,
+  "force_push_used": false,
+  "model": {
+    "requested_family": "LUNA",
+    "requested_reasoning": "medium",
+    "concrete_resolution": "gpt-6-luna",
+    "effective_child_model_metadata": "NOT_OBSERVED"
+  },
+  "next_action_for_deepseek": "Continue the existing Goal at checkpoint 84ee91f9463f0806362a2307db211d807aab1cf8. First perform the mandatory independent Task-2 review against the approved spec/plan, task brief, implementation report, and exact diff; return separate SPEC_COMPLIANCE and CODE_QUALITY verdicts. Do not change code during review. Resolve the candidate decision-to-baseline provenance limitation against frozen Task-1 contracts; if shared contract change is required, record PRODUCED_CONTRACT_DELTA and do not edit Root C. Only after Task 2 is accepted, continue Task 3 in the approved deterministic order with one product implementer at a time, preserving TDD, scoped review, and normal Root-F checkpoints. No workload/fault run or infrastructure adoption until its authorized planned task.",
+  "verification_results": [
+    {
+      "command_scope": "current Task-2 focused suite",
+      "result": "PASS: 9 passed in 0.03s"
+    },
+    {
+      "command_scope": "scripts/verify-workspace.sh",
+      "result": "EXIT_1: four applicability findings (not on main, existing reference-pack source/map integrity, absent ignored prototype .env.local, legacy src/vip_fvs/real_receipt.py outside Gate-0-only source allowlist); embedded tracked high-confidence secret scan passed"
+    },
+    {
+      "command_scope": "gitleaks commit range ea234b32..84ee91f9",
+      "result": "PASS: 1 commit scanned, no leaks"
+    },
+    {
+      "command_scope": "git diff --check for checkpoint",
+      "result": "PASS"
+    },
+    {
+      "command_scope": "implementation-era Root-C path diff",
+      "result": "EMPTY for src/vip_fvs/** and experiments/persistent_local_index/**"
+    },
+    {
+      "command_scope": "implementation-era permitted-path audit",
+      "result": "Gate-2 product paths plus the previously authorized spec, plan, and goal state/handoff planning artifacts; Task-2 checkpoint itself changes exactly its three assigned Gate-2 paths"
+    }
+  ],
+  "changed_paths": [
+    "schemas/gate2/preregistration.json",
+    "src/gate2/__init__.py",
+    "src/gate2/contracts.py",
+    "src/gate2/preregistration.py",
+    "tests/gate2/unit/test_contracts.py",
+    "tests/gate2/unit/test_preregistration.py"
+  ],
+  "terminal_closeout_head_note": "This migration handoff records substantive checkpoint 84ee91f9463f0806362a2307db211d807aab1cf8 before the separate bookkeeping commit. Do not recursively update current_head_sha to the handoff commit."
+}
