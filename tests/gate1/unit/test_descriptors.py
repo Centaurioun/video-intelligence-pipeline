@@ -128,6 +128,10 @@ def test_schema_partitions_and_python_contract_stay_aligned():
         assert not {"ranking_artifact_ref", "ranking_artifact_digest", "evaluation_input_refs", "report_artifact_ref"} & set(schema["properties"])
     evaluation = json.loads((root / "evaluation_envelope.v1.json").read_text())
     assert {"ranking_artifact_ref", "ranking_artifact_digest", "evaluation_input_refs", "report_artifact_ref"} <= set(evaluation["properties"])
+    label_ref = evaluation["properties"]["label_version_ref"]
+    assert label_ref["required"] == ["artifact_id"]
+    assert set(label_ref["properties"]) == {"artifact_id"}
+    assert label_ref["additionalProperties"] is False
 
 
 def test_envelope_schema_uses_only_kind_as_discriminator():
