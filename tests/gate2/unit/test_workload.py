@@ -40,6 +40,7 @@ from gate2.workload import (
     SyntheticSource,
     WorkloadResult,
     build_workload,
+    fault_point_for_reindex_mode,
     reindex_mode_for_scenario,
     resolve_parameters,
     workload_document,
@@ -339,9 +340,26 @@ def test_declared_dimensions_cover_the_brief_scenario_matrix():
         scenario_parameters = dict(build_workload(replace(spec, scenario=scenario)).parameters)
         assert scenario_parameters["scenario"] == scenario
         assert scenario_parameters["reindex_mode"] == reindex_mode_for_scenario(scenario)
+        assert scenario_parameters["fault_point"] == fault_point_for_reindex_mode(scenario_parameters["reindex_mode"])
         assert scenario_parameters["fault_point"] in ROOT_C_FAULT_POINTS
     assert set(ROOT_C_REINDEX_MODES) == {reindex_mode_for_scenario(scenario) for scenario in ROOT_C_SCENARIOS}
-    assert reindex_mode_for_scenario("unrecognised-local-label") == "unchanged"
+    assert {fault_point_for_reindex_mode(mode) for mode in ROOT_C_REINDEX_MODES} <= set(ROOT_C_FAULT_POINTS)
+
+    # Fail closed: an unrecognized scenario label must never be recorded with an
+    # invented re-index mode or fault point (a NOT_OBSERVED condition must not
+    # silently become an "unchanged_reindex" claim).
+    for label in ("unrecognised-local-label", "failed-write", "baseline", "unchanged-reindex"):
+        with pytest.raises(ValueError, match="unrecognized"):
+            reindex_mode_for_scenario(label)
+        with pytest.raises(ValueError, match="unrecognized"):
+            build_workload(replace(spec, scenario=label))
+    with pytest.raises(ValueError, match="unrecognized"):
+        fault_point_for_reindex_mode("not-a-declared-reindex-mode")
+    with pytest.raises(ValueError, match="nonempty"):
+        reindex_mode_for_scenario("")
+    assert set(ROOT_C_SCENARIOS) == {
+        "unchanged_reindex", "changed_source_reindex", "failed_write", "partial_write", "retry_after_failure",
+    }
 
     seeds = range(8)
     assert {
@@ -353,6 +371,53 @@ def test_declared_dimensions_cover_the_brief_scenario_matrix():
     assert {
         dict(build_workload(replace(spec, seed=seed)).parameters)["observation_method"] for seed in seeds
     } == set(ROOT_C_OBSERVATION_METHODS)
+
+
+def test_query_ties_are_explicitly_bounded_by_declared_ties_and_returned_results():
+    spec = make_spec()
+    result = build_workload(spec)
+    parameters = dict(result.parameters)
+    document = workload_document(result)
+
+    assert result.queries
+    # The emitted tie group size is the declared tie_count capped by the number of
+    # results the query actually returns -- an explicit, checked relation, never a
+    # silent clamp.
+    for query, row in zip(result.queries, document["queries"]):
+        assert row["ties"] == query.ties
+        assert query.ties == min(parameters["tie_count"], len(query.expected_result_ids))
+        assert query.ties <= parameters["tie_count"]
+        assert query.ties <= len(query.expected_result_ids) <= parameters["top_k"]
+
+    # Fail closed at the record boundary: a tie group cannot exceed its results.
+    with pytest.raises(ValueError, match="ties"):
+        SyntheticQuery(
+            query_id="query-ties-1",
+            vector=(0.0,),
+            top_k=2,
+            ties=2,
+            provenance="rootc.persistent_index.gen-test",
+            expected_result_ids=("row-0-aaaaaaaa",),
+        )
+    with pytest.raises(ValueError, match="ties"):
+        SyntheticQuery(
+            query_id="query-ties-2",
+            vector=(0.0,),
+            top_k=2,
+            ties=1,
+            provenance="rootc.persistent_index.gen-test",
+            expected_result_ids=(),
+        )
+    # Positive control: a fully consistent record is accepted.
+    accepted = SyntheticQuery(
+        query_id="query-ties-3",
+        vector=(0.0,),
+        top_k=2,
+        ties=1,
+        provenance="rootc.persistent_index.gen-test",
+        expected_result_ids=("row-0-aaaaaaaa",),
+    )
+    assert accepted.ties == 1
 
 
 def test_workload_schema_is_strict_closed_and_versioned():

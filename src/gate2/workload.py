@@ -206,6 +206,13 @@ class SyntheticQuery:
             raise ValueError("ties must be a nonnegative integer no greater than top_k")
         if not isinstance(self.expected_result_ids, tuple) or len(self.expected_result_ids) > self.top_k:
             raise ValueError("expected result identities must be an immutable tuple bounded by top_k")
+        if any(not isinstance(result_id, str) or not result_id.strip() for result_id in self.expected_result_ids):
+            raise ValueError("expected result identities must be nonempty strings")
+        if self.ties > len(self.expected_result_ids):
+            raise ValueError(
+                f"ties ({self.ties}) cannot exceed the number of returned result identities "
+                f"({len(self.expected_result_ids)})"
+            )
 
 
 @dataclass(frozen=True)
@@ -254,10 +261,43 @@ class WorkloadResult(SyntheticWorkload):
 
 
 def reindex_mode_for_scenario(scenario: str) -> str:
-    """Return the closed re-index mode for a declared scenario label."""
+    """Return the closed re-index mode for a declared scenario label.
+
+    Fails closed: an unrecognized scenario label is rejected rather than defaulted
+    to ``"unchanged"``.  A lenient default would let the emitted descriptor assert
+    an unchanged re-index (and ``fault_point="none"``) for a failed, partial, or
+    otherwise undeclared scenario that was never exercised, which would turn a
+    not-observed condition into a positive workload claim.
+    """
     if not isinstance(scenario, str) or not scenario.strip():
         raise ValueError("scenario must be a nonempty string")
-    return _SCENARIO_REINDEX_MODES.get(scenario, "unchanged")
+    if scenario not in ROOT_C_SCENARIOS:
+        raise ValueError(
+            f"unrecognized workload scenario {scenario!r}; the closed scenario catalog is {ROOT_C_SCENARIOS}"
+        )
+    return _SCENARIO_REINDEX_MODES[scenario]
+
+
+def fault_point_for_reindex_mode(reindex_mode: str) -> str:
+    """Return the declared fault point for a closed re-index mode.
+
+    Fails closed: no mapping may invent a fault point for an undeclared mode.
+    """
+    if not isinstance(reindex_mode, str) or not reindex_mode.strip():
+        raise ValueError("reindex_mode must be a nonempty string")
+    if reindex_mode not in ROOT_C_REINDEX_MODES:
+        raise ValueError(
+            f"unrecognized reindex_mode {reindex_mode!r}; the closed re-index catalog is {ROOT_C_REINDEX_MODES}"
+        )
+    return _REINDEX_FAULT_POINTS[reindex_mode]
+
+
+def _effective_ties(declared_ties: int, result_count: int) -> int:
+    """Explicitly bounded tie group size: ties can never exceed returned results."""
+    for name, value in (("declared tie_count", declared_ties), ("query result count", result_count)):
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise ValueError(f"{name} must be a nonnegative integer")
+    return min(declared_ties, result_count)
 
 
 def _stream_bytes(label: bytes, length: int) -> bytes:
@@ -419,7 +459,7 @@ def resolve_parameters(
         "generator_version": spec.generator_version,
         "scenario": spec.scenario,
         "reindex_mode": reindex_mode,
-        "fault_point": _REINDEX_FAULT_POINTS[reindex_mode],
+        "fault_point": fault_point_for_reindex_mode(reindex_mode),
         "vector_dtype": ROOT_C_VECTOR_DTYPES[
             _stream_int(canonical_bytes({"kind": "vector_dtype", "seed": spec.seed}), 0, len(ROOT_C_VECTOR_DTYPES) - 1)
         ],
@@ -528,7 +568,7 @@ def _allocate_queries(
             query_id=f"query-{index}-{digest_bytes(label)[:8]}",
             vector=tuple((byte % 17 - 8) / 8.0 for byte in _stream_bytes(label, dimension)),
             top_k=top_k,
-            ties=min(tie_count, result_count),
+            ties=_effective_ties(tie_count, result_count),
             provenance=provenance,
             expected_result_ids=expected_result_ids,
         ))
@@ -661,6 +701,7 @@ __all__ = [
     "ROOT_C_PROCESS_STATES", "ROOT_C_REINDEX_MODES", "ROOT_C_REQUIRED_PARAMETER_NAMES",
     "ROOT_C_SCENARIOS", "ROOT_C_VECTOR_DTYPES", "SYNTHETIC_PATH_PREFIX",
     "WORKLOAD_DIGEST_ALGORITHM", "WORKLOAD_SCHEMA_VERSION", "SyntheticQuery",
-    "SyntheticSource", "WorkloadResult", "build_workload", "reindex_mode_for_scenario",
+    "SyntheticSource", "WorkloadResult", "build_workload", "fault_point_for_reindex_mode",
+    "reindex_mode_for_scenario",
     "resolve_parameters", "workload_document",
 ]
