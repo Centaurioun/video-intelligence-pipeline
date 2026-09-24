@@ -18,6 +18,8 @@ docs/handoffs/2026-09-25-chatgpt-continuation-v2/00_READ_FIRST.md
 docs/handoffs/2026-09-25-chatgpt-continuation-v2/01_CURRENT_STATE_SNAPSHOT.md
 docs/handoffs/2026-09-25-chatgpt-continuation-v2/02_USER_INTERACTION_CONTRACT.md
 docs/handoffs/2026-09-25-chatgpt-continuation-v2/03_METHOD_SUPERPOWERS_AND_IMPROVED_SIX_CYCLE.md
+docs/handoffs/2026-09-25-chatgpt-continuation-v2/live-root-updates/ROOT_A_TASK3_HANDOFF.md
+docs/handoffs/2026-09-25-chatgpt-continuation-v2/live-root-updates/ROOT_F_TASK5_HANDOFF.md
 docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/00_BIAS_CONTROL_PROTOCOL.md
 docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/08_REQUIRED_NEXT_CHAT_OUTPUTS.md
 
