@@ -1,6 +1,6 @@
 {
   "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
-  "admin_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/admin",
+  "admin_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin",
   "bootstrap_admin_head_before_terminal_commit": "5962944f3cde82c9642c213cda47410198868a7e",
   "bootstrap_admin_initial_metadata_commit_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
   "disposition": "PASS",

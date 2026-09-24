@@ -2,7 +2,7 @@
   "authority_refs_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/process-authority-refs.json",
   "bootstrap_admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
   "bootstrap_admin_initial_metadata_commit_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
-  "bootstrap_admin_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/admin",
+  "bootstrap_admin_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin",
   "bootstrap_changed_paths_policy": "Only .orchestration/portfolios/execution-portfolio-20260924-v1/** is authorized.",
   "canonical_main_merge_policy": "EXPLICIT_OWNER_DECISION",
   "dependency_edges": [
