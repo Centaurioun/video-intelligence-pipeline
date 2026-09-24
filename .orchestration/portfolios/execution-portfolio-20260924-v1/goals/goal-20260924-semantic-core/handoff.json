@@ -2,6 +2,7 @@
   "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
   "branch": "execution/execution-portfolio-20260924-v1/semantic-core",
   "goal_id": "goal-20260924-semantic-core",
+  "initial_head_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
   "open_problem_ids": [],
   "portfolio_id": "execution-portfolio-20260924-v1",
   "root_id": "root-semantic-core",

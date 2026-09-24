@@ -114,7 +114,7 @@
   ],
   "root_branch": "execution/execution-portfolio-20260924-v1/semantic-core",
   "root_id": "root-semantic-core",
-  "root_initial_head_sha": "BOUND_AFTER_FIRST_METADATA_COMMIT",
+  "root_initial_head_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
   "schema_version": "execution-root-task-packet.v1",
   "shared_contract_surfaces": [
     {
@@ -997,5 +997,5 @@
     "STOPPED_BY_AUTHORITY"
   ],
   "unpark_condition": "NOT_APPLICABLE_READY",
-  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/semantic-core"
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/semantic-core"
 }

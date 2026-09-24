@@ -1,13 +1,46 @@
 {
   "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
   "admin_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin/.worktrees/execution-portfolio-20260924-v1/admin",
+  "bootstrap_admin_initial_metadata_commit_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
   "disposition": "IN_PROGRESS",
   "instructions": [
     "Do not launch substantive root Goals until independent coordinator verification.",
     "Gate-0 root uses only its separately authorized base.",
     "Do not mutate canonical main or perform cleanup."
   ],
-  "phase": "S1-D_METADATA_MATERIALIZED",
+  "materialized_ready_roots": [
+    {
+      "branch": "execution/execution-portfolio-20260924-v1/g0-rev18",
+      "goal_id": "goal-20260924-g0-rev18",
+      "initial_head_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
+      "launch_state": "READY",
+      "root_id": "root-g0-rev18",
+      "substantive_base_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/g0-rev18"
+    },
+    {
+      "branch": "execution/execution-portfolio-20260924-v1/semantic-core",
+      "goal_id": "goal-20260924-semantic-core",
+      "initial_head_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
+      "launch_state": "READY",
+      "root_id": "root-semantic-core",
+      "substantive_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/semantic-core"
+    }
+  ],
+  "parked_roots": [
+    {
+      "reason": "HARD_DEPENDENCY",
+      "root_id": "root-multisource-operational-path",
+      "unpark_condition": "Root semantic-core completion with accepted API SHA and serialized rematerialization."
+    },
+    {
+      "reason": "PARKED_AUTHORITY",
+      "root_id": "root-editorial-pipeline-generalization",
+      "unpark_condition": "Explicit new owner direction for a precise Gate-3 expansion."
+    }
+  ],
+  "phase": "S1-E_ROOT_TOPOLOGY_MATERIALIZED",
   "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
   "portfolio_id": "execution-portfolio-20260924-v1",
   "repository_workspace_verifier": {

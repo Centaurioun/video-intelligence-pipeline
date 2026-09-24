@@ -2,6 +2,7 @@
   "base_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
   "branch": "execution/execution-portfolio-20260924-v1/g0-rev18",
   "goal_id": "goal-20260924-g0-rev18",
+  "initial_head_sha": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
   "open_problem_ids": [],
   "portfolio_id": "execution-portfolio-20260924-v1",
   "root_id": "root-g0-rev18",
