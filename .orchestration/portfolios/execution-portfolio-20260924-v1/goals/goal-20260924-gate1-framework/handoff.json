@@ -1,0 +1,16 @@
+{
+  "schema_version": "execution-root-handoff.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-gate1-framework",
+  "goal_id": "goal-20260924-gate1-framework",
+  "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
+  "status": "READY",
+  "launch_state": "READY",
+  "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/task-packet.json",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/state.json",
+  "open_problem_ids": [],
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json"
+}

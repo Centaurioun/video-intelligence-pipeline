@@ -1,0 +1,18 @@
+{
+  "schema_version": "execution-goal-state.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-editorial-pipeline-generalization",
+  "goal_id": "goal-20260924-editorial-pipeline",
+  "status": "READY",
+  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "initial_head_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "current_head_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "branch": "execution/execution-portfolio-20260924-v1/editorial-pipeline",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/editorial-pipeline",
+  "open_problem_ids": [],
+  "completed_lanes": [],
+  "produced_contract_deltas": [],
+  "unplanned_shared_surfaces": [],
+  "blocker": null,
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json"
+}

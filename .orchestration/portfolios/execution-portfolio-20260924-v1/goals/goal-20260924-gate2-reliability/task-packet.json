@@ -1,0 +1,115 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-gate2-reliability",
+  "goal_id": "goal-20260924-gate2-reliability",
+  "base_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "root_initial_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "root_branch": "execution/execution-portfolio-20260924-v1/gate2-reliability",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate2-reliability",
+  "launch_state": "READY",
+  "model_policy": {
+    "requested_family": "LUNA",
+    "resolved_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "resolve_and_freeze_at_goal_start": true,
+    "silent_family_fallback_allowed": false
+  },
+  "parallel_class": "HARD_DEPENDENCY_SATISFIED",
+  "dependencies": [
+    {
+      "root_id": "root-multisource-operational-path",
+      "goal_id": "goal-20260924-multisource-path",
+      "type": "HARD_DEPENDENCY",
+      "satisfied_by_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path"
+    }
+  ],
+  "expected_read_paths": [
+    "AGENTS.md",
+    "docs/INDEX.md",
+    "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+    "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md",
+    "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+    "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+    "controller/gate2/portfolio-v1 (read-only history)",
+    "src/vip_fvs/ and experiments/persistent_local_index/ as read-only Root-C inputs"
+  ],
+  "exclusive_write_paths_or_domains": [
+    "src/gate2/**",
+    "schemas/gate2/**",
+    "tests/gate2/**",
+    "config/gate2/** if justified"
+  ],
+  "shared_contract_surfaces": [
+    "Root-C persistent-index/multi-source input contract at exact head 6ce41c7a9204eadace99b552af2b384a78a2cafb (read-only)",
+    "reliability measurement/evidence envelope; any cross-root required change is a PRODUCED_CONTRACT_DELTA"
+  ],
+  "prohibited_scope": [
+    "ANN/vector service absent measured need",
+    "Redis",
+    "Kafka",
+    "durable queue/service",
+    "distributed leases",
+    "multi-writer persistence",
+    "retry/backoff service",
+    "new cache infrastructure",
+    "persistent model daemon",
+    "provider/cloud execution",
+    "model download",
+    "protected/archive media",
+    "Gate promotion",
+    "editing Root-C/VIP-FVS implementation surfaces"
+  ],
+  "required_acceptance_outcomes": [
+    "bounded measurement and preregistration contracts",
+    "evidence-to-mechanism logic keeps validity distinct from outcome",
+    "synthetic/local workload/fault/recovery apparatus",
+    "verifier and compact evidence artifacts",
+    "CLI only if justified by bounded use",
+    "no infrastructure mechanism adoption without measured evidence",
+    "no real workload or Gate-promotion claim"
+  ],
+  "expected_test_entrypoints": [
+    "Gate-2 focused synthetic/local tests under tests/gate2/",
+    "workspace verifier/secret audit as applicable before any push"
+  ],
+  "heavy_resource_restrictions": {
+    "heavy_local_exec": "serial_or_explicit_lease; max 1 without new accepted measurement",
+    "ffmpeg_or_model_heavy_exec": "serial_or_explicit_lease; max 1 without new accepted measurement"
+  },
+  "no_main_merge_rule": true,
+  "no_sibling_branch_mutation_rule": true,
+  "stale_base_rule": "Preserve exact BASE_SHA; no silent rebase, merge, or base-field rewrite.",
+  "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/task-packet.json",
+  "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/handoff.json",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/state.json",
+  "terminal_states": [
+    "COMPLETE_CURRENT_FRONTIER",
+    "PARKED_UPSTREAM_DEPENDENCY",
+    "BLOCKED",
+    "STOPPED_BY_AUTHORITY"
+  ],
+  "relevant_problem_ids": [],
+  "portfolio_anchor_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "capability_outcome": "Build bounded Gate-2 reliability/scale evidence machinery against the verified Root-C persistent-index/multi-source operational path.",
+  "known_historical_reference": "controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d",
+  "historical_reference_disposition": "READ_ONLY; selectively port/reimplement against Root C; no wholesale merge",
+  "consumed_contract_refs": [
+    {
+      "path": "src/vip_fvs/",
+      "revision": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "role": "Root-C operational path, read-only input"
+    },
+    {
+      "path": "experiments/persistent_local_index/",
+      "revision": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "role": "Root-C persistent-index path, read-only input"
+    },
+    {
+      "path": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+      "role": "current resource and environment authority"
+    }
+  ],
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json"
+}

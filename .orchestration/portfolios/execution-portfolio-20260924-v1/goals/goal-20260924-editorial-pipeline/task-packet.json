@@ -84,7 +84,7 @@
     "src/vip_fvs/cli.py",
     "src/vip_fvs/review_bundle.py"
   ],
-  "launch_state": "PARKED_AUTHORITY",
+  "launch_state": "READY",
   "model_policy": {
     "requested_family": "LUNA",
     "requested_reasoning": "medium",
@@ -107,13 +107,13 @@
   ],
   "relevant_problem_ids": [],
   "required_acceptance_outcomes": [
-    "Only after new owner authority: preserve source-native temporal evidence and explicit human editorial decision.",
+    "Implement within the new owner authorization while preserving source-native temporal evidence and an explicit human editorial decision.",
     "Do not infer exact frame identity from nominal FPS or semantic timestamps.",
     "Retain non-production render/QC limits unless separately changed."
   ],
-  "root_branch": "NOT_MATERIALIZED",
+  "root_branch": "execution/execution-portfolio-20260924-v1/editorial-pipeline",
   "root_id": "root-editorial-pipeline-generalization",
-  "root_initial_head_sha": "NOT_MATERIALIZED",
+  "root_initial_head_sha": "b54f6e2d19cb8b080477669705c115865553034c",
   "schema_version": "execution-root-task-packet.v1",
   "shared_contract_surfaces": [
     {
@@ -843,13 +843,23 @@
     }
   ],
   "stale_base_rule": "Preserve the exact base; no silent rebase, merge, or base-field rewrite.",
-  "state_path": ".orchestration/goals/goal-20260924-editorial-pipeline/state.json",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/state.json",
   "terminal_states": [
     "COMPLETE_CURRENT_FRONTIER",
     "PARKED_UPSTREAM_DEPENDENCY",
     "BLOCKED",
     "STOPPED_BY_AUTHORITY"
   ],
-  "unpark_condition": "Explicit new owner direction authorizes a precise Gate-3 functional expansion and identifies an exact base/scope.",
-  "worktree_path": "NOT_MATERIALIZED"
+  "unpark_condition": "SATISFIED_BY_EXPLICIT_OWNER_AUTHORIZATION_2026-09-24",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/editorial-pipeline",
+  "historical_parking": {
+    "prior_launch_state": "PARKED_AUTHORITY",
+    "parking_reason": "Current handoff explicitly says Gate-3 functional scope is stopped at the accepted prototype pending new owner direction.",
+    "prior_unpark_condition": "Explicit new owner direction authorizes a precise Gate-3 functional expansion and identifies an exact base/scope.",
+    "status": "RETAINED_AS_HISTORY"
+  },
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+  "authorized_by_owner_on": "2026-09-24",
+  "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/task-packet.json",
+  "unparked_at_admin_base_sha": "47a48c5cc75d14af48e16c394eec0e689e1369bb"
 }

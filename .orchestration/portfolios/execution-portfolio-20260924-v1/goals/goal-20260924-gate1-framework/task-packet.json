@@ -1,0 +1,101 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-gate1-framework",
+  "goal_id": "goal-20260924-gate1-framework",
+  "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "root_initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "root_branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
+  "launch_state": "READY",
+  "model_policy": {
+    "requested_family": "LUNA",
+    "resolved_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "resolve_and_freeze_at_goal_start": true,
+    "silent_family_fallback_allowed": false
+  },
+  "parallel_class": "INDEPENDENT_READY",
+  "dependencies": [],
+  "expected_read_paths": [
+    "AGENTS.md",
+    "controller/gate1/portfolio-v1 (read-only history)",
+    "docs/INDEX.md",
+    "docs/architecture/ASTRA_DECISION_REGISTER.md",
+    "docs/architecture/CANONICAL_CONTRACTS.md",
+    "docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md",
+    "docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md",
+    "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+    "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md"
+  ],
+  "exclusive_write_paths_or_domains": [
+    "src/gate1/**",
+    "schemas/gate1/**",
+    "tests/gate1/**",
+    "config/gate1/** if justified"
+  ],
+  "shared_contract_surfaces": [
+    "canonical provenance/evidence envelope and typed temporal-domain rules (read-only consumers; any required cross-surface edit must be recorded as PRODUCED_CONTRACT_DELTA)",
+    "one-axis comparison, pinned-control, source-disjointness, label-firewall, and validity-vs-outcome semantics"
+  ],
+  "prohibited_scope": [
+    "provider/cloud execution",
+    "model download",
+    "protected/archive media",
+    "real benchmark expansion",
+    "multimodal/provider expansion",
+    "declaring a Gate-1 winner",
+    "Gate promotion",
+    "stale real-mode eligibility",
+    "editing Gate-0, VIP-FVS, Gate-2, or Gate-3 shared product surfaces absent explicit PRODUCED_CONTRACT_DELTA"
+  ],
+  "required_acceptance_outcomes": [
+    "typed capability descriptors/common envelope represented consistently",
+    "one-axis comparison contracts and pinned controls represented",
+    "source disjointness and label firewall enforced by local/synthetic apparatus",
+    "omission/failure accounting explicit",
+    "validity separated from outcome",
+    "artifact/verifier/control layer supports local/synthetic evaluation",
+    "no real benchmark/provider/winner/promotion claims"
+  ],
+  "expected_test_entrypoints": [
+    "Gate-1 focused local/synthetic tests under tests/gate1/",
+    "workspace verifier/secret audit as applicable before any push"
+  ],
+  "heavy_resource_restrictions": {
+    "heavy_local_exec": "serial_or_explicit_lease; max 1 without new accepted measurement",
+    "ffmpeg_or_model_heavy_exec": "serial_or_explicit_lease; max 1 without new accepted measurement"
+  },
+  "no_main_merge_rule": true,
+  "no_sibling_branch_mutation_rule": true,
+  "stale_base_rule": "Preserve exact BASE_SHA; no silent rebase, merge, or base-field rewrite.",
+  "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/task-packet.json",
+  "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/handoff.json",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/state.json",
+  "terminal_states": [
+    "COMPLETE_CURRENT_FRONTIER",
+    "PARKED_UPSTREAM_DEPENDENCY",
+    "BLOCKED",
+    "STOPPED_BY_AUTHORITY"
+  ],
+  "relevant_problem_ids": [],
+  "portfolio_anchor_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "capability_outcome": "Reimplement bounded Gate-1 framework contracts and synthetic/local evaluation control against current canonical contracts.",
+  "known_historical_reference": "controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6",
+  "historical_reference_disposition": "READ_ONLY; reimplement useful architecture; no wholesale merge; do not import old real-mode eligibility",
+  "consumed_contract_refs": [
+    {
+      "path": "docs/architecture/CANONICAL_CONTRACTS.md",
+      "role": "current canonical evidence/provenance/temporal contract"
+    },
+    {
+      "path": "docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md",
+      "role": "Gate-1 dependency and outcome boundary"
+    },
+    {
+      "path": "docs/architecture/ASTRA_DECISION_REGISTER.md",
+      "role": "current architecture decisions"
+    }
+  ],
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json"
+}

@@ -1,12 +1,22 @@
 {
-  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
-  "branch": "NOT_MATERIALIZED",
-  "goal_id": "goal-20260924-editorial-pipeline",
-  "open_problem_ids": [],
+  "schema_version": "execution-root-handoff.v1",
   "portfolio_id": "execution-portfolio-20260924-v1",
   "root_id": "root-editorial-pipeline-generalization",
-  "schema_version": "execution-root-handoff.v1",
-  "state_path": ".orchestration/goals/goal-20260924-editorial-pipeline/state.json",
-  "status": "PREPARED_NOT_LAUNCHED",
-  "worktree": "NOT_MATERIALIZED"
+  "goal_id": "goal-20260924-editorial-pipeline",
+  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "initial_head_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "branch": "execution/execution-portfolio-20260924-v1/editorial-pipeline",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/editorial-pipeline",
+  "status": "READY",
+  "launch_state": "READY",
+  "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/task-packet.json",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/state.json",
+  "open_problem_ids": [],
+  "historical_parking": {
+    "prior_launch_state": "PARKED_AUTHORITY",
+    "parking_reason": "Current handoff explicitly says Gate-3 functional scope is stopped at the accepted prototype pending new owner direction.",
+    "prior_unpark_condition": "Explicit new owner direction authorizes a precise Gate-3 functional expansion and identifies an exact base/scope.",
+    "status": "RETAINED_AS_HISTORY"
+  },
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json"
 }

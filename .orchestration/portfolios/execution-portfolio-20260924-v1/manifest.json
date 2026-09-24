@@ -20,9 +20,15 @@
     },
     {
       "from": "root-multisource-operational-path",
-      "reason": "Editorial expansion has independent explicit authority blocker and remains parked.",
+      "reason": "No execution dependency: D remains on its exact b54f6e2 base; C/D path and shared-contract overlaps are explicitly deferred to convergence.",
       "to": "root-editorial-pipeline-generalization",
       "type": "NO_EDGE"
+    },
+    {
+      "from": "root-multisource-operational-path",
+      "to": "root-gate2-reliability",
+      "type": "HARD_DEPENDENCY",
+      "reason": "F consumes the verified Root-C multi-source/persistent-index operational frontier at exact head 6ce41c7a9204eadace99b552af2b384a78a2cafb."
     }
   ],
   "gate0_authority_refs": [
@@ -119,17 +125,21 @@
     {
       "blob_sha": "5df5102fe5192e42f2e9db85cc9b9be4551ac224",
       "path": "docs/superpowers/specs/2026-09-23-execution-portfolio-rejected-alternatives.md"
+    },
+    {
+      "path": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+      "blob_sha": "f3def71662197d6699714ecba1b7561e6b97263e"
     }
   ],
   "resource_policy": {
-    "blob_sha": "2066aadefe668f94020e4b4d96faeea78241304e",
-    "canonical_main_integration": "EXPLICIT_OWNER_DECISION",
-    "ffmpeg_or_model_heavy_exec_max_without_new_measurement": 1,
-    "fixed_root_quota": "NO",
-    "heavy_local_exec_max_without_new_measurement": 1,
+    "blob_sha": "f3def71662197d6699714ecba1b7561e6b97263e",
+    "source": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
     "logical_root_concurrency": "ADAPTIVE_DEPENDENCY_SAFE",
-    "source": "docs/portfolio/portfolio-v1/resource-policy-v3.yaml",
-    "worktree_administration": "SERIALIZED"
+    "fixed_root_quota": "NO",
+    "worktree_administration": "SERIALIZED",
+    "heavy_local_exec_max_without_new_measurement": 1,
+    "ffmpeg_or_model_heavy_exec_max_without_new_measurement": 1,
+    "canonical_main_integration": "EXPLICIT_OWNER_DECISION"
   },
   "root_slots": [
     {
@@ -510,7 +520,7 @@
         "src/vip_fvs/cli.py",
         "tests/vip_fvs/"
       ],
-      "launch_state": "READY",
+      "launch_state": "TERMINAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
       "model_policy": {
         "requested_family": "LUNA",
         "requested_reasoning": "medium",
@@ -1423,7 +1433,9 @@
         "STOPPED_BY_AUTHORITY"
       ],
       "unpark_condition": "NOT_APPLICABLE_READY",
-      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/semantic-core"
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/semantic-core",
+      "current_remote_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+      "terminal_disposition": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS"
     },
     {
       "base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
@@ -1488,7 +1500,7 @@
         "src/vip_fvs/editorial_plan.py",
         "src/vip_fvs/refinement_adapter.py"
       ],
-      "launch_state": "READY",
+      "launch_state": "TERMINAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
       "model_policy": {
         "requested_family": "LUNA",
         "requested_reasoning": "medium",
@@ -2123,8 +2135,9 @@
         "Add SearchHit.source_revision_id and pass SourceBinding revision identity through index, persistence, and result materialization.",
         "Add checked-runtime VIP-FVS index/search lifecycle methods and typed results; legacy retrieve stays as a compatible composition."
       ],
-      "current_remote_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
-      "remote_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4"
+      "current_remote_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "remote_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "terminal_disposition": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS"
     },
     {
       "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
@@ -2213,7 +2226,7 @@
         "src/vip_fvs/cli.py",
         "src/vip_fvs/review_bundle.py"
       ],
-      "launch_state": "PARKED_AUTHORITY",
+      "launch_state": "READY",
       "model_policy": {
         "requested_family": "LUNA",
         "requested_reasoning": "medium",
@@ -2236,13 +2249,13 @@
       ],
       "relevant_problem_ids": [],
       "required_acceptance_outcomes": [
-        "Only after new owner authority: preserve source-native temporal evidence and explicit human editorial decision.",
+        "Implement within the new owner authorization while preserving source-native temporal evidence and an explicit human editorial decision.",
         "Do not infer exact frame identity from nominal FPS or semantic timestamps.",
         "Retain non-production render/QC limits unless separately changed."
       ],
-      "root_branch": "NOT_MATERIALIZED",
+      "root_branch": "execution/execution-portfolio-20260924-v1/editorial-pipeline",
       "root_id": "root-editorial-pipeline-generalization",
-      "root_initial_head_sha": "NOT_MATERIALIZED",
+      "root_initial_head_sha": "b54f6e2d19cb8b080477669705c115865553034c",
       "schema_version": "execution-root-task-packet.v1",
       "shared_contract_surfaces": [
         {
@@ -2972,7 +2985,7 @@
         }
       ],
       "stale_base_rule": "Preserve the exact base; no silent rebase, merge, or base-field rewrite.",
-      "state_path": ".orchestration/goals/goal-20260924-editorial-pipeline/state.json",
+      "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/state.json",
       "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/task-packet.json",
       "terminal_states": [
         "COMPLETE_CURRENT_FRONTIER",
@@ -2980,8 +2993,236 @@
         "BLOCKED",
         "STOPPED_BY_AUTHORITY"
       ],
-      "unpark_condition": "Explicit new owner direction authorizes a precise Gate-3 functional expansion and identifies an exact base/scope.",
-      "worktree_path": "NOT_MATERIALIZED"
+      "unpark_condition": "SATISFIED_BY_EXPLICIT_OWNER_AUTHORIZATION_2026-09-24",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/editorial-pipeline",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+      "parking_history": {
+        "prior_launch_state": "PARKED_AUTHORITY",
+        "parking_reason": "Current handoff explicitly says Gate-3 functional scope is stopped at the accepted prototype pending new owner direction.",
+        "prior_unpark_condition": "Explicit new owner direction authorizes a precise Gate-3 functional expansion and identifies an exact base/scope.",
+        "status": "RETAINED_AS_HISTORY"
+      },
+      "current_remote_head_sha": "b54f6e2d19cb8b080477669705c115865553034c"
+    },
+    {
+      "schema_version": "execution-root-task-packet.v1",
+      "portfolio_id": "execution-portfolio-20260924-v1",
+      "root_id": "root-gate1-framework",
+      "goal_id": "goal-20260924-gate1-framework",
+      "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "root_initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "root_branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
+      "launch_state": "READY",
+      "model_policy": {
+        "requested_family": "LUNA",
+        "resolved_model": "gpt-6-luna",
+        "requested_reasoning": "medium",
+        "resolve_and_freeze_at_goal_start": true,
+        "silent_family_fallback_allowed": false
+      },
+      "parallel_class": "INDEPENDENT_READY",
+      "dependencies": [],
+      "expected_read_paths": [
+        "AGENTS.md",
+        "controller/gate1/portfolio-v1 (read-only history)",
+        "docs/INDEX.md",
+        "docs/architecture/ASTRA_DECISION_REGISTER.md",
+        "docs/architecture/CANONICAL_CONTRACTS.md",
+        "docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md",
+        "docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md",
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md"
+      ],
+      "exclusive_write_paths_or_domains": [
+        "src/gate1/**",
+        "schemas/gate1/**",
+        "tests/gate1/**",
+        "config/gate1/** if justified"
+      ],
+      "shared_contract_surfaces": [
+        "canonical provenance/evidence envelope and typed temporal-domain rules (read-only consumers; any required cross-surface edit must be recorded as PRODUCED_CONTRACT_DELTA)",
+        "one-axis comparison, pinned-control, source-disjointness, label-firewall, and validity-vs-outcome semantics"
+      ],
+      "prohibited_scope": [
+        "provider/cloud execution",
+        "model download",
+        "protected/archive media",
+        "real benchmark expansion",
+        "multimodal/provider expansion",
+        "declaring a Gate-1 winner",
+        "Gate promotion",
+        "stale real-mode eligibility",
+        "editing Gate-0, VIP-FVS, Gate-2, or Gate-3 shared product surfaces absent explicit PRODUCED_CONTRACT_DELTA"
+      ],
+      "required_acceptance_outcomes": [
+        "typed capability descriptors/common envelope represented consistently",
+        "one-axis comparison contracts and pinned controls represented",
+        "source disjointness and label firewall enforced by local/synthetic apparatus",
+        "omission/failure accounting explicit",
+        "validity separated from outcome",
+        "artifact/verifier/control layer supports local/synthetic evaluation",
+        "no real benchmark/provider/winner/promotion claims"
+      ],
+      "expected_test_entrypoints": [
+        "Gate-1 focused local/synthetic tests under tests/gate1/",
+        "workspace verifier/secret audit as applicable before any push"
+      ],
+      "heavy_resource_restrictions": {
+        "heavy_local_exec": "serial_or_explicit_lease; max 1 without new accepted measurement",
+        "ffmpeg_or_model_heavy_exec": "serial_or_explicit_lease; max 1 without new accepted measurement"
+      },
+      "no_main_merge_rule": true,
+      "no_sibling_branch_mutation_rule": true,
+      "stale_base_rule": "Preserve exact BASE_SHA; no silent rebase, merge, or base-field rewrite.",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/task-packet.json",
+      "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/handoff.json",
+      "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/state.json",
+      "terminal_states": [
+        "COMPLETE_CURRENT_FRONTIER",
+        "PARKED_UPSTREAM_DEPENDENCY",
+        "BLOCKED",
+        "STOPPED_BY_AUTHORITY"
+      ],
+      "relevant_problem_ids": [],
+      "portfolio_anchor_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "capability_outcome": "Reimplement bounded Gate-1 framework contracts and synthetic/local evaluation control against current canonical contracts.",
+      "known_historical_reference": "controller/gate1/portfolio-v1@fdb39ea358cbf8690321df2790696669818d91d6",
+      "historical_reference_disposition": "READ_ONLY; reimplement useful architecture; no wholesale merge; do not import old real-mode eligibility",
+      "consumed_contract_refs": [
+        {
+          "path": "docs/architecture/CANONICAL_CONTRACTS.md",
+          "role": "current canonical evidence/provenance/temporal contract"
+        },
+        {
+          "path": "docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md",
+          "role": "Gate-1 dependency and outcome boundary"
+        },
+        {
+          "path": "docs/architecture/ASTRA_DECISION_REGISTER.md",
+          "role": "current architecture decisions"
+        }
+      ],
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+      "handoff": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/handoff.json",
+      "current_remote_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519"
+    },
+    {
+      "schema_version": "execution-root-task-packet.v1",
+      "portfolio_id": "execution-portfolio-20260924-v1",
+      "root_id": "root-gate2-reliability",
+      "goal_id": "goal-20260924-gate2-reliability",
+      "base_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "root_initial_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "root_branch": "execution/execution-portfolio-20260924-v1/gate2-reliability",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate2-reliability",
+      "launch_state": "READY",
+      "model_policy": {
+        "requested_family": "LUNA",
+        "resolved_model": "gpt-6-luna",
+        "requested_reasoning": "medium",
+        "resolve_and_freeze_at_goal_start": true,
+        "silent_family_fallback_allowed": false
+      },
+      "parallel_class": "HARD_DEPENDENCY_SATISFIED",
+      "dependencies": [
+        {
+          "root_id": "root-multisource-operational-path",
+          "goal_id": "goal-20260924-multisource-path",
+          "type": "HARD_DEPENDENCY",
+          "satisfied_by_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+          "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path"
+        }
+      ],
+      "expected_read_paths": [
+        "AGENTS.md",
+        "docs/INDEX.md",
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+        "controller/gate2/portfolio-v1 (read-only history)",
+        "src/vip_fvs/ and experiments/persistent_local_index/ as read-only Root-C inputs"
+      ],
+      "exclusive_write_paths_or_domains": [
+        "src/gate2/**",
+        "schemas/gate2/**",
+        "tests/gate2/**",
+        "config/gate2/** if justified"
+      ],
+      "shared_contract_surfaces": [
+        "Root-C persistent-index/multi-source input contract at exact head 6ce41c7a9204eadace99b552af2b384a78a2cafb (read-only)",
+        "reliability measurement/evidence envelope; any cross-root required change is a PRODUCED_CONTRACT_DELTA"
+      ],
+      "prohibited_scope": [
+        "ANN/vector service absent measured need",
+        "Redis",
+        "Kafka",
+        "durable queue/service",
+        "distributed leases",
+        "multi-writer persistence",
+        "retry/backoff service",
+        "new cache infrastructure",
+        "persistent model daemon",
+        "provider/cloud execution",
+        "model download",
+        "protected/archive media",
+        "Gate promotion",
+        "editing Root-C/VIP-FVS implementation surfaces"
+      ],
+      "required_acceptance_outcomes": [
+        "bounded measurement and preregistration contracts",
+        "evidence-to-mechanism logic keeps validity distinct from outcome",
+        "synthetic/local workload/fault/recovery apparatus",
+        "verifier and compact evidence artifacts",
+        "CLI only if justified by bounded use",
+        "no infrastructure mechanism adoption without measured evidence",
+        "no real workload or Gate-promotion claim"
+      ],
+      "expected_test_entrypoints": [
+        "Gate-2 focused synthetic/local tests under tests/gate2/",
+        "workspace verifier/secret audit as applicable before any push"
+      ],
+      "heavy_resource_restrictions": {
+        "heavy_local_exec": "serial_or_explicit_lease; max 1 without new accepted measurement",
+        "ffmpeg_or_model_heavy_exec": "serial_or_explicit_lease; max 1 without new accepted measurement"
+      },
+      "no_main_merge_rule": true,
+      "no_sibling_branch_mutation_rule": true,
+      "stale_base_rule": "Preserve exact BASE_SHA; no silent rebase, merge, or base-field rewrite.",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/task-packet.json",
+      "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/handoff.json",
+      "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/state.json",
+      "terminal_states": [
+        "COMPLETE_CURRENT_FRONTIER",
+        "PARKED_UPSTREAM_DEPENDENCY",
+        "BLOCKED",
+        "STOPPED_BY_AUTHORITY"
+      ],
+      "relevant_problem_ids": [],
+      "portfolio_anchor_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "capability_outcome": "Build bounded Gate-2 reliability/scale evidence machinery against the verified Root-C persistent-index/multi-source operational path.",
+      "known_historical_reference": "controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d",
+      "historical_reference_disposition": "READ_ONLY; selectively port/reimplement against Root C; no wholesale merge",
+      "consumed_contract_refs": [
+        {
+          "path": "src/vip_fvs/",
+          "revision": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+          "role": "Root-C operational path, read-only input"
+        },
+        {
+          "path": "experiments/persistent_local_index/",
+          "revision": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+          "role": "Root-C persistent-index path, read-only input"
+        },
+        {
+          "path": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+          "role": "current resource and environment authority"
+        }
+      ],
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+      "handoff": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/handoff.json",
+      "current_remote_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb"
     }
   ],
   "root_topology": [
@@ -2998,10 +3239,51 @@
       "branch": "execution/execution-portfolio-20260924-v1/semantic-core",
       "goal_id": "goal-20260924-semantic-core",
       "initial_head_sha": "62a32680c6817a87db81ef96c3f92dd269134cea",
-      "launch_state": "READY",
+      "launch_state": "TERMINAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
       "root_id": "root-semantic-core",
       "substantive_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
-      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/semantic-core"
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/semantic-core",
+      "current_remote_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4"
+    },
+    {
+      "root_id": "root-multisource-operational-path",
+      "goal_id": "goal-20260924-multisource-path",
+      "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/multisource-operational-path",
+      "substantive_base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+      "initial_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+      "current_remote_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "launch_state": "TERMINAL_COMPLETE_WITH_DEFERRED_PROBLEMS"
+    },
+    {
+      "root_id": "root-editorial-pipeline-generalization",
+      "goal_id": "goal-20260924-editorial-pipeline",
+      "branch": "execution/execution-portfolio-20260924-v1/editorial-pipeline",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/editorial-pipeline",
+      "substantive_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+      "initial_head_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+      "current_remote_head_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+      "launch_state": "READY"
+    },
+    {
+      "root_id": "root-gate1-framework",
+      "goal_id": "goal-20260924-gate1-framework",
+      "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
+      "substantive_base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "current_remote_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "launch_state": "READY"
+    },
+    {
+      "root_id": "root-gate2-reliability",
+      "goal_id": "goal-20260924-gate2-reliability",
+      "branch": "execution/execution-portfolio-20260924-v1/gate2-reliability",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate2-reliability",
+      "substantive_base_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "initial_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "current_remote_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "launch_state": "READY"
     }
   ],
   "s0_inventory_path": "/Users/yusuf/.codex/visualizations/2026/09/24/01a0d1fb-7dc8-7600-8180-0549050eed45/s0-local-inventory.txt",
@@ -3151,8 +3433,8 @@
       "path": "src/gate3/receipt.py"
     }
   ],
-  "status": "FROZEN_READY_ROOT_TOPOLOGY_PREPARED_NOT_LAUNCHED",
-  "substantive_root_goals_started": false,
+  "status": "D_E_F_MATERIALIZED_READY",
+  "substantive_root_goals_started": true,
   "semantic_core_acceptance": {
     "root_id": "root-semantic-core",
     "goal_id": "goal-20260924-semantic-core",
@@ -3250,5 +3532,59 @@
     ],
     "erratum_status": "OWNER_AUTHORIZED",
     "task1_started": false
+  },
+  "prior_manifest_snapshot_before_20260924_root_expansion": {
+    "status": "FROZEN_READY_ROOT_TOPOLOGY_PREPARED_NOT_LAUNCHED",
+    "substantive_root_goals_started": false,
+    "recorded_at_admin_head": "47a48c5cc75d14af48e16c394eec0e689e1369bb"
+  },
+  "owner_authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+  "remote_main_verified_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "writer_disjointness": {
+    "result": "YES",
+    "D": [
+      "src/gate3/**",
+      "src/vip_fvs/refinement_adapter.py",
+      "src/vip_fvs/editorial_plan.py",
+      "src/vip_fvs/human_decision.py",
+      "schemas/vip_fvs/**",
+      "tests/gate3/**",
+      "tests/vip_fvs/**"
+    ],
+    "E": [
+      "src/gate1/**",
+      "schemas/gate1/**",
+      "tests/gate1/**",
+      "config/gate1/** if justified"
+    ],
+    "F": [
+      "src/gate2/**",
+      "schemas/gate2/**",
+      "tests/gate2/**",
+      "config/gate2/** if justified"
+    ],
+    "D_B_C_overlap_disposition": "Preserve D packet ownership; C overlap in tests/vip_fvs and B/C shared contract overlap are deferred to convergence; no reconciliation or cross-root merge in this admin task."
+  },
+  "existing_terminal_roots_verified": {
+    "root-semantic-core": {
+      "final_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+      "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+      "branch": "execution/execution-portfolio-20260924-v1/semantic-core"
+    },
+    "root-multisource-operational-path": {
+      "final_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+      "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path"
+    }
+  },
+  "resource_policy_history": {
+    "blob_sha": "2066aadefe668f94020e4b4d96faeea78241304e",
+    "canonical_main_integration": "EXPLICIT_OWNER_DECISION",
+    "ffmpeg_or_model_heavy_exec_max_without_new_measurement": 1,
+    "fixed_root_quota": "NO",
+    "heavy_local_exec_max_without_new_measurement": 1,
+    "logical_root_concurrency": "ADAPTIVE_DEPENDENCY_SAFE",
+    "source": "docs/portfolio/portfolio-v1/resource-policy-v3.yaml",
+    "worktree_administration": "SERIALIZED"
   }
 }
