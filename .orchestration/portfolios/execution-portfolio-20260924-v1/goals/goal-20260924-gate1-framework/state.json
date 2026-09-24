@@ -1,0 +1,108 @@
+{
+  "schema_version": "execution-goal-state.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-gate1-framework",
+  "goal_id": "goal-20260924-gate1-framework",
+  "status": "STOPPED_BY_AUTHORITY",
+  "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "implementation_start_head_sha": "0150c8396ba39a2fa254edb7ff01c54ed5fb8a34",
+  "current_head_sha": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
+  "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
+  "transfer_target": "DEEPSEEK",
+  "approved_spec": {
+    "path": "docs/superpowers/specs/2026-09-24-gate1-framework-current-contracts-delta-design.md",
+    "blob_sha": "aee89d889cc1d699e07a1d660be88c1cb0de973e"
+  },
+  "approved_plan": {
+    "path": "docs/superpowers/plans/2026-09-24-gate1-framework-implementation-plan.md",
+    "blob_sha": "85129c9f7c41c602bf481af9933a85102dfce0c4"
+  },
+  "completed_lanes": [
+    {
+      "task": "Task 1: closed domain/status/canonical types",
+      "status": "ACCEPTED_INTEGRATED",
+      "commits": [
+        "4ec9c3fb42d0c09ed6d137118a93fb9f0abc7ac4",
+        "9fab106adc95f6b0be776de318b2b850c97c394f",
+        "d94ba17933b969f58bfc865ec8f9af59ffeb5bb3"
+      ],
+      "note": "Task 1 accepted after independent review and re-review; d94ba179 is the final Task 1 cleanup checkpoint."
+    },
+    {
+      "task": "Task 2: capability descriptors and stage envelopes",
+      "status": "ACCEPTED_INTEGRATED",
+      "commits": [
+        "e12744f033d0fb397d23dbd3a96f2e26a8785656",
+        "806f4535f8dc76458cffa7f1e9a4c4f42124c280",
+        "6bb5aec526b908bb767225a8223695f9382a980b",
+        "e4c87863a0e937c076ee9bc3519d80a4085f3e2a"
+      ],
+      "review_status": "ACCEPTED_AFTER_THREE_SCOPED_FIX_ROUNDS"
+    }
+  ],
+  "current_in_progress_task": "Tasks 3-6 were underway when the owner stopped Codex; all are preserved as isolated candidate checkpoints and remain unaccepted/unintegrated.",
+  "candidate_checkpoints": [
+    {
+      "task": 3,
+      "branch": "codex/gate1-task-03",
+      "commit_sha": "f01f3fa856cae06eb97c2dd28fe0f578a19cccbd",
+      "remote_branch_verified": true,
+      "review_status": "NOT_REVIEWED",
+      "last_test_evidence": "Worker reported PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate1 -q: 51 passed; git diff --check passed.",
+      "unverified": "Python serialization/schema alignment and full adversarial coverage remain unchecked."
+    },
+    {
+      "task": 4,
+      "branch": "codex/gate1-task-04",
+      "commit_sha": "0ca1d3bcf55767e06ca3de81c191612960ae0065",
+      "remote_branch_verified": true,
+      "review_status": "NOT_REVIEWED",
+      "last_test_evidence": "Worker reported 159 passed across split, current Gate-1 canonical/descriptor and Gate-0 tests. A separate attempt naming the not-yet-present test_comparison.py path failed to collect; rerunning against then-available files passed.",
+      "unverified": "No independent code review or Root-E integration."
+    },
+    {
+      "task": 5,
+      "branch": "codex/gate1-task-05",
+      "commit_sha": "fbfa35834f258b8c389377083e1850400ed4ec94",
+      "remote_branch_verified": true,
+      "review_status": "NOT_REVIEWED",
+      "last_test_evidence": "Worker reported lineage and descriptor tests: 43 passed; compileall and git diff --check passed.",
+      "unverified": "No independent code review or Root-E integration."
+    },
+    {
+      "task": 6,
+      "branch": "codex/gate1-task-06",
+      "commit_sha": "85190a20e15a96d4d581f710257004008081f61e",
+      "remote_branch_verified": true,
+      "review_status": "INTERRUPTED_BEFORE_VERDICT",
+      "last_test_evidence": "Worker reported 14 accounting tests passed and 44 then-existing Gate-1 unit tests passed; JSON parsing and git diff --check passed. The planned split-test path was not present on the checkpoint base; that regression command did not run.",
+      "unverified": "Independent review was stopped at owner direction before a verdict; no Root-E integration."
+    }
+  ],
+  "latest_accepted_substantive_checkpoint_sha": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
+  "latest_wip_checkpoint_sha": "fbfa35834f258b8c389377083e1850400ed4ec94",
+  "open_problem_ids": [],
+  "open_problems": [
+    "Tasks 3-6 candidate commits are not independently accepted or integrated; resume by verifying each pushed candidate branch and reviewing/dispositioning candidates without treating them as accepted.",
+    "Task 3 still has reported unchecked Python/schema alignment and adversarial coverage.",
+    "Task 6 review was interrupted before verdict."
+  ],
+  "produced_contract_deltas": [],
+  "unplanned_shared_surfaces": [],
+  "activity": {
+    "real_benchmark_run": false,
+    "provider_activity": "NONE",
+    "model_download": "NONE",
+    "gate1_winner_declared": false,
+    "main_mutated": false,
+    "sibling_root_mutated": false,
+    "force_push_used": false
+  },
+  "blocker": {
+    "type": "OWNER_DIRECTED_EXECUTOR_MIGRATION",
+    "detail": "Owner stopped further Codex implementation and transferred continuation to DeepSeek."
+  },
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json"
+}

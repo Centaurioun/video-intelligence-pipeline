@@ -1,0 +1,159 @@
+{
+  "schema_version": "execution-root-handoff.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-gate1-framework",
+  "goal_id": "goal-20260924-gate1-framework",
+  "base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "initial_head_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "implementation_start_head_sha": "0150c8396ba39a2fa254edb7ff01c54ed5fb8a34",
+  "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate1-framework",
+  "status": "STOPPED_BY_AUTHORITY",
+  "launch_state": "STOPPED_BY_AUTHORITY",
+  "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/task-packet.json",
+  "state_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/state.json",
+  "open_problem_ids": [],
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+  "transfer_target": "DEEPSEEK",
+  "stop_reason": "Owner-directed executor migration; Codex implementation stopped on 2026-09-24.",
+  "approved_spec": {
+    "path": "docs/superpowers/specs/2026-09-24-gate1-framework-current-contracts-delta-design.md",
+    "blob_sha": "aee89d889cc1d699e07a1d660be88c1cb0de973e",
+    "unchanged": true
+  },
+  "approved_plan": {
+    "path": "docs/superpowers/plans/2026-09-24-gate1-framework-implementation-plan.md",
+    "blob_sha": "85129c9f7c41c602bf481af9933a85102dfce0c4",
+    "unchanged": true
+  },
+  "substantive_checkpoint_sha": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
+  "latest_accepted_substantive_checkpoint_sha": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
+  "latest_wip_checkpoint_sha": "fbfa35834f258b8c389377083e1850400ed4ec94",
+  "remote_heads_verified_before_bookkeeping": {
+    "execution_branch": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
+    "canonical_main": "d3b477db97541d7cd2775e7c42381eb4875de519",
+    "origin_main": "d3b477db97541d7cd2775e7c42381eb4875de519"
+  },
+  "accepted_tasks": [
+    {
+      "task": 1,
+      "name": "Closed domain types, status namespaces, and canonical bytes",
+      "status": "ACCEPTED_INTEGRATED",
+      "commits": [
+        "4ec9c3fb42d0c09ed6d137118a93fb9f0abc7ac4",
+        "9fab106adc95f6b0be776de318b2b850c97c394f",
+        "d94ba17933b969f58bfc865ec8f9af59ffeb5bb3"
+      ],
+      "review_status": "INDEPENDENT_REVIEW_AND_REREVIEW_ACCEPTED"
+    },
+    {
+      "task": 2,
+      "name": "Capability descriptor projection and common-envelope schemas",
+      "status": "ACCEPTED_INTEGRATED",
+      "commits": [
+        "e12744f033d0fb397d23dbd3a96f2e26a8785656",
+        "806f4535f8dc76458cffa7f1e9a4c4f42124c280",
+        "6bb5aec526b908bb767225a8223695f9382a980b",
+        "e4c87863a0e937c076ee9bc3519d80a4085f3e2a"
+      ],
+      "review_status": "INDEPENDENT_REVIEW_ACCEPTED_AFTER_THREE_SCOPED_FIX_ROUNDS"
+    }
+  ],
+  "candidate_tasks": [
+    {
+      "task": 3,
+      "status": "WIP_CHECKPOINT_UNACCEPTED",
+      "local_branch": "codex/gate1-task-03",
+      "remote_branch": "codex/gate1-task-03",
+      "checkpoint_sha": "f01f3fa856cae06eb97c2dd28fe0f578a19cccbd",
+      "review_status": "NOT_REVIEWED",
+      "changed_paths": [
+        "src/gate1/comparison.py",
+        "schemas/gate1/comparison.v1.json",
+        "tests/gate1/unit/test_comparison.py"
+      ],
+      "test_evidence": "Worker-reported command: PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate1 -q; 51 passed. git diff --check passed.",
+      "open_findings": [
+        "Python serialization/schema alignment was unchecked.",
+        "Complete adversarial coverage was unchecked."
+      ]
+    },
+    {
+      "task": 4,
+      "status": "WIP_CHECKPOINT_UNACCEPTED",
+      "local_branch": "codex/gate1-task-04",
+      "remote_branch": "codex/gate1-task-04",
+      "checkpoint_sha": "0ca1d3bcf55767e06ca3de81c191612960ae0065",
+      "review_status": "NOT_REVIEWED",
+      "changed_paths": [
+        "src/gate1/splits.py",
+        "schemas/gate1/source_split.v1.json",
+        "tests/gate1/unit/test_splits.py"
+      ],
+      "test_evidence": "Worker-reported: 159 passed across Task 4, existing Gate-1 canonical/descriptor and Gate-0 unit tests. The separately attempted comparison test path was absent at that checkpoint base; the available-file regression passed.",
+      "open_findings": []
+    },
+    {
+      "task": 5,
+      "status": "WIP_CHECKPOINT_UNACCEPTED",
+      "local_branch": "codex/gate1-task-05",
+      "remote_branch": "codex/gate1-task-05",
+      "checkpoint_sha": "fbfa35834f258b8c389377083e1850400ed4ec94",
+      "review_status": "NOT_REVIEWED",
+      "changed_paths": [
+        "src/gate1/lineage.py",
+        "tests/gate1/unit/test_lineage.py"
+      ],
+      "test_evidence": "Worker-reported lineage and descriptor tests: 43 passed; compileall and git diff --check passed.",
+      "open_findings": []
+    },
+    {
+      "task": 6,
+      "status": "WIP_CHECKPOINT_UNACCEPTED",
+      "local_branch": "codex/gate1-task-06",
+      "remote_branch": "codex/gate1-task-06",
+      "checkpoint_sha": "85190a20e15a96d4d581f710257004008081f61e",
+      "review_status": "INTERRUPTED_BEFORE_VERDICT",
+      "changed_paths": [
+        "src/gate1/accounting.py",
+        "schemas/gate1/unit_disposition.v1.json",
+        "schemas/gate1/frozen_population.v1.json",
+        "tests/gate1/unit/test_accounting.py"
+      ],
+      "test_evidence": "Worker-reported: 14 accounting tests and all 44 then-existing Gate-1 unit tests passed; JSON parsing and git diff --check passed. Planned split-test command could not run because that path was absent on the checkpoint base.",
+      "open_findings": [
+        "Review agent was interrupted by owner authority before returning a verdict."
+      ]
+    }
+  ],
+  "current_task_at_stop": "Tasks 3-6 were in progress in parallel; no task is currently active after stop.",
+  "next_action_for_deepseek": "Re-fetch the execution and codex/gate1-task-03 through codex/gate1-task-06 refs; verify every referenced SHA and the two frozen spec/plan blobs. Treat e4c87863a0e937c076ee9bc3519d80a4085f3e2a as the accepted Root-E integration frontier. Review and disposition candidate tasks 3-6 before integrating any of them; continue the approved plan from its first dependency-ready task. Do not change the frozen product base, rewrite the approved spec/plan, or enable real execution.",
+  "exact_test_evidence": [
+    {
+      "task": 1,
+      "command": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate1/unit/test_canonical.py tests/gate0/unit -q",
+      "result": "126 passed (parent rerun before Task 1 integration/push)."
+    },
+    {
+      "task": 2,
+      "command": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate1/unit/test_descriptors.py tests/gate1/unit/test_canonical.py tests/gate0/unit -q",
+      "result": "147 passed after Task 2 integration."
+    }
+  ],
+  "open_problems": [
+    "Tasks 3-6 are pushed candidate lane branches but are not accepted or integrated into the execution branch.",
+    "Task 3 has stated unchecked schema/serialization consistency and adversarial coverage.",
+    "Task 6 independent review was interrupted before a verdict.",
+    "The workspace verifier reports four failures in this checkout: branch is not main, reference-pack source/map integrity, prototype .env.local absent/not ignored, and src/gate1/__init__.py outside the existing Gate-0-only source allowlist. Its tracked-file high-confidence secret scan passes. No verifier/shared-surface edit was authorized."
+  ],
+  "produced_contract_deltas": [],
+  "activity": {
+    "real_benchmark_run": "NONE",
+    "provider_activity": "NONE",
+    "model_download": "NONE",
+    "gate1_winner_declared": "NO",
+    "main_mutated": "NO",
+    "sibling_root_mutated": "NO",
+    "force_push_used": "NO"
+  }
+}
