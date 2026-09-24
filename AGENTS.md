@@ -157,3 +157,11 @@
     closed when supported, otherwise marked `TERMINAL_INACTIVE` and never
     reused. Per-child remote branches remain unnecessary by default; accepted
     work becomes remotely visible through frequent execution-branch checkpoints.
+
+52. **Routine development prerequisite recovery is ordinary ENABLE work.** Follow `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`. A missing NumPy/pytest/Pillow/equivalent routine development or test prerequisite is not an owner-level blocker by default.
+53. A child blocked by a routine prerequisite preserves the exact command/error/runtime/environment/missing prerequisite and returns it to its root. The root owns environment continuity and must attempt the v4 recovery ladder before parking the task.
+54. Reuse the current Goal environment, known project environments, and compatible installed/cached dependencies first. Shared project-environment mutation requires serialized `ENV_ADMIN` ownership; ordinary workers do not concurrently mutate a shared environment.
+55. Goal-local project/user-scoped environments may be created or repaired automatically. Public package-registry/CDN network access needed solely for routine development dependency retrieval is authorized under v4; record package/tool, resolved version where observable, package manager, environment, install/sync command, and network use.
+56. Routine prerequisite authority does not authorize `sudo`, Homebrew/apt/yum or equivalent system-wide mutation, provider/model API calls, model/checkpoint/weights downloads, protected/archive-media retrieval, credentials/private registries, unrelated network activity, destructive Git, production render/export, or Gate promotion. Installing an SDK does not authorize using its service.
+57. An environment/import/collection/missing-tool failure is not behavioral TDD RED. Repair the environment and rerun the pre-implementation test. If implementation already happened, test-efficacy recovery may prove RED on pre-implementation code and GREEN on implementation code, but historical chronological RED remains `NOT_OBSERVED`.
+58. Explicit narrower Gate/task/spec/plan authority overrides the general prerequisite-recovery policy. In particular, Gate-0 Revision-18 retains its frozen no-install/no-download restrictions unless separately amended.

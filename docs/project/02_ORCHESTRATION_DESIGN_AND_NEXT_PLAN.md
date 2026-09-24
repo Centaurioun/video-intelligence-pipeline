@@ -23,7 +23,7 @@ Governing process protocols:
 - `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
 - `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
 - `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
-- `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+- `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
 - `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
 
 Execution principles:
@@ -44,9 +44,20 @@ Execution principles:
 
 Current resource authority:
 
-`docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+`docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
 
 Logical root/child concurrency is adaptive. Heavy local model/FFmpeg execution remains separately serialized or explicitly leased, with max 1 without new accepted measurement.
+
+Routine development prerequisite recovery is also current policy:
+
+- a routine missing package/tool/config is ENABLE work, not a terminal owner blocker by default;
+- the root owns environment continuity and children return exact prerequisite evidence;
+- shared project-environment mutation is serialized under `ENV_ADMIN`;
+- Goal-local project/user-scoped environments may be created/repaired automatically;
+- public package-registry retrieval solely for routine development dependencies is authorized;
+- Homebrew/system-wide mutation, provider/model calls, model/checkpoint downloads, protected media, private credentials/registries, and unrelated network activity remain outside this authority;
+- environment/import/collection failures do not count as behavioral RED;
+- narrower Gate/task authority overrides the general policy, so Gate-0 Revision-18 remains unchanged.
 
 ### Current executable product evidence
 

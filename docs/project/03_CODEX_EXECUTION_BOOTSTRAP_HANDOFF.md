@@ -81,7 +81,7 @@ A fresh ChatGPT should read these current files in full before creating the firs
 4. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
 5. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
 6. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
-7. `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+7. `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
 8. `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
 9. `docs/superpowers/specs/2026-09-23-execution-portfolio-rejected-alternatives.md`
 
@@ -175,15 +175,22 @@ The execution-first policy does NOT itself authorize:
 - protected/archive-media execution;
 - provider/cloud calls;
 - network egress for model/provider activity;
-- new model downloads;
+- new model/checkpoint/weights downloads;
 - profile-freeze measurement unless separately authorized;
-- Homebrew/pip/dependency installation unless separately authorized;
+- Homebrew/apt/yum/sudo or equivalent system-wide dependency/environment mutation;
+- credentials/private-registry access;
 - production render/export;
 - real protected-media editing/export;
 - Gate promotion;
 - destructive Git cleanup;
 - force push;
 - canonical-main mutation by milestone roots.
+
+For ordinary development Goals, routine project/user-local prerequisite recovery is governed by `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`. This includes bounded reuse/repair of known project environments, automatic Goal-local environments, and public package-registry retrieval required solely for routine development/test dependencies. Installing a package or SDK does not authorize using an external provider/model service.
+
+Shared project-environment mutation is serialized under `ENV_ADMIN`; Goal-local environments remain independently creatable. A routine missing dependency is ENABLE work and is not an owner-level blocker until the v4 recovery ladder is exhausted.
+
+Environment/import/collection failures are not behavioral TDD RED. After environment recovery, rerun the intended pre-implementation test. Post-hoc test-efficacy recovery may verify test efficacy without rewriting chronological RED history.
 
 Gate-0 Revision-18 implementation is authorized only within its frozen approved scope.
 

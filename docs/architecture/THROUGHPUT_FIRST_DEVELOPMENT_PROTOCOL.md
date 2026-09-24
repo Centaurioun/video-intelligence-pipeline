@@ -3,6 +3,7 @@
 **Status:** CURRENT REPOSITORY PROCESS CONTRACT  
 **Scope:** Codex and DeepSeek repository-development Goals.  
 **Authority:** current owner-approved execution-portfolio policy.  
+**Current resource policy:** `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`  
 **Does not authorize:** product scope expansion, protected/archive-media execution, provider/cloud activity, model downloads, production export, Gate promotion, destructive Git, or canonical-main integration.
 
 This protocol governs ordinary repository execution when it conflicts with older process wording. Historical audits, Gate records, lane evidence, and model provenance remain historical evidence; they are not rewritten merely to match this epoch.
@@ -697,3 +698,78 @@ Return for:
 18. fresh sessions recover from repository state, not chat;
 19. branch cleanup is separate;
 20. canonical-main integration is an explicit owner decision.
+
+## 36. Routine development prerequisite recovery
+
+Current machine-readable authority: `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`.
+
+A routine missing development/test prerequisite is **ENABLE work**, not a terminal owner blocker by default.
+
+Canonical flow:
+
+`child prerequisite failure -> preserve exact failure evidence -> report to root -> root systematic-debugging classification -> recovery ladder -> rerun exact blocked command -> behavioral RED/fix/GREEN where applicable -> park/escalate only if no authority-compliant recovery remains`.
+
+### 36.1 Root ownership
+
+The root orchestrator owns development-environment continuity for its Goal. A child that encounters a missing package/tool/config reports, at minimum:
+
+- exact blocked command;
+- exact error;
+- interpreter/runtime and environment path;
+- missing prerequisite;
+- affected test/task;
+- whether compatible local/cached recovery was observed.
+
+The child does not classify an ordinary routine dependency as an owner-authorization blocker and does not independently mutate a shared project environment.
+
+### 36.2 Recovery ladder
+
+The root resolves routine prerequisites in this order:
+
+1. current Goal environment;
+2. known project environments;
+3. compatible already-installed or cached dependency;
+4. serialized shared-project-environment repair under `ENV_ADMIN`;
+5. Goal-local isolated environment creation/repair;
+6. ecosystem-native project-local install/sync;
+7. rerun the exact blocked command.
+
+No unbounded host scan is implied.
+
+Shared environments may be read concurrently, but shared mutation is serialized. Goal-local project/user-scoped environments are independently creatable and repairable without owner approval.
+
+### 36.3 Routine dependency network authority
+
+For ordinary development Goals, network access solely to retrieve `ROUTINE_DEV_PREREQ` packages from normal public package registries/CDNs is authorized. Record package/tool, resolved version where observable, package manager, target environment, install/sync command, and whether network retrieval occurred.
+
+This authority does **not** authorize provider/model API calls, model/checkpoint/weights downloads, protected/archive-media retrieval, credentials/private-registry access, unrelated network activity, production execution, or Gate promotion. Installing an SDK/library never authorizes using its external service.
+
+### 36.4 System boundary
+
+Routine recovery is project/user scoped and reversible. Automatic routine authority does not include `sudo`, Homebrew/apt/yum or equivalent system-wide mutation, global interpreter replacement, kernel/driver changes, or OS security/policy changes.
+
+If project-local recovery cannot avoid such a boundary, persist the exact Problem, park only affected descendants, and continue independent READY work.
+
+### 36.5 TDD semantics
+
+Environment/bootstrap failures are not behavioral RED. `ModuleNotFoundError`, missing pytest/test runner, dependency-driven collection failure, broken PATH, or missing routine tool do not satisfy the RED step.
+
+After environment recovery, rerun the pre-implementation test and observe the intended behavioral failure before implementation.
+
+If implementation already preceded environment recovery, a non-destructive test-efficacy recovery may run the new test against the pre-implementation code and the implementation head. Record `test_efficacy=VERIFIED` only when intended RED and GREEN are both observed; retain `chronological_red=NOT_OBSERVED` when that is the historical truth.
+
+### 36.6 Reproducibility and remediation budget
+
+If a capability genuinely depends on a newly supplied package/tool, record `NEW_DEV_DEPENDENCY` with its package/tool, resolved version, reason, owning capability, environment, and relevant test entrypoint. Do not leave permanent behavior dependent only on accidental local environment state.
+
+Routine environment bootstrap/recovery is ENABLE work and does not consume the three-generation product-remediation budget unless provisioning itself becomes a genuine load-bearing technical root-cause family.
+
+### 36.7 Authority precedence
+
+This section governs ordinary development only. Explicit narrower Gate/task/spec/plan authority wins. A narrower contract that forbids pip, dependency installation/download, network activity, or environment provisioning is not silently widened.
+
+Gate-0 Revision-18 remains under its frozen narrower authority unless separately amended.
+
+### 36.8 Terminal prerequisite rule
+
+"Dependency/tool missing" is terminal only after bounded existing-environment reuse, cached/local reuse, authorized shared or Goal-local provisioning where applicable, and retry of the exact blocked command have been attempted and no authority-compliant recovery remains.

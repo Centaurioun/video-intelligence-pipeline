@@ -17,7 +17,7 @@ Current process reading order:
 5. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
 6. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
 7. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
-8. `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+8. `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
 9. `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
 
 ### Execution policy
@@ -48,7 +48,7 @@ Historical records naming older concrete Luna model identifiers remain truthful 
 
 Current resource policy:
 
-`docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+`docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
 
 Important distinction:
 
@@ -57,6 +57,13 @@ Important distinction:
 - heavy local execution remains max 1 without new accepted measurement/authority;
 - FFmpeg/model-heavy execution remains max 1 without new accepted measurement/authority;
 - canonical-main integration is a separate single-owner/owner-authorized operation.
+- routine missing development/test prerequisites are root-owned ENABLE work under resource-policy v4;
+- shared project-environment mutation is serialized under `ENV_ADMIN`;
+- Goal-local project/user-scoped environments may be created/repaired automatically;
+- public package-registry retrieval solely for routine development dependencies is authorized;
+- Homebrew/system-wide mutation, provider/model activity, model/checkpoint acquisition, protected media, credentials/private registries, and unrelated network activity remain outside routine prerequisite authority;
+- environment/import/collection failure is not behavioral TDD RED;
+- explicit narrower Gate/task authority remains stronger; Gate-0 Revision-18 is not widened.
 
 ### Authority boundaries unchanged
 

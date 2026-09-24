@@ -3,7 +3,7 @@
 **Status:** CURRENT DEEPSEEK EXECUTOR PROFILE  
 **Scope:** DeepSeek Harness used as an Execution Portfolio root/controller.  
 **Common orchestration authority:** `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`  
-**Current resource authority:** `docs/portfolio/portfolio-v1/resource-policy-v3.yaml`
+**Current resource authority:** `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
 
 Historical Gate-specific DeepSeek controller branches, evidence, and `resource-policy-v2.yaml` remain historical provenance. This profile does not rewrite their past model or resource settings.
 
@@ -194,3 +194,11 @@ Do not upgrade evidence strength silently.
 DeepSeek execution roots never merge canonical main.
 
 Canonical-main integration requires explicit owner authorization for the exact integrated state.
+
+## Routine development prerequisite recovery
+
+Routine development prerequisite recovery follows resource-policy v4 and the common throughput/subagent protocols.
+
+A missing ordinary development/test dependency is ENABLE work rather than a terminal owner blocker by default. Children report exact prerequisite evidence to the Harness root; the root owns recovery. Shared project-environment mutation is serialized under `ENV_ADMIN`; Goal-local project/user-scoped environments and public-registry retrieval for routine dependencies are allowed within v4.
+
+This does not authorize system-wide package-manager mutation, provider/model activity, model/checkpoint acquisition, protected media, credentials/private registries, or any action forbidden by a narrower Gate/task authority.
