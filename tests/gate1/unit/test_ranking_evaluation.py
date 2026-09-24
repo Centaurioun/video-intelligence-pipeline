@@ -253,3 +253,12 @@ def test_quarantine_invalidates_the_protocol_rather_than_failing_quality():
     report = evaluate(sealed, labels, RULE, accounting, "SUCCEEDED")
     assert report.validity == "INVALID_PROTOCOL"
     assert report.outcome == "NO_CONCLUSION"
+
+
+def test_evaluation_rejects_a_substituted_unit_set():
+    """Equal cardinality but disjoint identities: the frozen denominator is substituted, not shrunk."""
+    sealed = rank(arm_input())
+    _, accounting = accounted("u1", "u2")
+    substituted = FrozenLabels(("zzz-1", "zzz-2"), {"zzz-1": 0.99, "zzz-2": 0.99}, "labels-v1")
+    with pytest.raises(Gate1Error, match="FROZEN_DENOMINATOR_MISMATCH"):
+        evaluate(sealed, substituted, RULE, accounting, "SUCCEEDED")

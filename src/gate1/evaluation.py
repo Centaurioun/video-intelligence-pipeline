@@ -199,6 +199,10 @@ def evaluate(
     # Metrics always use the frozen denominator; labels may not shrink it.
     if len(labels.unit_ids) != accounting.planned_denominator:
         _fail("FROZEN_DENOMINATOR_MISMATCH", "downstream labels must cover the frozen planned population")
+    # Cardinality alone is not the frozen denominator: a disjoint unit set of equal size
+    # must fail too (spec section 8: metrics use the frozen denominator).
+    if set(labels.unit_ids) != {str(unit) for unit in accounting.planned_unit_ids}:
+        _fail("FROZEN_DENOMINATOR_MISMATCH", "downstream labels must name exactly the frozen planned units")
     values = [labels.values[unit] for unit in labels.unit_ids]
     metric_value = sum(values) / len(values)
     # A quarantine is protocol invalidation, not an ordinary quality miss.

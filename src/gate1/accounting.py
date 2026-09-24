@@ -56,6 +56,7 @@ class AccountingSummary:
     operational_denominator: int
     attempts: int
     measured_values: tuple[object, ...]
+    planned_unit_ids: tuple[str, ...]
 
 
 def _invalid(marker: str, detail: str) -> Gate1Error:
@@ -177,6 +178,7 @@ def account_units(planned: FrozenPopulation, rows, measured=None) -> AccountingS
         operational_denominator=planned.operational_denominator,
         attempts=sum(len(row.attempts) for row in dispositions),
         measured_values=tuple(measured_map[unit] for unit in sorted(measured_map, key=lambda unit: unit.value)),
+        planned_unit_ids=tuple(str(unit) for unit in population_ids),
     )
 
 
