@@ -14,9 +14,9 @@
   "APPROVED_PLAN_BLOB": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
   "APPROVED_SPEC_BLOB_REVERIFIED_THIS_SESSION": true,
   "APPROVED_PLAN_BLOB_REVERIFIED_THIS_SESSION": true,
-  "STATUS": "IN_PROGRESS_GOAL_ROUND_BUDGET_EXHAUSTED",
-  "SUBSTANTIVE_CODE_HEAD": "950c864b",
-  "FINAL_REMOTE_HEAD": "1fbf0bc5",
+  "STATUS": "CONTROLLER_BUDGET_HANDOFF_REQUIRED",
+  "SUBSTANTIVE_CODE_HEAD": "950c864be0433b911466ce1b6381c9e0488c9011",
+  "FINAL_REMOTE_HEAD": "c86a026cd02a950210d77a58bad17a4b60a3608a",
   "remote_head_note": "51fb775a is the Task-4 acceptance checkpoint commit; the accepted substantive product frontier it represents is bff7ee71, which state.json records as accepted_substantive_frontier_sha and current_head_sha.",
   "TASK2_REVIEW_RESULT": {
     "spec_compliance": "PASS",
@@ -104,13 +104,16 @@
   "PRODUCED_CONTRACT_DELTAS": [],
   "PRODUCED_CONTRACT_DELTA_NOTE": "No shared-surface change was required. Two candidate deltas were raised and both were ruled NOT a delta: (a) the reviewer's request to freeze Task 3's four denominator tokens via PRODUCED_CONTRACT_DELTA is an intra-Root-F cross-task consistency obligation, not a shared-surface change, and is carried in the Task 7 and Task 9 dispatches instead; (b) Task 3's run-sentinel field-name defect was repaired inside Root-F's own write domain.",
   "OPEN_PROBLEMS": [
-    "Task 5 is an UNACCEPTED CANDIDATE (950c864b): its mandatory independent SPEC_COMPLIANCE and CODE_QUALITY review has NOT occurred, so Task 6 must not be dispatched against it.",
-    "F-5.1 (must be verdicted by the Task-5 review): observe_generation RAISES the NOT_OBSERVED condition instead of populating RootCObservation.not_observed with a reasoned availability, although the frozen record exists for exactly that purpose. Same hazard class as the fixed D-4.1.",
-    "F-5.2 (observation only, Root-C read-only, nothing repaired, no delta yet): vip_fvs.source_adapter.order_source_bindings checks duplicate location before duplicate revision, so a duplicated revision paired against a different revision id is not rejected, against the spec's stated rejection of duplicate revisions.",
-    "Plan Tasks 6-11 are NOT_STARTED. Task 6 is READY to dispatch as soon as Task 5 is accepted; its fault-point code-path map is already verified against real Root-C locations.",
-    "No JSON-Schema validator (jsonschema) is installed, so schemas/gate2/*.json allOf conditionals have no oracle. This is why the Task-3 sentinel key-name deviation survived its own suite.",
-    "scripts/verify-workspace.sh exits 1 with exactly four pre-existing applicability findings, none naming a Gate-2 path; its tracked-file secret scan passes. Not repaired from Root F and not reported as PASS.",
-    "Task 10 must keep the preregistration's descriptive scenario label separate from gate2.workload's closed scenario catalog (unchanged_reindex, changed_source_reindex, failed_write, partial_write, retry_after_failure); passing a preregistration label into build_workload now fails closed by design."
+    "Task 5 is UNACCEPTED and now REVIEWED NEEDS FIXES. The single blocking item is the F-5.1 not_observed return path (two defect sites). Task 6 must NOT be dispatched until Task 5 is fixed, re-reviewed, and accepted.",
+    "F-5.2 is closed as classification A: the reported duplicate-revision gap does not reproduce (Root-C checks DUPLICATE_SOURCE_REVISION before DUPLICATE_SOURCE_LOCATION over a (revision_id, path) sort key). No PRODUCED_CONTRACT_DELTA. Do not re-raise without a concrete failing construction.",
+    "Controller correction: the reviewer's Important rider alleging silent fake-embedder substitution is UNREACHABLE. Root-C GenerationSpec is a frozen dataclass with no runtime field, so _embedder_for always returns the frozen fake. Retained only as a Minor docstring/dead-code mismatch; do not include it in the F-5.1 fix.",
+    "Important (non-blocking for F-5.1): the retry-accounting test half asserts only empty/default values, leaving src/gate2/rootc_observe.py:264-281 unexercised.",
+    "The authorized tests/gate2/conftest.py deviation is justified and scope-preserving but was not recorded by the candidate diff; record it durably when Task 5 is accepted.",
+    "Reviewer Minor list to triage at the whole-branch review: unused build_generation_spec import; lstrip('./') char-strip allowing absolute paths to be reported as UNAUTHORIZED_PATH contrary to the docstring; cwd-dependent assertion in the adversarial test; duplicated COMPLETED_DISPOSITIONS enum; hardcoded scope; hand-maintained surface tuple omitting __all__ names.",
+    "The write-boundary oracle must be scoped to the commit's own five paths: the candidate RANGE bff7ee71..950c864b includes two .orchestration paths that reject_write_attempt would itself reject.",
+    "No JSON-Schema validator is installed, so schemas/gate2/*.json allOf conditionals have no oracle.",
+    "scripts/verify-workspace.sh still exits 1 with four pre-existing applicability findings, none naming a Gate-2 path; a separate Root H is being prepared for that shared issue, so Root F must not modify it.",
+    "Plan Tasks 6-11 NOT_STARTED. Task 6 is READY to dispatch the moment Task 5 is accepted; its fault-point code-path map is already verified against real Root-C locations in the ledger."
   ],
   "WORKLOAD_REAL": "NO",
   "PROVIDER_ACTIVITY": "NONE",
@@ -137,12 +140,16 @@
     "limit": 40,
     "exhausted": true
   },
-  "ACCEPTED_SUBSTANTIVE_FRONTIER_SHA": "bff7ee71",
+  "ACCEPTED_SUBSTANTIVE_FRONTIER_SHA": "bff7ee71748c0769c52c6aade1426582b3d86ea6",
   "CANDIDATE_UNACCEPTED": {
     "task": 5,
-    "commit": "950c864b",
-    "state": "CANDIDATE_UNACCEPTED_REVIEW_PENDING",
-    "controller_verified": "6 task nodes passed; 13 passed with the Root-C regression entrypoint; 88 passed full Root-C regression; 41 passed whole tests/gate2; 0 Root-C paths touched"
+    "commit": "950c864be0433b911466ce1b6381c9e0488c9011",
+    "state": "CANDIDATE_REVIEWED_NEEDS_FIXES",
+    "spec_compliance": "PASS",
+    "code_quality": "NEEDS_FIXES",
+    "blocking_fix": "RootCObservation.not_observed return path: return a reasoned availability record for ordinary unavailability at src/gate2/rootc_observe.py :150-151 (manifest present, database absent -> INDEX_MISSING) and :201 (generation never persisted -> GENERATION_NOT_PERSISTED); delete the dead not_observed={} hardcode at :229; keep committed_rows/committed_bytes None (never 0), query_result None, hits () and never NOT_OBSERVED inside hits; keep genuine invalid caller input raising; merge partial availability so a successful count read with only the query leg unavailable keeps the counts.",
+    "required_process": "behaviour change -> test-driven-development (behavioural RED, then minimal GREEN), then ONE scoped re-review of the fix diff, then Task-5 acceptance",
+    "controller_verified_tests": "6 Task-5 nodes passed; 13 with the Root-C regression entrypoint; 88 full Root-C regression; 41 whole tests/gate2; 0 Root-C changed paths"
   },
   "ROOT_C_REGRESSION_RESULTS_AT_950c864b": "PASS: 88 passed, still identical to session start",
   "CONTROLLER_RULINGS_FOR_OWNER_REVIEW": [
@@ -150,5 +157,22 @@
     "The denominator-token vocabulary is an intra-Root-F cross-task obligation carried in the Task 7 and Task 9 dispatches, NOT a PRODUCED_CONTRACT_DELTA; the reviewer requested a delta and the controller declined, with the reasoning and the reversal condition recorded in the ledger.",
     "One authorized plan deviation: tests/gate2/conftest.py added to Task 5's writer set after empirically reproducing that the plan's shared fixture helper is unimportable from nested test directories under pytest's default import mode. One conftest preserves the plan's single-owner shared-helper invariant; duplicating fixtures would have violated it.",
     "Task 2 provenance adjudicated as option B, and independently corroborated by a read-only plan-vs-spec audit: the frozen DecisionResult needs no extra field, and the decision-to-preregistration binding lives in the Task-8 manifest refs and digests verified by Task 9."
-  ]
+  ],
+  "handoff_note": "Stopped to preserve verified work before starting the Task-5 F-5.1 fix, per the frozen CONTEXT/ROUND-BUDGET HANDOFF RULE. This is NOT a technical, authority, or architecture blocker.",
+  "TASKS_ACCEPTED": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "F_5_1_DISPOSITION": "CONFIRMED_REAL_DEFECT_3_SITES_2_DEFECT_1_DEFENSIBLE",
+  "F_5_2_DISPOSITION": "CLASSIFICATION_A_TEST_ORACLE_MISUNDERSTANDING_NOT_REPRODUCED_NO_CONTRACT_DELTA",
+  "TASK5_REVIEW_RESULT": {
+    "spec_compliance": "PASS",
+    "code_quality": "NEEDS_FIXES",
+    "reviewers": 1,
+    "swarm": false
+  },
+  "TASK5_FINAL_DISPOSITION": "UNACCEPTED_REVIEWED_NEEDS_FIXES",
+  "NEXT_READY_TASK": 5
 }
