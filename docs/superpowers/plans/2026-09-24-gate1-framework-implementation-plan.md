@@ -29,7 +29,7 @@
 2. Identity changes, omitted pin entries, or authorization changes must not disguise multiple material treatment changes; Task 3 mutates underlying values as well as IDs and digests.
 3. A split that becomes connected by newly discovered byte or preregistered relation evidence must be invalidated, not silently reallocated; Task 4 tests post-freeze mutation.
 4. Balanced aggregate counts must not hide one missing plus one duplicate unit, and failed attempts must not shrink denominators; Task 6 tests row-level bijection before conservation.
-5. A re-digested but semantically forged ranking/report and an invalid protocol carrying a PASS/winner must fail independent recomputation; Tasks 8 and 10 test these.
+5. A re-digested but semantically forged ranking/report and an invalid protocol carrying a PASS/winner must fail at the appropriate pure-state or persisted-artifact boundary; Tasks 8 and 10 test these separately.
 6. Real or unknown mode must be rejected before observable filesystem/provider/model effects, including an output path that does not exist; Task 11 installs sentinels for each forbidden effect.
 
 ---
@@ -339,7 +339,7 @@ def test_rank_input_rejects_eval_envelope_and_label_ref():
 - Consumes: sealed ranking, frozen labels/judgments, explicit metric rules, accounting summary.
 - Produces: `EvaluationReport`, `recompute_outcome(execution_status, validity, rules, metrics)`, `evaluate(ranking, labels, rules, accounting, execution_status)`; outcome text is generated from enums, never trusted as an input.
 
-- [ ] **Step 1: Write tests.** `test_invalid_protocol_cannot_emit_pass_or_conclusion`; `test_valid_negative_result_is_valid_fail`; `test_missing_prerequisite_is_not_run_not_quality_fail`; `test_unknown_validity_fails_closed`; `test_forged_persisted_aggregate_conclusion_is_recomputed`; `test_label_revision_changes_evaluation_result_without_reranking`. Assertions: invalid => `NO_CONCLUSION`; valid threshold miss => `VALID` plus `FAIL`; absent prerequisite => `NOT_RUN`/`BLOCKED` without a quality failure; unknown validity raises `UNKNOWN_VALIDITY`. Essential oracle: `assert recompute_outcome("NOT_RUN", "VALID", rule, metrics).outcome == "NO_CONCLUSION"` and invalid completed runs cannot yield `PASS`.
+- [ ] **Step 1: Write tests.** `test_invalid_protocol_cannot_emit_pass_or_conclusion`; `test_valid_negative_result_is_valid_fail`; `test_valid_execution_failure_can_remain_valid_fail`; `test_missing_prerequisite_is_not_run_not_quality_fail`; `test_unknown_validity_fails_closed`; `test_pure_recomputation_does_not_accept_caller_conclusion`; `test_label_revision_changes_evaluation_result_without_reranking`. Assertions: invalid => `NO_CONCLUSION`; valid completed threshold miss => `VALID` plus `FAIL`; a fully accounted `FAILED + VALID` execution/resource failure may yield `VALID` plus `FAIL` under its frozen failure rule and never `PASS`; absent prerequisite => `NOT_RUN`/`BLOCKED` without a quality failure; unknown validity raises `UNKNOWN_VALIDITY`. Essential oracle: `assert recompute_outcome("NOT_RUN", "VALID", rule, metrics).outcome == "NO_CONCLUSION"` and invalid completed runs cannot yield `PASS`.
 ```python
 def test_valid_negative_result_is_valid_fail():
     result = recompute_outcome("SUCCEEDED", "VALID", rule, below_threshold_metrics)
@@ -347,7 +347,7 @@ def test_valid_negative_result_is_valid_fail():
 ```
 
 - [ ] **Step 2: RED.** `PYTHONPATH=src python -m pytest tests/gate1/unit/test_ranking_evaluation.py -q`. Expected: scaffold imports succeed and the execution/validity/outcome state-matrix assertion fails behaviorally. Import/collection failure is not RED.
-- [ ] **Step 3: Implement.** Compute metrics over the declared fixed unit set and explicit missingness rules. Apply the closed state matrix: `SUCCEEDED + VALID` may yield `PASS` or `FAIL` by preregistered rule; `SUCCEEDED or FAILED + INVALID_PROTOCOL` yields `NO_CONCLUSION`; `NOT_RUN` or `BLOCKED` yields no quality outcome; unknown status/validity yields verifier rejection. Keep fields independent and never emit winner/promotion decisions. Test persisted forged report conclusions by mutating the report input to verifier and asserting recomputation replaces/rejects the forged value.
+- [ ] **Step 3: Implement.** Compute metrics over the declared fixed unit set and explicit missingness rules. Apply the closed state matrix: `SUCCEEDED + VALID` may yield `PASS` or `FAIL` by preregistered rule; `FAILED + VALID` may yield `FAIL` when the frozen failure rule and complete accounting make it admissible negative evidence, and can never yield `PASS`; `SUCCEEDED or FAILED + INVALID_PROTOCOL` yields `NO_CONCLUSION`; `NOT_RUN` or `BLOCKED` yields no quality outcome; unknown status/validity yields verifier rejection. Keep fields independent and never emit winner/promotion decisions. The pure API accepts no caller-supplied conclusion or free-text aggregate; persisted report forgery belongs to Task 10.
 - [ ] **Step 4: GREEN/regression.** Run `PYTHONPATH=src python -m pytest tests/gate1/unit/test_ranking_evaluation.py tests/gate1/unit/test_accounting.py -q`; expected pass.
 - [ ] **Step 5: Commit.** `git add src/gate1/evaluation.py schemas/gate1/evaluation_report.v1.json tests/gate1/unit/test_ranking_evaluation.py && git commit -m "feat(gate1): recompute downstream outcomes"`.
 
@@ -391,7 +391,7 @@ def test_missing_required_and_unexpected_file_or_directory_rejected(tmp_path):
 - Consumes: `load_closed_run`, schemas, comparison/split/lineage/accounting validators, separately implemented verifier-side ranking/metric/report formulas.
 - Produces: `verify_run(root) -> VerifiedRun`, returning typed `artifact_bytes`, verified report, and manifest projection or stable failure code. It parses persisted artifacts and recomputes from them; it does not trust the runner’s in-memory report or call runner orchestration.
 
-- [ ] **Step 1: Write tests.** `test_forged_ranking_rejected_after_digest_recomputed`; `test_forged_metric_and_report_rejected`; `test_semantic_forgery_still_rejected_when_outer_digest_recomputed`; `test_missing_required_artifact_and_unexpected_artifact_rejected`; `test_dangling_reference_rejected`; `test_comparison_split_label_accounting_and_frozen_denominator_revalidated`; `test_invalid_protocol_cannot_verify_pass_or_winner`; `test_synthetic_nonclaims_reject_real_performance_claims`; `test_not_observed_rejected_as_evidence_class`; `test_real_and_unknown_persisted_mode_rejected`. Mutate a valid in-memory fixture, recompute every affected outer SHA and manifest SHA, then require semantic recomputation mismatch rather than digest mismatch. Also change producer and evaluator output to a self-consistent wrong value while leaving frozen inputs/rules unchanged; the verifier’s separate formula must reject it.
+- [ ] **Step 1: Write tests.** `test_forged_ranking_rejected_after_digest_recomputed`; `test_forged_metric_and_report_rejected`; `test_forged_persisted_aggregate_conclusion_rejected`; `test_semantic_forgery_still_rejected_when_outer_digest_recomputed`; `test_missing_required_artifact_and_unexpected_artifact_rejected`; `test_dangling_reference_rejected`; `test_comparison_split_label_accounting_and_frozen_denominator_revalidated`; `test_invalid_protocol_cannot_verify_pass_or_winner`; `test_synthetic_nonclaims_reject_real_performance_claims`; `test_not_observed_rejected_as_evidence_class`; `test_real_and_unknown_persisted_mode_rejected`. Mutate a valid persisted report/conclusion, evaluation report, or ranking artifact, recompute every affected outer SHA and manifest SHA, then require semantic recomputation mismatch rather than digest mismatch. Also change producer and evaluator output to a self-consistent wrong value while leaving frozen inputs/rules unchanged; the verifier’s separate formula must reject it.
 
 ```python
 def test_semantic_forgery_still_rejected_when_outer_digest_recomputed(run_root):
@@ -477,7 +477,7 @@ def test_valid_synthetic_run_is_repeatable_and_verifiable(tmp_path):
 
 - [ ] **Step 1: Run focused Gate-1 suite.** `PYTHONPATH=src python -m pytest tests/gate1 -q`; expected complete pass with no external runtime/network/media requirement.
 - [ ] **Step 2: Run repository workspace verifier and secret audit.** Run exact command `bash scripts/verify-workspace.sh`; its tracked-file high-confidence secret scan is included. Record the expected `src/gate1/**` source-allowlist failure as `PRODUCED_CONTRACT_DELTA`, separately from unrelated checkout baseline failures. No secrets, generated media, ignored caches, or unrelated state enter commits.
-- [ ] **Step 3: Check write and claim boundaries.** `git diff --name-only d3b477db97541d7cd2775e7c42381eb4875de519..HEAD` plus working tree must contain only allowed Gate-1 paths. Check sibling/shared paths remain byte-identical; a needed shared change is returned as `PRODUCED_CONTRACT_DELTA` in the handoff, not edited. Search Gate-1 schemas/code/fixtures for `REAL` branches, provider/network imports, label refs before ranking, winner/promotion language, and evidence-class drift; tests must prove each forbidden entrypoint is unreachable.
+- [ ] **Step 3: Freeze the implementation audit baseline and check write/claim boundaries.** At the separate owner authorization that starts implementation, record `IMPLEMENTATION_START_HEAD=<exact owner-approved Root-E plan head>` and `APPROVED_PLAN_BLOB=<plan blob frozen at that approval>`. Then run `git diff --name-only "$IMPLEMENTATION_START_HEAD"..HEAD` plus working tree and require implementation-era changes only within `src/gate1/**`, `schemas/gate1/**`, `tests/gate1/**`, and `config/gate1/**` only when actually authorized/used. Separately verify the planning artifacts remain byte-identical to `APPROVED_SPEC_BLOB=aee89d889cc1d699e07a1d660be88c1cb0de973e` and the owner-frozen `APPROVED_PLAN_BLOB`; do not substitute the product base or this pre-review plan blob for either value. Keep `PRODUCT_BASE=d3b477db97541d7cd2775e7c42381eb4875de519` as lineage/reference only. Check sibling/shared paths remain byte-identical; a needed shared change is returned as `PRODUCED_CONTRACT_DELTA`, not edited. Search Gate-1 schemas/code/fixtures for `REAL` branches, provider/network imports, label refs before ranking, winner/promotion language, and evidence-class drift; tests must prove each forbidden entrypoint is unreachable.
 - [ ] **Step 4: Independently verify.** Run exact test command `PYTHONPATH=src python -m pytest tests/gate1/unit/test_verifier.py tests/gate1/integration/test_synthetic_roundtrip.py -q`; expected deterministic synthetic verification passes and rejects invalid artifacts. No optional CLI is assumed.
 - [ ] **Step 5: Checkpoint normally.** Fetch the assigned branch, require fast-forward safety, push without force, then fetch and compare local/remote heads. This verification task has no writer paths and creates no commit. Do not merge main or siblings.
 - [ ] **Step 6: Handoff.** Report base/head SHAs, changed paths, exact test commands/results, `PRODUCED_CONTRACT_DELTA` records, parked/blocked IDs, and explicit `NO` for real benchmark/winner/promotion.
@@ -524,8 +524,8 @@ The task owning each case carries the executable assertion; this matrix is the c
 |19|Denominator shrinks after failure|6, 8|
 |20|Omission becomes measured zero|6|
 |21|Quarantine becomes ordinary omission|6|
-|22|Invalid protocol attempts PASS|8, 10|
-|23|Invalid protocol attempts winner/conclusion|8, 10|
+|22|Invalid protocol attempts PASS|8 (pure state), 10 (persisted artifact)|
+|23|Invalid protocol attempts winner/conclusion|8 (pure state), 10 (persisted artifact)|
 |24|Valid negative result marked invalid|8|
 |25|Unknown validity treated as success|8|
 |26|Forged ranking artifact|10|
@@ -565,13 +565,14 @@ One current verifier delta is already observable: `scripts/verify-workspace.sh` 
 
 ## Self-Review Checklist
 
-- [ ] **Spec coverage:** Task map covers typed projections/envelopes (2), one-axis and pins (3), source identity/split/MATCHED (4), label firewall (5), fixed unit accounting (6), synthetic ranking (7), downstream validity/outcome (8), registry/closure (9), independent recomputation (10), mode closure and SHA weakness (11), evidence/nonclaims (1, 2, 10, 12), shared delta boundary (13), and final acceptance (12–13).
-- [ ] **Placeholder scan:** No placeholder text, vague validation steps, or unowned test steps; every behavior task names exact test IDs, command, RED, implementation target, GREEN, regression, and commit.
-- [ ] **Type/interface consistency:** Frozen names, field and return types, ownership of shared test files, and dependency edges agree across task interfaces; schema cross-references are composed without cross-task writer overlap.
-- [ ] **Review Focus:** Each of the six risks above has a named test in its owner task; all 40 required adversarial classes map to tasks.
-- [ ] **Scope and authority:** Only plan-authorized spec binding; future code domains match the approved spec; no task creates this turn’s product files or fixtures.
-- [ ] **History and SHA closure:** Historical real-mode behavior is called out as forbidden; no SHA, object, base, or prior receipt grants eligibility; real mode is rejected before side effects.
-- [ ] **Execution evidence:** Fixed denominator, typed dispositions, transitive information flow, exact artifact closure, semantic recomputation, synthetic nonclaims, and no winner/promotion are testable.
+- [x] **Spec coverage:** Task map covers typed projections/envelopes (2), one-axis and pins (3), source identity/split/MATCHED (4), label firewall (5), fixed unit accounting (6), synthetic ranking (7), downstream validity/outcome (8), registry/closure (9), independent recomputation (10), mode closure and SHA weakness (11), evidence/nonclaims (1, 2, 10, 12), shared delta boundary (13), and final acceptance (12–13). Review confirmed Task 8 is pure-only and Task 10 owns persisted forgery.
+- [x] **Placeholder scan:** No placeholder text, vague validation steps, or unowned test steps; every behavior task names exact test IDs, command, RED, implementation target, GREEN, regression, and commit.
+- [x] **Type/interface consistency:** Frozen names, field and return types, ownership of shared test files, and dependency edges agree across task interfaces; schema cross-references are composed without cross-task writer overlap.
+- [x] **Review Focus:** Each of the six risks above has a named test in its owner task; all 40 required adversarial classes map to tasks, including `FAILED + VALID` negative evidence.
+- [x] **Scope and authority:** Only plan-authorized spec binding; future code domains match the approved spec; no task creates this turn’s product files or fixtures.
+- [x] **History and SHA closure:** Historical real-mode behavior is called out as forbidden; no SHA, object, base, or prior receipt grants eligibility; real mode is rejected before side effects.
+- [x] **Execution evidence:** Fixed denominator, typed dispositions, transitive information flow, exact artifact closure, semantic recomputation, synthetic nonclaims, and no winner/promotion are testable.
+- [x] **Review fixes:** Task-8/Task-10 dependency leak removed; valid execution-failure negative evidence added; Task 13 uses an owner-frozen `IMPLEMENTATION_START_HEAD` and owner-frozen plan blob rather than the product base or pre-review plan blob as its implementation audit range.
 
 ## Owner Review and Future Execution Method
 
