@@ -91,3 +91,16 @@ def test_synthetic_run_destination_is_created_only_after_the_mode_guard(tmp_path
     assert not destination.exists()
     run_synthetic(spec(), destination)
     assert destination.is_dir()
+
+
+def test_duplicate_arm_ids_are_rejected(tmp_path):
+    """T12-1: the round trip must compose the producer's closed-spec validation."""
+    with pytest.raises(Gate1Error, match="INVALID_SYNTHETIC_SPEC"):
+        run_synthetic(spec(arm_ids=["arm-a", "arm-a"]), tmp_path / "dup")
+
+
+def test_undeclared_extra_arm_in_scores_is_rejected(tmp_path):
+    values = spec()
+    values["scores"] = {**values["scores"], "arm-ghost": values["scores"]["arm-a"]}
+    with pytest.raises(Gate1Error, match="INVALID_SYNTHETIC_SPEC"):
+        run_synthetic(values, tmp_path / "extra")

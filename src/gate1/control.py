@@ -27,7 +27,8 @@ from .canonical import sha256_hex
 from .errors import ErrorCode, Gate1Error
 from .descriptors import MATERIAL_DESCRIPTOR_FIELDS, validate_descriptor
 from .evaluation import FrozenLabels, MetricRules, evaluate
-from .ranking import RankingInput, rank
+from .ranking import rank
+from .synthetic import SyntheticSpec, produce_synthetic_arms
 from .splits import SourceRelation
 from .types import AttemptId, Disposition, ExecutionStatus, UnitId
 from .verify import VerifiedRun, verify_run
@@ -66,27 +67,29 @@ def _invalid(detail: str) -> None:
     raise Gate1Error(ErrorCode.INVALID_SYNTHETIC_REQUEST, detail)
 
 
-def _arm_inputs(spec: Mapping[str, Any]) -> tuple[RankingInput, ...]:
-    comparison_id = str(spec["comparison_id"])
-    protocol_id = str(spec["protocol_id"])
-    query_ids = tuple(str(query) for query in spec["query_ids"])
-    candidate_ids = tuple(str(candidate) for candidate in spec["candidate_ids"])
-    scores = spec["scores"]
-    arms = []
-    for arm_id in spec["arm_ids"]:
-        try:
-            rows = scores[str(arm_id)]
-        except (KeyError, TypeError):
-            _invalid(f"scores must cover every declared arm; missing {arm_id!r}")
-        arms.append(RankingInput(
-            comparison_id=comparison_id,
-            protocol_id=protocol_id,
-            arm_id=str(arm_id),
-            query_ids=query_ids,
-            candidate_ids=candidate_ids,
-            scores={query: dict(row) for query, row in rows.items()},
-        ))
-    return tuple(arms)
+def _arm_inputs(spec: Mapping[str, Any]):
+    """Compose the accepted synthetic producer instead of hand-rolling its projection.
+
+    This routes the request through the producer's closed-spec validation, so duplicate
+    arm identifiers or scores that do not cover exactly the declared arms are rejected
+    rather than silently accepted (Task-12 review finding T12-1).
+    """
+    try:
+        synthetic_spec = SyntheticSpec(
+            comparison_id=str(spec["comparison_id"]),
+            protocol_id=str(spec["protocol_id"]),
+            arm_ids=tuple(str(arm) for arm in spec["arm_ids"]),
+            query_ids=tuple(str(query) for query in spec["query_ids"]),
+            candidate_ids=tuple(str(candidate) for candidate in spec["candidate_ids"]),
+            scores={
+                str(arm): {str(query): {str(cand): float(score) for cand, score in row.items()}
+                           for query, row in rows.items()}
+                for arm, rows in spec["scores"].items()
+            },
+        )
+    except (KeyError, TypeError, AttributeError):
+        _invalid("scores and universes must be closed mappings")
+    return produce_synthetic_arms(synthetic_spec)
 
 
 def _comparison_document(spec, arms, descriptor_rows) -> dict[str, Any]:
