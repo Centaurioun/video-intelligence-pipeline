@@ -1,5 +1,6 @@
 """Preregistered one-axis comparison validation for Gate 1."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 import json
 from typing import Any
@@ -68,6 +69,32 @@ class ComparisonSpec:
         if self.treatment.field in self.pinned.values:
             _fail("TREATMENT_FIELD_ALSO_PINNED", self.treatment.field)
 
+    def to_canonical_projection(self) -> dict[str, Any]:
+        """Project this preregistration into the closed ``comparison.v1`` document shape."""
+        return {
+            "schema_version": "1.0",
+            "comparison_id": self.comparison_id,
+            "arm_ids": list(self.arm_ids),
+            "treatment": {
+                "field": self.treatment.field,
+                "values": [_jsonable(value) for value in self.treatment.values],
+            },
+            "pinned_controls": {
+                field: _jsonable(self.pinned.values[field]) for field in sorted(self.pinned.values)
+            },
+        }
+
+
+def _jsonable(value: Any) -> Any:
+    """Reduce a projection value to plain JSON data (freezing artefacts included)."""
+    if isinstance(value, Mapping):
+        return {str(key): _jsonable(child) for key, child in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_jsonable(child) for child in value]
+    if isinstance(value, (set, frozenset)):
+        return sorted((_jsonable(child) for child in value), key=repr)
+    return value
+
 
 def material_projection(descriptor: Any) -> dict[str, Any]:
     values = descriptor.values if hasattr(descriptor, "values") else descriptor
@@ -93,6 +120,12 @@ def validate_comparison(spec: ComparisonSpec, arms: Any) -> None:
     projections = [material_projection(arm) for arm in descriptors]
     axis = spec.treatment.field
 
+    # Every arm must carry the same synthetic/observed claim class: mixing them inside one
+    # comparison would let a synthetic arm borrow the authority of an observed one.
+    fixture_kinds = {_canonical(arm.values.get("fixture_kind")) for arm in descriptors}
+    if len(fixture_kinds) > 1:
+        _fail("FIXTURE_KIND_MISMATCH", ", ".join(sorted(str(arm.values.get("fixture_kind")) for arm in descriptors)))
+
     # Canonical space must be common to all arms even when a representation varies.
     spaces = {_canonical(projection["canonical_space_ref"]) for projection in projections}
     if len(spaces) > 1:
@@ -105,11 +138,18 @@ def validate_comparison(spec: ComparisonSpec, arms: Any) -> None:
     }
     if axis not in changed:
         _fail("TREATMENT_AXIS_NOT_VARYING", axis)
+    # A material field that drifts without ever being declared in the frozen pin map is
+    # undeclared drift. Only a field the preregistration actually pinned can count as a
+    # second axis, so an omitted pin cannot conceal a difference (spec section 5).
+    undeclared = (changed - {axis}) - set(spec.pinned.values)
+    if undeclared:
+        _fail("UNDECLARED_MATERIAL_DRIFT", ", ".join(sorted(changed - {axis})))
     if len(changed) > 1:
         _fail("MULTIPLE_MATERIAL_AXES", ", ".join(sorted(changed)))
-    if changed != {axis}:
-        _fail("UNDECLARED_MATERIAL_DRIFT", ", ".join(sorted(changed - {axis})))
 
+    for index, projection in enumerate(projections):
+        if not projection[axis].get("present"):
+            _fail("TREATMENT_LEVEL_ABSENT", f"{axis}@{spec.arm_ids[index]}")
     actual_treatments = {_canonical(projection[axis]["value"]) for projection in projections}
     declared_treatments = {_canonical(value) for value in spec.treatment.values}
     if actual_treatments != declared_treatments:
@@ -130,8 +170,6 @@ def validate_comparison(spec: ComparisonSpec, arms: Any) -> None:
     if mismatches:
         _fail("PINNED_CONTROL_MISMATCH", ", ".join(mismatches))
 
-    # A representation treatment is only interpretable inside one shared canonical space.
-    if axis == "canonical_space_ref" and len({
-        _canonical(projection["canonical_representation_ref"]) for projection in projections
-    }) > 1:
-        _fail("INCOMPATIBLE_SPACE_OR_REPRESENTATION", "representation differs while space is treatment")
+    # A ``canonical_space_ref`` treatment can never reach this point: differing canonical
+    # spaces are rejected above as an incompatible space, so a representation axis is the
+    # only interpretable representation-level treatment and it shares one canonical space.

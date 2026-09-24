@@ -1,3 +1,4 @@
+import dataclasses
 import json
 from pathlib import Path
 
@@ -102,16 +103,61 @@ def test_omitted_pin_is_rejected_even_when_the_axis_is_otherwise_clean():
 
 
 @pytest.mark.parametrize("field,changed", [("operation", "embed_video"), ("config_digest", "b" * 64)])
-def test_omitted_pin_and_opaque_digest_or_identity_cannot_hide_material_drift(field, changed):
+def test_omitted_pin_does_not_hide_material_drift(field, changed):
+    """The approved plan's essential oracle for Task 3.
+
+    A material field that differs across arms but was never declared in the
+    preregistered pin map is *undeclared drift*, which is a distinct rejection
+    from two-or-more declared axes (spec section 5).
+    """
     left = {"canonical_representation_ref": {"representation_id": "repr-a"}}
     right = {"canonical_representation_ref": {"representation_id": "repr-b"}, field: changed}
     arms = pair(left, right)
     axis = "canonical_representation_ref"
     pins = {f: material_projection(arms[0])[f] for f in MATERIAL_DESCRIPTOR_FIELDS if f not in {axis, field}}
-    comparison = spec(axis, arms, pins)
-    with pytest.raises(Gate1Error, match="MULTIPLE_MATERIAL_AXES") as err:
-        validate_comparison(comparison, arms)
+    with pytest.raises(Gate1Error, match="UNDECLARED_MATERIAL_DRIFT") as err:
+        validate_comparison(spec(axis, arms, pins), arms)
     assert field in str(err.value)
+
+
+def test_axis_level_absent_on_an_arm_is_a_named_error():
+    # api_revision is optional and absent from the default descriptor: one arm declares it,
+    # the other does not, so the declared axis has no level on the second arm. That must be
+    # a named Gate1Error rather than a raw KeyError escaping the fail-closed contract.
+    arms = [descriptor(api_revision="api-2"), descriptor()]
+    with pytest.raises(Gate1Error, match="TREATMENT_LEVEL_ABSENT"):
+        validate_comparison(spec("api_revision", arms, {}), arms)
+
+
+def test_mixed_synthetic_and_observed_arms_are_rejected():
+    arms = [
+        descriptor(fixture_kind="SYNTHETIC", canonical_representation_ref={"representation_id": "repr-a"}),
+        descriptor(fixture_kind="OBSERVED", canonical_representation_ref={"representation_id": "repr-b"}),
+    ]
+    pins = {f: material_projection(arms[0])[f] for f in MATERIAL_DESCRIPTOR_FIELDS if f != "canonical_representation_ref"}
+    with pytest.raises(Gate1Error, match="FIXTURE_KIND_MISMATCH"):
+        validate_comparison(spec("canonical_representation_ref", arms, pins), arms)
+
+
+def test_measured_runtime_indicators_cannot_be_pinned():
+    with pytest.raises(Gate1Error, match="PINNED_FIELD_FORBIDDEN") as err:
+        PinnedControls({"wall_clock_ms": 1.0, "memory_bytes": 100})
+    assert "wall_clock_ms" in str(err.value) and "memory_bytes" in str(err.value)
+
+
+def test_comparison_spec_projection_matches_closed_schema():
+    schema_path = Path(__file__).parents[3] / "schemas" / "gate1" / "comparison.v1.json"
+    schema = json.loads(schema_path.read_text())
+    arms = pair(
+        {"canonical_representation_ref": {"representation_id": "repr-a"}},
+        {"canonical_representation_ref": {"representation_id": "repr-b"}},
+    )
+    pins = {f: material_projection(arms[0])[f] for f in MATERIAL_DESCRIPTOR_FIELDS if f != "canonical_representation_ref"}
+    projection = spec("canonical_representation_ref", arms, pins).to_canonical_projection()
+    assert set(projection) == set(schema["required"]) == set(schema["properties"])
+    assert projection["treatment"]["field"] == "canonical_representation_ref"
+    assert len(projection["arm_ids"]) >= 2
+    assert json.loads(json.dumps(projection, sort_keys=True)) == json.loads(json.dumps(projection))
 
 
 def test_canonical_space_drift_is_rejected_as_incompatible():
@@ -135,8 +181,13 @@ def test_policy_authorization_arm_path_order_and_record_identity_cannot_be_treat
 
 
 def test_generic_compound_bypass_is_not_accepted():
+    # A compound comparison cannot be expressed: the model accepts no such argument
+    # and the closed comparison schema declares no such property.
     with pytest.raises(TypeError):
         ComparisonSpec("cmp", ("a", "b"), TreatmentAxis("operation", ("x", "y")), PinnedControls({}), compound=True)
+    assert "compound" not in {field.name for field in dataclasses.fields(ComparisonSpec)}
+    schema_path = Path(__file__).parents[3] / "schemas" / "gate1" / "comparison.v1.json"
+    assert "compound" not in json.loads(schema_path.read_text())["properties"]
 
 
 def test_incompatible_space_or_representation_is_rejected():
@@ -154,10 +205,16 @@ def test_measured_runtime_observations_are_not_material_numeric_pins():
         {"canonical_representation_ref": {"representation_id": "repr-a"}},
         {"canonical_representation_ref": {"representation_id": "repr-b"}},
     )
-    observations = [{"wall_clock_ms": 1.0, "memory_bytes": 100}, {"wall_clock_ms": 900.0, "memory_bytes": 9000}]
     pins = {f: material_projection(arms[0])[f] for f in MATERIAL_DESCRIPTOR_FIELDS if f != "canonical_representation_ref"}
+    # Unequal measured runtime observations on otherwise pinned arms must not fail validation.
     validate_comparison(spec("canonical_representation_ref", arms, pins), arms)
-    assert observations[0] != observations[1]
+    # Measured runtime quantities are absent from the material projection, so they can be
+    # neither pinned by default nor used as a treatment axis.
+    assert "wall_clock_ms" not in MATERIAL_DESCRIPTOR_FIELDS and "memory_bytes" not in MATERIAL_DESCRIPTOR_FIELDS
+    with pytest.raises(Gate1Error, match="PINNED_FIELD_FORBIDDEN"):
+        PinnedControls({"wall_clock_ms": 1.0, "memory_bytes": 9000})
+    with pytest.raises(Gate1Error, match="TREATMENT_FIELD_FORBIDDEN"):
+        TreatmentAxis(field="wall_clock_ms", values=(1.0, 900.0))
 
 
 @pytest.mark.parametrize("field,value", [("requested_model", "model-b"), ("runtime", "runtime-b"), ("backend", "backend-b"), ("config_digest", "b" * 64)])
