@@ -1,7 +1,10 @@
+import json
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
+import gate1.accounting as accounting
 from gate1.accounting import (
     AttemptRecord,
     FrozenPopulation,
@@ -77,11 +80,79 @@ def test_failure_does_not_shrink_frozen_denominator():
 
 
 def test_omitted_is_not_measured_zero():
-    population = freeze_population([uid("u1")], [])
+    population = freeze_population([uid("u1"), uid("u2")], [])
     omitted = row("u1", Disposition.OMITTED, attempts=[AttemptRecord(AttemptId("a1"), ExecutionStatus.NOT_RUN, "not scheduled")], reason="not scheduled")
-    summary = account_units(population, [omitted])
+    summary = account_units(population, [omitted, row("u2")], measured={uid("u2"): 1.0})
     assert summary.omitted == 1
-    assert summary.measured_values == ()
+    # Only the succeeded unit contributes a measured value; the omission is never imputed as zero.
+    assert summary.measured_values == (1.0,)
+    with pytest.raises(Gate1Error, match="MEASURED_NOT_SUCCESSFUL"):
+        account_units(population, [omitted, row("u2")], measured={uid("u1"): 0.0, uid("u2"): 1.0})
+
+
+def test_failed_disposition_on_a_succeeded_attempt_is_a_quality_miss():
+    # Attempt execution status and unit disposition are independent: a unit can fail its
+    # preregistered quality rule even though its terminal attempt executed successfully.
+    population = freeze_population([uid("u1")], [])
+    quality_miss = row("u1", Disposition.FAILED,
+                       attempts=[AttemptRecord(AttemptId("a1"), ExecutionStatus.SUCCEEDED)],
+                       reason="quality threshold not met")
+    summary = account_units(population, [quality_miss])
+    assert summary.failed == 1 and summary.succeeded == 0
+    assert summary.planned_denominator == 1
+
+
+@pytest.mark.parametrize("status", [ExecutionStatus.SUCCEEDED, ExecutionStatus.FAILED,
+                                    ExecutionStatus.NOT_RUN, ExecutionStatus.BLOCKED])
+def test_quarantined_disposition_accepts_any_execution_outcome(status):
+    population = freeze_population([uid("u1")], [])
+    attempt = AttemptRecord(AttemptId("a1"), status, None if status == ExecutionStatus.SUCCEEDED else "reason")
+    summary = account_units(population, [row("u1", Disposition.QUARANTINED, attempts=[attempt], reason="protocol invalid")])
+    assert summary.quarantined == 1 and summary.omitted == 0
+
+
+def test_succeeded_disposition_requires_a_succeeded_attempt():
+    population = freeze_population([uid("u1")], [])
+    conflicted = row("u1", Disposition.SUCCEEDED,
+                     attempts=[AttemptRecord(AttemptId("a1"), ExecutionStatus.FAILED, "boom")])
+    with pytest.raises(Gate1Error, match="DISPOSITION_STATUS"):
+        account_units(population, [conflicted])
+
+
+def test_aggregates_are_not_computed_before_the_bijection_check(monkeypatch):
+    observed = []
+    real_counter = accounting.Counter
+
+    def recording_counter(iterable=()):
+        seen = tuple(iterable)
+        observed.append(seen)
+        return real_counter(seen)
+
+    monkeypatch.setattr(accounting, "Counter", recording_counter)
+    population = freeze_population([uid("u1"), uid("u2")], [])
+    with pytest.raises(Gate1Error, match="UNIT_DISPOSITION_BIJECTION"):
+        account_units(population, [row("u1"), row("u1")])
+    # A balanced missing+duplicate pair must fail before any Disposition aggregate is computed.
+    assert observed, "expected the bijection check to count unit IDs"
+    assert all(isinstance(item, UnitId) for seen in observed for item in seen)
+
+
+def test_freeze_is_order_invariant_and_sorted():
+    left = freeze_population([uid("q2"), uid("q1")], [uid("i2"), uid("i1")])
+    right = freeze_population([uid("q1"), uid("q2")], [uid("i1"), uid("i2")])
+    assert left.digest == right.digest
+    assert [unit.value for unit in left.ids] == sorted(unit.value for unit in left.ids)
+    assert [unit.value for unit in left.quality_ids] == ["q1", "q2"]
+
+
+def test_frozen_population_document_matches_closed_schema():
+    schema = json.loads((Path(__file__).parents[3] / "schemas" / "gate1" / "frozen_population.v1.json").read_text())
+    population = freeze_population([uid("q1")], [uid("i1")])
+    document = accounting.frozen_population_document(population)
+    assert set(document) == set(schema["required"]) == set(schema["properties"])
+    assert document["schema_version"] == schema["properties"]["schema_version"]["const"]
+    assert document["digest"] == population.digest
+    json.dumps(document)
 
 
 def test_quarantined_is_not_ordinary_omission():
@@ -91,14 +162,16 @@ def test_quarantined_is_not_ordinary_omission():
     assert summary.quarantined == 1 and summary.omitted == 0
 
 
-def test_quality_and_operational_denominators_are_distinct():
-    queries = [uid(f"q{i}") for i in range(4)]
-    slots = [uid(f"invocation-{i}") for i in range(8)]
-    population = freeze_population(queries, slots)
-    rows = [row(str(unit)) for unit in population.ids]
-    summary = account_units(population, rows)
-    assert population.quality_denominator == summary.quality_denominator == 4
-    assert population.operational_denominator == summary.operational_denominator == 8
+@pytest.mark.parametrize("queries,slots", [(4, 8), (2, 5), (5, 2)])
+def test_quality_and_operational_denominators_are_distinct(queries, slots):
+    # Two different bases must move independently: a collapsed, swapped, or hardcoded
+    # denominator cannot satisfy all of these parameterizations.
+    quality = [uid(f"q{i}") for i in range(queries)]
+    operational = [uid(f"invocation-{i}") for i in range(slots)]
+    population = freeze_population(quality, operational)
+    summary = account_units(population, [row(str(unit)) for unit in population.ids])
+    assert population.quality_denominator == summary.quality_denominator == queries
+    assert population.operational_denominator == summary.operational_denominator == slots
 
 
 def test_population_rejects_duplicate_or_overlapping_denominator_membership():
