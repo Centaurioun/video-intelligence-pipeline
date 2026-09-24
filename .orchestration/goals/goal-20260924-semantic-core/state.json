@@ -39,7 +39,8 @@
   ],
   "known_problem_ids": ["PROB-SEMCORE-PYTORCH-TEST-RUNTIME"],
   "verification": {
-    "parent_focused_regression": "198 passed in 3.27s",
+    "parent_focused_regression": "199 passed in 2.68s; includes VIP-FVS public API over real persistent storage, reopen search, and unchanged-source incremental skip.",
+    "public_boundary_persistence_integration": "Passed: public index_local_semantic and search_local_semantic exercised with actual SQLite/vector storage; confirms reopen query, source revision/digest, PTS/timebase, and repeat-index skip.",
     "full_persistent_index_suite": "178 passed, 10 skipped, 5 failed; all five failures require unavailable torch and are documented as a deferred environment Problem",
     "tdd_red_green": "Both lanes recorded expected RED behavior before implementation and GREEN focused tests afterward."
   },

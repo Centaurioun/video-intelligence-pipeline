@@ -18,6 +18,7 @@
   },
   "capability_delivered": "Product-facing VIP-FVS local semantic lifecycle API with separate one-source index and persisted exact-search operations; existing retrieve entry points compose both and remain compatible. Persistent storage now carries per-location logical source revision, supports additive reopen migration, repeated incremental indexing, and returns raw SearchHit timing/provenance.",
   "changed_paths": [
+    "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
     "experiments/persistent_local_index/indexer.py",
     "experiments/persistent_local_index/search.py",
     "experiments/persistent_local_index/storage.py",
@@ -89,7 +90,7 @@
     "experiments/persistent_local_index/tests/"
   ],
   "verification_results": [
-    {"command_scope": "parent combined persistent lifecycle + VIP-FVS unit + synthetic integration", "result": "198 passed in 3.27s"},
+    {"command_scope": "parent combined persistent lifecycle + VIP-FVS unit + public-boundary synthetic integration", "result": "199 passed in 2.68s; public API exercised actual persistent storage, reopen search, source revision/digest, PTS/timebase, and unchanged-source incremental skip."},
     {"command_scope": "full experiments/persistent_local_index/tests", "result": "178 passed, 10 skipped, 5 failed; all five failures are unchanged embedding tests requiring unavailable torch and are recorded as PROB-SEMCORE-PYTORCH-TEST-RUNTIME"},
     {"command_scope": "frozen consumed contract refs", "result": "11/11 packet refs matched exact blobs at substantive base b54f6e2d19cb8b080477669705c115865553034c"},
     {"command_scope": "lane TDD", "result": "Both lanes observed expected RED before implementation and GREEN focused test results afterward."},

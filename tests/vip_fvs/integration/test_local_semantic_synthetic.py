@@ -1,10 +1,4 @@
-"""Synthetic local-semantic acceptance seams.
-
-This is deliberately an integration-test skeleton for the injected-embedder
-boundary.  It uses no media decoder, model loader, network, or provider; the
-index/query calls are replaced with deterministic in-memory sentinels.  The
-test is expected to remain useful while the coordinator wiring is integrated.
-"""
+"""Synthetic local-semantic acceptance seams with a persistent lifecycle."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -14,6 +8,11 @@ import pytest
 
 from gate0.policy import PolicyDecision, PolicyDenied
 from vip_fvs import retrieval_adapter as adapter
+from vip_fvs.local_semantic import (
+    fake_runtime,
+    index_local_semantic,
+    search_local_semantic,
+)
 from vip_fvs.source_adapter import inventory_source
 
 
@@ -120,3 +119,77 @@ def test_processing_authorization_cannot_be_used_for_synthetic_discovery(
             processing_policy,
             revision_id="rev-synthetic",
         )
+
+
+def test_product_api_persists_reopens_and_skips_unchanged_source(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Exercise product APIs through real storage/search with synthetic frames."""
+    from persistent_local_index import indexer
+    from persistent_local_index.media import SampledFrame, StreamInfo
+
+    source = tmp_path / "synthetic.media"
+    source.write_bytes(b"synthetic immutable source bytes")
+    source_digest = __import__("hashlib").sha256(source.read_bytes()).hexdigest()
+    index_root = tmp_path / "index"
+    runtime = fake_runtime()
+    sampled: list[Path] = []
+
+    def probe(_path: Path) -> StreamInfo:
+        return StreamInfo(
+            stream_index=0, codec="synthetic", width=16, height=16,
+            timebase_num=1, timebase_den=90_000, duration_seconds=1.0,
+        )
+
+    def sample(_path: Path, _stream: StreamInfo, staging: Path):
+        staging.mkdir(parents=True, exist_ok=True)
+        frame = staging / "frame.jpg"
+        frame.write_bytes(b"synthetic frame")
+        sampled.append(frame)
+        return [SampledFrame(
+            pts=45_000, pts_time=0.5, timebase_num=1, timebase_den=90_000,
+            timestamp_human="00:00:00.500", image_path=frame,
+        )]
+
+    def thumbnail(_frame: Path, target: Path) -> None:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"synthetic thumbnail")
+
+    monkeypatch.setattr(indexer, "probe_stream", probe)
+    monkeypatch.setattr(indexer, "sample_one_pass", sample)
+    monkeypatch.setattr(indexer, "make_thumbnail", thumbnail)
+    binding = {"source_path": source, "revision_id": "revision-lifecycle-1"}
+
+    indexed = index_local_semantic(
+        binding, index_root, runtime=runtime, invocation_ref="run-index/attempt-1"
+    )
+    assert indexed.invocation_ref == "run-index/attempt-1"
+    assert indexed.source_revision_id == "revision-lifecycle-1"
+    assert indexed.fake is True
+    assert indexed.summary.indexed == 1
+    assert len(sampled) == 1
+
+    # Search goes through query_generation and opens the persisted generation.
+    found = search_local_semantic(
+        index_root, "synthetic query", runtime=runtime,
+        invocation_ref="run-query/attempt-1",
+    )
+    assert found.invocation_ref == "run-query/attempt-1"
+    assert found.generation_id == indexed.generation_id
+    assert found.space_id == indexed.space_id
+    assert found.source_revision_ids == ("revision-lifecycle-1",)
+    assert len(found.hits) == 1
+    hit = found.hits[0]
+    assert hit.source_path == str(source)
+    assert hit.source_sha256 == source_digest
+    assert hit.source_revision_id == "revision-lifecycle-1"
+    assert (hit.pts, hit.timebase_num, hit.timebase_den) == (45_000, 1, 90_000)
+    assert hit.timestamp_human == "00:00:00.500"
+
+    repeated = index_local_semantic(
+        binding, index_root, runtime=runtime, invocation_ref="run-index/attempt-2"
+    )
+    assert repeated.summary.skipped == 1
+    assert repeated.summary.indexed == 0
+    assert len(sampled) == 1
+    assert source.read_bytes() == b"synthetic immutable source bytes"
