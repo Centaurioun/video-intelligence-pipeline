@@ -1,9 +1,19 @@
 import inspect
+import json
+from pathlib import Path
 
 import pytest
 
+from gate1.accounting import AttemptRecord, UnitDisposition, account_units, freeze_population
 from gate1.descriptors import RankingEnvelope
 from gate1.errors import Gate1Error
+from gate1.evaluation import (
+    EvaluationReport,
+    FrozenLabels,
+    MetricRules,
+    evaluate,
+    recompute_outcome,
+)
 from gate1.lineage import ArtifactNode, ArtifactRef, ArtifactRegistry, Stage
 from gate1.ranking import (
     RankingInput,
@@ -13,6 +23,7 @@ from gate1.ranking import (
     ranking_identity,
 )
 from gate1.synthetic import SyntheticSpec, produce_synthetic_arms
+from gate1.types import AttemptId, Disposition, ExecutionStatus, UnitId
 
 
 def fixture_spec(**updates):
@@ -131,3 +142,114 @@ def test_measured_resources_are_outcomes_not_ranker_controls():
     sealed = rank(arm_input())
     for term in ("latency", "memory", "wall_clock", "resource", "duration", "runtime"):
         assert not any(term in field for field in sealed.__dataclass_fields__)
+
+
+# ---------------------------------------------------------------------------
+# Task 8: downstream metrics and validity/outcome recomputation
+# ---------------------------------------------------------------------------
+
+RULE = MetricRules("mean_label", 0.5, ">=", "fail when the mean label falls below the frozen threshold")
+
+
+def accounted(*unit_values):
+    population = freeze_population([UnitId(value) for value in unit_values], [])
+    rows = [
+        UnitDisposition(
+            UnitId(value), Disposition.SUCCEEDED,
+            (AttemptRecord(AttemptId(f"a-{value}"), ExecutionStatus.SUCCEEDED),),
+            AttemptId(f"a-{value}"),
+        )
+        for value in unit_values
+    ]
+    return population, account_units(population, rows)
+
+
+def test_invalid_protocol_cannot_emit_pass_or_conclusion():
+    report = recompute_outcome("SUCCEEDED", "INVALID_PROTOCOL", RULE, {"mean_label": 0.99})
+    assert report.validity == "INVALID_PROTOCOL"
+    assert report.outcome == "NO_CONCLUSION" != "PASS"
+    for term in ("winner", "promot", "superior"):
+        assert term not in report.conclusion.lower()
+
+
+def test_valid_negative_result_is_valid_fail():
+    result = recompute_outcome("SUCCEEDED", "VALID", RULE, {"mean_label": 0.10})
+    assert (result.validity, result.outcome) == ("VALID", "FAIL")
+
+
+def test_valid_execution_failure_can_remain_valid_fail():
+    result = recompute_outcome("FAILED", "VALID", RULE, {"mean_label": 0.10})
+    assert (result.validity, result.outcome) == ("VALID", "FAIL")
+    # A fully accounted failure is admissible negative evidence and can never become a PASS.
+    assert result.outcome != "PASS"
+
+
+@pytest.mark.parametrize("status", ["NOT_RUN", "BLOCKED"])
+def test_missing_prerequisite_is_not_run_not_quality_fail(status):
+    result = recompute_outcome(status, "VALID", RULE, {"mean_label": 0.0})
+    assert result.outcome == "NO_CONCLUSION"
+    assert result.outcome != "FAIL"
+
+
+def test_unknown_validity_fails_closed():
+    with pytest.raises(Gate1Error, match="UNKNOWN_VALIDITY"):
+        recompute_outcome("SUCCEEDED", "UNKNOWN", RULE, {"mean_label": 0.99})
+    with pytest.raises(Gate1Error, match="INVALID_VALIDITY"):
+        recompute_outcome("SUCCEEDED", "PROBABLY_FINE", RULE, {"mean_label": 0.99})
+
+
+def test_pure_recomputation_does_not_accept_caller_conclusion():
+    parameters = set(inspect.signature(recompute_outcome).parameters)
+    assert "conclusion" not in parameters and "outcome" not in parameters
+    with pytest.raises(TypeError):
+        recompute_outcome("SUCCEEDED", "VALID", RULE, {"mean_label": 0.99}, conclusion="PASS")
+
+
+def test_label_revision_changes_evaluation_result_without_reranking():
+    sealed = rank(arm_input())
+    bytes_before, digest_before = sealed.canonical_bytes, sealed.digest
+    _, accounting = accounted("u1", "u2")
+    labels_v1 = FrozenLabels(("u1", "u2"), {"u1": 0.9, "u2": 0.9}, "labels-v1")
+    labels_v2 = FrozenLabels(("u1", "u2"), {"u1": 0.1, "u2": 0.1}, "labels-v2")
+    first = evaluate(sealed, labels_v1, RULE, accounting, "SUCCEEDED")
+    second = evaluate(sealed, labels_v2, RULE, accounting, "SUCCEEDED")
+    assert isinstance(first, EvaluationReport)
+    assert (first.outcome, second.outcome) == ("PASS", "FAIL")
+    assert first.label_version == "labels-v1" and second.label_version == "labels-v2"
+    # Revising labels changed the evaluation result and left the sealed ranking untouched.
+    assert sealed.canonical_bytes == bytes_before and sealed.digest == digest_before
+    assert rank(arm_input()).canonical_bytes == bytes_before
+
+
+def test_evaluation_rejects_a_shrunk_denominator():
+    sealed = rank(arm_input())
+    _, accounting = accounted("u1", "u2")
+    short = FrozenLabels(("u1",), {"u1": 0.9}, "labels-v1")
+    with pytest.raises(Gate1Error, match="FROZEN_DENOMINATOR_MISMATCH"):
+        evaluate(sealed, short, RULE, accounting, "SUCCEEDED")
+
+
+def test_evaluation_report_projection_matches_closed_schema():
+    schema = json.loads((Path(__file__).parents[3] / "schemas" / "gate1" / "evaluation_report.v1.json").read_text())
+    sealed = rank(arm_input())
+    _, accounting = accounted("u1", "u2")
+    labels = FrozenLabels(("u1", "u2"), {"u1": 0.9, "u2": 0.9}, "labels-v1")
+    projection = evaluate(sealed, labels, RULE, accounting, "SUCCEEDED").to_canonical_projection()
+    assert set(projection) == set(schema["required"]) == set(schema["properties"])
+    assert projection["schema_version"] == schema["properties"]["schema_version"]["const"]
+    json.dumps(projection)
+
+
+def test_quarantine_invalidates_the_protocol_rather_than_failing_quality():
+    population = freeze_population([UnitId("u1")], [])
+    quarantined = UnitDisposition(
+        UnitId("u1"), Disposition.QUARANTINED,
+        (AttemptRecord(AttemptId("a1"), ExecutionStatus.BLOCKED, "protocol invalid"),),
+        AttemptId("a1"), "protocol invalid",
+    )
+    accounting = account_units(population, [quarantined])
+    sealed = rank(arm_input())
+    labels = FrozenLabels(("u1",), {"u1": 0.99}, "labels-v1")
+    report = evaluate(sealed, labels, RULE, accounting, "SUCCEEDED")
+    assert report.validity == "INVALID_PROTOCOL"
+    assert report.outcome == "NO_CONCLUSION"
