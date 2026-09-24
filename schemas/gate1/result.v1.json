@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gate 1 result status projection",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["execution_status", "validity", "outcome"],
+  "properties": {
+    "execution_status": {"type": "string", "enum": ["SUCCEEDED", "FAILED", "NOT_RUN", "BLOCKED"]},
+    "validity": {"type": "string", "enum": ["VALID", "INVALID_PROTOCOL", "UNKNOWN"]},
+    "outcome": {"type": "string", "enum": ["PASS", "FAIL", "NO_CONCLUSION"]}
+  }
+}
