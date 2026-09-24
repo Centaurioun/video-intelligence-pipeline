@@ -192,3 +192,12 @@ def test_load_closed_run_ignores_a_registry_supplied_by_the_run_directory(tmp_pa
     (root / "registry.v1.json").write_bytes(canonical_json_bytes({"run_shape": "attacker"}))
     with pytest.raises(Gate1Error, match="ARTIFACT_CLOSURE"):
         load_closed_run(root)
+
+
+def test_shipped_registry_schema_declares_the_same_fourteen_paths():
+    """T9-2: the code-shipped registry schema must name exactly the registry's paths."""
+    schema = json.loads((Path(__file__).parents[3] / "schemas" / "gate1" / "registry.v1.json").read_text())
+    declared = [item["properties"]["path"]["const"]
+                for item in schema["properties"]["artifacts"]["prefixItems"]]
+    assert declared == [spec.path for spec in synthetic_v1_registry().specs]
+    assert set(declared) == EXPECTED_PATHS

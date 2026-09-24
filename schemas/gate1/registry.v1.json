@@ -4,30 +4,191 @@
   "title": "Gate-1 closed artifact registry",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "run_shape", "artifacts"],
+  "required": [
+    "schema_version",
+    "run_shape",
+    "artifacts"
+  ],
   "properties": {
-    "schema_version": {"const": "gate1.registry.v1"},
-    "run_shape": {"enum": ["synthetic-v1"]},
+    "schema_version": {
+      "const": "gate1.registry.v1"
+    },
+    "run_shape": {
+      "enum": [
+        "synthetic-v1"
+      ]
+    },
     "artifacts": {
       "type": "array",
       "minItems": 14,
       "maxItems": 14,
-      "items": {"$ref": "#/$defs/artifact"}
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "comparison.json"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "capability_descriptors.jsonl"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "source_split.json"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "frozen_population.json"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "ranking_inputs.jsonl"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "candidate_outputs.jsonl"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "arm_outputs.jsonl"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "ranked_outputs.jsonl"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "unit_dispositions.jsonl"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "frozen_evaluation_inputs.json"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "evaluation_envelope.json"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "evaluation_report.json"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "result.json"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/artifact",
+          "properties": {
+            "path": {
+              "const": "artifact_manifest.json"
+            }
+          }
+        }
+      ],
+      "items": false
     }
   },
   "$defs": {
     "artifact": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "kind", "schema_version", "producer", "stage", "encoding", "required"],
+      "required": [
+        "path",
+        "kind",
+        "schema_version",
+        "producer",
+        "stage",
+        "encoding",
+        "required"
+      ],
       "properties": {
-        "path": {"type": "string", "minLength": 1},
-        "kind": {"enum": ["COMPARISON", "CAPABILITY", "SOURCE_SPLIT", "RANKING", "EVALUATION", "DISPOSITIONS", "RESULT"]},
-        "schema_version": {"type": "string", "minLength": 1},
-        "producer": {"type": "string", "minLength": 1},
-        "stage": {"type": "string", "minLength": 1},
-        "encoding": {"enum": ["json", "jsonl"]},
-        "required": {"type": "boolean"}
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "COMPARISON",
+            "CAPABILITY",
+            "SOURCE_SPLIT",
+            "RANKING",
+            "EVALUATION",
+            "DISPOSITIONS",
+            "RESULT"
+          ]
+        },
+        "schema_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "producer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "encoding": {
+          "enum": [
+            "json",
+            "jsonl"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        }
       }
     }
   }
