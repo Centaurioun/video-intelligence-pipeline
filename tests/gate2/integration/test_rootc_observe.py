@@ -7,6 +7,7 @@ false RED/GREEN because the positive control fails first.
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
@@ -201,3 +202,168 @@ def test_source_binding_rejects_duplicate_or_stale_identity_before_indexing(
         rootc_observe.observe_source_binding((stale,), index_root)
     assert not index_root.exists(), "stale identity rejected before any indexing"
     assert synthetic_media == [], "no media seam ran for a rejected binding set"
+
+
+# ---------------------------------------------------------------------------
+# F-5.1: ordinary observation unavailability must be a reasoned NOT_OBSERVED
+# availability record, never a raised exception and never a fabricated zero.
+#
+# Every test below keeps the file's positive-control discipline: it first
+# proves a genuine non-empty observation of a persisted generation, so a stub
+# that always reports "unavailable" cannot pass.
+# ---------------------------------------------------------------------------
+
+
+def _control_observation(tmp_path: Path, synthetic_media):
+    """Positive control: a persisted generation observes real state."""
+    index_root = _index_for(tmp_path, synthetic_media)
+    control = rootc_observe.observe_generation(index_root, live_spec())
+    assert control.committed_rows is not None and control.committed_rows > 0
+    assert control.committed_bytes is not None and control.committed_bytes > 0
+    assert control.query_result, "positive control: the healthy reader returned hits"
+    assert control.hits, "positive control: the healthy reader returned hits"
+    return index_root, control
+
+
+def test_unpersisted_generation_returns_reasoned_not_observed(
+    tmp_path: Path, synthetic_media
+):
+    """Generation never persisted -> availability record, not MANIFEST_MISSING."""
+    _control_root, control = _control_observation(tmp_path, synthetic_media)
+    sampled_after_control = list(synthetic_media)
+
+    empty_root = tmp_path / "never-persisted"
+    empty_root.mkdir()
+    observed = rootc_observe.observe_generation(empty_root, live_spec())
+
+    # unavailable state is reported honestly: absent, never zero
+    assert observed.generation_id == live_spec().generation_id
+    assert observed.committed_rows is None
+    assert observed.committed_bytes is None
+    assert observed.query_result is None
+    assert observed.hits == ()
+    assert observed.scope == SYNTHETIC_LOCAL
+
+    # an explicit, stable, reasoned availability condition
+    assert observed.not_observed, "unavailability must be reasoned, not silent"
+    reasons = tuple(observed.not_observed.values())
+    assert any(
+        reason.startswith("GENERATION_NOT_PERSISTED") for reason in reasons
+    ), reasons
+
+    # NOT_OBSERVED is an availability state, never a measurement or a claim
+    assert all(reason != rootc_observe.NOT_OBSERVED for reason in reasons)
+    assert observed.committed_rows != 0
+    # observation is read-only: it indexed and wrote nothing
+    assert synthetic_media == sampled_after_control
+    assert not (empty_root / "generations").exists()
+
+
+def test_manifest_present_database_absent_returns_reasoned_not_observed(
+    tmp_path: Path, synthetic_media
+):
+    """Partial write: manifest persisted, index database absent -> INDEX_MISSING."""
+    index_root, control = _control_observation(tmp_path, synthetic_media)
+    generation_root = index_root / "generations" / live_spec().generation_id
+    database = generation_root / "index.sqlite"
+    assert database.is_file(), "positive control: the database was really persisted"
+
+    for suffix in ("", "-wal", "-shm"):
+        Path(f"{database}{suffix}").unlink(missing_ok=True)
+    assert not database.exists()
+
+    observed = rootc_observe.observe_generation(index_root, live_spec())
+
+    assert observed.committed_rows is None, "no fabricated count"
+    assert observed.committed_bytes is None, "no fabricated byte count"
+    assert observed.query_result is None
+    assert observed.hits == ()
+    assert observed.not_observed
+    reasons = tuple(observed.not_observed.values())
+    assert any("INDEX_MISSING" in reason for reason in reasons), reasons
+    assert rootc_observe.NOT_OBSERVED not in reasons
+
+    # read-only: observing an absent database must not recreate it
+    assert not database.exists(), "the observer created a database"
+    assert control.committed_rows is not None
+
+
+def test_partial_availability_keeps_observed_counts_and_fails_only_the_query_leg(
+    tmp_path: Path, synthetic_media
+):
+    """Counts observed, then the query leg is unavailable: keep the counts."""
+    index_root, control = _control_observation(tmp_path, synthetic_media)
+    generation_root = index_root / "generations" / live_spec().generation_id
+    vectors = generation_root / "vectors.f32"
+    assert vectors.stat().st_size == control.committed_bytes
+
+    vectors.write_bytes(b"")
+    observed = rootc_observe.observe_generation(index_root, live_spec())
+
+    # the successfully observed measurement is preserved, not erased
+    assert observed.committed_rows == control.committed_rows
+    assert observed.committed_bytes == control.committed_bytes
+    assert observed.committed_rows > 0
+
+    # only the unavailable leg is reasoned NOT_OBSERVED
+    assert observed.query_result is None
+    assert observed.hits == ()
+    assert set(observed.not_observed) == {"query_result"}, observed.not_observed
+    reason = observed.not_observed["query_result"]
+    assert reason.startswith("VECTOR_FILE_SHORTER_THAN_COMMITTED"), reason
+    assert reason != rootc_observe.NOT_OBSERVED
+
+
+def test_unreadable_database_returns_reasoned_not_observed(
+    tmp_path: Path, synthetic_media
+):
+    """A present but unreadable database is unavailable state, not a crash."""
+    index_root, control = _control_observation(tmp_path, synthetic_media)
+    generation_root = index_root / "generations" / live_spec().generation_id
+    database = generation_root / "index.sqlite"
+    for suffix in ("-wal", "-shm"):
+        Path(f"{database}{suffix}").unlink(missing_ok=True)
+    database.write_bytes(b"not a sqlite database")
+
+    observed = rootc_observe.observe_generation(index_root, live_spec())
+
+    assert observed.committed_rows is None
+    assert observed.committed_bytes is None
+    assert observed.query_result is None
+    assert observed.hits == ()
+    assert observed.not_observed
+    reasons = tuple(observed.not_observed.values())
+    assert any("INDEX_UNREADABLE" in reason for reason in reasons), reasons
+    assert rootc_observe.NOT_OBSERVED not in reasons
+    # read-only: the unreadable artifact is left exactly as found
+    assert database.read_bytes() == b"not a sqlite database"
+    assert control.committed_rows is not None
+
+
+def test_genuine_generation_identity_mismatch_still_raises(
+    tmp_path: Path, synthetic_media
+):
+    """A real contract mismatch must stay loud; NOT_OBSERVED is not a catch-all."""
+    index_root, control = _control_observation(tmp_path, synthetic_media)
+    manifest = (
+        index_root / "generations" / live_spec().generation_id / "manifest.json"
+    )
+    payload = json.loads(manifest.read_text())
+    payload["generation_id"] = "0" * 64
+    manifest.write_text(json.dumps(payload))
+
+    with pytest.raises(ValueError, match="MANIFEST_MISMATCH:generation_id"):
+        rootc_observe.observe_generation(index_root, live_spec())
+    assert control.committed_rows is not None
+
+
+def test_invalid_caller_input_still_raises(tmp_path: Path, synthetic_media):
+    """Invalid API use is a caller defect, never an unavailable observation."""
+    index_root, _control = _control_observation(tmp_path, synthetic_media)
+
+    for invalid in (object(), "not-a-spec", None, 17):
+        with pytest.raises(TypeError, match="ROOT_C_GENERATION_SPEC_REQUIRED"):
+            rootc_observe.observe_generation(index_root, invalid)
+
+    # the same root still observes normally with the correct spec type
+    assert rootc_observe.observe_generation(index_root, live_spec()).hits

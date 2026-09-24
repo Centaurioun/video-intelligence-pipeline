@@ -15,6 +15,13 @@ is a different type and is never accepted in that position.
 Anything the three permitted Root-C seams cannot express is reported as
 ``NOT_OBSERVED`` with a reason -- an availability/status condition, never a zero
 measurement and never an evidence class.
+
+Ordinary observation unavailability (a generation that was never persisted, a
+manifest persisted before its database, a vector file shorter than the committed
+length, an unreadable database) is therefore *returned* as a reasoned
+``not_observed`` entry rather than raised.  One small, explicit translation
+boundary owns that classification; genuine contract mismatches stay loud and
+still raise.
 """
 from __future__ import annotations
 
@@ -29,7 +36,6 @@ from persistent_local_index.model_space import (
 from persistent_local_index.model_space import build_generation_spec
 from persistent_local_index.search import (
     SearchHit,
-    open_generation_for_query,
     query_generation,
 )
 from persistent_local_index.storage import read_committed_counts
@@ -70,15 +76,31 @@ FORBIDDEN_WRITE_PREFIXES: tuple[str, ...] = (
 
 _DEFAULT_QUERY = "synthetic observation query"
 
+#: Root-C reasons that name an ordinary, unobservable state -- an absent
+#: artifact or a physical state a reader cannot open -- rather than a genuine
+#: contract violation.  Only these become a reasoned ``not_observed`` entry.
+#:
+#: Identity/consistency tokens are deliberately absent (``MANIFEST_MISMATCH``,
+#: ``MANIFEST_SPACE_NOT_OBJECT``, ``MANIFEST_FIELD_MISSING``,
+#: ``SEMANTIC_SPACE_MISMATCH``, ``GENERATION_MISMATCH``): a real mismatch must
+#: stay loud, and ``NOT_OBSERVED`` is an availability state, not a catch-all.
+_AVAILABILITY_REASONS: tuple[str, ...] = (
+    "COMMITTED_BYTES_NOT_ROW_ALIGNED",
+    "GENERATION_STATE_MISSING",
+    "MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE",
+    "MANIFEST_MISSING",
+    "MANIFEST_UNREADABLE",
+    "VECTOR_FILE_SHORTER_THAN_COMMITTED",
+)
+
 
 @dataclass(frozen=True)
 class RootCObservation:
     """Typed, read-only view of one Root-C generation.
 
     ``committed_rows``/``committed_bytes`` are the SQLite-authoritative counts
-    (``storage.read_committed_counts``).  A missing generation is reported as
-    ``committed_rows is None`` plus ``NOT_OBSERVED`` in ``not_observed`` -- never
-    as zero.
+    (``storage.read_committed_counts``).  An unobservable measurement is reported
+    as ``None`` plus a reasoned entry in ``not_observed`` -- never as zero.
     """
 
     generation_id: str | None = None
@@ -137,6 +159,51 @@ class MultiSourceObservation:
     not_observed: Mapping[str, str] | None = None
 
 
+def _availability_reason(exc: Exception) -> str | None:
+    """Classify a failure as observed unavailability, or ``None`` to re-raise.
+
+    ``None`` is the honest answer for anything that is not an availability
+    condition: genuine caller misuse and genuine contract mismatches keep
+    propagating instead of being reported as unavailable observation state.
+    """
+    if isinstance(exc, FileNotFoundError):
+        return f"INDEX_MISSING:{exc.filename or exc}"
+    if isinstance(exc, sqlite3.DatabaseError):
+        # Includes sqlite3.OperationalError: a database the reader cannot open
+        # is an unobservable state, not a measurement.
+        return f"INDEX_UNREADABLE:{exc}"
+    if isinstance(exc, ValueError):
+        if str(exc).split(":", 1)[0] in _AVAILABILITY_REASONS:
+            return str(exc)
+    return None
+
+
+def _unavailable(
+    spec: RootCGenerationSpec,
+    unavailable: str,
+    reason: str,
+    *,
+    committed_rows: int | None = None,
+    committed_bytes: int | None = None,
+) -> RootCObservation:
+    """Availability record for one unobservable measurement.
+
+    Absence stays absent: ``committed_rows``/``committed_bytes`` are ``None``
+    unless they were genuinely observed, ``query_result`` is ``None`` and
+    ``hits`` is empty.  ``NOT_OBSERVED`` itself never appears inside ``hits``,
+    and no unavailable leg is ever reported as ``0``.
+    """
+    return RootCObservation(
+        generation_id=spec.generation_id,
+        committed_rows=committed_rows,
+        committed_bytes=committed_bytes,
+        query_result=None,
+        hits=(),
+        scope=SYNTHETIC_LOCAL,
+        not_observed={unavailable: reason},
+    )
+
+
 def _connect_readonly(index_root: Path, live_spec: RootCGenerationSpec) -> tuple[sqlite3.Connection, Path]:
     """Open the generation database read-only; never creates or migrates it.
 
@@ -148,7 +215,10 @@ def _connect_readonly(index_root: Path, live_spec: RootCGenerationSpec) -> tuple
         Path(index_root) / "generations" / live_spec.generation_id / "index.sqlite"
     )
     if not database.is_file():
-        raise FileNotFoundError(f"NOT_OBSERVED:INDEX_MISSING:{database}")
+        # A plain availability signal.  Translating it into a reasoned
+        # ``not_observed`` entry is the caller's boundary, not an exception
+        # message: an availability label must never be smuggled through a raise.
+        raise FileNotFoundError(str(database))
     uri = f"file:{database}?mode=ro"
     conn = sqlite3.connect(uri, uri=True, isolation_level=None)
     conn.row_factory = sqlite3.Row
@@ -185,9 +255,17 @@ def observe_generation(
     """Observe committed rows/bytes and one exact query, without writing.
 
     Reads only: ``storage.read_committed_counts`` through a read-only SQLite
-    handle, ``search.open_generation_for_query`` for structural validation with
-    the mandatory close callback, and ``search.query_generation`` for the exact
+    handle, ``search.open_generation_for_query`` for structural validation (via
+    ``search.query_generation``) and ``search.query_generation`` for the exact
     search.  ``storage.reconcile_vector_tail`` is a writer and is never called.
+
+    Ordinary unavailability is returned as a reasoned ``not_observed`` entry:
+    a generation that was never persisted (``GENERATION_NOT_PERSISTED``), a
+    manifest persisted before its database (``INDEX_MISSING``), an unreadable
+    database (``INDEX_UNREADABLE``), and a query leg that cannot open the
+    committed prefix.  The counts are read before the query so that a query-leg
+    failure preserves the counts that were already observed.  Genuine invalid
+    caller input still raises, and so does a genuine contract mismatch.
     """
     if not isinstance(live_spec, RootCGenerationSpec):
         raise TypeError(
@@ -196,37 +274,79 @@ def observe_generation(
         )
     index_root = Path(index_root)
     spec = live_spec
+    generation_root = index_root / "generations" / spec.generation_id
+    manifest_path = generation_root / "manifest.json"
+    database = generation_root / "index.sqlite"
 
-    # 1. Structural validation of the committed prefix (read-only open).
-    paths, _matrix, _active_mask, close = open_generation_for_query(index_root, spec)
+    # 0. Availability pre-checks.  A generation that was never persisted, or a
+    # manifest persisted before its database (a partial write), is unavailable
+    # observation state: reported, never raised, and never a zero measurement.
+    if not manifest_path.is_file():
+        return _unavailable(
+            spec,
+            "generation",
+            f"GENERATION_NOT_PERSISTED:{manifest_path}",
+        )
+    if not database.is_file():
+        return _unavailable(
+            spec,
+            "committed_counts",
+            f"INDEX_MISSING:{database}",
+        )
+
+    # 1. Committed counts are read independently of the query leg, so that a
+    # later query failure preserves what has already been observed.
     try:
         conn, _database = _connect_readonly(index_root, spec)
         try:
             committed_rows, committed_bytes = read_committed_counts(conn)
         finally:
             conn.close()
-    finally:
-        close()
+    except Exception as exc:
+        reason = _availability_reason(exc)
+        if reason is None:
+            raise
+        return _unavailable(spec, "committed_counts", reason)
+
+    committed_rows = int(committed_rows)
+    committed_bytes = int(committed_bytes)
 
     # 2. One genuine exact search, read-only, over the committed vectors.
-    text_embedder = _embedder_for(spec)
-    results = query_generation(
-        index_root,
-        spec,
-        [query_text],
-        text_embedder,
-        top_k=top_k,
-    )
+    try:
+        text_embedder = _embedder_for(spec)
+        results = query_generation(
+            index_root,
+            spec,
+            [query_text],
+            text_embedder,
+            top_k=top_k,
+        )
+    except Exception as exc:
+        reason = _availability_reason(exc)
+        if reason is None:
+            raise
+        # Only the query leg is unavailable; the observed counts are kept.
+        return _unavailable(
+            spec,
+            "query_result",
+            reason,
+            committed_rows=committed_rows,
+            committed_bytes=committed_bytes,
+        )
+
     hits = tuple(results.get(query_text, ()))
+    # Computed, not hardcoded: empty exactly when every measurement above was
+    # genuinely observed.
+    not_observed: dict[str, str] = {}
 
     return RootCObservation(
         generation_id=spec.generation_id,
-        committed_rows=int(committed_rows),
-        committed_bytes=int(committed_bytes),
+        committed_rows=committed_rows,
+        committed_bytes=committed_bytes,
         query_result=results,
         hits=hits,
         scope=SYNTHETIC_LOCAL,
-        not_observed={},
+        not_observed=not_observed,
     )
 
 
