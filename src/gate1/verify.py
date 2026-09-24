@@ -1,0 +1,257 @@
+"""Independent fail-closed Gate-1 verifier.
+
+The verifier re-parses persisted artifacts and recomputes semantic results with its own
+formulas. It never calls runner orchestration or producer finalisation entry points
+(``gate1.ranking.rank``, ``gate1.evaluation.evaluate``, ``gate1.synthetic``), and it never
+trusts a producer-supplied report, conclusion, or aggregate.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from .accounting import AttemptRecord, FrozenPopulation, UnitDisposition, account_units
+from .artifacts import ARTIFACT_MANIFEST_PATH, load_closed_run, synthetic_v1_registry
+from .canonical import canonical_json_loads, sha256_hex
+from .errors import ErrorCode, Gate1Error
+from .splits import FrozenSplit, SourceRecord, SourceRelation, validate_split
+from .types import (
+    AttemptId,
+    ByteIdentity,
+    Disposition,
+    ExecutionStatus,
+    LeakageGroupId,
+    SourceOccurrenceId,
+    SourceRevisionId,
+    UnitId,
+)
+
+_SYNTHETIC_MODE = "SYNTHETIC"
+_EVIDENCE_CLASSES = frozenset(
+    {"MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"}
+)
+_PRE_EVALUATION_ARTIFACTS = (
+    "ranking_inputs.jsonl",
+    "candidate_outputs.jsonl",
+    "arm_outputs.jsonl",
+    "ranked_outputs.jsonl",
+)
+_LABEL_TERMS = ("gold", "label", "judgment", "judgement", "reviewer", "adjudication", "metric", "report")
+_REAL_CLAIM_TERMS = ("real_performance", "provider_result", "superiority", "winner", "promotion")
+
+
+def _fail(code: str, detail: str = "") -> None:
+    raise Gate1Error(ErrorCode.INVALID_DOMAIN_VALUE, f"{code}: {detail}".rstrip())
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedRun:
+    """Typed verification result: exact artifact bytes, recomputed report, and manifest."""
+
+    artifact_bytes: Mapping[str, bytes]
+    report: Mapping[str, Any]
+    manifest: Mapping[str, Any]
+
+
+def _mapping(value: object, name: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be a JSON object")
+    return value
+
+
+def _walk(value: object):
+    yield value
+    if isinstance(value, Mapping):
+        for child in value.values():
+            yield from _walk(child)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            yield from _walk(child)
+
+
+def _walk_keys(value: object):
+    if isinstance(value, Mapping):
+        for key, child in value.items():
+            yield key
+            yield from _walk_keys(child)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            yield from _walk_keys(child)
+
+
+def _verify_evidence_classes(payloads: Mapping[str, Any]) -> None:
+    for path, payload in payloads.items():
+        for item in _walk(payload):
+            if isinstance(item, Mapping) and "evidence_class" in item:
+                if item["evidence_class"] not in _EVIDENCE_CLASSES:
+                    _fail("INVALID_EVIDENCE_CLASS", f"{path}: {item['evidence_class']!r}")
+
+
+def _reject_label_material(path: str, payload: object) -> None:
+    for key in _walk_keys(payload):
+        lowered = str(key).lower()
+        if any(term in lowered for term in _LABEL_TERMS):
+            _fail("LABEL_FIREWALL_VIOLATION", f"{path}:{key}")
+
+
+def _verify_result(result: Mapping[str, Any]) -> None:
+    mode = result.get("mode")
+    if mode != _SYNTHETIC_MODE:
+        _fail("MODE_OUT_OF_SCOPE", f"persisted mode {mode!r}")
+    if not str(result.get("synthetic_nonclaim", "")).strip():
+        _fail("SYNTHETIC_NONCLAIM_VIOLATION", "result.json omits the synthetic nonclaim")
+    for key in result:
+        if any(term in str(key).lower() for term in _REAL_CLAIM_TERMS):
+            _fail("SYNTHETIC_NONCLAIM_VIOLATION", f"{key}: a synthetic run cannot claim real performance")
+
+
+def _verify_split(projection: Mapping[str, Any]) -> None:
+    members = projection.get("members")
+    if not isinstance(members, list) or not members:
+        _fail("INVALID_SPLIT_MEMBERSHIP", "source_split.json declares no members")
+    records = []
+    for member in members:
+        identity = member.get("byte_identity")
+        records.append(SourceRecord(
+            SourceOccurrenceId(member["occurrence_id"]),
+            SourceRevisionId(member["revision_id"]),
+            None if identity is None else ByteIdentity(
+                identity["digest_algorithm"], identity["digest"], identity["byte_count"]),
+            tuple(LeakageGroupId(group) for group in member.get("leakage_groups", [])),
+            member["split"], member.get("custody", "UNKNOWN"), member.get("canonicality", "UNKNOWN"),
+        ))
+    relations = tuple(
+        SourceRelation(
+            SourceOccurrenceId(raw["left"]), SourceOccurrenceId(raw["right"]),
+            raw["relation_class"], raw["evidence_class"],
+            raw.get("threshold"), raw.get("review_rule"), None,
+        )
+        for raw in projection.get("relations", [])
+    )
+    validate_split(FrozenSplit(tuple(records)), relations)
+
+
+def _frozen_population(projection: Mapping[str, Any]) -> FrozenPopulation:
+    quality = tuple(UnitId(value) for value in projection.get("quality_unit_ids", []))
+    operational = tuple(UnitId(value) for value in projection.get("operational_unit_ids", []))
+    digest = sha256_hex({
+        "schema_version": "gate1.frozen_population.v1",
+        "quality_unit_ids": [unit.value for unit in quality],
+        "operational_unit_ids": [unit.value for unit in operational],
+    })
+    if projection.get("digest") != digest:
+        _fail("FROZEN_POPULATION", "frozen population digest does not match its members")
+    ids = tuple(sorted((*quality, *operational), key=lambda unit: unit.value))
+    return FrozenPopulation(ids, digest, quality, operational, len(quality), len(operational))
+
+
+def _disposition_rows(rows: object, name: str) -> tuple[UnitDisposition, ...]:
+    if not isinstance(rows, list):
+        _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be JSONL rows")
+    parsed = []
+    for row in rows:
+        attempts = tuple(
+            AttemptRecord(AttemptId(attempt["attempt_id"]),
+                          ExecutionStatus(attempt["execution_status"]), attempt.get("reason"))
+            for attempt in row.get("attempts", [])
+        )
+        parsed.append(UnitDisposition(
+            UnitId(row["unit_id"]), Disposition(row["disposition"]), attempts,
+            AttemptId(row["terminal_attempt_id"]), row.get("reason"),
+        ))
+    return tuple(parsed)
+
+
+def _recompute_ranking(rows: object, name: str) -> dict[tuple[str, str], list[str]]:
+    """Verifier-owned ranking formula: descending score, tie broken by candidate identity."""
+    if not isinstance(rows, list):
+        _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be JSONL rows")
+    expected: dict[tuple[str, str], list[str]] = {}
+    for row in rows:
+        scores = row["scores"]
+        expected[(row["arm_id"], row["query_id"])] = sorted(
+            scores, key=lambda candidate: (-float(scores[candidate]), candidate))
+    return expected
+
+
+def _persisted_ranking(rows: object, name: str) -> dict[tuple[str, str], list[str]]:
+    if not isinstance(rows, list):
+        _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be JSONL rows")
+    return {(row["arm_id"], row["query_id"]): list(row["ranking"]) for row in rows}
+
+
+def _recompute_metric(inputs: Mapping[str, Any]) -> float:
+    """Verifier-owned metric formula over the frozen label set; never a producer summary."""
+    labels = inputs.get("labels")
+    if not isinstance(labels, Mapping) or not labels:
+        _fail("INVALID_ARTIFACT_PAYLOAD", "frozen_evaluation_inputs.json declares no labels")
+    values = []
+    for unit in sorted(labels):
+        value = labels[unit]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"label for {unit} must be numeric")
+        values.append(float(value))
+    return sum(values) / len(values)
+
+
+def _recompute_outcome(execution_status: object, validity: str, inputs: Mapping[str, Any], metric: float) -> str:
+    """Verifier-owned closed state matrix; no producer conclusion is consulted."""
+    if validity == "INVALID_PROTOCOL":
+        return "NO_CONCLUSION"
+    if execution_status in ("NOT_RUN", "BLOCKED"):
+        return "NO_CONCLUSION"
+    threshold = float(inputs["threshold"])
+    comparison = inputs["comparison"]
+    met = metric >= threshold if comparison == ">=" else metric <= threshold
+    if execution_status == "FAILED":
+        return "FAIL"
+    return "PASS" if met else "FAIL"
+
+
+def verify_run(root: Path) -> VerifiedRun:
+    """Verify an exact closed run root and recompute its semantics independently."""
+    root = Path(root)
+    registry = synthetic_v1_registry()
+    payloads = load_closed_run(root, registry)
+    artifact_bytes = {path: (root / path).read_bytes() for path in registry.expected_paths}
+    manifest = _mapping(
+        canonical_json_loads((root / ARTIFACT_MANIFEST_PATH).read_bytes()), ARTIFACT_MANIFEST_PATH)
+
+    result = _mapping(payloads["result.json"], "result.json")
+    _verify_result(result)
+    _verify_evidence_classes(payloads)
+    for path in _PRE_EVALUATION_ARTIFACTS:
+        _reject_label_material(path, payloads[path])
+    _verify_split(_mapping(payloads["source_split.json"], "source_split.json"))
+
+    population = _frozen_population(_mapping(payloads["frozen_population.json"], "frozen_population.json"))
+    summary = account_units(population, _disposition_rows(payloads["unit_dispositions.jsonl"], "unit_dispositions.jsonl"))
+
+    if _recompute_ranking(payloads["ranking_inputs.jsonl"], "ranking_inputs.jsonl") != _persisted_ranking(
+            payloads["ranked_outputs.jsonl"], "ranked_outputs.jsonl"):
+        _fail("RECOMPUTATION_MISMATCH", "ranked_outputs.jsonl")
+
+    inputs = _mapping(payloads["frozen_evaluation_inputs.json"], "frozen_evaluation_inputs.json")
+    metric = _recompute_metric(inputs)
+    validity = "INVALID_PROTOCOL" if summary.quarantined else "VALID"
+    outcome = _recompute_outcome(result.get("execution_status"), validity, inputs, metric)
+
+    report = _mapping(payloads["evaluation_report.json"], "evaluation_report.json")
+    if report.get("metric_name") != inputs.get("metric_name") or report.get("metric_value") != metric:
+        _fail("RECOMPUTATION_MISMATCH", "evaluation_report.json metric")
+    if report.get("outcome") != outcome or report.get("validity") != validity:
+        _fail("RECOMPUTATION_MISMATCH", "evaluation_report.json outcome")
+    if result.get("validity") != validity or result.get("outcome") != outcome:
+        _fail("RECOMPUTATION_MISMATCH", "result.json outcome")
+
+    verified_report = {
+        "execution_status": result.get("execution_status"),
+        "validity": validity,
+        "outcome": outcome,
+        "metric_name": inputs.get("metric_name"),
+        "metric_value": metric,
+        "accounted_units": summary.planned_denominator,
+        "label_version": inputs.get("label_version"),
+    }
+    return VerifiedRun(dict(artifact_bytes), verified_report, manifest)

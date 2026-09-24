@@ -1,0 +1,222 @@
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from gate1.accounting import freeze_population, frozen_population_document
+from gate1.artifacts import (
+    ARTIFACT_MANIFEST_PATH,
+    synthetic_v1_registry,
+    write_run,
+)
+from gate1.canonical import canonical_json_bytes, canonical_jsonl_bytes
+from gate1.errors import Gate1Error
+from gate1.splits import SourceRelation
+from gate1.types import UnitId
+from gate1.verify import VerifiedRun, verify_run
+
+
+def payloads():
+    population = freeze_population([UnitId("u1"), UnitId("u2")], [])
+    members = [
+        {"occurrence_id": "a", "revision_id": "r1", "byte_identity": None, "leakage_groups": [],
+         "split": "DEVELOPMENT", "custody": "UNKNOWN", "canonicality": "UNKNOWN"},
+        {"occurrence_id": "b", "revision_id": "r2", "byte_identity": None, "leakage_groups": [],
+         "split": "EVALUATION", "custody": "UNKNOWN", "canonicality": "UNKNOWN"},
+    ]
+    return {
+        "comparison.json": {"schema_version": "1.0", "comparison_id": "cmp-1"},
+        "capability_descriptors.jsonl": [{"capability_id": "cap-a", "fixture_kind": "SYNTHETIC"}],
+        "source_split.json": {"schema_version": "source_split.v1", "members": members,
+                              "relations": [], "relations_digest": SourceRelation.relations_digest(())},
+        "frozen_population.json": frozen_population_document(population),
+        "ranking_inputs.jsonl": [
+            {"arm_id": "arm-a", "query_id": "q1", "scores": {"c1": 0.5, "c2": 0.9, "c3": 0.1}},
+            {"arm_id": "arm-a", "query_id": "q2", "scores": {"c1": 0.2, "c2": 0.2, "c3": 0.7}},
+        ],
+        "candidate_outputs.jsonl": [{"candidate_id": "c1"}],
+        "arm_outputs.jsonl": [{"arm_id": "arm-a"}],
+        "ranked_outputs.jsonl": [
+            {"arm_id": "arm-a", "query_id": "q1", "ranking": ["c2", "c1", "c3"]},
+            {"arm_id": "arm-a", "query_id": "q2", "ranking": ["c3", "c1", "c2"]},
+        ],
+        "unit_dispositions.jsonl": [
+            {"unit_id": "u1", "disposition": "SUCCEEDED",
+             "attempts": [{"attempt_id": "a-u1", "execution_status": "SUCCEEDED"}], "terminal_attempt_id": "a-u1"},
+            {"unit_id": "u2", "disposition": "SUCCEEDED",
+             "attempts": [{"attempt_id": "a-u2", "execution_status": "SUCCEEDED"}], "terminal_attempt_id": "a-u2"},
+        ],
+        "frozen_evaluation_inputs.json": {
+            "schema_version": "evaluation_inputs.v1", "label_version": "labels-v1",
+            "labels": {"u1": 0.9, "u2": 0.9}, "metric_name": "mean_label",
+            "threshold": 0.5, "comparison": ">=",
+        },
+        "evaluation_envelope.json": {"schema_version": "evaluation_envelope.v1"},
+        "evaluation_report.json": {
+            "schema_version": "gate1.evaluation_report.v1", "execution_status": "SUCCEEDED",
+            "validity": "VALID", "outcome": "PASS", "metric_name": "mean_label", "metric_value": 0.9,
+            "threshold": 0.5, "comparison": ">=", "accounted_units": 2, "label_version": "labels-v1",
+            "conclusion": "the preregistered decision rule was met", "digest": "a" * 64,
+        },
+        "result.json": {
+            "schema_version": "1.0", "mode": "SYNTHETIC", "execution_status": "SUCCEEDED",
+            "validity": "VALID", "outcome": "PASS",
+            "synthetic_nonclaim": "synthetic fixture only; no real capability or benchmark claim",
+        },
+    }
+
+
+def build(root):
+    write_run(payloads(), root)
+    return root
+
+
+def rewrite(root, path, payload):
+    """Rewrite one artifact and recompute every outer digest so only semantics can catch it."""
+    spec = synthetic_v1_registry().spec_for(path)
+    raw = canonical_json_bytes(payload) if spec.encoding == "json" else canonical_jsonl_bytes(payload)
+    (root / path).write_bytes(raw)
+    manifest_path = root / ARTIFACT_MANIFEST_PATH
+    manifest = json.loads(manifest_path.read_text())
+    digest = hashlib.sha256(raw).hexdigest()
+    for entry in manifest["entries"]:
+        if entry["path"] == path:
+            entry["digest"] = digest
+    manifest_path.write_bytes(canonical_json_bytes(manifest))
+
+
+def test_valid_synthetic_run_verifies(tmp_path):
+    root = build(tmp_path / "run")
+    verified = verify_run(root)
+    assert isinstance(verified, VerifiedRun)
+    assert set(verified.artifact_bytes) == synthetic_v1_registry().expected_paths
+    assert verified.report["outcome"] == "PASS"
+    assert verified.manifest["run_shape"] == "synthetic-v1"
+
+
+def test_missing_required_artifact_and_unexpected_artifact_rejected(tmp_path):
+    root = build(tmp_path / "a")
+    (root / "result.json").unlink()
+    with pytest.raises(Gate1Error, match="ARTIFACT_CLOSURE"):
+        verify_run(root)
+    root = build(tmp_path / "b")
+    (root / "extra.json").write_bytes(canonical_json_bytes({"a": 1}))
+    with pytest.raises(Gate1Error, match="ARTIFACT_CLOSURE"):
+        verify_run(root)
+
+
+def test_dangling_reference_rejected(tmp_path):
+    root = build(tmp_path / "run")
+    manifest_path = root / ARTIFACT_MANIFEST_PATH
+    manifest = json.loads(manifest_path.read_text())
+    manifest["entries"].append({"path": "ghost.json", "kind": "RESULT", "schema_version": "1.0",
+                                "producer": "runner", "digest": "b" * 64})
+    manifest_path.write_bytes(canonical_json_bytes(manifest))
+    with pytest.raises(Gate1Error, match="ARTIFACT_CLOSURE"):
+        verify_run(root)
+
+
+def test_forged_ranking_rejected_after_digest_recomputed(tmp_path):
+    root = build(tmp_path / "run")
+    forged = payloads()["ranked_outputs.jsonl"]
+    forged[0] = {"arm_id": "arm-a", "query_id": "q1", "ranking": ["c1", "c2", "c3"]}
+    rewrite(root, "ranked_outputs.jsonl", forged)
+    with pytest.raises(Gate1Error, match="RECOMPUTATION_MISMATCH"):
+        verify_run(root)
+
+
+def test_semantic_forgery_still_rejected_when_outer_digest_recomputed(tmp_path):
+    root = build(tmp_path / "run")
+    # Every outer SHA is recomputed by rewrite(); only independent recomputation can catch this.
+    report = dict(payloads()["evaluation_report.json"])
+    report["metric_value"] = 0.99
+    rewrite(root, "evaluation_report.json", report)
+    with pytest.raises(Gate1Error, match="RECOMPUTATION_MISMATCH"):
+        verify_run(root)
+
+
+def test_forged_metric_and_report_rejected(tmp_path):
+    root = build(tmp_path / "run")
+    report = dict(payloads()["evaluation_report.json"])
+    report["outcome"] = "FAIL"
+    rewrite(root, "evaluation_report.json", report)
+    with pytest.raises(Gate1Error, match="RECOMPUTATION_MISMATCH"):
+        verify_run(root)
+
+
+def test_forged_persisted_aggregate_conclusion_rejected(tmp_path):
+    root = build(tmp_path / "run")
+    result = dict(payloads()["result.json"])
+    result["validity"] = "INVALID_PROTOCOL"
+    result["outcome"] = "PASS"
+    rewrite(root, "result.json", result)
+    with pytest.raises(Gate1Error, match="RECOMPUTATION_MISMATCH"):
+        verify_run(root)
+
+
+def test_invalid_protocol_cannot_verify_pass_or_winner(tmp_path):
+    root = build(tmp_path / "run")
+    result = dict(payloads()["result.json"])
+    result["validity"] = "INVALID_PROTOCOL"
+    result["outcome"] = "PASS"
+    result["conclusion_text"] = "arm-a is the winner and should be promoted"
+    rewrite(root, "result.json", result)
+    # Either defect is a legitimate rejection: the invalid-protocol PASS, or the winner text.
+    with pytest.raises(Gate1Error, match="RECOMPUTATION_MISMATCH|SYNTHETIC_NONCLAIM_VIOLATION"):
+        verify_run(root)
+
+
+def test_comparison_split_label_accounting_and_frozen_denominator_revalidated(tmp_path):
+    root = build(tmp_path / "run")
+    # Drop a planned unit's disposition: the frozen denominator is no longer conserved.
+    rewrite(root, "unit_dispositions.jsonl", payloads()["unit_dispositions.jsonl"][:1])
+    with pytest.raises(Gate1Error, match="UNIT_DISPOSITION_BIJECTION"):
+        verify_run(root)
+
+    root = build(tmp_path / "b")
+    # An exact-byte link across the split boundary must be rejected on revalidation.
+    split = dict(payloads()["source_split.json"])
+    identity = {"digest_algorithm": "SHA-256", "digest": "c" * 64, "byte_count": 5}
+    split["members"] = [dict(member) for member in split["members"]]
+    split["members"][0]["byte_identity"] = identity
+    split["members"][1]["byte_identity"] = identity
+    rewrite(root, "source_split.json", split)
+    with pytest.raises(Gate1Error, match="SOURCE_SPLIT_LEAKAGE"):
+        verify_run(root)
+
+
+def test_synthetic_nonclaims_reject_real_performance_claims(tmp_path):
+    root = build(tmp_path / "run")
+    result = dict(payloads()["result.json"])
+    result["synthetic_nonclaim"] = ""
+    result["real_performance_claim"] = "outperforms the production provider"
+    rewrite(root, "result.json", result)
+    with pytest.raises(Gate1Error, match="SYNTHETIC_NONCLAIM_VIOLATION"):
+        verify_run(root)
+
+
+def test_not_observed_rejected_as_evidence_class(tmp_path):
+    root = build(tmp_path / "run")
+    rewrite(root, "capability_descriptors.jsonl",
+            [{"capability_id": "cap-a", "evidence_class": "NOT_OBSERVED"}])
+    with pytest.raises(Gate1Error, match="INVALID_EVIDENCE_CLASS"):
+        verify_run(root)
+
+
+@pytest.mark.parametrize("mode", ["REAL", "PRODUCTION", "FUTURE", ""])
+def test_real_and_unknown_persisted_mode_rejected(tmp_path, mode):
+    root = build(tmp_path / "run")
+    result = dict(payloads()["result.json"])
+    result["mode"] = mode
+    rewrite(root, "result.json", result)
+    with pytest.raises(Gate1Error, match="MODE_OUT_OF_SCOPE"):
+        verify_run(root)
+
+
+def test_verifier_does_not_import_runner_producer_entrypoints():
+    import gate1.verify as verify
+
+    source = Path(verify.__file__).read_text()
+    for forbidden in ("from .ranking import rank", "from .evaluation import", "from .synthetic import"):
+        assert forbidden not in source
