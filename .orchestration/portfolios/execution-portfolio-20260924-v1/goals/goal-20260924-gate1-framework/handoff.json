@@ -25,7 +25,7 @@
     "unchanged": true
   },
   "inherited_accepted_frontier": "e4c87863a0e937c076ee9bc3519d80a4085f3e2a",
-  "substantive_code_head": "e4947a1b3d181d3a5fcd4661a1fb50ab7db672ee",
+  "substantive_code_head": "648803f818eb137fc74ae64cc3c94064d84f5ee1",
   "accepted_tasks": [
     {
       "task": 1,
@@ -100,7 +100,7 @@
       "task": 10,
       "commit": "34bc4be3",
       "review": "TASK10_SPEC_COMPLIANCE=NON_COMPLIANT / TASK10_CODE_QUALITY=UNSOUND",
-      "status": "IMPLEMENTED_REVIEWED_PARTIALLY_REMEDIATED_STILL_NOT_ACCEPTED",
+      "status": "IMPLEMENTED_REVIEWED_REMEDIATED_PENDING_RE_REVIEW",
       "fix_commit": "e4947a1b",
       "remediated": [
         "T10-1 free-text winner conclusion accepted (Critical, reproduced, fixed)",
@@ -109,12 +109,17 @@
         "T10-5 renamed nested gold labels accepted (Critical, reproduced, fixed)",
         "T10-6 malformed rows raised untyped exceptions (Important, fixed)",
         "T10-7 duplicate ranking rows collapsed last-wins (Important, fixed)",
-        "T10-8 report threshold/accounted_units/label_version not cross-checked (Important, fixed)"
+        "T10-8 report threshold/accounted_units/label_version not cross-checked (Important, fixed)",
+        "T10-3 descriptor half: capability descriptors are now validated with validate_descriptor (c8458173)",
+        "T10-3 comparison half: comparison.json is now reconstructed and validated with validate_comparison, so the persisted comparison must be exactly one varying material axis with all other material fields pinned (648803f8)"
       ],
-      "open": [
-        "T10-3 comparison.json and capability_descriptors.jsonl are never semantically validated (Critical, NOT remediated: requires schema-conformant emitted payloads)"
-      ],
-      "re_review": "NOT_PERFORMED for the e4947a1b fixes"
+      "open": [],
+      "re_review": "NOT_PERFORMED for e4947a1b/c8458173/648803f8",
+      "fix_commits": [
+        "e4947a1b",
+        "c8458173",
+        "648803f8"
+      ]
     },
     {
       "task": 11,
@@ -131,8 +136,8 @@
       "review": "TASK12_SPEC_COMPLIANCE=COMPLIANT_WITH_FINDINGS / TASK12_CODE_QUALITY=SOUND_WITH_FINDINGS",
       "status": "IMPLEMENTED_REVIEWED_OPEN_FINDINGS",
       "open": [
-        "T12-1 run_synthetic reimplements arm projection instead of composing produce_synthetic_arms, so duplicate/extra arms are accepted (Important)",
-        "T12-2 emitted payloads do not satisfy the schema_version they declare and verify_run does not schema-validate them (Important)"
+        "T12-1 run_synthetic still hand-builds arm inputs rather than calling produce_synthetic_arms (Important)",
+        "T12-2 partially addressed: comparison.json and capability_descriptors.jsonl are now schema-conformant and validated, but other emitted payloads and full JSON-Schema conformance remain unaddressed (Important)"
       ]
     },
     {
@@ -148,7 +153,9 @@
     "161ae681",
     "326d7bf4",
     "230068d5",
-    "e4947a1b"
+    "e4947a1b",
+    "c8458173",
+    "648803f8"
   ],
   "produced_contract_deltas": [
     {
@@ -174,12 +181,12 @@
     }
   ],
   "open_problems": [
-    "Task 10 remains NOT terminally accepted: Critical finding T10-3 (comparison/descriptor semantic validation) is unremediated and the e4947a1b fixes have not had a scoped re-review.",
+    "Task 10 Critical T10-3 is now CLOSED (c8458173, 648803f8); no Critical finding remains open.",
     "Task 9 Important findings T9-1, T9-2, T9-3 remain open.",
     "Task 11 Important finding T11-1 remains open.",
-    "Task 12 Important findings T12-1 and T12-2 remain open.",
-    "Broad read-only whole-branch review over 0150c839..e4947a1b was NOT performed in this closeout pass.",
-    "Minor findings across lanes A/B/C were adjudicated but not enumerated here; the lane reports are the record.",
+    "Task 12 Important findings T12-1 (and the remainder of T12-2) remain open.",
+    "Broad read-only whole-branch review over 0150c839..e4947a1b was dispatched and is IN FLIGHT; it does not cover c8458173/648803f8.",
+    "No scoped re-review has been performed for e4947a1b, c8458173, or 648803f8.",
     "The workspace verifier reports four failures: branch is not main; reference-pack source/map integrity; prototype .env.local; and the src/gate1 allowlist (E-DELTA-2). Its high-confidence secret scan passes."
   ],
   "activity": {
