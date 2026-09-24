@@ -1,0 +1,343 @@
+TRANSCRIPT RECONSTRUCTION — ROOT G DESIGN PROMPT
+
+This file preserves the prompt semantics delivered by the prior ChatGPT to the fresh DeepSeek Root-G design architect. It is intended as analysis input, not new authority. Repository/task-packet authority outranks this reconstruction.
+
+YOU ARE THE FRESH DEEPSEEK DESIGN ARCHITECT FOR:
+
+ROOT G — REAL-SOURCE EDITORIAL CONTRACT CLOSURE
+
+ROOT_ID=
+root-real-source-editorial-contract-closure
+
+GOAL_ID=
+goal-20260925-real-source-editorial-contract-closure
+
+THIS TURN IS STRICTLY:
+
+REPOSITORY RECONSTRUCTION
+→ BRAINSTORMING
+→ IMPROVED SIX-CYCLE ITERATIVE REFINEMENT
+→ OWNER-REVIEWABLE DESIGN
+
+NO IMPLEMENTATION.
+NO PRODUCT CODE.
+NO PRODUCT TEST WRITES.
+NO SPEC FILE.
+NO IMPLEMENTATION PLAN.
+NO BRANCH MERGE.
+NO MAIN MUTATION.
+NO ROOT-D MUTATION.
+NO REAL-MEDIA EXECUTION.
+
+======================================================================
+1. LOCAL METHODOLOGY
+======================================================================
+
+DeepSeek has no Superpowers plugin.
+
+Read these LOCAL, UNTRACKED methodology files:
+
+/Users/yusuf/Repos/video-intelligence-pipeline/.agents/skills/using-superpowers/SKILL.md
+
+/Users/yusuf/Repos/video-intelligence-pipeline/.agents/skills/brainstorming/SKILL.md
+
+/Users/yusuf/Repos/video-intelligence-pipeline/.agents/skills/diagnosing-superpowers/SKILL.md
+
+Use repository authority over methodology if they conflict.
+
+Do NOT invoke writing-plans.
+
+Do NOT modify or commit .agents/**.
+
+======================================================================
+2. EXACT ROOT AUTHORITY
+======================================================================
+
+Repository:
+https://github.com/Centaurioun/video-intelligence-pipeline
+
+Root branch:
+execution/execution-portfolio-20260924-v1/real-source-editorial-contract-closure
+
+Expected root HEAD/base:
+d3b477db97541d7cd2775e7c42381eb4875de519
+
+Expected worktree:
+/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/real-source-editorial-contract-closure
+
+Admin branch:
+execution/execution-portfolio-20260924-v1/bootstrap
+
+Expected admin remote head:
+a7778985e69604ddbe5b54830765af6adcd77d42
+
+Read task packet from pinned admin branch:
+.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-real-source-editorial-contract-closure/task-packet.json
+
+Expected task-packet blob:
+e8234c4117318a823c4e2651a8620b41539592d5
+
+Read additive authority record:
+.orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json
+
+Expected authority blob:
+ce93a736295da7154bb1052fe4a3d3fec3ea07cc
+
+Verify all before analysis.
+
+IMPLEMENTATION_AUTHORIZED=false
+DESIGN_PHASE_AUTHORIZED=true
+
+======================================================================
+3. VERIFY TARGET SURFACES ARE STILL STABLE
+======================================================================
+
+Verify:
+
+src/vip_fvs/real_source_service.py
+expected blob:
+7840268a5cd7775aeb7c64d09cbdd9a1cfe66058
+
+src/vip_fvs/real_plan.py
+expected blob:
+02a5798d97b4133f82b69183137fd052f9717bc6
+
+Compare read-only with frozen Root D:
+
+execution/execution-portfolio-20260924-v1/editorial-pipeline
+@ 332bce40bae94a636d32e02f82b8467d8ae41645
+
+If either target changed:
+STATUS=BLOCKED_STALE_AUTHORITY
+and STOP.
+
+======================================================================
+4. READ REQUIRED CONTRACT SURFACES
+======================================================================
+
+Read at minimum:
+
+AGENTS.md
+docs/INDEX.md
+docs/project/00_PROJECT_CHARTER.md
+docs/architecture/CANONICAL_CONTRACTS.md
+docs/architecture/ASTRA_DECISION_REGISTER.md
+docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md
+docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md
+
+src/vip_fvs/real_source_service.py
+src/vip_fvs/real_source_probe.py
+src/vip_fvs/real_plan.py
+src/vip_fvs/editorial_plan.py
+src/vip_fvs/human_decision.py
+
+src/gate3/plan.py
+src/gate3/pts.py
+src/gate3/temporal.py
+src/gate3/rational.py
+
+Read Root-D handoff/state from frozen Root-D branch.
+
+Read relevant tests under tests/vip_fvs/** READ-ONLY.
+
+Do NOT edit.
+
+======================================================================
+5. DESIGN MISSION
+======================================================================
+
+Resolve exact architecture needed to close:
+
+D-PROV-1
+D-REALPLAN-1
+
+Do not assume the labels are canonical until repository evidence confirms them.
+
+Answer:
+
+G-Q1:
+Does REAL build_real_edit_plan require prior-revision-chain evidence when plan_revision > 1, or is exact decision.target_plan_revision == plan_revision sufficient?
+
+G-Q2:
+What exactly closes D-PROV-1?
+
+Evaluate independently:
+A. measured probe timebase must equal authoritative refinement/source timebase;
+B. frame/presentation-only authoritative endpoint selection with packet PTS only corroborative;
+C. both A and B;
+D. another narrower interpretation supported by contracts.
+
+G-Q3:
+How should future tests be owned without mutating Root-D existing tests or silently overriding Root D's recorded tests/vip_fvs/** ownership conflict?
+
+======================================================================
+6. FACTS TO REVERIFY, NOT BLINDLY ACCEPT
+======================================================================
+
+Investigate current real_source_service behavior:
+- frame and packet timestamps are collected;
+- endpoint selection currently comes from a merged observed set;
+- authoritative refinement later crosses Gate-3;
+- probe timebase is published into the ReviewBundle.
+
+Investigate whether a packet-only tick can become exact edit-boundary authority after Gate-3's own source-byte remeasurement.
+
+Investigate current real_plan behavior:
+- HumanDecisionArtifact.target_plan_revision becomes decided_on_revision;
+- build_real_edit_plan accepts an independent plan_revision;
+- Gate-3 EditPlanRevision permits decided_on_revision <= plan_revision;
+- Gate-3 new_revision exists with supersedes/prior_revision/derived_from_refs.
+
+Analyze the distinction between:
+- a newly supplied decision for the revision being built;
+- older decisions inherited through prior-plan lineage.
+
+======================================================================
+7. IMPROVED SIX-CYCLE ITERATIVE REFINEMENT
+======================================================================
+
+Run six explicit Builder → Critic → Refinement cycles.
+
+CYCLE 1 — AUTHORITY / INVARIANT RECONSTRUCTION
+Derive exact temporal and revision invariants.
+Separate authority from implementation convention and historical behavior.
+
+CYCLE 2 — TEMPORAL-AUTHORITY OPTIONS
+Generate at least three D-PROV designs.
+Falsify against:
+VFR
+B-frames/reordering
+duplicate PTS
+packet PTS without retained presentation frame
+selected-stream mismatch
+mixed timebases
+stream-tail uncertainty
+no nominal-FPS rule.
+
+CYCLE 3 — PLAN-REVISION OPTIONS
+Evaluate:
+A. exact equality only, no prior object;
+B. revision 1 with no prior, revision >1 requires explicit prior via Gate-3 new_revision;
+C. another contract-required design.
+
+Attack:
+stale decisions
+skipped revisions
+unrelated prior plan
+plan-id mismatch
+supersession lineage
+append-only decision history
+digest provenance.
+
+CYCLE 4 — CONTRACT COMPATIBILITY
+Try to prove the design would require changing:
+src/vip_fvs/editorial_plan.py
+src/vip_fvs/human_decision.py
+schemas/vip_fvs/human_decision.json
+src/gate3/**
+Root-D-owned tests.
+
+If required, record a contract-delta candidate instead of silently widening scope.
+
+CYCLE 5 — TEST / OWNERSHIP DESIGN
+Candidate new tests:
+tests/vip_fvs/unit/test_real_source_temporal_authority.py
+tests/vip_fvs/unit/test_real_plan_revision_binding.py
+
+Resolve whether explicit owner amendment is required before these writes.
+
+CYCLE 6 — FINAL DESIGN COMPOSITION
+Compose one coherent design.
+Attempt final falsification:
+- should D-PROV/D-REALPLAN remain one milestone?
+- bounded vs architectural?
+- any hidden shared-contract edit?
+- exact edit boundaries still source-native?
+- rejected alternatives preserved?
+
+======================================================================
+8. NON-NEGOTIABLE PROJECT RULES
+======================================================================
+
+Semantic/provider timestamps are never exact edit boundaries.
+
+Exact temporal work uses source-native PTS/timebase evidence.
+
+Never infer VFR positions as seconds × nominal FPS.
+
+Source media immutable.
+
+Do not authorize:
+real/protected media execution
+provider/model activity
+model downloads
+render/export
+Gate promotion
+main mutation
+shared-contract mutation
+Root-D mutation.
+
+======================================================================
+9. ARCHITECTURE CLASSIFICATION
+======================================================================
+
+Return exactly one:
+BOUNDED
+ARCHITECTURAL
+BLOCKED
+
+BOUNDED only if fully determined by existing authority and implementable inside an approved Root-G domain with no new cross-root contract.
+
+ARCHITECTURAL if owner choice is required among materially different semantics or new shared contract/interface is required.
+
+Do not call it bounded merely because diff would be small.
+
+======================================================================
+10. OUTPUT — CHAT ONLY
+======================================================================
+
+Do NOT write repo files.
+
+Return:
+
+STATUS=
+DESIGN_READY_FOR_OWNER_REVIEW
+or
+NEEDS_ARCHITECTURE_REVIEW
+or
+BLOCKED_STALE_AUTHORITY
+or
+BLOCKED_TECHNICAL
+
+ROOT_G_BASE_VERIFIED=
+TARGET_BLOBS_VERIFIED=
+
+ARCHITECTURE_CLASSIFICATION=
+
+G_Q1_RECOMMENDATION=
+G_Q1_REJECTED_ALTERNATIVES=
+G_Q1_RECONSIDERATION_TRIGGERS=
+
+G_Q2_RECOMMENDATION=
+G_Q2_REJECTED_ALTERNATIVES=
+G_Q2_RECONSIDERATION_TRIGGERS=
+
+G_Q3_RECOMMENDATION=
+OWNERSHIP_AMENDMENT_REQUIRED=YES/NO
+
+PROPOSED_FUTURE_WRITE_DOMAIN=
+
+PROPOSED_ACCEPTANCE_INVARIANTS=
+
+PRODUCED_CONTRACT_DELTA_CANDIDATES=
+
+SIX_CYCLE_SUMMARY=
+
+OPEN_OWNER_DECISIONS=
+
+NEXT_STEP_AFTER_OWNER_APPROVAL=
+
+No implementation.
+No written spec.
+No implementation plan.
+STOP.
