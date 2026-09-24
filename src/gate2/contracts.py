@@ -163,6 +163,9 @@ class MetricSummary:
             raise ValueError("distribution statistics require at least two observations")
         if any(row.metric_id != self.metric_id or row.unit != self.unit for row in self.raw_observations):
             raise ValueError("summary observations must share metric ID and unit")
+        identities = [row.identity for row in self.raw_observations]
+        if len(set(identities)) != len(identities):
+            raise ValueError("metric summary cannot contain duplicate observation cells")
         if self.n >= 2:
             values = [row.value for row in self.raw_observations if row.availability is Availability.OBSERVED]
             if len(values) == self.n:
@@ -244,10 +247,22 @@ class SealedPreregistration:
         frozen = _validate_preregistration_payload(self.payload)
         object.__setattr__(self, "payload", _deep_freeze(frozen))
         validate_digest(self.digest)
+        if _payload_digest(frozen) != self.digest:
+            raise ValueError("preregistration digest does not match canonical payload")
 
     def permits_exclusion(self, attempt_id: str) -> bool:
         _required(attempt_id)
         return attempt_id in self.payload["allowed_exclusions"]
+
+    def authorizes_exclusion(self, attempt: AttemptRecord) -> bool:
+        if not isinstance(attempt, AttemptRecord):
+            raise TypeError("attempt must be AttemptRecord")
+        return (
+            attempt.terminal_state is AttemptTerminalState.EXCLUDED
+            and attempt.preregistration_id == self.payload["preregistration_id"]
+            and bool(attempt.exclusion_reason)
+            and self.permits_exclusion(attempt.attempt_id)
+        )
 
 
 @dataclass(frozen=True)
@@ -280,6 +295,8 @@ class AccountingSummary:
             raise TypeError("attempt IDs must be immutable tuples")
         if len(set(self.expected_attempt_ids)) != len(self.expected_attempt_ids) or len(set(self.observed_attempt_ids)) != len(self.observed_attempt_ids):
             raise ValueError("attempt accounting IDs must be unique")
+        if not set(self.observed_attempt_ids) <= set(self.expected_attempt_ids):
+            raise ValueError("observed attempt IDs must be preregistered")
         counts = (self.completed, self.failed, self.omitted, self.excluded)
         if any(not isinstance(value, int) or value < 0 for value in counts) or sum(counts) != len(self.observed_attempt_ids):
             raise ValueError("terminal-state counts must conserve observed attempts")
@@ -309,13 +326,17 @@ class RootCObservation:
     value: Any
     availability: Availability
     artifact_refs: Tuple[ArtifactRef, ...] = ()
+    reason: Optional[str] = None
 
     def __post_init__(self) -> None:
         _required(self.observation_id, self.run_id, self.attempt_id, self.generation_id, self.predicate)
         if not isinstance(self.availability, Availability) or not isinstance(self.artifact_refs, tuple):
             raise TypeError("observation requires Availability and immutable artifact references")
-        if self.availability is Availability.NOT_OBSERVED and self.value is not None:
-            raise ValueError("NOT_OBSERVED root observations cannot carry a value")
+        if self.availability is Availability.NOT_OBSERVED:
+            if self.value is not None or not isinstance(self.reason, str) or not self.reason.strip():
+                raise ValueError("NOT_OBSERVED root observations require a reason and no value")
+        elif self.reason is not None:
+            raise ValueError("observed root observations cannot carry an unavailable reason")
 
 
 @dataclass(frozen=True)
@@ -345,6 +366,8 @@ class FaultEvent:
 
     def __post_init__(self) -> None:
         _required(self.event_id, self.fault_id, self.run_id, self.attempt_id, self.injection_point)
+        if not isinstance(self.confirmed, bool):
+            raise TypeError("fault event confirmation must be boolean")
 
 
 @dataclass(frozen=True)
@@ -360,6 +383,9 @@ class RecoveryAssessment:
         _required(self.assessment_id, self.run_id, self.attempt_id)
         if not isinstance(self.predicate_results, tuple) or not isinstance(self.invariant_preserved, bool) or not isinstance(self.availability, Availability):
             raise TypeError("recovery assessment fields have invalid types")
+        if any(not isinstance(pair, tuple) or len(pair) != 2 or not isinstance(pair[0], str) or
+               not pair[0].strip() or not isinstance(pair[1], bool) for pair in self.predicate_results):
+            raise ValueError("predicate results must be nonempty names paired with boolean outcomes")
 
 
 @dataclass(frozen=True)

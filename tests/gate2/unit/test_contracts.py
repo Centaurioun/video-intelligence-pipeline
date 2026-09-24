@@ -6,12 +6,16 @@ import pytest
 from gate2.contracts import (
     AttemptRecord,
     AttemptTerminalState,
+    AccountingSummary,
     Availability,
     Disposition,
     EvidenceClass,
+    FaultEvent,
     MetricObservation,
     MetricSummary,
     ProtocolValidity,
+    RecoveryAssessment,
+    RootCObservation,
     Scope,
 )
 
@@ -53,6 +57,8 @@ def test_evidence_class_availability_validity_and_disposition_namespaces_are_dis
     assert MetricSummary("latency", "ms", two, 2, 4.0, 6.0, 5.0).n == 2
     with pytest.raises(ValueError):
         MetricSummary("latency", "ms", two, 2, 4.0, 6.0, 4.0)
+    with pytest.raises(ValueError):
+        MetricSummary("latency", "ms", (raw[0], raw[0]), 2, 4.0, 4.0, 4.0)
 
 
 def test_synthetic_scope_enum_has_no_archive_or_production_value():
@@ -86,7 +92,7 @@ def test_measurement_value_availability_and_frozen_exclusion_invariants():
         MetricObservation("latency", "ms", 4.0, "clock", "a" * 64, "run-1", "attempt-1", EvidenceClass.MEASURED,
                          availability=Availability.NOT_OBSERVED, reason="not available")
     with pytest.raises((TypeError, ValueError)):
-        MetricObservation("latency", "ms", None, "clock", "source-1", "run-1", "attempt-1", None)
+        MetricObservation("latency", "ms", None, "clock", "a" * 64, "run-1", "attempt-1", None)
     valid = MetricObservation("latency", "ms", 4.0, "clock", "a" * 64, "run-1", "attempt-1", None)
     assert (valid.run_id, valid.attempt_id, valid.metric_id) == ("run-1", "attempt-1", "latency")
     unavailable = MetricObservation("latency", "ms", None, "clock", "a" * 64, "run-1", "attempt-1", None,
@@ -105,12 +111,20 @@ def test_measurement_value_availability_and_frozen_exclusion_invariants():
     assert excluded.exclusion_reason == "declared exclusion"
 
 
-def test_preregistration_seal_binds_closed_payload_and_rejects_unknown_fields():
-    from dataclasses import replace
+def test_strict_accounting_fault_and_recovery_record_invariants():
+    with pytest.raises(ValueError):
+        AccountingSummary(("attempt-1",), ("attempt-2",), 1, 0, 0, 0)
+    with pytest.raises((TypeError, ValueError)):
+        FaultEvent("event-1", "fault-1", "run-1", "attempt-1", "point", "yes")
+    with pytest.raises(ValueError):
+        RootCObservation("observation-1", "run-1", "attempt-1", "generation-1", "predicate", None,
+                         Availability.NOT_OBSERVED)
+    with pytest.raises((TypeError, ValueError)):
+        RecoveryAssessment("assessment-1", "run-1", "attempt-1", (("predicate", "yes"),), True, Availability.OBSERVED)
 
-    from gate2.contracts import seal_preregistration, verify_preregistration
 
-    payload = {
+def _valid_preregistration_payload():
+    return {
         "schema_version": "1", "protocol_version": "1", "preregistration_id": "pre-1", "generation_id": "gen-1",
         "parent_generation_id": None, "execution_commit": "abc123", "execution_digest": "a" * 64,
         "root_c_commit": "def456", "workload_generator": "generator", "workload_version": "1", "seed": 7,
@@ -126,12 +140,36 @@ def test_preregistration_seal_binds_closed_payload_and_rejects_unknown_fields():
         "artifact_policy_refs": {"evidence_bundle": {"decision": "ALLOW", "decision_id": "policy-1"}},
         "scope": "synthetic_local", "allowed_exclusions": ["attempt-1"],
     }
+
+
+def test_preregistration_seal_binds_closed_payload_and_rejects_unknown_fields():
+    from gate2.contracts import SealedPreregistration, seal_preregistration, verify_preregistration
+
+    payload = _valid_preregistration_payload()
     sealed = seal_preregistration(payload)
     assert verify_preregistration(sealed).validity is ProtocolValidity.VALID
     with pytest.raises(TypeError):
         sealed.payload["scenario"] = "changed"
-    assert verify_preregistration(replace(sealed, digest="0" * 64)).validity is ProtocolValidity.INVALID
+    with pytest.raises(ValueError):
+        SealedPreregistration(sealed.payload, "0" * 64)
+    object.__setattr__(sealed, "digest", "0" * 64)
+    assert verify_preregistration(sealed).validity is ProtocolValidity.INVALID
     with pytest.raises((TypeError, ValueError)):
         seal_preregistration({**payload, "unexpected": True})
     with pytest.raises((TypeError, ValueError)):
         seal_preregistration({key: value for key, value in payload.items() if key != "fixture_digests"})
+
+
+def test_exclusion_authorization_binds_attempt_and_preregistration_identity():
+    from gate2.contracts import seal_preregistration
+
+    sealed = seal_preregistration(_valid_preregistration_payload())
+    authorized = AttemptRecord("run-1", "attempt-1", "process-1", AttemptTerminalState.EXCLUDED,
+                               ProtocolValidity.VALID, "pre-1", "declared exclusion")
+    wrong_preregistration = AttemptRecord("run-1", "attempt-1", "process-1", AttemptTerminalState.EXCLUDED,
+                                          ProtocolValidity.VALID, "pre-other", "declared exclusion")
+    unlisted_attempt = AttemptRecord("run-1", "attempt-2", "process-1", AttemptTerminalState.EXCLUDED,
+                                     ProtocolValidity.VALID, "pre-1", "declared exclusion")
+    assert sealed.authorizes_exclusion(authorized)
+    assert not sealed.authorizes_exclusion(wrong_preregistration)
+    assert not sealed.authorizes_exclusion(unlisted_attempt)
