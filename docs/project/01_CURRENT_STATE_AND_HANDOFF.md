@@ -34,18 +34,19 @@ Durable handoff:
 - Implementation start: `0150c8396ba39a2fa254edb7ff01c54ed5fb8a34`
 - Approved spec blob: `aee89d889cc1d699e07a1d660be88c1cb0de973e`
 - Approved plan blob: `85129c9f7c41c602bf481af9933a85102dfce0c4`
-- Latest **accepted integrated** frontier: `e4c87863a0e937c076ee9bc3519d80a4085f3e2a`
-- Transfer closeout head: `9a32a0d79cb81edfe767f2a1667428b775078e50`
-- Tasks 1–2: accepted and integrated after independent review.
-- Tasks 3–6: preserved as **unaccepted candidate branches**, not integrated:
-  - T3 `codex/gate1-task-03@f01f3fa856cae06eb97c2dd28fe0f578a19cccbd`
-  - T4 `codex/gate1-task-04@0ca1d3bcf55767e06ca3de81c191612960ae0065`
-  - T5 `codex/gate1-task-05@fbfa35834f258b8c389377083e1850400ed4ec94`
-  - T6 `codex/gate1-task-06@85190a20e15a96d4d581f710257004008081f61e`
-- DeepSeek next action: verify the execution branch and all four candidate refs; independently review/disposition Tasks 3–6 before integrating any candidate. Task 3 has explicit unchecked schema/serialization and adversarial-coverage concerns; Task 6 review was interrupted before verdict. Continue the approved DAG only after candidate disposition.
-- No real benchmark/provider/model activity and no Gate-1 winner claim.
+- Prior accepted frontier through Tasks 1–2: `e4c87863a0e937c076ee9bc3519d80a4085f3e2a`
+- Current DeepSeek implementation/bookkeeping head: `77d485073368e55165d7be140329f7cbe0453fe1`
+- Tasks 3–6 were independently reviewed, integrated, and remediated under bounded fixes.
+- Tasks 7–12 are implemented and pass the recorded synthetic suites, but **independent task review is NOT_OBSERVED** for those tasks; they are not yet accepted under the selected SDD execution method.
+- Task 13 verification recorded `tests/gate1 = 224 passed`, verifier+roundtrip = `40 passed`, Gate-0 baseline = `179 passed`; these are durable execution records, not an independent rerun by reconciliation.
+- Root E remains **synthetic-only and NOT certified**. No real benchmark, winner, provider/model activity, Gate promotion, or production claim exists.
+- `E-DELTA-2` (workspace verifier `src/gate0/**` allowlist) is a true shared-surface convergence delta and remains unedited.
+- `E-DELTA-1` (`src/gate1/errors.py` closed ErrorCode vocabulary) and `E-DELTA-3` (`src/gate1/descriptors.py` material/identity classification) are **Root-E-internal review findings, not shared-surface contract deltas**. The approved plan requires named Gate1Error behavior and a coherent material-vs-non-treatment identity classification. They require bounded Root-E review/remediation or explicit adjudication before terminal acceptance.
+- Durable bookkeeping is not yet closed: `handoff.json` still describes the pre-DeepSeek Codex-stop frontier; `state.json` still carries stale `current_head_sha=9767f83a...` / earlier accepted-frontier fields despite the branch being at `77d485...`.
+- DeepSeek next action: perform independent review of Tasks 7–12; adjudicate/remediate E-DELTA-1 and E-DELTA-3 inside Root E as appropriate; rerun affected regressions; then update state/handoff once to the final substantive frontier without self-referential head chasing.
 
-Durable handoff:
+Durable state/handoff paths:
+`.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/state.json`
 `.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/handoff.json`
 
 ### Root F — Gate-2 reliability
