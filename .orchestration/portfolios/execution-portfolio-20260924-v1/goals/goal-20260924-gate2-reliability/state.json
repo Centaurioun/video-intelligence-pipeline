@@ -1,0 +1,25 @@
+{
+  "schema_version": "execution-goal-state.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-gate2-reliability",
+  "goal_id": "goal-20260924-gate2-reliability",
+  "status": "ACTIVE",
+  "base_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "initial_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "current_head_sha": "5daa6cedde1fb704c44899fd73ae348fcca69b88",
+  "branch": "execution/execution-portfolio-20260924-v1/gate2-reliability",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/gate2-reliability",
+  "open_problem_ids": [],
+  "completed_lanes": [],
+  "produced_contract_deltas": [],
+  "unplanned_shared_surfaces": [],
+  "blocker": null,
+  "dependency_satisfied_by_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+  "pending_owner_action": "REVIEW_IMPLEMENTATION_PLAN_AND_SELECT_EXECUTION_METHOD",
+  "planning_artifact": {
+    "path": "docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md",
+    "blob_sha": "ea3758ed8a4deec41601a28c25cbeb28047b088b",
+    "commit_sha": "5daa6cedde1fb704c44899fd73ae348fcca69b88"
+  }
+}
