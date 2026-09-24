@@ -2,7 +2,12 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Optional, Tuple
+import json
+from types import MappingProxyType
+from typing import Any, Mapping, Optional, Tuple
+
+from gate0.canonical_json import canonical_bytes
+from gate0.identity import digest_bytes, validate_digest
 
 
 class EvidenceClass(str, Enum):
@@ -45,6 +50,17 @@ class Scope(str, Enum):
     SYNTHETIC_LOCAL = "synthetic_local"
 
 
+PREREGISTRATION_REQUIRED_FIELDS = (
+    "schema_version", "protocol_version", "preregistration_id", "generation_id",
+    "parent_generation_id", "execution_commit", "execution_digest", "root_c_commit",
+    "workload_generator", "workload_version", "seed", "scenario", "fixture_digests",
+    "dimension_bounds", "expected_run_ids", "expected_attempt_ids", "fresh_process_requirements",
+    "fault_point", "fault_schedule", "fault_injection_confirmation", "metrics", "threshold",
+    "threshold_rationale", "runtime_identity", "environment_identity", "configuration_identity",
+    "resource_bounds", "artifact_policy_refs", "scope", "allowed_exclusions",
+)
+
+
 def _required(*values: str) -> None:
     if any(not isinstance(value, str) or not value.strip() for value in values):
         raise ValueError("required identity fields must be non-empty strings")
@@ -57,11 +73,17 @@ class AttemptRecord:
     process_id: str
     terminal_state: AttemptTerminalState
     validity: ProtocolValidity
+    preregistration_id: Optional[str] = None
+    exclusion_reason: Optional[str] = None
 
     def __post_init__(self) -> None:
         _required(self.run_id, self.attempt_id, self.process_id)
         if not isinstance(self.terminal_state, AttemptTerminalState) or not isinstance(self.validity, ProtocolValidity):
             raise TypeError("terminal_state and validity must use their closed enums")
+        if self.terminal_state is AttemptTerminalState.EXCLUDED:
+            _required(self.preregistration_id or "", self.exclusion_reason or "")
+        elif self.exclusion_reason is not None:
+            raise ValueError("only preregistered exclusions may carry an exclusion reason")
 
 
 @dataclass(frozen=True)
@@ -70,23 +92,57 @@ class MetricObservation:
     unit: str
     value: Optional[float]
     derivation: str
-    source_id: str
+    source_digest: str
     run_id: str
     attempt_id: str
     evidence_class: Optional[EvidenceClass]
     availability: Availability = Availability.OBSERVED
     reason: Optional[str] = None
+    is_assertion: bool = False
+    subject_id: Optional[str] = None
+    predicate: Optional[str] = None
+    value_type: Optional[str] = None
+    producer: Optional[str] = None
+    producer_ref: Optional[str] = None
+    input_refs: Tuple[str, ...] = ()
+    input_coverage: Optional[str] = None
+    uncertainty: Optional[str] = None
+    assertion_status: Optional[str] = None
+    review_refs: Tuple[str, ...] = ()
+    retention_refs: Tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        _required(self.metric_id, self.unit, self.derivation, self.source_id, self.run_id, self.attempt_id)
+        _required(self.metric_id, self.unit, self.derivation, self.source_digest, self.run_id, self.attempt_id)
+        validate_digest(self.source_digest)
         if not isinstance(self.availability, Availability):
             raise TypeError("availability must use Availability")
         if self.evidence_class is not None and not isinstance(self.evidence_class, EvidenceClass):
             raise TypeError("evidence_class must use EvidenceClass")
-        if self.availability is Availability.NOT_OBSERVED and self.value is not None:
-            raise ValueError("unobserved metrics cannot carry a value")
-        if self.availability is Availability.NOT_OBSERVED and not self.reason:
-            raise ValueError("unobserved metrics require a reason")
+        if self.availability is Availability.NOT_OBSERVED:
+            if self.value is not None or not self.reason:
+                raise ValueError("NOT_OBSERVED requires a null value and a nonempty reason")
+            if self.is_assertion or self.evidence_class is not None:
+                raise ValueError("unobserved measurement rows cannot be assertions")
+        elif self.value is None or self.reason is not None:
+            raise ValueError("observed metrics require a value and cannot carry an unavailable reason")
+        if not isinstance(self.is_assertion, bool):
+            raise TypeError("is_assertion must be boolean")
+        if self.is_assertion != (self.evidence_class is not None):
+            raise ValueError("evidence class is required exactly for assertion rows")
+        envelope = (self.subject_id, self.predicate, self.value_type, self.producer, self.producer_ref,
+                    self.input_coverage, self.uncertainty, self.assertion_status)
+        if self.is_assertion:
+            _required(*(value or "" for value in envelope))
+            if not isinstance(self.input_refs, tuple) or not self.input_refs:
+                raise ValueError("assertions require input artifact references")
+            if not isinstance(self.review_refs, tuple) or not isinstance(self.retention_refs, tuple):
+                raise TypeError("review_refs and retention_refs must be tuples")
+        elif any(value is not None for value in envelope) or self.input_refs or self.review_refs or self.retention_refs:
+            raise ValueError("assertion envelope fields are only valid for assertion rows")
+
+    @property
+    def identity(self) -> Tuple[str, str, str]:
+        return (self.run_id, self.attempt_id, self.metric_id)
 
 
 @dataclass(frozen=True)
@@ -101,10 +157,17 @@ class MetricSummary:
 
     def __post_init__(self) -> None:
         _required(self.metric_id, self.unit)
-        if not isinstance(self.raw_observations, tuple) or self.n != len(self.raw_observations):
+        if not isinstance(self.raw_observations, tuple) or not isinstance(self.n, int) or self.n != len(self.raw_observations):
             raise ValueError("n must equal the retained raw observation count")
         if self.n < 2 and any(value is not None for value in (self.minimum, self.maximum, self.mean)):
             raise ValueError("distribution statistics require at least two observations")
+        if any(row.metric_id != self.metric_id or row.unit != self.unit for row in self.raw_observations):
+            raise ValueError("summary observations must share metric ID and unit")
+        if self.n >= 2:
+            values = [row.value for row in self.raw_observations if row.availability is Availability.OBSERVED]
+            if len(values) == self.n:
+                if (self.minimum, self.maximum, self.mean) != (min(values), max(values), sum(values) / len(values)):
+                    raise ValueError("summary statistics must match raw observations")
 
 
 @dataclass(frozen=True)
@@ -117,6 +180,7 @@ class ArtifactRef:
 
     def __post_init__(self) -> None:
         _required(self.artifact_id, self.path, self.sha256, self.artifact_type, self.producer_attempt_id)
+        validate_digest(self.sha256)
 
 
 @dataclass(frozen=True)
@@ -130,6 +194,14 @@ class WorkloadSpec:
 
     def __post_init__(self) -> None:
         _required(self.workload_id, self.generator, self.generator_version, self.scenario)
+        if not isinstance(self.seed, int) or isinstance(self.seed, bool):
+            raise TypeError("seed must be an integer")
+        if not isinstance(self.dimension_bounds, tuple) or any(
+            not isinstance(item, tuple) or len(item) != 3 or not isinstance(item[0], str) or
+            not item[0].strip() or not isinstance(item[1], int) or not isinstance(item[2], int) or item[1] < 0 or item[2] < item[1]
+            for item in self.dimension_bounds
+        ):
+            raise ValueError("dimension_bounds must be immutable name/min/max triples")
 
 
 @dataclass(frozen=True)
@@ -144,6 +216,8 @@ class SyntheticWorkload:
         _required(self.workload_id)
         if self.scope is not Scope.SYNTHETIC_LOCAL:
             raise ValueError("Gate-2 workloads are synthetic_local only")
+        if not isinstance(self.fixture_refs, tuple) or not isinstance(self.parameters, tuple):
+            raise TypeError("fixture_refs and parameters must be immutable tuples")
 
 
 @dataclass(frozen=True)
@@ -163,29 +237,17 @@ class FaultSpec:
 
 @dataclass(frozen=True)
 class SealedPreregistration:
-    schema_version: str
-    protocol_version: str
-    preregistration_id: str
-    generation_id: str
-    parent_generation_id: Optional[str]
-    execution_commit: str
-    execution_digest: str
-    root_c_commit: str
-    workload: WorkloadSpec
-    fault: FaultSpec
-    metric_ids: Tuple[str, ...]
-    run_ids: Tuple[str, ...]
-    attempt_ids: Tuple[str, ...]
-    runtime_identity: Tuple[Tuple[str, str], ...]
-    resource_bounds: Tuple[Tuple[str, Any], ...]
-    policy_decision_refs: Tuple[str, ...]
-    scope: Scope = Scope.SYNTHETIC_LOCAL
+    payload: Mapping[str, Any]
+    digest: str
 
     def __post_init__(self) -> None:
-        _required(self.schema_version, self.protocol_version, self.preregistration_id, self.generation_id,
-                  self.execution_commit, self.execution_digest, self.root_c_commit)
-        if self.scope is not Scope.SYNTHETIC_LOCAL:
-            raise ValueError("preregistration scope must be synthetic_local")
+        frozen = _validate_preregistration_payload(self.payload)
+        object.__setattr__(self, "payload", _deep_freeze(frozen))
+        validate_digest(self.digest)
+
+    def permits_exclusion(self, attempt_id: str) -> bool:
+        _required(attempt_id)
+        return attempt_id in self.payload["allowed_exclusions"]
 
 
 @dataclass(frozen=True)
@@ -198,6 +260,10 @@ class ProtocolCheck:
 
     def __post_init__(self) -> None:
         _required(self.check_id, self.preregistration_id, self.run_id)
+        if not isinstance(self.validity, ProtocolValidity) or not isinstance(self.reasons, tuple):
+            raise TypeError("protocol check requires closed validity and tuple reasons")
+        if any(not isinstance(reason, str) or not reason.strip() for reason in self.reasons):
+            raise ValueError("protocol check reasons must be nonempty strings")
 
 
 @dataclass(frozen=True)
@@ -208,6 +274,15 @@ class AccountingSummary:
     failed: int
     omitted: int
     excluded: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.expected_attempt_ids, tuple) or not isinstance(self.observed_attempt_ids, tuple):
+            raise TypeError("attempt IDs must be immutable tuples")
+        if len(set(self.expected_attempt_ids)) != len(self.expected_attempt_ids) or len(set(self.observed_attempt_ids)) != len(self.observed_attempt_ids):
+            raise ValueError("attempt accounting IDs must be unique")
+        counts = (self.completed, self.failed, self.omitted, self.excluded)
+        if any(not isinstance(value, int) or value < 0 for value in counts) or sum(counts) != len(self.observed_attempt_ids):
+            raise ValueError("terminal-state counts must conserve observed attempts")
 
 
 @dataclass(frozen=True)
@@ -220,6 +295,8 @@ class GenerationSpec:
 
     def __post_init__(self) -> None:
         _required(self.generation_id, self.dtype)
+        if any(not isinstance(value, int) or value <= 0 for value in (self.dimension, self.expected_rows)) or self.expected_bytes < 0:
+            raise ValueError("generation dimensions and rows must be positive and bytes nonnegative")
 
 
 @dataclass(frozen=True)
@@ -235,6 +312,10 @@ class RootCObservation:
 
     def __post_init__(self) -> None:
         _required(self.observation_id, self.run_id, self.attempt_id, self.generation_id, self.predicate)
+        if not isinstance(self.availability, Availability) or not isinstance(self.artifact_refs, tuple):
+            raise TypeError("observation requires Availability and immutable artifact references")
+        if self.availability is Availability.NOT_OBSERVED and self.value is not None:
+            raise ValueError("NOT_OBSERVED root observations cannot carry a value")
 
 
 @dataclass(frozen=True)
@@ -249,6 +330,8 @@ class MultiSourceObservation:
 
     def __post_init__(self) -> None:
         _required(self.observation_id, self.run_id, self.attempt_id, self.source_id, self.disposition)
+        if any(not isinstance(value, int) or value < 0 for value in (self.expected_count, self.observed_count)):
+            raise ValueError("source accounting counts must be nonnegative integers")
 
 
 @dataclass(frozen=True)
@@ -275,21 +358,27 @@ class RecoveryAssessment:
 
     def __post_init__(self) -> None:
         _required(self.assessment_id, self.run_id, self.attempt_id)
+        if not isinstance(self.predicate_results, tuple) or not isinstance(self.invariant_preserved, bool) or not isinstance(self.availability, Availability):
+            raise TypeError("recovery assessment fields have invalid types")
 
 
 @dataclass(frozen=True)
 class DecisionResult:
-    decision_id: str
-    preregistration_id: str
-    run_id: str
+    validity: ProtocolValidity
     disposition: Disposition
-    rationale: str
-    scope: Scope = Scope.SYNTHETIC_LOCAL
+    eligible_candidate_id: Optional[str]
+    reasons: Tuple[str, ...]
+    supporting_attempt_ids: Tuple[str, ...]
+    rule_version: str
 
     def __post_init__(self) -> None:
-        _required(self.decision_id, self.preregistration_id, self.run_id, self.rationale)
-        if not isinstance(self.disposition, Disposition) or self.scope is not Scope.SYNTHETIC_LOCAL:
-            raise ValueError("decision requires a closed disposition and synthetic_local scope")
+        if not isinstance(self.validity, ProtocolValidity) or not isinstance(self.disposition, Disposition):
+            raise TypeError("decision requires closed validity and disposition values")
+        _required(self.rule_version)
+        if not isinstance(self.reasons, tuple) or not isinstance(self.supporting_attempt_ids, tuple):
+            raise TypeError("decision reasons and supporting attempt IDs must be tuples")
+        if any(not isinstance(value, str) or not value.strip() for value in self.reasons + self.supporting_attempt_ids):
+            raise ValueError("decision reasons and supporting attempt IDs must be nonempty strings")
 
 
 @dataclass(frozen=True)
@@ -306,6 +395,8 @@ class EvidenceBundle:
         _required(self.bundle_id, self.preregistration_id, self.run_id)
         if self.scope is not Scope.SYNTHETIC_LOCAL:
             raise ValueError("evidence scope must be synthetic_local")
+        if not all(isinstance(value, tuple) for value in (self.attempt_records, self.metric_observations, self.artifact_refs)):
+            raise TypeError("evidence bundle records must use immutable tuples")
 
 
 @dataclass(frozen=True)
@@ -317,17 +408,153 @@ class BundleManifest:
 
     def __post_init__(self) -> None:
         _required(self.bundle_id, self.sha256)
+        if not isinstance(self.files, tuple) or self.scope is not Scope.SYNTHETIC_LOCAL:
+            raise TypeError("bundle manifest requires immutable files and synthetic_local scope")
+        if len(self.sha256) != 64 or any(ch not in "0123456789abcdef" for ch in self.sha256.lower()):
+            raise ValueError("sha256 must be a SHA-256 hex digest")
 
 
 @dataclass(frozen=True)
 class VerificationReport:
-    report_id: str
-    bundle_id: str
     valid: bool
-    errors: Tuple[str, ...]
-    derived_disposition: Optional[Disposition]
+    protocol_validity: ProtocolValidity
+    recomputed_disposition: Optional[Disposition]
+    eligible_candidate_id: Optional[str]
+    failures: Tuple[str, ...]
 
     def __post_init__(self) -> None:
-        _required(self.report_id, self.bundle_id)
-        if self.derived_disposition is not None and not isinstance(self.derived_disposition, Disposition):
-            raise TypeError("derived_disposition must use Disposition")
+        if not isinstance(self.valid, bool) or not isinstance(self.protocol_validity, ProtocolValidity):
+            raise TypeError("verification validity fields have invalid types")
+        if self.recomputed_disposition is not None and not isinstance(self.recomputed_disposition, Disposition):
+            raise TypeError("recomputed_disposition must use Disposition")
+        if not isinstance(self.failures, tuple) or any(not isinstance(value, str) or not value.strip() for value in self.failures):
+            raise TypeError("failures must be a tuple of nonempty strings")
+        if self.valid and self.failures:
+            raise ValueError("a valid verification report cannot contain failures")
+
+
+def _payload_digest(payload: Mapping[str, Any]) -> str:
+    return digest_bytes(canonical_bytes(_deep_thaw(payload)))
+
+
+def _deep_freeze(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _deep_freeze(item) for key, item in value.items()})
+    if isinstance(value, (tuple, list)):
+        return tuple(_deep_freeze(item) for item in value)
+    return value
+
+
+def _deep_thaw(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _deep_thaw(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_deep_thaw(item) for item in value]
+    return value
+
+
+def _validate_preregistration_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, Mapping):
+        raise TypeError("preregistration payload must be a mapping")
+    keys = set(payload)
+    required = set(PREREGISTRATION_REQUIRED_FIELDS)
+    if keys != required:
+        raise ValueError(f"preregistration fields mismatch; missing={sorted(required - keys)}, unknown={sorted(keys - required)}")
+    result = _deep_thaw(payload)
+    for name in ("schema_version", "protocol_version", "preregistration_id", "generation_id", "execution_commit",
+                 "execution_digest", "root_c_commit", "workload_generator", "workload_version", "scenario",
+                 "fault_point", "fault_schedule", "threshold_rationale"):
+        value = result[name]
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{name} must be a nonempty string")
+    if result["parent_generation_id"] is not None and (not isinstance(result["parent_generation_id"], str) or not result["parent_generation_id"].strip()):
+        raise ValueError("parent_generation_id must be a nonempty string or null")
+    for name in ("execution_digest",):
+        validate_digest(result[name])
+    if not isinstance(result["seed"], int) or isinstance(result["seed"], bool):
+        raise ValueError("seed must be an integer")
+    if result["scope"] != Scope.SYNTHETIC_LOCAL.value:
+        raise ValueError("scope must be synthetic_local")
+    for name in ("fixture_digests", "dimension_bounds", "fresh_process_requirements", "runtime_identity",
+                 "environment_identity", "configuration_identity", "resource_bounds", "artifact_policy_refs"):
+        if not isinstance(result[name], Mapping):
+            raise ValueError(f"{name} must be a mapping")
+    if not result["dimension_bounds"] or not result["resource_bounds"]:
+        raise ValueError("dimension_bounds and resource_bounds must declare bounded values")
+    if not isinstance(result["threshold"], Mapping) or not result["threshold"]:
+        raise ValueError("an experiment-local threshold must be preregistered")
+    fixture_digests = result["fixture_digests"]
+    if not fixture_digests:
+        raise ValueError("at least one fixture digest is required")
+    for digest in fixture_digests.values():
+        validate_digest(digest)
+    for name in ("expected_run_ids", "expected_attempt_ids"):
+        values = result[name]
+        if not isinstance(values, (list, tuple)) or not values or any(not isinstance(v, str) or not v.strip() for v in values) or len(set(values)) != len(values):
+            raise ValueError(f"{name} must contain unique nonempty identities")
+    processes = result["fresh_process_requirements"]
+    if set(processes) != set(result["expected_attempt_ids"]) or any(not isinstance(v, bool) for v in processes.values()):
+        raise ValueError("fresh_process_requirements must specify every expected attempt")
+    confirmation = result["fault_injection_confirmation"]
+    if not isinstance(confirmation, Mapping) or set(confirmation) != {"required", "method"} or not isinstance(confirmation["required"], bool) or not isinstance(confirmation["method"], str) or not confirmation["method"].strip():
+        raise ValueError("fault_injection_confirmation must declare required and method")
+    metrics = result["metrics"]
+    metric_fields = {"metric_id", "unit", "derivation", "aggregation", "required", "denominator", "exclusions"}
+    if not isinstance(metrics, (list, tuple)) or not metrics:
+        raise ValueError("metrics must be a nonempty sequence")
+    metric_ids = []
+    for metric in metrics:
+        if not isinstance(metric, Mapping) or set(metric) != metric_fields:
+            raise ValueError("each metric must have exactly the frozen metric fields")
+        for name in ("metric_id", "unit", "derivation", "aggregation", "denominator"):
+            if not isinstance(metric[name], str) or not metric[name].strip():
+                raise ValueError(f"metric {name} must be a nonempty string")
+        if not isinstance(metric["required"], bool) or not isinstance(metric["exclusions"], (list, tuple)):
+            raise ValueError("metric required and exclusions have invalid types")
+        metric_ids.append(metric["metric_id"])
+    if len(set(metric_ids)) != len(metric_ids):
+        raise ValueError("metric IDs must be unique")
+    if (not isinstance(result["allowed_exclusions"], (list, tuple)) or
+            any(v not in result["expected_attempt_ids"] for v in result["allowed_exclusions"]) or
+            len(set(result["allowed_exclusions"])) != len(result["allowed_exclusions"])):
+        raise ValueError("allowed_exclusions must be a subset of expected attempts")
+    if not result["artifact_policy_refs"]:
+        raise ValueError("effective ALLOW policy reference required for every governed artifact type")
+    for decision in result["artifact_policy_refs"].values():
+        if not isinstance(decision, Mapping) or set(decision) != {"decision", "decision_id"} or decision["decision"] != "ALLOW" or not isinstance(decision["decision_id"], str) or not decision["decision_id"].strip():
+            raise ValueError("artifact policies must bind an exact ALLOW decision reference")
+    for name in ("runtime_identity", "environment_identity", "configuration_identity"):
+        for field, value in result[name].items():
+            if not isinstance(field, str) or not field.strip():
+                raise ValueError("runtime identity keys must be nonempty strings")
+            if isinstance(value, Mapping):
+                if set(value) != {"availability", "reason"} or value["availability"] != Availability.NOT_OBSERVED.value or not isinstance(value["reason"], str) or not value["reason"].strip():
+                    raise ValueError("NOT_OBSERVED identity requires exactly availability and reason")
+            elif not isinstance(value, str) or not value.strip():
+                raise ValueError("identity values must be nonempty strings or reasoned NOT_OBSERVED")
+    # JSON round-tripping also rejects non-JSON objects and non-finite numbers.
+    encoded = json.dumps(result, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    return json.loads(encoded)
+
+
+def seal_preregistration(payload: Mapping[str, object]) -> SealedPreregistration:
+    """Validate a closed preregistration payload and freeze its canonical digest."""
+    validated = _validate_preregistration_payload(payload)
+    return SealedPreregistration(validated, _payload_digest(validated))
+
+
+def verify_preregistration(value: SealedPreregistration) -> ProtocolCheck:
+    """Revalidate a sealed payload and independently compare its canonical digest."""
+    if not isinstance(value, SealedPreregistration):
+        raise TypeError("value must be SealedPreregistration")
+    failures = []
+    try:
+        validated = _validate_preregistration_payload(value.payload)
+        if _payload_digest(validated) != value.digest:
+            failures.append("digest mismatch")
+    except (TypeError, ValueError) as error:
+        failures.append(str(error))
+    validity = ProtocolValidity.INVALID if failures else ProtocolValidity.VALID
+    return ProtocolCheck("preregistration-verification", validity, tuple(failures),
+                         str(value.payload.get("preregistration_id", "unknown")),
+                         str((value.payload.get("expected_run_ids") or ["unknown"])[0]))
