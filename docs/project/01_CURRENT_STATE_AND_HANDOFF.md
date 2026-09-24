@@ -1,5 +1,92 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
+## 0. 2026-09-24 Codex → DeepSeek Execution Transfer Override
+
+This section is the current execution handoff for the active Execution Portfolio and supersedes older day-to-day executor/frontier statements below where they conflict. It does **not** change Gate maturity, evidence classes, scientific conclusions, production eligibility, or protected-media/provider authority.
+
+### Owner execution decision
+
+The owner stopped active Codex execution for Roots A, E, and F and transferred continuation to **DeepSeek**. Codex is no longer an active writer on those roots. Each root must continue only from its verified remote handoff/checkpoint; no root may infer acceptance from a worker report alone.
+
+Canonical `main` remains at the pre-transfer product/reconciliation anchor until a separately authorized integration decision. This handoff records remote execution state only.
+
+### Root A — Gate-0 Revision-18 successor
+
+- Branch: `execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2`
+- Successor start: `fbe5b0ca6670aae527ec2fa120eee929ca17ef4d`
+- Frozen authorized implementation base: `bd8ddce2eb024d927b2c8715d8545105479ae01c`
+- Approved spec blob: `21e651503bff6dc2b369ad45923d16a3af8adf1c`
+- Approved V7 plan blob: `aad90adfedd616eee25b8302ce4f937130462bd6`
+- Substantive checkpoint: `02dfb7aaba1588b33e33b644b61b2400f4e59aef`
+- Transfer closeout head: `6c4abe340afe0b0969b38c965a8730f456a628c9`
+- State: `STOPPED_BY_AUTHORITY`, transfer target `DEEPSEEK`.
+- Task 1 is **IN_PROGRESS / unaccepted WIP**. Behavioral RED was observed after collection succeeded; later partial run was 8 failed / 29 passed. GREEN, focused post-GREEN regression, and independent Task-1 review are `NOT_OBSERVED`.
+- DeepSeek next action: verify exact refs and continue Task 1 only. Treat `02dfb7a...` as incomplete WIP. Do not begin Tasks 2–16 until Task 1 reaches GREEN, focused regression, and required independent review.
+- Preserve `PYTHON_NATIVE_CLOSURE_BASELINE=NOT_OBSERVED` and `GENERATION_B_ELIGIBILITY=BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE`.
+
+Durable handoff:
+`.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-g0-rev18/handoff.json`
+
+### Root E — Gate-1 framework
+
+- Branch: `execution/execution-portfolio-20260924-v1/gate1-framework`
+- Implementation start: `0150c8396ba39a2fa254edb7ff01c54ed5fb8a34`
+- Approved spec blob: `aee89d889cc1d699e07a1d660be88c1cb0de973e`
+- Approved plan blob: `85129c9f7c41c602bf481af9933a85102dfce0c4`
+- Latest **accepted integrated** frontier: `e4c87863a0e937c076ee9bc3519d80a4085f3e2a`
+- Transfer closeout head: `9a32a0d79cb81edfe767f2a1667428b775078e50`
+- Tasks 1–2: accepted and integrated after independent review.
+- Tasks 3–6: preserved as **unaccepted candidate branches**, not integrated:
+  - T3 `codex/gate1-task-03@f01f3fa856cae06eb97c2dd28fe0f578a19cccbd`
+  - T4 `codex/gate1-task-04@0ca1d3bcf55767e06ca3de81c191612960ae0065`
+  - T5 `codex/gate1-task-05@fbfa35834f258b8c389377083e1850400ed4ec94`
+  - T6 `codex/gate1-task-06@85190a20e15a96d4d581f710257004008081f61e`
+- DeepSeek next action: verify the execution branch and all four candidate refs; independently review/disposition Tasks 3–6 before integrating any candidate. Task 3 has explicit unchecked schema/serialization and adversarial-coverage concerns; Task 6 review was interrupted before verdict. Continue the approved DAG only after candidate disposition.
+- No real benchmark/provider/model activity and no Gate-1 winner claim.
+
+Durable handoff:
+`.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/handoff.json`
+
+### Root F — Gate-2 reliability
+
+- Branch: `execution/execution-portfolio-20260924-v1/gate2-reliability`
+- Root-C base: `6ce41c7a9204eadace99b552af2b384a78a2cafb`
+- Implementation start: `da2f861b772af0f8b2d481275c62894a1a2f6d51`
+- Approved spec blob: `90fe697995f141f25f783fa8a972c11961df9f8d`
+- Approved plan blob: `8f5a7c5115e9885b599d2552807adc1cb759a0fe`
+- Task-1 accepted frontier: remote history through `ea234b32cbc24701a5e69af678d40302b8a4b589`
+- Task-2 preregistration checkpoint: `84ee91f9463f0806362a2307db211d807aab1cf8`
+- Transfer closeout head: `2d812d7d295a46e0bc654443d8f5832d2c3834e1`
+- Task 1 is accepted.
+- Task 2 implementation is committed/pushed and focused tests pass, but the mandatory independent review is **pending**. Do not treat Task 2 as accepted yet.
+- Known Task-2 limitation: candidate decision-to-baseline provenance cannot be independently established from the frozen `DecisionResult` shape; any required shared-contract addition must be recorded as `PRODUCED_CONTRACT_DELTA`, not implemented in Root F.
+- Root-C product surfaces remain unchanged. No workload/fault campaign or infrastructure adoption occurred.
+- DeepSeek next action: perform the independent Task-2 review first; only after acceptance continue Task 3.
+
+Durable handoff:
+`.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/handoff.json`
+
+### Other execution roots
+
+- Root B semantic-core terminal remote: `c308fe2b8e2a942bbe995e454c044c284de1b1f4`; no rerun without new evidence.
+- Root C multi-source terminal remote: `6ce41c7a9204eadace99b552af2b384a78a2cafb`; no rerun without new evidence.
+- Root D editorial pipeline is frozen at `332bce40bae94a636d32e02f82b8467d8ae41645`; capability code head `bd291c8b8fe13ff28e6f9eae9859a1985ebab295`. Contract deltas `D-PROV-1` and `D-REALPLAN-1` remain for later convergence. Full normal integration collection remains `NOT_OBSERVED`.
+
+### Immediate execution rule
+
+DeepSeek continuation is repository-first:
+
+1. read canonical project authority;
+2. fetch the exact root branch/handoff;
+3. verify every referenced SHA/blob before acting;
+4. continue from the first unaccepted boundary, not from chat memory;
+5. preserve root write domains and one active writer-controller per root;
+6. do not merge canonical main, promote a Gate, access protected media, call providers, download models, or adopt infrastructure without separate authority.
+
+The executor transfer itself creates no new scientific evidence and no Gate promotion.
+
+---
+
 ## 0. 2026-09-24 Execution Portfolio Current-State Override
 
 This section is the current day-to-day development handoff and supersedes older routine orchestration/review/certification instructions below where they conflict. Older Gate states, SHAs, audits, and evidence remain historical/current scientific evidence as labeled; this override changes process orchestration, not Gate maturity or scientific evidence.
