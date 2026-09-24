@@ -1,0 +1,98 @@
+{
+  "schema_version": "execution-goal-state.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-multisource-operational-path",
+  "goal_id": "goal-20260924-multisource-path",
+  "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+  "capability_outcome": "Restartable deterministic multi-source inventory and retrieval over the accepted persistent semantic generation.",
+  "original_substantive_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "materialization_base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "portfolio_packet_locator_sha": "8527196d47497f288907cfc94b83f34c171a05e5",
+  "initial_root_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/multisource-operational-path",
+  "model": {
+    "requested_family": "LUNA",
+    "requested_reasoning": "medium",
+    "concrete_resolution": "gpt-6-luna",
+    "resolution_source": "currently supported collaboration spawn model surface at this Goal start",
+    "effective_metadata": "NOT_OBSERVED; current runtime exposes no effective-model metadata reader"
+  },
+  "consumed_semantic_core_head": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd",
+  "consumed_contract_refs_at_materialization_base": [
+    {"path": "src/vip_fvs/source_adapter.py", "blob_sha": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"},
+    {"path": "src/vip_fvs/coordinator.py", "blob_sha": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e"},
+    {"path": "src/vip_fvs/cli.py", "blob_sha": "821bcd239baa60d5feae77bf55db2aa8489a07c3"},
+    {"path": "src/gate0/inventory.py", "blob_sha": "a127f94afedaf3feb9c1b3e540a61709a006caa2"},
+    {"path": "experiments/persistent_local_index/indexer.py", "blob_sha": "d65907fb4f5ea7faa692977a974bbc735142e8cd"},
+    {"path": "experiments/persistent_local_index/storage.py", "blob_sha": "7a02f60254a3296a934f9b70dd8a6d266bea7ec6"}
+  ],
+  "task_packet_ref_drift": [
+    {"path": "experiments/persistent_local_index/indexer.py", "packet_blob_sha": "b61db24259cf53f76b687ea2ef06f731dc2ba6be5", "materialization_blob_sha": "d65907fb4f5ea7faa692977a974bbc735142e8cd", "disposition": "accepted semantic-core dependency version consumed; no upstream edit"},
+    {"path": "experiments/persistent_local_index/storage.py", "packet_blob_sha": "c95c180dc44abc59590249880d3162cc8aab7b56", "materialization_blob_sha": "7a02f60254a3296a934f9b70dd8a6d266bea7ec6", "disposition": "accepted semantic-core dependency version consumed; no upstream edit"}
+  ],
+  "dag": [
+    {"node_id": "multi-source-binding-validation", "status": "COMPLETE", "write_scope": ["src/vip_fvs/source_adapter.py", "tests/vip_fvs/integration/test_multisource_operational_path.py"]},
+    {"node_id": "deterministic-index-resume-search", "status": "COMPLETE", "write_scope": ["src/vip_fvs/coordinator.py", "tests/vip_fvs/integration/test_multisource_operational_path.py"]},
+    {"node_id": "local-synthetic-cli", "status": "COMPLETE", "write_scope": ["src/vip_fvs/cli.py", "tests/vip_fvs/integration/test_multisource_operational_path.py"]},
+    {"node_id": "focused-regression-and-integration", "status": "COMPLETE", "depends_on": ["multi-source-binding-validation", "deterministic-index-resume-search", "local-synthetic-cli"]}
+  ],
+  "capability": {
+    "multisource_input_contract": "Typed MultiSourceRequest with a non-empty tuple of SourceBinding values, query, explicit index root, invocation_ref, checked local runtime, and top_k. Bindings must have readable bytes matching source_sha256, an effective ALLOW discovery policy scoped to the revision, preserved custody, and matching inventory identity. The CLI accepts a JSON sources[] manifest with source_path, revision_id, and serialized policy_decision; fake embedding must be explicit.",
+    "restart_resume_behavior": "Stable one-source index operations reuse persistent lifecycle state. Unchanged sources report SKIPPED_UNCHANGED; each failed source is reported while later sources continue; retry keeps completed sources and indexes eligible remaining sources. Persisted search runs once after indexing. Optional run_dir stores multisource-result.json; the persistent semantic generation remains the sole resume store.",
+    "deterministic_ordering_rule": "UTF-8 byte order by logical revision_id, then UTF-8 byte order by source_path string. Duplicate revisions, paths, and content digests are rejected where hit attribution would be ambiguous.",
+    "provenance": ["revision_id", "content_id", "source_path", "source_sha256", "inventory_digest", "policy_decision_ref", "custody_state", "invocation_ref", "generation_id", "space_id", "selected_stream_index", "PTS", "timebase numerator/denominator"],
+    "semantic_timestamp_status": "CANDIDATE_ONLY"
+  },
+  "public_interfaces_changed": [
+    "vip_fvs.source_adapter.order_source_bindings",
+    "vip_fvs.coordinator.MultiSourceRequest",
+    "vip_fvs.coordinator.run_multi_source",
+    "vip_fvs.coordinator.MultiSourceResult / MultiSourceSourceResult / MultiSourceHit",
+    "vip-fvs index-sources --sources --index-root --run-dir --query --invocation-ref --fake-embedder"
+  ],
+  "produced_contract_deltas": [
+    "Add a typed multi-source request/result boundary over accepted one-source index_source and persisted search_index APIs.",
+    "Add deterministic fail-closed SourceBinding validation, run-level provenance receipt, and local synthetic CLI command."
+  ],
+  "unplanned_shared_surfaces": [],
+  "assumption_changes": [
+    "The task packet's indexer.py and storage.py blob refs predate the accepted semantic-core dependency; the exact materialization-base versions are those in the accepted 52c4 ancestry and were not modified.",
+    "Equal content digests bound to distinct paths/revisions are rejected by this multi-source boundary because persisted SearchHit provenance resolves a single location-scoped revision. Existing-persistent-generation rebinds are rejected before indexing.",
+    "The query manifest must represent the source bindings needed to attribute returned persisted hits; an unknown persisted source location fails closed."
+  ],
+  "code_commit_sha": "ecbc2ca0d9ec8223cb7804bb29c4e936aa40a10d",
+  "changed_paths_code": [
+    "src/vip_fvs/source_adapter.py",
+    "src/vip_fvs/coordinator.py",
+    "src/vip_fvs/cli.py",
+    "tests/vip_fvs/integration/test_multisource_operational_path.py"
+  ],
+  "verification": {
+    "focused_and_affected_regressions": "77 passed in 4.52s: new multi-source acceptance, existing synthetic local-semantic behavior, CLI acceptance, source adapter, retrieval adapter, coordinator, persistent-index source lifecycle, indexer, and search.",
+    "synthetic_acceptance_coverage": ["two-source single-generation search", "deterministic ordering", "unchanged-source skip", "partial failure and retry", "revision attribution", "digest and inventory provenance", "PTS/timebase retention", "source-byte immutability", "duplicate/conflicting binding rejection", "stale binding rejection", "CLI machine-readable receipt"],
+    "one_source_compatibility": "PASS; existing public index_local_semantic/search_local_semantic lifecycle exercised with persistent storage, reopen, skip, revision attribution, and candidate PTS metadata.",
+    "compileall": "PASS",
+    "git_diff_check": "PASS",
+    "workspace_verifier": "EXIT_1 with four pre-existing broad-workspace failures: non-main branch, reference-pack source/map integrity, absent prototype .env.local, and legacy src/vip_fvs/real_receipt.py outside Gate-0 whitelist. Its tracked high-confidence secret scan passed.",
+    "staged_secret_audit": "PASS; no tracked high-confidence credential matches",
+    "tdd_execution_note": "Acceptance assertions were added before implementation. The first test collection used an environment without NumPy and could not collect; tests were then run with already-cached pytest/NumPy packages without installation and passed. No behavior RED result was observed before implementation."
+  },
+  "open_problem_ids": ["PROB-SEMCORE-PYTORCH-TEST-RUNTIME"],
+  "blocker": null,
+  "terminal_disposition": {
+    "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+    "capability_code_head_sha": "ecbc2ca0d9ec8223cb7804bb29c4e936aa40a10d",
+    "source_bytes_immutability": "PASS; SHA-256 checked before and after each operational run",
+    "pts_timebase_provenance": "PASS; integer PTS and source timebase numerator/denominator retained from persisted hits",
+    "main_mutated": false,
+    "g0_sibling_mutated": false,
+    "semantic_core_branch_mutated": false,
+    "force_push_used": false
+  },
+  "remote_state_at_goal_start": {
+    "origin_main_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+    "execution_branch_remote_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4"
+  },
+  "next_portfolio_dependencies": ["No blocking dependency within this root; later portfolio convergence may reconcile the additive VIP-FVS operational API."]
+}

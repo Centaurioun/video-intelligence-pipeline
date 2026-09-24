@@ -1,12 +1,74 @@
 {
-  "base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
-  "branch": "NOT_MATERIALIZED",
-  "goal_id": "goal-20260924-multisource-path",
-  "open_problem_ids": [],
+  "schema_version": "execution-root-handoff.v1",
   "portfolio_id": "execution-portfolio-20260924-v1",
   "root_id": "root-multisource-operational-path",
-  "schema_version": "execution-root-handoff.v1",
+  "goal_id": "goal-20260924-multisource-path",
+  "status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+  "base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "original_slot_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "materialization_base_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "initial_root_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "capability_code_head_sha": "ecbc2ca0d9ec8223cb7804bb29c4e936aa40a10d",
+  "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/multisource-operational-path",
   "state_path": ".orchestration/goals/goal-20260924-multisource-path/state.json",
-  "status": "PREPARED_NOT_LAUNCHED",
-  "worktree": "NOT_MATERIALIZED"
+  "model": {
+    "requested_family": "LUNA",
+    "requested_reasoning": "medium",
+    "concrete_resolution": "gpt-6-luna",
+    "effective_verification": "NOT_OBSERVED; current runtime exposes no effective-model metadata reader"
+  },
+  "capability_delivered": "Typed local multi-source SourceBinding validation and deterministic ordering, repeated persistent one-source indexing/resume, one persisted generation search, provenance-rich candidate hits, optional JSON receipt, and a local synthetic CLI command. No new index store or provider option was added.",
+  "multisource_input_contract": "MultiSourceRequest takes a non-empty tuple of SourceBinding inputs, a query, explicit index root, invocation_ref, checked local runtime, and top_k. Each binding is rechecked for local byte digest, effective ALLOW discovery policy/revision, inventory identity, and preserved custody. CLI manifest sources[] rows carry source_path, revision_id, and serialized policy_decision; --fake-embedder is required.",
+  "restart_resume_behavior": "The persistent generation is the only resume state. Successful unchanged sources report SKIPPED_UNCHANGED. Each source failure is emitted without invalidating completed sources; retry skips completed sources and processes eligible remaining ones. Search executes once after the ordered source pass.",
+  "deterministic_ordering_rule": "UTF-8 byte order by revision_id, followed by UTF-8 byte order by source_path string. Conflicting revision/path/content bindings fail closed.",
+  "changed_paths": [
+    "src/vip_fvs/source_adapter.py",
+    "src/vip_fvs/coordinator.py",
+    "src/vip_fvs/cli.py",
+    "tests/vip_fvs/integration/test_multisource_operational_path.py",
+    ".orchestration/goals/goal-20260924-multisource-path/state.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-multisource-path/handoff.json"
+  ],
+  "public_interfaces_changed": [
+    "vip_fvs.source_adapter.order_source_bindings",
+    "vip_fvs.coordinator.MultiSourceRequest and run_multi_source",
+    "vip_fvs.coordinator.MultiSourceResult, MultiSourceSourceResult, and MultiSourceHit",
+    "vip-fvs index-sources command"
+  ],
+  "consumed_semantic_core_head": "52c4ffdeadf16fd3b35289b9fff91eef43e3fbfd",
+  "produced_contract_deltas": [
+    "Add typed multi-source request/result over accepted index_source/search_index operations.",
+    "Add deterministic binding validation, per-invocation provenance output, and local synthetic CLI composition."
+  ],
+  "unplanned_shared_surfaces": [],
+  "assumption_changes": [
+    "Task packet refs for persistent_local_index/indexer.py and storage.py are stale relative to the accepted semantic-core dependency at the materialization base; the accepted code was consumed without modification.",
+    "Duplicate content aliases and persisted location/revision rebinds are rejected because SearchHit attribution resolves a location-scoped logical revision.",
+    "A query invocation must bind the source locations needed to attribute returned hits; unknown persisted source provenance fails closed."
+  ],
+  "verification_results": [
+    {"command_scope": "new multi-source acceptance + affected VIP-FVS and accepted persistent lifecycle/indexer/search regressions", "result": "77 passed in 4.52s"},
+    {"command_scope": "source byte immutability, PTS/timebase and one-source lifecycle", "result": "PASS; exercised actual SQLite/vector persistence with synthetic frame seams; bytes matched before/after"},
+    {"command_scope": "compileall and git diff --check", "result": "PASS"},
+    {"command_scope": "workspace verifier", "result": "EXIT_1 with four broad-workspace failures: not on main, reference-pack source/map integrity, absent prototype .env.local, and legacy src/vip_fvs/real_receipt.py outside Gate-0 source whitelist; tracked high-confidence secret scan passed"},
+    {"command_scope": "staged high-confidence secret audit", "result": "PASS; no tracked matches"},
+    {"command_scope": "task-packet consumed refs", "result": "4 refs matched materialization-base blobs; indexer.py and storage.py packet refs predate the accepted semantic-core dependency, whose versions are present in the required ancestry"},
+    {"command_scope": "TDD", "result": "Acceptance tests were written before implementation. Initial collection used an environment without NumPy; cached local pytest/NumPy packages were then used without installation. No expected behavior RED result was observed before implementation; all focused assertions pass."}
+  ],
+  "source_bytes_immutability": "PASS",
+  "pts_timebase_provenance": "PASS; persisted integer PTS and source timebase numerator/denominator retained",
+  "semantic_timestamp_status": "CANDIDATE_ONLY",
+  "open_problem_ids": ["PROB-SEMCORE-PYTORCH-TEST-RUNTIME"],
+  "blocker": null,
+  "main_mutated": false,
+  "g0_sibling_mutated": false,
+  "semantic_core_branch_mutated": false,
+  "force_push_used": false,
+  "remote_state_at_goal_start": {
+    "origin_main_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+    "execution_branch_remote_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4"
+  },
+  "next_portfolio_dependencies": ["No blocking dependency within this root; later portfolio convergence may reconcile the additive operational API."],
+  "terminal_closeout_head_note": "Final local and remote execution-branch SHAs are reported in the terminal response after checkpointing this handoff."
 }
