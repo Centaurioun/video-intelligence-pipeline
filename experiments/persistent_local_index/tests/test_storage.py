@@ -1744,6 +1744,11 @@ _FL2R6BD1_DESCENDANT_NAMES = (
     "writer.lock",
     "thumbs",
     "staging",
+    # SQLite's own sidecars for the generation database, created by an ordinary
+    # open under `PRAGMA journal_mode=WAL`; guarded by the same rule.
+    "index.sqlite-wal",
+    "index.sqlite-shm",
+    "index.sqlite-journal",
 )
 
 
@@ -1761,7 +1766,21 @@ def test_fl2r6bd1_descendant_names_mirror_the_generation_layout():
         for field in dataclasses.fields(layout)
         if field.name != "root"
     }
-    assert set(GENERATION_DESCENDANT_ENTRY_NAMES) == actual
+    # COVERAGE, not equality: a plain `== actual` was self-referential and could
+    # not fail when the real created set grew beyond the layout, which is how the
+    # SQLite sidecars went unguarded.  The rule must COVER the layout AND carry the
+    # sidecars explicitly.
+    assert not (actual - set(GENERATION_DESCENDANT_ENTRY_NAMES)), (
+        "the rule's descendant names do not cover the real generation layout: "
+        f"uncovered={sorted(actual - set(GENERATION_DESCENDANT_ENTRY_NAMES))}"
+    )
+    assert {
+        "index.sqlite-wal",
+        "index.sqlite-shm",
+        "index.sqlite-journal",
+    } <= set(GENERATION_DESCENDANT_ENTRY_NAMES), (
+        "the rule must also guard SQLite's own sidecars for the generation database"
+    )
     assert tuple(sorted(_FL2R6BD1_DESCENDANT_NAMES)) == tuple(
         sorted(GENERATION_DESCENDANT_ENTRY_NAMES)
     ), "this file exercises a stale descendant-name set"

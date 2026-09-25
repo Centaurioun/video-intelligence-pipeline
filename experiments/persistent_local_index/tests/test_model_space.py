@@ -666,6 +666,18 @@ _FL2R6BD1_DESCENDANT_NAMES = (
     "writer.lock",
     "thumbs",
     "staging",
+    "index.sqlite-wal",
+    "index.sqlite-shm",
+    "index.sqlite-journal",
+)
+
+#: SQLite's own sidecars for the generation database.  They are NOT entries in
+#: ``generation_paths()`` -- ``connect_db`` runs ``PRAGMA journal_mode=WAL``, so
+#: SQLite creates them as a side effect of an ordinary open -- but they are
+#: managed generation descendants that the writer causes to exist, so the
+#: confinement rule must guard them too.
+_FL2R6BD1_SQLITE_SIDECARS = frozenset(
+    {"index.sqlite-wal", "index.sqlite-shm", "index.sqlite-journal"}
 )
 
 
@@ -695,9 +707,24 @@ def test_fl2r6bd1_descendant_name_list_is_the_real_generation_layout():
         for field in dataclasses.fields(layout)
         if field.name != "root"
     }
-    assert set(names) == actual, (
-        "the rule's descendant names drifted from the real generation layout: "
-        f"rule={sorted(names)} layout={sorted(actual)}"
+    # COVERAGE, not equality.  A plain `set(names) == actual` was SELF-REFERENTIAL:
+    # independent falsification showed the guard could not fail when the real
+    # created set GREW beyond `generation_paths()` -- which is exactly what
+    # happened, because SQLite creates `index.sqlite-wal`, `index.sqlite-shm` and
+    # `index.sqlite-journal` as a side effect of an ordinary database open while
+    # the layout lists none of them.  The rule's list must therefore COVER the
+    # layout (so adding, renaming or dropping a layout entry fails here) AND carry
+    # the SQLite sidecars explicitly (so removing them fails here too).
+    uncovered = actual - set(names)
+    assert not uncovered, (
+        "the rule's descendant names do not cover the real generation layout: "
+        f"uncovered={sorted(uncovered)} rule={sorted(names)}"
+    )
+    missing_sidecars = _FL2R6BD1_SQLITE_SIDECARS - set(names)
+    assert not missing_sidecars, (
+        "the rule must also guard SQLite's own sidecars for the generation "
+        "database, which generation_paths() does not describe: "
+        f"missing={sorted(missing_sidecars)}"
     )
     assert tuple(names) == tuple(_FL2R6BD1_DESCENDANT_NAMES), (
         "the production name list and the test mirror disagree"

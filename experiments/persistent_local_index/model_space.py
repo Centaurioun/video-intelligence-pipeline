@@ -197,6 +197,19 @@ GENERATION_DESCENDANT_ENTRY_NAMES: tuple[str, ...] = (
     "writer.lock",
     "thumbs",
     "staging",
+    # SQLite's OWN sidecars for the generation database.  They are not entries in
+    # the path layout -- `connect_db` runs `PRAGMA journal_mode=WAL`, so SQLite
+    # creates `index.sqlite-wal` and `index.sqlite-shm` as a side effect of an
+    # ordinary open, and a rollback journal `index.sqlite-journal` can exist in
+    # journal mode.  They are still MANAGED generation descendants that the writer
+    # causes to exist, so a pre-existing symlink at one of these names must be
+    # refused by this same rule rather than being left to SQLite.  Independent
+    # falsification showed that omitting them left `-journal` and `-wal` symlinks
+    # accepted by rule 3 (`-shm` happened to be refused by SQLite instead), which
+    # made the guarantee depend on undocumented third-party behaviour.
+    "index.sqlite-wal",
+    "index.sqlite-shm",
+    "index.sqlite-journal",
 )
 
 
