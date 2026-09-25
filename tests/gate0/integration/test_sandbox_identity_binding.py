@@ -41,6 +41,7 @@ PATH_REFUSAL = "SANDBOX_BINARY_PATH"
 IDENTITY_REFUSAL = "SANDBOX_BINARY_IDENTITY"
 NOT_OBSERVED_REFUSAL = "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED"
 MIXED_REFUSAL = "SANDBOX_BINARY_IDENTITY_MIXED"
+CONFIGURED_UNAVAILABLE_REFUSAL = "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE"
 
 
 # --------------------------------------------------------------------------
@@ -79,6 +80,20 @@ def _sandbox_from_paths(bwrap: Path, interpreter: Path, *, bwrap_synthetic: bool
 def _script(path: Path) -> Path:
     """A real executable whose ``--version`` output this test fully controls."""
     path.write_text("#!/bin/sh\necho probe-version\n", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def _python_marker(tmp_path: Path, name: str = "python-marker") -> Path:
+    """A real executable whose observed version IS the frozen canonical enum value.
+
+    V2-002 requires every ``--config`` consumed by preflight to be
+    canonical-valid, and the config schema pins ``interpreter_version`` to the
+    single enum member ``"3.11.9"``.  ``probe_binary_command_identity`` strips
+    the ``Python `` prefix, so this witness reproduces that enum value exactly.
+    """
+    path = tmp_path / name
+    path.write_text("#!/bin/sh\necho Python 3.11.9\n", encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -147,18 +162,75 @@ def _assert_refused(result, run: Path, reason: str) -> None:
 # DEFECT 2a - the synthetic skip must be scoped PER BINARY
 # --------------------------------------------------------------------------
 
-def test_frozen_synthetic_attestation_is_still_accepted_and_persisted(tmp_path: Path):
-    """FROZEN constraint: ``SandboxAttestation.synthetic`` -> NOT_OBSERVED + 4 sentinels."""
+def test_frozen_synthetic_attestation_is_now_refused_and_persists_nothing(tmp_path: Path):
+    """V2-003 [SUPERSEDED TEST] ``SandboxAttestation.synthetic`` no longer persists.
+
+    This test used to be
+    ``test_frozen_synthetic_attestation_is_still_accepted_and_persisted`` and
+    pinned ``SandboxAttestation.synthetic(ZERO)`` against the SHIPPED config to
+    exit 20 / ``status = NOT_OBSERVED`` with a persisted ``manifest["sandbox"]``
+    (bwrap_version ``synthetic``, interpreter_version ``3.11.9``) and four
+    sentinel ledger events.
+
+    That expectation encodes V2-003 verbatim: production persisted launcher
+    identity for configured binaries that this host cannot observe.  Under the
+    owner-approved design 8.2/8.3 the frozen rule is
+
+        PRODUCTION_SANDBOX_IDENTITY_AUTHORITY
+        = SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION_OF_CONFIGURED_BINARY
+
+    so the synthetic transport marker is no longer authority on its own: the
+    named prerequisite refusal wins and NOTHING is persisted.  The hermetic
+    software behaviour this test used to demonstrate is now proved by the direct
+    keyword-only probe-seam test below, which production never reaches.
+    """
+    shipped = _shipped_sandbox()
+    configured = [Path(shipped["bwrap_path"]), Path(shipped["interpreter_path"])]
+    assert not any(path.is_file() for path in configured), (
+        "V2-003 premise: the shipped config's configured binaries are ABSENT on this host; "
+        "their absence is the behaviour under test")
+    # The frozen transport SHAPE is unchanged; only its authority is gone.
+    assert SandboxAttestation.synthetic(ZERO).argv_digest == FROZEN_SYNTHETIC_ARGV_DIGEST
+
     result, run = _preflight_run(tmp_path, SandboxAttestation.synthetic(ZERO))
-    assert result.returncode == 20, result.stderr
-    assert json.loads(result.stdout)["status"] == "NOT_OBSERVED"
-    manifest = _manifest(run)
-    assert manifest["sandbox"]["argv_digest"] == FROZEN_SYNTHETIC_ARGV_DIGEST
-    assert manifest["sandbox"]["bwrap_version"] == "synthetic"
-    assert manifest["sandbox"]["interpreter_version"] == "3.11.9"
-    ledger = _ledger(run)
-    assert len(ledger["events"]) == 4
-    assert {event["protocol"] for event in ledger["events"]} == {"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"}
+
+    _assert_refused(result, run, CONFIGURED_UNAVAILABLE_REFUSAL)
+
+
+def test_direct_probe_seam_proves_hermetic_behaviour_without_weakening_production(tmp_path: Path):
+    """The sanctioned hermetic affordance: a DIRECT helper call with the seam.
+
+    Production acceptance is gone, but hermetic software behaviour stays provable
+    by injecting the observation witness explicitly ``(design 8.3)``.  The seam is
+    keyword-only, defaults to ``None``, and ``gate0.cli`` never passes it.
+    """
+    import inspect
+
+    import gate0.cli as cli
+    from gate0.launcher_attestation import attestation_identity_refusal
+
+    absent_bwrap = tmp_path / "hermetic-bwrap-not-on-disk"
+    absent_python = tmp_path / "hermetic-python-not-on-disk"
+    configured = {**_shipped_sandbox(),
+                  "bwrap_path": str(absent_bwrap), "bwrap_version": "1.0.0",
+                  "bwrap_digest": "b" * 64,
+                  "interpreter_path": str(absent_python), "interpreter_version": "3.11.9",
+                  "interpreter_digest": "c" * 64}
+    attestation = _attestation(configured)
+
+    def witness(path: Path) -> tuple[str, str]:
+        return {str(absent_bwrap): ("1.0.0", "b" * 64),
+                str(absent_python): ("3.11.9", "c" * 64)}[str(path)]
+
+    # PRODUCTION (no seam): the configured binaries are absent on this host.
+    assert attestation_identity_refusal(attestation, configured) == IDENTITY_REFUSAL
+    # HERMETIC (explicit test-only injection): the software path binds.
+    assert attestation_identity_refusal(attestation, configured,
+                                        hermetic_binary_probe=witness) is None
+    # LEASE: production neither names nor passes the seam.
+    seam = inspect.signature(attestation_identity_refusal).parameters["hermetic_binary_probe"]
+    assert seam.kind is inspect.Parameter.KEYWORD_ONLY and seam.default is None
+    assert "hermetic_binary_probe" not in inspect.getsource(cli)
 
 
 def test_mixed_synthetic_and_unobserved_zero_digest_on_shipped_config_is_refused(tmp_path: Path):
@@ -170,34 +242,89 @@ def test_mixed_synthetic_and_unobserved_zero_digest_on_shipped_config_is_refused
 
 
 def test_mixed_synthetic_and_not_observed_zero_digest_is_refused_and_persists_nothing(tmp_path: Path):
-    """DEFECT 2a with the config itself declaring a never-observed interpreter."""
+    """DEFECT 2a with a CANONICAL-VALID derived config (V2-002 supersession).
+
+    The recorded defect was a synthetic-marker bwrap plus a never-observed
+    interpreter carrying an all-zero digest: both were ACCEPTED and persisted.
+
+    The config schema pins ``interpreter_version`` to the enum ``["3.11.9"]``, so
+    a never-observed INTERPRETER cannot be a canonical CONFIG declaration at all
+    -- that spelling is now correctly the config-contract refusal
+    ``SANDBOX_CONFIG`` (pinned by
+    ``test_preflight_schema_invalid_caller_config_is_refused_by_name``).
+
+    This test keeps the fail-closed assertion on a schema-valid config: the
+    transport still declares the never-observed interpreter marker, the synthetic
+    bwrap side is unchanged, and the pair is refused by NAME.  The refusal name
+    is ``SANDBOX_BINARY_PATH`` because the never-observed marker can no longer
+    equal a canonical configured version; the assertion still proves that one
+    synthetic side never excuses the other side's unobservable claim and that
+    nothing is persisted.
+    """
     bwrap = _script(tmp_path / "synthetic-bwrap")
-    config_path = _write_config(_sandbox_from_paths(bwrap, bwrap, bwrap_synthetic=True,
-                                                    interpreter_observed=False), tmp_path)
+    interpreter = _python_marker(tmp_path, "canonical-python")
+    configured = _sandbox_from_paths(bwrap, interpreter, bwrap_synthetic=True)
+    configured.update({"interpreter_digest": ZERO})
+    config_path = _write_config(configured, tmp_path, name="mixed-not-observed.json")
     sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
-    result, run = _preflight_run(tmp_path, _attestation(sandbox), config_path)
-    _assert_refused(result, run, NOT_OBSERVED_REFUSAL)
+    attestation = _attestation(sandbox, interpreter_version="NOT_OBSERVED",
+                               interpreter_digest=ZERO)
+
+    result, run = _preflight_run(tmp_path, attestation, config_path)
+
+    _assert_refused(result, run, PATH_REFUSAL)
 
 
 def test_synthetic_bwrap_with_a_substituted_interpreter_is_refused(tmp_path: Path):
     other = _script(tmp_path / "other-interpreter")
+    configured_python = _python_marker(tmp_path, "configured-python")
     real_version, real_digest = probe_binary_identity(Path(sys.executable))
-    sandbox = _sandbox_from_paths(other, other, bwrap_synthetic=True)
-    config_path = _write_config(sandbox, tmp_path)
+    sandbox = _sandbox_from_paths(other, configured_python, bwrap_synthetic=True)
+    config_path = _write_config(sandbox, tmp_path, name="substituted-interpreter.json")
     # The bwrap side carries the synthetic marker; the interpreter side claims a
     # real observation of a binary the config never declared.
-    attestation = _attestation(sandbox, interpreter_path=str(other),
+    attestation = _attestation(sandbox, interpreter_path=str(Path(sys.executable)),
                                interpreter_version=real_version, interpreter_digest=real_digest)
     result, run = _preflight_run(tmp_path, attestation, config_path)
     _assert_refused(result, run, PATH_REFUSAL)
 
 
-def test_both_declared_not_observed_is_refused_as_never_observed(tmp_path: Path):
-    bwrap = _script(tmp_path / "never-observed-bwrap")
-    sandbox = _sandbox_from_paths(bwrap, bwrap, interpreter_observed=False)
-    sandbox.update({"bwrap_version": sandbox["interpreter_version"], "bwrap_digest": ZERO})
-    config_path = _write_config(sandbox, tmp_path)
+def test_mixed_synthetic_and_really_observed_sides_are_refused(tmp_path: Path):
+    """The MIXED refusal, exercised end to end on a canonical-valid config.
+
+    One binary keeps the local/synthetic transport marker while the other is
+    re-observed for real on this host; admitting that pair would let a synthetic
+    claim ride along with a real launcher identity.
+    """
+    synthetic_bwrap = _script(tmp_path / "synthetic-bwrap")
+    observed_python = _python_marker(tmp_path, "observed-python")
+    configured = _sandbox_from_paths(synthetic_bwrap, observed_python, bwrap_synthetic=True)
+    config_path = _write_config(configured, tmp_path, name="mixed-synthetic-observed.json")
+    sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
+
     result, run = _preflight_run(tmp_path, _attestation(sandbox), config_path)
+
+    _assert_refused(result, run, MIXED_REFUSAL)
+
+
+def test_both_declared_not_observed_is_refused_as_never_observed(tmp_path: Path):
+    """Never-observed with a placeholder digest is refused, canonically.
+
+    V2-002 supersession: the interpreter's ``interpreter_version`` is pinned by
+    the schema to ``"3.11.9"``, so "both roles never observed" is not a
+    canonically expressible config.  The never-observed marker is therefore
+    declared on the bwrap role (unconstrained string) while the interpreter stays
+    canonical-valid, and the refusal NAME is unchanged.
+    """
+    bwrap = _script(tmp_path / "never-observed-bwrap")
+    interpreter = _python_marker(tmp_path, "canonical-python")
+    configured = _sandbox_from_paths(bwrap, interpreter)
+    configured.update({"bwrap_version": "NOT_OBSERVED", "bwrap_digest": ZERO})
+    config_path = _write_config(configured, tmp_path, name="never-observed-bwrap.json")
+    sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
+
+    result, run = _preflight_run(tmp_path, _attestation(sandbox), config_path)
+
     _assert_refused(result, run, NOT_OBSERVED_REFUSAL)
 
 
@@ -277,12 +404,21 @@ def test_re_observation_of_a_declared_real_binary_mismatch_is_refused(tmp_path: 
 
 
 def test_declared_real_binary_absent_from_the_host_is_refused(tmp_path: Path):
+    """V2-002 supersession: the config is a FULL canonical config, not a fragment.
+
+    This helper used to write ``{"sandbox": ...}`` only, which the raw-read
+    boundary accepted; the canonical loader correctly refuses that fragment as
+    ``SANDBOX_CONFIG``.  The test now writes a complete schema-valid config and
+    keeps its original assertion: a declared real identity whose configured
+    binary is absent from this host is ``SANDBOX_BINARY_IDENTITY``.
+    """
     absent = tmp_path / "absent-bwrap"
     interpreter = Path(sys.executable)
-    config_path = _write_config(_sandbox_from_paths(interpreter, interpreter), tmp_path)
+    configured = {**_sandbox_from_paths(interpreter, interpreter),
+                  "bwrap_path": str(absent), "bwrap_version": "probe-version",
+                  "bwrap_digest": "e" * 64}
+    config_path = _write_config(configured, tmp_path, name="absent-bwrap.json")
     sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
-    sandbox.update({"bwrap_path": str(absent), "bwrap_version": "probe-version", "bwrap_digest": "e" * 64})
-    config_path.write_text(json.dumps({"sandbox": sandbox}), encoding="utf-8")
     result, run = _preflight_run(tmp_path, _attestation(sandbox), config_path)
     _assert_refused(result, run, IDENTITY_REFUSAL)
 

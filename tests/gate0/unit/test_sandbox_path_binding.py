@@ -417,7 +417,14 @@ def _non_mapping_sandbox_config(tmp_path: Path, sandbox_value: object) -> Path:
 @pytest.mark.parametrize("sandbox_value", ["not-a-mapping", ["not", "a", "mapping"]],
                          ids=["string", "list"])
 def test_preflight_non_mapping_sandbox_is_a_named_refusal(tmp_path: Path, monkeypatch, sandbox_value):
-    """The boundary must refuse by name instead of raising an uncaught AttributeError."""
+    """The boundary must refuse by name instead of raising an uncaught AttributeError.
+
+    V2-002 supersession: the shape refusal is now produced by the canonical Gate-0
+    config loader, so a non-mapping ``sandbox`` is the config-contract refusal
+    ``SANDBOX_CONFIG`` (still exit 20, still no traceback, still nothing
+    persisted) instead of the attestation-transport name ``SANDBOX_ATTESTATION``
+    the raw-read boundary had to synthesise.
+    """
     import gate0.cli as cli
 
     config_path = _non_mapping_sandbox_config(tmp_path, sandbox_value)
@@ -430,7 +437,7 @@ def test_preflight_non_mapping_sandbox_is_a_named_refusal(tmp_path: Path, monkey
 
     assert code == 20
     assert projection == {"command": "preflight", "status": "BLOCKED_PREREQUISITE",
-                          "reason": "SANDBOX_ATTESTATION"}
+                          "reason": SANDBOX_CONFIG_REFUSAL}
 
 
 @pytest.mark.parametrize("sandbox_value", ["not-a-mapping", ["not", "a", "mapping"]],
@@ -455,4 +462,246 @@ def test_preflight_cli_non_mapping_sandbox_exits_20_with_named_refusal(tmp_path:
     assert "AttributeError" not in result.stderr, result.stderr
     payload = json.loads(result.stdout)
     assert payload["status"] == "BLOCKED_PREREQUISITE"
-    assert payload["reason"] == "SANDBOX_ATTESTATION"
+    assert payload["reason"] == SANDBOX_CONFIG_REFUSAL
+
+
+# ---------------------------------------------------------------------------
+# V2-002 - a caller-supplied `--config` is sandbox identity authority ONLY
+# through the canonical Gate-0 config contract (``gate0.config.load_config``),
+# never through a raw ``_load_json`` read.
+#
+# The old boundary read the caller's JSON directly, so a config that the frozen
+# contract rejects was still consumed as authority.  The reproduced forms are
+# the four schema-invalid vectors named by the design (unknown sandbox key,
+# invalid ``interpreter_version`` enum, non-mapping ``sandbox``, non-object
+# config / unknown top-level key) plus the caller-authored-executable form,
+# whose configured binaries cannot be observed on this host.
+# ---------------------------------------------------------------------------
+
+SANDBOX_CONFIG_REFUSAL = "SANDBOX_CONFIG"
+
+SCHEMA_INVALID_V2_DEFECTS = ("unknown_sandbox_key", "invalid_interpreter_version",
+                             "non_mapping_sandbox", "unknown_top_level_key",
+                             "non_object_config")
+
+
+def _v2_config(tmp_path: Path, defect: str) -> Path:
+    """One caller-supplied ``--config`` payload per reproduced defect form."""
+    config: object = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    if defect == "unknown_sandbox_key":
+        config["sandbox"] = {**config["sandbox"], "hermetic_binary_probe": "/usr/bin/git"}
+    elif defect == "invalid_interpreter_version":
+        config["sandbox"] = {**config["sandbox"], "interpreter_version": "synthetic"}
+    elif defect == "non_mapping_sandbox":
+        config["sandbox"] = "not-a-mapping"
+    elif defect == "unknown_top_level_key":
+        config["hermetic_binary_probe"] = "/usr/bin/git"
+    elif defect == "non_object_config":
+        config = ["not", "a", "config", "object"]
+    elif defect == "self_authored_executables":
+        # A caller-authored config naming the caller's OWN executables, whose
+        # declared version/digest pair reproduces that same config.  Neither
+        # configured binary can be observed on this host, so the frozen rule
+        # ("schema-validated config PLUS host observation of the configured
+        # binary") has no observation to stand on.
+        config["sandbox"] = {**config["sandbox"],
+                             "bwrap_path": str(tmp_path / "authored-bwrap-not-on-disk"),
+                             "bwrap_version": "synthetic", "bwrap_digest": ZERO,
+                             "interpreter_path": str(tmp_path / "authored-python-not-on-disk"),
+                             "interpreter_version": "3.11.9", "interpreter_digest": ZERO}
+    else:
+        raise AssertionError(defect)
+    path = tmp_path / f"config-{defect}.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    return path
+
+
+def _preflight_env(attestation_json: str) -> dict:
+    return {**os.environ,
+            "PYTHONPATH": os.pathsep.join(
+                [str(ROOT / "src"),
+                 *[p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]]),
+            "GATE0_SANDBOX_ATTESTATION_JSON": attestation_json,
+            "GATE0_CHILD_NETWORK_SENTINEL": "1"}
+
+
+def _v2_preflight_cli(tmp_path: Path, config_path: Path, attestation_json: str):
+    run = _preflight_run_dir(tmp_path)
+    result = subprocess.run(
+        [sys.executable, "-m", "gate0.cli", "preflight", "--run", str(run),
+         "--config", str(config_path), "--input-root", str(tmp_path),
+         "--output-root", str(tmp_path), "--run-id", "run-1"],
+        cwd=ROOT, text=True, capture_output=True, env=_preflight_env(attestation_json))
+    return result, run
+
+
+@pytest.mark.parametrize("defect", SCHEMA_INVALID_V2_DEFECTS)
+def test_preflight_schema_invalid_caller_config_is_refused_by_name(tmp_path, monkeypatch, defect):
+    """V2-002: invalid supplied config -> SANDBOX_CONFIG, nothing persisted."""
+    import gate0.cli as cli
+
+    config_path = _v2_config(tmp_path, defect)
+    run = _preflight_run_dir(tmp_path)
+    monkeypatch.setenv("GATE0_SANDBOX_ATTESTATION_JSON",
+                       launcher.encode_attestation(SandboxAttestation.synthetic(DIGEST)))
+    monkeypatch.setenv("GATE0_CHILD_NETWORK_SENTINEL", "1")
+
+    code, projection = cli._preflight_binding(run, config_path, "run-1")
+
+    assert code == 20
+    assert projection == {"command": "preflight", "status": "BLOCKED_PREREQUISITE",
+                          "reason": SANDBOX_CONFIG_REFUSAL}
+    assert "sandbox" not in json.loads((run / "run_manifest.json").read_text(encoding="utf-8"))
+    assert json.loads((run / "runtime_and_failure_ledger.json").read_text(encoding="utf-8"))["events"] == []
+
+
+@pytest.mark.parametrize("defect", SCHEMA_INVALID_V2_DEFECTS)
+def test_preflight_cli_schema_invalid_caller_config_exits_20_without_traceback(tmp_path, defect):
+    """V2-002 at the production boundary: named refusal, no traceback, no state."""
+    config_path = _v2_config(tmp_path, defect)
+    result, run = _v2_preflight_cli(
+        tmp_path, config_path, launcher.encode_attestation(SandboxAttestation.synthetic(DIGEST)))
+
+    assert result.returncode == 20, (result.returncode, result.stdout, result.stderr)
+    assert "Traceback" not in result.stderr, result.stderr
+    assert json.loads(result.stdout) == {"command": "preflight", "status": "BLOCKED_PREREQUISITE",
+                                         "reason": SANDBOX_CONFIG_REFUSAL}
+    assert "sandbox" not in json.loads((run / "run_manifest.json").read_text(encoding="utf-8"))
+    assert json.loads((run / "runtime_and_failure_ledger.json").read_text(encoding="utf-8"))["events"] == []
+
+
+def test_preflight_caller_authored_unobservable_executables_are_refused(tmp_path, monkeypatch):
+    """V2-002 attack form: a schema-valid config naming its OWN executables.
+
+    The declared version/digest pair reproduces the config exactly, so the old
+    raw-read boundary ACCEPTED and PERSISTED it even though neither configured
+    binary exists on this host.  Authority requires the host observation too.
+    """
+    import gate0.cli as cli
+
+    config_path = _v2_config(tmp_path, "self_authored_executables")
+    sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
+    attestation = SandboxAttestation(
+        sandbox["bwrap_path"], sandbox["bwrap_version"], sandbox["bwrap_digest"],
+        sandbox["interpreter_path"], sandbox["interpreter_version"], sandbox["interpreter_digest"],
+        tuple(sandbox["read_only_mounts"]), tuple(sandbox["writable_mounts"]),
+        bool(sandbox["clearenv"]), bool(sandbox["net_unshared"]),
+        bool(sandbox["child_network_sentinel"]), sandbox["argv_digest"],
+        sandbox["mount_policy_digest"])
+    run = _preflight_run_dir(tmp_path)
+    monkeypatch.setenv("GATE0_SANDBOX_ATTESTATION_JSON", launcher.encode_attestation(attestation))
+    monkeypatch.setenv("GATE0_CHILD_NETWORK_SENTINEL", "1")
+
+    code, projection = cli._preflight_binding(run, config_path, "run-1")
+
+    assert code == 20
+    assert projection["status"] == "BLOCKED_PREREQUISITE"
+    assert projection["reason"] == CONFIGURED_UNAVAILABLE
+    assert "sandbox" not in json.loads((run / "run_manifest.json").read_text(encoding="utf-8"))
+    assert json.loads((run / "runtime_and_failure_ledger.json").read_text(encoding="utf-8"))["events"] == []
+
+
+def test_preflight_cli_caller_authored_unobservable_executables_are_refused(tmp_path):
+    config_path = _v2_config(tmp_path, "self_authored_executables")
+    sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
+    attestation = SandboxAttestation(
+        sandbox["bwrap_path"], sandbox["bwrap_version"], sandbox["bwrap_digest"],
+        sandbox["interpreter_path"], sandbox["interpreter_version"], sandbox["interpreter_digest"],
+        tuple(sandbox["read_only_mounts"]), tuple(sandbox["writable_mounts"]),
+        bool(sandbox["clearenv"]), bool(sandbox["net_unshared"]),
+        bool(sandbox["child_network_sentinel"]), sandbox["argv_digest"],
+        sandbox["mount_policy_digest"])
+    result, run = _v2_preflight_cli(tmp_path, config_path, launcher.encode_attestation(attestation))
+
+    assert result.returncode == 20, (result.returncode, result.stdout, result.stderr)
+    assert "Traceback" not in result.stderr, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "BLOCKED_PREREQUISITE"
+    assert payload["reason"] == CONFIGURED_UNAVAILABLE
+    assert "sandbox" not in json.loads((run / "run_manifest.json").read_text(encoding="utf-8"))
+    assert json.loads((run / "runtime_and_failure_ledger.json").read_text(encoding="utf-8"))["events"] == []
+
+
+def test_preflight_dependency_lock_is_resolved_from_repository_authority(tmp_path, monkeypatch):
+    """The canonical loader needs the lock; the boundary must not depend on cwd.
+
+    ``gate0.config.load_config`` defaults its lock path to the CWD-relative
+    ``requirements/gate0.lock``.  The preflight boundary therefore passes the
+    repository-relative lock explicitly, so ``cwd = repository root`` (the
+    declared entrypoint) and ``cwd = /tmp`` behave identically.
+    """
+    import gate0.cli as cli
+
+    config_path = _v2_config(tmp_path, "unknown_sandbox_key")
+    run = _preflight_run_dir(tmp_path)
+    monkeypatch.setenv("GATE0_SANDBOX_ATTESTATION_JSON",
+                       launcher.encode_attestation(SandboxAttestation.synthetic(DIGEST)))
+    monkeypatch.setenv("GATE0_CHILD_NETWORK_SENTINEL", "1")
+    monkeypatch.chdir(tmp_path)
+
+    code, projection = cli._preflight_binding(run, config_path, "run-1")
+
+    assert code == 20
+    assert projection["reason"] == SANDBOX_CONFIG_REFUSAL
+
+
+# ---------------------------------------------------------------------------
+# SANDBOX_ATTESTATION - the transport cross-check keeps its own CLI coverage.
+#
+# The V2-001 shape refusal (non-mapping `sandbox`) moved to the canonical config
+# contract's `SANDBOX_CONFIG` name, so the transport refusal is pinned here on
+# its own two triggers: no attestation transport at all, and a well-formed
+# transport whose policy fields disagree with the (schema-valid) config.
+# ---------------------------------------------------------------------------
+
+SANDBOX_ATTESTATION_REFUSAL = "SANDBOX_ATTESTATION"
+
+
+def test_preflight_cli_refuses_a_missing_attestation_transport(tmp_path):
+    """A canonical config with NO attestation transport is SANDBOX_ATTESTATION."""
+    config_path = tmp_path / "config-valid.json"
+    config_path.write_text(CONFIG_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    run = _preflight_run_dir(tmp_path)
+    env = _preflight_env("1")
+    env.pop("GATE0_SANDBOX_ATTESTATION_JSON")
+    result = subprocess.run(
+        [sys.executable, "-m", "gate0.cli", "preflight", "--run", str(run),
+         "--config", str(config_path), "--input-root", str(tmp_path),
+         "--output-root", str(tmp_path), "--run-id", "run-1"],
+        cwd=ROOT, text=True, capture_output=True, env=env)
+
+    assert result.returncode == 20, (result.returncode, result.stdout, result.stderr)
+    assert "Traceback" not in result.stderr, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload == {"command": "preflight", "status": "BLOCKED_PREREQUISITE",
+                       "reason": SANDBOX_ATTESTATION_REFUSAL}
+    assert "sandbox" not in json.loads((run / "run_manifest.json").read_text(encoding="utf-8"))
+    assert json.loads((run / "runtime_and_failure_ledger.json").read_text(encoding="utf-8"))["events"] == []
+
+
+def test_preflight_cli_refuses_a_transport_whose_policy_disagrees_with_config(tmp_path):
+    """A canonical config plus a transport whose mounts drift is SANDBOX_ATTESTATION."""
+    config_path = tmp_path / "config-valid.json"
+    config_path.write_text(CONFIG_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
+    drifted = SandboxAttestation(
+        sandbox["bwrap_path"], sandbox["bwrap_version"], sandbox["bwrap_digest"],
+        sandbox["interpreter_path"], sandbox["interpreter_version"], sandbox["interpreter_digest"],
+        (*tuple(sandbox["read_only_mounts"]), "/etc"),
+        tuple(sandbox["writable_mounts"]), bool(sandbox["clearenv"]), bool(sandbox["net_unshared"]),
+        bool(sandbox["child_network_sentinel"]), sandbox["argv_digest"], sandbox["mount_policy_digest"])
+    run = _preflight_run_dir(tmp_path)
+    result = subprocess.run(
+        [sys.executable, "-m", "gate0.cli", "preflight", "--run", str(run),
+         "--config", str(config_path), "--input-root", str(tmp_path),
+         "--output-root", str(tmp_path), "--run-id", "run-1"],
+        cwd=ROOT, text=True, capture_output=True,
+        env=_preflight_env(launcher.encode_attestation(drifted)))
+
+    assert result.returncode == 20, (result.returncode, result.stdout, result.stderr)
+    assert "Traceback" not in result.stderr, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload == {"command": "preflight", "status": "BLOCKED_PREREQUISITE",
+                       "reason": SANDBOX_ATTESTATION_REFUSAL}
+    assert "sandbox" not in json.loads((run / "run_manifest.json").read_text(encoding="utf-8"))
+    assert json.loads((run / "runtime_and_failure_ledger.json").read_text(encoding="utf-8"))["events"] == []

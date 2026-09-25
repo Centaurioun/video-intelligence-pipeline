@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from gate0.canonical_json import canonical_bytes
+from gate0.config import ConfigError, load_config
 from gate0.identity import digest_bytes, opaque_id, validate_opaque_id
 from gate0.failure import AttemptRecord
 from gate0.repeat import (
@@ -69,6 +70,39 @@ BINARY_IDENTITY_REFUSAL = "SANDBOX_BINARY_IDENTITY"
 BINARY_IDENTITY_NOT_OBSERVED_REFUSAL = "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED"
 BINARY_IDENTITY_MIXED_REFUSAL = "SANDBOX_BINARY_IDENTITY_MIXED"
 
+#: V2-002: the caller-supplied ``--config`` is sandbox identity authority ONLY
+#: through the canonical Gate-0 config contract (JSON schema + frozen invariants
+#: + dependency lock).  A config that does not satisfy it is refused by this
+#: name, before any field of it is consumed as authority.
+SANDBOX_CONFIG_REFUSAL = "SANDBOX_CONFIG"
+#: V2-003: ``PRODUCTION_SANDBOX_IDENTITY_AUTHORITY`` is
+#: ``SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION_OF_CONFIGURED_BINARY``, so an
+#: unobservable configured binary is a named prerequisite refusal even when the
+#: transport declares the local/synthetic marker.
+SANDBOX_CONFIGURED_BINARY_UNAVAILABLE_REFUSAL = "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE"
+
+#: The dependency lock is resolved from REPOSITORY-relative authority
+#: (``<repo>/requirements/gate0.lock``) instead of the process CWD, so the
+#: declared entrypoint (``cwd`` = repository root) and any other working
+#: directory behave identically.
+_REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+DEPENDENCY_LOCK_PATH = _REPOSITORY_ROOT / "requirements/gate0.lock"
+
+
+def _thaw(value: object) -> object:
+    """Recursively rebuild plain JSON data from the frozen validated config.
+
+    ``gate0.config.load_config`` returns an immutable, tuple-frozen projection.
+    The boundary's own comparisons and the sentinel-event projection are written
+    against plain JSON shapes (lists, dicts), so the validated content is thawed
+    once -- after validation -- instead of being re-read from disk.
+    """
+    if isinstance(value, Mapping):
+        return {key: _thaw(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_thaw(item) for item in value]
+    return value
+
 
 def _binary_identity_refusal(attestation, sandbox_config: dict) -> str | None:
     """Bind each declared binary to config, then re-observe the real ones.
@@ -87,21 +121,59 @@ def _binary_identity_refusal(attestation, sandbox_config: dict) -> str | None:
         return BINARY_IDENTITY_REFUSAL
 
 
+def _configured_binary_unavailable(sandbox_config: Mapping[str, object]) -> str | None:
+    """V2-003: an accepted declaration is still not authority without observation.
+
+    ``PRODUCTION_SANDBOX_IDENTITY_AUTHORITY = SCHEMA_VALIDATED_CONFIG +
+    HOST_OBSERVATION_OF_CONFIGURED_BINARY``.  The local/synthetic transport
+    marker carries no host identity at all, so it can no longer be sufficient on
+    its own: when a configured launcher/interpreter binary cannot actually be
+    observed on THIS host, the named prerequisite refusal wins and nothing is
+    persisted -- no sandbox block, no launcher identity, no sentinel events.
+
+    This is the production decision path.  The design's sanctioned hermetic
+    affordance is the keyword-only probe seam on
+    ``gate0.launcher_attestation.attestation_identity_refusal``, which this module
+    deliberately never passes and which is not reachable from CLI arguments,
+    config keys or environment variables.
+    """
+    from gate0.launcher_attestation import (
+        DECLARED_BINARIES,
+        NOT_OBSERVED_VERSION,
+        probe_binary_command_identity,
+    )
+    for _role, path_key, _version_key, _digest_key in DECLARED_BINARIES:
+        try:
+            observed_version, observed_digest = probe_binary_command_identity(
+                Path(str(sandbox_config[path_key])))
+        except (KeyError, OSError, TypeError, ValueError):
+            return SANDBOX_CONFIGURED_BINARY_UNAVAILABLE_REFUSAL
+        if observed_version == NOT_OBSERVED_VERSION or not observed_digest:
+            return SANDBOX_CONFIGURED_BINARY_UNAVAILABLE_REFUSAL
+    return None
+
+
 def _preflight_binding(run: Path, config_path: Path, run_id: str) -> tuple[int, dict[str, object]]:
-    """Validate child attestation and persist its deny-boundary evidence."""
+    """Validate child attestation and persist its deny-boundary evidence.
+
+    V2-002: the caller-supplied ``--config`` is consumed ONLY through
+    ``gate0.config.load_config`` -- the canonical Gate-0 config contract (JSON
+    schema, frozen invariants and the dependency lock).  A raw ``_load_json``
+    read is not authority, and a schema-invalid config is the named
+    ``SANDBOX_CONFIG`` refusal that persists nothing.
+    """
     from gate0.launcher_attestation import decode_attestation, sentinel_ledger_events
+    try:
+        loaded = load_config(config_path, lock_path=DEPENDENCY_LOCK_PATH)
+        config = _thaw(loaded.config)
+        sandbox_config = config["sandbox"]
+    except (ConfigError, KeyError, TypeError, ValueError):
+        return 20, {"command": "preflight", "status": "BLOCKED_PREREQUISITE",
+                    "reason": SANDBOX_CONFIG_REFUSAL}
     try:
         manifest_path, ledger_path = run / "run_manifest.json", run / "runtime_and_failure_ledger.json"
         manifest = _load_json(manifest_path)
         ledger = _load_json(ledger_path)
-        config = _load_json(config_path)
-        sandbox_config = config["sandbox"]
-        # The sandbox block is consumed as a mapping; a config whose `sandbox` is
-        # a string/list is refused by name at the boundary instead of raising an
-        # uncaught `AttributeError` out of the `.get` calls below.  This is a
-        # shape refusal: nothing is persisted and no attestation is accepted.
-        if not isinstance(sandbox_config, dict):
-            raise ValueError("SANDBOX_ATTESTATION")
         attestation_json = os.environ.get("GATE0_SANDBOX_ATTESTATION_JSON")
         if not attestation_json or os.environ.get("GATE0_CHILD_NETWORK_SENTINEL") != "1":
             raise ValueError("SANDBOX_ATTESTATION")
@@ -118,6 +190,10 @@ def _preflight_binding(run: Path, config_path: Path, run_id: str) -> tuple[int, 
         # re-observed on this host before the attestation is persisted. This
         # refusal returns before any manifest/ledger mutation.
         refusal = _binary_identity_refusal(attestation, sandbox_config)
+        if refusal is None:
+            # V2-003: even a fully self-consistent declaration is not production
+            # authority until the CONFIGURED binaries are observed on this host.
+            refusal = _configured_binary_unavailable(sandbox_config)
         if refusal is not None:
             return 20, {"command": "preflight", "status": "BLOCKED_PREREQUISITE", "reason": refusal}
         policy_ids = manifest.get("policy_decision_ids")

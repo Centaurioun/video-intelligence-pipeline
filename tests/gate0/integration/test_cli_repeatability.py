@@ -294,19 +294,15 @@ def test_cli_blocks_nonrepeat_stage_until_durable_predecessor(tmp_path):
     assert json.loads(result.stdout)["reason"] == "STAGE_PREDECESSOR"
 
 
-def test_cli_preflight_binds_attestation_and_four_child_sentinels(tmp_path):
-    run = tmp_path / "run-1"; run.mkdir()
-    transition = {"transition_id": "transition-label", "run_id": "run-1", "attempt_id": "attempt-label",
-                  "stage": "label", "from_status": "RUNNING", "to_status": "SUCCEEDED"}
-    manifest = {"run_id": "run-1", "stage_transitions": [transition], "policy_decision_ids": ["policy_process"]}
-    (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    (run / "runtime_and_failure_ledger.json").write_text(json.dumps({"schema_version": "gate0.runtime_and_failure_ledger.v1", "events": []}), encoding="utf-8")
-    # OWNER ARCHITECTURE RULING: production acceptance binds declared binary
-    # paths to the CONFIGURED paths unconditionally, so the hermetic affordance
-    # is a test-specific config (derived from the shipped one) whose sandbox
-    # block names the local/synthetic marker binaries. Only the declared binary
-    # identity fields differ; the argv/mount digests stay the shipped ones, so
-    # the asserted contract is unchanged.
+def _synthetic_marker_config(tmp_path):
+    """The SUPERSEDED production affordance: a NON-canonical config.
+
+    It carries the local/synthetic transport marker in the *config* itself
+    (``interpreter_version = "synthetic"``), which the frozen Gate-0 config
+    schema rejects: ``interpreter_version`` is an enum whose only member is
+    ``"3.11.9"``.  The old boundary read this file raw and accepted it as
+    sandbox identity authority; V2-002 closes exactly that.
+    """
     pathlib = __import__("pathlib")
     root = pathlib.Path(__file__).resolve().parents[3]
     config = json.loads((root / "config/gate0/default.json").read_text(encoding="utf-8"))
@@ -321,25 +317,99 @@ def test_cli_preflight_binds_attestation_and_four_child_sentinels(tmp_path):
                          "interpreter_version": "synthetic", "interpreter_digest": "0" * 64}
     config_path = tmp_path / "config-hermetic-synthetic.json"
     config_path.write_text(json.dumps(config), encoding="utf-8")
-    sandbox = config["sandbox"]
-    attestation = encode_attestation(SandboxAttestation(
+    return config_path, config["sandbox"]
+
+
+def _synthetic_marker_attestation(sandbox):
+    return encode_attestation(SandboxAttestation(
         sandbox["bwrap_path"], sandbox["bwrap_version"], sandbox["bwrap_digest"],
         sandbox["interpreter_path"], sandbox["interpreter_version"], sandbox["interpreter_digest"],
         tuple(sandbox["read_only_mounts"]), tuple(sandbox["writable_mounts"]),
         bool(sandbox["clearenv"]), bool(sandbox["net_unshared"]),
         bool(sandbox["child_network_sentinel"]), sandbox["argv_digest"], sandbox["mount_policy_digest"]))
-    env = {**__import__("os").environ, "GATE0_SANDBOX_ATTESTATION_JSON": attestation, "GATE0_CHILD_NETWORK_SENTINEL": "1"}
+
+
+def test_cli_preflight_refuses_the_synthetic_marker_config_and_persists_nothing(tmp_path):
+    """[SUPERSEDED TEST] Production persistence for a synthetic-marker config.
+
+    This test used to be
+    ``test_cli_preflight_binds_attestation_and_four_child_sentinels`` and pinned
+    ``status = NOT_OBSERVED`` + a persisted ``manifest["sandbox"]`` + four child
+    sentinel ledger events for a caller-supplied config whose
+    ``interpreter_version`` is the non-canonical ``"synthetic"`` marker.
+
+    That expectation encoded the V2-002 defect: the caller's config became
+    sandbox identity authority without passing the canonical Gate-0 config
+    contract.  Production now refuses it by name through the canonical loader
+    and persists NOTHING -- no sandbox block and no sentinel events.  The honest
+    hermetic proof moves to the DIRECT keyword-only helper seam below.
+    """
+    config_path, sandbox = _synthetic_marker_config(tmp_path)
+    run = tmp_path / "run-1"; run.mkdir()
+    transition = {"transition_id": "transition-label", "run_id": "run-1", "attempt_id": "attempt-label",
+                  "stage": "label", "from_status": "RUNNING", "to_status": "SUCCEEDED"}
+    manifest = {"run_id": "run-1", "stage_transitions": [transition], "policy_decision_ids": ["policy_process"]}
+    (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (run / "runtime_and_failure_ledger.json").write_text(
+        json.dumps({"schema_version": "gate0.runtime_and_failure_ledger.v1", "events": []}), encoding="utf-8")
+    env = {**__import__("os").environ,
+           "GATE0_SANDBOX_ATTESTATION_JSON": _synthetic_marker_attestation(sandbox),
+           "GATE0_CHILD_NETWORK_SENTINEL": "1"}
+
     result = subprocess.run([sys.executable, "-m", "gate0.cli", "preflight", "--run", str(run),
                              "--config", str(config_path), "--input-root", str(tmp_path),
                              "--output-root", str(tmp_path), "--run-id", "run-1"],
                             cwd=__file__.split("/tests/")[0], text=True, capture_output=True, env=env)
-    assert result.returncode == 20
-    assert json.loads(result.stdout)["status"] == "NOT_OBSERVED"
+
+    assert result.returncode == 20, (result.returncode, result.stdout, result.stderr)
+    assert "Traceback" not in result.stderr, result.stderr
+    assert json.loads(result.stdout) == {"command": "preflight", "status": "BLOCKED_PREREQUISITE",
+                                         "reason": "SANDBOX_CONFIG"}
     bound = json.loads((run / "run_manifest.json").read_text())
     ledger = json.loads((run / "runtime_and_failure_ledger.json").read_text())
-    assert bound["sandbox"]["argv_digest"] == "5034e67ec47676b9dcb85dfa9595cc91a2687a1bdea0f8a4d776f77a80e0fa8e"
-    assert len(ledger["events"]) == 4
-    assert {event["protocol"] for event in ledger["events"]} == {"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"}
+    assert "sandbox" not in bound
+    assert ledger["events"] == []
+
+
+def test_direct_hermetic_probe_seam_proves_hermetic_behaviour_without_weakening_production(tmp_path):
+    """The sanctioned replacement for the superseded production affordance.
+
+    ``hermetic_binary_probe`` is a keyword-only, default-``None`` injection seam
+    on ``gate0.launcher_attestation.attestation_identity_refusal``.  A DIRECT
+    helper call with a test-owned witness lets a hermetic fixture prove the
+    software path while ``gate0.cli`` never passes the seam, so production
+    acceptance is unchanged.
+    """
+    import inspect
+
+    from gate0 import cli
+    from gate0.launcher_attestation import attestation_identity_refusal
+
+    pathlib = __import__("pathlib")
+    root = pathlib.Path(__file__).resolve().parents[3]
+    sandbox = {**json.loads((root / "config/gate0/default.json").read_text(encoding="utf-8"))["sandbox"],
+               "bwrap_path": str(tmp_path / "hermetic-bwrap-not-on-disk"),
+               "bwrap_version": "1.0.0", "bwrap_digest": "b" * 64,
+               "interpreter_path": str(tmp_path / "hermetic-python-not-on-disk"),
+               "interpreter_version": "3.11.9", "interpreter_digest": "c" * 64}
+    attestation = SandboxAttestation(
+        sandbox["bwrap_path"], sandbox["bwrap_version"], sandbox["bwrap_digest"],
+        sandbox["interpreter_path"], sandbox["interpreter_version"], sandbox["interpreter_digest"],
+        tuple(sandbox["read_only_mounts"]), tuple(sandbox["writable_mounts"]),
+        bool(sandbox["clearenv"]), bool(sandbox["net_unshared"]),
+        bool(sandbox["child_network_sentinel"]), sandbox["argv_digest"], sandbox["mount_policy_digest"])
+    witness = {sandbox["bwrap_path"]: (sandbox["bwrap_version"], sandbox["bwrap_digest"]),
+               sandbox["interpreter_path"]: (sandbox["interpreter_version"], sandbox["interpreter_digest"])}
+
+    # PRODUCTION (no seam): the configured binaries are absent on this host.
+    assert attestation_identity_refusal(attestation, sandbox) == "SANDBOX_BINARY_IDENTITY"
+    # HERMETIC (explicit seam): the software path binds and is accepted.
+    assert attestation_identity_refusal(
+        attestation, sandbox, hermetic_binary_probe=lambda path: witness[str(path)]) is None
+    # LEASE: production never names or passes the seam.
+    seam = inspect.signature(attestation_identity_refusal).parameters["hermetic_binary_probe"]
+    assert seam.kind is inspect.Parameter.KEYWORD_ONLY and seam.default is None
+    assert "hermetic_binary_probe" not in inspect.getsource(cli)
 
 
 # ======================================================================
