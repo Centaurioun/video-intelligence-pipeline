@@ -1169,7 +1169,24 @@ def _coordinator_call_facts() -> dict:
         "keyword_names": set(keywords),
         "subject_ref_is_authoritative_refinement_id": is_subscript_of(
             keywords.get("subject_ref"), "authoritative", "refinement_id"),
+        # Root N convergence: the receipt call must pass the caller's EXISTING local variable
+        # ``authoritative`` directly.  A bare ``ast.Name`` is required: any attribute access,
+        # subscript, call, or lookup expression would mean a new resolver/path/persistence read.
+        "authoritative_subject_record_is_bare_local_name": (
+            isinstance(keywords.get("authoritative_subject_record"), ast.Name)
+            and keywords["authoritative_subject_record"].id == "authoritative"),
+        "authoritative_subject_record_expression": (
+            ast.dump(keywords["authoritative_subject_record"])
+            if "authoritative_subject_record" in keywords else None),
+        # Structural proof that the supplied value is not produced by any lookup/resolver: every
+        # attribute/name reachable inside the added keyword value must be resolver-free.
+        "authoritative_subject_record_reaches_no_resolver": (
+            "authoritative_subject_record" in keywords
+            and all("resolv" not in (getattr(node, "attr", None) or node.id).lower()
+                    for node in ast.walk(keywords["authoritative_subject_record"])
+                    if isinstance(node, (ast.Attribute, ast.Name)))),
         "support_records_uses_authoritative": support_records_uses_authoritative,
+        "source": source,
         "authoritative_is_measured_refinement": "authoritative = dict(refined.measured_refinement)"
                                                in source,
     }
@@ -1205,33 +1222,41 @@ def _root_n_call(ap, authoritative) -> dict:
 def test_root_n_call_shape_direct_call_reaches_claimability(ap):
     """DIRECT-CALL POSITIVE INTEGRATION PROOF for the frozen Root-N call shape.
 
-    ``src/vip_fvs/coordinator.py`` is READ-ONLY in Root M, so the only proof available here is the
-    direct call Root-N will make: the coordinator's EXACT keyword shape, with the single added
+    ``src/vip_fvs/coordinator.py`` is READ-ONLY in Root M, so the direct call below is the proof of
+    the call shape Root N wires into it: the coordinator's EXACT keyword shape, with the single added
     ``authoritative_subject_record=authoritative`` keyword, over a complete honest producer chain.
     It must reach ``m3_would_be_claimable is True`` with ``m3_blocked_by is None`` and
     ``evidence_errors == []``.
 
-    The same call shape WITHOUT the added keyword is asserted in the same test to be fail-closed,
-    which is what separates "the Root-M API works" from "Root N has not wired the K-owned caller
-    yet" (plan Task 5 Step 4).
+    Root-N convergence (this epoch): the same call shape WITHOUT the added keyword is asserted in the
+    same test to be fail-closed, which separates "the Root-M API works" from "the K-owned caller
+    supplies its already-held authoritative record" (plan Task 5 Step 4 / Root-N Task 8 Step 1).
     """
     authoritative = ap["record"]
 
     # (0) The caller really is the frozen one: the coordinator's own build_receipt keyword shape is
-    # a subset of the new signature (so Root-N's patch fits), and the new semantic input is
-    # demonstrably NOT supplied today.  The coordinator already holds the intended record as the
-    # local variable `authoritative` and already supplies it to QCReport.support_records.
+    # a subset of the new signature (so Root-N's patch fits), and after the Root-N repair the new
+    # semantic input IS supplied.  The supplied value must be the coordinator's EXISTING local
+    # variable ``authoritative`` -- a bare name, never a resolver, path lookup or persistence read.
     import inspect
 
     facts = _coordinator_call_facts()
-    assert "authoritative_subject_record" not in facts["keyword_names"]
+    assert "authoritative_subject_record" in facts["keyword_names"]
     assert facts["keyword_names"] <= set(inspect.signature(build_receipt).parameters), (
         facts["keyword_names"] - set(inspect.signature(build_receipt).parameters))
+    assert facts["authoritative_subject_record_is_bare_local_name"] is True, (
+        facts["authoritative_subject_record_expression"])
     assert facts["subject_ref_is_authoritative_refinement_id"] is True
     assert facts["support_records_uses_authoritative"] is True
     assert facts["authoritative_is_measured_refinement"] is True
     assert ROOT_N_WIRING_DELTA == {"authoritative_subject_record": "authoritative",
                                    "no_new_resolver": True}
+    # The supplier of the argument is the CALLER's own frozen keyword shape.  The evidence that the
+    # repair added no resolver/reload/reconstruction is structural: the added value is the bare
+    # local name and reaches no resolver-like name, and exactly one receipt call carries it.
+    assert facts["authoritative_subject_record_reaches_no_resolver"] is True
+    assert facts["source"].count("authoritative_subject_record") == 1, (
+        "exactly one receipt call may carry the authoritative subject record")
     # ... and the coordinator already possesses this exact record: it is the measured refinement
     # whose `refinement_id` the caller passes as `subject_ref` (coordinator.py:304) and which it
     # already supplies to QCReport.support_records.

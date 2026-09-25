@@ -31,6 +31,14 @@ The cross-root delta (the three ``tests/vip_fvs`` failures caused by the READ-ON
 re-proven independently in this lane and recorded in the lane handoff
 (``.orchestration/.../goals/root-m/lanes/TF4.json``); the committed locks here only assert the
 FAIL-CLOSED receipt-side contract that delta depends on.
+
+ROOT-N CONVERGENCE NOTE (added by Root N, 2026-09-26).  The paragraph above describes the Root-M
+epoch, in which the K-owned coordinator was unwired.  Root N's owner-authorized convergence repair
+adds exactly one keyword at that caller (``authoritative_subject_record=authoritative``), so the
+coordinator now supplies the record it already held.  The single premise that the repair makes false
+-- the "coordinator lacks the new input" assertion in
+``test_frozen_root_n_call_shape_reaches_claimability`` -- is corrected in place; every other lock in
+this module, including the harness-side frozen-second-unwired-caller lock, is unchanged.
 """
 from __future__ import annotations
 
@@ -359,8 +367,14 @@ def test_frozen_root_n_call_shape_reaches_claimability(cfr_case):
     authoritative = cfr_case["record"]
     keyword_names, subject_ref_is_id, support_records_uses = _coordinator_call_keywords()
 
-    # (a) The caller really is the frozen one, and it genuinely lacks the new input today.
-    assert "authoritative_subject_record" not in keyword_names
+    # (a) The caller really is the frozen one, and after the Root-N convergence epoch it supplies
+    # the already-held record through the single added keyword.  The value must be the caller's own
+    # bare local name ``authoritative`` (locked in
+    # ``test_receipt_authoritative_subject_binding._coordinator_call_facts``), so the delta is ONE
+    # keyword and NO new resolver.  Before Root N this assertion read "not in", which was the
+    # then-true description of the unwired caller; Root N's authorized coordinator repair makes that
+    # description false, so the premise is corrected here without weakening any other assertion.
+    assert "authoritative_subject_record" in keyword_names
     assert keyword_names <= set(inspect.signature(build_receipt).parameters), (
         keyword_names - set(inspect.signature(build_receipt).parameters))
     assert subject_ref_is_id is True

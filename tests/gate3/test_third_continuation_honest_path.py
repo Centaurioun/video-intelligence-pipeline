@@ -338,19 +338,17 @@ def test_run_chain_all_checks_pass_and_block_only_on_the_suite_axis(tmp_path, re
 
 
 def test_vertical_slice_cfr_reaches_claimable_with_no_evidence_errors(tmp_path, repo_cwd):
-    """``vip_fvs.run_vertical_slice`` CFR is FAIL-CLOSED against the UNWIRED K-owned caller.
+    """``vip_fvs.run_vertical_slice`` CFR is claimable through the Root-N-wired caller.
 
-    ADAPTED for Root-M A-prime (M3-OPEN-2).  ``src/vip_fvs/coordinator.py:300-308`` is READ-ONLY in
-    this closure and does not yet pass ``authoritative_subject_record``, so the receipt is
-    diagnostic with ``evidence_errors == ["SUBJECT_AUTHORITY_NOT_BOUND"]`` and the slice's
-    ``all_checks_passed`` (derived from ``m3_would_be_claimable``) is False.
+    ROOT-N CONVERGENCE (this epoch): the K-owned coordinator now supplies the already-held
+    authoritative refinement at its existing receipt call
+    (``add: authoritative_subject_record=authoritative``, ``no_new_resolver: true``), so the
+    A-prime subject-authority gate is satisfied for the intended cause and the slice's
+    ``all_checks_passed`` (derived from ``m3_would_be_claimable``) is True.
 
-    The original purpose -- "the CFR honest chain keeps its receipt axes clean" -- is preserved and
-    strengthened: the receipt now reports EXACTLY the one A-prime authority diagnostic, with the
-    verifier rederivation and QC axes still clean.  The claimable direction of this same chain is
-    proven by the direct-call positive integration test in
-    ``test_receipt_authoritative_subject_binding.py``
-    (``test_root_n_call_shape_direct_call_reaches_claimability``).
+    The lock's purpose -- "the CFR honest chain keeps its receipt axes clean" -- is preserved
+    and strengthened: the receipt reports NO evidence errors at all, with the verifier
+    rederivation and QC axes still clean.
     """
     from tests.vip_fvs.fixtures.materialize import materialize_fixture
     from vip_fvs import run_vertical_slice
@@ -361,11 +359,12 @@ def test_vertical_slice_cfr_reaches_claimable_with_no_evidence_errors(tmp_path, 
     result = run_vertical_slice(source, "target phrase", tmp_path / "index", fake_embedder=True,
                                scenario="cfr_4s_shape", run_dir=tmp_path / "artifacts")
 
-    assert result["all_checks_passed"] is False, result.get("failures")
+    assert result["all_checks_passed"] is True, result.get("failures")
     gate3_receipt = result["receipt"]["gate3_receipt"]
-    assert gate3_receipt["m3_would_be_claimable"] is False, gate3_receipt["evidence_errors"]
-    assert gate3_receipt["m3_blocked_by"] == "SUBJECT_AUTHORITY_NOT_BOUND"
-    assert gate3_receipt["evidence_errors"] == ["SUBJECT_AUTHORITY_NOT_BOUND"]
+    assert gate3_receipt["m3_would_be_claimable"] is True, gate3_receipt["evidence_errors"]
+    assert gate3_receipt["m3_blocked_by"] is None, gate3_receipt["evidence_errors"]
+    assert gate3_receipt["evidence_errors"] == []
+    assert gate3_receipt["subject_authority_errors"] == []
     assert _new_axis_errors(gate3_receipt["evidence_errors"]) == []
     # The coordinator's hardcoded ``stream_index=0`` call path is the seam that produced this.
     assert result["receipt"]["authoritative_rederivation"]["verifier_errors"] == []
@@ -375,11 +374,12 @@ def test_vertical_slice_cfr_reaches_claimable_with_no_evidence_errors(tmp_path, 
 def test_vertical_slice_vfr_stays_non_claimable_only_on_its_pre_existing_axis(tmp_path, repo_cwd):
     """The VFR slice stays locally accepted and non-claimable on ``CANDIDATE_IDENTITY_UNBOUND``.
 
-    ADAPTED for Root-M A-prime (M3-OPEN-2): the read-only K-owned coordinator does not yet supply
-    ``authoritative_subject_record``, so the accumulated error list additionally names
-    ``SUBJECT_AUTHORITY_NOT_BOUND``.  ``m3_blocked_by`` is UNCHANGED (the A-prime gates are appended
-    LAST), the M-R1/M-R2 axis family is still empty, and the slice still passes locally on its
-    temporal path -- so the lock's purpose is preserved.
+    ROOT-N CONVERGENCE (this epoch): the K-owned coordinator now supplies
+    ``authoritative_subject_record``, so the previously accumulated
+    ``SUBJECT_AUTHORITY_NOT_BOUND`` diagnostic disappears.  ``m3_blocked_by`` is UNCHANGED at
+    the pre-existing ``CANDIDATE_IDENTITY_UNBOUND`` (the A-prime gates are appended LAST), the
+    M-R1/M-R2 axis family is still empty, and the slice still passes locally on its temporal
+    path -- so the lock's purpose is preserved.
     """
     from tests.vip_fvs.fixtures.materialize import materialize_fixture
     from vip_fvs import run_vertical_slice
@@ -394,8 +394,8 @@ def test_vertical_slice_vfr_stays_non_claimable_only_on_its_pre_existing_axis(tm
     gate3_receipt = result["receipt"]["gate3_receipt"]
     assert gate3_receipt["m3_would_be_claimable"] is False
     assert gate3_receipt["m3_blocked_by"] == "CANDIDATE_IDENTITY_UNBOUND"
-    assert gate3_receipt["evidence_errors"] == ["DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE",
-                                                "SUBJECT_AUTHORITY_NOT_BOUND"]
+    assert gate3_receipt["evidence_errors"] == ["DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE"]
+    assert gate3_receipt["subject_authority_errors"] == []
     assert _new_axis_errors(gate3_receipt["evidence_errors"]) == []
     assert result["qc"]["status"] == "PASS"
 
@@ -589,16 +589,16 @@ def test_honest_matched_support_direction_is_not_observable_from_any_in_repo_pro
     candidate = slice_result["candidate"]
     assert candidate["evidence_class"] == "MATCHED"
     assert "evidence_digest" not in candidate
-    # ADAPTED for Root-M A-prime (M3-OPEN-2): the read-only K-owned coordinator does not yet supply
-    # ``authoritative_subject_record``, so this slice receipt is diagnostic-non-claimable.  The
-    # lock's purpose -- "the honest vertical slice's MATCHED ingress candidate is never the consumed
-    # support record" -- is preserved and strengthened: the block is the absent REFINEMENT
-    # subject-authority input, NOT the MATCHED candidate, and the MATCHED direction itself is still
-    # not authority for the receipt.
-    assert slice_result["receipt"]["gate3_receipt"]["m3_would_be_claimable"] is False
-    assert slice_result["receipt"]["gate3_receipt"]["m3_blocked_by"] == "SUBJECT_AUTHORITY_NOT_BOUND"
-    assert slice_result["receipt"]["gate3_receipt"]["evidence_errors"] == [
-        "SUBJECT_AUTHORITY_NOT_BOUND"]
+    # ROOT-N CONVERGENCE (this epoch): the K-owned coordinator now supplies
+    # ``authoritative_subject_record``, so this slice receipt is claimable for the honest CFR
+    # chain.  The lock's purpose -- "the honest vertical slice's MATCHED ingress candidate is
+    # never the consumed support record" -- is preserved and strengthened: the receipt is
+    # claimable while the MATCHED candidate still carries NO evidence digest and is still not
+    # authority for the receipt (the predicate-level controls below remain the proof).
+    assert slice_result["receipt"]["gate3_receipt"]["m3_would_be_claimable"] is True
+    assert slice_result["receipt"]["gate3_receipt"]["m3_blocked_by"] is None
+    assert slice_result["receipt"]["gate3_receipt"]["evidence_errors"] == []
+    assert "evidence_digest" not in slice_result["candidate"]
 
     # Predicate-level positive control (NOT an end-to-end honest shape): the M3-R2 equality
     # admits the MATCHED identity when the observation declares exactly it ...
@@ -885,12 +885,12 @@ def test_coordinator_stream_index_zero_path_still_accepts(tmp_path, repo_cwd):
     persists the result as ``authoritative_rederivation.verifier_errors``.  The CFR slice must
     still report an empty error list there (the run itself is the coordinator's own producer).
 
-    ADAPTED for Root-M A-prime (M3-OPEN-2): ``receipt_status`` is derived from
-    ``m3_would_be_claimable``, so the UNWIRED read-only K-owned caller is now correctly
-    FAIL-CLOSED; ``m3_blocked_by`` names the absent A-prime subject authority rather than ``None``.
-    The lock's purpose -- the coordinator's own verifier/QC/manifest seams all still accept -- is
-    asserted exactly as before; only the receipt-authority status assertion is updated to the new
-    contract.
+    ROOT-N CONVERGENCE (this epoch): the K-owned coordinator now supplies
+    ``authoritative_subject_record``, so the A-prime subject authority is bound and
+    ``receipt_status`` becomes PASS for the honest CFR chain, with ``m3_blocked_by`` None.
+    The lock's purpose -- the coordinator's own verifier/QC/manifest seams all still accept --
+    is asserted exactly as before; only the receipt-authority status assertion is updated to
+    the Root-N contract.
     """
     from tests.vip_fvs.fixtures.materialize import materialize_fixture
     from vip_fvs import run_vertical_slice
@@ -906,6 +906,6 @@ def test_coordinator_stream_index_zero_path_still_accepts(tmp_path, repo_cwd):
     assert rederivation["verifier_errors"] == []
     assert rederivation["qc_status"] == "PASS"
     assert rederivation["manifest_status"] == "PASS"
-    assert result["receipt"]["receipt_status"] == "FAIL"
-    assert result["receipt"]["gate3_receipt"]["m3_would_be_claimable"] is False
-    assert result["receipt"]["gate3_receipt"]["m3_blocked_by"] == "SUBJECT_AUTHORITY_NOT_BOUND"
+    assert result["receipt"]["receipt_status"] == "PASS"
+    assert result["receipt"]["gate3_receipt"]["m3_would_be_claimable"] is True
+    assert result["receipt"]["gate3_receipt"]["m3_blocked_by"] is None

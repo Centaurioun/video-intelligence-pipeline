@@ -59,6 +59,57 @@
         "Authorize a successor scope (e.g. a Root-I follow-up lane) to update the stale literal to the frozen VALID/SELECTED pair."
       ],
       "root_n_action_taken": "RECORDED_AND_CARRIED_FORWARD; no write attempted outside Root-N authority."
+    },
+    {
+      "id": "PROB-ROOT-N-002",
+      "title": "Whole-tree combined pytest invocation is structurally impossible: bare-`conftest` module-name collision between the accepted Root-J and Root-K test roots",
+      "discovered_at_checkpoint": "AFTER_APRIME_COORDINATOR_REPAIR",
+      "discovered_by_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+      "blocker_state": "BLOCKED_AUTHORITY_SCOPE",
+      "blocks_plan_item": "Task 9 Step 5 whole-tree combined invocation",
+      "classification": "NEW_CROSS_ROOT_CONVERGENCE_DEFECT_CAUSED_BY_COMBINING_ACCEPTED_ROOT_J_AND_ROOT_K",
+      "observed": {
+        "default_import_mode": "ERROR collecting tests/gate2/unit/test_artifacts.py: import file mismatch; imported module 'test_artifacts' __file__ is tests/gate1/unit/test_artifacts.py. Also ERROR tests/gate1/unit/test_artifacts.py and tests/gate2/unit/test_artifacts.py (duplicate basename).",
+        "importlib_import_mode": "ERROR experiments/persistent_local_index/tests/{test_cli_e2e,test_indexer,test_search,test_search_materialization,test_source_lifecycle}.py: ModuleNotFoundError: No module named 'conftest'",
+        "with_stale_pycache_cleared": "same two failure modes persist; the collision is structural, not build residue"
+      },
+      "root_cause": {
+        "mechanism": "With no __init__.py under the test roots, pytest inserts each test file's own directory on sys.path and imports every conftest.py under the bare module name `conftest`. Two distinct accepted roots now own a file named conftest.py: tests/gate1/conftest.py (Root J) and experiments/persistent_local_index/tests/conftest.py (Root K).",
+        "consequence_default_mode": "The first-imported conftest wins the `conftest` name; experiments/persistent_local_index/tests/conftest.py then resolves to tests/gate1/conftest.py, so `from conftest import make_image_embedder` raises ImportError. Independently, tests/gate1/unit/test_artifacts.py and tests/gate2/unit/test_artifacts.py share a basename and collide as module `test_artifacts`.",
+        "consequence_importlib_mode": "`--import-mode=importlib` uniquely names test modules, so the basename collision disappears, but the experiment suite's explicit bare `from conftest import ...` can no longer resolve the sibling conftest at all, so it fails with ModuleNotFoundError.",
+        "no_passing_invocation": "There is no pytest invocation of one command over both roots that both (a) resolves the bare `conftest` import for experiments/persistent_local_index/tests and (b) avoids the tests/gate1 + tests/gate2 basename collision."
+      },
+      "reproduced_on_pristine_heads": {
+        "frozen_main_72c71b74": "PASSES (772 passed, 10 skipped). Frozen `main` has NO experiments/persistent_local_index/tests/conftest.py and NO tests/gate1/conftest.py, so neither collision exists.",
+        "root_j_head_5cc12163": "FAILS. tests/gate1/conftest.py is present (Root-J addition); experiments/persistent_local_index/tests/conftest.py is absent, so 5 experiments modules fail on `from conftest import` with ModuleNotFoundError.",
+        "root_k_head_0c76c8fc": "FAILS. experiments/persistent_local_index/tests/conftest.py is present (Root-K addition); tests/gate1/conftest.py is absent, so the same 5 experiments modules fail on the same import.",
+        "conclusion": "The combined invocation cannot succeed on either accepted head that introduces one of the two conftests. This is not caused by Root N and is not repairable by any Root-N product change."
+      },
+      "required_fix_paths_outside_root_n_write_scope": [
+        "tests/gate1/conftest.py (add tests/gate1/__init__.py and tests/__init__.py, or make the two root conftests non-colliding)",
+        "experiments/persistent_local_index/tests/conftest.py (replace the bare `from conftest import ...` with a package-relative or explicitly resolved import)",
+        "package __init__.py files under tests/gate1, tests/gate2, tests/gate3, tests/vip_fvs, tests/gate0 and experiments/persistent_local_index/tests (to make module names unique)"
+      ],
+      "root_n_write_authority": {
+        "file_in_root_n_write_scope": false,
+        "root_n_product_write_scope": [
+          "src/vip_fvs/source_adapter.py",
+          "src/vip_fvs/coordinator.py"
+        ],
+        "root_n_test_write_scope": [
+          "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+          "tests/gate3/test_receipt_authoritative_subject_binding.py",
+          "tests/gate3/test_receipt_honest_path_preservation.py"
+        ],
+        "plan_stop_condition": "Approved plan Global Constraints: 'Any need to modify a path outside the exact task-packet surface is a STOP condition.' Approved launcher section 8: 'If you need any unlisted product/test/admin/orchestration path: STOP with BLOCKED_AUTHORITY_SCOPE.'"
+      },
+      "product_impact": "NONE_OBSERVED. Every affected root passes its OWN suite with its OWN invocation: tests/gate0 721, tests/gate1 556, tests/gate2 231, tests/gate3 1629, tests/vip_fvs 497+4 inherited, experiments/persistent_local_index/tests 329+10 skipped. Only the single-command whole-tree invocation is unavailable.",
+      "root_n_action_taken": "RECORDED AND NOT REPAIRED: repairing it requires editing two test-infrastructure files outside the authorized Root-N write surface. Terminal blocker BLOCKED_AUTHORITY_SCOPE is returned for owner disposition.",
+      "resolution_options_for_owner": [
+        "Authorize a narrow Root-N (or successor) scope extension for tests/gate1/conftest.py and experiments/persistent_local_index/tests/conftest.py plus the package __init__.py files, then re-run Task 9 Step 5.",
+        "Accept the per-root suite evidence as the substitute for the single combined invocation and carry the invocation-hygiene defect into the Root-O cold review.",
+        "Record it as a new named cross-root convergence Problem for a separately authorized epoch."
+      ]
     }
   ]
 }

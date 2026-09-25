@@ -619,7 +619,8 @@ class SyntheticVerticalSliceServices:
             discriminating_report_path=str(axis_dir / "discriminating-vfr-report.json"),
             expected_verifier_attempt_id="fvs:verify", control_container_path=str(control_path),
             fixture_container_path=str(fixture_path), run_manifest_path=str(manifest_path),
-            module_execution_path=str(module_path), out_dir=str(evidence_dir))
+            module_execution_path=str(module_path), out_dir=str(evidence_dir),
+            authoritative_subject_record=authoritative)
         # The public synthetic slice has two intentionally distinct outcomes.  CFR is a
         # claimability path and therefore succeeds only when the authoritative receipt says
         # M3 would be claimable.  VFR is a temporal-measurement path: its local slice may pass
