@@ -6,8 +6,14 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
+
+try:  # pragma: no cover - POSIX-only hardening (Gate-0 runs under bwrap)
+    import resource as _resource
+except ImportError:  # pragma: no cover
+    _resource = None
 
 from gate0.canonical_json import canonical_text
 from gate0.identity import digest_json, opaque_id, validate_digest
@@ -19,6 +25,15 @@ SYNTHETIC_VERSION = "synthetic"
 #: ``--version`` never returns must not stall the preflight boundary.  A probe
 #: that exceeds this bound is ``NOT_OBSERVED``, never a fabricated observation.
 BINARY_PROBE_TIMEOUT_SECONDS = 30.0
+#: Hard BYTE bound for every host-observation ``--version`` probe (V-ST-001).
+#: The time bound alone left the probe unbounded in bytes: ``capture_output=True``
+#: buffered the child's entire stdout in memory and the whole first line was
+#: persisted as ``manifest.sandbox.<role>_version`` (measured: a 268,436,605-byte
+#: manifest and 1.23 GB RSS from a 256 MiB emission, extrapolating to ~7.5 GB of
+#: output inside the 30 s bound).  ``--version`` output is realistically a few
+#: hundred bytes, so this cap is generous; anything beyond it is refused or
+#: truncated, never buffered.
+BINARY_PROBE_OUTPUT_LIMIT_BYTES = 64 * 1024
 
 ARGV_TEMPLATE = (
     "/usr/bin/bwrap", "--die-with-parent", "--unshare-net", "--clearenv",
@@ -136,6 +151,82 @@ DECLARED_BINARIES = (
 )
 
 
+def _sha256_file(path: Path) -> str:
+    """Stream a file's SHA-256 so no size of binary is ever held in memory.
+
+    The previous ``path.read_bytes()`` form slurped the whole config-nominated
+    file into memory before hashing it (V-ST-001's unbounded-read sibling).  The
+    digest is byte-identical; only the peak memory changes.
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _child_file_size_limiter(limit_bytes: int) -> Callable[[], None]:
+    """Return the ``preexec_fn`` that caps how many bytes the child may write.
+
+    This MUST be a factory: the returned callable runs in the forked CHILD, so
+    the probe's stdout temporary FILE is un-growable past ``limit_bytes`` and a
+    child that floods stdout is stopped by the kernel at the cap instead of
+    filling memory or disk for the whole time bound.  Calling the limiter in the
+    parent would lower the PARENT's own ``RLIMIT_FSIZE`` (a real regression this
+    lane hit and pinned), which is why the body is nested here and only ever
+    reached through ``preexec_fn``.  Platforms without ``resource`` simply skip
+    it; the parent-side bounded read still caps what is retained.
+    """
+    def _limit_child_file_size() -> None:
+        if _resource is None:  # pragma: no cover - non-POSIX
+            return
+        try:
+            _resource.setrlimit(_resource.RLIMIT_FSIZE, (limit_bytes, limit_bytes))
+        except (OSError, ValueError):  # pragma: no cover - defensive
+            return
+
+    return _limit_child_file_size
+
+
+def probe_stdout_bounded(argv: Sequence[str], *, limit_bytes: int = BINARY_PROBE_OUTPUT_LIMIT_BYTES,
+                         timeout_seconds: float) -> bytes | None:
+    """Run one host-observation probe with BOTH a time bound and a byte bound.
+
+    Returns at most ``limit_bytes`` of the child's stdout, or ``None`` when the
+    probe is unusable: a spawn failure, a non-zero exit, a child that outlives
+    ``timeout_seconds``, or an empty capture.  ``stderr`` is discarded instead of
+    captured so unbounded stderr cannot accumulate either, and stdout goes to a
+    size-capped temporary file rather than an unbounded ``capture_output=True``
+    buffer, so nothing here retains more than the cap.
+
+    ``timeout_seconds`` is a REQUIRED keyword: the callers' module-level
+    ``BINARY_PROBE_TIMEOUT_SECONDS`` is deliberately re-read at call time so a
+    test (or a future policy) can rebind it without the probe capturing a stale
+    default.
+    """
+    argv = [str(item) for item in argv]
+    with tempfile.TemporaryFile() as sink:
+        try:
+            completed = subprocess.run(argv, shell=False, stdout=sink,
+                                       stderr=subprocess.DEVNULL,
+                                       timeout=timeout_seconds,
+                                       preexec_fn=_child_file_size_limiter(limit_bytes))
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if completed.returncode != 0:
+            return None
+        output = completed.stdout
+        if output is None:
+            try:
+                sink.seek(0)
+                output = sink.read(limit_bytes)
+            except (OSError, ValueError):
+                return None
+    if not isinstance(output, (bytes, bytearray)) or not output:
+        return None
+    return bytes(output[:limit_bytes])
+
+
 def probe_binary_command_identity(path: Path) -> tuple[str, str]:
     """Observe one declared binary without ever building a shell command.
 
@@ -145,27 +236,28 @@ def probe_binary_command_identity(path: Path) -> tuple[str, str]:
     file raises ``OSError``; a present but non-executable file, an empty first
     stdout line, or a failed/non-zero probe is deterministically ``NOT_OBSERVED``.
 
-    The probe is bounded by ``BINARY_PROBE_TIMEOUT_SECONDS``: a binary whose
-    ``--version`` does not return in time is ``NOT_OBSERVED`` as well (a
+    The probe is bounded in TIME by ``BINARY_PROBE_TIMEOUT_SECONDS``: a binary
+    whose ``--version`` does not return in time is ``NOT_OBSERVED`` as well (a
     ``subprocess.TimeoutExpired`` is a ``SubprocessError``), so an unresponsive
     config-nominated executable fails closed into the named prerequisite refusal
     instead of hanging the caller forever.
+
+    V-ST-001: it is ALSO bounded in BYTES by
+    ``BINARY_PROBE_OUTPUT_LIMIT_BYTES`` via :func:`probe_stdout_bounded`, so a
+    binary that floods stdout can neither inflate the caller's memory nor the
+    persisted ``manifest.sandbox.<role>_version``.
     """
     if not path.is_file():
         raise OSError(str(path))
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    digest = _sha256_file(path)
     if not os.access(path, os.X_OK):
         return NOT_OBSERVED_VERSION, digest
-    try:
-        completed = subprocess.run([str(path), "--version"], shell=False,
-                                   capture_output=True, text=False,
-                                   timeout=BINARY_PROBE_TIMEOUT_SECONDS)
-    except (OSError, subprocess.SubprocessError):
-        return NOT_OBSERVED_VERSION, digest
-    if completed.returncode != 0:
+    output = probe_stdout_bounded([str(path), "--version"],
+                                  timeout_seconds=BINARY_PROBE_TIMEOUT_SECONDS)
+    if output is None:
         return NOT_OBSERVED_VERSION, digest
     try:
-        text = completed.stdout.decode("utf-8")
+        text = output.decode("utf-8")
     except UnicodeDecodeError:
         return NOT_OBSERVED_VERSION, digest
     lines = text.splitlines()

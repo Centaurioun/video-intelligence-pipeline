@@ -93,6 +93,31 @@
         "$ref": "#/$defs/repeat"
       }
     },
+    "sample_manifest_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "representation_digests": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/digest"
+      },
+      "uniqueItems": true
+    },
+    "ranking_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "metrics_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "frozen_input": {
+      "$ref": "#/$defs/frozen_input"
+    },
+    "frozen_input_digests": {
+      "$ref": "#/$defs/frozen_input_digests"
+    },
+    "frozen_input_digest": {
+      "$ref": "#/$defs/digest"
+    },
     "stop_reason": {
       "type": [
         "string",
@@ -827,6 +852,62 @@
           }
         }
       ]
+    },
+    "frozen_input": {
+      "description": "The persisted frozen-control identity sub-record a measurable repeat predecessor carries. It is exactly the six frozen identity fields `gate0.repeat.frozen_input_digest` requires, plus an OPTIONAL mode binding (`gate0.repeat.frozen_input_digest` pops `mode` and re-binds it to the requested mode). Declared here so a genuine repeat-writing root is representable; the container is closed and every member is typed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_revision_ids",
+        "sample_manifest_digest",
+        "representation_digests",
+        "ranking_digest",
+        "metrics_digest",
+        "config_digest"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "frozen-index",
+            "full-pipeline"
+          ]
+        },
+        "source_revision_ids": {
+          "$ref": "#/$defs/ids"
+        },
+        "sample_manifest_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "representation_digests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/digest"
+          },
+          "uniqueItems": true
+        },
+        "ranking_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "metrics_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "config_digest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "frozen_input_digests": {
+      "description": "The predecessor's own persisted mode-bound frozen-input digest claims, keyed by repeat mode. `gate0.cli` checks the claim for the requested mode against the digest it re-derives from the predecessor bytes; an absent claim is not a claim.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "frozen-index": {
+          "$ref": "#/$defs/digest"
+        },
+        "full-pipeline": {
+          "$ref": "#/$defs/digest"
+        }
+      }
     },
     "repeat": {
       "type": "object",

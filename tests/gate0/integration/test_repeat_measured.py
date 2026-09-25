@@ -1904,3 +1904,88 @@ def test_repeat_comparison_closure_flag_runs_with_and_without_a_candidate_root(t
     bad = _verify(forged_run)
     assert bad.returncode == 30, bad.stdout + bad.stderr
     assert "OBSERVATION identity" in bad.stderr, bad.stderr
+
+
+# ======================================================================
+# R9 DEFECT 2 / V-REPEAT-002: a MEASURED EQUAL row must be internally
+# coherent. The verifier validated the row's schema shape (which permits
+# `observed_input_digest != expected_input_digest` and a non-null
+# `first_difference`), so a genuine sealed row whose echoed evidence was
+# edited still passed `--repeat-comparison-closure`.
+# ======================================================================
+
+
+def test_persisted_repeat_rows_verifier_rejects_a_contradictory_measured_echo(tmp_path):
+    import gate0.cli as cli
+
+    manifest = _cli_manifest()
+    run = _persist(tmp_path, manifest)
+    assert cli._repeat(_repeat_argv(run, tmp_path, manifest["frozen_input_digest"]),
+                       repeat_executor=_honest_executor) == 0
+    verifier = _embedded_validator()
+    assert verifier.check_persisted_repeat_rows(run, _REPO_ROOT) == []
+
+    # (a) an EQUAL that names a difference and echoes another input identity.
+    tampered = _records(run)
+    row = tampered["repeat_comparisons"][0]
+    row["observed_input_digest"] = "0" * 64
+    row["first_difference"] = "$.ranked_candidates[0].score"
+    (run / "run_manifest.json").write_text(json.dumps(tampered), encoding="utf-8")
+    failures = verifier.check_persisted_repeat_rows(run, _REPO_ROOT)
+    assert failures, "a contradictory MEASURED EQUAL row passed the verifier"
+    assert any("observed_input_digest" in failure or "first_difference" in failure
+               for failure in failures), failures
+
+    # (b) the two compared projection digests must agree with each other even
+    # when the observed one still matches the persisted attempt-side identity.
+    (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    assert cli._repeat(_repeat_argv(run, tmp_path, manifest["frozen_input_digest"]),
+                       repeat_executor=_honest_executor) == 0
+    split = _records(run)
+    assert split["repeat_comparisons"][0]["expected_projection_digest"] == \
+        split["repeat_comparisons"][0]["observed_projection_digest"]
+    split["repeat_comparisons"][0]["expected_projection_digest"] = "0" * 64
+    (run / "run_manifest.json").write_text(json.dumps(split), encoding="utf-8")
+    failures = verifier.check_persisted_repeat_rows(run, _REPO_ROOT)
+    assert failures, "a MEASURED EQUAL row with unequal projection digests passed"
+    assert any("projection" in failure for failure in failures), failures
+
+
+# ======================================================================
+# R9 DEFECT 3 / V-REPEAT-003: `RepeatObservation` is the public type
+# `measure_repeat_comparison` accepts, so its frozen-input identity must be
+# SELF-VERIFYING rather than a caller-authored literal. `__post_init__` now
+# re-derives the mode-bound digest from the observation's OWN projection.
+# ======================================================================
+
+
+def test_repeat_observation_self_verifies_its_frozen_input_identity():
+    from gate0.repeat import RepeatObservation, build_repeat_observation
+
+    record = _record()
+    honest = build_repeat_observation(
+        attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+        produced_record=record)
+    derived = frozen_input_digest("frozen-index", record)
+    assert honest.frozen_input_digest == derived
+    # The canonical projection carries every frozen-input identity key, so the
+    # class can and does re-derive the identity it stores.
+    assert frozen_input_digest("frozen-index", honest.projection) == derived
+
+    forged = dict(attempt_id="attempt-a", predecessor_run_id="run-1", mode="frozen-index",
+                  frozen_input_digest="0" * 64, projection=honest.projection,
+                  projection_digest=honest.projection_digest)
+    with pytest.raises(ValueError):
+        RepeatObservation(**forged)
+    # The exact falsification shape: two observations of ONE record sharing one
+    # fabricated identity can no longer even be constructed.
+    with pytest.raises(ValueError):
+        RepeatObservation(**{**forged, "attempt_id": "attempt-b"})
+    # Mode binding is part of the derivation: a full-pipeline digest cannot be
+    # claimed by a frozen-index observation.
+    with pytest.raises(ValueError):
+        RepeatObservation(**{**forged, "mode": "full-pipeline",
+                             "frozen_input_digest": derived})
+    # An honest echo of the re-derived value is still accepted.
+    accepted = RepeatObservation(**{**forged, "frozen_input_digest": derived})
+    assert accepted.frozen_input_digest == derived

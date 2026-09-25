@@ -722,3 +722,95 @@ def test_repeat_cli_idempotency_does_not_trust_a_row_without_the_persisted_obser
     repaired = json.loads((run / "run_manifest.json").read_text())
     assert repaired["repeat_comparisons"][0]["observed_projection_digest"] == \
         repaired["attempts"][0]["output_artifact_refs"][0]["payload_digest"]
+
+
+# --- R9 DEFECT 2 / V-REPEAT-002: MEASURED EQUAL must be internally coherent ---
+
+def test_sealed_row_with_contradictory_measured_echo_is_not_trusted(tmp_path, capsys):
+    """A MEASURED EQUAL row whose own echoed evidence contradicts it is not sealed.
+
+    The CLI previously returned rc 0 / `status: EQUAL` / `evidence_state:
+    MEASURED` for a persisted row whose `observed_input_digest` disagreed with
+    the expected digest and which carried a `first_difference` locus -- an EQUAL
+    that named a difference. Idempotency must re-measure (or fail closed)
+    instead of echoing the contradiction.
+    """
+    from gate0 import cli
+
+    run = _run(tmp_path)
+    digest = json.loads((run / "run_manifest.json").read_text())["frozen_input_digest"]
+    argv = _executor_argv(tmp_path, run, digest)
+
+    assert cli._repeat(argv, repeat_executor=synthetic_executor) == 0
+    capsys.readouterr()
+
+    tampered = json.loads((run / "run_manifest.json").read_text())
+    row = tampered["repeat_comparisons"][0]
+    row["observed_input_digest"] = "0" * 64
+    row["first_difference"] = "$.ranked_candidates[0].score"
+    (run / "run_manifest.json").write_text(json.dumps(tampered), encoding="utf-8")
+
+    invocations = []
+
+    def raising_executor(**kwargs):
+        invocations.append(kwargs["mode"])
+        raise RuntimeError("no honest executor available")
+
+    rc = cli._repeat(argv, repeat_executor=raising_executor)
+    payload = json.loads(capsys.readouterr().out)
+
+    assert rc == 20
+    assert invocations == ["frozen-index"], "a contradictory sealed row was trusted"
+    assert payload["status"] == "COMPARISON_NOT_PERFORMED"
+    assert payload["reason"] == "REPEAT_EXECUTOR_FAILED"
+    assert payload["equal"] is None
+    assert payload["evidence_state"] == "NOT_OBSERVED"
+    assert payload.get("observed_input_digest") is None
+    assert payload.get("first_difference") is None
+
+
+def test_write_side_guard_refuses_a_non_conformant_predecessor_revision_id(tmp_path, capsys):
+    """R9 / V-REPEAT-004: refuse BEFORE persisting a schema-violating row.
+
+    A predecessor whose declared ``source_revision_ids`` are not ``$defs.id``
+    opaque ids used to yield rc 0 and a persisted ``$defs.repeat``-violating row
+    (the cited write-side guard checked only "list of strings"). The guard now
+    validates every element, so the producer refuses by name and appends nothing.
+    """
+    from gate0 import cli
+
+    # A *self-consistent* predecessor whose declared revision ids are simply not
+    # `$defs.id` opaque ids, so the earlier provenance checks all pass and only
+    # the write-side row guard can refuse it.
+    run = tmp_path / "run-1"
+    run.mkdir()
+    manifest = {
+        "run_id": "run-1", "status": "REPORTED",
+        "source_revision_ids": ["rev:1", "REV-2"],
+        "sample_manifest_digest": "b" * 64,
+        "representation_digests": ["c" * 64],
+        "ranking_digest": "d" * 64, "metrics_digest": "e" * 64, "config_digest": "f" * 64,
+        "ranked_candidates": [{"candidate_id": "cand-1", "score": 1.0}],
+        "runtime": {"python_version": "3.11.9", "timing_ms": 1},
+    }
+    manifest["frozen_input"] = {key: manifest[key] for key in (
+        "source_revision_ids", "sample_manifest_digest", "representation_digests",
+        "ranking_digest", "metrics_digest", "config_digest")}
+    manifest["frozen_input_digests"] = {
+        mode: frozen_input_digest(mode, manifest) for mode in ("frozen-index", "full-pipeline")}
+    manifest["frozen_input_digest"] = manifest["frozen_input_digests"]["frozen-index"]
+    (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    argv = _executor_argv(tmp_path, run, manifest["frozen_input_digest"])
+
+    rc = cli._repeat(argv, repeat_executor=synthetic_executor)
+    payload = json.loads(capsys.readouterr().out)
+
+    assert rc == 20
+    assert payload["status"] == "COMPARISON_NOT_PERFORMED"
+    assert payload["equal"] is None
+    assert payload["reason"] == "REPEAT_COMPARISON_SOURCE_REVISIONS_INVALID"
+    unchanged = json.loads((run / "run_manifest.json").read_text())
+    assert not unchanged.get("repeat_comparisons")
+    assert not unchanged.get("attempts")
+    assert not unchanged.get("stage_transitions")

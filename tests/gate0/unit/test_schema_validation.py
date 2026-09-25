@@ -537,3 +537,193 @@ def test_cli_repeat_row_guard_refuses_a_colon_bearing_or_short_identity():
         "REPEAT_COMPARISON_DIGEST_INVALID"
     assert _repeat_row_refusal_reason({**_repeat_row(), "extra": 1}) == \
         "REPEAT_COMPARISON_FIELD_MISMATCH"
+
+
+def test_cli_repeat_row_guard_covers_the_whole_declared_repeat_shape():
+    """R9 / V-REPEAT-004: the write-side guard is the verifier's check.
+
+    The guard used to accept a row whose ``source_revision_ids`` elements are not
+    ``$defs.id`` opaque ids (``["rev:1", "REV-2"]``) and whose ``created_at`` is
+    not a string, so a predecessor that was itself non-conformant could yield a
+    persisted ``$defs.repeat``-violating row with rc 0. The guard now refuses
+    BEFORE the row is appended, and the inconsistency checks below make it a
+    complete check of the declared MEASURED EQUAL shape.
+    """
+    from gate0.cli import _repeat_row_refusal_reason
+
+    assert _repeat_row_refusal_reason(_repeat_row(source_revision_ids=["rev:1"])) == \
+        "REPEAT_COMPARISON_SOURCE_REVISIONS_INVALID"
+    assert _repeat_row_refusal_reason(_repeat_row(source_revision_ids=["REV-2"])) == \
+        "REPEAT_COMPARISON_SOURCE_REVISIONS_INVALID"
+    assert _repeat_row_refusal_reason(_repeat_row(source_revision_ids=[7])) == \
+        "REPEAT_COMPARISON_SOURCE_REVISIONS_INVALID"
+    assert _repeat_row_refusal_reason(_repeat_row(created_at=5)) == \
+        "REPEAT_COMPARISON_CREATED_AT_INVALID"
+    assert _repeat_row_refusal_reason(_repeat_row(evidence_state=1)) == \
+        "REPEAT_COMPARISON_EVIDENCE_STATE_INVALID"
+    assert _repeat_row_refusal_reason(_repeat_row(observed_input_digest="0" * 64)) == \
+        "REPEAT_COMPARISON_INPUT_DIGEST_MISMATCH"
+    assert _repeat_row_refusal_reason(
+        _repeat_row(first_difference="$.ranked_candidates[0].score")) == \
+        "REPEAT_COMPARISON_FIRST_DIFFERENCE_INVALID"
+    assert _repeat_row_refusal_reason(_repeat_row(observed_projection_digest="0" * 64)) == \
+        "REPEAT_COMPARISON_PROJECTION_DIGEST_MISMATCH"
+    # The coherent shape the producer actually persists remains accepted.
+    assert _repeat_row_refusal_reason(_repeat_row()) is None
+
+
+# --------------------------------------------------------------------------
+# R9 DEFECT 1 / V-REPEAT-005: a GENUINE repeat-writing root must satisfy the
+# registered `run_manifest.json` schema. `cli._repeat` requires a measurable
+# predecessor to carry the frozen-input provenance sub-record and the identity
+# digests it binds; those fields were undeclared while `additionalProperties`
+# was false, so every genuinely measurable repeat root was schema-invalid and
+# `--schemas` exited 30 while `--repeat-comparison-closure` exited 0 on the SAME
+# root. The declaration below is precise and stays closed.
+# --------------------------------------------------------------------------
+
+_REPEAT_PROVENANCE_PROPERTIES = (
+    "sample_manifest_digest",
+    "representation_digests",
+    "ranking_digest",
+    "metrics_digest",
+    "frozen_input",
+    "frozen_input_digests",
+    "frozen_input_digest",
+)
+
+
+def _frozen_input_instance() -> dict:
+    return {
+        "source_revision_ids": ["rev_1"],
+        "sample_manifest_digest": "a" * 64,
+        "representation_digests": ["b" * 64],
+        "ranking_digest": "c" * 64,
+        "metrics_digest": "d" * 64,
+        "config_digest": "e" * 64,
+    }
+
+
+def test_run_manifest_declares_the_repeat_frozen_input_provenance_precisely(verifier):
+    schema = _schema("run_manifest.json")
+    # Not loosened: the manifest container is still closed.
+    assert schema["additionalProperties"] is False
+    for name in _REPEAT_PROVENANCE_PROPERTIES:
+        assert name in schema["properties"], name
+    frozen_input = schema["$defs"]["frozen_input"]
+    assert frozen_input["additionalProperties"] is False
+    assert schema["$defs"]["frozen_input_digests"]["additionalProperties"] is False
+    # Exactly the sub-record the producer persists: the six frozen identity
+    # fields, plus an OPTIONAL mode binding.
+    assert set(frozen_input["properties"]) == {
+        "mode", "source_revision_ids", "sample_manifest_digest",
+        "representation_digests", "ranking_digest", "metrics_digest", "config_digest"}
+    assert "mode" not in frozen_input.get("required", ())
+    assert set(frozen_input["required"]) == set(_frozen_input_instance())
+
+    sub_schema = {"$defs": schema["$defs"], **schema["$defs"]["frozen_input"]}
+    assert verifier.validate_instance(_frozen_input_instance(), sub_schema) == []
+    assert verifier.validate_instance(
+        {**_frozen_input_instance(), "mode": "frozen-index"}, sub_schema) == []
+    # Still closed and still typed: the declaration did not loosen anything.
+    assert verifier.validate_instance(
+        {**_frozen_input_instance(), "undeclared": "x"}, sub_schema) != []
+    assert verifier.validate_instance(
+        {**_frozen_input_instance(), "sample_manifest_digest": "zz"}, sub_schema) != []
+    assert verifier.validate_instance(
+        {**_frozen_input_instance(), "mode": "approx-replay"}, sub_schema) != []
+
+    digests_schema = {"$defs": schema["$defs"], **schema["$defs"]["frozen_input_digests"]}
+    assert verifier.validate_instance(
+        {"frozen-index": "a" * 64, "full-pipeline": "b" * 64}, digests_schema) == []
+    assert verifier.validate_instance({"approximate": "a" * 64}, digests_schema) != []
+    assert verifier.validate_instance({"frozen-index": "short"}, digests_schema) != []
+
+
+def _measurable_candidate_root(tmp_path: Path) -> Path:
+    """The fully valid 13-artifact root, made measurable for `cli._repeat`.
+
+    The run directory name IS the repeat identity, so the synthesized run id is
+    aligned with its directory before the provenance digests are derived.
+    """
+    from gate0.repeat import frozen_input_digest
+
+    root = _write_valid_candidate_root(tmp_path)
+    manifest_path = root / "run_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["run_id"] = "candidate"
+    manifest["status"] = "REPORTED"
+    manifest["sample_manifest_digest"] = "b" * 64
+    manifest["representation_digests"] = ["c" * 64]
+    manifest["ranking_digest"] = "d" * 64
+    manifest["metrics_digest"] = "e" * 64
+    manifest["frozen_input"] = {key: manifest[key] for key in (
+        "source_revision_ids", "sample_manifest_digest", "representation_digests",
+        "ranking_digest", "metrics_digest", "config_digest")}
+    manifest["frozen_input_digests"] = {
+        mode: frozen_input_digest(mode, manifest)
+        for mode in ("frozen-index", "full-pipeline")}
+    manifest["frozen_input_digest"] = manifest["frozen_input_digests"]["frozen-index"]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    return root
+
+
+def _honest_root_repeat_executor(*, mode, predecessor, run_dir, config_path, input_root):
+    """An honest independent repeat attempt: only an observation changed."""
+    produced = json.loads(json.dumps(predecessor))
+    produced["runtime"] = {**produced.get("runtime", {}), "timing_ms": 999}
+    return produced
+
+
+def _root_repeat_argv(root: Path, tmp_path: Path, digest: str) -> list[str]:
+    return ["--run", str(root), "--config", "config/gate0/default.json",
+            "--input-root", str(tmp_path), "--output-root", str(tmp_path),
+            "--run-id", "candidate", "--mode", "frozen-index",
+            "--predecessor-run-id", "candidate", "--frozen-input-digest", digest]
+
+
+def test_genuine_repeat_writing_root_passes_schemas_and_repeat_comparison_closure(tmp_path):
+    """V-REPEAT-005: the two checks the repair wired together must AGREE (0/0)."""
+    from gate0 import cli
+
+    root = _measurable_candidate_root(tmp_path)
+    digest = json.loads((root / "run_manifest.json").read_text())["frozen_input_digest"]
+    assert cli._repeat(_root_repeat_argv(root, tmp_path, digest),
+                       repeat_executor=_honest_root_repeat_executor) == 0
+
+    persisted = json.loads((root / "run_manifest.json").read_text())
+    assert len(persisted["repeat_comparisons"]) == 1
+    assert persisted["repeat_comparisons"][0]["equal"] is True
+    assert persisted["repeat_comparisons"][0]["evidence_state"] == "MEASURED"
+
+    schemas = _run("--schemas", "--candidate-root", str(root))
+    assert schemas.returncode == 0, schemas.stdout + schemas.stderr
+    assert "schemas=PASS" in schemas.stdout
+    assert "SCHEMA_INVALID" not in schemas.stderr
+
+    closure = _run("--repeat-comparison-closure", "--candidate-root", str(root))
+    assert closure.returncode == 0, closure.stdout + closure.stderr
+    assert "repeat_comparison_closure=PASS" in closure.stdout
+
+
+def test_malformed_repeat_row_root_fails_schemas_and_repeat_comparison_closure(tmp_path):
+    """A genuinely malformed row still exits 30 from BOTH checks (no loosening)."""
+    from gate0 import cli
+
+    root = _measurable_candidate_root(tmp_path)
+    digest = json.loads((root / "run_manifest.json").read_text())["frozen_input_digest"]
+    assert cli._repeat(_root_repeat_argv(root, tmp_path, digest),
+                       repeat_executor=_honest_root_repeat_executor) == 0
+
+    manifest_path = root / "run_manifest.json"
+    persisted = json.loads(manifest_path.read_text())
+    persisted["repeat_comparisons"][0]["expected_observation_id"] = "predecessor:run_1"
+    manifest_path.write_text(json.dumps(persisted), encoding="utf-8")
+
+    schemas = _run("--schemas", "--candidate-root", str(root))
+    assert schemas.returncode == 30, schemas.stdout + schemas.stderr
+    assert "expected_observation_id" in schemas.stderr, schemas.stderr
+
+    closure = _run("--repeat-comparison-closure", "--candidate-root", str(root))
+    assert closure.returncode == 30, closure.stdout + closure.stderr
+    assert "expected_observation_id" in closure.stderr, closure.stderr

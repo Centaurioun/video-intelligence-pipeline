@@ -166,16 +166,21 @@ def _observed_identity_conflict(observed: Mapping[str, object],
     the NOT_OBSERVED marker -- is a placeholder, so the OBSERVED value is
     substituted for it. A declaration that DOES assert a concrete identity must
     agree with the observation; otherwise no attestation may be persisted.
+
+    V-ST-003: this function used to carry a provably unreachable ``x != x``
+    comparison against the same ``observed`` field on both sides (the re-attack
+    lane enumerated 2160 paths and none reached it). No path observation exists
+    here -- ``observed_identities`` maps a role to ``(version, digest)`` only --
+    so there was no intended check to restore and the dead branch was simply
+    deleted, behaviour-preserving.
     """
     from gate0.launcher_attestation import NOT_OBSERVED_VERSION
-    for role, path_key, version_key, digest_key in __import__(
+    for role, _path_key, version_key, digest_key in __import__(
             "gate0.launcher_attestation", fromlist=["DECLARED_BINARIES"]).DECLARED_BINARIES:
         observation = observed_identities.get(role)
         if observation is None:
             return True
         observed_version, observed_digest = observation
-        if str(observed.get(path_key)) != str(observed.get(path_key)):
-            return True
         declared_version = str(observed.get(version_key))
         declared_digest = str(observed.get(digest_key))
         placeholder_version = declared_version in (SYNTHETIC_BINARY_VERSION_MARKER,
@@ -383,6 +388,16 @@ def _repeat_row_refusal_reason(row: Mapping[str, object]) -> str | None:
     can never be persisted. The authoritative schema test lives in
     ``tests/gate0/integration/test_repeat_measured.py``; this is the write-side
     guard. ``$defs.id`` is deliberately NOT loosened: colons still fail.
+
+    R9 / V-REPEAT-004: the guard is now the verifier's check moved to the write
+    side rather than a narrower approximation of it. It validates EVERY
+    ``source_revision_ids`` element against ``$defs.id`` (``uniqueItems``
+    included), the ``created_at`` and ``evidence_state`` string types, and the
+    declared MEASURED EQUAL coherence (a row claiming ``equal: true`` must be
+    ``MEASURED`` with equal input and projection digests and no
+    ``first_difference``). A predecessor that is itself non-conformant is
+    therefore refused at write time instead of persisting a row its own schema
+    rejects.
     """
     if set(row) != COMPARISON_RECORD_FIELDS:
         return "REPEAT_COMPARISON_FIELD_MISMATCH"
@@ -399,11 +414,34 @@ def _repeat_row_refusal_reason(row: Mapping[str, object]) -> str | None:
         return "REPEAT_COMPARISON_EQUAL_INVALID"
     if row.get("mode") not in ("frozen-index", "full-pipeline"):
         return "REPEAT_COMPARISON_MODE_INVALID"
-    if not isinstance(row.get("source_revision_ids"), list) or any(
-            not isinstance(value, str) for value in row["source_revision_ids"]):
+    revisions = row.get("source_revision_ids")
+    if not isinstance(revisions, list) or any(not isinstance(value, str) for value in revisions):
         return "REPEAT_COMPARISON_SOURCE_REVISIONS_INVALID"
+    for value in revisions:
+        try:
+            validate_opaque_id(value)
+        except ValueError:
+            return "REPEAT_COMPARISON_SOURCE_REVISIONS_INVALID"
+    if len(revisions) != len(set(revisions)):
+        return "REPEAT_COMPARISON_SOURCE_REVISIONS_INVALID"
+    if not isinstance(row.get("created_at"), str):
+        return "REPEAT_COMPARISON_CREATED_AT_INVALID"
+    if not isinstance(row.get("evidence_state"), str):
+        return "REPEAT_COMPARISON_EVIDENCE_STATE_INVALID"
     if row.get("first_difference") is not None and not isinstance(row.get("first_difference"), str):
         return "REPEAT_COMPARISON_FIRST_DIFFERENCE_INVALID"
+    # The declared MEASURED EQUAL coherence, mirrored by `_sealed_comparison`
+    # (read side) and `check_persisted_repeat_rows` (verifier). An EQUAL that
+    # names its own contradiction is refused before it is persisted.
+    if row.get("equal") is True:
+        if row.get("evidence_state") != "MEASURED":
+            return "REPEAT_COMPARISON_EVIDENCE_STATE_INVALID"
+        if row.get("expected_input_digest") != row.get("observed_input_digest"):
+            return "REPEAT_COMPARISON_INPUT_DIGEST_MISMATCH"
+        if row.get("first_difference") not in (None, ""):
+            return "REPEAT_COMPARISON_FIRST_DIFFERENCE_INVALID"
+        if row.get("expected_projection_digest") != row.get("observed_projection_digest"):
+            return "REPEAT_COMPARISON_PROJECTION_DIGEST_MISMATCH"
     return None
 
 
@@ -455,6 +493,14 @@ def _sealed_comparison(*, mode: str, digest: str, predecessor_run_id: str,
     no corresponding persisted attempt-side observation identity is not
     returned, so the caller falls through to a fresh measurement or the named
     refusal. A stale or self-inconsistent sealed row is likewise not returned.
+
+    R9 DEFECT 2 / V-REPEAT-002: a row claiming MEASURED EQUAL must be
+    INTERNALLY COHERENT. Its own echoed evidence must agree with the equality it
+    asserts: the expected and observed input digests must both equal the
+    requested digest (and each other), ``first_difference`` must be null/empty,
+    and the two compared projection digests must be present and equal. A row
+    that echoes a contradiction is not an authority and is re-measured (or the
+    caller fails closed) instead of being returned as EQUAL.
     """
     config_digest = manifest.get("config_digest")
     if not _is_sha256(config_digest):
@@ -473,6 +519,13 @@ def _sealed_comparison(*, mode: str, digest: str, predecessor_run_id: str,
         if row.get("mode") != mode or row.get("expected_input_digest") != digest:
             continue
         if row.get("equal") is not True or row.get("evidence_state") != "MEASURED":
+            continue
+        # R9 DEFECT 2: the echoed measured identity must agree with the equality
+        # the row asserts. `equal: true` / `MEASURED` with a differing input
+        # identity or a named difference locus is a contradiction, not a seal.
+        if row.get("observed_input_digest") != digest:
+            continue
+        if row.get("first_difference") not in (None, ""):
             continue
         if row.get("expected_observation_id") != expected_observation_id:
             continue

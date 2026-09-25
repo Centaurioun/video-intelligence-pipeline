@@ -1,0 +1,137 @@
+{
+ "lane": "R9",
+ "repair_candidate_sha": "0fb71996849e9d9d8f2bc3596dd94e74f39aa1c3",
+ "status": "COMPLETE",
+ "files_modified": [
+  "schemas/gate0/run_manifest.json",
+  "scripts/verify-gate0.py",
+  "src/gate0/cli.py",
+  "src/gate0/launcher_attestation.py",
+  "src/gate0/repeat.py",
+  "src/gate0/stages/preflight.py",
+  "tests/gate0/integration/test_cli_repeatability.py",
+  "tests/gate0/integration/test_repeat_measured.py",
+  "tests/gate0/unit/test_launcher_attestation.py",
+  "tests/gate0/unit/test_sandbox_path_binding.py",
+  "tests/gate0/unit/test_schema_validation.py"
+ ],
+ "defect1_schema_coherence": {
+  "repro_before": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/r9/d1.py (synthesize the repo's own valid 13-artifact candidate root via tests/gate0/unit/test_schema_validation.py's _write_valid_candidate_root, add exactly the provenance cli._repeat requires, drive a GENUINE repeat with an injected honest executor). Result BEFORE: cli._repeat rc=0, 1 persisted row with row-level violations=[], but manifest violations = 7 x \"$: unexpected property '<field>' (additionalProperties is false)\" for sample_manifest_digest/representation_digests/ranking_digest/metrics_digest/frozen_input/frozen_input_digests/frozen_input_digest, so --schemas --candidate-root exited 30 while --repeat-comparison-closure --candidate-root exited 0 'repeat_comparison_closure=PASS' on the SAME root.",
+  "fields_declared": [
+   "sample_manifest_digest ($defs.digest)",
+   "representation_digests (array of $defs.digest, uniqueItems)",
+   "ranking_digest ($defs.digest)",
+   "metrics_digest ($defs.digest)",
+   "frozen_input ($defs.frozen_input: closed object, required = the six frozen identity fields, optional mode enum)",
+   "frozen_input_digests ($defs.frozen_input_digests: closed object, frozen-index/full-pipeline -> $defs.digest, neither key required)",
+   "frozen_input_digest ($defs.digest)"
+  ],
+  "genuine_root_schemas_exit": 0,
+  "malformed_root_schemas_exit": 30,
+  "verifier_and_schemas_agree": true,
+  "write_side_guard_tightened": true,
+  "test": "tests/gate0/unit/test_schema_validation.py::test_genuine_repeat_writing_root_passes_schemas_and_repeat_comparison_closure; ::test_run_manifest_declares_the_repeat_frozen_input_provenance_precisely; ::test_malformed_repeat_row_root_fails_schemas_and_repeat_comparison_closure; ::test_cli_repeat_row_guard_covers_the_whole_declared_repeat_shape; tests/gate0/integration/test_cli_repeatability.py::test_write_side_guard_refuses_a_non_conformant_predecessor_revision_id"
+ },
+ "defect2_measured_equal_invariants": {
+  "repro_before": "PYTHONPATH=src .../python /tmp/r9/d2.py: produce a genuine sealed row, then edit ONLY row['observed_input_digest']='0'*64 and row['first_difference']='$.ranked_candidates[0].score' in the persisted manifest and re-request the same repeat with an executor that raises if called. BEFORE: rc=0 and payload {'status':'EQUAL','equal':true,'evidence_state':'MEASURED','expected_input_digest':'ec62cc25...','observed_input_digest':'0000...0000','first_difference':'$.ranked_candidates[0].score'} with ZERO executor calls, and --repeat-comparison-closure --candidate-root exited 0 (the $defs.repeat schema permits both contradictions).",
+  "repair": "_sealed_comparison now requires, before returning a row as sealed authority: equal is True, evidence_state == 'MEASURED', expected_input_digest == observed_input_digest == the requested digest, first_difference in (None, ''), and expected_projection_digest == observed_projection_digest == the re-derived baseline projection digest. check_persisted_repeat_rows mirrors the same four coherence assertions (plus 'equal: true must be MEASURED'), and _repeat_row_refusal_reason refuses the same contradictions before persisting.",
+  "contradictory_row_refused": true,
+  "verifier_rejects_it": true,
+  "test": "tests/gate0/integration/test_cli_repeatability.py::test_sealed_row_with_contradictory_measured_echo_is_not_trusted; tests/gate0/integration/test_repeat_measured.py::test_persisted_repeat_rows_verifier_rejects_a_contradictory_measured_echo"
+ },
+ "defect3_self_verifying_identity": {
+  "repro_before": "PYTHONPATH=src .../python /tmp/r9/d3.py: honest=build_repeat_observation(...) on tests/gate0/integration/test_repeat_measured.py::_record(); then RepeatObservation(attempt_id='attempt-a', predecessor_run_id='run-1', mode='frozen-index', frozen_input_digest='0'*64, projection=honest.projection, projection_digest=honest.projection_digest). BEFORE: DIRECT-CONSTRUCT ACCEPTED ('0'*64), and two such observations of ONE record measured state=EQUAL equal=True with expected_input_digest == '0'*64 (the real derived identity is a8cdd6b2453bb05495129b3eeb763b5ece23f5072964813caa78b23c401a33d3).",
+  "option_chosen": "Option A (the stronger evidenced option): make the frozen-input identity SELF-VERIFYING. RepeatObservation.__post_init__ now re-derives the mode-bound digest from the observation's OWN projection via gate0.repeat.frozen_input_digest(mode, projection) (REPEAT_IDENTITY_KEYS already carries all six frozen-input identity keys) and refuses a stored value that does not equal it, so the stored identity is CONTENT-BOUND to the projection and mode rather than a caller literal. ranked_candidates was NOT added to frozen_input_digest. build_repeat_observation is unchanged in contract and remains the only production constructor; the CLI call sites are unchanged because the record-derived and projection-derived digests already agree for a self-consistent predecessor (an inconsistent one now fails closed as REPEAT_OBSERVATION_INVALID). The docstring now states exactly what is authenticated (content binding of both digests to this observation's projection and mode) and what is not (the provenance of the caller's attempt/predecessor ids, and the authenticity of a whole persisted manifest, which is the recorded V-REPEAT-001 boundary).",
+  "fabricated_shared_digest_refused": true,
+  "docstring_accurate": true,
+  "test": "tests/gate0/integration/test_repeat_measured.py::test_repeat_observation_self_verifies_its_frozen_input_identity"
+ },
+ "defect4_forgeable_trust_anchor": {
+  "classification": "REAL_DEFECT_OWNER_LEVEL / UNauthenticated-manifest trust boundary (NOT fixed). V-REPEAT-001 is unchanged: a hand-written run_manifest.json that is globally self-consistent (REPORTED status, frozen_input + frozen_input_digests, config_digest, a SUCCEEDED repeat attempt carrying output_artifact_refs=[{artifact_id: opaque_id('observation', {'attempt_id': ATT}), payload_digest: <baseline>, artifact_type: 'run_manifest.json'}] and a 15-field repeat_comparisons row naming that attempt) still returns rc 0 EQUAL/MEASURED with zero executor calls and passes --repeat-comparison-closure. Every field the check consults is a free field of the same attacker-writable artifact, so a globally self-consistent forgery is indistinguishable from a genuine manifest without a signature or an external baseline. The R9 DEFECT 2 repair does not change this: it only removes the cheapest forms (a row whose own echoed evidence contradicts its equality).",
+  "needs_owner_ruling": true,
+  "what_a_real_fix_requires": "An authenticated trust anchor outside the artifact under inspection: (a) a keyed signature/MAC over the manifest (or over the attempt/observation sub-records) with a key the writing process cannot mint, requiring a key-management/identity decision; or (b) an append-only external baseline the attacker cannot rewrite -- e.g. a monotonic ledger or a separately-persisted, independently-produced attempt artifact whose digest is recorded outside run_manifest.json; or (c) an explicit owner ruling that manifest authenticity is out of scope for an in-artifact check, in which case the D2/D5 closure claim must be restated as 'closes the no-observation shape' and the zero-call forged EQUAL recorded as an accepted boundary rather than a closed defect. Option (a) or (b) is a new architecture decision outside the approved C2 DESIGN and outside standing authority, so R9 did not attempt it. No signature infrastructure, no new trust anchor, and no new src/ file were created."
+ },
+ "defect6_byte_bound": {
+  "finding": "V-ST-001 (confirmed by the read-only lane V-SANDBOX-TEMPORAL, repaired here under the granted lease extension).",
+  "repro_before": "Four new RED tests in tests/gate0/unit/test_launcher_attestation.py and tests/gate0/unit/test_sandbox_path_binding.py, each running a real config-nominated executable whose --version emits 16 MiB: BEFORE, all three probe entry points returned the whole emission -- 'the probe retained 16777216 bytes of child output' (launcher_attestation.probe_binary_command_identity), 'the stage probe retained 16777216 bytes' (preflight.probe_binary_identity) and 'observe_sandbox persisted 16777216 bytes' (stages/preflight.observe_sandbox, which persisted the ENTIRE stripped stdout, not only the first line). The lane measured 268,436,605-byte manifests and 1.23 GB RSS from a 256 MiB emission, extrapolating to ~7.5 GB inside the 30 s bound.",
+  "repair": "New single authority `gate0.launcher_attestation.probe_stdout_bounded(argv, *, limit_bytes=BINARY_PROBE_OUTPUT_LIMIT_BYTES, timeout_seconds)` with an explicit `BINARY_PROBE_OUTPUT_LIMIT_BYTES = 64 * 1024`: it runs the probe through `subprocess.run(..., stdout=<temporary FILE>, stderr=DEVNULL, preexec_fn=<RLIMIT_FSIZE limiter>, timeout=...)` -- no `capture_output=True`, so stdout is never buffered in memory and stderr is discarded instead of retained -- and then reads back at most `limit_bytes`. The child's file writes are capped by RLIMIT_FSIZE, set by a FACTORY that runs only in the forked child, so a flooding child is stopped at the cap (deterministic NOT_OBSERVED) instead of filling memory or disk. All three call sites (launcher_attestation.probe_binary_command_identity, preflight.probe_binary_identity, preflight.observe_sandbox) now use it, so the persisted manifest.sandbox.<role>_version cannot exceed the cap; a child that survives the file limit (ignores SIGXFSZ) still yields a truncated-but-honest line <= cap via the parent-side bounded read. The existing time bound (BINARY_PROBE_TIMEOUT_SECONDS = 30.0) and the timeout->NOT_OBSERVED mapping are unchanged; the timeout is passed explicitly at each call site so a rebound module global still takes effect. Incidental same-class hardening: the two `hashlib.sha256(path.read_bytes())` binary hashes became streaming `_sha256_file` helpers (byte-identical digest, bounded memory).",
+  "measured_after": "PYTHONPATH=src .../python /tmp/r9/d6.py on a 256 MiB flood: launcher probe -> version='NOT_OBSERVED', len=12 bytes, elapsed=0.13s, peak RSS delta 0 KB; observe_sandbox -> (None, 'SANDBOX_ATTESTATION') in 0.08s; stage probe -> 'NOT_OBSERVED', len=12 bytes, 0.08s; the caller's RLIMIT_FSIZE is unchanged (the limiter is applied in the child only). BEFORE the same shape returned 16,777,216 bytes and the lane measured 1.23 GB RSS / a 268 MB manifest.",
+  "byte_bound_constant_bytes": 65536,
+  "timeout_bound_unchanged": true,
+  "test": "tests/gate0/unit/test_launcher_attestation.py::test_probe_binary_command_identity_bounds_retained_stdout_bytes; ::test_bounded_probe_never_lowers_the_callers_own_file_limit; ::test_probe_stdout_is_capped_even_when_the_child_ignores_the_file_limit; tests/gate0/unit/test_sandbox_path_binding.py::test_stage_probe_binary_identity_bounds_retained_stdout_bytes; ::test_observe_sandbox_never_persists_an_unbounded_version_line",
+  "v_st_003_dead_tautology": "FIXED (COSMETIC). src/gate0/cli.py `_observed_identity_conflict` contained `if str(observed.get(path_key)) != str(observed.get(path_key)): return True`, a provably unreachable x != x branch. No path observation exists in that function (observed_identities maps a role to (version, digest) only), so there was no intended check to restore; the branch was deleted and the now-unused loop variable renamed to `_path_key`. Guard: tests/gate0/unit/test_sandbox_path_binding.py::test_observed_identity_conflict_carries_no_dead_tautology (asserts the expression is absent from src/gate0/cli.py). A self-inflicted regression found while doing this: an initial non-factory limiter ran setrlimit in the CALLER, lowering the pytest process's own RLIMIT_FSIZE and breaking the verifier-tree copy in tests/gate0/unit/test_schema_validator_fidelity.py (9 failures); fixed, and pinned by test_bounded_probe_never_lowers_the_callers_own_file_limit.",
+  "not_attempted_as_instructed": [
+   "V-ST-002 (digest hashed before exec): untouched; the digest is still computed before the probe.",
+   "V-ST-004 (valid observation discarded when a grandchild holds stdout): untouched; the reader still requires the captured stream to reach its bound or EOF within the timeout, exactly as the previous subprocess.run(timeout=) semantics did.",
+   "V-ST-005 (same path probed twice per preflight, making the end-to-end bound 2x): untouched; the byte-bound change does not make it trivially closable (the two probes are independent observations of two roles)."
+  ]
+ },
+ "superseded_tests": [],
+ "red_evidence": {
+  "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider -k \"repeat_observation_self_verifies or contradictory_measured_echo or frozen_input_provenance_precisely or genuine_repeat_writing_root or malformed_repeat_row_root or covers_the_whole_declared_repeat_shape\"",
+  "output": "6 failed, 1 passed, 707 deselected in 0.44s. test_genuine_repeat_writing_root_passes_schemas_and_repeat_comparison_closure: AssertionError: schema_not_machine_readable=gate_decision.md / SCHEMA_INVALID: run_manifest.json $: unexpected property 'frozen_input' (additionalProperties is false) [the same for all 7 undeclared fields] / assert 30 == 0. test_run_manifest_declares_the_repeat_frozen_input_provenance_precisely: AssertionError: 'sample_manifest_digest' not in the schema's declared properties (the same for each of the seven undeclared names). test_cli_repeat_row_guard_covers_the_whole_declared_repeat_shape: AssertionError: assert None == 'REPEAT_COMPARISON_SOURCE_REVISIONS_INVALID'. test_sealed_row_with_contradictory_measured_echo_is_not_trusted: AssertionError: assert 0 == 20 -- before the repair the CLI returned rc 0 / status EQUAL / evidence_state MEASURED echoing the fabricated observed_input_digest and first_difference with zero executor calls, exactly as /tmp/r9/d2.py recorded pre-repair. (A later GREEN iteration of this same test failed on my own expectation bug -- 'COMPARISON_NOT_PERFORMED' vs 'REPEAT_EXECUTOR_FAILED' is the status/reason distinction; the test now asserts status COMPARISON_NOT_PERFORMED and reason REPEAT_EXECUTOR_FAILED.) test_persisted_repeat_rows_verifier_rejects_a_contradictory_measured_echo: AssertionError: a contradictory MEASURED EQUAL row passed the verifier. test_repeat_observation_self_verifies_its_frozen_input_identity: Failed: DID NOT RAISE ValueError. Defect 6 RED (separate run): pytest tests/gate0 -k 'bounds_retained_stdout_bytes or unbounded_version_line or dead_tautology' -> 4 failed: 'the probe retained 16777216 bytes of child output', 'the stage probe retained 16777216 bytes of child output', 'observe_sandbox persisted 16777216 bytes', and the tautology still present in src/gate0/cli.py.",
+  "failed_tests": [
+   "tests/gate0/unit/test_schema_validation.py::test_run_manifest_declares_the_repeat_frozen_input_provenance_precisely",
+   "tests/gate0/unit/test_schema_validation.py::test_genuine_repeat_writing_root_passes_schemas_and_repeat_comparison_closure",
+   "tests/gate0/unit/test_schema_validation.py::test_cli_repeat_row_guard_covers_the_whole_declared_repeat_shape",
+   "tests/gate0/integration/test_cli_repeatability.py::test_sealed_row_with_contradictory_measured_echo_is_not_trusted",
+   "tests/gate0/integration/test_repeat_measured.py::test_persisted_repeat_rows_verifier_rejects_a_contradictory_measured_echo",
+   "tests/gate0/integration/test_repeat_measured.py::test_repeat_observation_self_verifies_its_frozen_input_identity",
+   "tests/gate0/unit/test_launcher_attestation.py::test_probe_binary_command_identity_bounds_retained_stdout_bytes",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_stage_probe_binary_identity_bounds_retained_stdout_bytes",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_observe_sandbox_never_persists_an_unbounded_version_line",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_observed_identity_conflict_carries_no_dead_tautology"
+  ]
+ },
+ "green_evidence": {
+  "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+  "result": "721 passed in 12.65s (707 pre-existing + 14 new, 0 failed, 0 skipped, 0 errors)"
+ },
+ "verifier_flags": {
+  "--schemas": 0,
+  "--repeatability": 0,
+  "--repeat-comparison-closure": 0,
+  "--decision-precedence": 0,
+  "--metrics": 0,
+  "--no-provider": 0,
+  "--deny-network": 0,
+  "--synthetic-only": 0,
+  "--secrets": 0,
+  "--prohibited-artifacts": 0,
+  "--invalidation": 0,
+  "--manifest-closure": 30,
+  "--foreign-keys": 30,
+  "note": "--manifest-closure and --foreign-keys exit 30 with 'T01_INVALID: --candidate-root is required ...' when no candidate root is supplied; that is their pre-existing argument contract, not a regression."
+ },
+ "full_suite": {
+  "passed": 721,
+  "failed": 0,
+  "skipped": 0,
+  "errors": 0,
+  "failures_outside_my_lease": []
+ },
+ "network_provider_activity": "NONE",
+ "new_src_files_created": false,
+ "git_status_porcelain": [
+  " M schemas/gate0/run_manifest.json",
+  " M scripts/verify-gate0.py",
+  " M src/gate0/cli.py",
+  " M src/gate0/launcher_attestation.py",
+  " M src/gate0/repeat.py",
+  " M src/gate0/stages/preflight.py",
+  " M tests/gate0/integration/test_cli_repeatability.py",
+  " M tests/gate0/integration/test_repeat_measured.py",
+  " M tests/gate0/unit/test_launcher_attestation.py",
+  " M tests/gate0/unit/test_sandbox_path_binding.py",
+  " M tests/gate0/unit/test_schema_validation.py",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/V-REPEAT.json",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/V-SANDBOX-TEMPORAL.json"
+ ],
+ "notes": "Preserved and re-verified on the final tree: production no-executor refusal (repeat with repeat_executor=None -> rc 20, status COMPARISON_NOT_PERFORMED, evidence_state NOT_OBSERVED, reason REPEAT_EXECUTOR_UNAVAILABLE, comparisons=[] attempts=[] transitions=[]); mode-scoped idempotency for a GENUINE sealed row (second identical request -> rc 0 EQUAL/MEASURED with ZERO executor calls and a byte-identical manifest); REPEAT_PREDECESSOR_INCONSISTENT and REPEAT_PREDECESSOR_PROVENANCE_ABSENT refusals; the full mutation-detection matrix and the observation-only-field exclusions (both green in the suite). No constraint was loosened: $defs.id, $defs.repeat and the manifest/container additionalProperties:false all still reject colons, undeclared properties and non-conforming source_revision_ids (proven by /tmp/r9/proof.py: a frozen_input with an extra member still exits 30). ranked_candidates was NOT added to frozen_input_digest. No test was weakened or superseded: every change to the three original test files is an addition, and the two extension test files likewise only add tests. Tests were written RED first and observed failing before the product edits. The repair lane did not run any network/provider call, installed nothing, created no new src/ file, and made no state-mutating git operation. src/gate0/stages/report.py was inside the granted lease but needed no change: the MEASURED-EQUAL coherence invariants it already enforces in _compare_repeat_observations are now mirrored at the WRITE side (_repeat_row_refusal_reason) and the READ/VERIFY sides (_sealed_comparison, check_persisted_repeat_rows), which is where V-REPEAT-002 was reachable.",
+ "open_problems": [
+  "V-REPEAT-001 (DEFECT 4) remains open and requires an owner ruling: the sealed-row authority is an unauthenticated field of the artifact under inspection, so a globally self-consistent hand-forged manifest still yields rc 0 EQUAL/MEASURED with zero executor calls. A genuine fix needs a signature/MAC keyed outside the writing process or an external append-only baseline; neither is authorized by the approved design.",
+  "V-REPEAT-006 (COSMETIC, out of assigned scope): gate0.repeat.repeat_observation_id is dead code and derives a different predecessor id than gate0.cli._predecessor_observation_id; not touched.",
+  "V-REPEAT-007 (DESIGN_LIMITATION, out of assigned scope): the legacy record route reports a projection-only difference between two unprovenanced records as COMPARISON_NOT_PERFORMED rather than DIFFERENT; not touched.",
+  "V-ST-002 / V-ST-004 / V-ST-005 remain as recorded cosmetic/design notes (see defect6_byte_bound.not_attempted_as_instructed)."
+ ]
+}

@@ -355,6 +355,84 @@ def test_observe_sandbox_times_out_to_the_named_refusal(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# V-ST-001 - the host-observation probes are bounded in BYTES, not only in TIME
+# ---------------------------------------------------------------------------
+
+#: The explicit cap this lane pins (mirrors `BINARY_PROBE_OUTPUT_LIMIT_BYTES`).
+PROBE_OUTPUT_CAP = 64 * 1024
+FLOOD_BYTES = 16 * 1024 * 1024
+
+
+def _flooding_marker(tmp_path: Path, name: str, *, total_bytes: int = FLOOD_BYTES) -> Path:
+    """A real executable whose ``--version`` emits far more than a probe may keep.
+
+    V-ST-001: both ``probe_binary_identity`` and ``observe_sandbox`` used
+    ``capture_output=True`` and persisted the captured bytes as the sandbox
+    ``<role>_version``, so a config-nominated binary emitting hundreds of MiB
+    inflated the manifest (268,436,605 bytes measured for a 256 MiB emission) and
+    the caller's RSS (1.23 GB) inside the 30 s time bound.
+    """
+    path = tmp_path / name
+    path.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        f"sys.stdout.write('A' * {total_bytes})\n",
+        encoding="utf-8",
+    )
+    path.chmod(0o755)
+    return path
+
+
+def test_stage_probe_binary_identity_bounds_retained_stdout_bytes(tmp_path):
+    """A flooding ``--version`` must not inflate the retained version line."""
+    flood = _flooding_marker(tmp_path, "flood-bwrap")
+    digest = _sha256(flood)
+
+    started = time.monotonic()
+    version, observed_digest = preflight_stage.probe_binary_identity(flood)
+    elapsed = time.monotonic() - started
+
+    assert observed_digest == digest
+    assert len(version) <= PROBE_OUTPUT_CAP, (
+        f"the stage probe retained {len(version)} bytes of child output")
+    assert elapsed < 10.0, f"the byte bound did not terminate the flood promptly: {elapsed:.2f}s"
+
+
+def test_observe_sandbox_never_persists_an_unbounded_version_line(tmp_path):
+    """``observe_sandbox`` must either refuse by name or keep a bounded line."""
+    flood = _flooding_marker(tmp_path, "flood-bwrap")
+    normal = _marker(tmp_path, "normal-python", "Python 3.11.9")
+
+    started = time.monotonic()
+    attestation, reason = preflight_stage.observe_sandbox(
+        {"bwrap_path": str(flood), "interpreter_path": str(normal)}
+    )
+    elapsed = time.monotonic() - started
+
+    if attestation is None:
+        assert reason == "SANDBOX_ATTESTATION"
+    else:  # a truncated-but-honest line is allowed; an unbounded one is not
+        assert len(attestation.bwrap_version) <= PROBE_OUTPUT_CAP, (
+            f"observe_sandbox persisted {len(attestation.bwrap_version)} bytes")
+    assert elapsed < 10.0, f"the byte bound did not terminate the flood promptly: {elapsed:.2f}s"
+
+
+def test_observed_identity_conflict_carries_no_dead_tautology():
+    """V-ST-003: the unreachable ``x != x`` comparison is gone from ``cli.py``.
+
+    ``_observed_identity_conflict`` contained
+    ``str(observed.get(path_key)) != str(observed.get(path_key))``, a provably
+    unreachable branch: the re-attack lane enumerated 2160 paths and none reached
+    it. No path observation exists in that function (``observed_identities`` maps
+    a role to ``(version, digest)`` only), so there was no intended check to
+    restore; deleting it is behaviour-preserving.
+    """
+    source = (ROOT / "src/gate0/cli.py").read_text(encoding="utf-8")
+    assert "!= str(observed.get(path_key))" not in source
+    assert "str(observed.get(path_key))" not in source
+
+
+# ---------------------------------------------------------------------------
 # PRODUCED_CONTRACT_DELTA - validator must accept the producer's FAILED shape
 # ---------------------------------------------------------------------------
 

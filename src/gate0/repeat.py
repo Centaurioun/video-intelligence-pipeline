@@ -179,13 +179,27 @@ class RepeatObservation:
     identity (``attempt_id``/``predecessor_run_id``/``mode``) together with the
     canonical identity projection it observed.
 
-    ``projection_digest`` is NEVER trusted as an input claim: ``__post_init__``
-    re-derives it from ``projection`` and refuses a caller-authored digest. A
-    caller cannot mint a matching digest for a projection that was not
-    canonicalised by this module. ``frozen_input_digest`` is likewise DERIVED
-    from the produced record by :func:`build_repeat_observation`; the class
-    refuses a caller-authored value that does not match what it was given, and
-    the builder is the only production constructor.
+    BOTH digests are SELF-VERIFYING, never trusted inputs:
+
+    * ``projection_digest`` is re-derived by ``__post_init__`` from
+      ``projection``: a caller cannot mint a matching digest for a projection
+      that was not canonicalised by this module.
+    * ``frozen_input_digest`` is re-derived by ``__post_init__`` from the
+      observation's OWN ``projection`` via
+      :func:`frozen_input_digest` (``REPEAT_IDENTITY_KEYS`` carries every
+      frozen-input identity key), so a caller cannot mint a frozen-input
+      identity that this module would accept and
+      ``gate0.stages.report.measure_repeat_comparison`` would then treat as
+      measured input identity. The value is mode-bound: the same projection
+      yields a different digest for ``frozen-index`` and ``full-pipeline``.
+
+    What is authenticated is the CONTENT BINDING of both digests to this
+    observation's projection and mode -- not the provenance of the caller who
+    supplied ``attempt_id``/``predecessor_run_id``. What is NOT authenticated is
+    the authenticity of a whole persisted manifest: see
+    ``gate0.cli._sealed_comparison`` for that boundary (V-REPEAT-001, which
+    requires an owner ruling). :func:`build_repeat_observation` remains the only
+    production constructor.
     """
 
     attempt_id: str
@@ -209,6 +223,19 @@ class RepeatObservation:
         expected = digest_bytes(canonical_bytes(repeat_projection(self.projection)))
         if self.projection_digest != expected:
             raise ValueError("repeat observation projection digest mismatch")
+        # R9 DEFECT 3 / V-REPEAT-003: the frozen-input identity is CONTENT-BOUND.
+        # `REPEAT_IDENTITY_KEYS` carries every frozen-input identity key, so the
+        # expected mode-bound digest is re-derived from THIS observation's own
+        # projection; a caller-authored literal that does not bind to the
+        # observation's content is refused instead of being measured.
+        try:
+            derived = frozen_input_digest(self.mode, self.projection)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "repeat observation frozen-input identity is not derivable from its projection"
+            ) from exc
+        if self.frozen_input_digest != derived:
+            raise ValueError("repeat observation frozen-input digest mismatch")
 
 
 def build_repeat_observation(*, attempt_id: str, predecessor_run_id: str, mode: str,
@@ -219,7 +246,10 @@ def build_repeat_observation(*, attempt_id: str, predecessor_run_id: str, mode: 
     The caller supplies provenance and the produced record; BOTH the projection
     digest and the mode-bound frozen-input digest are computed here from
     ``produced_record`` via :func:`frozen_input_digest`. A caller-authored
-    digest can therefore never become measured identity.
+    digest can therefore never become measured identity, and
+    :class:`RepeatObservation` re-derives the frozen-input identity from the
+    canonical projection a second time, so the class itself refuses a
+    caller-authored value even when the builder is bypassed.
 
     ``frozen_input_digest_value`` is accepted only for backward compatibility
     with existing call sites. It is NOT authoritative: it must equal the value

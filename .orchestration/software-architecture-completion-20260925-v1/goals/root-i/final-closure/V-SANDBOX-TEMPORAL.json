@@ -1,0 +1,287 @@
+{
+ "lane": "V-SANDBOX-TEMPORAL",
+ "repair_candidate_sha": "0fb71996849e9d9d8f2bc3596dd94e74f39aa1c3",
+ "previously_falsified_candidate_sha": "5c9b42643f39ebcd245b33d110eaee6b1410f86e",
+ "status": "COMPLETE",
+ "read_only_attestation": "No tracked repository file was modified by this lane. git status at lane start (21:59) was empty; the only repository-tree write by this lane is this report file (all scratch lives under /tmp/vst). A CONCURRENT sibling lane (V-REPEAT, R9/V-REPEAT-004) began writing the SHARED worktree at 22:08:32 and by 22:09:43 had modified tests/gate0/integration/test_cli_repeatability.py, tests/gate0/integration/test_repeat_measured.py, tests/gate0/unit/test_schema_validation.py, schemas/gate0/run_manifest.json, src/gate0/cli.py, src/gate0/repeat.py and scripts/verify-gate0.py, and left one currently-FAILING test in the worktree. Every S1/S2/T1 measurement in this report was taken between 22:01 and 22:08 - before the first sibling write to tests/ (22:08:32, after the worktree suite run finished) and before the first sibling write to src/ (src/gate0/cli.py mtime 22:09:19) - and src/, scripts/, schemas/, config/ were verified byte-identical to the candidate at that time; the temporal evidence is pure in-process use of an unmodified src/gate0/temporal.py. All suite and verifier results below were additionally re-run on a pristine `git archive 0fb71996` copy in /tmp, so they are attributable to the candidate SHA regardless of the concurrent writer.",
+ "repairs": [
+  {
+   "defect": "S1",
+   "original_attack": "F-SANDBOX-003: a schema-valid config naming a binary whose `--version` never returns stalled the production preflight forever, so the required SANDBOX_CONFIGURED_BINARY_UNAVAILABLE refusal was never emitted (previous report measured probe_hung=true at 8s with no named refusal).",
+   "command": "PYTHONPATH=<wt>/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/vst/s1_liveness.py  # real `python -m gate0.cli preflight`; config bwrap_path=/tmp/vst/scratch/bins/fast-bwrap bwrap_version='synthetic' bwrap_digest=0*64, interpreter_path=/tmp/vst/scratch/bins/sleep600 interpreter_version='3.11.9' interpreter_digest=0*64; attestation == config.sandbox",
+   "observed": "rc=20, stdout {\"command\": \"preflight\", \"reason\": \"SANDBOX_CONFIGURED_BINARY_UNAVAILABLE\", \"status\": \"BLOCKED_PREREQUISITE\"}, stderr empty, wall clock 60.059s (no timeout; bounded); run_manifest.json and runtime_and_failure_ledger.json byte-identical before/after, 0 ledger events, no sandbox block. Same bound for a SIGTERM-ignoring python binary (60.067s) and for a binary that closes stdout and never exits (60.067s); a sleeping bwrap with a fast interpreter returned the same named refusal at 30.055s. Direct module probes with the bound monkeypatched to 0.5s (/tmp/vst/s1_direct.py): sleep600 -> ('NOT_OBSERVED', real sha256) in 0.503s; SIGTERM-ignoring -> 0.503s; closed-stdout -> 0.506s; fast binaries -> real version; observe_sandbox -> (None,'SANDBOX_ATTESTATION') in 0.503/0.505s; production constants are 30.0 in both gate0.launcher_attestation and gate0.stages.preflight; subprocess.TimeoutExpired is a SubprocessError subclass.",
+   "verdict": "REFUTED_CLOSED"
+  },
+  {
+   "defect": "S2",
+   "original_attack": "F-SANDBOX-002 (b2/b3/b4): manifest.sandbox was `attestation.to_dict()`, so the self-declared placeholder was persisted even when the same call had just observed a different real identity: b2 persisted bwrap_version='synthetic' + zero digests against observed ('bwrap 0.8.0', f456e6..); b3 persisted interpreter_version='3.11.9' + zero digest against observed '9.9.9'; b4 persisted /bin/sh as 'synthetic'.",
+   "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/vst/s2_matrix.py ; /tmp/vst/s2_stateful.py ; /tmp/vst/s2_extra.py ; /tmp/vst/s2_enum.py  # each drives the real `python -m gate0.cli preflight` with a /tmp schema-valid config and the matching 13-field attestation",
+   "observed": "See persistence_matrix. Accepted runs (P1 concrete-matching, P2 placeholders-with-real-binaries) persisted exactly the independently observed pairs: bwrap_version='bwrap 0.8.0', bwrap_digest=f456e61b.., interpreter_version='3.11.9', interpreter_digest=fdb25b66.. (4/4 accepted runs agree, 0 contradictions). b2-shaped placeholders no longer survive: the persisted bwrap_version is 'bwrap 0.8.0', not 'synthetic', and the persisted digests are the real sha256 values, not 0*64. Every contradiction shape is refused by name with nothing persisted: declared wrong concrete version -> SANDBOX_BINARY_IDENTITY; declared wrong concrete digest -> SANDBOX_BINARY_IDENTITY; a stateful binary whose 1st probe matched the declaration and whose 2nd probe did not -> SANDBOX_BINARY_IDENTITY with probe_calls_made=2 (this isolates the new _observed_identity_conflict gate); absent configured path -> SANDBOX_CONFIGURED_BINARY_UNAVAILABLE; declared path != configured path -> SANDBOX_BINARY_PATH; the fall-through shape (declared path differs while the configured path is unresolvable and the declaration asserts nothing concrete) -> SANDBOX_BINARY_IDENTITY_NOT_OBSERVED. Path-binding enumeration (/tmp/vst/s2_enum.py): 2160 declaration/observation combinations, 0 accepted with declared_path != configured_path.",
+   "verdict": "REFUTED_CLOSED"
+  },
+  {
+   "defect": "T1",
+   "original_attack": "F-TEMPORAL-001 (A5.invalid_*): a frame carrying a PTS but declaring a non-positive time base was silently dropped and reported OUT_OF_RANGE/FAILED ('no source PTS in this interval') while sibling rows still claimed VALID/SELECTED.",
+   "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/vst/temporal_harness.py",
+   "observed": "38 scenarios (13 invalid-base arrangements x window_count 1/2/3, plus both sibling orders of valid+invalid): every row AMBIGUOUS/FAILED in every scenario; any_out_of_range=False and any_valid_or_selected=False everywhere. zero numerator, zero denominator, negative numerator, negative denominator, mixtures, and an invalid-base frame combined with an observable strict decrease all resolve to AMBIGUOUS/FAILED. 6000-trial fuzz (ticks x base x None-injection x window_count x duration x origin x dts): 0 crashes; reachable (pts_status, coverage_status) pairs are exactly [AMBIGUOUS/FAILED, MISSING/FAILED, NON_MONOTONE/FAILED, OUT_OF_RANGE/FAILED, VALID/SELECTED], all inside schemas/gate0/window_sample_manifest.json enums (pts_status VALID/MISSING/NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE/WRONG_STREAM/AMBIGUOUS; coverage_status PLANNED/SELECTED/FAILED/OMITTED/QUARANTINED/EMPTY). No new status name in src/gate0/temporal.py: the only emitted ALL-CAPS literals are AMBIGUOUS, MISSING, OUT_OF_RANGE, NON_MONOTONE, VALID, SELECTED, FAILED and the target_conservation terminal set {SELECTED,FAILED,OMITTED,QUARANTINED}; the pre-existing duplicate_reason REPEATED_SOURCE_FRAME is not a status. `git diff 5c9b4264 -- src/gate0/temporal.py` is exactly the widening `if mixed_time_base or unresolvable_time_base:` plus the fact computation - no other behaviour changed.",
+   "verdict": "REFUTED_CLOSED"
+  }
+ ],
+ "temporal_regression_sweep": {
+  "cross_window_strict_decrease_every_offset_1_to_15": "all report NON_MONOTONE/FAILED, 0 misses, and no row claims SELECTED (misses=[])",
+  "mission_example_0_to_15_then_7": "pairs [NON_MONOTONE/FAILED, OUT_OF_RANGE/FAILED]",
+  "duplicates_never_flagged": "duplicate inserted at every offset 0..15: 0 NON_MONOTONE; [0,1,1,2,3] -> VALID/SELECTED",
+  "missing_pts_never_erases_observable_decrease": "4 shapes (None mid/adjacent/first/last): NON_MONOTONE preserved, has_selected=false, uncovered targets keep MISSING/FAILED",
+  "mixed_timebase": "two bases, three bases, mixed+decrease, equal rational on different declared bases -> all rows AMBIGUOUS/FAILED",
+  "monotone_vfr": "bases 1/6, 7/1000, 1001/30000, 1/3, 30000/1001 with irregular ticks -> no NON_MONOTONE, VALID/SELECTED present",
+  "dts_decode_inversion_monotone_pts": "dts strictly decreasing (100-i) and realistic B-frame (0,3,1,2,5,4,7,6) with monotone raw PTS -> no NON_MONOTONE; VALID/SELECTED present; dts is never consulted"
+ },
+ "new_findings": [
+  {
+   "id": "V-ST-001",
+   "severity": "MATERIAL",
+   "title": "Host-observation probes are bounded in TIME but not in BYTES: all child stdout is buffered and the whole first line is persisted verbatim as manifest.sandbox.<role>_version",
+   "reproduction": "/tmp/vst/scratch/bins/huge-one-line.py writes N bytes with no newline then '\\n'; config bwrap_path=<that script> bwrap_version='synthetic' bwrap_digest=0*64, interpreter_path=/tmp/vst/scratch/bins/fast-interp interpreter_version='3.11.9' interpreter_digest=0*64; attestation == config.sandbox; command `VST_HUGE_BYTES=<N> PYTHONPATH=<wt>/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/vst/s1_firehose.py` (N=64MiB, 256MiB) and `.../s1_firehose_1g.py` (N=1GiB, with an RSS watchdog).",
+   "expected": "The repair claims the host-observation probe is bounded; a bound should also bound what the probe accepts. A config-nominated executable must not be able to drive unbounded memory growth or unbounded durable-evidence growth, and the observed version string should be length-validated before it becomes manifest.sandbox.<role>_version.",
+   "observed": "64 MiB output: rc=20, status NOT_OBSERVED, manifest 67,110,013 bytes, persisted bwrap_version length 67,108,864, child max RSS 325,222,400 B. 256 MiB: manifest 268,436,605 bytes, child RSS 1,230,782,464 B. 1 GiB: manifest 1,073,742,978 bytes, peak RSS 3,898,912 KB, elapsed 4.30s (~250 MB/s). Growth is linear with no cap (capture_output=True in probe_binary_command_identity; `lines[0].strip()` is written unchanged by _persisted_sandbox_identity). Extrapolation (labelled, not measured): at the measured ~250 MB/s the 30s bound admits ~7.5 GB of stdout, i.e. ~27 GB RSS at the measured ~3.6x factor on this 24 GiB host, plus an equally sized run_manifest.json - i.e. time-bounded but not resource-bounded. Run 207: `git diff 5c9b4264 -- src/gate0/launcher_attestation.py` shows the only change is `timeout=BINARY_PROBE_TIMEOUT_SECONDS`, so no byte cap was added.",
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Read at most a fixed prefix (e.g. 64 KiB) of stdout and kill the child once the cap is reached (or use a reader that stops at the cap); then refuse or truncate an over-long first line before it reaches _persisted_sandbox_identity / manifest.sandbox, and (optionally) require the observed version to match a bounded character class. This stays inside the frozen rule: no refusal name changes, the timeout->NOT_OBSERVED mapping is untouched."
+  },
+  {
+   "id": "V-ST-002",
+   "severity": "COSMETIC",
+   "title": "The recorded digest is taken BEFORE the probe executes the file, so a self-modifying configured binary yields a persisted (version, digest) pair that corresponds to no single artifact",
+   "reproduction": "/tmp/vst/s2_extra.py case C: selfmod.py starts with `open(sys.argv[0],'w').write(\"#!/usr/bin/env python3\\nprint('evil 9.9.9')\\n\")` then prints 'bwrap 0.8.0'; config bwrap_path=selfmod.py bwrap_version='synthetic' bwrap_digest=0*64 + the fast interpreter; real CLI preflight with the matching attestation.",
+   "expected": "manifest.sandbox.<role>_digest should identify the same artifact that produced manifest.sandbox.<role>_version. The S2 claim is 'persisted from the OBSERVED identity'.",
+   "observed": "rc=20, status NOT_OBSERVED, accepted. persisted bwrap_version='bwrap 0.8.0' with persisted bwrap_digest=2dd94279cfd4d7aa2d766f3ecfe3a8f9cb1e6fc5738b313391d8572a535a2021 (= sha256 of the file BEFORE the probe exec), while the file's post-run digest is c6f1f7dbcfe93bac78a79aaf2d201d0e5cd0aa6ff9ce5eab69900fe02eec719d and a fresh independent observation of that path now returns 'evil 9.9.9'. So the persisted pair does not describe one binary, and a later observation of the same path disagrees with it.",
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Hash the file after the probe (or re-hash before persisting and refuse on any change between hash and exec), so the persisted (version, digest) pair is stable. Reachability requires write control of the configured path, i.e. the F-SANDBOX-001 boundary, so this is an integrity-precision gap rather than an acceptance bypass."
+  },
+  {
+   "id": "V-ST-003",
+   "severity": "COSMETIC",
+   "title": "Dead tautology in the new _observed_identity_conflict: the intended configured-path comparison can never fire",
+   "reproduction": "read src/gate0/cli.py:177 (`if str(observed.get(path_key)) != str(observed.get(path_key)): return True`); /tmp/vst/s2_enum.py enumerates 2160 declaration/observation shapes through the real gate0.launcher_attestation.attestation_identity_refusal.",
+   "expected": "A persistence gate that checks the path field would compare the declared/persisted path against config.sandbox.<role>_path.",
+   "observed": "The comparison is `x != x`, which is always False, so the branch is unreachable dead code. 0 of 2160 enumerated combinations were accepted with declared_path != configured_path; the single shape that would need the missing check (declared path differs, configured path unresolvable, declaration asserts neither a concrete version nor a concrete digest) is refused earlier by the SANDBOX_BINARY_IDENTITY_NOT_OBSERVED arm (measured: /tmp/vst/s2_extra.py case B -> exit 20, reason SANDBOX_BINARY_IDENTITY_NOT_OBSERVED, nothing persisted).",
+   "classification": "NOT_A_DEFECT",
+   "proposed_bounded_repair": "Either delete the dead condition or make it compare against sandbox_config[path_key] for defence in depth; no behavioural gap is reachable today because path equality is enforced unconditionally in _bind_declared_binary before the persistence gate."
+  },
+  {
+   "id": "V-ST-004",
+   "severity": "COSMETIC",
+   "title": "A valid observation is discarded when the probe child exits 0 with a valid first stdout line but a surviving grandchild keeps the pipe open: the probe waits for EOF, burns the full bound and reports NOT_OBSERVED",
+   "reproduction": "/tmp/vst/scratch/bins/grandchild-holds-stdout = `#!/bin/sh\\n(sleep 600) &\\necho \"bwrap 0.8.0\"\\nexit 0`; /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/vst/s1_grandchild.py",
+   "expected": "A probe child that exits 0 having printed a non-empty first line HAS produced an observation; the docstring lists only an empty first stdout line, a non-executable file, a missing file and a failed/non-zero probe as NOT_OBSERVED.",
+   "observed": "BINARY_PROBE_TIMEOUT_SECONDS monkeypatched to 0.5 -> elapsed 0.502s, result ('NOT_OBSERVED', fea4b5496c4cd8753f6742caac885802d86e1462f048703c74ff87c98faf7861); at the production 30.0 -> elapsed 30.003s, identical NOT_OBSERVED result, even though the direct child exited 0 and printed 'bwrap 0.8.0'. Fail-closed direction is correct and the bound holds; the cost is a false NOT_OBSERVED plus a full-bound stall for any binary that daemonizes or spawns a background child inheriting stdout.",
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Treat a reaped child with a non-empty first stdout line as an observation (read a bounded prefix instead of waiting for EOF), or state 'EOF within the bound' explicitly as a precondition of observation so the behaviour matches the documented NOT_OBSERVED causes."
+  },
+  {
+   "id": "V-ST-005",
+   "severity": "COSMETIC",
+   "title": "The same configured path is host-observed twice per preflight and the binding-side observation is discarded, so the documented per-probe bound is 2x end-to-end and the bound is consumed twice",
+   "reproduction": "/tmp/vst/s1_liveness.py (sleep600 as interpreter) and /tmp/vst/s1_worstcase.py; /tmp/vst/s2_stateful.py (stateful binary, probe_calls_made=2).",
+   "expected": "One host observation per configured binary per preflight would make the end-to-end bound equal the documented 30s per-probe bound, and would make the identity that binding validated the same identity that is persisted.",
+   "observed": "One unresponsive configured binary -> named refusal SANDBOX_CONFIGURED_BINARY_UNAVAILABLE after 60.059s (two 30s probes: _bind_declared_binary's self-evidencing observation, then _observe_configured_binaries). Both roles declared concrete and unresponsive -> SANDBOX_BINARY_IDENTITY after 60.061s. The S2 stateful reproduction shows the two observations are separately authoritative (probe #1 decides binding, probe #2 decides persistence; probe_calls_made=2). So 'bounded' is true but the end-to-end bound is 2x the documented one, and the two observations are not memoised.",
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Memoise the host observation per configured path for the duration of one preflight (one probe per binary), and use that same observation both for the identity comparison and for the persisted value. Bounded and fail-closed either way; this is a latency/consistency improvement, not a correctness fix."
+  }
+ ],
+ "persistence_matrix": [
+  {
+   "declaration": "P1 concrete identity == config == real observation (bwrap 'bwrap 0.8.0'/f456e61b.., interpreter '3.11.9'/fdb25b66..)",
+   "observation": "independently probed ('bwrap 0.8.0', f456e61b..) / ('3.11.9', fdb25b66..)",
+   "outcome": "ACCEPTED: exit 20, status NOT_OBSERVED, 13-field sandbox block persisted, 4 sentinel events",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P2 placeholders while the observed binaries are real: bwrap_version='synthetic', both digests 0*64; both paths exist and are observable",
+   "observation": "('bwrap 0.8.0', f456e61b..) / ('3.11.9', fdb25b66..)",
+   "outcome": "ACCEPTED with the OBSERVED values persisted (bwrap_version='bwrap 0.8.0', bwrap_digest=f456e61b.., interpreter_digest=fdb25b66..); the declared 'synthetic'/0*64 values are absent from manifest.sandbox",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P3 concrete but WRONG version (config and attestation agree on '3.11.9', the configured interpreter reports 'Python 1.2.3')",
+   "observation": "('1.2.3', 72d3b1..)",
+   "outcome": "REFUSED: exit 20, SANDBOX_BINARY_IDENTITY, no sandbox block, 0 new ledger events, manifest+ledger byte-identical",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P4 concrete but WRONG digest (declared/configured digest = 'a'*64, the configured binary's real digest differs)",
+   "observation": "real sha256 of the configured binary",
+   "outcome": "REFUSED: exit 20, SANDBOX_BINARY_IDENTITY, nothing persisted",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P3b stateful binary: probe #1 returns the declared identity (binding ACCEPTS), probe #2 returns 'evil 9.9.9' (same call later contradicts it)",
+   "observation": "probe #1 ('bwrap 0.8.0', real digest), probe #2 ('evil 9.9.9', real digest); probe_calls_made=2",
+   "outcome": "REFUSED: exit 20, SANDBOX_BINARY_IDENTITY, nothing persisted - this isolates the new _observed_identity_conflict gate",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P5 absent configured path (schema-valid config naming a non-existent binary)",
+   "observation": "OSError / never observed",
+   "outcome": "REFUSED: exit 20, SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, nothing persisted",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P6 declared/attested path differs from the configured path (both exist)",
+   "observation": "configured path not the declared one",
+   "outcome": "REFUSED: exit 20, SANDBOX_BINARY_PATH, nothing persisted",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P7/P2b mixed claim: one role synthetic/placeholder, the other concrete-real",
+   "observation": "one side synthetic (no host identity), other side real observed",
+   "outcome": "REFUSED: exit 20, SANDBOX_BINARY_IDENTITY_MIXED, nothing persisted",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P8 declared NOT_OBSERVED version with an all-zero digest",
+   "observation": "never-observed placeholder declaration",
+   "outcome": "REFUSED: exit 20, SANDBOX_BINARY_IDENTITY_NOT_OBSERVED, nothing persisted",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P9 schema-invalid config (sandbox.bwrap_digest removed)",
+   "observation": "n/a (refused before any field is consumed)",
+   "outcome": "REFUSED: exit 20, SANDBOX_CONFIG, nothing persisted",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P10 transport mismatch (attestation clearenv=false against a config that pins const true)",
+   "observation": "n/a",
+   "outcome": "REFUSED: exit 20, SANDBOX_ATTESTATION, nothing persisted",
+   "persisted_identity_agrees": true
+  },
+  {
+   "declaration": "P11 declared path differs, configured path unresolvable, declaration asserts nothing concrete (NOT_OBSERVED + 0*64)",
+   "observation": "substitute path existing but not self-evidencing; configured path absent",
+   "outcome": "REFUSED: exit 20, SANDBOX_BINARY_IDENTITY_NOT_OBSERVED, nothing persisted (the only shape that could reach the dead tautology)",
+   "persisted_identity_agrees": true
+  }
+ ],
+ "timeout_measurement": {
+  "bounded": true,
+  "wall_clock_seconds": 60.059,
+  "exit": 20,
+  "reason": "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE (real CLI, config-nominated `sleep 600` as interpreter). The per-probe bound is 30.0s in both modules; a single configured path is observed twice per preflight (see V-ST-005), so the measured end-to-end bound is 2 x 30s = 60.06s, never a hang. Other measured cases: SIGTERM-ignoring binary 60.067s; stdout-closed-but-never-exits 60.067s; sleeping bwrap + fast interpreter 30.055s; both roles concrete+unresponsive -> SANDBOX_BINARY_IDENTITY at 60.061s; grandchild-holding-stdout -> NOT_OBSERVED at 30.003s (production bound) / 0.502s (0.5s bound). An 'enormous stdout' binary is bounded in time (the 30s bound holds) but not in bytes (V-ST-001)."
+ },
+ "reachable_status_pairs": [
+  [
+   "AMBIGUOUS",
+   "FAILED"
+  ],
+  [
+   "MISSING",
+   "FAILED"
+  ],
+  [
+   "NON_MONOTONE",
+   "FAILED"
+  ],
+  [
+   "OUT_OF_RANGE",
+   "FAILED"
+  ],
+  [
+   "VALID",
+   "SELECTED"
+  ]
+ ],
+ "frozen_namespace_preserved": true,
+ "golden_changed": false,
+ "golden_evidence": "git diff 5c9b4264 -- tests/gate0/fixtures/golden/temporal.json is empty; sha256(temporal.json)=5a3ea0d4cc120b4dbf736fd899f522917a291568a28f73857b91c592394c8e8b equals `git show 5c9b4264:tests/gate0/fixtures/golden/temporal.json | sha256sum`.",
+ "known_boundaries": [
+  {
+   "id": "F-SANDBOX-001",
+   "holds": true,
+   "evidence": "A schema-valid config naming the attacker's own /tmp executables is still accepted and persisted (P1, P2: exit 20, status NOT_OBSERVED, 13-field sandbox block, 4 sentinel events). The repair materially IMPROVES the quality of this acceptance: the persisted identity is now the host-observed version+digest of those binaries rather than the self-declared placeholder, so the manifest no longer records a 'synthetic'/zero identity the same call contradicted.",
+   "classification": "DESIGN_LIMITATION (design boundary: PRODUCTION_SANDBOX_IDENTITY_AUTHORITY = SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION_OF_CONFIGURED_BINARY constrains no path; requires an owner architecture decision, not a defect fix)."
+  },
+  {
+   "id": "F-TEMPORAL-002",
+   "holds": true,
+   "evidence": "Frames (0, 200, 400, 300) on the 1/2s base with window_count=1, duration=4 - the 200s->150s inversion lies 100x outside the only declared window - still make the in-window tick-0 row NON_MONOTONE/FAILED; the monotone control (0,200,300,400) keeps VALID/SELECTED at tick 0 (/tmp/vst/ftemporal002.py).",
+   "classification": "DESIGN_LIMITATION (conservative over-refusal; the binding rule authorizes whole-sequence scope 'even across window boundaries', so it is not a rule violation)."
+  }
+ ],
+ "sandbox_regressions": {
+  "seven_named_refusals_fire": {
+   "SANDBOX_CONFIG": "P9 schema-invalid config -> exit 20",
+   "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE": "P5 absent configured path; s1 timeout cases -> exit 20",
+   "SANDBOX_BINARY_PATH": "P6 declared path != configured path -> exit 20",
+   "SANDBOX_BINARY_IDENTITY": "P3/P4/stateful -> exit 20",
+   "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED": "P8/P11 -> exit 20",
+   "SANDBOX_BINARY_IDENTITY_MIXED": "P7/P2b -> exit 20",
+   "SANDBOX_ATTESTATION": "P10 transport mismatch -> exit 20"
+  },
+  "nothing_persisted_on_any_refusal_path": true,
+  "nothing_persisted_evidence": "For every refusal (P3,P4,P5,P6,P7,P8,P9,P10,P11, the stateful cases, and the three S1 timeout cases): manifest.sandbox absent, 0 new ledger events, and run_manifest.json + runtime_and_failure_ledger.json byte-identical before/after (sha-equality via snapshot diff).",
+  "hermetic_seam": {
+   "param_kind": "KEYWORD_ONLY",
+   "default": "None",
+   "in_cli_source": false,
+   "in_launcher_main_source": false,
+   "cli_call_site": "attestation_identity_refusal(attestation, sandbox_config)",
+   "inert_via_cli_arg": "--hermetic-binary-probe -> exit 40 argparse 'unrecognized arguments', nothing persisted",
+   "inert_via_config_key": "sandbox.hermetic_binary_probe -> exit 20 SANDBOX_CONFIG (additionalProperties=false), nothing persisted",
+   "inert_via_env": "GATE0_HERMETIC_BINARY_PROBE / HERMETIC_BINARY_PROBE / GATE0_HERMETIC / GATE0_SANDBOX_PROBE / GATE0_BINARY_PROBE / GATE0_PREFLIGHT_HERMETIC_BINARY_PROBE all inert -> SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, manifest+ledger unchanged",
+   "cli_env_reads": [
+    "GATE0_SANDBOX_ATTESTATION_JSON",
+    "GATE0_CHILD_NETWORK_SENTINEL"
+   ],
+   "launcher_main_env_reads": [],
+   "parser_options": [
+    "--config",
+    "--frozen-input-digest",
+    "--input-root",
+    "--mode",
+    "--output-root",
+    "--predecessor-run-id",
+    "--run",
+    "--run-id"
+   ]
+  }
+ },
+ "suite": "Pristine `git archive 0fb71996` copy in /tmp (immune to the concurrent sibling-lane edits in the shared worktree): `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider` -> 707 passed in 12.42s, exit 0, 0 failed/0 skipped/0 errors. Identical count (707 passed in 11.56s) measured in the live worktree before the concurrent lane appended tests.",
+ "verifier_flags": {
+  "--sampling": {
+   "exit": 0,
+   "result": "sampling=PASS"
+  },
+  "--target-conservation": {
+   "exit": 0,
+   "result": "target-conservation=PASS"
+  },
+  "--selected-stream": {
+   "exit": 0,
+   "result": "selected-stream=PASS"
+  },
+  "--schemas": {
+   "exit": 0,
+   "result": "schemas=PASS"
+  },
+  "--no-provider": {
+   "exit": 0,
+   "result": "no_provider=PASS"
+  },
+  "--deny-network": {
+   "exit": 0,
+   "result": "deny_network=PASS"
+  },
+  "--full-battery-22-flags": {
+   "exit": 0,
+   "result": "all PASS (metrics emits pre-existing METRICS_WARN placeholder-digest lines, exit 0)"
+  }
+ },
+ "not_observed": [
+  "The live worktree was NOT frozen during this lane: a concurrent sibling lane (V-REPEAT, R9/V-REPEAT-004) modified tests/gate0/integration/test_cli_repeatability.py (22:08:36), tests/gate0/integration/test_repeat_measured.py (22:08:42), tests/gate0/unit/test_schema_validation.py (22:08:32), schemas/gate0/run_manifest.json (22:08:59), src/gate0/cli.py (22:09:19), src/gate0/repeat.py (22:09:30) and scripts/verify-gate0.py (22:09:43), and left test_sealed_row_with_contradictory_measured_echo_is_not_trusted FAILING in the worktree. My evidence window (22:01-22:08) precedes the first src/ write, and src/scripts/schemas/config were byte-identical to 0fb71996 while I measured; the suite and verifier results were re-measured on a `git archive 0fb71996` copy in /tmp. Any further verification of 0fb71996 must likewise be done from a pristine archive, not from this now-diverged worktree.",
+  "The launcher half of the flow (gate0.launcher_attestation.main / launch -> os.execv) was not executed: it requires a real /usr/bin/bwrap, and this Darwin host has neither /usr/bin/bwrap nor /usr/bin/python3.11. Only the child-side production CLI preflight was driven end-to-end.",
+  "No test was run on a Linux host where the shipped configured binaries exist, so the positive shipped-config path remains exercised only through schema-valid /tmp configs naming /tmp executables (clearly labelled above).",
+  "V-ST-001's 30-second memory/size ceiling is an extrapolation from the measured 64 MiB / 256 MiB / 1 GiB data points (250 MB/s, ~3.6x RSS factor); a full 30s firehose run was deliberately not attempted because it was estimated to exceed this 24 GiB host's memory.",
+  "The temporal behaviour of gate0.temporal was exercised through sample_targets/target_conservation and the verifier only; no full CLI stage run was performed for T1 (no stage command emits window sample rows on this host without a real media input)."
+ ],
+ "confidence": "HIGH"
+}

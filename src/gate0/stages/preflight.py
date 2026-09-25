@@ -75,7 +75,16 @@ class SandboxAttestation:
 
 
 def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """Stream a file's SHA-256 so no size of binary is ever held in memory.
+
+    ``path.read_bytes()`` slurped the whole config-nominated file into memory
+    before hashing it; the streaming form is byte-identical and bounded.
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 #: Bound for every host-observation ``--version`` probe (F-SANDBOX-003).  The
@@ -92,20 +101,25 @@ def probe_binary_identity(path: Path) -> tuple[str, str]:
     probe, or a probe that exceeds ``BINARY_PROBE_TIMEOUT_SECONDS`` is reported
     as ``NOT_OBSERVED`` rather than guessed, so callers compare against a real
     observation and fail closed on any mismatch.
+
+    V-ST-001: the probe is bounded in BYTES as well as in TIME -- the capture is
+    capped at ``BINARY_PROBE_OUTPUT_LIMIT_BYTES`` -- so a config-nominated binary
+    that floods stdout cannot inflate the caller's memory or the persisted
+    ``sandbox.<role>_version``.
     """
+    from gate0.launcher_attestation import probe_stdout_bounded
+
     try:
         digest = _sha256_file(path)
     except OSError:
         return "NOT_OBSERVED", ""
     if not os.access(path, os.X_OK):
         return "NOT_OBSERVED", digest
-    try:
-        completed = subprocess.run([str(path), "--version"], check=True,
-                                   capture_output=True, text=False,
-                                   timeout=BINARY_PROBE_TIMEOUT_SECONDS)
-    except (OSError, subprocess.SubprocessError):
+    output = probe_stdout_bounded([str(path), "--version"],
+                                  timeout_seconds=BINARY_PROBE_TIMEOUT_SECONDS)
+    if output is None:
         return "NOT_OBSERVED", digest
-    lines = completed.stdout.decode("utf-8", "replace").strip().splitlines()
+    lines = output.decode("utf-8", "replace").strip().splitlines()
     if not lines:
         return "NOT_OBSERVED", digest
     return lines[0].strip().removeprefix("Python "), digest
@@ -116,15 +130,25 @@ def observe_sandbox(config: dict[str, Any], *, argv: tuple[str, ...] = (), mount
 
     Both version probes are bounded by ``BINARY_PROBE_TIMEOUT_SECONDS``; an
     unresponsive configured binary is the same "not observed" outcome as an
-    absent one and yields the named ``SANDBOX_ATTESTATION`` refusal.
+    absent one and yields the named ``SANDBOX_ATTESTATION`` refusal.  They are
+    also bounded in BYTES (V-ST-001), so neither probe can persist an unbounded
+    ``<role>_version`` line into the manifest.
     """
+    from gate0.launcher_attestation import probe_stdout_bounded
+
     bwrap = Path(str(config.get("bwrap_path", "/usr/bin/bwrap")))
     interpreter = Path(str(config.get("interpreter_path", "/usr/bin/python3.11")))
     if not (bwrap.is_file() and interpreter.is_file()):
         return None, "SANDBOX_ATTESTATION"
     try:
-        bwrap_version = subprocess.run([str(bwrap), "--version"], check=True, capture_output=True, text=False, timeout=BINARY_PROBE_TIMEOUT_SECONDS).stdout.decode("utf-8", "replace").strip()
-        interpreter_version = subprocess.run([str(interpreter), "--version"], check=True, capture_output=True, text=False, timeout=BINARY_PROBE_TIMEOUT_SECONDS).stdout.decode("utf-8", "replace").strip().removeprefix("Python ")
+        bwrap_output = probe_stdout_bounded([str(bwrap), "--version"],
+                                            timeout_seconds=BINARY_PROBE_TIMEOUT_SECONDS)
+        interpreter_output = probe_stdout_bounded([str(interpreter), "--version"],
+                                                  timeout_seconds=BINARY_PROBE_TIMEOUT_SECONDS)
+        if bwrap_output is None or interpreter_output is None:
+            return None, "SANDBOX_ATTESTATION"
+        bwrap_version = bwrap_output.decode("utf-8", "replace").strip()
+        interpreter_version = interpreter_output.decode("utf-8", "replace").strip().removeprefix("Python ")
         ro = tuple(config.get("read_only_mounts", ()))
         writable = tuple(config.get("writable_mounts", ()))
         policy = tuple(mount_policy) or ro + writable

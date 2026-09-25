@@ -1587,6 +1587,11 @@ def check_persisted_repeat_rows(candidate_root: Path, repo_root: Path) -> list[s
        reports. A hand-forged row whose projection digests merely equal the
        predecessor's own recomputable baseline and which names any SUCCEEDED
        attempt has no such persisted attempt-side observation identity.
+    3. COHERENCE (R9 / V-REPEAT-002): a row claiming MEASURED EQUAL must not
+       echo evidence that contradicts the equality it asserts. Its expected and
+       observed input digests must be equal, its ``first_difference`` must be
+       null/empty, and both compared projection digests must be present and
+       equal. The schema alone permits all of those contradictions.
     """
     failures: list[str] = []
     manifest_path = Path(candidate_root) / "run_manifest.json"
@@ -1607,7 +1612,30 @@ def check_persisted_repeat_rows(candidate_root: Path, repo_root: Path) -> list[s
             continue
         for error in validate_instance(row, row_schema, schema_name="run_manifest.json.repeat"):
             failures.append(f"{label} {error}")
-        if not (row.get("equal") is True and row.get("evidence_state") == "MEASURED"):
+        if row.get("equal") is not True:
+            continue
+        # R9 DEFECT 2: a row that claims equality must be MEASURED and must not
+        # contradict itself in the very fields it echoes as its evidence.
+        measured = row.get("evidence_state") == "MEASURED"
+        if not measured:
+            failures.append(f"{label} claims equal: true without evidence_state MEASURED")
+        expected_input = row.get("expected_input_digest")
+        observed_input = row.get("observed_input_digest")
+        if expected_input != observed_input:
+            failures.append(
+                f"{label} claims MEASURED EQUAL with observed_input_digest {observed_input!r} "
+                f"!= expected_input_digest {expected_input!r}")
+        if row.get("first_difference") not in (None, ""):
+            failures.append(
+                f"{label} claims MEASURED EQUAL with a first_difference "
+                f"{row.get('first_difference')!r}")
+        expected_projection = row.get("expected_projection_digest")
+        observed_projection = row.get("observed_projection_digest")
+        if expected_projection != observed_projection:
+            failures.append(
+                f"{label} claims MEASURED EQUAL with unequal projection digests "
+                f"{expected_projection!r} != {observed_projection!r}")
+        if not measured:
             continue
         observed = row.get("observed_observation_id")
         attempt = attempts.get(observed) if isinstance(observed, str) else None
